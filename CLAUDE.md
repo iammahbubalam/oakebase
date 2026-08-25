@@ -100,8 +100,62 @@ These substitute for the code review a solo developer does not have. If time run
 
 ---
 
+## How we work together
+
+This is pair programming. The human is the reviewer, and a reviewer who cannot follow what
+happened cannot review it. **Plan first, one step at a time, and stop for approval.**
+
+### 1. Plan before code — always
+
+Before any module, and before any slice bigger than a single file, write a plan to
+`docs/plans/NN-<name>.md` and **stop for explicit approval**. Do not write production code, tests,
+or migrations until the plan is approved.
+
+A plan states:
+
+| Section | Content |
+|---|---|
+| Goal | One paragraph. What works after this that did not before. |
+| In scope / out of scope | Explicit. Out of scope is the more important half. |
+| Schema | Tables, columns, types, constraints, indexes. The actual DDL shape. |
+| Aggregates | Roots, invariants, which rules live in which method |
+| API surface | Endpoints, request/response shapes, error codes |
+| Files | Every file to be created or changed, with its path |
+| Tests | What is asserted, and which of the nine mandatory tests this touches |
+| **How you verify it** | Manual steps — `curl` commands, SQL queries, what to look for. Not "run the tests". |
+| Open questions | Anything needing a decision before starting |
+
+### 2. Announce before acting
+
+Say what is about to happen and why, then wait. No silent multi-step runs. If a step uncovers
+something that changes the plan, stop and say so rather than adapting on the fly.
+
+### 3. Work in reviewable slices
+
+One slice at a time. After each: what changed, how to verify it by hand, what is next. Then wait.
+A slice that cannot be reviewed in one sitting is too big — split it.
+
+### 4. Verification is the human's, not the test suite's
+
+Green tests are necessary, not sufficient. Every slice ships with manual verification steps so the
+behaviour can be seen directly. Tests prove it did not break; the human confirms it is right.
+
+### 5. Deviations stop the work
+
+Any departure from the spec — a different mechanism, a changed table shape, a reordered phase —
+gets raised **before** it is implemented, and recorded in the `docs/PROGRESS.md` decision log after.
+
+### 6. Never commit unasked
+
+Propose the commit and its message. The human decides when.
+
+---
+
 ## Session protocol
 
 1. Read `docs/PROGRESS.md` — it says what phase we are in and what is next.
 2. Read the relevant section of the spec before implementing.
-3. Update `docs/PROGRESS.md` when a slice is done. It is the checkpoint; keep it current or it is worthless.
+3. Check `docs/plans/` for an approved plan covering the work. No approved plan means the next
+   action is to write one, not to start coding.
+4. Update `docs/PROGRESS.md` when a slice is done. It is the checkpoint; keep it current or it is
+   worthless.

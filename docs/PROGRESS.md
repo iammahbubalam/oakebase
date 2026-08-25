@@ -4,10 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 0 — Foundation** |
-| Next action | Add Phase 0 dependencies to `pom.xml`, then write `ModuleBoundaryTest` |
+| Current phase | **Phase 0 — Foundation** (enforcement layer done; platform mechanics next) |
+| Next action | Error model — `DomainException`, error codes, `@RestControllerAdvice`, correlation-id filter |
 | Last updated | 2026-08-26 |
 | Blocked on | nothing |
+| Build | `./mvnw verify` — 13 tests green |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -17,14 +18,15 @@ Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
 Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mechanically enforced *before* there is code to violate it.
 
-- [ ] **Dependencies** — `spring-boot-starter-security`, ArchUnit (test scope), `micrometer-tracing-bridge-otel`; bump Testcontainers off 1.20.6. **No modularity framework.**
-- [ ] **Package skeleton** — empty module packages with `package-info.java`, `api/` + `internal/` in each
-- [ ] **`ModuleBoundaryTest`** — our own ArchUnit rules: a module may reference another module's `api/` package and nothing else; `@Transactional` only in `internal/service`; no `double` for money. Prove it works: introduce a deliberate cross-module `internal/` import, watch the build fail, remove it.
-- [ ] **Flyway baseline** `V1__baseline.sql` — schemas per module, `platform` tables (`idempotency_key`, `document_sequence`, `audit_log`)
-- [ ] **Testcontainers base class** — real Postgres 18, reused across the suite
+- [x] **Dependencies** — ArchUnit 1.4.1 (test scope), Testcontainers 1.21.3, `micrometer-tracing-bridge-otel`, `spring-boot-starter-flyway`. **No modularity framework.** Security deferred to Phase 1, where it lands with `identity`.
+- [x] **Package skeleton** — 10 module packages, each with `package-info.java` stating its purpose and that `internal` is module-private
+- [x] **`shared` value types** — `Money` (scale 4, currency-guarded), `Quantity` (scale 6, signed), `Uuid7` (RFC 9562 time-ordered ids)
+- [x] **`ModuleBoundaryTest`** — 8 ArchUnit rules: internals are module-private, the §5.2 dependency matrix, no cycles, `shared` depends on nothing, `@Transactional` only in `internal.service`, domain free of web/persistence, web never reaches persistence, no floating-point fields. **Verified by deliberate violation** — a `catalog` class touching `organization.internal` with a `double` field tripped 3 rules; removed, green again.
+- [x] **Flyway baseline** `V1__baseline.sql` — 9 module schemas, `platform.forbid_mutation()` guard, `idempotency_key`, `outbox`, `audit_log`, `document_sequence`
+- [x] **Testcontainers base class** — `AbstractIntegrationTest`, real Postgres 18, JVM-wide singleton container
 - [ ] **Error model** — `DomainException` + error code enum + single `@RestControllerAdvice`, response shape per spec §13.3
 - [ ] **Idempotency** — table, interceptor, replay behaviour
-- [ ] **Outbox** — `outbox` table, `@TransactionalEventListener(AFTER_COMMIT)` dispatch, `@Scheduled` poller using `SELECT ... FOR UPDATE SKIP LOCKED`, retry with backoff (spec §11.2)
+- [ ] **Outbox** — table done; still needs `@TransactionalEventListener(AFTER_COMMIT)` dispatch, `@Scheduled` poller using `SELECT ... FOR UPDATE SKIP LOCKED`, retry with backoff (spec §11.2)
 - [ ] **Security** — JWT filter, refresh token store. Secret from env; **refuse to start if absent**.
 - [ ] **Observability** — structured JSON logging, correlation ID in MDC, OTel wiring, Micrometer
 - [ ] **CI** — `mvn verify` runs unit + boundary + integration tests
@@ -109,6 +111,10 @@ Deviations from the spec, and choices the spec left open. Append; do not rewrite
 |---|---|---|
 | 2026-08-26 | Spec accepted as written | — |
 | 2026-08-26 | **No Spring Modulith or any modularity framework.** Own module model: package structure + ArchUnit rules. Own `outbox` table + scheduled poller instead of an event publication registry. | Keeps the module model, package layout and Boot version independent of a third party's release schedule. Costs ~1 day. |
+| 2026-08-26 | **Append-only enforced by trigger, not `REVOKE`** (spec §7.5 said grants). `platform.forbid_mutation()` fires `BEFORE UPDATE OR DELETE`. | A revoked grant does not constrain the table owner, and this deployment connects as the owner. The trigger applies to every role. Grants can be layered on later if a separate application role is introduced. |
+| 2026-08-26 | **Security deferred from Phase 0 to Phase 1**, landing with `identity`. | A JWT filter with no user store to authenticate against is scaffolding. `organization` endpoints go in unsecured and are locked down the moment `identity` exists — within the same phase, before anything else is built on them. |
+| 2026-08-26 | Docker API version pinned to 1.44 via the `api.version` system property in the Surefire config. | Testcontainers defaults to Docker API 1.32; Engine 25+ rejects anything below 1.40 (`client version 1.32 is too old`). Neither `DOCKER_API_VERSION` nor `TESTCONTAINERS_API_VERSION` is honoured — only the system property. |
+| 2026-08-26 | `spring-boot-starter-flyway` replaces bare `flyway-core`. | Spring Boot 4 split autoconfiguration into per-technology modules. With only `flyway-core` on the classpath there is no `FlywayAutoConfiguration`, so **migrations silently never run** and the app starts happily against an empty schema. Worth remembering for every other integration. |
 
 ---
 
