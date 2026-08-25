@@ -159,16 +159,16 @@ Note that "synchronous" here means a direct call to another module's *published 
 | OpenTelemetry | **Yes** | Cheap, and retrofitting correlation IDs is painful. Traces + structured JSON logs + Micrometer metrics from Phase 0. | — |
 | Flyway | **Yes**, already present | Non-negotiable | — |
 | Testcontainers | **Yes**, already present | Every DB test against real Postgres. Behaviour under RLS and locking cannot be tested on H2. | — |
-| ArchUnit / Spring Modulith verification | **Yes** | This is the enforcement layer that §2 says the project structurally needs | — |
+| ArchUnit | **Yes** | Test-scope assertion library for our own boundary rules. This is the enforcement layer the project structurally needs. | — |
 
-**Positive recommendation — Spring Modulith.** It exists to solve exactly the problem this brief describes, and it replaces several bespoke pieces the brief implies building:
+**No modularity framework.** The module model is this project's own. Boundaries are package structure plus rules we write and assert ourselves:
 
-- module boundary verification as a test (ArchUnit-backed) — enforces governance Rules 1, 2, 4
-- explicit named interfaces: a package is a module's public API, everything else is internal and the test fails if another module imports it — enforces "modules communicate through explicit contracts"
-- the Event Publication Registry: durable, transactional event publication backed by a JDBC table with republish-on-restart. **This is the transactional outbox, already implemented, no Kafka required.**
-- generated module documentation and dependency diagrams — the module dependency matrix the brief asks for, generated from code rather than maintained by hand and going stale
+- **Boundary verification** — ArchUnit rules in a test: a module may reference another module's `api/` package and nothing else. Test-scope only; ArchUnit asserts our rules and holds no opinion about what a module is.
+- **Published API** — convention plus the boundary test. `api/` is public, `internal/` is not, and the build fails on a violation.
+- **Durable events** — our own `outbox` table written in the producing transaction, drained by a scheduled poller with `SELECT ... FOR UPDATE SKIP LOCKED`. Around 150 lines. See spec §11.2.
+- **Module dependency documentation** — the matrix in the spec, kept honest by the boundary test rather than by a generator.
 
-Verify the Modulith version aligned with Boot 4 via its BOM before committing to it. If it is not yet Boot-4-ready, fall back to plain ArchUnit rules plus a hand-rolled outbox table; the architecture does not change, only the amount of code you write.
+The cost is roughly a day of work. The return is that no third party owns the module model, dictates the package layout, or gates which Spring Boot version may be used.
 
 ### 4.4 Multi-tenancy — decide now, and enforce it in the database
 
@@ -376,10 +376,10 @@ Production is correctly identified in the brief as a later module. The architect
 | R-3 | **Tenant isolation defect.** | **Critical** | RLS as primary boundary (§4.4). Negative isolation tests in CI from Phase 0. |
 | R-4 | **Accounting correctness.** | **High** | Ledger before documents; append-only enforced at DB grant level; balanced-entry constraint. |
 | R-5 | **Scope inflation.** 11 modules, 38 deliverables, small team. | **High** | §6 cut. New module requires stated owner, data ownership, and a named user need. |
-| R-6 | **Boot 4 / Java 25 ecosystem lag.** MapStruct, ArchUnit, Spring Modulith, Springdoc may trail. | **Medium** | Spike each dependency in Phase 0 before it is load-bearing. Fallbacks exist for all of them. |
+| R-6 | **Boot 4 / Java 25 ecosystem lag.** ArchUnit, Springdoc and similar may trail. | **Low** | Reduced by owning the module model — no framework sits between the architecture and the Boot version. Spike each remaining library in Phase 0. |
 | R-7 | **Framework-free domain increases boilerplate** (separate persistence models + mapping in 4 modules). | **Medium** | Confined to tier-1 modules only (§4.10). Reassess after Phase 3 with real numbers. |
 | R-8 | **Gapless document numbering serializes writes.** | **Medium** | Depends on Q-4. Prefer sequences if gaps are legally permitted. |
-| R-9 | **Documentation drift.** Hand-maintained architecture docs go stale and then get deleted. | **Medium** | Generate module docs from code (Modulith). ADRs are dated, immutable and short. This document is superseded by ADRs, not by more prose. |
+| R-9 | **Documentation drift.** Hand-maintained architecture docs go stale and then get deleted. | **Medium** | ADRs are dated, immutable and short. This document is superseded by ADRs, not by more prose. |
 
 R-1 and R-2 are the ones that actually decide whether this project exists in a year. R-3 through R-9 are engineering problems with known solutions.
 
@@ -395,7 +395,7 @@ Blocking on Q-1 through Q-5 in §3.3. In parallel, the following ADRs should be 
 | 002 | Tenancy model and isolation mechanism |
 | 003 | Tenant / organization / branch / warehouse hierarchy and semantics |
 | 004 | Sync vs async classification rule for inter-module interaction |
-| 005 | Durable event mechanism (Modulith event publication registry vs hand-rolled outbox); no broker in V1 |
+| 005 | Own outbox table + scheduled poller; no modularity framework, no broker in V1 |
 | 006 | Stock ledger as source of truth; balance rows derived; reservation model |
 | 007 | Inventory valuation method; batch grain nullable from day one |
 | 008 | Full double-entry in V1; journal append-only; posting synchronous |

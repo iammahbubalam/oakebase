@@ -1,0 +1,107 @@
+# Oakebase
+
+Single-tenant, multi-branch ERP. Spring Boot 4.1.1 · Java 25 · PostgreSQL 18.
+One deployment per business, configured not modified. Solo developer.
+
+**Full design:** `docs/architecture/02-architecture-specification.md` — authoritative, read the section before implementing its area.
+**Current state:** `docs/PROGRESS.md` — read this first every session.
+
+---
+
+## Non-negotiable rules
+
+Violating any of these is a bug, not a style preference. Most are enforced by a test; the rest by review.
+
+1. **A balance is never a stored field on a master-data entity.** No `product.quantity`, no `partner.balance`. Quantities live in the stock ledger, money in the general ledger.
+2. **An event may not enforce an invariant.** Stock reservation, credit checks and ledger posting are synchronous, in the same transaction. Events are for audit, notifications, read models, integrations.
+3. **Ledgers are append-only.** `journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation` — `UPDATE` and `DELETE` are revoked from the application role. Corrections are reversing entries.
+4. **A module imports another module's `api/` package and nothing else.** Never `internal/`, never its tables.
+5. **`@Transactional` only in `internal/service`.** Not on controllers, not on repositories, not on aggregates.
+6. **One command = one application service method = one transaction.**
+7. **Every mutable aggregate root carries `@Version`.**
+8. **Money is `BigDecimal` / `NUMERIC(19,4)`. Quantity is `NUMERIC(19,6)`.** Never `double`, never `float`.
+9. **All schema through Flyway.** `ddl-auto` stays `validate` forever.
+10. **Entities are never exposed by controllers.** DTOs are records.
+11. **Authorization checks permission AND scope**, at the application service boundary — never only in a controller.
+12. **Every state-changing endpoint accepts `Idempotency-Key`.**
+13. **Every event handler is idempotent.** Delivery is at-least-once.
+14. **No secret in any committed file.** No hardcoded fallback signing secret — absent secret means refuse to start.
+15. **Out-of-scope entities return 404, not 403.** A 403 confirms the record exists.
+16. **Rich aggregates, not anemic ones.** Business rules live in aggregate methods. Services orchestrate and own the transaction; they do not contain the rules.
+
+---
+
+## Module map
+
+```
+shared      value types (Money, Quantity). Depends on nothing.
+platform    errors · idempotency · audit · sequences · events · security
+identity    users · roles · permissions · scope assignments      → organization
+organization  organization · branch · warehouse
+catalog     product · category · UoM · tax code · price
+partner     party + CUSTOMER/SUPPLIER roles
+inventory   stock ledger · balances · reservations · batches      → catalog, organization
+accounting  chart of accounts · periods · journal · AR/AP         → organization
+purchasing  PO → GRN → bill → payment                             → inventory, accounting, catalog, partner
+sales       SO → delivery → invoice → receipt                     → inventory, accounting, catalog, partner
+```
+
+Dependencies flow **down only**. `purchasing` and `sales` never reference each other. No cycles — the boundary test proves it.
+
+Package shape per module: `api/` (published) + `internal/`. Complex modules split `internal/` into `domain/ service/ persistence/ web/`.
+
+**Never name a package `interface`** — reserved word. Use `web` for HTTP, `api` for the published contract.
+
+---
+
+## Conventions
+
+| | |
+|---|---|
+| Schema | One Postgres schema per module |
+| Keys | `uuid` via `uuidv7()` |
+| Tables | `snake_case`, singular, `*_id` references |
+| Enums | `varchar` + `CHECK`. Not Postgres enum types, never ordinals. |
+| Timestamps | `timestamptz` UTC. Business dates are `date`. |
+| Cross-module FK | None. Plain `uuid` column, no constraint. Within a module, use FKs freely. |
+| Errors | `MODULE.CONDITION` codes, one `DomainException` hierarchy, one `@RestControllerAdvice` |
+| Endpoints | `/api/v1`. State transitions are commands (`POST /sales-orders/{id}/confirm`), not `PATCH status`. |
+| Tests | Testcontainers + real Postgres. No H2 — it cannot test locking, deferred constraints or revoked grants. |
+| Commits | One vertical slice per commit (migration + aggregate + service + controller + test), not one file per commit |
+
+---
+
+## The nine tests that must exist
+
+These substitute for the code review a solo developer does not have. If time runs short they are the last thing to cut, not the first.
+
+1. Boundary violation fails the build
+2. Ledger reconciliation — replay `stock_movement`, assert equality with `stock_balance`
+3. Trial balance is exactly zero after a full purchase→sale cycle
+4. Concurrency — two parallel deliveries for the last unit: one succeeds, one fails, stock never negative
+5. Idempotency — replayed key returns stored response, creates nothing
+6. Authorization negative — branch A user cannot reach branch B by direct id
+7. Immutability — `UPDATE`/`DELETE` on a ledger row fails at the database
+8. Posting into a closed fiscal period is rejected
+9. End-to-end purchase→sale with stock, AR, AP and trial balance asserted
+
+---
+
+## Do not
+
+- **Add Spring Modulith or any other modularity framework.** The module model is ours: package structure + ArchUnit rules we write. No framework defines what a module is, what a published API is, or which Boot version we may run. ArchUnit is fine — it is a test-scope assertion library, not a framework.
+- Add Kafka, gRPC, Redis, or a message broker. Durable events use our own `outbox` table drained by a scheduled poller (spec §11.2).
+- Add multi-tenancy machinery. This is single-tenant — no `tenant_id`, no RLS.
+- Add a `ValuationMethod` enum. Valuation is moving weighted average. One decision, made.
+- Build a workflow engine. Document state machines with configurable-optional steps.
+- Write speculative microservice extraction plans.
+- Create abstractions before there is a second implementation.
+- Expand scope. Deferred: production/BOM, multi-currency, returns, reporting, FEFO, serial numbers, landed cost, bins, cost centres, budgets, financial statements.
+
+---
+
+## Session protocol
+
+1. Read `docs/PROGRESS.md` — it says what phase we are in and what is next.
+2. Read the relevant section of the spec before implementing.
+3. Update `docs/PROGRESS.md` when a slice is done. It is the checkpoint; keep it current or it is worthless.

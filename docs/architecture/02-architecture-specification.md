@@ -152,8 +152,8 @@ The scaling argument does not rescue it either. A mid-size ERP — even a busy d
 |---|---|---|---|
 | PostgreSQL 18 | **Yes** | Already in compose. Provides `uuidv7()`, `SELECT FOR UPDATE`, deferred constraints, partitioning, `jsonb`, generated columns — every mechanism this design depends on. | — |
 | Flyway | **Yes** | Already present. All schema, forever. | — |
-| Spring Modulith | **Yes**, if Boot 4-compatible | Provides exactly what this project needs: boundary verification as a test, published-API enforcement via named interfaces, and an **Event Publication Registry** that is a transactional outbox already implemented. Spike the version before depending on it. | — |
-| ArchUnit | **Yes** | Boundary rules Modulith does not cover, plus the fallback if Modulith lags Boot 4 | — |
+| Modularity framework | **No** | Module boundaries are this project's own: package structure plus assertions we write. No framework owns the module model, no framework dictates the package layout, and there is no version-compatibility dependency between the architecture and a third party's release schedule. | never |
+| ArchUnit | **Yes** | Test-scope assertion library, not a framework — it asserts *our* rules and holds no opinion about how modules are defined. This is the enforcement layer §2.2 requires. | — |
 | Testcontainers | **Yes** | Every DB test against real Postgres. Locking, deferred constraints and revoked grants cannot be tested on H2. Bump from the current 1.20.6. | — |
 | OpenTelemetry + Micrometer | **Yes** | Cheap now; retrofitting correlation IDs is painful | — |
 | Kafka | **No** | One deployable, zero external consumers, no replay requirement. A Postgres-backed outbox gives ordering, durability and idempotency at a fraction of the operational cost — and there is no second operator to run a broker. | A second deployable, or an external consumer needing replay |
@@ -534,7 +534,7 @@ Point three of §2.2 turns on this: **a revoked grant cannot be forgotten at 3am
 | `idempotency_key` | `(endpoint, key)` unique; stores request hash, response status and body. Replay returns the stored response. |
 | `document_sequence` | `(branch_id, series, fiscal_year_id)` → `next_value`. Locked with `SELECT FOR UPDATE` (§14.3). |
 | `audit_log` | Append-only. Actor, action, entity type/id, branch, `before`/`after` as `jsonb`, reason, correlation ID. |
-| `event_publication` | Spring Modulith's registry — the transactional outbox. Hand-rolled equivalent if Modulith is not Boot 4-ready. |
+| `outbox` | Our transactional outbox. Event id, type, payload `jsonb`, `occurred_at`, `published_at`, `attempts`, `last_error`. Written in the producing transaction; drained by a poller. |
 
 ---
 
@@ -794,11 +794,16 @@ If stock reservation happens asynchronously after order confirmation, two concur
 
 ### 11.2 Mechanism
 
-Spring Modulith's **Event Publication Registry**: an event published inside a transaction is written to `event_publication` in that same transaction, dispatched after commit, and marked complete when the listener succeeds. Incomplete publications are republished on restart.
+**Our own transactional outbox.** No framework, no broker.
 
-That is a transactional outbox, already implemented, with no broker to operate. It rules out the failure mode the brief correctly warns about — commit succeeds, publish fails, the event is lost forever.
+1. The producing application service writes the event to the `outbox` table **in the same transaction** as the state change. Either both land or neither does — which is the entire point, and the failure mode the brief correctly warns about (commit succeeds, publish fails, event lost) becomes unreachable.
+2. A `@Scheduled` poller claims a batch of unpublished rows with `SELECT ... FOR UPDATE SKIP LOCKED`, dispatches each to its handlers, and stamps `published_at` on success.
+3. Failures increment `attempts` and record `last_error`; the row stays unpublished and is retried with backoff. Past a threshold it is left for inspection and alerted on — a dead-letter state without a dead-letter queue.
+4. `SKIP LOCKED` means a second application instance can drain the same table safely without coordination.
 
-If Modulith is not Boot 4-ready at build time, a hand-rolled `outbox` table with a scheduled poller provides identical semantics for perhaps 150 lines. The architecture does not change; only the amount of code.
+Roughly 150 lines: one table, one entity, one poller, one dispatcher. In exchange the module model stays ours — no framework decides what a module is, what a published API looks like, or which Boot version we may run.
+
+In-process dispatch to handlers uses Spring's plain `ApplicationEventPublisher` / `@TransactionalEventListener(AFTER_COMMIT)`. That is core Spring, not a modularity framework, and it carries no opinion about module structure.
 
 ### 11.3 Event catalogue
 
@@ -991,7 +996,7 @@ Under a solo, one-month budget, tests must be chosen ruthlessly: **the ones that
 | Level | Scope | Tooling |
 |---|---|---|
 | Unit | Aggregate invariants — balancing, state transitions, valuation arithmetic | Plain JUnit, no Spring |
-| Boundary | Module dependency rules | Spring Modulith `verify()` / ArchUnit |
+| Boundary | Module dependency rules | ArchUnit — our own rules, written once |
 | Integration | Repositories, constraints, locking, revoked grants | Testcontainers + real Postgres 18 |
 | API | Controller → service → DB round trip | `@SpringBootTest` + MockMvc + Testcontainers |
 | End-to-end | Full purchase→sale cycle with ledger assertions | Testcontainers |
@@ -1051,7 +1056,7 @@ Rules 1–8 are the brief's, retained. Rules 9–16 are added from the failure a
 | 1 | A module may not access another module's tables | Schema separation + code review |
 | 2 | Domain logic may not depend on web or messaging infrastructure | ArchUnit |
 | 3 | Controllers contain no business logic | Review + no `@Transactional` outside `internal/service` |
-| 4 | Modules communicate only through published `api/` packages | Modulith / ArchUnit |
+| 4 | Modules communicate only through published `api/` packages | ArchUnit |
 | 5 | Cross-module transactions must be justified; only the document→ledger postings in §10 qualify | Review + ADR |
 | 6 | Event handlers must be idempotent | Review + test |
 | 7 | Financial and inventory records are never silently mutated | `REVOKE UPDATE, DELETE` |
@@ -1099,7 +1104,7 @@ Production / BOM / work orders · quotations and purchase requisitions as mandat
 | R-3 | **Generalisation pressure.** Building for eight verticals while serving one. | **High** | Build the core generic, validate against the one real business, extract generality from customer two. Never design for the imagined third. |
 | R-4 | **Accounting correctness.** Unforgiving, and the most expensive thing to fix late. | **High** | Ledger before documents; balance enforced twice (aggregate + DB); grants revoked; trial-balance test in CI |
 | R-5 | **Ledger/balance drift.** Derived state silently diverging. | **High** | Reconciliation test in CI; scheduled reconciliation in production; drift alerts to a human |
-| R-6 | **Boot 4 / Java 25 ecosystem lag.** Modulith, ArchUnit, MapStruct, Springdoc may trail. | **Medium** | Spike each in Phase 0 before it becomes load-bearing. Documented fallbacks exist for all. |
+| R-6 | **Boot 4 / Java 25 ecosystem lag.** ArchUnit, Springdoc and similar may trail. | **Low** | Reduced by owning the module model: no framework sits between the architecture and the Boot version. Spike each remaining library in Phase 0 before it becomes load-bearing. |
 | R-7 | **Bangladesh VAT compliance unknown** (Q-1). | **Medium** | Confirm with an accountant before invoicing goes live. Design supports either numbering strategy. |
 | R-8 | **Gapless numbering serialises writes.** | **Low** | Volume is small; switchable to sequences per series if Q-1 permits |
 | R-9 | **Documentation drift.** 19 markdown documents existed and were deleted as unmaintained. | **Medium** | This document plus dated, immutable ADRs. Module docs generated from code. Nothing hand-maintained that a tool can produce. |
@@ -1118,9 +1123,9 @@ Short, dated, immutable. Superseded rather than edited.
 | 002 | Single-tenant deployment; no `tenant_id`, no RLS | §1.3 |
 | 003 | Organization → Branch → Warehouse hierarchy and semantics | §4 |
 | 004 | Shallow layering; rich JPA aggregates; no separate domain model | §3.2 |
-| 005 | Two-package module shape (`api/` + `internal/`); schema per module | §6, §7.1 |
+| 005 | Two-package module shape (`api/` + `internal/`); schema per module; boundaries owned by us and asserted with ArchUnit | §6, §7.1 |
 | 006 | Sync for invariants, async for side effects | §10.3, §11.1 |
-| 007 | Durable events via Modulith registry; no broker in V1 | §11.2 |
+| 007 | Own outbox table + scheduled poller; no modularity framework, no broker | §11.2 |
 | 008 | Stock ledger as source of truth; balances derived; reservations separate | §8.1–8.3 |
 | 009 | Moving weighted average valuation; no valuation-method enum | §8.5 |
 | 010 | Batch and expiry in the ledger grain from V1 | §8.4 |
