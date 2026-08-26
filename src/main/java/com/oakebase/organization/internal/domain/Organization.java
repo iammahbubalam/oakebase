@@ -2,7 +2,7 @@ package com.oakebase.organization.internal.domain;
 
 import com.oakebase.shared.Code;
 import com.oakebase.shared.Text;
-import com.oakebase.shared.jpa.LifecycleEntity;
+import com.oakebase.platform.api.LifecycleEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;

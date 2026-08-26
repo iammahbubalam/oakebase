@@ -1,4 +1,4 @@
-package com.oakebase.shared.jpa;
+package com.oakebase.platform.api.jpa;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;

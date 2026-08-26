@@ -1,5 +1,6 @@
 package com.oakebase.shared;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.validation.constraints.Pattern;
@@ -53,7 +54,7 @@ public record Address(
         @Column(name = "address_postal_code", length = 20)
         String postalCode,
 
-        /** ISO 3166-1 alpha-2. */
+        // ISO 3166-1 alpha-2.
         @Pattern(regexp = "^[A-Z]{2}$", message = "must be an ISO 3166-1 alpha-2 country code")
         @Column(name = "address_country", length = 2)
         String country
@@ -87,13 +88,21 @@ public record Address(
         return new Address(line1, null, city, district, postalCode, DEFAULT_COUNTRY);
     }
 
-    /** True when no component is populated. */
+    /**
+     * True when no component is populated.
+     *
+     * <p>{@code @JsonIgnore} because Jackson would otherwise publish this helper as an
+     * {@code "empty"} field in every address on the wire — an internal convenience leaking into
+     * the API contract, where a client might start depending on it.
+     */
+    @JsonIgnore
     public boolean isEmpty() {
         return line1 == null && line2 == null && city == null
                 && district == null && postalCode == null && country == null;
     }
 
     /** Single-line rendering for logs and lists. Not a postal format. */
+    @JsonIgnore
     public String toSingleLine() {
         return java.util.stream.Stream.of(line1, line2, city, district, postalCode, country)
                 .filter(java.util.Objects::nonNull)

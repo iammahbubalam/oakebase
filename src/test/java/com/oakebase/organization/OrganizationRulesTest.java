@@ -1,6 +1,9 @@
 package com.oakebase.organization;
 
 import com.oakebase.organization.api.WarehouseType;
+import com.oakebase.platform.api.CommonError;
+import com.oakebase.platform.api.DomainException;
+import com.oakebase.platform.api.Problem;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.organization.internal.domain.Warehouse;
@@ -127,13 +130,20 @@ class OrganizationRulesTest {
             Branch branch = aBranch();
             branch.archive();
 
-            assertThatThrownBy(branch::archive).hasMessageContaining("already archived");
+            assertThatThrownBy(branch::archive)
+                    .isInstanceOf(DomainException.class)
+                    .hasMessageContaining("already archived")
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(CommonError.ALREADY_ARCHIVED);
         }
 
         @Test
         @DisplayName("activating an active thing is a mistake too")
         void doubleActivate() {
-            assertThatThrownBy(aBranch()::activate).hasMessageContaining("already active");
+            assertThatThrownBy(aBranch()::activate)
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(CommonError.ALREADY_ACTIVE);
         }
 
         @Test
@@ -143,7 +153,9 @@ class OrganizationRulesTest {
             branch.archive();
 
             assertThatThrownBy(() -> branch.update("New Name", null, null, null))
-                    .hasMessageContaining("archived");
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).problem())
+                    .isEqualTo(Problem.CONFLICT);
         }
 
         @Test

@@ -74,7 +74,7 @@ Package shape per module: `api/` (published) + `internal/`. Complex modules spli
 | Timestamps | `timestamptz`, UTC. **`occurred_at` = when it happened in the business; `created_at` = when this system was told.** Never one column for both. |
 | Business dates | `timestamptz`, not `date` — two movements on the same afternoon still need a definite order |
 | Cross-module FK | None. Plain `uuid` column, no constraint. Within a module, use FKs freely. |
-| Errors | `MODULE.CONDITION` codes, one `DomainException` hierarchy, one `@RestControllerAdvice` |
+| Errors | **One exception class: `DomainException`.** A new failure is a new `ErrorCode` enum constant, never a new exception type. Codes are `MODULE.CONDITION`, carry a `description()`, and are published to `docs/api/error-catalog.md` (generated). One `@RestControllerAdvice` maps `Problem` → HTTP, and it is the only place below the web layer that knows HTTP exists. |
 | Endpoints | `/api/v1`. State transitions are commands (`POST /sales-orders/{id}/confirm`), not `PATCH status`. |
 | Tests | Testcontainers + real Postgres. No H2 — it cannot test locking, deferred constraints or revoked grants. |
 | Commits | One vertical slice per commit (migration + aggregate + service + controller + test), not one file per commit |
@@ -85,7 +85,7 @@ Package shape per module: `api/` (published) + `internal/`. Complex modules spli
 
 These substitute for the code review a solo developer does not have. If time runs short they are the last thing to cut, not the first.
 
-1. Boundary violation fails the build
+1. Boundary violation fails the build — 11 rules, including "`DomainException` is the only throwable" and "HTTP stays in the web layer"
 2. Ledger reconciliation — replay `stock_movement`, assert equality with `stock_balance`
 3. Trial balance is exactly zero after a full purchase→sale cycle
 4. Concurrency — two parallel deliveries for the last unit: one succeeds, one fails, stock never negative

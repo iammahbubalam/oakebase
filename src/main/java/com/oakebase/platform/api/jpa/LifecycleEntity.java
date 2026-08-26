@@ -1,4 +1,7 @@
-package com.oakebase.shared.jpa;
+package com.oakebase.platform.api.jpa;
+
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.error.CommonError;
 
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -17,6 +20,10 @@ import jakarta.persistence.MappedSuperclass;
  *
  * <p>{@code code} is declared here with no setter, which is the whole enforcement of rule "codes
  * are immutable": there is simply no path to change it after construction.
+ *
+ * <p>Refusals are {@link DomainException}s carrying a {@link CommonError}. The code is shared
+ * rather than module-specific because this class cannot know which module it is serving; the
+ * message names the offending thing ("branch DHK is archived"), which is what a caller needs.
  */
 @MappedSuperclass
 public abstract class LifecycleEntity extends AuditableEntity {
@@ -51,19 +58,21 @@ public abstract class LifecycleEntity extends AuditableEntity {
      * Cross-aggregate preconditions — "has no active children" — belong to the application
      * service, because they span aggregates and need a repository to answer.
      *
-     * @throws IllegalStateException if already archived
+     * @throws DomainException if already archived
      */
     public void archive() {
         if (status == LifecycleStatus.ARCHIVED) {
-            throw new IllegalStateException(describe() + " is already archived");
+            throw new DomainException(CommonError.ALREADY_ARCHIVED,
+                    describe() + " is already archived");
         }
         status = LifecycleStatus.ARCHIVED;
     }
 
-    /** @throws IllegalStateException if already active */
+    /** @throws DomainException if already active */
     public void activate() {
         if (status == LifecycleStatus.ACTIVE) {
-            throw new IllegalStateException(describe() + " is already active");
+            throw new DomainException(CommonError.ALREADY_ACTIVE,
+                    describe() + " is already active");
         }
         status = LifecycleStatus.ACTIVE;
     }
@@ -71,7 +80,8 @@ public abstract class LifecycleEntity extends AuditableEntity {
     /** Guards every mutating operation: archived master data is read-only. */
     protected void requireActive() {
         if (!isActive()) {
-            throw new IllegalStateException(describe() + " is archived and cannot be edited");
+            throw new DomainException(CommonError.ARCHIVED,
+                    describe() + " is archived and cannot be edited");
         }
     }
 

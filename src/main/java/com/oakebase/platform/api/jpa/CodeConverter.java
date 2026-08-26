@@ -1,4 +1,4 @@
-package com.oakebase.shared.jpa;
+package com.oakebase.platform.api.jpa;
 
 import com.oakebase.shared.Code;
 import jakarta.persistence.AttributeConverter;

@@ -76,6 +76,12 @@
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-otel</artifactId>
         </dependency>
+        <!-- Spring Boot 4 made JSON pluggable: starter-web brings jackson-annotations but not
+             jackson-databind, so an app that only annotates compiles and then fails to serialise. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jackson</artifactId>
+        </dependency>
 
         <!-- Spring Boot 4 split autoconfiguration into per-technology modules: flyway-core
              alone no longer registers FlywayAutoConfiguration, so migrations silently never run.
@@ -97,6 +103,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Boot 4 split test autoconfiguration per technology too: starter-test brings JUnit,
+             AssertJ and Mockito, but @AutoConfigureMockMvc lives here. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -140,6 +153,19 @@
             </plugin>
             <!-- Unit + architecture tests: *Test.java. No Docker required, fast, run on every
                  `mvn test`. Integration tests are excluded here and owned by Failsafe below. -->
+            <!-- Warnings are shown, not hidden. Not -Werror: a warning should stop a careless
+                 commit, not a dependency upgrade at 2am. Keep the count at zero so a new one
+                 is visible. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <showWarnings>true</showWarnings>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

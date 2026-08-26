@@ -1,0 +1,57 @@
+package com.oakebase.platform.api.error;
+
+/**
+ * Failures that belong to no single module.
+ *
+ * <p>Master-data lifecycle rules live here because they are enforced by {@code LifecycleEntity},
+ * which cannot know which module it is serving. The message names the offending thing
+ * ("branch DHK is archived"), so a shared code loses nothing a caller needs.
+ */
+public enum CommonError implements ErrorCode {
+
+    ARCHIVED("COMMON.ARCHIVED", Problem.CONFLICT,
+            "The record is archived and cannot be modified. Reactivate it first."),
+
+    ALREADY_ARCHIVED("COMMON.ALREADY_ARCHIVED", Problem.CONFLICT,
+            "The record is already archived."),
+
+    ALREADY_ACTIVE("COMMON.ALREADY_ACTIVE", Problem.CONFLICT,
+            "The record is already active."),
+
+    VERSION_CONFLICT("COMMON.VERSION_CONFLICT", Problem.CONCURRENCY,
+            "The record changed since you loaded it. Fetch it again and reapply your change."),
+
+    PRECONDITION_REQUIRED("COMMON.PRECONDITION_REQUIRED", Problem.PRECONDITION_REQUIRED,
+            "This endpoint requires an If-Match header carrying the ETag from a prior GET."),
+
+    VALIDATION_FAILED("COMMON.VALIDATION_FAILED", Problem.VALIDATION,
+            "The request was rejected. See details for the fields at fault."),
+
+    UNEXPECTED("COMMON.UNEXPECTED", Problem.INTERNAL,
+            "An unexpected failure. Quote the correlationId when reporting it.");
+
+    private final String code;
+    private final Problem problem;
+    private final String description;
+
+    CommonError(String code, Problem problem, String description) {
+        this.code = code;
+        this.problem = problem;
+        this.description = description;
+    }
+
+    @Override
+    public String code() {
+        return code;
+    }
+
+    @Override
+    public Problem problem() {
+        return problem;
+    }
+
+    @Override
+    public String description() {
+        return description;
+    }
+}

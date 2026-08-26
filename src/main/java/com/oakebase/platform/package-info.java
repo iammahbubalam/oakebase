@@ -1,9 +1,21 @@
 /**
- * <strong>platform</strong> module — Cross-cutting mechanics: error model, idempotency, audit log, document sequences, outbox.
+ * <strong>platform</strong> — cross-cutting mechanics every module relies on and none should own.
  *
- * <p>Public contract lives in {@code platform.api}. Everything under {@code platform.internal}
- * is module-private: no other module may reference it, and the boundary test enforces that.
+ * <p>Deliberately shaped differently from a business module. There are no aggregates here, no
+ * transaction boundary and no endpoints of its own, so the {@code domain / service / web} layering
+ * would be empty ceremony. What holds instead is the same underlying rule: one package, one kind
+ * of thing.
  *
- * <p>See {@code docs/architecture/02-architecture-specification.md} §5.
+ * <pre>
+ * api/error   the error contract — Problem, ErrorCode, DomainException, CommonError
+ * api/jpa     persistence support every entity inherits — AuditableEntity, LifecycleEntity
+ * api/web     helpers module controllers use — ETag
+ * internal/   the implementations. Grouped by mechanism, not by layer, because outbox,
+ *             idempotency, audit and sequences are independent of each other.
+ * </pre>
+ *
+ * <p>The distinction against {@code shared}: shared holds <em>values</em> and depends on nothing;
+ * platform holds <em>mechanisms</em> and may depend on shared. That is why the JPA base classes
+ * live here — {@code LifecycleEntity} throws {@code DomainException}, and a value type may not.
  */
 package com.oakebase.platform;

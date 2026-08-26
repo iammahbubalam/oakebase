@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
@@ -206,6 +207,43 @@ class ModuleBoundaryTest {
                 .that().resideInAPackage("..internal.web..")
                 .should().dependOnClassesThat().resideInAPackage("..internal.persistence..")
                 .because("a controller that touches a repository has no transaction boundary")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    // ---------------------------------------------------------------- errors
+
+    @Test
+    @DisplayName("DomainException is the only exception this codebase declares")
+    void oneExceptionType() {
+        // The rule that keeps error handling flat as modules multiply. Without it, the next
+        // module writes `throw new IllegalStateException("stock too low")` — no code, no status,
+        // a 500 — and within months half the failures have codes and half do not.
+        //
+        // A new failure is a new ErrorCode constant, never a new exception class. A subclass of
+        // DomainException is allowed, but only earns its place when another module must catch it
+        // to change behaviour; until someone writes that catch, it is a type nobody uses.
+        classes()
+                .that().areAssignableTo(Throwable.class)
+                .and().resideInAPackage(ROOT + "..")
+                .should().beAssignableTo(
+                        com.oakebase.platform.api.error.DomainException.class)
+                .because("errors are distinguished by ErrorCode, not by exception type")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    @DisplayName("only the web layer knows about HTTP")
+    void httpStaysInTheWebLayer() {
+        // Services are called by scheduled jobs and event handlers too, where a status code is
+        // meaningless. Problem -> HttpStatus is mapped in exactly one place.
+        noClasses()
+                .that().resideInAnyPackage("..internal.domain..", "..internal.service..",
+                        "..internal.persistence..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "org.springframework.http..", "jakarta.servlet..")
+                .because("HTTP is a delivery detail; the domain must not encode it")
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }

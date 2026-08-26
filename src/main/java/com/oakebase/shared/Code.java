@@ -1,5 +1,8 @@
 package com.oakebase.shared;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -16,7 +19,9 @@ import java.util.regex.Pattern;
  * measure, partner and account. Written once here, they cannot drift apart.
  *
  * <p>Persisted as a plain {@code varchar} through {@code CodeConverter}, so the column is
- * indistinguishable from a string column and stays queryable from SQL.
+ * indistinguishable from a string column and stays queryable from SQL. Serialised as a bare JSON
+ * string for the same reason — {@code "DHK"}, not {@code {"value":"DHK"}} — so the wrapper type is
+ * invisible to clients and could be removed without breaking them.
  */
 public record Code(String value) implements Comparable<Code> {
 
@@ -34,8 +39,15 @@ public record Code(String value) implements Comparable<Code> {
         }
     }
 
+    @JsonCreator
     public static Code of(String value) {
         return new Code(value);
+    }
+
+    @JsonValue
+    @Override
+    public String value() {
+        return value;
     }
 
     @Override
