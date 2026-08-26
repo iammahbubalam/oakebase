@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Oakebase (local)",
+      "Group": "Oakebase",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "oakebase",
+      "Username": "oakebase",
+      "SSLMode": "prefer",
+      "Comment": "Pre-registered by docker-compose. Host is the compose service name, not localhost: pgadmin connects over the oakebase network, not through the published port."
+    }
+  }
+}

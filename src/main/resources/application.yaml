@@ -1,38 +1,60 @@
+# Shared configuration. Everything true in every environment, and nothing else.
+#
+# There is deliberately no datasource here. A profile must supply it, so starting without one
+# fails immediately rather than quietly connecting somewhere unintended.
+#
+#   dev   application-dev.yaml   local Postgres, verbose, permissive
+#   prod  application-prod.yaml  environment-supplied, strict, refuses unsafe defaults
+#
+# Tests need no profile: AbstractIntegrationTest injects the Testcontainers datasource directly.
+
 spring:
   application:
     name: oakebase
 
-  datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-
   jpa:
     hibernate:
+      # Never anything else. Flyway owns the schema; Hibernate only checks it agrees.
       ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
         jdbc:
           time_zone: UTC
+        # Fail fast on a query that would otherwise lazily load inside a view or a mapper.
+        query:
+          fail_on_pagination_over_collection_fetch: true
 
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Migrations are forward-only. A "repair" that rewrites history hides what actually ran.
+    validate-on-migrate: true
+
+  threads:
+    virtual:
+      enabled: true
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
   error:
+    # The error contract is explicit and built by hand (spec §13.3). Anything Spring adds here
+    # would leak internals into responses.
     include-message: never
     include-stacktrace: never
+    include-binding-errors: never
+  shutdown: graceful
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
 
 logging:
   level:
     root: INFO
-    com.oakebase: DEBUG

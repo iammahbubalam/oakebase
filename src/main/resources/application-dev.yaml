@@ -1,0 +1,53 @@
+# Development profile.
+#
+#   make run          starts with this profile
+#   make up           starts the database it expects
+#
+# Every value has a default matching docker-compose.yml, so a fresh clone runs with no .env edits.
+# Convenience is the point here; application-prod.yaml is the strict one.
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:oakebase}
+    username: ${POSTGRES_USER:oakebase}
+    password: ${POSTGRES_PASSWORD:oakebase}
+    hikari:
+      # Small on purpose: a leaked connection surfaces as a stall in seconds instead of hiding
+      # behind twenty spare ones until it reaches production.
+      maximum-pool-size: 5
+      leak-detection-threshold: 5000
+
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+        highlight_sql: true
+
+  flyway:
+    # `make db-reset` calls flyway:clean, which refuses to run unless this is off.
+    clean-disabled: false
+
+server:
+  error:
+    # Overridden ONLY here. Seeing the real message in development is worth more than hiding it;
+    # production keeps both switched off.
+    include-message: always
+    include-stacktrace: on_param
+    include-binding-errors: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+logging:
+  level:
+    root: INFO
+    com.oakebase: DEBUG
+    # Uncomment to see the SQL Hibernate actually issues, with bound parameters.
+    # org.hibernate.SQL: DEBUG
+    # org.hibernate.orm.jdbc.bind: TRACE
+    org.flywaydb: INFO
+  pattern:
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%X{correlationId:-              }]){faint} %clr(%-40.40logger{39}){cyan} %msg%n"

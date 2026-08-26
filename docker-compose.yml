@@ -1,0 +1,92 @@
+# Oakebase local development stack.
+#
+#   make up        start postgres + pgadmin
+#   make down      stop, keep data
+#   make fresh     wipe the database and re-migrate
+#
+# Only what development needs: one database and a GUI to look inside it. No Redis, no broker,
+# no cache — none of that is in the architecture, and a container nobody uses is a container
+# somebody eventually wires up by accident.
+#
+# The application itself is NOT containerised for development. Running it from the IDE or from
+# `make run` gives you a debugger, hot restart and a readable stack trace. A production image
+# is a separate concern, added when there is something to deploy.
+
+name: oakebase
+
+services:
+
+  postgres:
+    image: postgres:18
+    container_name: oakebase-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-oakebase}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oakebase}
+      POSTGRES_DB: ${POSTGRES_DB:-oakebase}
+      # Keep the server's clock in UTC. The application stores timestamptz and converts at the
+      # edge; a server in Asia/Dhaka would make psql output disagree with the application's.
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18 declares its volume at /var/lib/postgresql and puts PGDATA in
+      # /var/lib/postgresql/18/docker. Mounting /var/lib/postgresql/data — correct up to
+      # Postgres 17 — silently gives you a container that loses everything on recreate.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oakebase} -d ${POSTGRES_DB:-oakebase}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - oakebase
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: oakebase-pgadmin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Must NOT use a special-use TLD (.local, .test, .invalid) — pgadmin validates the
+      # address on boot, refuses one, and crash-loops with the reason buried in its logs.
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@oakebase.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-oakebase}
+      # Desktop mode: no login screen, no master password. Acceptable because this binds to
+      # localhost on a developer machine. Never run pgadmin this way anywhere reachable.
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_LISTEN_PORT: 80
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      # Pre-registers the Oakebase connection so there is nothing to configure by hand.
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    networks:
+      - oakebase
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+
+volumes:
+  postgres_data:
+    name: oakebase_postgres_data
+  pgadmin_data:
+    name: oakebase_pgadmin_data
+
+networks:
+  oakebase:
+    name: oakebase
+    driver: bridge

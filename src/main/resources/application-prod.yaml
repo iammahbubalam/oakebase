@@ -1,0 +1,37 @@
+# Production profile.
+#
+# No defaults. Every value comes from the environment, and a missing one stops the boot with a
+# named placeholder rather than starting against something unintended.
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      leak-detection-threshold: 10000
+
+  flyway:
+    # Nothing may ever drop the schema in production, whatever a command-line flag says.
+    clean-disabled: true
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.oakebase: INFO

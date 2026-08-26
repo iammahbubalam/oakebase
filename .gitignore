@@ -31,6 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets — never commit ###
 .env
-Dockerfile
-docker-compose.yml
+.env.superseded
+.env.local
+*.pem
+*.key
