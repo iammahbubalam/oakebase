@@ -64,9 +64,54 @@ Dependencies flow **down only**. `purchasing` and `sales` never reference each o
 `identity` implements it. A module calls `authorization.require(...)` and never learns that
 `identity` exists.
 
-Package shape per module: `api/` (published) + `internal/`. Complex modules split `internal/` into `domain/ service/ persistence/ web/`.
-
 **Never name a package `interface`** — reserved word. Use `web` for HTTP, `api` for the published contract.
+
+---
+
+## Module template
+
+`organization` is the reference implementation. Copy its shape; do not copy it blindly.
+
+```
+<module>/
+├── api/                       published. The boundary test fails on any import of internal.
+│   ├── query/                 operations other modules may call — read-only by design
+│   ├── view/                  records those return. Never entities.
+│   ├── type/                  published vocabulary (enums)
+│   └── event/                 domain events, if the module publishes any
+└── internal/
+    ├── domain/                aggregates — where the business rules live
+    ├── error/                 the module's ErrorCode enum (exactly one file)
+    ├── persistence/           repositories
+    ├── service/               the transaction boundary. @Transactional lives here and nowhere else.
+    │   └── command/           command records
+    └── web/                   controllers
+        └── request/           request records
+```
+
+**Two rules, and the second matters more:**
+
+1. **One package, one kind of thing.** A folder holding services contains services. If you cannot
+   name what is in a package without saying "and", it needs splitting.
+2. **Create a package when its first file exists — never in advance.** An empty `api/event/` in a
+   module that publishes nothing is ceremony, and ceremony teaches the next reader that the
+   structure is decoration rather than meaning. `organization` has no `api/event/` because nothing
+   downstream reacts to a branch being renamed.
+
+**Deviate when the module is genuinely different, and say why in its plan.** The template fits
+modules with aggregates, a transaction boundary and endpoints. It does not fit everything:
+
+- `shared` is flat — value types only, no layers to separate
+- `platform` groups by concern (`api/error`, `api/jpa`, `api/web`) and then by mechanism
+  (`internal/outbox`, `internal/idempotency`), because those are independent mechanisms rather
+  than layers of one thing
+- a module with real domain events will grow `internal/domain/event/`; `accounting` may want
+  `internal/service/posting/` for the posting engine
+
+**Every `api/query` method gets a test.** That surface is what other modules depend on, and HTTP
+tests do not touch it — `organization` shipped six untested published methods before
+`PublishedApiIT` was written. Seed those tests with raw SQL, so a bug in a service cannot make a
+query test pass by agreeing with it.
 
 ---
 
