@@ -207,9 +207,14 @@ behaviour can be seen directly. Tests prove it did not break; the human confirms
 Any departure from the spec — a different mechanism, a changed table shape, a reordered phase —
 gets raised **before** it is implemented, and recorded in the `docs/PROGRESS.md` decision log after.
 
-### 6. Never commit unasked
+### 6. Never commit unasked — and never sign the commit
 
-Propose the commit and its message. The human decides when.
+Propose the commit and its message, then **stop**. The human runs it, or says "commit it".
+"I am committing this" is not asking. Approval for one commit is not approval for the next.
+
+**No Claude attribution in any commit message.** No `Co-Authored-By`, no session trailer, no
+mention of Claude or AI anywhere in the subject or body. These commits are published under the
+human's name; the message describes the change and the reasoning, and nothing about who wrote it.
 
 ---
 
