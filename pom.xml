@@ -41,9 +41,16 @@
         <testcontainers.version>1.21.3</testcontainers.version>
         <archunit.version>1.4.1</archunit.version>
         <!-- Testcontainers/docker-java default to Docker API 1.32; Docker Engine 25+ refuses
-             anything below 1.40 ("client version 1.32 is too old"). Surefire passes this as the
+             anything below 1.40 ("client version 1.32 is too old"). Failsafe passes this as the
              `api.version` system property. Override with -Ddocker.api.version=... -->
         <docker.api.version>1.44</docker.api.version>
+        <!-- `make it` sets this to run only the integration tests. Surefire has no built-in
+             property to skip itself while leaving Failsafe running. -->
+        <skipUnitTests>false</skipUnitTests>
+        <!-- Local database, used by the flyway plugin for `make migrate` / `make fresh`. -->
+        <db.url>jdbc:postgresql://localhost:5432/oakebase</db.url>
+        <db.user>oakebase</db.user>
+        <db.password>oakebase</db.password>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <start-class>com.oakebase.OakebaseApplication</start-class>
     </properties>
@@ -131,14 +138,65 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Unit + architecture tests: *Test.java. No Docker required, fast, run on every
+                 `mvn test`. Integration tests are excluded here and owned by Failsafe below. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <skipTests>${skipUnitTests}</skipTests>
+                    <excludes>
+                        <exclude>**/*IT.java</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+
+            <!-- Integration tests: *IT.java. Require Docker (Testcontainers), run on `mvn verify`.
+                 Failsafe fails the build in the verify phase, so a failing IT still breaks CI but
+                 does not stop the fast unit loop. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <includes>
+                        <include>**/*IT.java</include>
+                    </includes>
                     <systemPropertyVariables>
                         <api.version>${docker.api.version}</api.version>
                     </systemPropertyVariables>
                 </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Migrations against the local database without booting the application, so the
+                 schema can be rebuilt and inspected on its own. The application still runs
+                 Flyway itself at startup; this is the same migrations, driven by hand. -->
+            <plugin>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-maven-plugin</artifactId>
+                <configuration>
+                    <url>${db.url}</url>
+                    <user>${db.user}</user>
+                    <password>${db.password}</password>
+                    <locations>
+                        <location>filesystem:src/main/resources/db/migration</location>
+                    </locations>
+                    <cleanDisabled>false</cleanDisabled>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.flywaydb</groupId>
+                        <artifactId>flyway-database-postgresql</artifactId>
+                        <version>${flyway.version}</version>
+                    </dependency>
+                </dependencies>
             </plugin>
         </plugins>
     </build>

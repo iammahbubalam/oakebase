@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * they get the same trigger and the same assertion.
  */
 @DisplayName("baseline migration")
-class BaselineMigrationTest extends AbstractIntegrationTest {
+class BaselineMigrationIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;

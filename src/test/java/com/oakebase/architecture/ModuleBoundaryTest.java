@@ -7,6 +7,10 @@ import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
@@ -43,6 +47,39 @@ class ModuleBoundaryTest {
 
     private static String pkg(String module) {
         return ROOT + "." + module;
+    }
+
+    // ---------------------------------------------------------------- the guard
+    //
+    // Every rule below carries allowEmptyShould(true), because a module package legitimately
+    // holds no classes until its slice is built. That leniency has a sharp edge: a typo in a
+    // package name makes a rule match nothing and pass forever, so the suite stays green while
+    // enforcing nothing at all.
+    //
+    // This test closes that hole. It asserts MODULES and the packages on disk are the same set,
+    // in both directions, so a misspelled entry or an unregistered new module fails the build.
+
+    @Test
+    @DisplayName("MODULES matches the packages that actually exist")
+    void moduleListIsAccurate() {
+        Set<String> declared = Set.of(MODULES);
+
+        Set<String> onDisk = CLASSES.stream()
+                .map(c -> c.getPackageName())
+                .filter(p -> p.startsWith(ROOT + "."))
+                .map(p -> p.substring(ROOT.length() + 1))
+                .map(p -> p.contains(".") ? p.substring(0, p.indexOf('.')) : p)
+                .collect(Collectors.toSet());
+
+        assertThat(onDisk)
+                .as("a module package exists that MODULES does not declare — "
+                        + "register it here and in moduleDependenciesFollowTheMatrix()")
+                .isSubsetOf(declared);
+
+        assertThat(declared)
+                .as("MODULES declares a package that does not exist — typo, or a module "
+                        + "that was renamed. Every rule scoped to it is silently passing.")
+                .isSubsetOf(onDisk);
     }
 
     // ---------------------------------------------------------------- boundaries

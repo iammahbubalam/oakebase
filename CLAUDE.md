@@ -10,25 +10,33 @@ One deployment per business, configured not modified. Solo developer.
 
 ## Non-negotiable rules
 
-Violating any of these is a bug, not a style preference. Most are enforced by a test; the rest by review.
+Violating any of these is a bug, not a style preference.
 
-1. **A balance is never a stored field on a master-data entity.** No `product.quantity`, no `partner.balance`. Quantities live in the stock ledger, money in the general ledger.
-2. **An event may not enforce an invariant.** Stock reservation, credit checks and ledger posting are synchronous, in the same transaction. Events are for audit, notifications, read models, integrations.
-3. **Ledgers are append-only.** `journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation` — `UPDATE` and `DELETE` are revoked from the application role. Corrections are reversing entries.
-4. **A module imports another module's `api/` package and nothing else.** Never `internal/`, never its tables.
-5. **`@Transactional` only in `internal/service`.** Not on controllers, not on repositories, not on aggregates.
-6. **One command = one application service method = one transaction.**
-7. **Every mutable aggregate root carries `@Version`.**
-8. **Money is `BigDecimal` / `NUMERIC(19,4)`. Quantity is `NUMERIC(19,6)`.** Never `double`, never `float`.
-8a. **Every document and every ledger movement carries `occurred_at`.** Reports, ledgers and period filtering use it; `created_at` is for audit. Collapsing them makes month-close and back-dated entries impossible.
-9. **All schema through Flyway.** `ddl-auto` stays `validate` forever.
-10. **Entities are never exposed by controllers.** DTOs are records.
-11. **Authorization checks permission AND scope**, at the application service boundary — never only in a controller.
-12. **Every state-changing endpoint accepts `Idempotency-Key`.**
-13. **Every event handler is idempotent.** Delivery is at-least-once.
-14. **No secret in any committed file.** No hardcoded fallback signing secret — absent secret means refuse to start.
-15. **Out-of-scope entities return 404, not 403.** A 403 confirms the record exists.
-16. **Rich aggregates, not anemic ones.** Business rules live in aggregate methods. Services orchestrate and own the transaction; they do not contain the rules.
+Each rule is tagged with what actually enforces it **today**, not what should:
+
+`[test]` the build fails · `[db]` the database refuses · `[config]` a setting prevents it ·
+`[review]` nothing checks it — only care does · `[plan NN]` a test arrives with that slice
+
+Keep these tags honest. A rule marked `[test]` that no test covers is worse than one marked
+`[review]`, because it buys false confidence.
+
+1. `[review]` **A balance is never a stored field on a master-data entity.** No `product.quantity`, no `partner.balance`. Quantities live in the stock ledger, money in the general ledger.
+2. `[review]` **An event may not enforce an invariant.** Stock reservation, credit checks and ledger posting are synchronous, in the same transaction. Events are for audit, notifications, read models, integrations.
+3. `[db]` **Ledgers are append-only.** `journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation` — `UPDATE` and `DELETE` are blocked by the `platform.forbid_mutation()` trigger, which binds every role including the owner. Corrections are reversing entries.
+4. `[test]` **A module imports another module's `api/` package and nothing else.** Never `internal/`, never its tables.
+5. `[test]` **`@Transactional` only in `internal/service`.** Not on controllers, not on repositories, not on aggregates.
+6. `[review]` **One command = one application service method = one transaction.**
+7. `[review]` **Every mutable aggregate root carries `@Version`.**
+8. `[test]` **Money is `BigDecimal` / `NUMERIC(19,4)`. Quantity is `NUMERIC(19,6)`.** Never `double`, never `float`. *(The test covers fields; method signatures are review.)*
+8a. `[review]` **Every document and every ledger movement carries `occurred_at`.** Reports, ledgers and period filtering use it; `created_at` is for audit. Collapsing them makes month-close and back-dated entries impossible.
+9. `[config]` **All schema through Flyway.** `ddl-auto` stays `validate` forever.
+10. `[review]` **Entities are never exposed by controllers.** DTOs are records.
+11. `[plan 02]` **Authorization checks permission AND scope**, at the application service boundary — never only in a controller.
+12. `[plan 03]` **Every state-changing endpoint accepts `Idempotency-Key`.**
+13. `[review]` **Every event handler is idempotent.** Delivery is at-least-once.
+14. `[review]` **No secret in any committed file.** No hardcoded fallback signing secret — absent secret means refuse to start.
+15. `[plan 02]` **Out-of-scope entities return 404, not 403.** A 403 confirms the record exists.
+16. `[review]` **Rich aggregates, not anemic ones.** Business rules live in aggregate methods. Services orchestrate and own the transaction; they do not contain the rules.
 
 ---
 
