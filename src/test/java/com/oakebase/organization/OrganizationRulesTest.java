@@ -1,9 +1,9 @@
 package com.oakebase.organization;
 
-import com.oakebase.organization.api.WarehouseType;
-import com.oakebase.platform.api.CommonError;
-import com.oakebase.platform.api.DomainException;
-import com.oakebase.platform.api.Problem;
+import com.oakebase.organization.api.type.WarehouseType;
+import com.oakebase.platform.api.error.CommonError;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.error.Problem;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.organization.internal.domain.Warehouse;

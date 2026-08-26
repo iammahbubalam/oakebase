@@ -1,4 +1,4 @@
-package com.oakebase.organization.api;
+package com.oakebase.organization.api.view;
 
 import com.oakebase.shared.Address;
 import com.oakebase.shared.Code;

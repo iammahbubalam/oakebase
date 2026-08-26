@@ -1,13 +1,15 @@
 package com.oakebase.organization.internal.service;
 
-import com.oakebase.organization.api.WarehouseQuery;
-import com.oakebase.organization.api.WarehouseView;
-import com.oakebase.organization.internal.domain.Branch;
+import com.oakebase.organization.internal.service.command.CreateWarehouseCommand;
+import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
+import com.oakebase.organization.api.query.WarehouseQuery;
+import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.organization.internal.domain.Warehouse;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.WarehouseRepository;
-import com.oakebase.platform.api.DomainException;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
+import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +18,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.oakebase.organization.internal.service.OrganizationError.WAREHOUSE_BRANCH_INACTIVE;
-import static com.oakebase.organization.internal.service.OrganizationError.WAREHOUSE_CODE_TAKEN;
-import static com.oakebase.organization.internal.service.OrganizationError.WAREHOUSE_NOT_FOUND;
+import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_BRANCH_INACTIVE;
+import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_CODE_TAKEN;
+import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_NOT_FOUND;
 
 /**
  * The transaction boundary for warehouses.
@@ -56,6 +58,7 @@ public class WarehouseService implements WarehouseQuery {
     public WarehouseView update(UUID id, UpdateWarehouseCommand command) {
         Warehouse warehouse = require(id);
         warehouse.update(command.name(), command.type(), command.allowNegativeStock());
+        warehouses.flush();
         return toView(warehouse);
     }
 
@@ -67,6 +70,7 @@ public class WarehouseService implements WarehouseQuery {
     public WarehouseView archive(UUID id) {
         Warehouse warehouse = require(id);
         warehouse.archive();
+        warehouses.flush();
         return toView(warehouse);
     }
 
@@ -75,6 +79,7 @@ public class WarehouseService implements WarehouseQuery {
         Warehouse warehouse = require(id);
         requireActiveBranch(warehouse.getBranchId());
         warehouse.activate();
+        warehouses.flush();
         return toView(warehouse);
     }
 
@@ -87,7 +92,7 @@ public class WarehouseService implements WarehouseQuery {
 
     @Override
     public boolean existsAndActive(UUID id) {
-        return warehouses.findById(id).filter(Warehouse::isActive).isPresent();
+        return warehouses.existsByIdAndStatus(id, LifecycleStatus.ACTIVE);
     }
 
     @Override
@@ -99,7 +104,7 @@ public class WarehouseService implements WarehouseQuery {
 
     @Override
     public Optional<UUID> branchOf(UUID warehouseId) {
-        return warehouses.findById(warehouseId).map(Warehouse::getBranchId);
+        return warehouses.findBranchIdById(warehouseId);
     }
 
     /**
@@ -109,12 +114,19 @@ public class WarehouseService implements WarehouseQuery {
      */
     @Override
     public boolean allowsNegativeStock(UUID warehouseId) {
-        return warehouses.findById(warehouseId)
-                .map(Warehouse::isAllowNegativeStock)
-                .orElse(false);
+        return warehouses.findAllowNegativeStockById(warehouseId).orElse(false);
     }
 
-    Warehouse require(UUID id) {
+    /**
+     * The read a controller needs: the view, or a 404. Keeps error codes out of the web layer —
+     * a controller that constructs its own {@code NOT_FOUND} is a second place the taxonomy can
+     * drift.
+     */
+    public WarehouseView getById(UUID id) {
+        return toView(require(id));
+    }
+
+    private Warehouse require(UUID id) {
         return warehouses.findById(id)
                 .orElseThrow(() -> DomainException.notFound(WAREHOUSE_NOT_FOUND, "warehouse", id));
     }
@@ -122,9 +134,7 @@ public class WarehouseService implements WarehouseQuery {
     // ---------------------------------------------------------------- helpers
 
     private void requireActiveBranch(UUID branchId) {
-        boolean active = branches.findById(branchId).filter(Branch::isActive).isPresent();
-
-        if (!active) {
+        if (!branches.existsByIdAndStatus(branchId, LifecycleStatus.ACTIVE)) {
             throw DomainException.conflict(WAREHOUSE_BRANCH_INACTIVE,
                     "branch " + branchId + " does not exist or is archived",
                     Map.of("branchId", branchId.toString()));
@@ -139,7 +149,7 @@ public class WarehouseService implements WarehouseQuery {
         }
     }
 
-    static WarehouseView toView(Warehouse warehouse) {
+    private static WarehouseView toView(Warehouse warehouse) {
         return new WarehouseView(
                 warehouse.getId(),
                 warehouse.getBranchId(),

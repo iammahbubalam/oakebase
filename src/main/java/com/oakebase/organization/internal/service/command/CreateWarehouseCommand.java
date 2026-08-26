@@ -1,6 +1,6 @@
-package com.oakebase.organization.internal.service;
+package com.oakebase.organization.internal.service.command;
 
-import com.oakebase.organization.api.WarehouseType;
+import com.oakebase.organization.api.type.WarehouseType;
 import com.oakebase.shared.Code;
 
 import java.util.UUID;

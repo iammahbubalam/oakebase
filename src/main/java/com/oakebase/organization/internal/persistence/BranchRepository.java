@@ -20,4 +20,7 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
     /** Guards archiving an organization that still has live branches. */
     boolean existsByOrganizationIdAndStatus(UUID organizationId, LifecycleStatus status);
+
+    /** Existence check without loading the aggregate. See OrganizationRepository. */
+    boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
 }

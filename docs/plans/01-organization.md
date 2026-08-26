@@ -1,6 +1,10 @@
 # Plan 01 — `organization` module
 
-Status: **awaiting approval** · revision 2 · 2026-08-26 · Phase 1
+Status: **DONE** · revision 2 · implemented 2026-08-27 · Phase 1
+
+> Delivered. 85 tests green. Deviations from this plan are in the `docs/PROGRESS.md`
+> decision log: JPA base classes moved to `platform.api`, and services flush before
+> returning a view so the ETag reflects the post-write version.
 
 > Revision 2 folds in a self-review: immutable codes, `Address` as a shared value object,
 > organization timezone, `If-Match` optimistic locking, unarchive, `Idempotency-Key` removed

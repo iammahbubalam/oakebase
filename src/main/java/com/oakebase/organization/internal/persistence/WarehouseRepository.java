@@ -4,6 +4,7 @@ import com.oakebase.organization.internal.domain.Warehouse;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,4 +21,18 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
 
     /** Guards archiving a branch that still has live warehouses. */
     boolean existsByBranchIdAndStatus(UUID branchId, LifecycleStatus status);
+
+    /** Existence check without loading the aggregate. */
+    boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
+
+    /**
+     * Projections, not entities. Inventory asks these on the hot path of every stock movement;
+     * loading a whole warehouse to read one column would be wasteful, and would put an entity in
+     * the caller's hands that it has no business holding.
+     */
+    @Query("select w.branchId from Warehouse w where w.id = :id")
+    Optional<UUID> findBranchIdById(UUID id);
+
+    @Query("select w.allowNegativeStock from Warehouse w where w.id = :id")
+    Optional<Boolean> findAllowNegativeStockById(UUID id);
 }

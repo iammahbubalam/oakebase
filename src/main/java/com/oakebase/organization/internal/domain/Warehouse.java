@@ -1,9 +1,9 @@
 package com.oakebase.organization.internal.domain;
 
-import com.oakebase.organization.api.WarehouseType;
+import com.oakebase.organization.api.type.WarehouseType;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.Text;
-import com.oakebase.platform.api.LifecycleEntity;
+import com.oakebase.platform.api.jpa.LifecycleEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

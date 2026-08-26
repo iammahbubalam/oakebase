@@ -1,6 +1,6 @@
-package com.oakebase.organization.internal.service;
+package com.oakebase.organization.internal.service.command;
 
-import com.oakebase.organization.api.WarehouseType;
+import com.oakebase.organization.api.type.WarehouseType;
 
 /** Code and owning branch are absent — a warehouse never moves between branches. */
 public record UpdateWarehouseCommand(

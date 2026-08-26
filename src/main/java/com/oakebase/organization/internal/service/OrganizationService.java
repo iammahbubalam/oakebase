@@ -1,11 +1,13 @@
 package com.oakebase.organization.internal.service;
 
-import com.oakebase.organization.api.OrganizationQuery;
-import com.oakebase.organization.api.OrganizationView;
+import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
+import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
+import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
-import com.oakebase.platform.api.DomainException;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
@@ -17,9 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.oakebase.organization.internal.service.OrganizationError.ORGANIZATION_CODE_TAKEN;
-import static com.oakebase.organization.internal.service.OrganizationError.ORGANIZATION_HAS_ACTIVE_BRANCHES;
-import static com.oakebase.organization.internal.service.OrganizationError.ORGANIZATION_NOT_FOUND;
+import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_CODE_TAKEN;
+import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_BRANCHES;
+import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_NOT_FOUND;
 
 /**
  * The transaction boundary for organizations.
@@ -62,6 +64,11 @@ public class OrganizationService implements OrganizationQuery {
         Organization organization = require(id);
         organization.update(command.name(), command.legalName(), command.bin(),
                 command.fiscalYearStartMonth(), command.timezone());
+
+        // Flush so the returned view carries the incremented @Version. Without it the response —
+        // and the ETag built from it — reports the pre-update value, and the client's next
+        // If-Match is stale on arrival.
+        organizations.flush();
         return toView(organization);
     }
 
@@ -80,6 +87,7 @@ public class OrganizationService implements OrganizationQuery {
         }
 
         organization.archive();
+        organizations.flush();
         return toView(organization);
     }
 
@@ -87,6 +95,7 @@ public class OrganizationService implements OrganizationQuery {
     public OrganizationView activate(UUID id) {
         Organization organization = require(id);
         organization.activate();
+        organizations.flush();
         return toView(organization);
     }
 
@@ -103,7 +112,7 @@ public class OrganizationService implements OrganizationQuery {
 
     @Override
     public boolean existsAndActive(UUID id) {
-        return organizations.findById(id).filter(Organization::isActive).isPresent();
+        return organizations.existsByIdAndStatus(id, LifecycleStatus.ACTIVE);
     }
 
     @Override
@@ -111,8 +120,16 @@ public class OrganizationService implements OrganizationQuery {
         return require(id).getTimezone();
     }
 
-    /** Used by the web layer, which needs the entity's version for an ETag. */
-    Organization require(UUID id) {
+    /**
+     * The read a controller needs: the view, or a 404. Keeps error codes out of the web layer —
+     * a controller that constructs its own {@code NOT_FOUND} is a second place the taxonomy can
+     * drift.
+     */
+    public OrganizationView getById(UUID id) {
+        return toView(require(id));
+    }
+
+    private Organization require(UUID id) {
         return organizations.findById(id)
                 .orElseThrow(() -> DomainException.notFound(
                         ORGANIZATION_NOT_FOUND, "organization", id));
@@ -128,7 +145,7 @@ public class OrganizationService implements OrganizationQuery {
         }
     }
 
-    static OrganizationView toView(Organization organization) {
+    private static OrganizationView toView(Organization organization) {
         return new OrganizationView(
                 organization.getId(),
                 organization.getCode(),

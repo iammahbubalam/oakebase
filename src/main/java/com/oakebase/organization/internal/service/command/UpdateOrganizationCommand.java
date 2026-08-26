@@ -1,4 +1,4 @@
-package com.oakebase.organization.internal.service;
+package com.oakebase.organization.internal.service.command;
 
 /** Code and base currency are absent by design — neither is editable. */
 public record UpdateOrganizationCommand(

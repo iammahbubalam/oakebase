@@ -1,5 +1,6 @@
-package com.oakebase.organization.api;
+package com.oakebase.organization.api.query;
 
+import com.oakebase.organization.api.view.BranchView;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.oakebase.organization.api;
+package com.oakebase.organization.api.type;
 
 /**
  * What a warehouse is for. Published, because inventory reads it when deciding how stock may move.

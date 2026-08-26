@@ -1,4 +1,4 @@
-package com.oakebase.organization.internal.service;
+package com.oakebase.organization.internal.service.command;
 
 import com.oakebase.shared.Code;
 

@@ -1,13 +1,14 @@
 package com.oakebase.organization.internal.service;
 
-import com.oakebase.organization.api.BranchQuery;
-import com.oakebase.organization.api.BranchView;
+import com.oakebase.organization.internal.service.command.CreateBranchCommand;
+import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
+import com.oakebase.organization.api.query.BranchQuery;
+import com.oakebase.organization.api.view.BranchView;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
 import com.oakebase.organization.internal.persistence.WarehouseRepository;
-import com.oakebase.organization.internal.domain.Organization;
-import com.oakebase.platform.api.DomainException;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
@@ -18,10 +19,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.oakebase.organization.internal.service.OrganizationError.BRANCH_CODE_TAKEN;
-import static com.oakebase.organization.internal.service.OrganizationError.BRANCH_HAS_ACTIVE_WAREHOUSES;
-import static com.oakebase.organization.internal.service.OrganizationError.BRANCH_NOT_FOUND;
-import static com.oakebase.organization.internal.service.OrganizationError.BRANCH_ORGANIZATION_INACTIVE;
+import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_CODE_TAKEN;
+import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_HAS_ACTIVE_WAREHOUSES;
+import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_NOT_FOUND;
+import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_ORGANIZATION_INACTIVE;
 
 /**
  * The transaction boundary for branches.
@@ -63,6 +64,7 @@ public class BranchService implements BranchQuery {
     public BranchView update(UUID id, UpdateBranchCommand command) {
         Branch branch = require(id);
         branch.update(command.name(), command.address(), command.phone(), command.email());
+        branches.flush();
         return toView(branch);
     }
 
@@ -77,6 +79,7 @@ public class BranchService implements BranchQuery {
         }
 
         branch.archive();
+        branches.flush();
         return toView(branch);
     }
 
@@ -89,6 +92,7 @@ public class BranchService implements BranchQuery {
         Branch branch = require(id);
         requireActiveOrganization(branch.getOrganizationId());
         branch.activate();
+        branches.flush();
         return toView(branch);
     }
 
@@ -101,7 +105,7 @@ public class BranchService implements BranchQuery {
 
     @Override
     public boolean existsAndActive(UUID id) {
-        return branches.findById(id).filter(Branch::isActive).isPresent();
+        return branches.existsByIdAndStatus(id, LifecycleStatus.ACTIVE);
     }
 
     @Override
@@ -111,7 +115,16 @@ public class BranchService implements BranchQuery {
                 .toList();
     }
 
-    Branch require(UUID id) {
+    /**
+     * The read a controller needs: the view, or a 404. Keeps error codes out of the web layer —
+     * a controller that constructs its own {@code NOT_FOUND} is a second place the taxonomy can
+     * drift.
+     */
+    public BranchView getById(UUID id) {
+        return toView(require(id));
+    }
+
+    private Branch require(UUID id) {
         return branches.findById(id)
                 .orElseThrow(() -> DomainException.notFound(BRANCH_NOT_FOUND, "branch", id));
     }
@@ -119,11 +132,7 @@ public class BranchService implements BranchQuery {
     // ---------------------------------------------------------------- helpers
 
     private void requireActiveOrganization(UUID organizationId) {
-        boolean active = organizations.findById(organizationId)
-                .filter(Organization::isActive)
-                .isPresent();
-
-        if (!active) {
+        if (!organizations.existsByIdAndStatus(organizationId, LifecycleStatus.ACTIVE)) {
             // Deliberately one code for "missing" and "archived". Distinguishing them tells a
             // caller that an organization it cannot use nonetheless exists.
             throw DomainException.conflict(BRANCH_ORGANIZATION_INACTIVE,
@@ -140,7 +149,7 @@ public class BranchService implements BranchQuery {
         }
     }
 
-    static BranchView toView(Branch branch) {
+    private static BranchView toView(Branch branch) {
         return new BranchView(
                 branch.getId(),
                 branch.getOrganizationId(),

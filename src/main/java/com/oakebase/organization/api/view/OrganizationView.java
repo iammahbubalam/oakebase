@@ -1,4 +1,4 @@
-package com.oakebase.organization.api;
+package com.oakebase.organization.api.view;
 
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;

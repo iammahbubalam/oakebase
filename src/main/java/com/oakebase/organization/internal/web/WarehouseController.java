@@ -1,0 +1,80 @@
+package com.oakebase.organization.internal.web;
+
+import com.oakebase.organization.internal.web.request.CreateWarehouseRequest;
+import com.oakebase.organization.internal.web.request.UpdateWarehouseRequest;
+import com.oakebase.organization.internal.service.command.CreateWarehouseCommand;
+import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
+import com.oakebase.organization.api.view.WarehouseView;
+import com.oakebase.organization.internal.service.WarehouseService;
+import com.oakebase.platform.api.web.ETag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.List;
+import java.util.UUID;
+
+/** HTTP for warehouses. Conventions as in {@link OrganizationController}. */
+@RestController
+@RequestMapping("/api/v1")
+class WarehouseController {
+
+    private final WarehouseService warehouses;
+
+    WarehouseController(WarehouseService warehouses) {
+        this.warehouses = warehouses;
+    }
+
+    @GetMapping("/branches/{branchId}/warehouses")
+    List<WarehouseView> listByBranch(@PathVariable UUID branchId) {
+        return warehouses.findByBranch(branchId);
+    }
+
+    @GetMapping("/warehouses/{id}")
+    ResponseEntity<WarehouseView> get(@PathVariable UUID id) {
+        return withETag(warehouses.getById(id));
+    }
+
+    @PostMapping("/warehouses")
+    ResponseEntity<WarehouseView> create(
+            @Valid @RequestBody CreateWarehouseRequest request) {
+
+        WarehouseView created = warehouses.create(new CreateWarehouseCommand(
+                request.branchId(), request.code(), request.name(),
+                request.typeOrDefault(), request.allowNegativeOrDefault()));
+
+        return ResponseEntity
+                .created(UriComponentsBuilder.fromPath("/api/v1/warehouses/{id}")
+                        .buildAndExpand(created.id()).toUri())
+                .eTag(ETag.of(created.version()))
+                .body(created);
+    }
+
+    @PutMapping("/warehouses/{id}")
+    ResponseEntity<WarehouseView> update(
+            @PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody UpdateWarehouseRequest request) {
+
+        ETag.verify(ifMatch, warehouses.getById(id).version());
+
+        return withETag(warehouses.update(id, new UpdateWarehouseCommand(
+                request.name(), request.typeOrDefault(), request.allowNegativeOrDefault())));
+    }
+
+    @PostMapping("/warehouses/{id}/archive")
+    ResponseEntity<WarehouseView> archive(@PathVariable UUID id) {
+        return withETag(warehouses.archive(id));
+    }
+
+    @PostMapping("/warehouses/{id}/activate")
+    ResponseEntity<WarehouseView> activate(@PathVariable UUID id) {
+        return withETag(warehouses.activate(id));
+    }
+
+    private static ResponseEntity<WarehouseView> withETag(WarehouseView view) {
+        return ResponseEntity.ok().eTag(ETag.of(view.version())).body(view);
+    }
+}
