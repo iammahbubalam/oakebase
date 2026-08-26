@@ -20,6 +20,7 @@ Violating any of these is a bug, not a style preference. Most are enforced by a 
 6. **One command = one application service method = one transaction.**
 7. **Every mutable aggregate root carries `@Version`.**
 8. **Money is `BigDecimal` / `NUMERIC(19,4)`. Quantity is `NUMERIC(19,6)`.** Never `double`, never `float`.
+8a. **Every document and every ledger movement carries `occurred_at`.** Reports, ledgers and period filtering use it; `created_at` is for audit. Collapsing them makes month-close and back-dated entries impossible.
 9. **All schema through Flyway.** `ddl-auto` stays `validate` forever.
 10. **Entities are never exposed by controllers.** DTOs are records.
 11. **Authorization checks permission AND scope**, at the application service boundary — never only in a controller.
@@ -59,10 +60,11 @@ Package shape per module: `api/` (published) + `internal/`. Complex modules spli
 | | |
 |---|---|
 | Schema | One Postgres schema per module |
-| Keys | `uuid` via `uuidv7()` |
+| Keys | **UUIDv7.** Entities: `@UuidGenerator(style = Style.VERSION_7)` (Hibernate). Raw SQL: `DEFAULT uuidv7()` (Postgres 18). **Never hand-roll a generator.** |
 | Tables | `snake_case`, singular, `*_id` references |
 | Enums | `varchar` + `CHECK`. Not Postgres enum types, never ordinals. |
-| Timestamps | `timestamptz` UTC. Business dates are `date`. |
+| Timestamps | `timestamptz`, UTC. **`occurred_at` = when it happened in the business; `created_at` = when this system was told.** Never one column for both. |
+| Business dates | `timestamptz`, not `date` — two movements on the same afternoon still need a definite order |
 | Cross-module FK | None. Plain `uuid` column, no constraint. Within a module, use FKs freely. |
 | Errors | `MODULE.CONDITION` codes, one `DomainException` hierarchy, one `@RestControllerAdvice` |
 | Endpoints | `/api/v1`. State transitions are commands (`POST /sales-orders/{id}/confirm`), not `PATCH status`. |

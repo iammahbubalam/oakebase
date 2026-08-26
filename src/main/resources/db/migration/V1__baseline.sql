@@ -4,6 +4,18 @@
 -- Module tables live in their own migrations; this file owns only the foundation.
 --
 -- See docs/architecture/02-architecture-specification.md §7.
+--
+-- Identifiers: UUIDv7 everywhere. Time-ordered, so inserts append rather than scatter the index,
+-- and an aggregate holds its identity before it is persisted. Two stable generators, no hand-rolled
+-- code: Hibernate's @UuidGenerator(style = VERSION_7) for JPA entities, and this DEFAULT uuidv7()
+-- for rows written by raw SQL — which also acts as a backstop if an id is ever omitted.
+--
+-- Timestamps: two distinct meanings, never collapsed into one column.
+--   occurred_at  when the event happened in the business  → reports, ledgers, period filtering
+--   created_at   when this system was told about it       → audit, debugging
+-- They match when work is entered as it happens and diverge whenever it is not: goods received
+-- Thursday and keyed on Sunday, a June expense posted on 3 July. Business dates are timestamptz,
+-- never date, because two movements on the same afternoon still need a definite order.
 
 -- ---------------------------------------------------------------- schemas
 -- One schema per module. Cross-schema access is visible in review, and it makes the
@@ -48,7 +60,7 @@ COMMENT ON FUNCTION platform.forbid_mutation() IS
 
 CREATE TABLE platform.idempotency_key
 (
-    id              uuid PRIMARY KEY,
+    id              uuid PRIMARY KEY DEFAULT uuidv7(),
     endpoint        varchar(200) NOT NULL,
     key_value       varchar(200) NOT NULL,
     request_hash    varchar(64)  NOT NULL,
@@ -71,7 +83,7 @@ COMMENT ON COLUMN platform.idempotency_key.request_hash IS
 
 CREATE TABLE platform.outbox
 (
-    id             uuid PRIMARY KEY,
+    id             uuid PRIMARY KEY DEFAULT uuidv7(),
     event_type     varchar(200) NOT NULL,
     aggregate_type varchar(100),
     aggregate_id   uuid,
@@ -96,7 +108,7 @@ CREATE INDEX outbox_unpublished_idx
 
 CREATE TABLE platform.audit_log
 (
-    id             uuid PRIMARY KEY,
+    id             uuid PRIMARY KEY DEFAULT uuidv7(),
     occurred_at    timestamptz  NOT NULL DEFAULT now(),
     actor_id       uuid,
     action         varchar(100) NOT NULL,

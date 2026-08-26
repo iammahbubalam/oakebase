@@ -1,6 +1,5 @@
 package com.oakebase.platform;
 
-import com.oakebase.shared.Uuid7;
 import com.oakebase.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,11 +50,11 @@ class BaselineMigrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("audit_log rejects UPDATE and DELETE")
     void auditLogIsAppendOnly() {
-        UUID id = Uuid7.generate();
-        jdbc.update("""
-                INSERT INTO platform.audit_log (id, action, entity_type, entity_id)
-                VALUES (?, 'CREATE', 'Probe', ?)
-                """, id, Uuid7.generate());
+        UUID id = jdbc.queryForObject("""
+                INSERT INTO platform.audit_log (action, entity_type)
+                VALUES ('CREATE', 'Probe')
+                RETURNING id
+                """, UUID.class);
 
         assertThatThrownBy(() ->
                 jdbc.update("UPDATE platform.audit_log SET action = 'TAMPER' WHERE id = ?", id))
@@ -73,11 +72,11 @@ class BaselineMigrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("outbox stays mutable — the poller has to stamp it")
     void outboxIsNotAppendOnly() {
-        UUID id = Uuid7.generate();
-        jdbc.update("""
-                INSERT INTO platform.outbox (id, event_type, payload, occurred_at)
-                VALUES (?, 'Probe', '{}'::jsonb, now())
-                """, id);
+        UUID id = jdbc.queryForObject("""
+                INSERT INTO platform.outbox (event_type, payload, occurred_at)
+                VALUES ('Probe', '{}'::jsonb, now())
+                RETURNING id
+                """, UUID.class);
 
         int updated = jdbc.update(
                 "UPDATE platform.outbox SET published_at = now() WHERE id = ?", id);
@@ -86,12 +85,23 @@ class BaselineMigrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("generated ids are UUIDv7 and time-ordered")
-    void idsAreTimeOrdered() {
-        UUID earlier = Uuid7.generate();
-        UUID later = Uuid7.generate();
+    @DisplayName("database-assigned ids are UUIDv7 and time-ordered")
+    void databaseAssignsTimeOrderedIds() {
+        UUID first = jdbc.queryForObject(
+                "INSERT INTO platform.audit_log (action, entity_type) "
+                        + "VALUES ('PROBE', 'Order') RETURNING id", UUID.class);
+        UUID second = jdbc.queryForObject(
+                "INSERT INTO platform.audit_log (action, entity_type) "
+                        + "VALUES ('PROBE', 'Order') RETURNING id", UUID.class);
 
-        assertThat(earlier.version()).isEqualTo(7);
-        assertThat(Uuid7.timestampOf(later)).isGreaterThanOrEqualTo(Uuid7.timestampOf(earlier));
+        assertThat(first).isNotNull();
+        assertThat(second).isNotNull();
+        assertThat(first.version()).isEqualTo(7);
+        assertThat(second.version()).isEqualTo(7);
+
+        // v7 embeds a millisecond timestamp in the high 48 bits, so ids sort in creation order.
+        // This is the property a random v4 key does not have, and the reason inserts append
+        // to the index instead of scattering across it.
+        assertThat(first.toString()).isLessThan(second.toString());
     }
 }
