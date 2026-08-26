@@ -125,7 +125,13 @@ class ModuleBoundaryTest {
 
                 .whereLayer("organization").mayOnlyBeAccessedByLayers(
                         "identity", "inventory", "accounting", "purchasing", "sales")
-                .whereLayer("identity").mayOnlyBeAccessedByLayers("purchasing", "sales")
+                // Nothing imports identity. Every module needs an authorization check, and
+                // identity already depends on organization for scope assignments — so letting
+                // organization import identity back would be a cycle this test would fail on.
+                // The contract (AuthorizationService, CurrentUser, Permission, ScopeRef) lives in
+                // platform.api.security, which everyone may depend on; identity supplies the
+                // implementation at runtime. Dependency inversion, and it keeps the graph acyclic.
+                .whereLayer("identity").mayNotBeAccessedByAnyLayer()
                 .whereLayer("catalog").mayOnlyBeAccessedByLayers("inventory", "purchasing", "sales")
                 .whereLayer("partner").mayOnlyBeAccessedByLayers("accounting", "purchasing", "sales")
                 .whereLayer("inventory").mayOnlyBeAccessedByLayers("purchasing", "sales")

@@ -46,6 +46,7 @@ Keep these tags honest. A rule marked `[test]` that no test covers is worse than
 shared      value types (Money, Quantity). Depends on nothing.
 platform    errors · idempotency · audit · sequences · events · security
 identity    users · roles · permissions · scope assignments      → organization
+            implements platform's AuthorizationService; NO module imports identity directly
 organization  organization · branch · warehouse
 catalog     product · category · UoM · tax code · price
 partner     party + CUSTOMER/SUPPLIER roles
@@ -56,6 +57,12 @@ sales       SO → delivery → invoice → receipt                     → inve
 ```
 
 Dependencies flow **down only**. `purchasing` and `sales` never reference each other. No cycles — the boundary test proves it.
+
+**Authorization is inverted.** Every module checks permissions, and `identity` already depends on
+`organization` for scope assignments — so importing `identity` back would be a cycle. The contract
+(`AuthorizationService`, `CurrentUser`, `Permission`, `ScopeRef`) lives in `platform/api/security`;
+`identity` implements it. A module calls `authorization.require(...)` and never learns that
+`identity` exists.
 
 Package shape per module: `api/` (published) + `internal/`. Complex modules split `internal/` into `domain/ service/ persistence/ web/`.
 

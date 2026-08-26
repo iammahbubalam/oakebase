@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 1 — Organization done.** `identity` (plan 02) is next. |
-| Next action | Write `docs/plans/02-identity.md`, then correct the dependency matrix (identity is reached through `platform.api`, not directly) |
+| Current phase | **Phase 1** — `organization` done and committed. `identity` is next. |
+| Next action | Write `docs/plans/02-identity.md` for approval. Nothing blocks it. |
 | Last updated | 2026-08-27 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 85 tests green (59 unit, 26 integration) |
+| Build | `./mvnw verify` — 97 tests green (63 unit, 34 integration), zero warnings |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -29,7 +29,7 @@ Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mec
 - [ ] **Outbox** — table done; still needs `@TransactionalEventListener(AFTER_COMMIT)` dispatch, `@Scheduled` poller using `SELECT ... FOR UPDATE SKIP LOCKED`, retry with backoff (spec §11.2)
 - [ ] **Security** — JWT filter, refresh token store. Secret from env; **refuse to start if absent**.
 - [ ] **Observability** — structured JSON logging, correlation ID in MDC, OTel wiring, Micrometer
-- [ ] **CI** — `mvn verify` runs unit + boundary + integration tests
+- [x] **CI** — `.github/workflows/build.yml`: `mvn verify` on every push, plus a check that the generated error catalog was committed
 
 **Exit criterion:** the boundary test fails on a deliberate violation, and `mvn verify` is green without it.
 
@@ -121,6 +121,8 @@ Deviations from the spec, and choices the spec left open. Append; do not rewrite
 | 2026-08-27 | **Postgres 18 volume is `/var/lib/postgresql`, not `/var/lib/postgresql/data`.** | PG18 moved PGDATA to `/var/lib/postgresql/18/docker` and declares the volume one level up. The pre-18 path silently produces a container that loses everything on recreate. |
 | 2026-08-27 | **No `char(n)` anywhere — `varchar` + `CHECK`.** | Postgres stores `char(n)` as `bpchar` and space-pads to width, so `'BD'` and `'BD '` compare oddly, and Hibernate refuses the type against a `String` field. **Spec §7.2 still says `currency_code CHAR(3)` — fix before accounting.** |
 | 2026-08-27 | **Shared JPA base classes** `AuditableEntity` / `LifecycleEntity`, plus `Code`, `Text`, `LifecycleStatus` in `shared`. | Three aggregates would otherwise have duplicated id, audit columns, `@Version`, equals/hashCode, status lifecycle and text helpers. `Branch` fell from 230 to 106 lines. `@Version` is inherited, so rule 7 cannot be forgotten. `LifecycleStatus` moved out of `organization/api` so catalog and partner need not import another module to agree on two words. |
+| 2026-08-27 | **Authorization inverted; dependency matrix corrected.** `identity` is now `mayNotBeAccessedByAnyLayer()`. The contract (`AuthorizationService`, `CurrentUser`, `Permission`, `ScopeRef`) will live in `platform/api/security`; `identity` implements it. | The matrix said `identity` was reachable only by `purchasing` and `sales`, which was wrong twice over: every module needs a permission check, and `identity` already depends on `organization` for scope assignments — so `organization → identity` would be a **cycle** the boundary test fails on. Inverting it keeps the graph acyclic and means a module calls `authorization.require(...)` without learning that `identity` exists. Corrected in `CLAUDE.md`, spec §5.2, and `ModuleBoundaryTest`. |
+| 2026-08-27 | **Spec §7.2 `currency_code CHAR(3)` → `varchar(3)` + CHECK.** | Same `bpchar` padding trap that broke `address_country` during plan 01. Fixed in the spec before `accounting` copies it. |
 | 2026-08-27 | **Error design fixed for scale.** One exception class (`DomainException`); a failure is an `ErrorCode` enum constant. Moved to `platform/api/error/`. Codes carry `description()`. Three new tests: global code uniqueness, `MODULE.CONDITION` naming, and generation of `docs/api/error-catalog.md`. Two new ArchUnit rules: `DomainException` is the only throwable, and HTTP types may not appear below the web layer. | At V1 this reaches ~135 codes across nine modules. Two things fail on their own at that size: two modules define the same code, or someone repurposes a published one — either breaks clients with nothing in any log. The exception-per-error alternative would be ~135 classes carrying only a name. The handler maps *families*, so it never grows: nine modules or thirty, same four methods. Verified the rule bites by adding a stray `RuntimeException` subclass and watching the build fail. |
 | 2026-08-27 | **JPA base classes moved `shared` → `platform.api`.** | `LifecycleEntity` needed to throw `DomainException`, but `shared` may depend on nothing and the boundary test would have rejected it. The rule was right and the placement was wrong: base classes are cross-cutting mechanics, not value types. `shared` is now purely values (Money, Quantity, Address, Code, Text, LifecycleStatus). |
 | 2026-08-27 | **Views are flushed before being returned** from every mutating service method. | Without it the view — and the `ETag` built from it — carries the pre-update `@Version`, so a client's next `If-Match` is stale on arrival and every second write 412s. Caught by an integration test asserting `version == 1`. |

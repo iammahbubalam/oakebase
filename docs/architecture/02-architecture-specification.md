@@ -301,12 +301,32 @@ Rows depend on columns. `A` = calls published API. Blank = no dependency. **No c
 | `partner`    |   A    |    A     |          |     |         |         |           |            |            |       |
 | `inventory`  |   A    |    A     |          |  A  |    A    |         |           |            |            |       |
 | `accounting` |   A    |    A     |          |  A  |         |   A¹    |           |            |            |       |
-| `purchasing` |   A    |    A     |    A     |  A  |    A    |    A    |     A     |     A      |            |       |
-| `sales`      |   A    |    A     |    A     |  A  |    A    |    A    |     A     |     A      |            |       |
+| `purchasing` |   A    |    A     |          |  A  |    A    |    A    |     A     |     A      |            |       |
+| `sales`      |   A    |    A     |          |  A  |    A    |    A    |     A     |     A      |            |       |
 
 ¹ Reference only — Accounting stores `partner_id` on journal lines to form the AR/AP subledger. It does not read Partner's tables.
 
 The matrix is strictly lower-triangular: **there are no cycles**, and this is verified by the boundary test rather than by inspection. Purchasing and Sales are siblings that never reference each other.
+
+**Nothing depends on `identity`, and that is deliberate.** Every module needs an authorization
+check — an inventory adjustment, a journal posting, a product edit. But `identity` already depends
+on `organization`, because a scope assignment points at a branch or a warehouse. If `organization`
+imported `identity` back for its own permission checks, that is a cycle, and the boundary test
+would fail the build.
+
+The contract is therefore inverted. `platform/api/security` declares `AuthorizationService`,
+`CurrentUser`, `Permission` and `ScopeRef`; `identity` provides the implementation. Every module
+already depends on `platform`, so every module can ask the question, and none of them learns that
+`identity` exists:
+
+```java
+// inventory/internal/service/StockAdjustmentService.java
+authorization.require(Permission.INVENTORY_ADJUST, ScopeRef.warehouse(cmd.warehouseId()));
+```
+
+That is also what keeps the check in the application service rather than a controller. A filter or
+an interceptor only sees HTTP requests; scheduled jobs, event handlers and import routines do not
+come through one, and a controller-level check silently exempts every one of them.
 
 ### 5.3 Why Purchasing and Sales sit on top
 
@@ -386,7 +406,7 @@ Schemas cost nothing now and provide two benefits: cross-module table access bec
 | Primary keys | **UUIDv7, from a maintained generator — never hand-rolled.** Entities use Hibernate's `@UuidGenerator(style = Style.VERSION_7)`; rows written by raw SQL use Postgres 18's `DEFAULT uuidv7()`. Time-ordered, so inserts append instead of scattering the index — the reason plain UUIDv4 is a bad key, and the reason that historic objection to UUID keys no longer applies. |
 | Money | `NUMERIC(19,4)`. Four decimals for storage so intermediate arithmetic does not lose paise; rounded to 2 for presentation and settlement. **Never `double`, never `float`.** |
 | Quantity | `NUMERIC(19,6)`. Grocery and dairy trade in fractional kilograms and litres. |
-| Currency | `currency_code CHAR(3) NOT NULL DEFAULT 'BDT'` on documents and journal lines. Cheap insurance; no FX machinery. |
+| Currency | `currency_code varchar(3) NOT NULL DEFAULT 'BDT'` with a `CHECK (~ '^[A-Z]{3}$')`, on documents and journal lines. Cheap insurance; no FX machinery. **Never `char(n)`** — Postgres stores it as `bpchar` and space-pads to width, so `'BD'` and `'BD '` compare unequal in some contexts, and Hibernate refuses the type against a `String` field with `wrong column type encountered`. |
 | Timestamps | `timestamptz`, UTC. Hibernate already configured with `jdbc.time_zone: UTC`. |
 | Business time | **`occurred_at timestamptz`** on every document and ledger movement — when it happened in the business. Reports, ledgers and period filtering use this. |
 | System time | **`created_at timestamptz`** — when this system was told. Audit and debugging use this. |
