@@ -31,6 +31,21 @@ spring:
     # Migrations are forward-only. A "repair" that rewrites history hides what actually ran.
     validate-on-migrate: true
 
+  # One request, one virtual thread. Blocking JDBC stops costing a platform thread, so
+  # concurrency is bounded by the connection pool rather than by the servlet thread pool —
+  # which for an ERP full of blocking database calls is the right shape.
+  #
+  # Two things to know, because neither is obvious:
+  #
+  #   The pool is now the limit. Ten thousand virtual threads all waiting on a five-connection
+  #   Hikari pool is a queue, not throughput. Size the pool, not the threads.
+  #
+  #   `synchronized` no longer pins. Before Java 24 a synchronized block held the carrier thread
+  #   hostage and could deadlock an application under load; JEP 491 fixed that, and this runs on
+  #   Java 25. On an older JDK this setting would be actively dangerous.
+  #
+  # VirtualThreadsIT proves requests really are served on virtual threads — a typo in the property
+  # below would otherwise fail silently, serving traffic on platform threads with nothing to say so.
   threads:
     virtual:
       enabled: true

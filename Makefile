@@ -96,7 +96,8 @@ psql: ## Open a psql shell
 	$(COMPOSE) exec postgres psql -U $(DB_USER) -d $(DB_NAME)
 
 migrate: ## Apply pending migrations without booting the app
-	$(MVN) -q flyway:migrate \
+	@# Not -q: the whole point is seeing which migrations ran, or that none did.
+	$(MVN) flyway:migrate -ntp \
 		-Ddb.url=jdbc:postgresql://localhost:$(DB_PORT)/$(DB_NAME) \
 		-Ddb.user=$(DB_USER) -Ddb.password=$(DB_PASS)
 

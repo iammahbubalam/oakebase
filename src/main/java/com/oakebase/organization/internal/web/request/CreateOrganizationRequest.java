@@ -1,6 +1,7 @@
 package com.oakebase.organization.internal.web.request;
 
 import com.oakebase.shared.Code;
+import com.oakebase.shared.validation.ValidZoneId;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -24,7 +25,7 @@ public record CreateOrganizationRequest(
         @Size(max = 20) String bin,
         @Size(min = 3, max = 3) String baseCurrency,
         @Min(1) @Max(12) Integer fiscalYearStartMonth,
-        @Size(max = 50) String timezone) {
+        @ValidZoneId @Size(max = 50) String timezone) {
 
     /** Defaults for this deployment: Bangladesh, taka, July fiscal year. */
     public String currencyOrDefault() {

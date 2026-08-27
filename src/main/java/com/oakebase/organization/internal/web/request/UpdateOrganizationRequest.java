@@ -1,5 +1,6 @@
 package com.oakebase.organization.internal.web.request;
 
+import com.oakebase.shared.validation.ValidZoneId;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -11,7 +12,7 @@ public record UpdateOrganizationRequest(
         @Size(max = 200) String legalName,
         @Size(max = 20) String bin,
         @Min(1) @Max(12) Integer fiscalYearStartMonth,
-        @Size(max = 50) String timezone) {
+        @ValidZoneId @Size(max = 50) String timezone) {
 
     public int fiscalMonthOrDefault() {
         return fiscalYearStartMonth == null ? 7 : fiscalYearStartMonth;

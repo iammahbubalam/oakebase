@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Test logging. The default emits several lines per nested test class about configuration classes
+  it could not detect, which is expected and says nothing, and it buries the lines that matter:
+  the SQL Flyway ran, and anything the application actually logged.
+-->
+<configuration>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %-42logger{42} %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Expected chatter, not information. -->
+    <logger name="org.springframework.test" level="WARN"/>
+    <logger name="org.springframework.boot.test" level="WARN"/>
+    <logger name="org.springframework.context.support" level="WARN"/>
+    <logger name="org.springframework.web.servlet" level="WARN"/>
+    <logger name="org.hibernate.orm.connections.pooling" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+    <logger name="org.testcontainers" level="WARN"/>
+    <logger name="tc" level="WARN"/>
+    <logger name="com.github.dockerjava" level="WARN"/>
+
+    <!-- Kept at INFO: which migrations ran is worth seeing when a test fails on schema. -->
+    <logger name="org.flywaydb" level="INFO"/>
+
+    <!-- Our own code stays loud in tests. -->
+    <logger name="com.oakebase" level="DEBUG"/>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
