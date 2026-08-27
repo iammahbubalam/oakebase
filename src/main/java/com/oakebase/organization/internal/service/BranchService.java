@@ -7,7 +7,6 @@ import com.oakebase.organization.api.view.BranchView;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
-import com.oakebase.organization.internal.persistence.WarehouseRepository;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -20,7 +19,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_CODE_TAKEN;
-import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_HAS_ACTIVE_WAREHOUSES;
 import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_NOT_FOUND;
 import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_ORGANIZATION_INACTIVE;
 
@@ -37,14 +35,10 @@ public class BranchService implements BranchQuery {
 
     private final BranchRepository branches;
     private final OrganizationRepository organizations;
-    private final WarehouseRepository warehouses;
 
-    BranchService(BranchRepository branches,
-                  OrganizationRepository organizations,
-                  WarehouseRepository warehouses) {
+    BranchService(BranchRepository branches, OrganizationRepository organizations) {
         this.branches = branches;
         this.organizations = organizations;
-        this.warehouses = warehouses;
     }
 
     // ---------------------------------------------------------------- commands
@@ -68,16 +62,13 @@ public class BranchService implements BranchQuery {
         return toView(branch);
     }
 
+    /**
+     * No warehouse guard: warehouses belong to the organization, not to this branch, so archiving
+     * a branch strands nothing.
+     */
     @Transactional
     public BranchView archive(UUID id) {
         Branch branch = require(id);
-
-        if (warehouses.existsByBranchIdAndStatus(id, LifecycleStatus.ACTIVE)) {
-            throw DomainException.conflict(BRANCH_HAS_ACTIVE_WAREHOUSES,
-                    "branch " + branch.getCode()
-                            + " still has active warehouses; archive them first");
-        }
-
         branch.archive();
         branches.flush();
         return toView(branch);

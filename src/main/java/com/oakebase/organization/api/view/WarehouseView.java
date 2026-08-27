@@ -8,7 +8,7 @@ import java.util.UUID;
 
 public record WarehouseView(
         UUID id,
-        UUID branchId,
+        UUID organizationId,
         Code code,
         String name,
         WarehouseType type,

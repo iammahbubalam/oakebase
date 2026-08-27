@@ -34,6 +34,7 @@ class OrganizationRulesTest {
 
     private static final UUID SOME_ORG = UUID.randomUUID();
     private static final UUID SOME_BRANCH = UUID.randomUUID();
+    private static final UUID SOME_WAREHOUSE_ORG = SOME_ORG;
 
     private static Organization anOrganization() {
         return Organization.create(Code.of("KFL"), "Your Company", "Your Company Ltd",
@@ -46,7 +47,7 @@ class OrganizationRulesTest {
     }
 
     private static Warehouse aWarehouse() {
-        return Warehouse.create(SOME_BRANCH, Code.of("WH1"), "Main Store",
+        return Warehouse.create(SOME_WAREHOUSE_ORG, Code.of("WH1"), "Main Store",
                 WarehouseType.MAIN, false);
     }
 
@@ -219,12 +220,23 @@ class OrganizationRulesTest {
         }
 
         @Test
-        @DisplayName("requires a branch and a type")
+        @DisplayName("requires an organization and a type")
         void required() {
             assertThatThrownBy(() -> Warehouse.create(null, Code.of("WH1"), "n",
                     WarehouseType.MAIN, false)).isInstanceOf(NullPointerException.class);
-            assertThatThrownBy(() -> Warehouse.create(SOME_BRANCH, Code.of("WH1"), "n",
+            assertThatThrownBy(() -> Warehouse.create(SOME_WAREHOUSE_ORG, Code.of("WH1"), "n",
                     null, false)).isInstanceOf(NullPointerException.class);
+        }
+
+        @Test
+        @DisplayName("belongs to an organization, and has no branch at all")
+        void hasNoBranch() {
+            // Not a nullable branch: the relationship does not exist, so neither does the field.
+            // A central distribution centre and a shop back-room are both simply company assets.
+            assertThat(aWarehouse().getOrganizationId()).isEqualTo(SOME_WAREHOUSE_ORG);
+            assertThat(Warehouse.class.getDeclaredFields())
+                    .extracting(java.lang.reflect.Field::getName)
+                    .doesNotContain("branchId");
         }
     }
 }

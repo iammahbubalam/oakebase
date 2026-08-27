@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 public record CreateWarehouseRequest(
-        @NotNull UUID branchId,
+        @NotNull UUID organizationId,
         @NotNull Code code,
         @NotBlank @Size(max = 200) String name,
         WarehouseType type,

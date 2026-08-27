@@ -27,9 +27,9 @@ class WarehouseController {
         this.warehouses = warehouses;
     }
 
-    @GetMapping("/branches/{branchId}/warehouses")
-    List<WarehouseView> listByBranch(@PathVariable UUID branchId) {
-        return warehouses.findByBranch(branchId);
+    @GetMapping("/organizations/{organizationId}/warehouses")
+    List<WarehouseView> listByOrganization(@PathVariable UUID organizationId) {
+        return warehouses.findByOrganization(organizationId);
     }
 
     @GetMapping("/warehouses/{id}")
@@ -42,7 +42,7 @@ class WarehouseController {
             @Valid @RequestBody CreateWarehouseRequest request) {
 
         WarehouseView created = warehouses.create(new CreateWarehouseCommand(
-                request.branchId(), request.code(), request.name(),
+                request.organizationId(), request.code(), request.name(),
                 request.typeOrDefault(), request.allowNegativeOrDefault()));
 
         return ResponseEntity

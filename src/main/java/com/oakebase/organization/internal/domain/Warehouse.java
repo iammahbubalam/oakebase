@@ -14,7 +14,13 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A physical stock location belonging to exactly one branch.
+ * A physical stock location owned by an organization.
+ *
+ * <p>A sibling of {@link Branch}, not a child of one. A central distribution centre supplies
+ * several branches and is nobody's branch warehouse; a branch may keep a small store; stock moves
+ * between all of them by transfer. Since the relationship does not exist, there is no
+ * {@code branchId} here — not even a nullable one, which would leave every reader asking whether
+ * absent meant "central by design" or "not filled in".
  *
  * <p>The grain of the stock ledger: every movement names a warehouse, and every balance is per
  * warehouse. Nothing here knows about quantities — inventory owns those.
@@ -23,8 +29,8 @@ import java.util.UUID;
 @Table(name = "warehouse", schema = "organization")
 public class Warehouse extends LifecycleEntity {
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "organization_id", nullable = false, updatable = false)
+    private UUID organizationId;
 
     @Column(name = "name", nullable = false, length = 200)
     private String name;
@@ -43,19 +49,19 @@ public class Warehouse extends LifecycleEntity {
     protected Warehouse() {
     }
 
-    private Warehouse(UUID branchId, Code code, String name,
+    private Warehouse(UUID organizationId, Code code, String name,
                       WarehouseType type, boolean allowNegativeStock) {
         super(code);
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
+        this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         apply(name, type, allowNegativeStock);
     }
 
     /**
-     * @param branchId a branch the caller has already confirmed exists and is active
+     * @param organizationId an organization the caller has already confirmed exists and is active
      */
-    public static Warehouse create(UUID branchId, Code code, String name,
+    public static Warehouse create(UUID organizationId, Code code, String name,
                                    WarehouseType type, boolean allowNegativeStock) {
-        return new Warehouse(branchId, code, name, type, allowNegativeStock);
+        return new Warehouse(organizationId, code, name, type, allowNegativeStock);
     }
 
     public void update(String name, WarehouseType type, boolean allowNegativeStock) {
@@ -69,8 +75,8 @@ public class Warehouse extends LifecycleEntity {
         this.allowNegativeStock = allowNegativeStock;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getOrganizationId() {
+        return organizationId;
     }
 
     public String getName() {

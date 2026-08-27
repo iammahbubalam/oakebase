@@ -11,10 +11,15 @@ public interface WarehouseQuery {
 
     boolean existsAndActive(UUID id);
 
-    List<WarehouseView> findByBranch(UUID branchId);
+    List<WarehouseView> findByOrganization(UUID organizationId);
 
-    /** The branch a warehouse belongs to — how inventory resolves a movement to its scope. */
-    Optional<UUID> branchOf(UUID warehouseId);
+    /**
+     * The organization a warehouse belongs to — how inventory resolves a movement to its scope.
+     *
+     * <p>There is no {@code branchOf}: a warehouse has no branch. Branch and warehouse are
+     * siblings under an organization.
+     */
+    Optional<UUID> organizationOf(UUID warehouseId);
 
     /**
      * Whether this warehouse may go below zero on hand. Inventory asks before every issue;

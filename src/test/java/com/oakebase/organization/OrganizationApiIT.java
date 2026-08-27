@@ -115,12 +115,12 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             assertThat(branch.get("code").isTextual()).isTrue();
             assertThat(branch.get("address").get("city").asText()).isEqualTo("Dhaka");
 
-            UUID branchId = UUID.fromString(branch.get("id").asText());
+            // A warehouse belongs to the organization, not to the branch just created.
             MvcResult warehouse = mvc().perform(post(WAREHOUSES)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"branchId":"%s","code":"WH1","name":"Main Store"}
-                                    """.formatted(branchId)))
+                                    {"organizationId":"%s","code":"%s","name":"Main Store"}
+                                    """.formatted(organizationId, uniqueCode("WH"))))
                     .andReturn();
 
             assertThat(warehouse.getResponse().getStatus()).isEqualTo(201);
@@ -129,9 +129,9 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             // Absent in the request. Negative stock is opt-in, never a default.
             assertThat(created.get("allowNegativeStock").asBoolean()).isFalse();
 
-            // Nested listing reflects containment.
-            mvc().perform(get("/api/v1/branches/" + branchId + "/warehouses"))
-                    .andReturn().getResponse().getContentAsString()
+            // Nested listing hangs off the organization, because that is what owns warehouses.
+            assertThat(mvc().perform(get(ORGS + "/" + organizationId + "/warehouses"))
+                    .andReturn().getResponse().getContentAsString())
                     .contains("Main Store");
         }
 

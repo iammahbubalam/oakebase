@@ -13,14 +13,14 @@ import java.util.UUID;
 /** Module-private. */
 public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
 
-    Optional<Warehouse> findByBranchIdAndCode(UUID branchId, Code code);
+    Optional<Warehouse> findByOrganizationIdAndCode(UUID organizationId, Code code);
 
-    boolean existsByBranchIdAndCode(UUID branchId, Code code);
+    boolean existsByOrganizationIdAndCode(UUID organizationId, Code code);
 
-    List<Warehouse> findByBranchIdOrderByCodeAsc(UUID branchId);
+    List<Warehouse> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
 
-    /** Guards archiving a branch that still has live warehouses. */
-    boolean existsByBranchIdAndStatus(UUID branchId, LifecycleStatus status);
+    /** Guards archiving an organization that still has live warehouses. */
+    boolean existsByOrganizationIdAndStatus(UUID organizationId, LifecycleStatus status);
 
     /** Existence check without loading the aggregate. */
     boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
@@ -30,8 +30,8 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
      * loading a whole warehouse to read one column would be wasteful, and would put an entity in
      * the caller's hands that it has no business holding.
      */
-    @Query("select w.branchId from Warehouse w where w.id = :id")
-    Optional<UUID> findBranchIdById(UUID id);
+    @Query("select w.organizationId from Warehouse w where w.id = :id")
+    Optional<UUID> findOrganizationIdById(UUID id);
 
     @Query("select w.allowNegativeStock from Warehouse w where w.id = :id")
     Optional<Boolean> findAllowNegativeStockById(UUID id);

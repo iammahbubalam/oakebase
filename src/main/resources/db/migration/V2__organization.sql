@@ -89,10 +89,22 @@ CREATE INDEX branch_organization_status_idx
 
 -- ---------------------------------------------------------------- warehouse
 
+-- A warehouse belongs to an organization, not to a branch. Branch and warehouse are siblings:
+-- a central distribution centre supplies several branches and is nobody's branch warehouse, while
+-- a branch may keep a small store of its own, and stock moves between all of them by transfer.
+--
+-- Deliberately not a nullable branch_id: NULL would be ambiguous between "central by design" and
+-- "nobody filled it in", needing a discriminator column and a paired CHECK to disambiguate. None
+-- of that is required once the relationship is simply absent.
+--
+-- Consequence for authorization: scope does not cascade branch -> warehouse, because there is no
+-- path to cascade along. Reaching a warehouse takes an explicit warehouse grant or organization
+-- scope. Stricter, and it falls out of the model rather than needing a rule.
+
 CREATE TABLE organization.warehouse
 (
     id                   uuid PRIMARY KEY     DEFAULT uuidv7(),
-    branch_id            uuid         NOT NULL,
+    organization_id      uuid         NOT NULL,
     code                 varchar(20)  NOT NULL,
     name                 varchar(200) NOT NULL,
     type                 varchar(20)  NOT NULL DEFAULT 'MAIN',
@@ -105,15 +117,17 @@ CREATE TABLE organization.warehouse
     updated_by           uuid,
     version              bigint       NOT NULL DEFAULT 0,
 
-    CONSTRAINT warehouse_branch_fk FOREIGN KEY (branch_id)
-        REFERENCES organization.branch (id),
-    CONSTRAINT warehouse_code_unique UNIQUE (branch_id, code),
+    CONSTRAINT warehouse_organization_fk FOREIGN KEY (organization_id)
+        REFERENCES organization.organization (id),
+    -- Unique per company, not per branch: a warehouse code is quoted by humans and printed on
+    -- transfer documents. Matches how branch already keys.
+    CONSTRAINT warehouse_code_unique UNIQUE (organization_id, code),
     CONSTRAINT warehouse_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED')),
     CONSTRAINT warehouse_type_valid CHECK (type IN ('MAIN', 'RETAIL', 'TRANSIT', 'QUARANTINE'))
 );
 
-CREATE INDEX warehouse_branch_status_idx
-    ON organization.warehouse (branch_id, status);
+CREATE INDEX warehouse_organization_status_idx
+    ON organization.warehouse (organization_id, status);
 
 COMMENT ON COLUMN organization.warehouse.type IS
     'MAIN general storage · RETAIL shop floor · TRANSIT holds goods in flight between warehouses '

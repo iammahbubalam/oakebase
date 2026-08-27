@@ -79,15 +79,18 @@ class PublishedApiIT extends AbstractIntegrationTest {
                 VALUES (?, ?, 'Archived Branch', 'ARCHIVED') RETURNING id
                 """, UUID.class, activeOrg, unique("XB"));
 
+        // Warehouses hang off the organization, never a branch.
         strictWarehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (branch_id, code, name, type, allow_negative_stock)
+                INSERT INTO organization.warehouse
+                    (organization_id, code, name, type, allow_negative_stock)
                 VALUES (?, ?, 'Strict Store', 'MAIN', false) RETURNING id
-                """, UUID.class, activeBranch, unique("SW"));
+                """, UUID.class, activeOrg, unique("SW"));
 
         permissiveWarehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (branch_id, code, name, type, allow_negative_stock)
+                INSERT INTO organization.warehouse
+                    (organization_id, code, name, type, allow_negative_stock)
                 VALUES (?, ?, 'Shop Floor', 'RETAIL', true) RETURNING id
-                """, UUID.class, activeBranch, unique("PW"));
+                """, UUID.class, activeOrg, unique("PW"));
     }
 
     // ---------------------------------------------------------------- existence
@@ -125,10 +128,12 @@ class PublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("branchOf resolves a warehouse to its scope")
-    void branchOf() {
-        assertThat(warehouses.branchOf(strictWarehouse)).contains(activeBranch);
-        assertThat(warehouses.branchOf(UUID.randomUUID())).isEmpty();
+    @DisplayName("organizationOf resolves a warehouse to its scope")
+    void organizationOf() {
+        // Inventory uses this to place a stock movement in a scope. There is no branchOf —
+        // a warehouse has no branch.
+        assertThat(warehouses.organizationOf(strictWarehouse)).contains(activeOrg);
+        assertThat(warehouses.organizationOf(UUID.randomUUID())).isEmpty();
     }
 
     // ---------------------------------------------------------------- accounting's calendar
@@ -144,8 +149,8 @@ class PublishedApiIT extends AbstractIntegrationTest {
     // ---------------------------------------------------------------- listings
 
     @Test
-    @DisplayName("findByOrganization returns every branch, archived included, ordered by code")
-    void findByOrganization() {
+    @DisplayName("branches list by organization, archived included, ordered by code")
+    void branchesByOrganization() {
         List<BranchView> found = branches.findByOrganization(activeOrg);
 
         assertThat(found).hasSize(2);
@@ -155,9 +160,9 @@ class PublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("findByBranch returns warehouses with their type and flag intact")
-    void findByBranch() {
-        List<WarehouseView> found = warehouses.findByBranch(activeBranch);
+    @DisplayName("warehouses list by organization, with type and flag intact")
+    void warehousesByOrganization() {
+        List<WarehouseView> found = warehouses.findByOrganization(activeOrg);
 
         assertThat(found).hasSize(2);
         assertThat(found).extracting(WarehouseView::type)

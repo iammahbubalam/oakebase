@@ -6,7 +6,7 @@ import com.oakebase.shared.Code;
 import java.util.UUID;
 
 public record CreateWarehouseCommand(
-        UUID branchId,
+        UUID organizationId,
         Code code,
         String name,
         WarehouseType type,

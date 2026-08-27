@@ -2,6 +2,10 @@
 
 Status: **DONE** · revision 2 · implemented 2026-08-27 · Phase 1
 
+> **Superseded in one respect:** this plan put `warehouse` under `branch`. It is not — branch and
+> warehouse are siblings under an organization (plan 02 §1). The schema below is kept as the record
+> of what was planned; `V2__organization.sql` is the truth.
+>
 > Delivered. 85 tests green. Deviations from this plan are in the `docs/PROGRESS.md`
 > decision log: JPA base classes moved to `platform.api`, and services flush before
 > returning a view so the ETag reflects the post-write version.

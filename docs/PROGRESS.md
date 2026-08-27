@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 1** — `organization` done and committed. `identity` is next. |
-| Next action | Write `docs/plans/02-identity.md` for approval. Nothing blocks it. |
+| Current phase | **Phase 1** — `organization` done. `identity` next: plan at `docs/plans/02-identity.md`, slice A delivered. |
+| Next action | Plan 02 **slice B** — `platform/api/security` contracts. Slice A (warehouse under organization) is done. |
 | Last updated | 2026-08-27 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 97 tests green (63 unit, 34 integration), zero warnings |
+| Build | `./mvnw verify` — 102 tests green (66 unit, 36 integration), zero warnings |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -40,6 +40,7 @@ Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mec
 `organization` first — `identity` depends on it for scope assignments.
 
 - [x] `organization` — organization, branch, warehouse. Full vertical slice, 18 endpoints, ETag/`If-Match`, seeded bootstrap row. Plan: `docs/plans/01-organization.md`.
+- [x] **Warehouse under organization** (plan 02 slice A) — `branch_id` removed; branch and warehouse are siblings.
 - [ ] `identity` — user, role, permission, `user_role_scope`
 - [ ] `AuthorizationService` + `ScopeQuery` in `identity/api`
 - [ ] **Test 6** — branch A user cannot reach branch B by direct id (404, not 403)
@@ -121,6 +122,7 @@ Deviations from the spec, and choices the spec left open. Append; do not rewrite
 | 2026-08-27 | **Postgres 18 volume is `/var/lib/postgresql`, not `/var/lib/postgresql/data`.** | PG18 moved PGDATA to `/var/lib/postgresql/18/docker` and declares the volume one level up. The pre-18 path silently produces a container that loses everything on recreate. |
 | 2026-08-27 | **No `char(n)` anywhere — `varchar` + `CHECK`.** | Postgres stores `char(n)` as `bpchar` and space-pads to width, so `'BD'` and `'BD '` compare oddly, and Hibernate refuses the type against a `String` field. **Spec §7.2 still says `currency_code CHAR(3)` — fix before accounting.** |
 | 2026-08-27 | **Shared JPA base classes** `AuditableEntity` / `LifecycleEntity`, plus `Code`, `Text`, `LifecycleStatus` in `shared`. | Three aggregates would otherwise have duplicated id, audit columns, `@Version`, equals/hashCode, status lifecycle and text helpers. `Branch` fell from 230 to 106 lines. `@Version` is inherited, so rule 7 cannot be forgotten. `LifecycleStatus` moved out of `organization/api` so catalog and partner need not import another module to agree on two words. |
+| 2026-08-27 | **A warehouse belongs to an organization, not a branch.** `branch_id` removed from `organization.warehouse`; branch and warehouse are siblings. `V2` edited in place and the database rebuilt, rather than stacking a corrective migration. | The shipped model asserted every warehouse is owned by exactly one branch. The business has a central distribution centre supplying several branches, branches with small stores of their own, and stock moving between them — that warehouse could not be represented at all. Deliberately **not** a nullable `branch_id`: `NULL` is ambiguous between "central by design" and "not filled in", which then needs a discriminator and a paired `CHECK`. None of that is needed once the relationship is simply absent. Consequence: scope no longer cascades branch → warehouse, so a branch manager does not implicitly gain the central warehouse — stricter, and it falls out of the model. Editing `V2` is valid only pre-production; once live, migrations are append-only. |
 | 2026-08-27 | **Authorization inverted; dependency matrix corrected.** `identity` is now `mayNotBeAccessedByAnyLayer()`. The contract (`AuthorizationService`, `CurrentUser`, `Permission`, `ScopeRef`) will live in `platform/api/security`; `identity` implements it. | The matrix said `identity` was reachable only by `purchasing` and `sales`, which was wrong twice over: every module needs a permission check, and `identity` already depends on `organization` for scope assignments — so `organization → identity` would be a **cycle** the boundary test fails on. Inverting it keeps the graph acyclic and means a module calls `authorization.require(...)` without learning that `identity` exists. Corrected in `CLAUDE.md`, spec §5.2, and `ModuleBoundaryTest`. |
 | 2026-08-27 | **Spec §7.2 `currency_code CHAR(3)` → `varchar(3)` + CHECK.** | Same `bpchar` padding trap that broke `address_country` during plan 01. Fixed in the spec before `accounting` copies it. |
 | 2026-08-27 | **Error design fixed for scale.** One exception class (`DomainException`); a failure is an `ErrorCode` enum constant. Moved to `platform/api/error/`. Codes carry `description()`. Three new tests: global code uniqueness, `MODULE.CONDITION` naming, and generation of `docs/api/error-catalog.md`. Two new ArchUnit rules: `DomainException` is the only throwable, and HTTP types may not appear below the web layer. | At V1 this reaches ~135 codes across nine modules. Two things fail on their own at that size: two modules define the same code, or someone repurposes a published one — either breaks clients with nothing in any log. The exception-per-error alternative would be ~135 classes carrying only a name. The handler maps *families*, so it never grows: nine modules or thirty, same four methods. Verified the rule bites by adding a stray `RuntimeException` subclass and watching the build fail. |

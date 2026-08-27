@@ -24,7 +24,6 @@ The `message` is written for a human reading a log and may change at any time.
 | Code | Kind | Meaning |
 |---|---|---|
 | `BRANCH.CODE_TAKEN` | conflict | Another branch in this organization already uses this code. Codes are unique per organization. |
-| `BRANCH.HAS_ACTIVE_WAREHOUSES` | conflict | The branch still has active warehouses. Archive them before archiving the branch. |
 | `BRANCH.NOT_FOUND` | not_found | No branch exists with that id. |
 | `BRANCH.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
 
@@ -46,13 +45,14 @@ The `message` is written for a human reading a log and may change at any time.
 |---|---|---|
 | `ORGANIZATION.CODE_TAKEN` | conflict | Another organization already uses this code. Codes are unique system-wide and cannot be changed once set. |
 | `ORGANIZATION.HAS_ACTIVE_BRANCHES` | conflict | The organization still has active branches. Archive them before archiving the organization. |
+| `ORGANIZATION.HAS_ACTIVE_WAREHOUSES` | conflict | The organization still has active warehouses. Archive them before archiving the organization. |
 | `ORGANIZATION.NOT_FOUND` | not_found | No organization exists with that id. |
 
 ## WAREHOUSE
 
 | Code | Kind | Meaning |
 |---|---|---|
-| `WAREHOUSE.BRANCH_INACTIVE` | conflict | The branch does not exist or is archived. |
-| `WAREHOUSE.CODE_TAKEN` | conflict | Another warehouse in this branch already uses this code. Codes are unique per branch. |
+| `WAREHOUSE.CODE_TAKEN` | conflict | Another warehouse in this organization already uses this code. Codes are unique per organization. |
 | `WAREHOUSE.NOT_FOUND` | not_found | No warehouse exists with that id. |
+| `WAREHOUSE.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. |
 

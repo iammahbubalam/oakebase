@@ -5,7 +5,7 @@ import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand
 import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.organization.internal.domain.Warehouse;
-import com.oakebase.organization.internal.persistence.BranchRepository;
+import com.oakebase.organization.internal.persistence.OrganizationRepository;
 import com.oakebase.organization.internal.persistence.WarehouseRepository;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_BRANCH_INACTIVE;
+import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_ORGANIZATION_INACTIVE;
 import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_CODE_TAKEN;
 import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_NOT_FOUND;
 
@@ -34,21 +34,21 @@ import static com.oakebase.organization.internal.error.OrganizationError.WAREHOU
 public class WarehouseService implements WarehouseQuery {
 
     private final WarehouseRepository warehouses;
-    private final BranchRepository branches;
+    private final OrganizationRepository organizations;
 
-    WarehouseService(WarehouseRepository warehouses, BranchRepository branches) {
+    WarehouseService(WarehouseRepository warehouses, OrganizationRepository organizations) {
         this.warehouses = warehouses;
-        this.branches = branches;
+        this.organizations = organizations;
     }
 
     // ---------------------------------------------------------------- commands
 
     @Transactional
     public WarehouseView create(CreateWarehouseCommand command) {
-        requireActiveBranch(command.branchId());
-        requireCodeAvailable(command.branchId(), command.code());
+        requireActiveOrganization(command.organizationId());
+        requireCodeAvailable(command.organizationId(), command.code());
 
-        Warehouse warehouse = Warehouse.create(command.branchId(), command.code(),
+        Warehouse warehouse = Warehouse.create(command.organizationId(), command.code(),
                 command.name(), command.type(), command.allowNegativeStock());
 
         return toView(warehouses.save(warehouse));
@@ -77,7 +77,7 @@ public class WarehouseService implements WarehouseQuery {
     @Transactional
     public WarehouseView activate(UUID id) {
         Warehouse warehouse = require(id);
-        requireActiveBranch(warehouse.getBranchId());
+        requireActiveOrganization(warehouse.getOrganizationId());
         warehouse.activate();
         warehouses.flush();
         return toView(warehouse);
@@ -96,15 +96,15 @@ public class WarehouseService implements WarehouseQuery {
     }
 
     @Override
-    public List<WarehouseView> findByBranch(UUID branchId) {
-        return warehouses.findByBranchIdOrderByCodeAsc(branchId).stream()
+    public List<WarehouseView> findByOrganization(UUID organizationId) {
+        return warehouses.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
                 .map(WarehouseService::toView)
                 .toList();
     }
 
     @Override
-    public Optional<UUID> branchOf(UUID warehouseId) {
-        return warehouses.findBranchIdById(warehouseId);
+    public Optional<UUID> organizationOf(UUID warehouseId) {
+        return warehouses.findOrganizationIdById(warehouseId);
     }
 
     /**
@@ -133,18 +133,18 @@ public class WarehouseService implements WarehouseQuery {
 
     // ---------------------------------------------------------------- helpers
 
-    private void requireActiveBranch(UUID branchId) {
-        if (!branches.existsByIdAndStatus(branchId, LifecycleStatus.ACTIVE)) {
-            throw DomainException.conflict(WAREHOUSE_BRANCH_INACTIVE,
-                    "branch " + branchId + " does not exist or is archived",
-                    Map.of("branchId", branchId.toString()));
+    private void requireActiveOrganization(UUID organizationId) {
+        if (!organizations.existsByIdAndStatus(organizationId, LifecycleStatus.ACTIVE)) {
+            throw DomainException.conflict(WAREHOUSE_ORGANIZATION_INACTIVE,
+                    "organization " + organizationId + " does not exist or is archived",
+                    Map.of("organizationId", organizationId.toString()));
         }
     }
 
-    private void requireCodeAvailable(UUID branchId, Code code) {
-        if (warehouses.existsByBranchIdAndCode(branchId, code)) {
+    private void requireCodeAvailable(UUID organizationId, Code code) {
+        if (warehouses.existsByOrganizationIdAndCode(organizationId, code)) {
             throw DomainException.conflict(WAREHOUSE_CODE_TAKEN,
-                    "warehouse code " + code + " is already used in this branch",
+                    "warehouse code " + code + " is already used in this organization",
                     Map.of("code", code.value()));
         }
     }
@@ -152,7 +152,7 @@ public class WarehouseService implements WarehouseQuery {
     private static WarehouseView toView(Warehouse warehouse) {
         return new WarehouseView(
                 warehouse.getId(),
-                warehouse.getBranchId(),
+                warehouse.getOrganizationId(),
                 warehouse.getCode(),
                 warehouse.getName(),
                 warehouse.getType(),

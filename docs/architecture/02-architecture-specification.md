@@ -251,7 +251,7 @@ Anything a screen labels "customer balance" is a read model over the general led
 |---|---|---|---|
 | Identity | `User` | roles, scope assignments | Active user has ≥1 scope assignment |
 | Identity | `Role` | permission set | — |
-| Organization | `Organization` | branches, warehouses | Warehouse belongs to a branch of this organization |
+| Organization | `Organization` | branches, warehouses | Branch and warehouse are **siblings** under an organization — a warehouse has no branch. A central distribution centre supplies several branches; a branch may keep a small store; stock moves between them by transfer. |
 | Catalog | `Product` | UoM conversions, tax code ref | Batch-tracked product must declare shelf life; base UoM immutable once movements exist |
 | Partner | `Partner` | roles, addresses, contacts | Must hold ≥1 role; VAT registration unique |
 | Inventory | `StockBalance` | — (one row per warehouse × product × batch) | On-hand ≥ 0 unless warehouse permits negative; reserved ≤ on-hand |

@@ -180,6 +180,48 @@
             <!-- Integration tests: *IT.java. Require Docker (Testcontainers), run on `mvn verify`.
                  Failsafe fails the build in the verify phase, so a failing IT still breaks CI but
                  does not stop the fast unit loop. -->
+            <!-- Mutation testing. Answers the question a green suite cannot: are these tests
+                 actually checking anything, or were they written to agree with the code?
+                 PIT breaks the code on purpose — flips a conditional, removes a call, changes a
+                 return — and reports which mutants the tests failed to catch. A surviving mutant
+                 is a line no assertion depends on.
+
+                 Scoped to the domain and value types, driven by unit tests only: those hold the
+                 business rules, and mutating Spring wiring or JPA plumbing measures nothing.
+
+                 Run:  ./mvnw test-compile org.pitest:pitest-maven:mutationCoverage
+                 Report: target/pit-reports/index.html -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.19.1</version>
+                <configuration>
+                    <targetClasses>
+                        <param>com.oakebase.shared.*</param>
+                        <param>com.oakebase.organization.internal.domain.*</param>
+                        <param>com.oakebase.platform.api.*</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>com.oakebase.*Test</param>
+                    </targetTests>
+                    <excludedTestClasses>
+                        <param>com.oakebase.*IT</param>
+                    </excludedTestClasses>
+                    <outputFormats>
+                        <param>HTML</param>
+                        <param>XML</param>
+                    </outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.2</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>

@@ -7,6 +7,7 @@ import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
+import com.oakebase.organization.internal.persistence.WarehouseRepository;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -21,6 +22,7 @@ import java.util.UUID;
 
 import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_CODE_TAKEN;
 import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_BRANCHES;
+import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_WAREHOUSES;
 import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_NOT_FOUND;
 
 /**
@@ -40,10 +42,14 @@ public class OrganizationService implements OrganizationQuery {
 
     private final OrganizationRepository organizations;
     private final BranchRepository branches;
+    private final WarehouseRepository warehouses;
 
-    OrganizationService(OrganizationRepository organizations, BranchRepository branches) {
+    OrganizationService(OrganizationRepository organizations,
+                        BranchRepository branches,
+                        WarehouseRepository warehouses) {
         this.organizations = organizations;
         this.branches = branches;
+        this.warehouses = warehouses;
     }
 
     // ---------------------------------------------------------------- commands
@@ -84,6 +90,14 @@ public class OrganizationService implements OrganizationQuery {
             throw DomainException.conflict(ORGANIZATION_HAS_ACTIVE_BRANCHES,
                     "organization " + organization.getCode()
                             + " still has active branches; archive them first");
+        }
+
+        // Warehouses hang off the organization directly, so this guard lives here rather than
+        // on branch — archiving a company must not strand stock locations.
+        if (warehouses.existsByOrganizationIdAndStatus(id, LifecycleStatus.ACTIVE)) {
+            throw DomainException.conflict(ORGANIZATION_HAS_ACTIVE_WAREHOUSES,
+                    "organization " + organization.getCode()
+                            + " still has active warehouses; archive them first");
         }
 
         organization.archive();
