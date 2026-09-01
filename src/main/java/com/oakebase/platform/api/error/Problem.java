@@ -31,6 +31,9 @@ public enum Problem {
     /** The caller must state which version it is editing, and did not. */
     PRECONDITION_REQUIRED,
 
+    /** No caller at all: absent, malformed or expired credentials. */
+    UNAUTHENTICATED,
+
     /** Not a business outcome — a defect. The only one the client is told nothing about. */
     INTERNAL
 }

@@ -27,6 +27,12 @@ public enum CommonError implements ErrorCode {
     VALIDATION_FAILED("COMMON.VALIDATION_FAILED", Problem.VALIDATION,
             "The request was rejected. See details for the fields at fault."),
 
+    UNAUTHENTICATED("COMMON.UNAUTHENTICATED", Problem.UNAUTHENTICATED,
+            "Authentication is required. Sign in, or refresh an expired access token."),
+
+    FORBIDDEN("COMMON.FORBIDDEN", Problem.FORBIDDEN,
+            "You do not hold this permission within the scope of the record you are acting on."),
+
     UNEXPECTED("COMMON.UNEXPECTED", Problem.INTERNAL,
             "An unexpected failure. Quote the correlationId when reporting it.");
 

@@ -308,6 +308,7 @@ administrator creates every account.
 | Refresh token | opaque, **hashed at rest**, rotating, **30 days** |
 | Reuse detection | presenting an already-rotated token revokes the **whole family** |
 | Revocation triggers | logout · password change · account disabled · admin revokes sessions |
+| Device binding | refresh token bound to a hashed device id; mismatch revokes the family |
 | Secret | `JWT_SECRET` from the environment; **absent means refuse to start** (rule 14) |
 | Lockout | 5 failures → 15 minutes |
 | Disabled user | denied on the **next request** |
@@ -347,6 +348,44 @@ audited — is the answer, and it belongs in slice E rather than being discovere
 
 The refresh token is stored as a **hash**: a leaked database dump must not be a set of working
 sessions.
+
+### Device binding
+
+Every refresh token is bound to the device that obtained it.
+
+The client generates a device id once — a UUID kept in Keychain, Keystore or `localStorage` — and
+sends it as `X-Device-Id` on login and on every refresh. The server stores **SHA-256 of that id**
+alongside the token, never the id itself. On refresh the hash is recomputed and compared:
+
+```
+match     → rotate, issue the next token
+mismatch  → revoke the entire family, 401, audit an event
+```
+
+**What this genuinely buys — three things:**
+
+1. **A token that leaks off the device is inert.** Exfiltrated over the network, scraped from a
+   log, lifted from a database backup — none of it works from another machine.
+2. **A theft signal that pairs with reuse detection.** Same token family, different device, is not
+   something a legitimate client ever does. Revoking the family on mismatch turns a stolen token
+   into one failed request.
+3. **Per-device session management.** `GET /me/sessions` lists "Samsung A12 · last used 2h ago ·
+   Dhaka"; `DELETE /me/sessions/{id}` ends one. A staff member who loses a phone can cut it off
+   without an administrator, and `SUPER_ADMIN` can do it for them.
+
+**What it does not buy, stated plainly:** an attacker who has the *device* has the device id too,
+so this stops token *transfer*, not device compromise. Real cryptographic device binding needs
+DPoP (RFC 9449) or mTLS, where the client proves possession of a private key it cannot export.
+That is the upgrade path if it is ever warranted; it is not V1, and pretending a hashed identifier
+is equivalent would be worse than not having it.
+
+**Why the device id is hashed** even though it is not a secret: `refresh_token` rows are the most
+attractive table in the database, and a dump should yield neither a working token nor a usable
+device identifier. Hashing both costs nothing.
+
+**A device label** (`"Samsung A12"`, derived from the User-Agent) is stored for the session list.
+It is **display only** and never part of an authorization decision — a User-Agent is caller-supplied
+and trivially forged.
 
 **The access token stays at 15 minutes** and is deliberately not extended to match. It carries no
 revocation of its own — nothing can call it back once issued — so its lifetime *is* its blast
@@ -543,11 +582,16 @@ identity.role_assignment
 
 identity.refresh_token
   id · account_id → account · token_hash (unique)
+  device_id_hash  varchar(64) NOT NULL     -- SHA-256 of the client's X-Device-Id
+  device_label    varchar(100)             -- display only, never authorization
+  ip_first_seen · ip_last_seen · last_used_at
   issued_at · expires_at · revoked_at · replaced_by
+  family_id                                -- rotation chain; revoked as a unit on reuse or
+                                           -- device mismatch
 ```
 
 Indexes: `role_assignment(account_id)` — read on **every request**, the hot path ·
-`role_permission(role_id)` · `refresh_token(account_id, revoked_at)`.
+`role_permission(role_id)` · `refresh_token(account_id, revoked_at)` · `refresh_token(family_id)`.
 
 `V6__seed_identity.sql`: the `SUPER_ADMIN` role, the four V1 roles, and the first account with its
 password from `OAKEBASE_ADMIN_PASSWORD`. **Refuses to start in production if absent.**
@@ -584,7 +628,8 @@ authentication, and *authorization* is then the service's job.
 | R-2 | A scope check forgotten at a call site | **Critical** | no `require(permission)` overload exists |
 | R-3 | Bootstrap leaves a default password reachable | High | env var; refuses to start without it |
 | R-4 | Disabled user keeps working until token expiry | Medium | status checked in per-request resolution |
-| R-4b | **Lost or stolen phone = 30 days of access** | Medium | rotation + reuse detection + `SUPER_ADMIN` session revocation (§10) |
+| R-4b | **Lost or stolen phone = 30 days of access** | Medium | rotation · reuse detection · device binding · self-service and admin session revocation (§10) |
+| R-4c | Refresh token exfiltrated from a log, backup or the network | Medium | device binding makes it unusable elsewhere; token and device id both stored hashed |
 | R-5 | Cross-realm confusion — a customer id resolving as staff | Medium | `typ` claim, separate tables, a resolver handles only its own type |
 | R-6 | Authorization becomes a per-request cost problem | Low | one indexed query; cache behind the resolver if profiled |
 | R-7 | Over-engineering — several systems described are not V1 | Medium | §1 out-of-scope table, each with a trigger |
@@ -602,7 +647,8 @@ authentication, and *authorization* is then the service's job.
 | Cross-customer / cross-supplier read | no matching grant → 404 |
 | IDOR | out-of-scope entities return **404, not 403** — a 403 confirms the row exists |
 | Disabled user | checked per request |
-| Stolen refresh token | hashed at rest, rotated, reuse revokes the family |
+| Stolen refresh token | hashed at rest · rotated · reuse revokes the family · **bound to a device**, so it is inert elsewhere |
+| Device compromise | **not covered** — the device id travels with the device. DPoP or mTLS is the upgrade path (§10). |
 | Brute force | lockout after 5 failures |
 | Weak or missing secret | refuse to start |
 | Admin abuse | audit log, `SUPER_ADMIN`-readable only |
@@ -619,7 +665,7 @@ authentication, and *authorization* is then the service's job.
 | A3 | Staff accounts are created by an administrator; no self-registration in `identity`. |
 | A4 | Scope cascades downward only; branch and warehouse are siblings. |
 | A5 | Permissions are enums, synced to a table so a UI can list them. |
-| A6 | Several concurrent sessions per user are allowed. |
+| A6 | Several concurrent sessions per user are allowed, one per device, each independently revocable. No cap in V1. |
 | A7 | `SUPER_ADMIN` bypasses checks, never the audit log. |
 | A8 | Job position is not modelled. |
 
@@ -633,7 +679,7 @@ authentication, and *authorization* is then the service's job.
 | **B** | `platform/api/security` — the nine contracts, no implementation | compiles; boundary test green |
 | **C** | `organization` implements `ScopeHierarchy` | cascade tests: org covers both, branch and warehouse cover only themselves |
 | **D** | `V5` schema, aggregates, permission sync | startup populates `identity.permission`; vanished codes flagged, not deleted |
-| **E** | Authentication — BCrypt, JWT, 30-day rotating refresh, lockout, session revocation | login · refresh · **reuse detection revokes the family** · password change revokes all · admin revoke-sessions |
+| **E** | Authentication — BCrypt, JWT, 30-day rotating refresh bound to a device, lockout, session management | login · refresh · **reuse detection revokes the family** · **device mismatch revokes the family** · password change revokes all · `GET/DELETE /me/sessions` · admin revoke-sessions |
 | **F** | `AuthorizationServiceImpl` + `IdentityPrincipalResolver` + filter | grant resolution, cascade, disabled-user-denied-immediately |
 | **G** | Role and assignment services | **the four escalation tests** — the security core |
 | **H** | Endpoints — `/auth/login`, `/auth/refresh`, `/me`, users, roles, assignments | `/me` returns effective permissions for the frontend |
@@ -666,6 +712,8 @@ and `Quantity`.
 | 10 | **Scope is a required argument** | a convenience overload | no convenience overload |
 | 11 | Checks in the application service, not `@PreAuthorize` | method security on controllers | slightly more verbose |
 | 12 | `scope_id` has no cross-schema FK | a real foreign key | validity is a service check |
+| 13 | 30-day refresh, bound to a hashed device id, rotating with reuse detection | 7 days; or no device binding | field staff cannot re-login weekly; binding stops token transfer but not device compromise |
+| 14 | Device id supplied by the client, stored hashed | server-derived fingerprinting (UA, IP) | fingerprints break on browser and network changes, locking out legitimate users |
 
 ---
 
@@ -677,6 +725,7 @@ and `Quantity`.
 | 2 | Lockout after 5 failures for 15 minutes? | Yes |
 | 3 | 15-minute access token — too short for staff on poor connectivity? | 15 minutes with silent refresh |
 | 4 | Password rules? | 10 characters minimum, no composition rules — length beats symbols |
+| 5 | Cap concurrent devices per user? | No cap in V1; add one if session lists start showing forgotten devices |
 
 ---
 

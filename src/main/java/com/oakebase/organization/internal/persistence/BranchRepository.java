@@ -4,6 +4,7 @@ import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,14 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
     boolean existsByOrganizationIdAndCode(UUID organizationId, Code code);
 
     List<Branch> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
+
+    /**
+     * The owning organization, without loading the branch. Read on the authorization path when a
+     * grant at organization level has to be matched against a branch-scoped target, so it stays a
+     * single indexed column read rather than hydrating an aggregate and its embedded address.
+     */
+    @Query("select b.organizationId from Branch b where b.id = :id")
+    Optional<UUID> findOrganizationIdById(UUID id);
 
     /** Guards archiving an organization that still has live branches. */
     boolean existsByOrganizationIdAndStatus(UUID organizationId, LifecycleStatus status);

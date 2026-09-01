@@ -148,6 +148,7 @@ public class GlobalExceptionHandler {
             case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;
             case CONCURRENCY -> HttpStatus.PRECONDITION_FAILED;
             case PRECONDITION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
+            case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
             case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }
