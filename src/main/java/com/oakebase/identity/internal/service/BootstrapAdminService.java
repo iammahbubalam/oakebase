@@ -100,7 +100,7 @@ class BootstrapAdminService {
 
         UUID roleId = roles.findByCode(SUPER_ADMIN)
                 .orElseThrow(() -> new IllegalStateException(
-                        "the SUPER_ADMIN role is missing — V6__seed_identity.sql did not run"))
+                        "the SUPER_ADMIN role is missing — V5__seed_identity.sql did not run"))
                 .getId();
 
         Account admin = accounts.save(

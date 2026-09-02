@@ -60,12 +60,12 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("an account belongs to exactly one organization, and to no branch")
     void accountBelongsToOneOrganization() {
-        // V5 asserted the opposite — that an account carries no organization at all, because a
+        // V4 asserted the opposite — that an account carries no organization at all, because a
         // person working for two would then be two assignments rather than a schema change. That
         // model is not what this business wants (a second organization means a second account,
         // with its own credentials), and it is what produced the cross-organization hole: with no
         // organization on the account, every administrative endpoint had nothing to compare the
-        // caller's asserted scope against. V7 supersedes it.
+        // caller's asserted scope against. V6 supersedes it.
         //
         // No branch_id, though: within an organization, reach is still the assignments' answer.
         List<String> columns = jdbc.queryForList("""

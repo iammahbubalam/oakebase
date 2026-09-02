@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Rotation used to hand every successor a fresh {@code refresh-ttl} counted from the moment it
  * was minted. The access token expires every fifteen minutes, so a client that stays open refreshes
  * indefinitely and the thirty-day token becomes a permanent one. Device binding, single use and
- * family revocation — the four properties {@code V5} cites to justify a thirty-day token — all
+ * family revocation — the four properties {@code V4} cites to justify a thirty-day token — all
  * hold throughout; none of them bounds duration. A token lifted from a device the thief also
  * controls stayed live for as long as they kept using it.
  *

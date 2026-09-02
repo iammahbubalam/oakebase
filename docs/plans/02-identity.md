@@ -610,7 +610,7 @@ information into allow.
 
 ---
 
-## 15. Schema — `V5__identity.sql`
+## 15. Schema — `V4__identity.sql`
 
 ```
 identity.account
@@ -648,7 +648,7 @@ identity.refresh_token
 Indexes: `role_assignment(account_id)` — read on **every request**, the hot path ·
 `role_permission(role_id)` · `refresh_token(account_id, revoked_at)` · `refresh_token(family_id)`.
 
-`V6__seed_identity.sql`: the `SUPER_ADMIN` role, the four V1 roles, and the first account with its
+`V5__seed_identity.sql`: the `SUPER_ADMIN` role, the four V1 roles, and the first account with its
 password from `OAKEBASE_ADMIN_PASSWORD`. **Refuses to start in production if absent.**
 
 ---
@@ -736,14 +736,14 @@ authentication, and *authorization* is then the service's job.
 | ~~A~~ | ~~Warehouse under organization~~ | **done** — 139 tests green |
 | **B** | `platform/api/security` — the nine contracts, no implementation | compiles; boundary test green |
 | **C** | `organization` implements `ScopeHierarchy` | cascade tests: org covers both, branch and warehouse cover only themselves |
-| **D** | `V5` schema, aggregates, permission sync | startup populates `identity.permission`; vanished codes flagged, not deleted |
+| **D** | `V4` schema, aggregates, permission sync | startup populates `identity.permission`; vanished codes flagged, not deleted |
 | **E1** | Signing keys, `TokenIssuer` (RS256 + `kid`), JWKS endpoint, BCrypt, login | refuses to start without `JWT_PRIVATE_KEY`; a token verifies against the published JWKS and against nothing else |
 | **E2** | 30-day rotating refresh bound to a device, lockout, session management | login · refresh · **reuse detection revokes the family** · **device mismatch revokes the family** · password change revokes all · `GET/DELETE /me/sessions` · admin revoke-sessions |
 | **F** | `AuthorizationServiceImpl` + `IdentityPrincipalResolver` + filter | grant resolution, cascade, disabled-user-denied-immediately |
 | **G** | Role and assignment services | **the four escalation tests** — the security core |
 | **H** | Endpoints — `/auth/login`, `/auth/refresh`, `/me`, users, roles, assignments | `/me` returns effective permissions for the frontend |
 | **I** | Lock down `organization` — `require(...)` in every service method | **test 6**; every existing IT authenticates first |
-| **J** | Audit writes + `V6` seed | password from env; refuses to start in prod without it |
+| **J** | Audit writes + `V5` seed | password from env; refuses to start in prod without it |
 
 Slice G is where the module earns its keep. Slice I is where the open endpoints close.
 
