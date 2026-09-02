@@ -9,6 +9,12 @@
 CREATE TABLE identity.account
 (
     id              uuid PRIMARY KEY     DEFAULT uuidv7(),
+    -- Set at creation from the creating administrator's scope, never updated: moving an account
+    -- between organizations would rewrite who its past audit entries were attributable to. A
+    -- person working for two organizations holds two accounts — separate credentials, so a
+    -- compromised password reaches one organization, not both. Plain uuid, no foreign key: the
+    -- reference crosses a module boundary (spec §7.1).
+    organization_id uuid         NOT NULL,
     -- Immutable. It appears in audit entries; changing it would rewrite who did what.
     username        varchar(50)  NOT NULL,
     password_hash   varchar(100) NOT NULL,
@@ -32,34 +38,65 @@ CREATE TABLE identity.account
     CONSTRAINT account_failed_attempts_sane CHECK (failed_attempts >= 0)
 );
 
+-- Read on every administrative check, and it is the column that decides whether a caller may act
+-- on a row at all.
+CREATE INDEX account_organization_idx ON identity.account (organization_id);
+
 COMMENT ON COLUMN identity.account.password_hash IS
     'BCrypt. Never a raw password, never a reversible encoding.';
 COMMENT ON TABLE identity.account IS
-    'Staff. No organization_id: scope comes from role assignments, so a user spanning two '
-        'organizations is two assignments rather than a schema change.';
+    'Staff. Each account belongs to exactly one organization (organization_id, immutable). Role '
+        'assignments then say what it may do and where inside that organization — an account with '
+        'no assignment can sign in and do nothing.';
 
 -- ---------------------------------------------------------------- role
 
 CREATE TABLE identity.role
 (
-    id          uuid PRIMARY KEY     DEFAULT uuidv7(),
-    code        varchar(50)  NOT NULL,
-    name        varchar(100) NOT NULL,
-    description varchar(500),
+    id              uuid PRIMARY KEY     DEFAULT uuidv7(),
+    -- The organization this role was defined for and may be assigned within, or NULL for a
+    -- platform-wide role. A role definition carries the scope it was defined at — the shape GCP
+    -- IAM custom roles and Kubernetes' Role vs ClusterRole already use — and may be assigned at
+    -- that scope or narrower, never elsewhere. SUPER_ADMIN is the one row that stays NULL, because
+    -- that is what it already is, not because it is special-cased.
+    organization_id uuid,
+    code            varchar(50)  NOT NULL,
+    name            varchar(100) NOT NULL,
+    description     varchar(500),
     -- Seeded roles: assignable, never editable or deletable. Without this, SUPER_ADMIN is one
     -- careless UPDATE away from harmless.
-    system_role boolean      NOT NULL DEFAULT false,
-    status      varchar(20)  NOT NULL DEFAULT 'ACTIVE',
+    system_role     boolean      NOT NULL DEFAULT false,
+    status          varchar(20)  NOT NULL DEFAULT 'ACTIVE',
 
-    created_at  timestamptz  NOT NULL DEFAULT now(),
-    created_by  uuid,
-    updated_at  timestamptz  NOT NULL DEFAULT now(),
-    updated_by  uuid,
-    version     bigint       NOT NULL DEFAULT 0,
+    created_at      timestamptz  NOT NULL DEFAULT now(),
+    created_by      uuid,
+    updated_at      timestamptz  NOT NULL DEFAULT now(),
+    updated_by      uuid,
+    version         bigint       NOT NULL DEFAULT 0,
 
-    CONSTRAINT role_code_unique UNIQUE (code),
-    CONSTRAINT role_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED'))
+    CONSTRAINT role_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+    -- Platform-wide and system-seeded coincide exactly today. If that ever needs to diverge (a
+    -- platform-wide role that is not seeded, or a seeded org-scoped template) it is a new,
+    -- deliberate migration, not a constraint loosened now for a need that does not exist yet.
+    CONSTRAINT role_organization_matches_system_flag
+        CHECK ((organization_id IS NULL) = system_role)
 );
+
+-- Two partial indexes, not one global UNIQUE(code): a code is unique among platform-wide roles,
+-- and separately unique per organization — "CASHIER" in org A and "CASHIER" in org B are different
+-- roles that happen to share a name, not a collision.
+CREATE UNIQUE INDEX role_code_unique_platform
+    ON identity.role (code) WHERE organization_id IS NULL;
+CREATE UNIQUE INDEX role_code_unique_org
+    ON identity.role (organization_id, code) WHERE organization_id IS NOT NULL;
+
+-- The hot lookup: every RoleService method filters or validates by organization.
+CREATE INDEX role_organization_idx ON identity.role (organization_id);
+
+COMMENT ON TABLE identity.role IS
+    'system_role = true means assignable but never editable, archivable or deletable, and '
+        'organization_id is NULL — platform-wide. Without it SUPER_ADMIN is one careless UPDATE '
+        'away from harmless.';
 
 -- ---------------------------------------------------------------- permission
 --
@@ -137,37 +174,45 @@ CREATE INDEX role_assignment_role_idx ON identity.role_assignment (role_id);
 
 CREATE TABLE identity.refresh_token
 (
-    id             uuid PRIMARY KEY    DEFAULT uuidv7(),
-    account_id     uuid        NOT NULL,
+    id                 uuid PRIMARY KEY    DEFAULT uuidv7(),
+    account_id         uuid        NOT NULL,
 
     -- SHA-256, never the token. A database dump must not be a set of working sessions.
-    token_hash     varchar(64) NOT NULL,
+    token_hash         varchar(64) NOT NULL,
     -- The rotation chain. Presenting an already-rotated token revokes every row sharing this id,
     -- because the only way that happens is that someone kept a copy.
-    family_id      uuid        NOT NULL,
+    family_id          uuid        NOT NULL,
+    -- When the sign-in that started this family happened, copied unchanged into every successor.
+    -- Caps each successor's expiry at this instant plus the configured maximum, so a session has
+    -- an absolute end however often it is refreshed. issued_at/expires_at alone do not bound
+    -- this: rotation would otherwise hand each successor a fresh full window, forever, and an
+    -- open client would refresh a thirty-day token into a permanent one.
+    family_started_at  timestamptz NOT NULL,
 
     -- SHA-256 of the client's X-Device-Id. A token that leaks off the device is inert elsewhere.
-    device_id_hash varchar(64) NOT NULL,
+    device_id_hash     varchar(64) NOT NULL,
     -- Display only, for the session list. Derived from a User-Agent, which is caller-supplied and
     -- trivially forged, so it must never take part in an authorization decision.
-    device_label   varchar(100),
+    device_label       varchar(100),
 
     -- varchar, not inet. These are shown in a session list and never queried by subnet, and
     -- inet would force a Hibernate type mapping or a native cast on every write for no gain.
     -- 45 characters holds an IPv6 address with a zone index.
-    ip_first_seen  varchar(45),
-    ip_last_seen   varchar(45),
+    ip_first_seen      varchar(45),
+    ip_last_seen       varchar(45),
 
-    issued_at      timestamptz NOT NULL DEFAULT now(),
-    expires_at     timestamptz NOT NULL,
-    last_used_at   timestamptz,
-    revoked_at     timestamptz,
-    replaced_by    uuid,
+    issued_at          timestamptz NOT NULL DEFAULT now(),
+    expires_at         timestamptz NOT NULL,
+    last_used_at       timestamptz,
+    revoked_at         timestamptz,
+    replaced_by        uuid,
 
     CONSTRAINT refresh_token_account_fk FOREIGN KEY (account_id)
         REFERENCES identity.account (id) ON DELETE CASCADE,
     CONSTRAINT refresh_token_hash_unique UNIQUE (token_hash),
-    CONSTRAINT refresh_token_expiry_after_issue CHECK (expires_at > issued_at)
+    CONSTRAINT refresh_token_expiry_after_issue CHECK (expires_at > issued_at),
+    -- A family cannot begin after a token in it was issued.
+    CONSTRAINT refresh_token_family_start_sane CHECK (family_started_at <= issued_at)
 );
 
 -- Listing a user's live sessions, and revoking them all at once.
@@ -175,3 +220,15 @@ CREATE INDEX refresh_token_account_active_idx
     ON identity.refresh_token (account_id) WHERE revoked_at IS NULL;
 -- Revoking a whole family on reuse or device mismatch.
 CREATE INDEX refresh_token_family_idx ON identity.refresh_token (family_id);
+
+-- Nothing deletes from this table on its own; every sign-in and every refresh adds a row, so it
+-- grows with traffic rather than with headcount. A row becomes deletable once it can no longer
+-- authenticate anything AND is old enough to be useless as evidence — a revoked token is what
+-- reuse detection points at when explaining a theft. Plain, not partial: a predicate naming now()
+-- is rejected, because Postgres requires index predicates to be IMMUTABLE. Ordering by issued_at
+-- is enough — the sweep's selective term is "older than the retention window."
+CREATE INDEX refresh_token_prunable_idx ON identity.refresh_token (issued_at);
+
+COMMENT ON COLUMN identity.refresh_token.family_started_at IS
+    'The sign-in that began this rotation chain, copied unchanged into every successor. Caps the '
+        'expiry of each successor so a session has an absolute end, however often it is refreshed.';

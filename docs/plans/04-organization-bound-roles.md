@@ -10,7 +10,7 @@ built inside one organization is, today, assignable inside any other: nothing re
 organization it was made for.
 
 Confirmed with the human: this is wrong. An account already belongs to exactly one organization
-(`V6`, landed earlier today for the identical reason — the cross-organization administration hole).
+(landed earlier the same day for the identical reason — the cross-organization administration hole).
 Roles need the same property.
 
 ## The design, and why this shape
@@ -69,13 +69,19 @@ across the change — this generalizes the mechanism, it does not weaken or remo
 
 ## Schema — `V8__organization_bound_roles.sql`
 
+> **Consolidation note.** Written and shipped as its own migration; later folded directly into
+> `V4__identity.sql` in a pre-launch schema consolidation (nothing was in production, so there
+> was no data to preserve a backfill for). The SQL below is preserved as the original record of
+> what was decided and why — it no longer exists as a separate file on disk. See
+> `docs/PROGRESS.md`'s decision log for the consolidation entry.
+
 ```sql
 ALTER TABLE identity.role ADD COLUMN organization_id uuid;
 
--- Backfill: infer from where the role is actually assigned, same approach as V6's account
+-- Backfill: infer from where the role is actually assigned, same approach as the account migration's
 -- backfill. A role assigned in only one organization's scope belongs to that organization; one
 -- assigned in more than one (should not happen under this design going forward, but nothing
--- stopped it before this migration) gets the lexically-first, deterministically, same trade V6
+-- stopped it before this migration) gets the lexically-first, deterministically, same trade that migration
 -- made and reported the same way.
 UPDATE identity.role r
 SET organization_id = resolved.organization_id
@@ -94,7 +100,7 @@ WHERE r.id = resolved.role_id
   AND resolved.organization_id IS NOT NULL;
 
 -- Anything non-system and still unresolved (created but never assigned) goes to the seeded
--- organization, same fallback and same guard-and-fail if it doesn't exist as V6 used.
+-- organization, same fallback and same guard-and-fail if it doesn't exist as that migration used.
 UPDATE identity.role
 SET organization_id = (SELECT id FROM organization.organization ORDER BY created_at LIMIT 1)
 WHERE organization_id IS NULL AND system_role = false;
@@ -143,7 +149,7 @@ from this morning's fix — only its condition changes.
 
 | File | Change |
 |---|---|
-| `db/migration/V8__organization_bound_roles.sql` (new) | above |
+| `db/migration/V8__organization_bound_roles.sql` (new, later folded into `V4__identity.sql`) | above |
 | `identity/internal/domain/Role.java` | `organizationId` field; `create(organizationId, ...)` requires it non-null; `createSystem` leaves it null; `isPlatformWide()`, `belongsTo(UUID)` |
 | `identity/internal/domain/PrivilegeRules.java` | `requireMayAssign`: `role.isSystemRole()` → `role.isPlatformWide()`, comment corrected to explain the distinction |
 | `identity/internal/service/RoleService.java` | `create` passes `organizationId` into `Role.create`; `update/archive/get` gain `requireWithin`; `listActive` filters by `organization_id` |
@@ -163,7 +169,7 @@ from this morning's fix — only its condition changes.
   platform-wide one.
 - Uniqueness: same code in two different organizations is allowed; the same code twice in one
   organization is refused; `SUPER_ADMIN`'s code stays globally unique among platform-wide rows.
-- Migration backfill, against seeded fixture data mirroring what `V6`'s test coverage already
+- Migration backfill, against seeded fixture data mirroring what the account migration's test coverage already
   established for the account case.
 
 ## How the human verifies it by hand

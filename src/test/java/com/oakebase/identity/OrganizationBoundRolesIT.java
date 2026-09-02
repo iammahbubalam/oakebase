@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Before this, {@code identity.role.code} was globally unique and {@code RoleService.create}
  * took an {@code organizationId} used only for the permission check, never stored. A role built
  * inside one organization was assignable inside any other. This is mandatory test 6, for the third
- * time in this module — accounts (V6), scoped grants (plan 03), now roles.
+ * time in this module — accounts (V4), scoped grants (plan 03), now roles.
  */
 @DisplayName("organization-bound roles")
 class OrganizationBoundRolesIT extends AbstractIntegrationTest {
