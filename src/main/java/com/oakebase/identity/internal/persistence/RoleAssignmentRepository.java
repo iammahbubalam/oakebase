@@ -21,6 +21,4 @@ public interface RoleAssignmentRepository extends JpaRepository<RoleAssignment, 
 
     boolean existsByAccountIdAndRoleIdAndScopeTypeAndScopeId(
             UUID accountId, UUID roleId, ScopeType scopeType, UUID scopeId);
-
-    long deleteByIdAndAccountId(UUID id, UUID accountId);
 }

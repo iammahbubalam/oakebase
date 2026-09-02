@@ -102,9 +102,16 @@ public class OrganizationService implements OrganizationQuery {
     }
 
     @Transactional
-    public OrganizationView update(UUID id, UpdateOrganizationCommand command) {
+    /**
+     * @param expectedVersion the version the caller's {@code If-Match} named. Compared here, inside
+     *                        the writing transaction, because a comparison made in an earlier
+     *                        read-only transaction cannot see a change committed between the two —
+     *                        which is how two concurrent edits both used to succeed.
+     */
+    public OrganizationView update(UUID id, long expectedVersion, UpdateOrganizationCommand command) {
         requireManage(id);
         Organization organization = require(id);
+        organization.requireVersion(expectedVersion);
         organization.update(command.name(), command.legalName(), command.bin(),
                 command.fiscalYearStartMonth(), command.timezone());
 

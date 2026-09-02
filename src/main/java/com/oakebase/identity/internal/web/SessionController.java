@@ -4,6 +4,7 @@ import com.oakebase.identity.internal.domain.RefreshToken;
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.service.RefreshTokenService;
+import com.oakebase.identity.internal.service.UserService;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
@@ -34,10 +35,13 @@ class SessionController {
 
     private final RefreshTokenService sessions;
     private final AuthorizationService authorization;
+    private final UserService users;
 
-    SessionController(RefreshTokenService sessions, AuthorizationService authorization) {
+    SessionController(RefreshTokenService sessions, AuthorizationService authorization,
+                      UserService users) {
         this.sessions = sessions;
         this.authorization = authorization;
+        this.users = users;
     }
 
     /** The caller's own live sessions. Needs no permission: this is their own account. */
@@ -69,13 +73,18 @@ class SessionController {
      * the authority: an administrator over one organization must not be able to sign out staff
      * belonging to another.
      */
+    /**
+     * Sign an account out everywhere — the immediate half of a dismissal.
+     *
+     * <p>Delegates to the service so the organization check lives with the other administrative
+     * rules rather than in a controller. It used to check {@code SESSION_REVOKE} against an
+     * organization the caller named and then revoke by an account id nobody had related to it,
+     * which let an administrator of one organization log out another organization's staff.
+     */
     @PostMapping("/users/{accountId}/revoke-sessions")
     RevocationView revokeSessionsFor(@PathVariable UUID accountId,
                                      @RequestParam UUID organizationId) {
-        authorization.require(IdentityPermission.SESSION_REVOKE,
-                ScopeRef.organization(organizationId));
-
-        return new RevocationView(sessions.revokeAllSessions(accountId));
+        return new RevocationView(users.revokeSessions(organizationId, accountId));
     }
 
     private static List<SessionView> view(List<RefreshToken> tokens) {

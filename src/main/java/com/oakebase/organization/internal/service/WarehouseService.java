@@ -100,9 +100,16 @@ public class WarehouseService implements WarehouseQuery {
     }
 
     @Transactional
-    public WarehouseView update(UUID id, UpdateWarehouseCommand command) {
+    /**
+     * @param expectedVersion the version the caller's {@code If-Match} named. Compared here, inside
+     *                        the writing transaction, because a comparison made in an earlier
+     *                        read-only transaction cannot see a change committed between the two —
+     *                        which is how two concurrent edits both used to succeed.
+     */
+    public WarehouseView update(UUID id, long expectedVersion, UpdateWarehouseCommand command) {
         requireManage(id);
         Warehouse warehouse = require(id);
+        warehouse.requireVersion(expectedVersion);
         warehouse.update(command.name(), command.type(), command.allowNegativeStock());
         warehouses.flush();
         return toView(warehouse);

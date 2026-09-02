@@ -45,6 +45,15 @@ public interface AuthorizationService {
     boolean has(Permission permission, ScopeRef scope);
 
     /**
+     * As {@link #has(Permission, ScopeRef)}, but for a permission known only by its code.
+     *
+     * <p>Needed where the permissions in play arrive as strings rather than enum constants — a
+     * role's contents, which are whatever an administrator selected. The typed overload is the one
+     * to use everywhere else: it cannot be called with a code that no module declares.
+     */
+    boolean hasCode(String permissionCode, ScopeRef scope);
+
+    /**
      * @throws com.oakebase.platform.api.error.DomainException if unauthenticated —
      *         never null, so a caller cannot forget the check
      */

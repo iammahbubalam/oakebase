@@ -36,13 +36,22 @@ public class RefreshTokenService {
     private final AuditLog audit;
     private final Duration ttl;
 
+    /**
+     * The absolute end of a session, counted from the sign-in that began it. {@link #ttl} alone
+     * bounds nothing, because rotation hands each successor a fresh full window.
+     */
+    private final Duration maxFamilyLifetime;
+
     RefreshTokenService(RefreshTokenRepository tokens, SessionRevocations revocations,
                         AuditLog audit,
-                        @Value("${oakebase.security.jwt.refresh-ttl}") Duration ttl) {
+                        @Value("${oakebase.security.jwt.refresh-ttl}") Duration ttl,
+                        @Value("${oakebase.security.jwt.session-max-lifetime}")
+                        Duration maxFamilyLifetime) {
         this.tokens = tokens;
         this.revocations = revocations;
         this.audit = audit;
         this.ttl = ttl;
+        this.maxFamilyLifetime = maxFamilyLifetime;
     }
 
     /**
@@ -65,7 +74,7 @@ public class RefreshTokenService {
         String raw = TokenHashing.newToken();
 
         tokens.save(RefreshToken.startFamily(accountId, TokenHashing.sha256(raw),
-                TokenHashing.sha256(deviceId), deviceLabel, ip, ttl));
+                TokenHashing.sha256(deviceId), deviceLabel, ip, ttl, maxFamilyLifetime));
 
         return raw;
     }
@@ -137,6 +146,22 @@ public class RefreshTokenService {
             throw invalidSession();
         }
 
+        // The session's own end, as opposed to this token's. Checked separately because a token
+        // minted minutes ago can belong to a chain that started ninety days back, and refusing
+        // only on the token's expiry is what let a session renew itself indefinitely. The whole
+        // family goes, so the holder signs in again rather than discovering one dead token.
+        if (token.familyLifetimeExceeded(maxFamilyLifetime)) {
+            int revoked = revocations.revokeFamily(token.getFamilyId());
+            log.info("refresh rejected: session for account {} reached its maximum lifetime — "
+                    + "revoked {} tokens in family {}",
+                    token.getAccountId(), revoked, token.getFamilyId());
+            audit.record("IDENTITY.SESSION_LIFETIME_REACHED", "ACCOUNT", token.getAccountId(),
+                    java.util.Map.of("familyId", token.getFamilyId().toString(),
+                            "startedAt", token.getFamilyStartedAt().toString(),
+                            "tokensRevoked", revoked));
+            throw invalidSession();
+        }
+
         // The authoritative check. Everything above reads a snapshot; this is the one step that
         // cannot be won twice. A caller that loses here presented a token another request had
         // already spent between our read and now — which is a reuse, and is treated as one.
@@ -152,7 +177,8 @@ public class RefreshTokenService {
         }
 
         String raw = TokenHashing.newToken();
-        RefreshToken successor = tokens.save(token.successor(TokenHashing.sha256(raw), ip, ttl));
+        RefreshToken successor = tokens.save(
+                token.successor(TokenHashing.sha256(raw), ip, ttl, maxFamilyLifetime));
         tokens.linkReplacement(token.getId(), successor.getId());
 
         return new Rotation(token.getAccountId(), raw);
@@ -167,12 +193,9 @@ public class RefreshTokenService {
         if (presentedToken == null || presentedToken.isBlank()) {
             return;
         }
-        tokens.findByTokenHash(TokenHashing.sha256(presentedToken))
-                .ifPresent(token -> {
-                    if (token != null) {
-                        token.revoke();
-                    }
-                });
+        // Optional.ifPresent never passes null; the guard that used to be here read as a real
+        // check and could not fire.
+        tokens.findByTokenHash(TokenHashing.sha256(presentedToken)).ifPresent(RefreshToken::revoke);
     }
 
     /**
@@ -187,7 +210,7 @@ public class RefreshTokenService {
             return false;
         }
         return tokens.findByIdAndAccountId(sessionId, accountId)
-                .filter(token -> token != null && token.isUsable())
+                .filter(RefreshToken::isUsable)
                 .map(token -> {
                     token.revoke();
                     return true;

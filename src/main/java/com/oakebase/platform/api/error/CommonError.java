@@ -33,6 +33,22 @@ public enum CommonError implements ErrorCode {
     FORBIDDEN("COMMON.FORBIDDEN", Problem.FORBIDDEN,
             "You do not hold this permission within the scope of the record you are acting on."),
 
+    ENDPOINT_NOT_FOUND("COMMON.ENDPOINT_NOT_FOUND", Problem.NOT_FOUND,
+            "No endpoint answers that path. Check the method and the spelling; this is not a "
+                    + "statement about whether any particular record exists."),
+
+    METHOD_NOT_ALLOWED("COMMON.METHOD_NOT_ALLOWED", Problem.METHOD_NOT_ALLOWED,
+            "That HTTP method is not accepted here. The Allow header lists the ones that are; "
+                    + "state transitions are POST to a named sub-resource, never PATCH of a status field."),
+
+    UNSUPPORTED_MEDIA_TYPE("COMMON.UNSUPPORTED_MEDIA_TYPE", Problem.UNSUPPORTED_MEDIA_TYPE,
+            "The request body was not in a media type this endpoint reads. Send application/json "
+                    + "and set the Content-Type header to match."),
+
+    NOT_ACCEPTABLE("COMMON.NOT_ACCEPTABLE", Problem.NOT_ACCEPTABLE,
+            "This endpoint cannot produce any of the media types the Accept header asked for. "
+                    + "It answers application/json."),
+
     RATE_LIMITED("COMMON.RATE_LIMITED", Problem.RATE_LIMITED,
             "Too many attempts from this address. Wait and try again; the limit exists so that guessing passwords is slow and so that one caller cannot exhaust the server."),
 

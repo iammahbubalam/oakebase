@@ -103,7 +103,40 @@ class AuthorizationServiceImpl implements AuthorizationService {
             return true;
         }
 
+        // Exact grant first, and only then the ancestors.
+        //
+        // ancestorsOf() is a database read for BRANCH and WAREHOUSE scopes — it asks the
+        // organization module which organization owns the row. Computing it up front meant every
+        // branch-scoped or warehouse-scoped check paid for that query even when the caller held
+        // the permission at that exact scope, which is the common case for branch staff. On the
+        // paths ahead (a stock issue checks a warehouse scope, and does so on every line) that is
+        // one avoidable query per check.
+        //
+        // Set.of() is the "no ancestors" case, and it is not a shortcut: passing an empty set is
+        // documented as normal and means only an exact grant can match.
+        if (user.holds(permission, scope, Set.of())) {
+            return true;
+        }
+
         return user.holds(permission, scope, ancestorsOf(scope));
+    }
+
+    @Override
+    public boolean hasCode(String permissionCode, ScopeRef scope) {
+        if (permissionCode == null) {
+            return false;
+        }
+        // A code carries no description here, and nothing downstream reads one — matching is by
+        // code alone. Wrapping rather than looking the code up keeps this free of a database read
+        // on a path that is already inside a permission check.
+        return has(new CodeOnly(permissionCode), scope);
+    }
+
+    private record CodeOnly(String code) implements Permission {
+        @Override
+        public String description() {
+            return code;
+        }
     }
 
     @Override

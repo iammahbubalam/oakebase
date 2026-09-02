@@ -58,7 +58,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
                 RETURNING id
                 """, UUID.class, "O" + (System.nanoTime() % 100000000L));
 
-        UUID account = TestIdentities.account(jdbc, "owner");
+        UUID account = TestIdentities.account(jdbc, "owner", organization);
         TestIdentities.assign(jdbc, account, TestIdentities.superAdminRole(jdbc),
                 "ORGANIZATION", organization);
         owner = "Bearer " + tokens.issue(PrincipalType.STAFF, account);
@@ -166,7 +166,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("disabling is a command, not a status field")
         void disableIsACommand() throws Exception {
-            UUID id = TestIdentities.account(jdbc, "target");
+            UUID id = TestIdentities.account(jdbc, "target", organization);
 
             as(owner, post("/api/v1/users/" + id + "/disable?organizationId=" + organization))
                     .andExpect(status().isNoContent());
@@ -178,7 +178,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a caller without USER_MANAGE is refused")
         void requiresPermission() throws Exception {
-            UUID weak = TestIdentities.account(jdbc, "weak");
+            UUID weak = TestIdentities.account(jdbc, "weak", organization);
             UUID role = TestIdentities.role(jdbc, "WEAK", "Weak",
                     TestPermissions.Code.ALPHA.code());
             TestIdentities.assign(jdbc, weak, role, "ORGANIZATION", organization);
@@ -257,7 +257,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("grants a role and reports who granted it")
         void grants() throws Exception {
-            UUID target = TestIdentities.account(jdbc, "target");
+            UUID target = TestIdentities.account(jdbc, "target", organization);
             UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
                     TestPermissions.Code.ALPHA.code());
 
@@ -276,7 +276,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         void refusesUnknownScope() throws Exception {
             // No cross-module foreign key exists to catch this (spec §7.1); the service check is
             // what stands in for one. A grant over a missing scope matches nothing forever.
-            UUID target = TestIdentities.account(jdbc, "target");
+            UUID target = TestIdentities.account(jdbc, "target", organization);
             UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
                     TestPermissions.Code.ALPHA.code());
 
@@ -292,7 +292,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("refuses the same role twice in the same scope")
         void refusesDuplicate() throws Exception {
-            UUID target = TestIdentities.account(jdbc, "target");
+            UUID target = TestIdentities.account(jdbc, "target", organization);
             UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
                     TestPermissions.Code.ALPHA.code());
             String body = json("""
@@ -320,7 +320,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         void reportsGrantsWithScopes() throws Exception {
             // A flat list answers "may I adjust stock?" when the real question is always "may I
             // adjust stock here" — and a UI built on the flat answer shows buttons that fail.
-            UUID account = TestIdentities.account(jdbc, "staff");
+            UUID account = TestIdentities.account(jdbc, "staff", organization);
             UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
                     TestPermissions.Code.ALPHA.code());
             TestIdentities.assign(jdbc, account, role, "ORGANIZATION", organization);

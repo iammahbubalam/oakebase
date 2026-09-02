@@ -62,12 +62,48 @@ public class AuthRateLimiter {
         return windows.size();
     }
 
+    /**
+     * How long until this caller's window clears, for the {@code Retry-After} header on the 429
+     * this caller is about to receive. Rounded up: a client that retries a second early just gets
+     * refused again, but a client told to wait one second less than it needed to is the annoying
+     * case, not the safe one.
+     *
+     * <p>Called only immediately after {@link #tryAcquire} has refused the same key, so the window
+     * is expected to exist. The fallback exists for correctness under a theoretical race — another
+     * thread's {@code compute} finishing between the two calls — not because it is expected to fire.
+     */
+    public long secondsUntilReset(String clientKey) {
+        Window window = windows.get(clientKey);
+        if (window == null) {
+            return WINDOW.toSeconds();
+        }
+        long remainingMillis = Duration.between(Instant.now(), window.startedAt.plus(WINDOW)).toMillis();
+        return Math.max(1, (remainingMillis + 999) / 1000);
+    }
+
     /** @return true if this attempt is within the limit and may proceed */
     public boolean tryAcquire(String clientKey) {
         Instant now = Instant.now();
 
-        if (windows.size() > MAX_TRACKED_CLIENTS) {
+        if (windows.size() >= MAX_TRACKED_CLIENTS) {
             prune(now);
+        }
+
+        // Full of live windows: refuse anything not already tracked.
+        //
+        // This replaces a windows.clear(). Clearing bounded the memory and lost the accounting,
+        // and the comment below it called that an acceptable trade — but it is the wrong trade on
+        // this particular map. The entries are attacker-influenced: whoever can reach
+        // /api/v1/auth/** from more than MAX_TRACKED_CLIENTS addresses decides when the map
+        // overflows, so clear() was a reset button an attacker could press, after which every
+        // counter in the system was zero and password spraying ran unimpeded. The safety valve
+        // handed out exactly what the limiter exists to withhold.
+        //
+        // Refusing a new key keeps the bound without ever discarding a count. It errs toward
+        // rejection, which on an authentication endpoint under a flood is the correct direction,
+        // and no window outlives a minute so the condition clears on its own.
+        if (windows.size() >= MAX_TRACKED_CLIENTS && !windows.containsKey(clientKey)) {
+            return false;
         }
 
         Window window = windows.compute(clientKey, (key, existing) ->
@@ -83,14 +119,9 @@ public class AuthRateLimiter {
      * sweep would run forever on an idle system to clean up nothing.
      */
     private void prune(Instant now) {
+        // Expired windows only. A live count is never dropped — if pruning does not get the map
+        // back under its ceiling, tryAcquire refuses new keys instead. See the note there.
         windows.values().removeIf(window -> window.hasExpired(now));
-
-        if (windows.size() > MAX_TRACKED_CLIENTS) {
-            // Still over after pruning: every entry is live, which means a distributed attempt.
-            // Clearing loses accounting for one window rather than growing without bound — the
-            // bounded memory matters more than the precision of the count.
-            windows.clear();
-        }
     }
 
     private static final class Window {
@@ -103,7 +134,9 @@ public class AuthRateLimiter {
         }
 
         private boolean hasExpired(Instant now) {
-            return startedAt.plus(WINDOW).isBefore(now);
+            // !isAfter rather than isBefore: a window exactly one minute old is finished, not
+            // still running. One tick, but it is the difference between a bound and an off-by-one.
+            return !startedAt.plus(WINDOW).isAfter(now);
         }
     }
 }

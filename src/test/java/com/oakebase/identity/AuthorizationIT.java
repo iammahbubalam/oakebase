@@ -81,7 +81,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
     }
 
     private UUID staffHolding(String scopeType, UUID scopeId, IdentityPermission... permissions) {
-        UUID accountId = TestIdentities.account(jdbc, "staff");
+        UUID accountId = TestIdentities.account(jdbc, "staff", organization());
         String[] codes = new String[permissions.length];
         for (int i = 0; i < permissions.length; i++) {
             codes[i] = permissions[i].code();
@@ -235,7 +235,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
             // every assignment referencing it. If archiving did not take effect here it would be
             // a withdrawal that silently did not happen.
             UUID org = organization();
-            UUID accountId = TestIdentities.account(jdbc, "staff");
+            UUID accountId = TestIdentities.account(jdbc, "staff", organization());
             UUID roleId = TestIdentities.role(jdbc, "ROLE", "Test Role", PERMISSION.code());
             TestIdentities.assign(jdbc, accountId, roleId, "ORGANIZATION", org);
 
@@ -284,7 +284,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
             UUID unrelated = organization();
             UUID unrelatedWarehouse = warehouse(unrelated);
 
-            UUID accountId = TestIdentities.account(jdbc, "owner");
+            UUID accountId = TestIdentities.account(jdbc, "owner", organization());
             TestIdentities.assign(jdbc, accountId, TestIdentities.superAdminRole(jdbc),
                     "ORGANIZATION", assigned);
 
@@ -310,7 +310,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a disabled account resolves to nothing, so revocation is immediate")
         void disabledResolvesEmpty() {
-            UUID accountId = TestIdentities.account(jdbc, "staff");
+            UUID accountId = TestIdentities.account(jdbc, "staff", organization());
             jdbc.update("UPDATE identity.account SET status = 'DISABLED' WHERE id = ?", accountId);
 
             assertThat(resolver().resolve(accountId)).isEmpty();
@@ -319,7 +319,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a locked account resolves to nothing while the lock holds")
         void lockedResolvesEmpty() {
-            UUID accountId = TestIdentities.account(jdbc, "staff");
+            UUID accountId = TestIdentities.account(jdbc, "staff", organization());
             jdbc.update("""
                     UPDATE identity.account
                     SET status = 'LOCKED', locked_until = now() + interval '15 minutes'
@@ -332,7 +332,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("an expired lock resolves normally — the lock is spent")
         void expiredLockResolves() {
-            UUID accountId = TestIdentities.account(jdbc, "staff");
+            UUID accountId = TestIdentities.account(jdbc, "staff", organization());
             jdbc.update("""
                     UPDATE identity.account
                     SET status = 'LOCKED', locked_until = now() - interval '1 minute'
@@ -367,7 +367,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("resolution reports the account's own display name")
         void resolvesDisplayName() {
-            UUID accountId = TestIdentities.account(jdbc, "staff");
+            UUID accountId = TestIdentities.account(jdbc, "staff", organization());
 
             Optional<CurrentUser> resolved = resolver().resolve(accountId);
 

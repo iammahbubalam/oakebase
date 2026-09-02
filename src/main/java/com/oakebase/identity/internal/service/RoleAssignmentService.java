@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -79,7 +80,15 @@ public class RoleAssignmentService {
         // whether the role or the scope they named was valid.
         PrivilegeRules.requireNotSelf(actor, command.accountId());
 
-        if (!accounts.existsById(command.accountId())) {
+        // Which organization this grant lands in. Resolved before the account is checked, because
+        // it is what the account has to belong to.
+        UUID targetOrganization = owningOrganization(command.scope());
+
+        // An account from another organization must not become reachable inside this one. Without
+        // this the scope check proved only that the *caller* may grant here; the account id was
+        // taken on trust, so an administrator could hand an outsider a role in their own
+        // organization. Same error code as a nonexistent id — rule 16.
+        if (!accounts.existsByIdAndOrganizationId(command.accountId(), targetOrganization)) {
             throw new DomainException(IdentityError.ACCOUNT_NOT_FOUND,
                     "No account with id " + command.accountId() + ".");
         }
@@ -96,9 +105,7 @@ public class RoleAssignmentService {
         }
 
         // R2 and R4.
-        PrivilegeRules.requireMayAssign(actor, role);
-
-        requireScopeExists(command.scope());
+        PrivilegeRules.requireMayAssign(authorization, actor, role, command.scope());
 
         if (assignments.existsByAccountIdAndRoleIdAndScopeTypeAndScopeId(
                 command.accountId(), command.roleId(), command.scope().type(),
@@ -135,7 +142,14 @@ public class RoleAssignmentService {
 
         // The scope of the grant being removed, not a global permission: the same authority that
         // would have been needed to create it.
-        authorization.require(IdentityPermission.ROLE_ASSIGN, assignment.scope());
+        // Deliberately not authorization.require(...): that answers 403 COMMON.FORBIDDEN, while an
+        // id that does not exist answers 404 IDENTITY.ASSIGNMENT_NOT_FOUND. Differing in both
+        // status and code makes this endpoint an oracle — DELETE against a guessed id says whether
+        // the grant is real. Rule 16 wants one answer for "not yours" and "not there".
+        if (!authorization.has(IdentityPermission.ROLE_ASSIGN, assignment.scope())) {
+            throw new DomainException(IdentityError.ASSIGNMENT_NOT_FOUND,
+                    "No such role assignment.");
+        }
 
         assignments.delete(assignment);
         audit.record("IDENTITY.ROLE_REVOKED", "ACCOUNT", accountId,
@@ -144,9 +158,23 @@ public class RoleAssignmentService {
                         "scopeId", assignment.scope().id().toString()));
     }
 
+    /**
+     * Every role this account holds, provided the account is inside the organization named.
+     *
+     * <p>The organization check is not decoration. Without it the permission proved only that the
+     * caller may read users <em>in their own organization</em>, and the account id was then taken
+     * on trust — so an administrator could enumerate another organization's grants, which is a map
+     * of who to attack there.
+     */
     @Transactional(readOnly = true)
     public List<RoleAssignment> forAccount(UUID accountId, UUID organizationId) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
+
+        if (!accounts.existsByIdAndOrganizationId(accountId, organizationId)) {
+            // Same code as an id that never existed. Rule 16.
+            throw new DomainException(IdentityError.ACCOUNT_NOT_FOUND,
+                    "No account with id " + accountId + ".");
+        }
         return assignments.findByAccountId(accountId);
     }
 
@@ -155,16 +183,31 @@ public class RoleAssignmentService {
      * that looks granted and is not. Cross-module, so there is no foreign key to catch it (spec
      * §7.1); this check is what stands in for one.
      */
-    private void requireScopeExists(ScopeRef scope) {
-        boolean exists = switch (scope.type()) {
-            case ORGANIZATION -> organizations.existsAndActive(scope.id());
-            case BRANCH -> branches.existsAndActive(scope.id());
-            case WAREHOUSE -> warehouses.existsAndActive(scope.id());
+    /**
+     * The organization a scope sits in, proving on the way that the scope exists and is active.
+     *
+     * <p>Replaces a plain existence check. Existence was never the whole question: a grant has to
+     * land somewhere, and knowing <em>where</em> is what lets the account being granted be checked
+     * against it. Asked through {@code organization}'s published {@code api/query}, never its
+     * tables.
+     *
+     * @throws DomainException {@code IDENTITY.SCOPE_NOT_FOUND} if the scope is unknown or archived
+     */
+    private UUID owningOrganization(ScopeRef scope) {
+        Optional<UUID> organizationId = switch (scope.type()) {
+            case ORGANIZATION -> organizations.existsAndActive(scope.id())
+                    ? Optional.of(scope.id())
+                    : Optional.empty();
+            case BRANCH -> branches.findById(scope.id())
+                    .filter(branch -> branch.status() == LifecycleStatus.ACTIVE)
+                    .map(branch -> branch.organizationId());
+            case WAREHOUSE -> warehouses.findById(scope.id())
+                    .filter(warehouse -> warehouse.status() == LifecycleStatus.ACTIVE)
+                    .map(warehouse -> warehouse.organizationId());
         };
-        if (!exists) {
-            throw new DomainException(IdentityError.SCOPE_NOT_FOUND,
-                    "No active " + scope.type().name().toLowerCase(java.util.Locale.ROOT)
-                            + " with id " + scope.id() + ".");
-        }
+
+        return organizationId.orElseThrow(() -> new DomainException(IdentityError.SCOPE_NOT_FOUND,
+                "No active " + scope.type().name().toLowerCase(java.util.Locale.ROOT)
+                        + " with id " + scope.id() + "."));
     }
 }

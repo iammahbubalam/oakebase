@@ -46,8 +46,9 @@ class RefreshTokenIT extends AbstractIntegrationTest {
     private String createAccount() {
         String username = "user" + (System.nanoTime() % 1000000000L);
         jdbc.update("""
-                INSERT INTO identity.account (username, password_hash, display_name)
-                VALUES (?, ?, 'Test User')
+                INSERT INTO identity.account
+                    (organization_id, username, password_hash, display_name)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, ?, 'Test User')
                 """, username, passwords.hash(PASSWORD));
         return username;
     }

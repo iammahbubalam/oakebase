@@ -10,6 +10,8 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * A staff login.
@@ -30,6 +32,14 @@ import java.util.Locale;
 public class Account extends AuditableEntity {
 
     /** Immutable: it appears in audit entries, and changing it would rewrite who did what. */
+    /**
+     * The organization this account belongs to. Immutable, like the username and for the same
+     * reason: it is what past audit entries were attributable within, and moving the account would
+     * rewrite that. A person who works for two organizations holds two accounts.
+     */
+    @Column(name = "organization_id", nullable = false, updatable = false)
+    private UUID organizationId;
+
     @Column(name = "username", nullable = false, length = 50, updatable = false)
     private String username;
 
@@ -55,7 +65,9 @@ public class Account extends AuditableEntity {
     protected Account() {
     }
 
-    private Account(String username, String passwordHash, String displayName) {
+    private Account(UUID organizationId, String username, String passwordHash,
+                    String displayName) {
+        this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.username = normalisedUsername(username);
         this.passwordHash = Text.required(passwordHash, "passwordHash");
         this.displayName = Text.required(displayName, "displayName");
@@ -67,8 +79,9 @@ public class Account extends AuditableEntity {
      * @param passwordHash already hashed. This aggregate never sees a raw password, so it cannot
      *                     accidentally log, store or compare one.
      */
-    public static Account create(String username, String passwordHash, String displayName) {
-        return new Account(username, passwordHash, displayName);
+    public static Account create(UUID organizationId, String username, String passwordHash,
+                                 String displayName) {
+        return new Account(organizationId, username, passwordHash, displayName);
     }
 
     // ---------------------------------------------------------------- authentication
@@ -146,9 +159,6 @@ public class Account extends AuditableEntity {
         // and reaching into another table from an entity is how transaction boundaries get lost.
     }
 
-    public void rename(String displayName) {
-        this.displayName = Text.required(displayName, "displayName");
-    }
 
     public void disable() {
         this.status = AccountStatus.DISABLED;
@@ -162,6 +172,22 @@ public class Account extends AuditableEntity {
     }
 
     // ---------------------------------------------------------------- accessors
+
+    /**
+     * Whether this account sits inside the organization a caller is claiming authority over.
+     *
+     * <p>Asked by every administrative operation, because holding {@code USER_MANAGE} somewhere is
+     * not the same as holding it over <em>this</em> account. Before this existed, an administrator
+     * of one organization could pass their own organization id together with any account id in the
+     * system and the check passed.
+     */
+    public boolean belongsTo(UUID candidateOrganizationId) {
+        return organizationId.equals(candidateOrganizationId);
+    }
+
+    public UUID getOrganizationId() {
+        return organizationId;
+    }
 
     public String getUsername() {
         return username;

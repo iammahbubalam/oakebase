@@ -10,13 +10,12 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 13 | 2 |
+| 12 | 2 |
 
 ## IDENTITY
 
 | Code | Allows |
 |---|---|
-| `IDENTITY.AUDIT_READ` | Read the audit log. Held by the owner alone: staff must not see what the owner changed. |
 | `IDENTITY.ROLE_ASSIGN` | Grant an existing role to a user within a scope. Cannot change what the role contains. |
 | `IDENTITY.ROLE_MANAGE` | Create and edit roles — deciding what a role may do. Distinct from assigning one, and far more powerful. |
 | `IDENTITY.ROLE_READ` | View roles and the permissions they contain. |

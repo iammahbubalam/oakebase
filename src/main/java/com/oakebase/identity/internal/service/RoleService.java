@@ -82,9 +82,17 @@ public class RoleService {
      * role that already exceeds their authority is not one they may extend by any amount.
      */
     @Transactional
-    public void update(UUID organizationId, UUID roleId, SaveRoleCommand command) {
+    /**
+     * @param expectedVersion the version the caller's {@code If-Match} named. Compared here, inside
+     *                        the writing transaction, because a comparison made in an earlier
+     *                        read-only transaction cannot see a change committed between the two —
+     *                        which is how two concurrent edits both used to succeed.
+     */
+    public void update(UUID organizationId, UUID roleId, long expectedVersion,
+                       SaveRoleCommand command) {
         CurrentUser actor = requireRoleManagement(organizationId);
         Role role = require(roleId);
+        role.requireVersion(expectedVersion);
 
         Set<String> requested = validatePermissions(command.permissionCodes());
 

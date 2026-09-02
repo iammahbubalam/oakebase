@@ -32,10 +32,13 @@ public enum IdentityPermission implements Permission {
 
     SESSION_REVOKE("IDENTITY.SESSION_REVOKE",
             "End another user's sessions — used when a device is lost or an account is suspected "
-                    + "compromised."),
+                    + "compromised.");
 
-    AUDIT_READ("IDENTITY.AUDIT_READ",
-            "Read the audit log. Held by the owner alone: staff must not see what the owner changed.");
+    // IDENTITY.AUDIT_READ was declared here and checked by nothing: no audit endpoint exists.
+    // PermissionSyncService still wrote it to identity.permission as live, so an administrator
+    // could build a role granting it, assign the role, and watch it do nothing — which is exactly
+    // the failure RoleService.validatePermissions warns about ("a permission that silently does
+    // not work is worse than one that is refused"). It comes back when the endpoint does.
 
     private final String code;
     private final String description;

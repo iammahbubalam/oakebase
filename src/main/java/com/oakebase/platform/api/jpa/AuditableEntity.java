@@ -1,5 +1,7 @@
 package com.oakebase.platform.api.jpa;
 
+import com.oakebase.platform.api.error.CommonError;
+import com.oakebase.platform.api.error.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
@@ -81,6 +83,31 @@ public abstract class AuditableEntity {
 
     public long getVersion() {
         return version;
+    }
+
+    /**
+     * Reject a write built from a stale copy of this record.
+     *
+     * <p>Call this <strong>inside the transaction that performs the write</strong>, after loading
+     * the entity and before mutating it. That placement is the whole point, and it is what the
+     * controllers used to get wrong: they read the record in one transaction to compare the
+     * {@code If-Match} version, then called a service that opened a <em>second</em> transaction
+     * and loaded the row again. {@code @Version} then compared the row against the copy that
+     * second transaction had just read, so it could never conflict — two administrators editing
+     * the same record inside that window both succeeded, and the later write silently discarded
+     * the earlier one. On a role, that means a permission grant vanishing with nothing to notice.
+     *
+     * <p>Checked here, the load and the write share a transaction: this comparison catches a
+     * change committed before the load, and Hibernate's {@code UPDATE ... WHERE version = ?}
+     * catches one committed after it. Both answer 412, and the caller cannot tell which fired —
+     * nor does it matter, because the remedy is the same.
+     */
+    public void requireVersion(long expected) {
+        if (version != expected) {
+            throw new DomainException(CommonError.VERSION_CONFLICT,
+                    "the record is at version " + version + "; the request was built from version "
+                            + expected + ". Fetch it again and reapply the change.");
+        }
     }
 
     /**

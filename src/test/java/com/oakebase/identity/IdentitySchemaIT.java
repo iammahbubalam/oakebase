@@ -37,8 +37,9 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
 
     private UUID account(String username) {
         return jdbc.queryForObject("""
-                INSERT INTO identity.account (username, password_hash, display_name)
-                VALUES (?, 'not-a-real-hash', 'Test User') RETURNING id
+                INSERT INTO identity.account
+                    (organization_id, username, password_hash, display_name)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, 'not-a-real-hash', 'Test User') RETURNING id
                 """, UUID.class, username);
     }
 
@@ -57,16 +58,35 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("an account carries no organization — scope comes from assignments")
-    void accountHasNoOrganization() {
-        // Deliberate. Binding an account to one organization would make a user who spans two a
-        // schema change instead of a second row.
+    @DisplayName("an account belongs to exactly one organization, and to no branch")
+    void accountBelongsToOneOrganization() {
+        // V5 asserted the opposite — that an account carries no organization at all, because a
+        // person working for two would then be two assignments rather than a schema change. That
+        // model is not what this business wants (a second organization means a second account,
+        // with its own credentials), and it is what produced the cross-organization hole: with no
+        // organization on the account, every administrative endpoint had nothing to compare the
+        // caller's asserted scope against. V7 supersedes it.
+        //
+        // No branch_id, though: within an organization, reach is still the assignments' answer.
         List<String> columns = jdbc.queryForList("""
                 SELECT column_name FROM information_schema.columns
                 WHERE table_schema = 'identity' AND table_name = 'account'
                 """, String.class);
 
-        assertThat(columns).doesNotContain("organization_id", "branch_id");
+        assertThat(columns).contains("organization_id");
+        assertThat(columns).doesNotContain("branch_id");
+    }
+
+    @Test
+    @DisplayName("refuses an account with no organization")
+    void organizationIsRequired() {
+        // NOT NULL rather than a service check alone: an account nobody can place is an account
+        // no administrator can be prevented from reaching.
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO identity.account (username, password_hash, display_name)
+                VALUES (?, 'h', 'n')
+                """, unique("u")))
+                .hasMessageContaining("organization_id");
     }
 
     // ---------------------------------------------------------------- what it refuses
@@ -85,8 +105,9 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     @DisplayName("refuses an unknown account status")
     void statusIsConstrained() {
         assertThatThrownBy(() -> jdbc.update("""
-                INSERT INTO identity.account (username, password_hash, display_name, status)
-                VALUES (?, 'h', 'n', 'SORT_OF_ACTIVE')
+                INSERT INTO identity.account
+                    (organization_id, username, password_hash, display_name, status)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, 'h', 'n', 'SORT_OF_ACTIVE')
                 """, unique("u")))
                 .hasMessageContaining("account_status_valid");
     }
@@ -146,10 +167,42 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO identity.refresh_token
-                    (account_id, token_hash, family_id, device_id_hash, issued_at, expires_at)
-                VALUES (?, ?, ?, 'device-hash', now(), now() - interval '1 day')
+                    (account_id, token_hash, family_id, device_id_hash,
+                     family_started_at, issued_at, expires_at)
+                VALUES (?, ?, ?, 'device-hash', now(), now(), now() - interval '1 day')
                 """, accountId, unique("t"), UUID.randomUUID()))
                 .hasMessageContaining("refresh_token_expiry_after_issue");
+    }
+
+    @Test
+    @DisplayName("refuses a token whose family began after the token was issued")
+    void familyStartCannotFollowIssue() {
+        // family_started_at is what caps a session's absolute lifetime. A value in the future of
+        // its own token would push the cap forward instead of anchoring it, which is precisely the
+        // unbounded-session behaviour the column exists to stop.
+        UUID accountId = account(unique("u"));
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO identity.refresh_token
+                    (account_id, token_hash, family_id, device_id_hash,
+                     family_started_at, issued_at, expires_at)
+                VALUES (?, ?, ?, 'device-hash',
+                        now() + interval '1 day', now(), now() + interval '30 days')
+                """, accountId, unique("t"), UUID.randomUUID()))
+                .hasMessageContaining("refresh_token_family_start_sane");
+    }
+
+    @Test
+    @DisplayName("refuses a refresh token with no family start")
+    void familyStartIsRequired() {
+        UUID accountId = account(unique("u"));
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO identity.refresh_token
+                    (account_id, token_hash, family_id, device_id_hash, expires_at)
+                VALUES (?, ?, ?, 'device-hash', now() + interval '30 days')
+                """, accountId, unique("t"), UUID.randomUUID()))
+                .hasMessageContaining("family_started_at");
     }
 
     @Test

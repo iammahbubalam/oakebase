@@ -79,19 +79,6 @@ public class Role extends LifecycleEntity {
 
     // ---------------------------------------------------------------- behaviour
 
-    /**
-     * Whether the caller's own permissions are enough to grant this role's — the subset rule, and
-     * the second half of privilege-escalation prevention (plan 02 §8 R2). Asked here rather than
-     * in the service so it cannot be skipped by a second code path.
-     */
-    /**
-     * The subset rule, R2. True when every permission this role grants is one the actor already
-     * holds — which is what stops someone who may manage roles from building one that grants more
-     * than they have and then having it assigned to them.
-     */
-    public boolean isWithin(Set<String> actorPermissionCodes) {
-        return actorPermissionCodes.containsAll(permissionCodes);
-    }
 
     /** Whether this role carries any permission over {@code identity} itself — see R4. */
     public boolean grantsIdentityPermissions() {

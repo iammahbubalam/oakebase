@@ -9,6 +9,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.platform.api.security.ScopeRef;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,9 @@ import java.util.UUID;
  */
 @Service
 public class UserService {
+
+    /** The largest page the list endpoint will return, whatever the caller asks for. */
+    public static final int MAX_PAGE_SIZE = 200;
 
     private final AccountRepository accounts;
     private final RefreshTokenService sessions;
@@ -47,7 +51,8 @@ public class UserService {
         // weak password is actually paid.
         String hash = passwords.hash(command.password());
 
-        Account account = Account.create(command.username(), hash, command.displayName());
+        Account account = Account.create(organizationId, command.username(), hash,
+                command.displayName());
 
         if (accounts.existsByUsername(account.getUsername())) {
             throw new DomainException(IdentityError.USERNAME_TAKEN,
@@ -67,7 +72,7 @@ public class UserService {
     public void changePassword(UUID organizationId, UUID accountId, String newPassword) {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
 
-        Account account = require(accountId);
+        Account account = requireWithin(organizationId, accountId);
         account.changePassword(passwords.hash(newPassword));
         sessions.revokeAllSessions(accountId);
     }
@@ -77,31 +82,75 @@ public class UserService {
     public void disable(UUID organizationId, UUID accountId) {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
 
-        require(accountId).disable();
+        requireWithin(organizationId, accountId).disable();
         sessions.revokeAllSessions(accountId);
     }
 
     @Transactional
     public void enable(UUID organizationId, UUID accountId) {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
-        require(accountId).enable();
+        requireWithin(organizationId, accountId).enable();
     }
 
+    /**
+     * Staff of one organization, newest first.
+     *
+     * <p>Was {@code accounts.findAll()}: every account in the deployment, in whatever order
+     * Postgres returned them, with no limit. Two problems in one line — it leaked other
+     * organizations' staff to anyone holding {@code USER_READ} anywhere, and it is the admin
+     * screen's default load with nothing bounding it.
+     *
+     * <p>The page size is capped rather than trusted. Cursor pagination (spec §13.1) is still
+     * owed across the API; this is the bound that keeps the endpoint honest until it arrives.
+     */
     @Transactional(readOnly = true)
-    public List<Account> list(UUID organizationId) {
+    public List<Account> list(UUID organizationId, int limit) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
-        return accounts.findAll();
+
+        int capped = Math.clamp(limit, 1, MAX_PAGE_SIZE);
+        return accounts.findByOrganizationIdOrderByUsernameAsc(organizationId,
+                PageRequest.of(0, capped));
+    }
+
+    /**
+     * Ends every session this account holds. Scoped like the rest: the account must be inside the
+     * organization the caller claims authority over, or it answers as though it does not exist.
+     *
+     * @return how many sessions were live
+     */
+    @Transactional
+    public int revokeSessions(UUID organizationId, UUID accountId) {
+        authorization.require(IdentityPermission.SESSION_REVOKE,
+                ScopeRef.organization(organizationId));
+
+        Account account = requireWithin(organizationId, accountId);
+        return sessions.revokeAllSessions(account.getId());
     }
 
     @Transactional(readOnly = true)
     public Account get(UUID organizationId, UUID accountId) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
-        return require(accountId);
+        return requireWithin(organizationId, accountId);
     }
 
-    private Account require(UUID accountId) {
-        return accounts.findById(accountId).orElseThrow(() ->
-                new DomainException(IdentityError.ACCOUNT_NOT_FOUND,
+    /**
+     * The account, but only if it sits inside the organization the caller claimed authority over.
+     *
+     * <p>This is the second half of rule 12, and the half that was missing. {@code require(...)}
+     * above proves the caller holds {@code USER_MANAGE} <em>somewhere</em> — specifically in the
+     * organization they named in the query string, which is their own, so it always passed. It
+     * proved nothing about the account being acted on, because both ids arrived from the caller
+     * and nothing related them. An administrator of organization A could send their own
+     * organization id together with organization B's super admin id and reset that password.
+     *
+     * <p>An account outside the caller's organization answers {@code ACCOUNT_NOT_FOUND} — the same
+     * code and status as an id that never existed. Rule 16: telling the two apart turns the
+     * endpoint into an oracle for which account ids are real.
+     */
+    private Account requireWithin(UUID organizationId, UUID accountId) {
+        return accounts.findById(accountId)
+                .filter(account -> account.belongsTo(organizationId))
+                .orElseThrow(() -> new DomainException(IdentityError.ACCOUNT_NOT_FOUND,
                         "No account with id " + accountId + "."));
     }
 }

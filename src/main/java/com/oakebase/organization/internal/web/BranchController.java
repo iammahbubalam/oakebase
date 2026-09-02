@@ -61,9 +61,7 @@ class BranchController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateBranchRequest request) {
 
-        ETag.verify(ifMatch, branches.getById(id).version());
-
-        return withETag(branches.update(id, new UpdateBranchCommand(
+        return withETag(branches.update(id, ETag.require(ifMatch), new UpdateBranchCommand(
                 request.name(), request.address(), request.phone(), request.email())));
     }
 

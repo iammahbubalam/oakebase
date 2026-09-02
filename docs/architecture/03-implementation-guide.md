@@ -366,13 +366,17 @@ check that it does.**
 
 ## 8. The auditor
 
-After each module, run the module auditor:
+After each module, ask for the auditor by name:
 
-```
-/agents  →  module-auditor
-```
+> *"audit the identity module with the module-auditor agent"*
 
-or ask for it directly: *"audit the identity module with the module-auditor agent"*.
+**There is no list to browse, and looking for one wastes time.** `/agents` is a stub that only
+points at the directory. `/list-agents` shows other Claude **sessions** — your other terminals,
+Remote Control, cloud — which are conversations you can message, not agent definitions. A subagent
+never appears there. You invoke one by asking for it by name.
+
+A newly written `.claude/agents/*.md` is picked up without restarting, though not always instantly.
+If the first request says the agent is unknown, wait a moment and ask again.
 
 It is defined in `.claude/agents/module-auditor.md`. It reviews against §6 specifically, and it is
 instructed to **measure rather than assume** — query counts, concurrency, mutation-testing the

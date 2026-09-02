@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import org.springframework.data.domain.Pageable;
+
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,4 +39,16 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     Optional<Account> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsByUsername(String username);
+
+    /**
+     * Staff of one organization, bounded and deterministically ordered.
+     *
+     * <p>Replaces {@code findAll()} behind {@code GET /api/v1/users}, which returned every account
+     * in the deployment with no limit and no {@code ORDER BY} — so the page leaked other
+     * organizations' staff and its contents shifted between calls.
+     */
+    List<Account> findByOrganizationIdOrderByUsernameAsc(UUID organizationId, Pageable page);
+
+    /** Whether this account sits in this organization, without loading it. */
+    boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
 }

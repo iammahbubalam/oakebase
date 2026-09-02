@@ -71,6 +71,13 @@ public class RefreshToken {
     @Column(name = "ip_last_seen", length = 45)
     private String ipLastSeen;
 
+    /**
+     * When the sign-in that began this family happened. Copied unchanged into every successor, so
+     * the chain remembers its own start however many times it has rotated.
+     */
+    @Column(name = "family_started_at", nullable = false, updatable = false)
+    private Instant familyStartedAt;
+
     @Column(name = "issued_at", nullable = false, updatable = false)
     private Instant issuedAt;
 
@@ -90,24 +97,36 @@ public class RefreshToken {
     protected RefreshToken() {
     }
 
-    private RefreshToken(UUID accountId, UUID familyId, String tokenHash, String deviceIdHash,
-                         String deviceLabel, String ip, Duration ttl) {
+    private RefreshToken(UUID accountId, UUID familyId, Instant familyStartedAt, String tokenHash,
+                         String deviceIdHash, String deviceLabel, String ip, Duration ttl,
+                         Duration maxFamilyLifetime) {
         this.accountId = Objects.requireNonNull(accountId, "accountId");
         this.familyId = Objects.requireNonNull(familyId, "familyId");
+        this.familyStartedAt = Objects.requireNonNull(familyStartedAt, "familyStartedAt");
         this.tokenHash = Objects.requireNonNull(tokenHash, "tokenHash");
         this.deviceIdHash = Objects.requireNonNull(deviceIdHash, "deviceIdHash");
         this.deviceLabel = deviceLabel;
         this.ipFirstSeen = ip;
         this.ipLastSeen = ip;
         this.issuedAt = Instant.now();
-        this.expiresAt = issuedAt.plus(ttl);
+
+        // The whole point of family_started_at. Without the min(), each rotation would hand its
+        // successor a fresh full ttl and the session would never end: refresh every fifteen
+        // minutes and a thirty-day token is a permanent one.
+        Instant slidingExpiry = issuedAt.plus(ttl);
+        Instant absoluteExpiry = familyStartedAt.plus(maxFamilyLifetime);
+        this.expiresAt = slidingExpiry.isBefore(absoluteExpiry) ? slidingExpiry : absoluteExpiry;
     }
 
     /** The first token of a new family — one login, one family. */
+    /**
+     * A brand-new session. The family starts now, so the absolute cap runs from this sign-in.
+     */
     public static RefreshToken startFamily(UUID accountId, String tokenHash, String deviceIdHash,
-                                           String deviceLabel, String ip, Duration ttl) {
-        return new RefreshToken(accountId, UUID.randomUUID(), tokenHash, deviceIdHash,
-                deviceLabel, ip, ttl);
+                                           String deviceLabel, String ip, Duration ttl,
+                                           Duration maxFamilyLifetime) {
+        return new RefreshToken(accountId, UUID.randomUUID(), Instant.now(), tokenHash,
+                deviceIdHash, deviceLabel, ip, ttl, maxFamilyLifetime);
     }
 
     /**
@@ -118,17 +137,27 @@ public class RefreshToken {
      * succeed — see {@code RefreshTokenRepository.claimForRotation}. Doing it here as well would
      * be a second, unsynchronised writer of the same fact.
      */
-    public RefreshToken successor(String newTokenHash, String ip, Duration ttl) {
-        RefreshToken next = new RefreshToken(accountId, familyId, newTokenHash, deviceIdHash,
-                deviceLabel, ipFirstSeen, ttl);
+    /**
+     * The next token in this chain. Inherits the family and, critically, the family's start — so
+     * its expiry is capped by when the holder actually signed in, not by when they last refreshed.
+     */
+    public RefreshToken successor(String newTokenHash, String ip, Duration ttl,
+                                  Duration maxFamilyLifetime) {
+        RefreshToken next = new RefreshToken(accountId, familyId, familyStartedAt, newTokenHash,
+                deviceIdHash, deviceLabel, ipFirstSeen, ttl, maxFamilyLifetime);
         next.ipLastSeen = ip;
         return next;
     }
 
-    /** Sets {@code replacedBy} once the successor has an id. */
-    public void replacedBy(RefreshToken successor) {
-        this.replacedBy = Objects.requireNonNull(successor, "successor").id;
+    /**
+     * Whether this family has run past its absolute limit. Distinct from {@link #isExpired()},
+     * which asks about this token: a rotation may hand back a token that is itself fresh while the
+     * session it belongs to is already over.
+     */
+    public boolean familyLifetimeExceeded(Duration maxFamilyLifetime) {
+        return !Instant.now().isBefore(familyStartedAt.plus(maxFamilyLifetime));
     }
+
 
     public void revoke() {
         if (revokedAt == null) {
@@ -183,8 +212,15 @@ public class RefreshToken {
     }
 
     /**
-     * Package-private on purpose: the hash identifies the row for the rotation claim, and nothing
-     * outside this module has any business holding it.
+     * The stored hash, used by {@code RefreshTokenService} to name this row in the conditional
+     * update that claims it for rotation.
+     *
+     * <p>Public because that service lives in a different package. The comment here used to say
+     * "package-private on purpose" directly above a {@code public} declaration — describing an
+     * access control that was not in force, which is worse than none, because a reader takes it on
+     * trust. What actually keeps the hash inside this module is that nothing may import
+     * {@code identity} at all; the boundary test enforces that, and this accessor never leaves the
+     * module because {@code SessionView} does not carry it.
      */
     public String getTokenHash() {
         return tokenHash;
@@ -204,6 +240,10 @@ public class RefreshToken {
 
     public Instant getIssuedAt() {
         return issuedAt;
+    }
+
+    public Instant getFamilyStartedAt() {
+        return familyStartedAt;
     }
 
     public Instant getExpiresAt() {

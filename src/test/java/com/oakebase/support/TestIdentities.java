@@ -41,12 +41,26 @@ public final class TestIdentities {
     }
 
     public static UUID account(JdbcTemplate jdbc, String prefix) {
+        return account(jdbc, prefix, MAIN_ORGANIZATION);
+    }
+
+    /** An account in a named organization — for tests that need two organizations to differ. */
+    public static UUID account(JdbcTemplate jdbc, String prefix, UUID organizationId) {
         String username = prefix + (System.nanoTime() % 1000000000L);
         return jdbc.queryForObject("""
-                INSERT INTO identity.account (username, password_hash, display_name)
-                VALUES (?, '$2a$12$notarealhashusedonlybytestsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', ?)
+                INSERT INTO identity.account
+                    (organization_id, username, password_hash, display_name)
+                VALUES (?, ?, '$2a$12$notarealhashusedonlybytestsxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', ?)
                 RETURNING id
-                """, UUID.class, username, "Test " + prefix);
+                """, UUID.class, organizationId, username, "Test " + prefix);
+    }
+
+    /** A second organization, so cross-organization refusals have somewhere to point. */
+    public static UUID organization(JdbcTemplate jdbc, String codePrefix) {
+        return jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, ?) RETURNING id
+                """, UUID.class,
+                codePrefix + (System.nanoTime() % 100000000L), "Other Organization");
     }
 
     public static UUID role(JdbcTemplate jdbc, String codePrefix, String name, String... permissions) {

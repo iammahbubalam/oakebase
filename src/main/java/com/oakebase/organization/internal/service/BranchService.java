@@ -90,9 +90,16 @@ public class BranchService implements BranchQuery {
     }
 
     @Transactional
-    public BranchView update(UUID id, UpdateBranchCommand command) {
+    /**
+     * @param expectedVersion the version the caller's {@code If-Match} named. Compared here, inside
+     *                        the writing transaction, because a comparison made in an earlier
+     *                        read-only transaction cannot see a change committed between the two —
+     *                        which is how two concurrent edits both used to succeed.
+     */
+    public BranchView update(UUID id, long expectedVersion, UpdateBranchCommand command) {
         requireManage(id);
         Branch branch = require(id);
+        branch.requireVersion(expectedVersion);
         branch.update(command.name(), command.address(), command.phone(), command.email());
         branches.flush();
         return toView(branch);

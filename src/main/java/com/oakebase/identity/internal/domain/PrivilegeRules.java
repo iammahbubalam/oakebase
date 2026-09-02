@@ -2,7 +2,9 @@ package com.oakebase.identity.internal.domain;
 
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
+import com.oakebase.platform.api.security.ScopeRef;
 
 import java.util.Set;
 import java.util.UUID;
@@ -55,6 +57,45 @@ public final class PrivilegeRules {
     }
 
     /**
+     * <strong>R2, at a place.</strong> You cannot grant, <em>at this scope</em>, a permission you
+     * do not hold at this scope.
+     *
+     * <p>{@link CurrentUser#permissionCodes()} is documented as "every distinct permission code
+     * held, in any scope", and the flat {@code containsAll} above compares against exactly that.
+     * So an actor holding {@code ROLE_ASSIGN} across the organization and {@code INVENTORY.ADJUST}
+     * at their own warehouse could assign an {@code INVENTORY.ADJUST} role at <em>any</em>
+     * warehouse in the organization — handing out a power they do not have there and could not
+     * exercise themselves. The rule reads "you cannot grant a permission you do not hold"; flat, it
+     * enforced "…that you do not hold somewhere", which is a different sentence.
+     *
+     * <p>Kept alongside the flat version rather than replacing it, because the two guard different
+     * moments. Creating or editing a role grants nothing — a role with no assignment is an inert
+     * list — so the flat check is the right one there. Assignment is where the permission acquires
+     * a location, and that is where the location has to be checked.
+     *
+     * <p>Asked through {@link AuthorizationService#hasCode} rather than by inspecting the grant set
+     * here, so scope inheritance is applied exactly as it is on every other check — an
+     * organization-level grant still covers a branch inside it — instead of being reimplemented
+     * and drifting.
+     */
+    public static void requireHeldAtScope(AuthorizationService authorization, CurrentUser actor,
+                                          Set<String> requested, ScopeRef scope) {
+        if (actor.superAdmin()) {
+            return;
+        }
+        boolean allHeldHere = requested.stream()
+                .allMatch(code -> authorization.hasCode(code, scope));
+
+        if (!allHeldHere) {
+            // Silent about which code failed, for the reason given above: naming it turns a
+            // refusal into a probe for the actor's own permission set, one request at a time.
+            throw new DomainException(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS,
+                    "You do not hold every permission this role carries within that scope, "
+                            + "so you cannot grant it there.");
+        }
+    }
+
+    /**
      * <strong>R4 — administration is not delegable.</strong>
      *
      * <p>Only a super admin may create or grant a role carrying {@code IDENTITY.*}. Otherwise an
@@ -72,7 +113,12 @@ public final class PrivilegeRules {
     }
 
     /** R4, applied to an existing role about to be assigned. */
-    public static void requireMayAssign(CurrentUser actor, Role role) {
+    /**
+     * @param scope where the role is about to take effect. Every permission it carries is checked
+     *              against this scope, not against the actor's reach in general.
+     */
+    public static void requireMayAssign(AuthorizationService authorization, CurrentUser actor,
+                                        Role role, ScopeRef scope) {
         if (actor.superAdmin()) {
             return;
         }
@@ -83,7 +129,7 @@ public final class PrivilegeRules {
         // R2 again, at the moment of assignment. Checking only at creation would leave a window:
         // a role created by a more privileged administrator could otherwise be handed out by a
         // less privileged one, which grants exactly the permissions R2 exists to withhold.
-        requireWithinActorPermissions(actor, role.getPermissionCodes());
+        requireHeldAtScope(authorization, actor, role.getPermissionCodes(), scope);
     }
 
     /**

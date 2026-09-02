@@ -35,6 +35,20 @@ public enum Problem {
     UNAUTHENTICATED,
 
     /** Too many attempts, too quickly. The caller should back off and retry later. */
+    /**
+     * The request did not use this endpoint's HTTP contract: wrong method, a body in a media type
+     * the endpoint does not read, or a demand for a representation it cannot produce.
+     *
+     * <p>Domain code never raises these — they are settled before a controller is entered — but
+     * they still have to reach the client as the documented error shape rather than as a bare
+     * status, because a client that branches on {@code code} finds nothing to branch on otherwise.
+     */
+    METHOD_NOT_ALLOWED,
+
+    UNSUPPORTED_MEDIA_TYPE,
+
+    NOT_ACCEPTABLE,
+
     RATE_LIMITED,
 
     /** Not a business outcome — a defect. The only one the client is told nothing about. */

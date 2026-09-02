@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 1** — `organization` done. `identity` next: plan at `docs/plans/02-identity.md`, slice A delivered. |
-| Next action | Plan 02 **slice B** — `platform/api/security` contracts. Slice A (warehouse under organization) is done. |
-| Last updated | 2026-08-27 |
+| Current phase | **Phase 1 complete** — `organization` + `identity` done, exit criterion (test 6) met. Plan 03 (audit-log read API, `Retry-After`) also landed, ahead of the phase order, in response to a production-readiness audit. |
+| Next action | **Phase 2** — `catalog` + `partner`. No plan doc yet; write `docs/plans/04-catalog.md` and stop for approval, per the standing workflow. Two smaller items open from the audit first — see decision log, 2026-09-02. |
+| Last updated | 2026-09-02 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 102 tests green (66 unit, 36 integration), zero warnings |
+| Build | `./mvnw verify` — 445 tests green (212 unit, 233 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -180,6 +180,48 @@ Deviations from the spec, and choices the spec left open. Append; do not rewrite
 | 2026-09-02 | **`NullPointerException` no longer maps to 400.** It shared a handler with `IllegalArgumentException`, so a server defect was reported to the caller as their mistake, logged at WARN, and `e.getMessage()` was echoed — leaking helpful-NPE text like `Cannot invoke "String.length()" because "<local3>" is null`, undoing `include-message: never`. Now 500, logged at ERROR, opaque body. | `IllegalArgumentException` from an aggregate genuinely is bad input and keeps its 400 and its message; the two cases never belonged together. |
 | 2026-09-02 | **`org.springframework.lang.NonNull` does not exist in Spring Framework 7** — removed for JSpecify. Both servlet filters imported it. Switched to `org.jspecify.annotations.NonNull`. | It surfaced only as an ECJ "Unresolved compilation problem" at test runtime, not as a compile failure — worth knowing for the next Boot 4 migration surprise. |
 
+### 2026-09-02 — production-readiness audit
+
+Independent review of `platform`, `identity` and `organization`. Findings proved by running code
+where the claim was behavioural; each fix carries a regression test, and each test was checked by
+mutating the fix and watching it go red.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-02 | **An account belongs to exactly one organization** (`V7`, `identity.account.organization_id`, NOT NULL, immutable). Supersedes the V5 comment saying an account carries no organization. | Every administrative endpoint checked `USER_MANAGE` against an `organizationId` the caller supplied, then acted on an `accountId` the caller also supplied, with nothing relating the two — so an administrator of one organization could reset another organization's super admin's password. The permission check was real; it guarded the wrong noun. A person working for two organizations gets two accounts, which is the human's stated model and the stronger arrangement anyway. |
+| 2026-09-02 | **The `If-Match` version is compared inside the writing transaction**, not in an earlier read-only one. `ETag.verify` deleted; services take `expectedVersion`; `AuditableEntity.requireVersion` does the check. | The controllers read the record in one transaction to compare the version, then called a service that opened a second transaction and loaded it again — so `@Version` compared the row against the copy it had just read and could never conflict. Two administrators editing one role both succeeded and the later write silently discarded the earlier. `ETag`'s javadoc claimed `@Version` "is what actually decides"; on that path it decided nothing. All four `PUT`s were affected. |
+| 2026-09-02 | **Spring's own status-carrying exceptions are handled, not swallowed.** 405/415/406/404 map to themselves; anything else implementing `ErrorResponse` with a 4xx keeps its status and is logged at WARN. | `@ExceptionHandler(Exception.class)` outranked Spring's handling, so `GET /api/v1/auth/login` answered **500** with an ERROR-level stack trace. `/api/v1/auth/**` is `permitAll`, making that an anonymous log-flood tool, and a 500 tells a well-behaved client to retry something that can never succeed. Measured before the fix: 405→500, 415→500, wrong-method DELETE→500. |
+| 2026-09-02 | **401 and 403 from the security chain carry the error body** (`ApiAuthenticationEntryPoint`), with `WWW-Authenticate` and `no-store`. | The filter chain rejects before the `DispatcherServlet`, so `@RestControllerAdvice` never saw these. `HttpStatusEntryPoint` answered a bare 401 with an empty body — no `code`, no `correlationId`, nothing for a client that branches on the shape every other endpoint returns. |
+| 2026-09-02 | **A session has an absolute lifetime** (`V8`, `refresh_token.family_started_at`; `session-max-lifetime`, default 90 days). | Rotation gave each successor a fresh 30-day TTL from the moment it was minted, and the access token expires every 15 minutes, so an open client refreshed indefinitely — the session never ended. Hashing, single use, device binding and family revocation all held throughout; none of them bounds duration. A token lifted from a device the thief also controls was permanent. |
+| 2026-09-02 | **`X-Forwarded-For` is trusted, but only from a recognised proxy** — `server.forward-headers-strategy: native` plus Tomcat's `remoteip` valve. | `getRemoteAddr()` behind nginx is the proxy's address, so every user shared one rate-limit bucket: 20 login attempts a minute for the whole deployment, exhaustible by any single client. NATIVE rather than FRAMEWORK because Spring's `ForwardedHeaderFilter` trusts the header from anybody — if the application is ever reachable directly, a caller sets it themselves and gets a fresh bucket per request, which is worse than no limiter. |
+| 2026-09-02 | **The rate limiter fails closed when full.** At the ceiling it refuses untracked keys instead of calling `windows.clear()`. | The map's keys are attacker-influenced, so `clear()` was a reset button an attacker could press by spraying from enough addresses — after which every counter was zero. The safety valve handed out what the limiter exists to withhold. |
+| 2026-09-02 | **The privilege subset rule is scope-aware on assignment** (`PrivilegeRules.requireHeldAtScope`). Role creation keeps the flat check. | `permissionCodes()` is every code held *in any scope*, so a flat `containsAll` enforced "you cannot grant a permission you do not hold **somewhere**" while reading as "…that you do not hold". An actor with `ROLE_ASSIGN` organization-wide and one permission at their own branch could grant it at every other branch. Creation grants nothing, so the flat rule is right there; assignment is where a permission acquires a location. |
+| 2026-09-02 | **Out-of-scope assignment revoke answers 404, not 403.** | A fake id gave 404 `IDENTITY.ASSIGNMENT_NOT_FOUND`, a real one outside the caller's scope gave 403 `COMMON.FORBIDDEN` — so `DELETE` against a guessed id said whether the grant existed. Rule 16. |
+| 2026-09-02 | **The generated catalogs are verified, not rewritten.** `GeneratedDoc` writes to `target/` and compares; `-Ddocs.write=true` updates the tracked file. | `Files.writeString(out, md)` followed by `assertThat(out).exists()` is an assertion that cannot fail, and it made `mvn verify` silently discard uncommitted edits to tracked files — which happened twice in one afternoon to the same hand-written note. |
+| 2026-09-02 | **Dead refresh tokens are pruned** (`SessionPruner`, hourly, retention 30 days). Deleted only once both dead and old. | Nothing ever deleted from `refresh_token`: it grows with traffic, not headcount. A recently revoked row is kept because it is the evidence reuse detection points at when explaining a theft, and that is read days later. |
+| 2026-09-02 | **`GET /api/v1/users` is scoped, ordered and bounded.** | It was `findAll()`: every account in the deployment, unordered, unlimited, behind the admin screen's default load. Cursor pagination (spec §13.1) is still owed across the API. |
+| 2026-09-02 | **Scope ancestors are resolved lazily** — exact grant checked first. | `ancestorsOf()` is a database read for BRANCH and WAREHOUSE, and it ran on every check even when the caller held the permission at that exact scope. On the inventory paths ahead that is one avoidable query per line. |
+| 2026-09-02 | **The correlation id appears in the production log pattern.** | It was in the `dev` pattern only. Every error body says "quote the correlationId"; in production there was nothing to quote it against. |
+| 2026-09-02 | **Removed: `IDENTITY.AUDIT_READ`, `Role.isWithin`, `RefreshToken.replacedBy`, `Account.rename`, two repository methods.** Corrected the `getTokenHash` comment claiming an access level it does not have. | `AUDIT_READ` synced as live and was checked by nothing, so a role could grant it and it would silently do nothing. `Role.isWithin` had zero callers and a comment claiming the subset rule was enforced there "so it cannot be skipped". A comment asserting a guarantee that does not exist is worse than no comment — guide §6.5. |
+
+**Still open, deliberately.** Roles are not organization-bound: `identity.role.code` is globally
+unique, the table has no `organization_id`, and `RoleService.create(organizationId, …)` accepts an
+organization and never stores it — so a role built for one organization is assignable in another.
+The human has said roles *should* be organization-bound. Not changed here because it raises its own
+question (what `SUPER_ADMIN`, a system role belonging to no organization, becomes) and deserves a
+decision rather than one invented mid-audit. Also still owed: cursor pagination across the API, and
+a scope-filtered branch/warehouse list — `listFor(organizationId)` demands organization-scope
+`*_READ`, so a branch-scoped user cannot list their own branch (spec §12.2).
+
+### 2026-09-02 — plan 03: audit log read API, Retry-After
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-02 | **`GET /api/v1/audit-log`**, super-admin only, unscoped, cursor-paginated on `id` (UUIDv7 — already time-ordered, no new index). Filters: `actorId`, `entityType`, `entityId`. | The reason `IDENTITY.AUDIT_READ` existed and did nothing: there was no endpoint behind it. Confirmed with the human before building: single-tenant deployment, one honest answer for "who reads everyone's audit trail" — the owner — not a per-organization scope to design and defend. |
+| 2026-09-02 | **`Retry-After` on `429 COMMON.RATE_LIMITED`**, computed from the caller's actual remaining window (`AuthRateLimiter.secondsUntilReset`), not a hardcoded constant. | A client had no way to know when to retry short of guessing. Verified the number is load-bearing, not decorative: a retry before the header's value elapses is still refused. |
+| 2026-09-02 | **Declined:** Redis-backed distributed rate limiting, per-organization audit scoping, rate limiting beyond `/api/v1/auth/**`, self-service registration/password-reset limits. | Prompted by a generic "production-grade" hardening request that assumed a horizontally-scaled multi-tenant SaaS with a signup flow. This is one instance (`docker-compose.yml`, no replicas), single-tenant (rule: no tenant machinery), Redis is explicitly forbidden, and accounts are admin-created — no signup exists to rate-limit. Building toward the prompt's assumptions would have violated standing rules rather than hardened anything. |
+| 2026-09-02 | **`AuditLogQuery` lives in a new `platform/internal/service/` package** — the module's first. | The boundary test enforces `@Transactional` only inside `internal/service`; `platform` never needed the package before because `AuditLogWriter` deliberately uses `TransactionTemplate` to get `REQUIRES_NEW` outside that convention. This is genuinely the first application service in the module, so creating the package now is the guide's "create a package when its first file exists," not premature structure. |
+
 ---
 
 ## Open questions
@@ -198,6 +240,15 @@ Tracked in spec §2.3. Blocking status here.
 
 ## Notes to self
 
+- **Your note, moved.** It was appended by hand to `docs/api/permission-catalog.md`, which is a
+  generated file — `mvn verify` overwrote it twice on 2026-09-02 before the generator was changed
+  to verify rather than rewrite. Kept verbatim:
+
+  > rate limit plus audit log industry standurd java spring boot exception handeling
+
+  All three are addressed in the 2026-09-02 audit entries below the decision log: the rate limiter
+  is proxy-aware and fails closed, the audit log is written in `REQUIRES_NEW` so a rejection cannot
+  roll it back, and the exception handler no longer turns Spring's own 405/415/404 into 500s.
 - `docker-compose.yml` and `Dockerfile` are currently in `.gitignore` and therefore untracked. Probably wrong — compose is normally tracked, `.env` is the part that stays secret.
 - If the schedule slips, slip **Sales**, not the ledger tests.
 - Reconciliation drift (test 2) is the alert that matters most in production. Wire it to something that pages you.

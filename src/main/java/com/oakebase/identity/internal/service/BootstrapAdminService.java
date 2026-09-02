@@ -104,7 +104,7 @@ class BootstrapAdminService {
                 .getId();
 
         Account admin = accounts.save(
-                Account.create(username, passwords.hash(password), "Administrator"));
+                Account.create(scope, username, passwords.hash(password), "Administrator"));
         assignments.save(RoleAssignment.grant(admin.getId(), roleId,
                 ScopeRef.organization(scope), null));
 

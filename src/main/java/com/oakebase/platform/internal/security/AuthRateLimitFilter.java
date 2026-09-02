@@ -53,9 +53,11 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain chain)
             throws ServletException, IOException {
 
-        if (!limiter.tryAcquire(clientKey(request))) {
-            log.warn("rate limit exceeded for {} on {}", clientKey(request),
-                    request.getRequestURI());
+        String key = clientKey(request);
+
+        if (!limiter.tryAcquire(key)) {
+            long retryAfterSeconds = limiter.secondsUntilReset(key);
+            log.warn("rate limit exceeded for {} on {}", key, request.getRequestURI());
 
             // Handed to the resolver, not thrown.
             //
@@ -63,22 +65,27 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             // @RestControllerAdvice — the servlet container turns it into its own 500, and a
             // throttled caller would be told the server is broken instead of being told to slow
             // down. Resolving explicitly routes it through the same advice every other error uses,
-            // so a 429 has the identical shape.
+            // so a 429 has the identical shape — Retry-After included, computed from this caller's
+            // real remaining window rather than a guess.
             exceptionResolver.resolveException(request, response, null,
                     new DomainException(CommonError.RATE_LIMITED,
-                            "Too many attempts. Wait a minute and try again."));
+                            "Too many attempts. Wait a minute and try again.",
+                            java.util.Map.of("retryAfterSeconds", retryAfterSeconds)));
             return;
         }
         chain.doFilter(request, response);
     }
 
     /**
-     * The socket address, never {@code X-Forwarded-For}.
+     * The socket address, never {@code X-Forwarded-For} read directly.
      *
-     * <p>A forwarded header is caller-supplied unless a trusted proxy overwrites it, so honouring
-     * it here would let an attacker reset their own limit by changing one header — turning the
-     * defence into a formality. Behind a real proxy this needs {@code ForwardedHeaderFilter} and a
-     * configured trusted-proxy list, and until that exists the socket address is the honest answer.
+     * <p>{@code request.getRemoteAddr()} is honest here specifically because
+     * {@code server.forward-headers-strategy: native} (application.yaml) wires Tomcat's
+     * {@code RemoteIpValve}: it rewrites the socket address from {@code X-Forwarded-For} only when
+     * the immediate peer matches {@code internal-proxies}, and leaves it alone otherwise. Reading
+     * the header ourselves here, or trusting Spring's {@code ForwardedHeaderFilter} instead, would
+     * mean any caller who can reach this process directly sets their own key and gets a fresh
+     * bucket per request — worse than no limiter at all.
      */
     private static String clientKey(HttpServletRequest request) {
         String address = request.getRemoteAddr();

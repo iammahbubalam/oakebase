@@ -57,6 +57,11 @@ oakebase:
     # spraying one password across thousands of usernames, each attempt costing a BCrypt hash.
     auth-rate-limit: ${AUTH_RATE_LIMIT:20}
 
+    # How long a dead refresh token is kept before SessionPruner removes it. Dead means revoked or
+    # expired; old means issued longer ago than this. Both, because a revoked token is the evidence
+    # reuse detection points at when explaining a theft, and that is read days later.
+    session-retention: ${SESSION_RETENTION:P30D}
+
     cors:
       # Explicit allow-list, never '*'. Empty means no browser origin is permitted, which is the
       # right default for an API with no frontend deployed yet.
@@ -78,6 +83,16 @@ oakebase:
       # the token is stored hashed, is single-use, is bound to one device, and its whole family is
       # revoked on reuse or device mismatch. Plan 02 §10.
       refresh-ttl: ${JWT_REFRESH_TTL:P30D}
+      # The hard stop on a session, counted from the sign-in that started it.
+      #
+      # refresh-ttl alone does not bound anything: rotation issues each successor a fresh thirty
+      # days, and the access token expires every fifteen minutes, so a client left open renews
+      # indefinitely and the session never ends. A token stolen from a device — device binding
+      # satisfied, family intact — stays live for as long as the thief keeps refreshing it. This is
+      # the point at which the holder must prove who they are again, whatever the rotation chain
+      # says. Ninety days: long enough that field staff are not signing in monthly, short enough
+      # that a session cannot outlive an employment.
+      session-max-lifetime: ${JWT_SESSION_MAX_LIFETIME:P90D}
 
   # The first administrator, created once at startup if no account exists at all.
   #
@@ -94,6 +109,28 @@ oakebase:
 
 server:
   port: ${SERVER_PORT:8080}
+
+  # Trust X-Forwarded-For, but only from a proxy we recognise.
+  #
+  # Without this, request.getRemoteAddr() behind nginx or Cloudflare is the *proxy's* address, so
+  # every user in the world shares one rate-limit bucket: twenty login attempts a minute for the
+  # entire deployment, which any single client can exhaust. Session rows recorded the proxy's IP
+  # too, making the "where you are signed in" list useless.
+  #
+  # NATIVE, not FRAMEWORK. Both unwrap the header; only this one asks who sent it. Spring's
+  # ForwardedHeaderFilter trusts X-Forwarded-For from anybody, so if the application is ever
+  # reachable directly — a misconfigured firewall, a health check, a container port published by
+  # accident — a caller sets the header themselves and gets a fresh bucket per request, which is
+  # worse than having no limiter at all. Tomcat's RemoteIpValve rewrites the address only when the
+  # immediate peer matches internal-proxies, and leaves it alone otherwise.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: X-Forwarded-For
+      protocol-header: X-Forwarded-Proto
+      # Tomcat's default: loopback and the RFC 1918 ranges. Override with TRUSTED_PROXIES when the
+      # proxy sits outside them — it is a Java regex over the peer address, not a CIDR list.
+      internal-proxies: ${TRUSTED_PROXIES:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.1[6-9]{1}\.\d{1,3}\.\d{1,3}|172\.2[0-9]{1}\.\d{1,3}\.\d{1,3}|172\.3[0-1]{1}\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1}
   error:
     # The error contract is explicit and built by hand (spec §13.3). Anything Spring adds here
     # would leak internals into responses.

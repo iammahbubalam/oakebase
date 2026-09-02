@@ -8,9 +8,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestValueException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +23,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -47,7 +53,20 @@ public class GlobalExceptionHandler {
         // code does not drown the logs a real failure would appear in.
         log.debug("{} -> {}: {}", e.errorCode().code(), status.value(), e.getMessage());
 
-        return respond(status, e.errorCode(), e.getMessage(), detailsOf(e.details()));
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
+
+        // Retry-After on a 429 is the difference between a client that waits the right amount and
+        // one that guesses. AuthRateLimitFilter puts the caller's real remaining window here rather
+        // than a constant, so a caller two seconds from reset does not wait a full minute.
+        if (e.errorCode() == CommonError.RATE_LIMITED) {
+            Object retryAfterSeconds = e.details().get("retryAfterSeconds");
+            if (retryAfterSeconds != null) {
+                builder = builder.header(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString());
+            }
+        }
+
+        return builder.body(new ErrorResponse(e.errorCode().code(), e.getMessage(),
+                CorrelationIdFilter.current(), Instant.now(), detailsOf(e.details())));
     }
 
     private static List<ErrorResponse.Detail> detailsOf(Map<String, Object> details) {
@@ -62,9 +81,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException e) {
-        List<ErrorResponse.Detail> details = e.getBindingResult().getFieldErrors().stream()
-                .map(error -> new ErrorResponse.Detail(error.getField(), error.getDefaultMessage()))
-                .toList();
+        // Field errors AND global ones. Reading only getFieldErrors() silently drops every
+        // class-level constraint — a cross-field rule would answer 400 "0 invalid field(s)"
+        // with nothing in details, which tells the caller neither what is wrong nor that
+        // anything was checked.
+        List<ErrorResponse.Detail> details = new ArrayList<>();
+        e.getBindingResult().getFieldErrors().forEach(error ->
+                details.add(new ErrorResponse.Detail(error.getField(), error.getDefaultMessage())));
+        e.getBindingResult().getGlobalErrors().forEach(error ->
+                details.add(new ErrorResponse.Detail(error.getObjectName(),
+                        error.getDefaultMessage())));
 
         return respond(HttpStatus.BAD_REQUEST, CommonError.VALIDATION_FAILED,
                 "the request has " + details.size() + " invalid field(s)", details);
@@ -95,9 +121,14 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException e) {
+        // The message stays server-side. IllegalArgumentException is thrown by our aggregates,
+        // but also by Hibernate, Jackson and the JDK, and those messages carry table names, SQL
+        // fragments and field values. Echoing it undoes the include-message: never that the error
+        // contract sets precisely to stop that (spec §13.3). Reaching here at all means Bean
+        // Validation should have caught it at the boundary — hence WARN, not DEBUG.
         log.warn("aggregate rejected input that validation should have caught: {}", e.toString());
         return respond(HttpStatus.BAD_REQUEST, CommonError.VALIDATION_FAILED,
-                e.getMessage() == null ? "invalid request" : e.getMessage(), List.of());
+                "the request was rejected; quote the correlation id when reporting it", List.of());
     }
 
     /**
@@ -144,10 +175,68 @@ public class GlobalExceptionHandler {
                 "the request conflicts with existing data", List.of());
     }
 
+    // ---------------------------------------------------------------- protocol
+    //
+    // Spring raises these before a controller is ever entered, and each already carries the
+    // right status. Without handlers here they fall through to the Exception catch-all below and
+    // become 500s — which is wrong three times over: the status misleads the client, a 500 tells
+    // a well-behaved client to retry something that will never succeed, and every one of them
+    // writes an ERROR line with a full stack trace. Since /api/v1/auth/** is permitAll, that made
+    // `GET /api/v1/auth/login` an anonymous log-flood tool.
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethod(HttpRequestMethodNotSupportedException e) {
+        ResponseEntity<ErrorResponse> body = respond(HttpStatus.METHOD_NOT_ALLOWED,
+                CommonError.METHOD_NOT_ALLOWED,
+                "this endpoint does not accept " + e.getMethod(), List.of());
+
+        // RFC 9110 makes Allow mandatory on a 405. getSupportedMethods() can be null when the
+        // path matched nothing at all, so a plain setAll would NPE here.
+        String[] allowed = e.getSupportedMethods();
+        if (allowed == null || allowed.length == 0) {
+            return body;
+        }
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .header(HttpHeaders.ALLOW, String.join(", ", allowed))
+                .body(body.getBody());
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMediaType(HttpMediaTypeNotSupportedException e) {
+        return respond(HttpStatus.UNSUPPORTED_MEDIA_TYPE, CommonError.UNSUPPORTED_MEDIA_TYPE,
+                "this endpoint reads application/json", List.of());
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ErrorResponse> handleNotAcceptable(HttpMediaTypeNotAcceptableException e) {
+        return respond(HttpStatus.NOT_ACCEPTABLE, CommonError.NOT_ACCEPTABLE,
+                "this endpoint produces application/json", List.of());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoEndpoint(NoResourceFoundException e) {
+        return respond(HttpStatus.NOT_FOUND, CommonError.ENDPOINT_NOT_FOUND,
+                "no endpoint answers that path", List.of());
+    }
+
     // ---------------------------------------------------------------- fallback
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) {
+        // Safety net for the framework exceptions not enumerated above. Anything implementing
+        // ErrorResponse already knows its own status; if that status says the caller is at fault,
+        // saying 500 instead would blame the wrong side and invite a pointless retry. Logged at
+        // WARN because it is a request problem, not ours — but logged, because an unenumerated
+        // one arriving here means this list wants another entry.
+        if (e instanceof org.springframework.web.ErrorResponse framework
+                && framework.getStatusCode().is4xxClientError()) {
+            log.warn("unmapped client-side framework exception: {}", e.toString());
+            return ResponseEntity.status(framework.getStatusCode())
+                    .body(new ErrorResponse(CommonError.VALIDATION_FAILED.code(),
+                            "the request was rejected", CorrelationIdFilter.current(),
+                            Instant.now(), List.of()));
+        }
+
         // Full detail server-side, nothing but the correlation id to the client.
         log.error("unhandled exception", e);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, CommonError.UNEXPECTED,
@@ -175,6 +264,9 @@ public class GlobalExceptionHandler {
             case CONCURRENCY -> HttpStatus.PRECONDITION_FAILED;
             case PRECONDITION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
+            case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;
+            case UNSUPPORTED_MEDIA_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+            case NOT_ACCEPTABLE -> HttpStatus.NOT_ACCEPTABLE;
             case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
             case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
         };

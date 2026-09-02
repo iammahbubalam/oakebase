@@ -1,5 +1,6 @@
 package com.oakebase.identity;
 
+import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.service.RoleAssignmentService;
 import com.oakebase.identity.internal.service.RoleService;
@@ -87,7 +88,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
     /** An account holding exactly the permissions named, at the organization. */
     private UUID actorHolding(com.oakebase.platform.api.security.Permission...
                                       permissions) {
-        UUID accountId = TestIdentities.account(jdbc, "actor");
+        UUID accountId = TestIdentities.account(jdbc, "actor", organization());
         String[] codes = new String[permissions.length];
         for (int i = 0; i < permissions.length; i++) {
             codes[i] = permissions[i].code();
@@ -98,7 +99,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
     }
 
     private UUID superAdmin() {
-        UUID accountId = TestIdentities.account(jdbc, "owner");
+        UUID accountId = TestIdentities.account(jdbc, "owner", organization());
         TestIdentities.assign(jdbc, accountId, TestIdentities.superAdminRole(jdbc),
                 "ORGANIZATION", organization());
         return accountId;
@@ -116,6 +117,19 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
     private static SaveRoleCommand role(String name, String... permissionCodes) {
         return new SaveRoleCommand("R" + (System.nanoTime() % 100000000L), name, null,
                 Set.of(permissionCodes));
+    }
+
+    /**
+     * The role's current version, read straight from the table.
+     *
+     * <p>These tests assert a <em>privilege</em> refusal, so they must not trip the optimistic-lock
+     * guard on the way there and pass for the wrong reason. Read by SQL rather than through
+     * {@code RoleService.get}, which would demand a permission the actor under test deliberately
+     * does not hold.
+     */
+    private long versionOf(UUID roleId) {
+        return jdbc.queryForObject("SELECT version FROM identity.role WHERE id = ?",
+                Long.class, roleId);
     }
 
     private static ErrorCode codeOf(Throwable thrown) {
@@ -150,7 +164,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
             authenticateAs(actor);
             UUID roleId = roleService.create(organization(),
                     role("Reader", TestPermissions.Code.ALPHA.code()));
-            UUID victim = TestIdentities.account(jdbc, "victim");
+            UUID victim = TestIdentities.account(jdbc, "victim", organization());
 
             assertThatThrownBy(() -> assignmentService.assign(
                     new AssignRoleCommand(victim, roleId, ScopeRef.organization(organization()))))
@@ -177,7 +191,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                             TestPermissions.Code.GAMMA.code())))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("ROLE_EXCEEDS_YOUR_PERMISSIONS");
+                    .isEqualTo(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS);
         }
 
         @Test
@@ -206,13 +220,13 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
             authenticateAs(actorHolding(IdentityPermission.ROLE_MANAGE,
                     TestPermissions.Code.ALPHA));
 
-            assertThatThrownBy(() -> roleService.update(organization(), roleId,
+            assertThatThrownBy(() -> roleService.update(organization(), roleId, versionOf(roleId),
                     new SaveRoleCommand(null, "Reader", null,
                             Set.of(TestPermissions.Code.ALPHA.code(),
                                     TestPermissions.Code.GAMMA.code()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("ROLE_EXCEEDS_YOUR_PERMISSIONS");
+                    .isEqualTo(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS);
         }
 
         @Test
@@ -227,13 +241,13 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
             UUID weakActor = actorHolding(IdentityPermission.ROLE_ASSIGN,
                     TestPermissions.Code.ALPHA);
             authenticateAs(weakActor);
-            UUID victim = TestIdentities.account(jdbc, "victim");
+            UUID victim = TestIdentities.account(jdbc, "victim", organization());
 
             assertThatThrownBy(() -> assignmentService.assign(new AssignRoleCommand(
                     victim, powerful, ScopeRef.organization(organization()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("ROLE_EXCEEDS_YOUR_PERMISSIONS");
+                    .isEqualTo(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS);
         }
     }
 
@@ -259,7 +273,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                     actor, roleId, ScopeRef.organization(organization()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("CANNOT_ASSIGN_TO_SELF");
+                    .isEqualTo(IdentityError.CANNOT_ASSIGN_TO_SELF);
         }
 
         @Test
@@ -271,7 +285,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                     role("Reader", TestPermissions.Code.ALPHA.code()));
 
             authenticateAs(actor);
-            UUID colleague = TestIdentities.account(jdbc, "colleague");
+            UUID colleague = TestIdentities.account(jdbc, "colleague", organization());
 
             assertThatCode(() -> assignmentService.assign(new AssignRoleCommand(
                     colleague, roleId, ScopeRef.organization(organization()))))
@@ -292,7 +306,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                     owner, roleId, ScopeRef.organization(organization()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("CANNOT_ASSIGN_TO_SELF");
+                    .isEqualTo(IdentityError.CANNOT_ASSIGN_TO_SELF);
         }
     }
 
@@ -314,7 +328,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                     role("Deputy", IdentityPermission.ROLE_ASSIGN.code())))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("IDENTITY_PERMISSIONS_RESTRICTED");
+                    .isEqualTo(IdentityError.IDENTITY_PERMISSIONS_RESTRICTED);
         }
 
         @Test
@@ -325,13 +339,13 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                     role("Deputy", IdentityPermission.ROLE_ASSIGN.code()));
 
             authenticateAs(actorHolding(IdentityPermission.ROLE_ASSIGN));
-            UUID colleague = TestIdentities.account(jdbc, "colleague");
+            UUID colleague = TestIdentities.account(jdbc, "colleague", organization());
 
             assertThatThrownBy(() -> assignmentService.assign(new AssignRoleCommand(
                     colleague, deputy, ScopeRef.organization(organization()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("IDENTITY_PERMISSIONS_RESTRICTED");
+                    .isEqualTo(IdentityError.IDENTITY_PERMISSIONS_RESTRICTED);
         }
 
         @Test
@@ -341,7 +355,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
 
             UUID deputy = roleService.create(organization(),
                     role("Deputy", IdentityPermission.ROLE_ASSIGN.code()));
-            UUID colleague = TestIdentities.account(jdbc, "colleague");
+            UUID colleague = TestIdentities.account(jdbc, "colleague", organization());
 
             assertThatCode(() -> assignmentService.assign(new AssignRoleCommand(
                     colleague, deputy, ScopeRef.organization(organization()))))
@@ -359,11 +373,11 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
             UUID systemRoleId = TestIdentities.systemRole(jdbc, TestPermissions.Code.ALPHA.code());
 
             assertThatThrownBy(() -> roleService.update(organization(), systemRoleId,
-                    new SaveRoleCommand(null, "Harmless", null,
+                    versionOf(systemRoleId), new SaveRoleCommand(null, "Harmless", null,
                             Set.of(TestPermissions.Code.ALPHA.code()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .hasToString("ROLE_IS_SYSTEM");
+                    .isEqualTo(IdentityError.ROLE_IS_SYSTEM);
         }
     }
 
@@ -375,7 +389,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         // The scenario the four rules exist for, run as one sequence. A branch manager holding
         // ROLE_ASSIGN over their own branch tries to become the owner.
         UUID branch = branch();
-        UUID attacker = TestIdentities.account(jdbc, "attacker");
+        UUID attacker = TestIdentities.account(jdbc, "attacker", organization());
         UUID managerRole = TestIdentities.role(jdbc, "MGR", "Branch Manager",
                 IdentityPermission.ROLE_ASSIGN.code(), TestPermissions.Code.ALPHA.code());
         TestIdentities.assign(jdbc, attacker, managerRole, "BRANCH", branch);
@@ -397,15 +411,15 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
                 attacker, powerful, ScopeRef.branch(branch))))
                 .isInstanceOf(DomainException.class)
                 .extracting(PrivilegeEscalationIT::codeOf)
-                .hasToString("CANNOT_ASSIGN_TO_SELF");
+                .isEqualTo(IdentityError.CANNOT_ASSIGN_TO_SELF);
 
         // Step 3 — via an accomplice account they control. Refused by R2: they do not hold it.
-        UUID accomplice = TestIdentities.account(jdbc, "accomplice");
+        UUID accomplice = TestIdentities.account(jdbc, "accomplice", organization());
         assertThatThrownBy(() -> assignmentService.assign(new AssignRoleCommand(
                 accomplice, powerful, ScopeRef.branch(branch))))
                 .isInstanceOf(DomainException.class)
                 .extracting(PrivilegeEscalationIT::codeOf)
-                .hasToString("ROLE_EXCEEDS_YOUR_PERMISSIONS");
+                .isEqualTo(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS);
 
         // And nothing was granted along the way.
         Long granted = jdbc.queryForObject(

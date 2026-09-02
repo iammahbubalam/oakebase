@@ -40,9 +40,15 @@ class UserController {
         this.users = users;
     }
 
+    /**
+     * @param limit page size, capped at {@link UserService#MAX_PAGE_SIZE} however large it is sent.
+     *              Not yet the cursor pagination spec §13.1 calls for — a bound, so that the admin
+     *              screen's default load cannot become the whole table.
+     */
     @GetMapping
-    List<UserView> list(@RequestParam UUID organizationId) {
-        return users.list(organizationId).stream().map(UserView::of).toList();
+    List<UserView> list(@RequestParam UUID organizationId,
+                        @RequestParam(defaultValue = "50") int limit) {
+        return users.list(organizationId, limit).stream().map(UserView::of).toList();
     }
 
     @GetMapping("/{id}")

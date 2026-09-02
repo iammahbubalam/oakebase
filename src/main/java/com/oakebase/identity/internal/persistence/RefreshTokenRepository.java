@@ -72,4 +72,22 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
                                         @Param("now") Instant now);
 
     Optional<RefreshToken> findByIdAndAccountId(UUID id, UUID accountId);
+
+    /**
+     * Deletes rows that can no longer authenticate anything and are past the retention window.
+     *
+     * <p>Nothing has ever deleted from this table: every sign-in writes a row and every refresh
+     * writes another, so it grows with traffic rather than with headcount. The condition is
+     * deliberately conservative — a token must be both dead (revoked, or expired) and old. A
+     * recently revoked token is evidence: it is what reuse detection points at when explaining how
+     * a session was stolen, and deleting it the moment it dies would throw that away.
+     */
+    @Modifying
+    @Query("""
+            DELETE FROM RefreshToken t
+            WHERE (t.revokedAt IS NOT NULL OR t.expiresAt < :now)
+              AND t.issuedAt < :deadIssuedBefore
+            """)
+    int deleteDeadTokens(@Param("now") Instant now,
+                         @Param("deadIssuedBefore") Instant deadIssuedBefore);
 }

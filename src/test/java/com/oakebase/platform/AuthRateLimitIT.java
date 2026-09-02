@@ -138,4 +138,46 @@ class AuthRateLimitIT extends AbstractIntegrationTest {
                 .as("still the ordinary 401, not a 429")
                 .isEqualTo(401);
     }
+
+    // ---------------------------------------------------------------- Retry-After
+
+    @Test
+    @DisplayName("a 429 carries Retry-After, and the value is a real, small, positive window")
+    void refusalCarriesRetryAfter() throws Exception {
+        exhaustBudget();
+
+        String header = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Device-Id", "device")
+                        .with(request -> {
+                            request.setRemoteAddr(address);
+                            return request;
+                        })
+                        .content("""
+                                {"username":"nobody","password":"wrong-password"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andReturn().getResponse().getHeader(org.springframework.http.HttpHeaders.RETRY_AFTER);
+
+        assertThat(header).as("the header must be present, not just the status").isNotNull();
+
+        long seconds = Long.parseLong(header);
+        // Not merely present — a real number, computed from this address's actual window, not a
+        // hardcoded constant. The window is one minute, so anything outside (0, 60] is wrong.
+        assertThat(seconds).isPositive().isLessThanOrEqualTo(60);
+    }
+
+    @Test
+    @DisplayName("the value shown is not decorative: retrying before it elapses still fails")
+    void retryAfterIsNotJustDecoration() throws Exception {
+        exhaustBudget();
+
+        long secondsRemaining = limiter.secondsUntilReset(address);
+        assertThat(secondsRemaining).isPositive();
+
+        // Immediately retrying, well inside the window the header just promised, must still be
+        // refused. If it succeeded, the header would be telling callers to wait for a window that
+        // had already, silently, let them through.
+        assertThat(attemptLogin()).isEqualTo(429);
+    }
 }

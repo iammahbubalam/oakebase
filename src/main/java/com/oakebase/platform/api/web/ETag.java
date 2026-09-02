@@ -11,10 +11,27 @@ import com.oakebase.platform.api.error.CommonError;
  * work too, but it is a private convention every client has to be told about, and it cannot be
  * enforced by a proxy or a cache.
  *
- * <p>The check here is a fast precondition, not the real guard. Two requests can both pass it and
- * race; {@code @Version} on the entity is what actually decides, raising an optimistic lock
- * failure that the handler maps to the same {@code 412}. This exists so the common case fails
- * early with a clear reason instead of after a wasted transaction.
+ * <p><strong>This class only parses.</strong> It deliberately has no {@code verify} method any
+ * more. The one it used to have was called from controllers like this:
+ *
+ * <pre>{@code
+ * ETag.verify(ifMatch, branches.getById(id).version());   // transaction 1: read and compare
+ * branches.update(id, command);                            // transaction 2: load again, write
+ * }</pre>
+ *
+ * which reads as a guard and is not one. The comparison happened in a read-only transaction that
+ * had already committed by the time the write began, so a change landing between the two was
+ * invisible to it — and {@code @Version} could not catch it either, because the writing
+ * transaction compared the row against the copy it had just loaded itself. Two administrators
+ * editing one record inside that window both succeeded, and the later write silently discarded
+ * the earlier one. The javadoc here claimed {@code @Version} "is what actually decides"; for that
+ * path it decided nothing.
+ *
+ * <p>So the controller now parses the header and hands the number to the service, and the entity
+ * checks it against itself inside the writing transaction — see
+ * {@code AuditableEntity.requireVersion}. That comparison catches a change committed before the
+ * load; Hibernate's {@code UPDATE ... WHERE version = ?} catches one committed after it. Both
+ * answer {@code 412}.
  */
 public final class ETag {
 
@@ -46,16 +63,6 @@ public final class ETag {
         } catch (NumberFormatException e) {
             throw new DomainException(CommonError.VERSION_CONFLICT,
                     "If-Match is not a valid entity tag: " + ifMatch);
-        }
-    }
-
-    /** @throws DomainException {@code 412} if the caller is editing a version that has moved on */
-    public static void verify(String ifMatch, long currentVersion) {
-        long expected = require(ifMatch);
-        if (expected != currentVersion) {
-            throw new DomainException(CommonError.VERSION_CONFLICT,
-                    "the resource has changed since version " + expected
-                            + "; reload it and retry");
         }
     }
 }

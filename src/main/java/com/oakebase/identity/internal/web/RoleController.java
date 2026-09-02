@@ -73,9 +73,7 @@ class RoleController {
                                     String ifMatch,
                                     @Valid @RequestBody SaveRoleRequest request) {
 
-        ETag.verify(ifMatch, RoleView.of(roles.get(organizationId, id)).version());
-
-        roles.update(organizationId, id, new SaveRoleCommand(
+        roles.update(organizationId, id, ETag.require(ifMatch), new SaveRoleCommand(
                 request.code(), request.name(), request.description(), request.permissions()));
 
         return withETag(RoleView.of(roles.get(organizationId, id)));

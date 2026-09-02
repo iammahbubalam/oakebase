@@ -127,8 +127,9 @@ class AuditLogIT extends AbstractIntegrationTest {
 
         String username = "reuse" + (System.nanoTime() % 100000000L);
         jdbc.update("""
-                INSERT INTO identity.account (username, password_hash, display_name)
-                VALUES (?, ?, 'Reuse')
+                INSERT INTO identity.account
+                    (organization_id, username, password_hash, display_name)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, ?, 'Reuse')
                 """, username, org.springframework.security.crypto.bcrypt.BCrypt.hashpw(
                         "correct-horse", org.springframework.security.crypto.bcrypt.BCrypt.gensalt(12)));
 

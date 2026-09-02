@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.oakebase.platform.api.error.ErrorCode;
+import com.oakebase.support.GeneratedDoc;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -168,10 +169,7 @@ class ErrorCatalogTest {
             md.append('\n');
         });
 
-        Path out = Path.of("docs", "api", "error-catalog.md");
-        Files.createDirectories(out.getParent());
-        Files.writeString(out, md.toString());
-
-        assertThat(out).exists();
+        GeneratedDoc.publish(Path.of("docs", "api", "error-catalog.md"),
+                md.toString(), "ErrorCatalogTest");
     }
 }

@@ -5,7 +5,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,7 +16,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
  * The filter chain: stateless, deny by default.
@@ -52,10 +50,13 @@ class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
     private final AuthRateLimitFilter rateLimitFilter;
+    private final ApiAuthenticationEntryPoint unauthenticated;
 
-    SecurityConfig(JwtAuthenticationFilter jwtFilter, AuthRateLimitFilter rateLimitFilter) {
+    SecurityConfig(JwtAuthenticationFilter jwtFilter, AuthRateLimitFilter rateLimitFilter,
+                   ApiAuthenticationEntryPoint unauthenticated) {
         this.jwtFilter = jwtFilter;
         this.rateLimitFilter = rateLimitFilter;
+        this.unauthenticated = unauthenticated;
     }
 
     /**
@@ -117,7 +118,8 @@ class SecurityConfig {
                 // 401 with an empty body rather than a redirect to a login page: this is an API,
                 // and the default entry point would answer a missing token with an HTML form.
                 .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                        .authenticationEntryPoint(unauthenticated)
+                        .accessDeniedHandler(unauthenticated))
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable())

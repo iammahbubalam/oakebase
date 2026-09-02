@@ -12,8 +12,6 @@ import java.util.Set;
 /** Module-private. The queryable projection of every module's declared permissions. */
 public interface PermissionRepository extends JpaRepository<PermissionRecord, String> {
 
-    List<PermissionRecord> findByStaleFalseOrderByCodeAsc();
-
     /**
      * Just the codes of live permissions. A projection rather than loading every row to read one
      * column — this feeds the subset rule on every role edit, and it keeps the caller free of a

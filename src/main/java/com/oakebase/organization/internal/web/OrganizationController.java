@@ -86,14 +86,13 @@ class OrganizationController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateOrganizationRequest request) {
 
-        ETag.verify(ifMatch, organizations.getById(id).version());
-
-        return withETag(organizations.update(id, new UpdateOrganizationCommand(
-                request.name(),
-                request.legalName(),
-                request.bin(),
-                request.fiscalMonthOrDefault(),
-                request.timezoneOrDefault())));
+        return withETag(organizations.update(id, ETag.require(ifMatch),
+                new UpdateOrganizationCommand(
+                        request.name(),
+                        request.legalName(),
+                        request.bin(),
+                        request.fiscalMonthOrDefault(),
+                        request.timezoneOrDefault())));
     }
 
     /** A command, not {@code PATCH status} — archiving has rules, it is not a field assignment. */

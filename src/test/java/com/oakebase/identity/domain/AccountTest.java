@@ -22,11 +22,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("Account")
 class AccountTest {
 
+    /** Any organization; these tests are about the account's own rules, not about scope. */
+    private static final java.util.UUID ORGANIZATION =
+            java.util.UUID.fromString("01900000-0000-7000-8000-000000000001");
+
     private static final int MAX_ATTEMPTS = 5;
     private static final Duration LOCK_FOR = Duration.ofMinutes(15);
 
     private static Account account() {
-        return Account.create("rahim", "$2a$12$notarealhash", "Rahim Uddin");
+        return Account.create(ORGANIZATION, "rahim", "$2a$12$notarealhash", "Rahim Uddin");
     }
 
     private static Account lockedAccount() {
@@ -44,7 +48,7 @@ class AccountTest {
         @Test
         @DisplayName("is lower-cased, so Rahim and rahim cannot become two accounts")
         void isNormalised() {
-            assertThat(Account.create("RaHiM", "h", "n").getUsername()).isEqualTo("rahim");
+            assertThat(Account.create(ORGANIZATION, "RaHiM", "h", "n").getUsername()).isEqualTo("rahim");
         }
 
         @ParameterizedTest
@@ -59,14 +63,14 @@ class AccountTest {
         })
         @DisplayName("rejects anything outside the conservative alphabet")
         void rejectsMalformed(String username) {
-            assertThatThrownBy(() -> Account.create(username, "h", "n"))
+            assertThatThrownBy(() -> Account.create(ORGANIZATION, username, "h", "n"))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
         @DisplayName("rejects a username longer than the column")
         void rejectsOverlong() {
-            assertThatThrownBy(() -> Account.create("a".repeat(51), "h", "n"))
+            assertThatThrownBy(() -> Account.create(ORGANIZATION, "a".repeat(51), "h", "n"))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

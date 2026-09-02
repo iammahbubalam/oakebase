@@ -58,9 +58,7 @@ class WarehouseController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateWarehouseRequest request) {
 
-        ETag.verify(ifMatch, warehouses.getById(id).version());
-
-        return withETag(warehouses.update(id, new UpdateWarehouseCommand(
+        return withETag(warehouses.update(id, ETag.require(ifMatch), new UpdateWarehouseCommand(
                 request.name(), request.typeOrDefault(), request.allowNegativeOrDefault())));
     }
 
