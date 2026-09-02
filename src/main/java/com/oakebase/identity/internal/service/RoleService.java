@@ -6,6 +6,7 @@ import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.persistence.RoleAssignmentRepository;
 import com.oakebase.identity.internal.persistence.RoleRepository;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
+import com.oakebase.identity.internal.domain.PrivilegeRules;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
@@ -40,17 +41,15 @@ public class RoleService {
     private final RoleAssignmentRepository assignments;
     private final PermissionSyncService permissions;
     private final AuthorizationService authorization;
-    private final PrivilegeRules rules;
     private final AuditLog audit;
 
     RoleService(RoleRepository roles, RoleAssignmentRepository assignments,
                 PermissionSyncService permissions, AuthorizationService authorization,
-                PrivilegeRules rules, AuditLog audit) {
+                AuditLog audit) {
         this.roles = roles;
         this.assignments = assignments;
         this.permissions = permissions;
         this.authorization = authorization;
-        this.rules = rules;
         this.audit = audit;
     }
 
@@ -59,8 +58,8 @@ public class RoleService {
         CurrentUser actor = requireRoleManagement(organizationId);
         Set<String> requested = validatePermissions(command.permissionCodes());
 
-        rules.requireMayGrantIdentityPermissions(actor, requested);
-        rules.requireWithinActorPermissions(actor, requested);
+        PrivilegeRules.requireMayGrantIdentityPermissions(actor, requested);
+        PrivilegeRules.requireWithinActorPermissions(actor, requested);
 
         Code code = Code.of(command.code());
         if (roles.existsByCode(code)) {
@@ -92,9 +91,9 @@ public class RoleService {
         // Checked against the existing role too: an actor who may not grant what the role already
         // carries may not edit it at all, or they could strip a permission, edit freely, and add
         // it back through a second role.
-        rules.requireWithinActorPermissions(actor, role.getPermissionCodes());
-        rules.requireMayGrantIdentityPermissions(actor, requested);
-        rules.requireWithinActorPermissions(actor, requested);
+        PrivilegeRules.requireWithinActorPermissions(actor, role.getPermissionCodes());
+        PrivilegeRules.requireMayGrantIdentityPermissions(actor, requested);
+        PrivilegeRules.requireWithinActorPermissions(actor, requested);
 
         // Throws ROLE_IS_SYSTEM for a seeded role — see Role.requireEditable.
         Set<String> before = role.getPermissionCodes();
@@ -111,7 +110,7 @@ public class RoleService {
         CurrentUser actor = requireRoleManagement(organizationId);
         Role role = require(roleId);
 
-        rules.requireWithinActorPermissions(actor, role.getPermissionCodes());
+        PrivilegeRules.requireWithinActorPermissions(actor, role.getPermissionCodes());
 
         if (assignments.existsByRoleId(roleId)) {
             // Archiving underneath live assignments would silently strip permissions from whoever
@@ -126,7 +125,9 @@ public class RoleService {
     @Transactional(readOnly = true)
     public List<Role> listActive(UUID organizationId) {
         authorization.require(IdentityPermission.ROLE_READ, ScopeRef.organization(organizationId));
-        return roles.findByStatusOrderByCodeAsc(LifecycleStatus.ACTIVE);
+        // ...WithPermissions, not the derived query: the permission collection is eager,
+        // so the plain finder costs one extra select per role. See RoleRepository.
+        return roles.findByStatusWithPermissions(LifecycleStatus.ACTIVE);
     }
 
     @Transactional(readOnly = true)

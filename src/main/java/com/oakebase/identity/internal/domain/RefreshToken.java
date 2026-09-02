@@ -111,18 +111,17 @@ public class RefreshToken {
     }
 
     /**
-     * Rotates this token into its successor: the new token joins the same family, and this one is
-     * spent. Both happen here so a caller cannot issue a successor while leaving the predecessor
-     * usable, which would defeat reuse detection entirely.
+     * Builds the successor for this token: same family, same device, new value.
+     *
+     * <p>It does <strong>not</strong> spend the predecessor. That is done by a single conditional
+     * update in the repository, which is the only way two simultaneous refreshes cannot both
+     * succeed — see {@code RefreshTokenRepository.claimForRotation}. Doing it here as well would
+     * be a second, unsynchronised writer of the same fact.
      */
-    public RefreshToken rotate(String newTokenHash, String ip, Duration ttl) {
+    public RefreshToken successor(String newTokenHash, String ip, Duration ttl) {
         RefreshToken next = new RefreshToken(accountId, familyId, newTokenHash, deviceIdHash,
                 deviceLabel, ipFirstSeen, ttl);
         next.ipLastSeen = ip;
-
-        this.lastUsedAt = Instant.now();
-        this.revokedAt = this.lastUsedAt;
-        this.ipLastSeen = ip;
         return next;
     }
 
@@ -181,6 +180,14 @@ public class RefreshToken {
 
     public UUID getAccountId() {
         return accountId;
+    }
+
+    /**
+     * Package-private on purpose: the hash identifies the row for the rotation claim, and nothing
+     * outside this module has any business holding it.
+     */
+    public String getTokenHash() {
+        return tokenHash;
     }
 
     public UUID getFamilyId() {

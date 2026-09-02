@@ -1,5 +1,6 @@
 package com.oakebase.platform.internal.security;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -76,6 +78,12 @@ class RsaTokenIssuer implements TokenIssuer {
      */
     @Override
     public String issue(PrincipalType type, UUID principalId) {
+        // Checked rather than left to fail on `principalId.toString()` below: an unchecked null
+        // here would surface as a defect deep in claim construction, and a token's subject is the
+        // one thing it exists to carry.
+        Objects.requireNonNull(type, "principal type");
+        Objects.requireNonNull(principalId, "principalId");
+
         Instant now = Instant.now();
 
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
@@ -99,8 +107,10 @@ class RsaTokenIssuer implements TokenIssuer {
             SignedJWT jwt = new SignedJWT(header, claims);
             jwt.sign(new RSASSASigner(keys.signingKey()));
             return jwt.serialize();
-        } catch (Exception e) {
-            // Signing fails only if the key is unusable, which startup already proved it is not.
+        } catch (JOSEException e) {
+            // Narrowed from `Exception`: signing fails for one reason, and a broad catch would
+            // relabel any other bug in this block as a key problem. Startup already proved the key
+            // is usable, so reaching here at all means something is badly wrong.
             throw new IllegalStateException("could not sign an access token", e);
         }
     }
@@ -152,7 +162,11 @@ class RsaTokenIssuer implements TokenIssuer {
         } catch (DomainException e) {
             throw e;
         } catch (Exception e) {
-            // Parse failures, a subject that is not a UUID, a missing claim — all the same answer.
+            // Broad on purpose, and the one place in this class where that is right: verification
+            // must fail closed. A parse failure, a subject that is not a UUID, an unknown realm and
+            // an outright bug in this method all end the same way — the caller is not authenticated.
+            // The cost is that a defect here hides as a 401 rather than surfacing as a 500, which is
+            // the correct trade for a security check and the wrong one anywhere else.
             throw unauthenticated();
         }
     }

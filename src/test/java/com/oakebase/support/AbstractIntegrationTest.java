@@ -19,15 +19,29 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest
 public abstract class AbstractIntegrationTest {
 
-    protected static final PostgreSQLContainer<?> POSTGRES;
+    protected static final PostgreSQLContainer<?> POSTGRES = startSharedContainer();
 
-    static {
-        POSTGRES = new PostgreSQLContainer<>(DockerImageName.parse("postgres:18"))
-                .withDatabaseName("oakebase")
-                .withUsername("oakebase")
-                .withPassword("oakebase")
-                .withReuse(true);
-        POSTGRES.start();
+    /**
+     * Starts the one container the whole suite shares, and deliberately never closes it.
+     *
+     * <p>{@code @SuppressWarnings("resource")} is the honest annotation here rather than a
+     * try-with-resources: closing this would stop the container the next test class is about to
+     * use, and starting one per class would dominate the suite's runtime. Ryuk — Testcontainers'
+     * reaper sidecar — removes it when the JVM exits, so it is reclaimed without being closed here.
+     *
+     * <p>The suppression is on a method rather than the field because the warning is raised where
+     * the container is constructed, and a static initializer block cannot carry an annotation.
+     */
+    @SuppressWarnings("resource")
+    private static PostgreSQLContainer<?> startSharedContainer() {
+        PostgreSQLContainer<?> container =
+                new PostgreSQLContainer<>(DockerImageName.parse("postgres:18"))
+                        .withDatabaseName("oakebase")
+                        .withUsername("oakebase")
+                        .withPassword("oakebase")
+                        .withReuse(true);
+        container.start();
+        return container;
     }
 
     @DynamicPropertySource
@@ -40,5 +54,11 @@ public abstract class AbstractIntegrationTest {
         // supplies one it generated itself. No key is checked in and none is read from the
         // environment, which is what keeps `mvn verify` runnable on a clean machine.
         registry.add("oakebase.security.jwt.private-key", TestKeys::privateKeyPem);
+
+        // Every MockMvc request arrives from the same address, so the production rate limit would
+        // trip partway through an unrelated class and fail it for a reason it does not assert.
+        // AuthRateLimitIT lowers it again from its own @DynamicPropertySource, which runs after
+        // this one — @TestPropertySource cannot, because a dynamic source outranks it.
+        registry.add("oakebase.security.auth-rate-limit", () -> 100_000);
     }
 }

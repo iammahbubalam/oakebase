@@ -3,6 +3,7 @@ package com.oakebase.identity.internal.service;
 import com.oakebase.identity.internal.domain.RefreshToken;
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.persistence.RefreshTokenRepository;
+import com.oakebase.identity.internal.security.TokenHashing;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -51,6 +53,15 @@ public class RefreshTokenService {
      */
     @Transactional
     public String issue(UUID accountId, String deviceId, String deviceLabel, String ip) {
+        // Required. A refresh token bound to nothing is not bound, and letting a null through would
+        // produce a row whose device hash is the hash of the string "null" — which every other
+        // caller passing null would then match.
+        Objects.requireNonNull(accountId, "accountId");
+        if (deviceId == null || deviceId.isBlank()) {
+            throw new DomainException(IdentityError.DEVICE_ID_REQUIRED,
+                    "A device id is required to issue a refresh token.");
+        }
+
         String raw = TokenHashing.newToken();
 
         tokens.save(RefreshToken.startFamily(accountId, TokenHashing.sha256(raw),
@@ -70,6 +81,17 @@ public class RefreshTokenService {
      */
     @Transactional
     public Rotation rotate(String presentedToken, String deviceId, String ip) {
+        // Guarded here rather than only in the caller. This is a public method on a public service,
+        // and an invariant enforced one class away is one the next caller will not know about —
+        // a null would otherwise reach TokenHashing and surface as a 500 rather than a 401.
+        //
+        // The same answer as every other rotation failure: telling a caller that their token was
+        // "missing" rather than "invalid" is still telling them something.
+        if (presentedToken == null || presentedToken.isBlank()
+                || deviceId == null || deviceId.isBlank()) {
+            throw invalidSession();
+        }
+
         RefreshToken token = tokens.findByTokenHash(TokenHashing.sha256(presentedToken))
                 .orElseThrow(() -> {
                     // No row at all. Either invented, or from a family already deleted.
@@ -115,12 +137,23 @@ public class RefreshTokenService {
             throw invalidSession();
         }
 
-        String raw = TokenHashing.newToken();
-        RefreshToken successor = token.rotate(TokenHashing.sha256(raw), ip, ttl);
+        // The authoritative check. Everything above reads a snapshot; this is the one step that
+        // cannot be won twice. A caller that loses here presented a token another request had
+        // already spent between our read and now — which is a reuse, and is treated as one.
+        if (tokens.claimForRotation(token.getTokenHash(), Instant.now()) == 0) {
+            int revoked = revocations.revokeFamily(token.getFamilyId());
+            log.warn("lost the rotation race for account {} — treating as reuse, "
+                    + "revoked {} tokens in family {}",
+                    token.getAccountId(), revoked, token.getFamilyId());
+            audit.record("IDENTITY.REFRESH_TOKEN_REUSED", "ACCOUNT", token.getAccountId(),
+                    java.util.Map.of("familyId", token.getFamilyId().toString(),
+                            "tokensRevoked", revoked, "cause", "CONCURRENT_ROTATION"));
+            throw invalidSession();
+        }
 
-        tokens.save(successor);
-        token.replacedBy(successor);
-        tokens.save(token);
+        String raw = TokenHashing.newToken();
+        RefreshToken successor = tokens.save(token.successor(TokenHashing.sha256(raw), ip, ttl));
+        tokens.linkReplacement(token.getId(), successor.getId());
 
         return new Rotation(token.getAccountId(), raw);
     }
@@ -128,10 +161,18 @@ public class RefreshTokenService {
     /** Ends one session — an ordinary logout. */
     @Transactional
     public void revoke(String presentedToken) {
-        // Silent when the token is unknown: logging out is idempotent, and a client retrying after
-        // a dropped response must not be handed an error for succeeding twice.
+        // Silent when the token is unknown, missing or blank: logging out is idempotent, and a
+        // client retrying after a dropped response must not be handed an error for succeeding
+        // twice. A blank token is simply nothing to revoke, not a failure to report.
+        if (presentedToken == null || presentedToken.isBlank()) {
+            return;
+        }
         tokens.findByTokenHash(TokenHashing.sha256(presentedToken))
-                .ifPresent(RefreshToken::revoke);
+                .ifPresent(token -> {
+                    if (token != null) {
+                        token.revoke();
+                    }
+                });
     }
 
     /**
@@ -142,8 +183,11 @@ public class RefreshTokenService {
      */
     @Transactional
     public boolean revokeSession(UUID accountId, UUID sessionId) {
+        if (accountId == null || sessionId == null) {
+            return false;
+        }
         return tokens.findByIdAndAccountId(sessionId, accountId)
-                .filter(RefreshToken::isUsable)
+                .filter(token -> token != null && token.isUsable())
                 .map(token -> {
                     token.revoke();
                     return true;

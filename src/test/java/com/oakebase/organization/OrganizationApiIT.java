@@ -134,18 +134,18 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @DisplayName("organization to branch to warehouse")
         void fullChain() throws Exception {
             JsonNode organization = createOrganization();
-            assertThat(organization.get("status").asText()).isEqualTo("ACTIVE");
-            assertThat(organization.get("baseCurrency").asText()).isEqualTo("BDT");
+            assertThat(organization.get("status").stringValue()).isEqualTo("ACTIVE");
+            assertThat(organization.get("baseCurrency").stringValue()).isEqualTo("BDT");
             assertThat(organization.get("fiscalYearStartMonth").asInt()).isEqualTo(7);
-            assertThat(organization.get("timezone").asText()).isEqualTo("Asia/Dhaka");
+            assertThat(organization.get("timezone").stringValue()).isEqualTo("Asia/Dhaka");
             assertThat(organization.get("version").asLong()).isZero();
 
-            UUID organizationId = UUID.fromString(organization.get("id").asText());
+            UUID organizationId = UUID.fromString(organization.get("id").stringValue());
             JsonNode branch = createBranch(organizationId);
 
             // Code serialises as a bare string, not {"value":"..."} — the wrapper type is invisible.
-            assertThat(branch.get("code").isTextual()).isTrue();
-            assertThat(branch.get("address").get("city").asText()).isEqualTo("Dhaka");
+            assertThat(branch.get("code").isString()).isTrue();
+            assertThat(branch.get("address").get("city").stringValue()).isEqualTo("Dhaka");
 
             // A warehouse belongs to the organization, not to the branch just created.
             MvcResult warehouse = perform(post(WAREHOUSES)
@@ -157,7 +157,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
 
             assertThat(warehouse.getResponse().getStatus()).isEqualTo(201);
             JsonNode created = body(warehouse);
-            assertThat(created.get("type").asText()).isEqualTo("MAIN");
+            assertThat(created.get("type").stringValue()).isEqualTo("MAIN");
             // Absent in the request. Negative stock is opt-in, never a default.
             assertThat(created.get("allowNegativeStock").asBoolean()).isFalse();
 
@@ -184,7 +184,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a duplicate code within one organization is refused")
         void duplicateCode() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
             String code = uniqueCode("DUP");
 
             String payload = """
@@ -198,15 +198,15 @@ class OrganizationApiIT extends AbstractIntegrationTest {
 
             assertThat(second.getResponse().getStatus()).isEqualTo(409);
             JsonNode error = body(second);
-            assertThat(error.get("code").asText()).isEqualTo("BRANCH.CODE_TAKEN");
-            assertThat(error.get("correlationId").asText()).isNotBlank();
+            assertThat(error.get("code").stringValue()).isEqualTo("BRANCH.CODE_TAKEN");
+            assertThat(error.get("correlationId").stringValue()).isNotBlank();
         }
 
         @Test
         @DisplayName("the same branch code under a different organization is allowed")
         void codesAreScopedToOrganization() throws Exception {
-            UUID first = UUID.fromString(createOrganization().get("id").asText());
-            UUID second = UUID.fromString(createOrganization().get("id").asText());
+            UUID first = UUID.fromString(createOrganization().get("id").stringValue());
+            UUID second = UUID.fromString(createOrganization().get("id").stringValue());
             String code = uniqueCode("SHARED");
 
             for (UUID organizationId : new UUID[]{first, second}) {
@@ -223,35 +223,35 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("an organization with active branches cannot be archived")
         void archiveGuard() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
             createBranch(organizationId);
 
             MvcResult result = perform(post(ORGS + "/" + organizationId + "/archive"))
                     .andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").asText())
+            assertThat(body(result).get("code").stringValue())
                     .isEqualTo("ORGANIZATION.HAS_ACTIVE_BRANCHES");
         }
 
         @Test
         @DisplayName("archive then activate round-trips, and the row is never deleted")
         void archiveThenActivate() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
 
             perform(post(ORGS + "/" + organizationId + "/archive"));
             assertThat(body(perform(get(ORGS + "/" + organizationId)).andReturn())
-                    .get("status").asText()).isEqualTo("ARCHIVED");
+                    .get("status").stringValue()).isEqualTo("ARCHIVED");
 
             perform(post(ORGS + "/" + organizationId + "/activate"));
             assertThat(body(perform(get(ORGS + "/" + organizationId)).andReturn())
-                    .get("status").asText()).isEqualTo("ACTIVE");
+                    .get("status").stringValue()).isEqualTo("ACTIVE");
         }
 
         @Test
         @DisplayName("a branch under an archived organization is refused")
         void inactiveParent() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
             perform(post(ORGS + "/" + organizationId + "/archive"));
 
             MvcResult result = perform(post(BRANCHES)
@@ -261,7 +261,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                             """.formatted(organizationId, uniqueCode("OR")))).andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").asText())
+            assertThat(body(result).get("code").stringValue())
                     .isEqualTo("BRANCH.ORGANIZATION_INACTIVE");
         }
 
@@ -271,7 +271,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             MvcResult result = perform(get(ORGS + "/" + UUID.randomUUID())).andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(404);
-            assertThat(body(result).get("code").asText()).isEqualTo("ORGANIZATION.NOT_FOUND");
+            assertThat(body(result).get("code").stringValue()).isEqualTo("ORGANIZATION.NOT_FOUND");
         }
     }
 
@@ -284,7 +284,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("GET returns an ETag and a correct If-Match succeeds")
         void happyPath() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
 
             MvcResult read = perform(get(ORGS + "/" + organizationId)).andReturn();
             String etag = read.getResponse().getHeader(HttpHeaders.ETAG);
@@ -299,7 +299,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                     .andReturn();
 
             assertThat(updated.getResponse().getStatus()).isEqualTo(200);
-            assertThat(body(updated).get("name").asText()).isEqualTo("Renamed Co");
+            assertThat(body(updated).get("name").stringValue()).isEqualTo("Renamed Co");
             assertThat(body(updated).get("version").asLong()).isEqualTo(1);
             assertThat(updated.getResponse().getHeader(HttpHeaders.ETAG)).isEqualTo("\"1\"");
         }
@@ -307,7 +307,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a stale If-Match is 412")
         void staleEtag() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
 
             String update = """
                     {"name":"Second Write","fiscalYearStartMonth":7,"timezone":"Asia/Dhaka"}""";
@@ -321,13 +321,13 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                     .contentType(MediaType.APPLICATION_JSON).content(update)).andReturn();
 
             assertThat(replay.getResponse().getStatus()).isEqualTo(412);
-            assertThat(body(replay).get("code").asText()).isEqualTo("COMMON.VERSION_CONFLICT");
+            assertThat(body(replay).get("code").stringValue()).isEqualTo("COMMON.VERSION_CONFLICT");
         }
 
         @Test
         @DisplayName("a missing If-Match is 428, not a silent overwrite")
         void missingEtag() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
 
             MvcResult result = perform(put(ORGS + "/" + organizationId)
                     .contentType(MediaType.APPLICATION_JSON)
@@ -336,7 +336,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                              "timezone":"Asia/Dhaka"}""")).andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(428);
-            assertThat(body(result).get("code").asText())
+            assertThat(body(result).get("code").stringValue())
                     .isEqualTo("COMMON.PRECONDITION_REQUIRED");
         }
     }
@@ -357,7 +357,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             JsonNode error = body(result);
-            assertThat(error.get("code").asText()).isEqualTo("COMMON.VALIDATION_FAILED");
+            assertThat(error.get("code").stringValue()).isEqualTo("COMMON.VALIDATION_FAILED");
             assertThat(error.get("details").toString()).contains("name")
                     .contains("fiscalYearStartMonth");
         }
@@ -394,7 +394,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
 
             assertThat(result.getResponse().getHeader("X-Correlation-Id"))
                     .isEqualTo("test-correlation-1");
-            assertThat(body(result).get("correlationId").asText())
+            assertThat(body(result).get("correlationId").stringValue())
                     .isEqualTo("test-correlation-1");
         }
     }

@@ -52,6 +52,15 @@ spring:
 
 oakebase:
   security:
+    # Attempts per minute per calling address on /api/v1/auth/**, before any password is hashed.
+    # Lockout protects one account from being guessed; this protects the server from an attacker
+    # spraying one password across thousands of usernames, each attempt costing a BCrypt hash.
+    auth-rate-limit: ${AUTH_RATE_LIMIT:20}
+
+    cors:
+      # Explicit allow-list, never '*'. Empty means no browser origin is permitted, which is the
+      # right default for an API with no frontend deployed yet.
+      allowed-origins: ${CORS_ORIGINS:}
     jwt:
       # RS256. No default, deliberately: a signing key with a fallback value is a published one,
       # and SigningKeys refuses to start without this. Generate with `make jwt-keygen`.
@@ -81,6 +90,7 @@ oakebase:
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
     # Defaults to the organization seeded by V3.
     organization-id: ${BOOTSTRAP_ORGANIZATION_ID:}
+
 
 server:
   port: ${SERVER_PORT:8080}

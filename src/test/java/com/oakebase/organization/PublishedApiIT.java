@@ -165,9 +165,9 @@ class PublishedApiIT extends AbstractIntegrationTest {
         List<WarehouseView> found = warehouses.findByOrganization(activeOrg);
 
         assertThat(found).hasSize(2);
-        assertThat(found).extracting(WarehouseView::type)
+        assertThat(found).extracting(warehouse -> warehouse.type())
                 .containsExactlyInAnyOrder(WarehouseType.MAIN, WarehouseType.RETAIL);
-        assertThat(found).filteredOn(WarehouseView::allowNegativeStock).hasSize(1);
+        assertThat(found).filteredOn(warehouse -> warehouse.allowNegativeStock()).hasSize(1);
     }
 
     @Test

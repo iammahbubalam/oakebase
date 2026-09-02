@@ -1,10 +1,8 @@
-package com.oakebase.identity.internal.service;
+package com.oakebase.identity.internal.domain;
 
-import com.oakebase.identity.internal.domain.Role;
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.CurrentUser;
-import org.springframework.stereotype.Component;
 
 import java.util.Set;
 import java.util.UUID;
@@ -22,13 +20,19 @@ import java.util.UUID;
  * <p>They live in one class because they are one requirement, and because a rule enforced in two
  * services drifts: the third caller added later applies one of them and not the other. Plan 02 §8.
  *
+ * <p>Static, and not a Spring bean. These are business rules over aggregates, not a collaborator
+ * with state or a lifecycle — injecting them would suggest they could be swapped, and an
+ * authorization rule that can be replaced by configuration is not a rule.
+ *
  * <p><strong>What is deliberately not closed:</strong> two administrators colluding — A grants B,
  * B grants A. Preventing that needs an approval workflow, which is a product rather than a rule.
  * It is visible in the audit log, and stating it is better than implying a guarantee that does not
  * hold.
  */
-@Component
-class PrivilegeRules {
+public final class PrivilegeRules {
+
+    private PrivilegeRules() {
+    }
 
     /**
      * <strong>R2 — you cannot grant a permission you do not hold.</strong>
@@ -38,7 +42,7 @@ class PrivilegeRules {
      * rather than a permission set, so a subset check against their (empty) codes would wrongly
      * refuse them everything.
      */
-    void requireWithinActorPermissions(CurrentUser actor, Set<String> requested) {
+    public static void requireWithinActorPermissions(CurrentUser actor, Set<String> requested) {
         if (actor.superAdmin()) {
             return;
         }
@@ -57,7 +61,7 @@ class PrivilegeRules {
      * administrator can build a role that hands out administration, and R2 would permit it as soon
      * as they held those permissions themselves.
      */
-    void requireMayGrantIdentityPermissions(CurrentUser actor, Set<String> requested) {
+    public static void requireMayGrantIdentityPermissions(CurrentUser actor, Set<String> requested) {
         if (actor.superAdmin()) {
             return;
         }
@@ -68,7 +72,7 @@ class PrivilegeRules {
     }
 
     /** R4, applied to an existing role about to be assigned. */
-    void requireMayAssign(CurrentUser actor, Role role) {
+    public static void requireMayAssign(CurrentUser actor, Role role) {
         if (actor.superAdmin()) {
             return;
         }
@@ -89,7 +93,7 @@ class PrivilegeRules {
      * at an organization would otherwise let someone widen their own scope, or add a role they were
      * never given. Another administrator must do it, which puts their name on it in the audit log.
      */
-    void requireNotSelf(CurrentUser actor, UUID targetAccountId) {
+    public static void requireNotSelf(CurrentUser actor, UUID targetAccountId) {
         if (actor.id().equals(targetAccountId)) {
             throw new DomainException(IdentityError.CANNOT_ASSIGN_TO_SELF,
                     "You cannot assign a role to your own account.");

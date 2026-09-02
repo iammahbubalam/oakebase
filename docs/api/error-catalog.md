@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 37 | 5 |
+| 38 | 5 |
 
 ## BRANCH
 
@@ -36,6 +36,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `COMMON.ARCHIVED` | conflict | The record is archived and cannot be modified. Reactivate it first. |
 | `COMMON.FORBIDDEN` | forbidden | You do not hold this permission within the scope of the record you are acting on. |
 | `COMMON.PRECONDITION_REQUIRED` | precondition_required | This endpoint requires an If-Match header carrying the ETag from a prior GET. |
+| `COMMON.RATE_LIMITED` | rate_limited | Too many attempts from this address. Wait and try again; the limit exists so that guessing passwords is slow and so that one caller cannot exhaust the server. |
 | `COMMON.UNAUTHENTICATED` | unauthenticated | Authentication is required. Sign in, or refresh an expired access token. |
 | `COMMON.UNEXPECTED` | internal | An unexpected failure. Quote the correlationId when reporting it. |
 | `COMMON.VALIDATION_FAILED` | validation | The request was rejected. See details for the fields at fault. |

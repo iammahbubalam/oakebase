@@ -85,7 +85,7 @@ class ErrorCatalogTest {
 
         Set<String> seen = new HashSet<>();
         List<String> duplicates = codes.stream()
-                .map(ErrorCode::code)
+                .map(error -> error.code())
                 .filter(code -> !seen.add(code))
                 .toList();
 
@@ -133,8 +133,8 @@ class ErrorCatalogTest {
     @DisplayName("publishes the catalog to docs/api/error-catalog.md")
     void generatesCatalog() throws IOException {
         Map<String, List<ErrorCode>> byModule = allCodes().stream()
-                .sorted(Comparator.comparing(ErrorCode::code))
-                .collect(Collectors.groupingBy(ErrorCode::module, TreeMap::new, Collectors.toList()));
+                .sorted(Comparator.comparing((ErrorCode error) -> error.code()))
+                .collect(Collectors.groupingBy(error -> error.module(), TreeMap::new, Collectors.toList()));
 
         StringBuilder md = new StringBuilder("""
                 # Error catalog

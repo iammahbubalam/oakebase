@@ -33,6 +33,9 @@ public enum CommonError implements ErrorCode {
     FORBIDDEN("COMMON.FORBIDDEN", Problem.FORBIDDEN,
             "You do not hold this permission within the scope of the record you are acting on."),
 
+    RATE_LIMITED("COMMON.RATE_LIMITED", Problem.RATE_LIMITED,
+            "Too many attempts from this address. Wait and try again; the limit exists so that guessing passwords is slow and so that one caller cannot exhaust the server."),
+
     UNEXPECTED("COMMON.UNEXPECTED", Problem.INTERNAL,
             "An unexpected failure. Quote the correlationId when reporting it.");
 

@@ -169,12 +169,8 @@ public class AuthenticationService {
      * @throws DomainException {@code IDENTITY.INVALID_SESSION} for every failure alike
      */
     public LoginResult refresh(String presentedToken, String deviceId, String ip) {
-        if (presentedToken == null || presentedToken.isBlank()
-                || deviceId == null || deviceId.isBlank()) {
-            throw new DomainException(IdentityError.INVALID_SESSION,
-                    "This session is no longer valid. Sign in again.");
-        }
-
+        // A missing token or device id is refused by RefreshTokenService.rotate, which owns that
+        // invariant now — checking it twice would mean two places to keep in step.
         RefreshTokenService.Rotation rotation = sessions.rotate(presentedToken, deviceId, ip);
 
         Account account = accounts.findById(rotation.accountId()).orElse(null);

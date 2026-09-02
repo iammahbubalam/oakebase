@@ -82,12 +82,32 @@ Dependencies flow **down only**. `purchasing` and `sales` never reference each o
 └── internal/
     ├── domain/                aggregates — where the business rules live
     ├── error/                 the module's ErrorCode enum (exactly one file)
+    ├── permission/            the module's Permission enum + its PermissionCatalog bean
     ├── persistence/           repositories
+    ├── security/              this module's implementations of platform/api/security contracts
     ├── service/               the transaction boundary. @Transactional lives here and nowhere else.
     │   └── command/           command records
     └── web/                   controllers
-        └── request/           request records
+        ├── request/           request records
+        └── view/              response records — only when the module publishes no api/view
 ```
+
+**`internal/security/` is where a module implements a published contract**, never `internal/service/`.
+`ScopeHierarchy`, `PrincipalResolver`, `AuthorizationService` are ports owned by `platform`; a
+module's implementation of one is an adapter, not an application service, and mixing the two is how
+`internal/service/` becomes a folder holding "services and some other things". When an adapter needs
+a transaction, it delegates to a service — the adapter says *which realm it answers for*, the
+service does the work and owns `@Transactional`. `identity` does exactly this:
+`internal/security/IdentityPrincipalResolver` → `internal/service/PrincipalLookup`.
+
+**`identity` has no `api/`, and that is the one deliberate exception.** Every module needs an
+authorization check, and `identity` already depends on `organization` for scope assignments — so a
+business module importing `identity` back would be a cycle. The contract lives in
+`platform/api/security` and `identity` implements it; the boundary test asserts
+`identity.mayNotBeAccessedByAnyLayer()`. Its response records therefore live in
+`internal/web/view` rather than `api/view`: they are a wire format for its own endpoints, not a
+contract anyone may call. `identity/package-info.java` says all of this — read it before assuming
+something is missing.
 
 **Two rules, and the second matters more:**
 

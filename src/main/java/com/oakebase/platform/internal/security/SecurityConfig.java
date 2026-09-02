@@ -1,13 +1,21 @@
 package com.oakebase.platform.internal.security;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.time.Duration;
+import java.util.List;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
@@ -43,9 +51,42 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
+    private final AuthRateLimitFilter rateLimitFilter;
 
-    SecurityConfig(JwtAuthenticationFilter jwtFilter) {
+    SecurityConfig(JwtAuthenticationFilter jwtFilter, AuthRateLimitFilter rateLimitFilter) {
         this.jwtFilter = jwtFilter;
+        this.rateLimitFilter = rateLimitFilter;
+    }
+
+    /**
+     * The CORS allow-list, read from configuration.
+     *
+     * <p>Without this bean {@code .cors(withDefaults())} finds no {@code CorsConfigurationSource}
+     * and does nothing at all — the call reads like a control and is a no-op, which is worse than
+     * omitting it, and {@code CORS_ORIGINS} sat in {@code .env.example} unused. An explicit
+     * allow-list, never {@code *}: with credentials in an {@code Authorization} header a wildcard
+     * origin would let any site on the internet script a logged-in browser against this API.
+     */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${oakebase.security.cors.allowed-origins:}") List<String> allowedOrigins) {
+
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(allowedOrigins);
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of(
+                HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.IF_MATCH,
+                "X-Device-Id", "X-Correlation-Id", "Idempotency-Key"));
+        // ETag must be readable by the browser, or If-Match round-trips silently stop working:
+        // fetch() hides every response header that is not explicitly exposed.
+        configuration.setExposedHeaders(List.of(HttpHeaders.ETAG, "X-Correlation-Id"));
+        // No allowCredentials: tokens travel in a header, not a cookie. Turning it on would only
+        // be needed for cookie auth, which would also make CSRF apply again.
+        configuration.setMaxAge(Duration.ofMinutes(30));
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 
     @Bean
@@ -70,6 +111,9 @@ class SecurityConfig {
                 // Before the anonymous filter, so a bearer token is read while there is still no
                 // authentication in the context to overwrite.
                 .addFilterBefore(jwtFilter, AnonymousAuthenticationFilter.class)
+                // Before the authentication filter, and therefore before any password is hashed:
+                // the BCrypt work is the cost being defended against.
+                .addFilterBefore(rateLimitFilter, JwtAuthenticationFilter.class)
                 // 401 with an empty body rather than a redirect to a login page: this is an API,
                 // and the default entry point would answer a missing token with an HTML form.
                 .exceptionHandling(handling -> handling

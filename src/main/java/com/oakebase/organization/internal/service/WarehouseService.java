@@ -29,8 +29,14 @@ import static com.oakebase.organization.internal.error.OrganizationError.WAREHOU
  * The transaction boundary for warehouses.
  *
  * <p>The leaf of the hierarchy, so archiving has nothing to check beneath it — until Phase 3,
- * when a warehouse holding stock must not be archivable. That test is written and disabled with a
- * TODO rather than forgotten.
+ * when a warehouse still holding stock must not be archivable.
+ *
+ * <p><strong>There is no test for that yet, and none can be written here.</strong> An earlier
+ * version of this comment claimed one existed, disabled — it did not. The check needs
+ * {@code stock_balance}, which {@code inventory} creates in Phase 3, so the rule, its error code
+ * and its test all arrive together with the table they depend on. It is tracked on
+ * {@link #archive(UUID)} and in {@code docs/PROGRESS.md}, not by a comment asserting coverage that
+ * does not exist.
  */
 @Service
 @Transactional(readOnly = true)
@@ -103,8 +109,17 @@ public class WarehouseService implements WarehouseQuery {
     }
 
     /**
-     * TODO Phase 3: refuse while stock_balance holds a non-zero quantity for this warehouse.
-     * Archiving a warehouse with stock in it would strand quantity the ledger still counts.
+     * Archives a warehouse.
+     *
+     * <p><strong>Phase 3 must add: refuse while {@code stock_balance} holds a non-zero quantity for
+     * this warehouse.</strong> Archiving one with stock in it strands quantity the ledger still
+     * counts — the balance stays real and the place it lives becomes invisible, which is precisely
+     * the drift between operational view and ledger that this architecture exists to prevent.
+     *
+     * <p>Not implemented now because {@code stock_balance} does not exist until {@code inventory}
+     * lands, and a guard against a table that is not there cannot be tested. When the table
+     * arrives, this needs an {@code ORGANIZATION.WAREHOUSE_HAS_STOCK} code and a test that seeds a
+     * balance row and asserts the refusal.
      */
     @Transactional
     public WarehouseView archive(UUID id) {

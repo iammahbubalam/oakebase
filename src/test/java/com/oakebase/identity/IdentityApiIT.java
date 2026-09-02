@@ -1,7 +1,6 @@
 package com.oakebase.identity;
 
 import com.jayway.jsonpath.JsonPath;
-import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;

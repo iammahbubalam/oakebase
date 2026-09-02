@@ -71,7 +71,13 @@ public record CurrentUser(
 
     /** Every distinct permission code held, in any scope. Used by {@code /me} to drive the UI. */
     public Set<String> permissionCodes() {
-        return grants.stream().map(Grant::permissionCode).collect(Collectors.toUnmodifiableSet());
+        // An explicit lambda rather than Grant::permissionCode. The method reference makes the
+        // receiver the function's parameter, and the compiler's null analysis cannot prove a
+        // Function<Grant, String> parameter is non-null, so it warns on every such reference.
+        // The lambda states it locally and reads the same.
+        return grants.stream()
+                .map(grant -> grant.permissionCode())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** Never logs the grant set: it is large, and it belongs in an audit entry rather than a log line. */

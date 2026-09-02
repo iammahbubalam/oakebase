@@ -34,6 +34,9 @@ public enum Problem {
     /** No caller at all: absent, malformed or expired credentials. */
     UNAUTHENTICATED,
 
+    /** Too many attempts, too quickly. The caller should back off and retry later. */
+    RATE_LIMITED,
+
     /** Not a business outcome — a defect. The only one the client is told nothing about. */
     INTERNAL
 }

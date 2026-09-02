@@ -85,8 +85,18 @@ public class Account extends AuditableEntity {
         return status.canAuthenticate();
     }
 
+    /**
+     * Fails <strong>closed</strong>. A row marked {@code LOCKED} with no {@code locked_until} is
+     * treated as still locked, not as unlocked.
+     *
+     * <p>That combination should not occur — every path that sets {@code LOCKED} sets the deadline
+     * with it — but "should not occur" is exactly the state a repair script, a partial restore or a
+     * future migration produces. Reading a missing deadline as "the lock has expired" would turn
+     * any such accident into an open account, silently. An administrator clears it with
+     * {@link #enable()}, which is deliberate and leaves a trace.
+     */
     private boolean lockExpired() {
-        return lockedUntil == null || lockedUntil.isBefore(Instant.now());
+        return lockedUntil != null && lockedUntil.isBefore(Instant.now());
     }
 
     /** Clears the failure count: a lockout counts consecutive failures, not lifetime ones. */

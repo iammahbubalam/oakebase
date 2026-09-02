@@ -85,11 +85,37 @@ public class GlobalExceptionHandler {
      * null reference. A 400 is right for the caller, but it also means validation is missing one
      * layer up, so it is logged at warn.
      */
-    @ExceptionHandler({IllegalArgumentException.class, NullPointerException.class})
-    public ResponseEntity<ErrorResponse> handleIllegalArgument(RuntimeException e) {
+    /**
+     * An aggregate refusing input that bean validation did not catch.
+     *
+     * <p>The message is passed through because these are written for whoever sent the request —
+     * "username must be 3-50 characters of a-z, 0-9, '.', '_' or '-'" is exactly what the caller
+     * needs. That is only safe because the throw sites are aggregate guards, never arbitrary
+     * failures; see {@link #handleNullPointer} for why the sibling case cannot share this.
+     */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException e) {
         log.warn("aggregate rejected input that validation should have caught: {}", e.toString());
         return respond(HttpStatus.BAD_REQUEST, CommonError.VALIDATION_FAILED,
                 e.getMessage() == null ? "invalid request" : e.getMessage(), List.of());
+    }
+
+    /**
+     * A {@link NullPointerException} is a defect in this system, not bad input.
+     *
+     * <p>It used to share the handler above, which was wrong twice over. It answered <strong>400
+     * </strong>, telling the caller they had made a mistake when the mistake was ours and no change
+     * to their request could fix it — and it logged at WARN, so a genuine bug arrived looking like
+     * routine validation noise. It also echoed {@code e.getMessage()}, and a helpful-NPE message
+     * reads {@code Cannot invoke "String.length()" because "<local3>" is null}: internal structure,
+     * handed to the caller, undoing the {@code include-message: never} the error contract sets
+     * precisely to prevent that (spec §13.3).
+     */
+    @ExceptionHandler(NullPointerException.class)
+    public ResponseEntity<ErrorResponse> handleNullPointer(NullPointerException e) {
+        log.error("null dereference — this is a defect, not a bad request", e);
+        return respond(HttpStatus.INTERNAL_SERVER_ERROR, CommonError.UNEXPECTED,
+                "an unexpected error occurred", List.of());
     }
 
     // ---------------------------------------------------------------- persistence
@@ -149,6 +175,7 @@ public class GlobalExceptionHandler {
             case CONCURRENCY -> HttpStatus.PRECONDITION_FAILED;
             case PRECONDITION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
+            case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
             case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }

@@ -11,6 +11,7 @@ import com.oakebase.identity.internal.service.command.AssignRoleCommand;
 import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.query.WarehouseQuery;
+import com.oakebase.identity.internal.domain.PrivilegeRules;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
@@ -40,7 +41,6 @@ public class RoleAssignmentService {
     private final RoleRepository roles;
     private final AccountRepository accounts;
     private final AuthorizationService authorization;
-    private final PrivilegeRules rules;
     private final AuditLog audit;
 
     private final OrganizationQuery organizations;
@@ -49,14 +49,13 @@ public class RoleAssignmentService {
 
     RoleAssignmentService(RoleAssignmentRepository assignments, RoleRepository roles,
                           AccountRepository accounts, AuthorizationService authorization,
-                          PrivilegeRules rules, AuditLog audit,
+                          AuditLog audit,
                           OrganizationQuery organizations,
                           BranchQuery branches, WarehouseQuery warehouses) {
         this.assignments = assignments;
         this.roles = roles;
         this.accounts = accounts;
         this.authorization = authorization;
-        this.rules = rules;
         this.audit = audit;
         this.organizations = organizations;
         this.branches = branches;
@@ -78,7 +77,7 @@ public class RoleAssignmentService {
 
         // R3 — before anything else, so a self-assignment is refused without the actor learning
         // whether the role or the scope they named was valid.
-        rules.requireNotSelf(actor, command.accountId());
+        PrivilegeRules.requireNotSelf(actor, command.accountId());
 
         if (!accounts.existsById(command.accountId())) {
             throw new DomainException(IdentityError.ACCOUNT_NOT_FOUND,
@@ -97,7 +96,7 @@ public class RoleAssignmentService {
         }
 
         // R2 and R4.
-        rules.requireMayAssign(actor, role);
+        PrivilegeRules.requireMayAssign(actor, role);
 
         requireScopeExists(command.scope());
 

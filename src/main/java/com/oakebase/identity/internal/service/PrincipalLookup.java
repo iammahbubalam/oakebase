@@ -8,7 +8,6 @@ import com.oakebase.identity.internal.persistence.RoleAssignmentRepository;
 import com.oakebase.identity.internal.persistence.RoleRepository;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.Grant;
-import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
@@ -23,7 +22,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Turns a staff account id into the grants it currently holds.
+ * Reads a staff account and the grants it currently holds.
+ *
+ * <p>The work behind {@code IdentityPrincipalResolver}, which is the {@code PrincipalResolver}
+ * adapter and lives in {@code internal.security} with every other implementation of a
+ * {@code platform.api.security} contract. The two are split because the transaction belongs in the
+ * application service — rule 5 — while the adapter's job is to say which realm it serves. Keeping
+ * both in one class would mean either an SPI implementation sitting among application services, or
+ * a transaction annotation outside the one package allowed to hold one.
  *
  * <p>Runs on <strong>every authenticated request</strong>, which is the point. Packing grants into
  * the access token would be one fewer query and would mean a dismissed employee kept their
@@ -37,7 +43,7 @@ import java.util.UUID;
  * need no administration. Neither resolver knows the other exists.
  */
 @Service
-class IdentityPrincipalResolver implements PrincipalResolver {
+public class PrincipalLookup {
 
     /**
      * The role whose holder bypasses permission checks. Matched by code because the bypass is an
@@ -51,19 +57,13 @@ class IdentityPrincipalResolver implements PrincipalResolver {
     private final RoleAssignmentRepository assignments;
     private final RoleRepository roles;
 
-    IdentityPrincipalResolver(AccountRepository accounts, RoleAssignmentRepository assignments,
-                              RoleRepository roles) {
+    PrincipalLookup(AccountRepository accounts, RoleAssignmentRepository assignments,
+                    RoleRepository roles) {
         this.accounts = accounts;
         this.assignments = assignments;
         this.roles = roles;
     }
 
-    @Override
-    public PrincipalType type() {
-        return PrincipalType.STAFF;
-    }
-
-    @Override
     @Transactional(readOnly = true)
     public Optional<CurrentUser> resolve(UUID principalId) {
         if (principalId == null) {
@@ -103,13 +103,15 @@ class IdentityPrincipalResolver implements PrincipalResolver {
                 account.getDisplayName(), superAdmin, grants));
     }
 
-    /** One query for every role held, rather than one per assignment. */
+    /** One query for every role held, permissions included — see {@code RoleRepository}. */
     private Map<UUID, Role> rolesFor(List<RoleAssignment> held) {
         Set<UUID> roleIds = new HashSet<>();
         held.forEach(assignment -> roleIds.add(assignment.getRoleId()));
 
         Map<UUID, Role> byId = new HashMap<>();
-        roles.findAllById(roleIds).forEach(role -> byId.put(role.getId(), role));
+        // findAllWithPermissions, not findAllById: the latter costs one extra query per role
+        // to populate the eager permission collection. See RoleRepository.
+        roles.findAllWithPermissions(roleIds).forEach(role -> byId.put(role.getId(), role));
         return byId;
     }
 }

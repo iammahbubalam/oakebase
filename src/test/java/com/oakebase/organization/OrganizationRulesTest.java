@@ -33,7 +33,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OrganizationRulesTest {
 
     private static final UUID SOME_ORG = UUID.randomUUID();
-    private static final UUID SOME_BRANCH = UUID.randomUUID();
     private static final UUID SOME_WAREHOUSE_ORG = SOME_ORG;
 
     private static Organization anOrganization() {
@@ -235,7 +234,7 @@ class OrganizationRulesTest {
             // A central distribution centre and a shop back-room are both simply company assets.
             assertThat(aWarehouse().getOrganizationId()).isEqualTo(SOME_WAREHOUSE_ORG);
             assertThat(Warehouse.class.getDeclaredFields())
-                    .extracting(java.lang.reflect.Field::getName)
+                    .extracting(field -> field.getName())
                     .doesNotContain("branchId");
         }
     }

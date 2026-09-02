@@ -1,4 +1,4 @@
-package com.oakebase.identity.internal.service;
+package com.oakebase.identity.internal.security;
 
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.CommonError;
@@ -36,6 +36,11 @@ import java.util.Set;
  * <p>It lives in {@code identity} because {@code identity} owns assignments; it is reached through
  * {@code platform.api.security} because nothing may import {@code identity}. That inversion is the
  * whole reason the contract sits where it does.
+ *
+ * <p>In {@code internal.security} rather than {@code internal.service}: it implements a published
+ * contract and owns no transaction — it reads the caller out of the security context and asks a
+ * {@code ScopeHierarchy}. Every module's implementations of a {@code platform.api.security}
+ * contract sit in this package, so there is one place to look for them.
  */
 @Service
 class AuthorizationServiceImpl implements AuthorizationService {

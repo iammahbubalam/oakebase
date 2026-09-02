@@ -39,7 +39,10 @@ class LoginAttempts {
      */
     @Transactional
     boolean recordFailure(UUID accountId, int maxAttempts, Duration lockFor) {
-        Account account = accounts.findById(accountId).orElse(null);
+        // Locked for the transaction: see AccountRepository.findByIdForUpdate. Without it,
+        // parallel attempts collide on @Version and the losers are never counted, which
+        // makes the lockout avoidable by guessing in parallel instead of in sequence.
+        Account account = accounts.findByIdForUpdate(accountId).orElse(null);
         if (account == null) {
             // Deleted between the lookup and here. Nothing to count against.
             return false;
@@ -51,7 +54,7 @@ class LoginAttempts {
 
     @Transactional
     void recordSuccess(UUID accountId) {
-        accounts.findById(accountId).ifPresent(account -> {
+        accounts.findByIdForUpdate(accountId).ifPresent(account -> {
             account.recordSuccessfulLogin();
             accounts.save(account);
         });

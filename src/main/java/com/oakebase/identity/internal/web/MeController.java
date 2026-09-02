@@ -42,7 +42,7 @@ class MeController {
         CurrentUser user = authorization.current();
 
         List<GrantView> grants = user.grants().stream()
-                .sorted(Comparator.comparing(Grant::permissionCode)
+                .sorted(Comparator.comparing((Grant grant) -> grant.permissionCode())
                         .thenComparing(grant -> grant.scope().id()))
                 .map(grant -> new GrantView(grant.permissionCode(), grant.scope().type(),
                         grant.scope().id()))

@@ -17,6 +17,31 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
     /**
+     * Claims a token for rotation: marks it spent, but <strong>only if it was not already</strong>.
+     *
+     * <p>Returns 1 to the caller that won and 0 to every other. That single conditional update is
+     * what makes rotation safe under concurrency — reading the row, checking it, and then writing
+     * is three steps, and under {@code READ COMMITTED} two callers pass the check before either
+     * writes. Both then receive a working successor, the family is left with two live branches, and
+     * reuse detection never fires. {@code RefreshRaceIT} demonstrates exactly that.
+     *
+     * <p>Deliberately not a pessimistic {@code SELECT ... FOR UPDATE}. That would hold a row lock
+     * for the rest of the transaction, and the device-mismatch path then revokes the whole family
+     * from a {@code REQUIRES_NEW} transaction — which would wait for a lock its own caller is
+     * holding, and deadlock. A conditional update takes no lock beyond its own statement.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE RefreshToken t SET t.revokedAt = :now, t.lastUsedAt = :now
+            WHERE t.tokenHash = :tokenHash AND t.revokedAt IS NULL
+            """)
+    int claimForRotation(@Param("tokenHash") String tokenHash, @Param("now") Instant now);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE RefreshToken t SET t.replacedBy = :successorId WHERE t.id = :id")
+    int linkReplacement(@Param("id") UUID id, @Param("successorId") UUID successorId);
+
+    /**
      * Revokes every token in a family at once.
      *
      * <p>A bulk update rather than a read-modify-write loop: this runs on the reuse and

@@ -143,6 +143,19 @@ class AccountTest {
         }
 
         @Test
+        @DisplayName("a lock with no deadline fails closed, not open")
+        void lockWithoutDeadlineFailsClosed() {
+            // Cannot happen through any code path here — every lock sets a deadline with it — but
+            // it is exactly what a repair script or a partial restore produces, and reading a
+            // missing deadline as "expired" would turn that accident into an open account.
+            Account account = lockedAccount();
+            account.recordSuccessfulLogin();
+            account.disable();
+
+            assertThat(account.canAuthenticate()).isFalse();
+        }
+
+        @Test
         @DisplayName("a disabled account is never locked — a lock would confirm the username exists")
         void disabledIsNotLockable() {
             Account account = account();
