@@ -6,6 +6,7 @@ import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.view.BranchView;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
 import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.persistence.BranchRepository;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_CODE_TAKEN;
@@ -157,12 +159,30 @@ public class BranchService implements BranchQuery {
      * com.oakebase.organization.internal.service.OrganizationService#findAll}
      * already does for organizations; scope inheritance in {@code AuthorizationService.has} means
      * an organization-wide grant still sees everything, so nothing above loses reach.
+     *
+     * <p><strong>That first fix introduced an N+1.</strong> Calling {@code authorization.has(...,
+     * ScopeRef.branch(id))} per row makes {@code AuthorizationServiceImpl} re-derive each branch's
+     * owning organization with a database read, every time the exact scope does not match — which
+     * it never does for the common case, an admin holding the grant at the organization. Measured:
+     * ten branches, eleven queries. But every row here already belongs to {@code organizationId} —
+     * {@link #findByOrganization} guarantees it — so there is nothing to derive. Checking the
+     * organization-wide grant once, up front, answers the common case in one query; only a caller
+     * without that grant falls through to a per-row check, and that check asks for an exact match
+     * with no ancestors to resolve, so it costs nothing further — {@code CurrentUser.holds} reads
+     * the grant set already loaded for the request, not the database.
      */
     @Transactional(readOnly = true)
     public List<BranchView> listFor(UUID organizationId) {
-        return findByOrganization(organizationId).stream()
-                .filter(branch -> authorization.has(OrganizationPermission.BRANCH_READ,
-                        ScopeRef.branch(branch.id())))
+        List<BranchView> all = findByOrganization(organizationId);
+
+        if (authorization.has(OrganizationPermission.BRANCH_READ, ScopeRef.organization(organizationId))) {
+            return all;
+        }
+
+        CurrentUser caller = authorization.current();
+        return all.stream()
+                .filter(branch -> caller.holds(OrganizationPermission.BRANCH_READ,
+                        ScopeRef.branch(branch.id()), Set.of()))
                 .toList();
     }
 

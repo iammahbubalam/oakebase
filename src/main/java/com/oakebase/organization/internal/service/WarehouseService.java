@@ -6,6 +6,7 @@ import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
 import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Warehouse;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_ORGANIZATION_INACTIVE;
@@ -84,12 +86,26 @@ public class WarehouseService implements WarehouseQuery {
      * warehouse got a 403 listing the one warehouse they actually have. Filtering per row mirrors
      * {@code BranchService.listFor} and {@code OrganizationService.findAll}; scope inheritance in
      * {@code AuthorizationService.has} means an organization-wide grant still sees everything.
+     *
+     * <p><strong>That first fix introduced an N+1</strong> — see {@code BranchService.listFor},
+     * which had the identical defect and the identical fix. Every warehouse here already belongs
+     * to {@code organizationId}; checking the org-wide grant once answers the common case in one
+     * query, and the per-row fallback asks for an exact match with no ancestor to resolve, so it
+     * costs nothing further.
      */
     @Transactional(readOnly = true)
     public List<WarehouseView> listFor(UUID organizationId) {
-        return findByOrganization(organizationId).stream()
-                .filter(warehouse -> authorization.has(OrganizationPermission.WAREHOUSE_READ,
-                        ScopeRef.warehouse(warehouse.id())))
+        List<WarehouseView> all = findByOrganization(organizationId);
+
+        if (authorization.has(OrganizationPermission.WAREHOUSE_READ,
+                ScopeRef.organization(organizationId))) {
+            return all;
+        }
+
+        CurrentUser caller = authorization.current();
+        return all.stream()
+                .filter(warehouse -> caller.holds(OrganizationPermission.WAREHOUSE_READ,
+                        ScopeRef.warehouse(warehouse.id()), Set.of()))
                 .toList();
     }
 

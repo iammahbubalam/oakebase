@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 1 complete**, plus four items closed ahead of the phase order after a production-readiness audit: plan 03 (audit-log read API, `Retry-After`), a critical fix (SUPER_ADMIN self-escalation), plan 04 (organization-bound roles), the branch/warehouse list-scope fix. |
+| Current phase | **Phase 1 complete**, plus six items closed ahead of the phase order: plan 03 (audit-log read API, `Retry-After`), a critical fix (SUPER_ADMIN self-escalation), plan 04 (organization-bound roles), the branch/warehouse list-scope fix, a pre-launch migration consolidation (`V1`–`V5`, no gap), a database audit that found and fixed one N+1 the list-scope fix had introduced. |
 | Next action | **Phase 2** — `catalog` + `partner`. No plan doc yet; write one and stop for approval, per the standing workflow. |
 | Last updated | 2026-09-03 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 458 tests green (212 unit, 246 integration) |
+| Build | `./mvnw verify` — 461 tests green (212 unit, 249 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -257,6 +257,14 @@ Regression: `BranchIsolationIT` (rewritten test, 9 total), `WarehouseIsolationIT
 | 2026-09-03 | **`IdentitySchemaIT.deviceBindingIsRequired` now supplies `family_started_at` explicitly.** | Consolidating into one `CREATE TABLE` let columns be reordered for readability — `family_started_at` now sits before `device_id_hash` — which changed which `NOT NULL` violation Postgres reports first when a test omits two required columns at once. Not a schema defect: `family_started_at`'s own requirement already has its own test (`familyStartIsRequired`). Fixed by isolating the property this test actually claims to check. |
 
 Every local Postgres container was removed and rebuilt from empty before verifying — `docker rm -f` on the reused Testcontainers instance, `mvn clean verify` against a fresh one. 458 tests green, migrations `V1`–`V5` applying in order with no history to conflict with.
+
+### 2026-09-03 — database audit: one real N+1, everything else measured sound
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-03 | **`BranchService.listFor` / `WarehouseService.listFor` check the organization-wide grant once, before falling back to a per-row check that costs no further query.** Measured before the fix: an org-wide admin listing 10 branches cost 11 queries — the per-row `authorization.has(..., ScopeRef.branch(id))` call misses the exact-scope match for an org-level grant and falls through to `ancestorsOf`, a database read resolving each branch's owning organization, even though every row already belongs to the one organization `listFor` was called with. | Self-inflicted: introduced by the branch/warehouse list-scope fix earlier the same day (correctness fix, unmeasured performance cost). Caught during a database audit prompted directly, verified by Hibernate statistics (`ListScopeQueryCountIT`) before and after — 10 branches now costs exactly 1 query for an org-wide admin, 1 for a branch-scoped one. Both counts asserted, not estimated; the fix mutated back to the old shape and confirmed the tests go red. `OrganizationService.findAll` uses the identical per-row `has()` pattern and is **not** affected — `ORGANIZATION`-type scope has no ancestor to resolve, ever, so its per-row check never touches the database regardless of grant level. |
+
+Rest of the audit (FK indexing, JSONB bounds, connection pool, tenant-isolation query patterns, soft-delete, cascade behaviour) checked and found sound for what exists today — Phase 1 only (`platform`, `identity`, `organization`); Phase 3's ledgers don't exist yet, so most of a generic database-audit checklist (composite indexes for high-frequency business queries, audit-table partitioning, keyset pagination at scale) has no real table to apply to. Recorded in full in the session transcript rather than repeated here; nothing else changed.
 
 ---
 
