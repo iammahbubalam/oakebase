@@ -17,7 +17,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -164,12 +167,24 @@ class BranchIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("listing branches of the organization is refused — the grant is at one branch")
-    void cannotListTheWholeOrganization() throws Exception {
+    @DisplayName("listing the organization returns only the branch actually held, not a 403 or everything")
+    void listShowsOnlyTheBranchHeld() throws Exception {
         // A list endpoint is the other way scope leaks: refusing direct reads while letting the
-        // list return everything would make the direct-read rule pointless.
-        asManager(get("/api/v1/organizations/" + organization + "/branches"))
-                .andExpect(status().isForbidden());
+        // list return everything would make the direct-read rule pointless. But a blanket refusal
+        // over-corrected the same bug from the other side — BranchService.listFor used to demand
+        // BRANCH_READ at the *organization*, so a manager holding it only at their own branch (the
+        // ordinary case, and the one this whole class exists to test) got a flat 403 trying to list
+        // the one branch they actually have. The endpoint should filter, the way the direct-read
+        // endpoints already refuse per row; it should not be unusable for the caller with the most
+        // legitimate reason to call it.
+        String body = asManager(get("/api/v1/organizations/" + organization + "/branches"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        List<String> ids = JsonPath.read(body, "$[*].id");
+        assertThat(ids)
+                .as("branch A, held, must be there; branch B, not held, must not")
+                .containsExactly(branchA.toString());
     }
 
     @Test

@@ -194,8 +194,9 @@ public class RefreshTokenService {
             return;
         }
         // Optional.ifPresent never passes null; the guard that used to be here read as a real
-        // check and could not fire.
-        tokens.findByTokenHash(TokenHashing.sha256(presentedToken)).ifPresent(RefreshToken::revoke);
+        // check and could not fire. Using a lambda keeps the token parameter explicitly non-null
+        // for nullness analysis while preserving the same idempotent revoke behavior.
+        tokens.findByTokenHash(TokenHashing.sha256(presentedToken)).ifPresent(token -> token.revoke());
     }
 
     /**
@@ -210,7 +211,7 @@ public class RefreshTokenService {
             return false;
         }
         return tokens.findByIdAndAccountId(sessionId, accountId)
-                .filter(RefreshToken::isUsable)
+                .filter(token -> token != null && token.isUsable())
                 .map(token -> {
                     token.revoke();
                     return true;

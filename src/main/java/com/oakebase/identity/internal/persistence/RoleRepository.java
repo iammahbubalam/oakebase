@@ -17,20 +17,24 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
 
     Optional<Role> findByCode(Code code);
 
-    boolean existsByCode(Code code);
+    /** Uniqueness within one organization — an ordinary role's code may repeat across organizations. */
+    boolean existsByCodeAndOrganizationId(Code code, UUID organizationId);
+
+    /** Whether this role exists and belongs to this organization, without loading it. */
+    boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
 
     /**
-     * The role list, permissions included, in one query.
-     *
-     * <p>A derived {@code findByStatus...} would carry the same N+1 as {@code findAllById}: the
-     * permission collection is eager, so Hibernate follows up with one select per role. The admin
-     * role screen is exactly where that is most visible and least excusable.
+     * As above, scoped to one organization. A platform-wide role never appears here — reaching
+     * {@code SUPER_ADMIN} goes through {@link #findByCode}, by its known seeded code, the same way
+     * {@code BootstrapAdminService} already does.
      */
     @Query("""
             SELECT DISTINCT r FROM Role r LEFT JOIN FETCH r.permissionCodes
-            WHERE r.status = :status ORDER BY r.code
+            WHERE r.status = :status AND r.organizationId = :organizationId ORDER BY r.code
             """)
-    List<Role> findByStatusWithPermissions(@Param("status") LifecycleStatus status);
+    List<Role> findByStatusAndOrganizationWithPermissions(
+            @Param("status") LifecycleStatus status,
+            @Param("organizationId") UUID organizationId);
 
     /**
      * Loads roles <strong>with their permissions in one query</strong>.

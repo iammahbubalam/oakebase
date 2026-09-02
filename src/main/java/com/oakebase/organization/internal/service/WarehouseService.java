@@ -76,11 +76,21 @@ public class WarehouseService implements WarehouseQuery {
                 ScopeRef.warehouse(warehouseId));
     }
 
+    /**
+     * The controller's list, filtered to what the caller can actually see.
+     *
+     * <p>Was a blanket {@code authorization.require(WAREHOUSE_READ, organization scope)} — refusing
+     * everyone except an org-wide holder, so a user holding {@code WAREHOUSE_READ} only at their own
+     * warehouse got a 403 listing the one warehouse they actually have. Filtering per row mirrors
+     * {@code BranchService.listFor} and {@code OrganizationService.findAll}; scope inheritance in
+     * {@code AuthorizationService.has} means an organization-wide grant still sees everything.
+     */
     @Transactional(readOnly = true)
     public List<WarehouseView> listFor(UUID organizationId) {
-        authorization.require(OrganizationPermission.WAREHOUSE_READ,
-                ScopeRef.organization(organizationId));
-        return findByOrganization(organizationId);
+        return findByOrganization(organizationId).stream()
+                .filter(warehouse -> authorization.has(OrganizationPermission.WAREHOUSE_READ,
+                        ScopeRef.warehouse(warehouse.id())))
+                .toList();
     }
 
     // ---------------------------------------------------------------- commands

@@ -29,10 +29,11 @@ import java.util.UUID;
  * them are separate permissions. A branch manager gets {@code ROLE_ASSIGN} and never
  * {@code ROLE_MANAGE}, so they can hand out the roles that exist and cannot invent new ones.
  *
- * <p>Roles are global — a role is a named set of permissions, and where it applies is decided when
- * it is assigned. The permission to manage them is therefore checked at organization scope: a role
- * created here can be assigned anywhere, so the authority to create one is organization-wide by
- * nature and pretending otherwise would be a scope check that means nothing.
+ * <p>A role belongs to the organization it was created in — plan 04. {@code organizationId} here
+ * does double duty, the same way it already does in {@code UserService}: it is both the scope the
+ * {@code ROLE_MANAGE} check runs against and the organization the role is stamped with, so a role
+ * built inside one organization can never be assigned inside another. The one exception is
+ * {@code SUPER_ADMIN}, seeded with no organization at all — see {@code Role.isPlatformWide}.
  */
 @Service
 public class RoleService {
@@ -62,13 +63,13 @@ public class RoleService {
         PrivilegeRules.requireWithinActorPermissions(actor, requested);
 
         Code code = Code.of(command.code());
-        if (roles.existsByCode(code)) {
+        if (roles.existsByCodeAndOrganizationId(code, organizationId)) {
             throw new DomainException(IdentityError.ROLE_CODE_TAKEN,
-                    "Another role already uses the code " + code + ".");
+                    "Another role in this organization already uses the code " + code + ".");
         }
 
-        UUID id = roles.save(Role.create(code, command.name(), command.description(), requested))
-                .getId();
+        UUID id = roles.save(Role.create(organizationId, code, command.name(),
+                command.description(), requested)).getId();
         audit.record("IDENTITY.ROLE_CREATED", "ROLE", id,
                 Map.of("code", code.value(), "permissions", String.join(",", requested)));
         return id;
@@ -91,7 +92,7 @@ public class RoleService {
     public void update(UUID organizationId, UUID roleId, long expectedVersion,
                        SaveRoleCommand command) {
         CurrentUser actor = requireRoleManagement(organizationId);
-        Role role = require(roleId);
+        Role role = requireWithin(organizationId, roleId);
         role.requireVersion(expectedVersion);
 
         Set<String> requested = validatePermissions(command.permissionCodes());
@@ -116,7 +117,7 @@ public class RoleService {
     @Transactional
     public void archive(UUID organizationId, UUID roleId) {
         CurrentUser actor = requireRoleManagement(organizationId);
-        Role role = require(roleId);
+        Role role = requireWithin(organizationId, roleId);
 
         PrivilegeRules.requireWithinActorPermissions(actor, role.getPermissionCodes());
 
@@ -130,18 +131,23 @@ public class RoleService {
         role.archive();
     }
 
+    /**
+     * This organization's roles. A platform-wide role never appears here — {@code SUPER_ADMIN} is
+     * reached by its known seeded code, the same way {@code BootstrapAdminService} already does,
+     * not by browsing this listing.
+     */
     @Transactional(readOnly = true)
     public List<Role> listActive(UUID organizationId) {
         authorization.require(IdentityPermission.ROLE_READ, ScopeRef.organization(organizationId));
         // ...WithPermissions, not the derived query: the permission collection is eager,
         // so the plain finder costs one extra select per role. See RoleRepository.
-        return roles.findByStatusWithPermissions(LifecycleStatus.ACTIVE);
+        return roles.findByStatusAndOrganizationWithPermissions(LifecycleStatus.ACTIVE, organizationId);
     }
 
     @Transactional(readOnly = true)
     public Role get(UUID organizationId, UUID roleId) {
         authorization.require(IdentityPermission.ROLE_READ, ScopeRef.organization(organizationId));
-        return require(roleId);
+        return requireWithin(organizationId, roleId);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -152,9 +158,18 @@ public class RoleService {
         return authorization.current();
     }
 
-    private Role require(UUID roleId) {
-        return roles.findById(roleId).orElseThrow(() ->
-                new DomainException(IdentityError.ROLE_NOT_FOUND, "No role with id " + roleId + "."));
+    /**
+     * The role, but only if it belongs to the organization the caller claimed authority over — the
+     * second half of the same fix {@code UserService.requireWithin} already applies to accounts. A
+     * role outside that organization, or a platform-wide one reached through this org-scoped path,
+     * answers {@code ROLE_NOT_FOUND} — the same code and status as an id that never existed, so the
+     * pair of answers does not become an oracle for which role ids are real (rule 16).
+     */
+    private Role requireWithin(UUID organizationId, UUID roleId) {
+        return roles.findById(roleId)
+                .filter(role -> role.belongsTo(organizationId))
+                .orElseThrow(() -> new DomainException(IdentityError.ROLE_NOT_FOUND,
+                        "No role with id " + roleId + "."));
     }
 
     /**

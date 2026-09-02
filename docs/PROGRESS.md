@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 1 complete** — `organization` + `identity` done, exit criterion (test 6) met. Plan 03 (audit-log read API, `Retry-After`) also landed, ahead of the phase order, in response to a production-readiness audit. |
-| Next action | **Phase 2** — `catalog` + `partner`. No plan doc yet; write `docs/plans/04-catalog.md` and stop for approval, per the standing workflow. Two smaller items open from the audit first — see decision log, 2026-09-02. |
-| Last updated | 2026-09-02 |
+| Current phase | **Phase 1 complete**, plus four items closed ahead of the phase order after a production-readiness audit: plan 03 (audit-log read API, `Retry-After`), a critical fix (SUPER_ADMIN self-escalation), plan 04 (organization-bound roles), the branch/warehouse list-scope fix. |
+| Next action | **Phase 2** — `catalog` + `partner`. No plan doc yet; write one and stop for approval, per the standing workflow. |
+| Last updated | 2026-09-03 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 445 tests green (212 unit, 233 integration) |
+| Build | `./mvnw verify` — 458 tests green (212 unit, 246 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -221,6 +221,33 @@ a scope-filtered branch/warehouse list — `listFor(organizationId)` demands org
 | 2026-09-02 | **`Retry-After` on `429 COMMON.RATE_LIMITED`**, computed from the caller's actual remaining window (`AuthRateLimiter.secondsUntilReset`), not a hardcoded constant. | A client had no way to know when to retry short of guessing. Verified the number is load-bearing, not decorative: a retry before the header's value elapses is still refused. |
 | 2026-09-02 | **Declined:** Redis-backed distributed rate limiting, per-organization audit scoping, rate limiting beyond `/api/v1/auth/**`, self-service registration/password-reset limits. | Prompted by a generic "production-grade" hardening request that assumed a horizontally-scaled multi-tenant SaaS with a signup flow. This is one instance (`docker-compose.yml`, no replicas), single-tenant (rule: no tenant machinery), Redis is explicitly forbidden, and accounts are admin-created — no signup exists to rate-limit. Building toward the prompt's assumptions would have violated standing rules rather than hardened anything. |
 | 2026-09-02 | **`AuditLogQuery` lives in a new `platform/internal/service/` package** — the module's first. | The boundary test enforces `@Transactional` only inside `internal/service`; `platform` never needed the package before because `AuditLogWriter` deliberately uses `TransactionTemplate` to get `REQUIRES_NEW` outside that convention. This is genuinely the first application service in the module, so creating the package now is the guide's "create a package when its first file exists," not premature structure. |
+
+### 2026-09-02 — critical: SUPER_ADMIN was assignable by anyone holding ROLE_ASSIGN
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-02 | **`PrivilegeRules.requireMayAssign` now refuses any system role to a non-super-admin**, checked ahead of every other rule. | `SUPER_ADMIN` holds zero permission rows — its bypass comes from `PrincipalLookup` matching the role's *code*, never from `role_permission`. That made it invisible to both existing guards: `grantsIdentityPermissions()` streams permission codes for an `IDENTITY.` prefix and found none; `requireHeldAtScope`'s `allMatch` ran over an empty set and was vacuously true. Proved with a temporary exploit test before fixing: an actor holding only `ROLE_ASSIGN` assigned `SUPER_ADMIN` to a third party with no exception thrown — full bypass, from the one permission whose entire job is handing out *ordinary* roles. Found while investigating whether roles should be organization-bound; independent of that question and fixed immediately rather than folded into a design that hadn't been approved yet. |
+
+Regression: `PrivilegeEscalationIT.systemRolesCannotBeDelegated` / `.superAdminCanAssignSystemRole`, in the existing R4 nested class. Mutated and confirmed red before restoring.
+
+### 2026-09-02 — plan 04: organization-bound roles
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-02 | **`identity.role.organization_id`**, nullable, `NULL` = platform-wide. Borrows the shape GCP IAM custom roles and Kubernetes' `Role`/`ClusterRole` already use: a role definition carries the scope it was defined at, and may be assigned there or narrower, never elsewhere. `SUPER_ADMIN` is the one row that stays `NULL`. Two partial unique indexes replace the single global `role_code_unique` — a code is unique per organization, and separately unique among platform-wide roles. | `identity.role.code` was globally unique and `RoleService.create` took an `organizationId` used only for the permission check, never stored — a role built in one organization was assignable in any other. Asked the human whether there was a better shape than a quick patch before building one; this is the answer. |
+| 2026-09-02 | **`Role.isPlatformWide()` replaces `isSystemRole()`** in the assignment guard shipped a few hours earlier the same day. | That guard was coincidentally correct — today the only platform-wide role is also the only seeded one — but asked the wrong question. `system_role` means immutable and seeded; whether a role needs a super admin to assign it is about scope, not provenance. A database CHECK keeps the two in agreement today, so this is a correction, not a behaviour change — the protection stayed continuous across it, verified by mutating the new check and confirming the original escalation tests still catch it. |
+| 2026-09-02 | **`RoleService.update`/`archive`/`get` now use `requireWithin`, mirroring `UserService`.** A role outside the caller's organization, or a platform-wide role reached through an org-scoped endpoint, answers `ROLE_NOT_FOUND` — not `ROLE_IS_SYSTEM`, not `FORBIDDEN`. | Rule 16: differing codes for "not yours" and "not there" make an endpoint an oracle. `PrivilegeEscalationIT.systemRolesAreImmutable` updated accordingly — same practical guarantee, more honest signal; `SUPER_ADMIN` has no permissions to edit through this path regardless. |
+| 2026-09-02 | **`RoleAssignmentService.assign` checks `role.isPlatformWide() \|\| role.belongsTo(targetOrganization)`** against the organization already resolved from the assignment's scope. | Closes the actual hole this plan exists for: a role from organization A assignable in organization B. Same `ROLE_NOT_FOUND` code as a role that does not exist — the service never reveals that a role from another organization exists. |
+
+Regression: `OrganizationBoundRolesIT` (7 tests — cross-organization refusal, same-organization success, platform-wide universality, uniqueness both ways, listing scope, invisibility through `get`). Every new guard mutated and confirmed red before restoring; the original SUPER_ADMIN-escalation tests re-verified red under the renamed mechanism too.
+
+### 2026-09-03 — branch and warehouse list scope
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-03 | **`BranchService.listFor` and `WarehouseService.listFor` filter per row instead of demanding org-wide read up front.** Both used `authorization.require(*_READ, organization scope)`, which refused anyone holding the permission only at their own branch or warehouse — the ordinary case — with a flat 403. Now each row is checked with `authorization.has(*_READ, ScopeRef.branch/warehouse(id))` and only the visible ones are returned; scope inheritance means an organization-wide grant still sees everything. | `BranchIsolationIT.cannotListTheWholeOrganization` had encoded the bug as the expected behaviour (asserting 403) — its own comment described the real property correctly ("refusing direct reads while letting the list return everything would make the direct-read rule pointless") without noticing a blanket refusal over-corrected the same problem from the other side. Renamed to `listShowsOnlyTheBranchHeld`, now asserting 200 with exactly the held branch. `WarehouseService` had the identical defect and no test at all, positive or negative — `WarehouseIsolationIT` is new. |
+
+Regression: `BranchIsolationIT` (rewritten test, 9 total), `WarehouseIsolationIT` (new, 4 tests). Both filters mutated to unfiltered and confirmed red before restoring.
 
 ---
 

@@ -64,10 +64,16 @@ public final class TestIdentities {
     }
 
     public static UUID role(JdbcTemplate jdbc, String codePrefix, String name, String... permissions) {
+        return role(jdbc, codePrefix, name, MAIN_ORGANIZATION, permissions);
+    }
+
+    /** An ordinary role in a named organization — for tests that need two organizations to differ. */
+    public static UUID role(JdbcTemplate jdbc, String codePrefix, String name, UUID organizationId,
+                            String... permissions) {
         String code = codePrefix + (System.nanoTime() % 1000000000L);
         UUID roleId = jdbc.queryForObject("""
-                INSERT INTO identity.role (code, name) VALUES (?, ?) RETURNING id
-                """, UUID.class, code, name);
+                INSERT INTO identity.role (organization_id, code, name) VALUES (?, ?, ?) RETURNING id
+                """, UUID.class, organizationId, code, name);
 
         for (String permission : permissions) {
             jdbc.update("""
@@ -77,11 +83,19 @@ public final class TestIdentities {
         return roleId;
     }
 
-    /** {@code SUPER_ADMIN} is matched by code, so this variant keeps the code exact. */
+    /**
+     * {@code SUPER_ADMIN} is matched by code, so this variant keeps the code exact.
+     *
+     * <p>{@code ON CONFLICT (code)} alone no longer resolves: plan 04 replaced the single global
+     * {@code UNIQUE (code)} with two partial indexes, one per organization and one for
+     * platform-wide roles. Postgres only matches a partial unique index for conflict resolution
+     * when the {@code WHERE} clause here repeats its predicate exactly — {@code SUPER_ADMIN} is
+     * platform-wide, so this names {@code role_code_unique_platform}'s own condition.
+     */
     public static UUID superAdminRole(JdbcTemplate jdbc) {
         return jdbc.queryForObject("""
                 INSERT INTO identity.role (code, name, system_role) VALUES (?, ?, true)
-                ON CONFLICT (code) DO UPDATE SET name = excluded.name
+                ON CONFLICT (code) WHERE organization_id IS NULL DO UPDATE SET name = excluded.name
                 RETURNING id
                 """, UUID.class, "SUPER_ADMIN", "Super Admin");
     }

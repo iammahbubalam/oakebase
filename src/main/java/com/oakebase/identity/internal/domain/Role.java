@@ -15,7 +15,9 @@ import jakarta.persistence.Table;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * A named set of permissions. Data, not code — which is the property the whole design exists to
@@ -33,6 +35,20 @@ import java.util.Set;
 @Entity
 @Table(name = "role", schema = "identity")
 public class Role extends LifecycleEntity {
+
+    /**
+     * The organization this role was defined for and may be assigned within, or {@code null} for a
+     * platform-wide role. Immutable — moving a role between organizations would let it retroactively
+     * apply somewhere it never should have.
+     *
+     * <p>Borrows the shape GCP IAM custom roles and Kubernetes' {@code Role} vs {@code ClusterRole}
+     * already use: a role definition carries the scope it was defined at, and it may be assigned at
+     * that scope or narrower, never elsewhere. {@code null} here is not a special case bolted onto
+     * the schema — it is the honest description of a role defined above any single organization.
+     * {@code SUPER_ADMIN} is the one row where that is true today.
+     */
+    @Column(name = "organization_id", updatable = false)
+    private UUID organizationId;
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;
@@ -57,28 +73,55 @@ public class Role extends LifecycleEntity {
     protected Role() {
     }
 
-    private Role(Code code, String name, String description,
+    private Role(UUID organizationId, Code code, String name, String description,
                  Collection<String> permissionCodes, boolean systemRole) {
         super(code);
+        this.organizationId = organizationId;
         this.name = Text.required(name, "name");
         this.description = Text.trimToNull(description);
         this.systemRole = systemRole;
         replacePermissions(permissionCodes);
     }
 
-    public static Role create(Code code, String name, String description,
+    public static Role create(UUID organizationId, Code code, String name, String description,
                               Collection<String> permissionCodes) {
-        return new Role(code, name, description, permissionCodes, false);
+        return new Role(Objects.requireNonNull(organizationId, "organizationId"),
+                code, name, description, permissionCodes, false);
     }
 
-    /** Only the seed calls this. There is no endpoint that can create a system role. */
+    /**
+     * Only the seed calls this. There is no endpoint that can create a system role.
+     *
+     * <p>{@code organizationId} is left {@code null} here, always — a system role is platform-wide
+     * by construction. The database CHECK ({@code organization_id IS NULL) = system_role}) backs
+     * this even against a bug that bypassed the aggregate.
+     */
     public static Role createSystem(Code code, String name, String description,
                                     Collection<String> permissionCodes) {
-        return new Role(code, name, description, permissionCodes, true);
+        return new Role(null, code, name, description, permissionCodes, true);
     }
 
     // ---------------------------------------------------------------- behaviour
 
+    /**
+     * Whether this role's definition sits above any single organization.
+     *
+     * <p>The question that actually decides "does assigning this role need a super admin" — not
+     * {@link #isSystemRole()}, which means <em>immutable and seeded</em> and happens, today, to
+     * coincide with this. The two are enforced to agree by a database CHECK precisely so that
+     * coincidence cannot silently drift into two different meanings for one boolean.
+     */
+    public boolean isPlatformWide() {
+        return organizationId == null;
+    }
+
+    /**
+     * Whether this role belongs to the given organization. A platform-wide role belongs to none —
+     * it is available everywhere through {@link #isPlatformWide()}, never through this.
+     */
+    public boolean belongsTo(UUID candidateOrganizationId) {
+        return organizationId != null && organizationId.equals(candidateOrganizationId);
+    }
 
     /** Whether this role carries any permission over {@code identity} itself — see R4. */
     public boolean grantsIdentityPermissions() {
@@ -132,6 +175,10 @@ public class Role extends LifecycleEntity {
 
     public boolean isSystemRole() {
         return systemRole;
+    }
+
+    public UUID getOrganizationId() {
+        return organizationId;
     }
 
     /** Unmodifiable: a role's permissions change only through {@link #update}. */

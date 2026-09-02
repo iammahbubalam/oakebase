@@ -119,7 +119,8 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
         // stored and then silently match nothing — which reads exactly like a correct denial.
         UUID accountId = account(unique("u"));
         UUID roleId = jdbc.queryForObject("""
-                INSERT INTO identity.role (code, name) VALUES (?, 'Tester') RETURNING id
+                INSERT INTO identity.role (organization_id, code, name)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, 'Tester') RETURNING id
                 """, UUID.class, unique("R"));
 
         assertThatThrownBy(() -> jdbc.update("""
@@ -134,7 +135,8 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     void assignmentIsUnique() {
         UUID accountId = account(unique("u"));
         UUID roleId = jdbc.queryForObject("""
-                INSERT INTO identity.role (code, name) VALUES (?, 'Tester') RETURNING id
+                INSERT INTO identity.role (organization_id, code, name)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, 'Tester') RETURNING id
                 """, UUID.class, unique("R"));
         UUID scopeId = UUID.randomUUID();
 
@@ -288,7 +290,8 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     @DisplayName("a role cannot reference a permission that was never declared")
     void rolePermissionIsConstrained() {
         UUID roleId = jdbc.queryForObject("""
-                INSERT INTO identity.role (code, name) VALUES (?, 'Tester') RETURNING id
+                INSERT INTO identity.role (organization_id, code, name)
+                VALUES ('01900000-0000-7000-8000-000000000001', ?, 'Tester') RETURNING id
                 """, UUID.class, unique("R"));
 
         assertThatThrownBy(() -> jdbc.update("""

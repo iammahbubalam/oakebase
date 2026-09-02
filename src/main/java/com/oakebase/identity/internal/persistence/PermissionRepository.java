@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Set;
 
 /** Module-private. The queryable projection of every module's declared permissions. */

@@ -104,6 +104,18 @@ public class RoleAssignmentService {
                     "Role " + role.getCode() + " is archived and cannot be assigned.");
         }
 
+        // A role belongs to the organization it was created in (plan 04) and may be assigned only
+        // there or below — the same "GCP custom role, defining scope bounds usage" shape the
+        // account and scope checks above already follow. A platform-wide role (SUPER_ADMIN today)
+        // has no organization to match and is allowed through here; requireMayAssign below is what
+        // actually gates who may hand one out. Same error code as a role that does not exist at
+        // all — rule 16, and the reason RoleAssignmentService never reveals that a role from
+        // another organization exists.
+        if (!role.isPlatformWide() && !role.belongsTo(targetOrganization)) {
+            throw new DomainException(IdentityError.ROLE_NOT_FOUND,
+                    "No role with id " + command.roleId() + ".");
+        }
+
         // R2 and R4.
         PrivilegeRules.requireMayAssign(authorization, actor, role, command.scope());
 

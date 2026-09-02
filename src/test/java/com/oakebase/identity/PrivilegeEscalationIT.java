@@ -372,12 +372,62 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
             // it would change what a super admin's grant list looks like everywhere else.
             UUID systemRoleId = TestIdentities.systemRole(jdbc, TestPermissions.Code.ALPHA.code());
 
+            // ROLE_NOT_FOUND, not ROLE_IS_SYSTEM (plan 04). A system role is platform-wide —
+            // organizationId null — and RoleService.update reaches every role through
+            // requireWithin(organizationId, roleId), the same organization-ownership check
+            // UserService already applies to accounts. No organizationId a caller supplies ever
+            // matches null, so a platform-wide role is invisible through this org-scoped path
+            // entirely, for anyone, before Role.requireEditable() is ever reached. The practical
+            // guarantee this test's name describes is unchanged; the signal is more honest — an
+            // org-scoped endpoint revealing "this id exists and is a system role" is exactly the
+            // leak rule 16 exists to close, and SUPER_ADMIN has no permissions to edit here in any
+            // case.
             assertThatThrownBy(() -> roleService.update(organization(), systemRoleId,
                     versionOf(systemRoleId), new SaveRoleCommand(null, "Harmless", null,
                             Set.of(TestPermissions.Code.ALPHA.code()))))
                     .isInstanceOf(DomainException.class)
                     .extracting(PrivilegeEscalationIT::codeOf)
-                    .isEqualTo(IdentityError.ROLE_IS_SYSTEM);
+                    .isEqualTo(IdentityError.ROLE_NOT_FOUND);
+        }
+
+        @Test
+        @DisplayName("a system role cannot be assigned by anyone but a super admin")
+        void systemRolesCannotBeDelegated() {
+            // A system role carries no permission rows — SUPER_ADMIN carries none at all, and its
+            // bypass comes from PrincipalLookup matching the role's code, not from anything in
+            // role_permission. That made it invisible to both checks above: an empty permission
+            // set contains no IDENTITY.* code, and an allMatch over an empty set is vacuously true.
+            // Confirmed by exploit before the fix: an actor holding only ROLE_ASSIGN assigned this
+            // very role to a third party with no exception thrown.
+            UUID systemRoleId = TestIdentities.systemRole(jdbc, TestPermissions.Code.ALPHA.code());
+            authenticateAs(actorHolding(IdentityPermission.ROLE_ASSIGN));
+            UUID accomplice = TestIdentities.account(jdbc, "accomplice", organization());
+
+            assertThatThrownBy(() -> assignmentService.assign(new AssignRoleCommand(
+                    accomplice, systemRoleId, ScopeRef.organization(organization()))))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(PrivilegeEscalationIT::codeOf)
+                    .isEqualTo(IdentityError.IDENTITY_PERMISSIONS_RESTRICTED);
+
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM identity.role_assignment
+                    WHERE account_id = ? AND role_id = ?
+                    """, Integer.class, accomplice, systemRoleId))
+                    .as("nothing may have been written")
+                    .isZero();
+        }
+
+        @Test
+        @DisplayName("a super admin can still assign a system role")
+        void superAdminCanAssignSystemRole() {
+            // Without this, the fix above would be indistinguishable from refusing everything.
+            UUID systemRoleId = TestIdentities.systemRole(jdbc, TestPermissions.Code.ALPHA.code());
+            authenticateAs(superAdmin());
+            UUID colleague = TestIdentities.account(jdbc, "colleague", organization());
+
+            assertThatCode(() -> assignmentService.assign(new AssignRoleCommand(
+                    colleague, systemRoleId, ScopeRef.organization(organization()))))
+                    .doesNotThrowAnyException();
         }
     }
 

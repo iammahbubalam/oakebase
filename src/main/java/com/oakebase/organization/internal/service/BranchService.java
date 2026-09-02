@@ -145,15 +145,25 @@ public class BranchService implements BranchQuery {
     }
 
     /**
-     * The controller's list. Separate from the published {@link #findByOrganization} on purpose:
-     * that one is a module-to-module contract with no caller of its own to authorize, and merging
-     * the two would make {@code identity} need branch permissions to validate a scope.
+     * The controller's list, filtered to what the caller can actually see. Separate from the
+     * published {@link #findByOrganization} on purpose: that one is a module-to-module contract
+     * with no caller of its own to authorize, and merging the two would make {@code identity} need
+     * branch permissions to validate a scope.
+     *
+     * <p>Was a blanket {@code authorization.require(BRANCH_READ, organization scope)} — which
+     * demanded org-wide read and refused everyone else outright, so a user holding {@code
+     * BRANCH_READ} only at their own branch got a 403 trying to list the one branch they actually
+     * have. Filtering per row instead is what {@link
+     * com.oakebase.organization.internal.service.OrganizationService#findAll}
+     * already does for organizations; scope inheritance in {@code AuthorizationService.has} means
+     * an organization-wide grant still sees everything, so nothing above loses reach.
      */
     @Transactional(readOnly = true)
     public List<BranchView> listFor(UUID organizationId) {
-        authorization.require(OrganizationPermission.BRANCH_READ,
-                ScopeRef.organization(organizationId));
-        return findByOrganization(organizationId);
+        return findByOrganization(organizationId).stream()
+                .filter(branch -> authorization.has(OrganizationPermission.BRANCH_READ,
+                        ScopeRef.branch(branch.id())))
+                .toList();
     }
 
     @Override

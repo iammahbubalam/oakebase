@@ -112,8 +112,9 @@ public final class PrivilegeRules {
         }
     }
 
-    /** R4, applied to an existing role about to be assigned. */
     /**
+     * R4, applied to an existing role about to be assigned.
+     *
      * @param scope where the role is about to take effect. Every permission it carries is checked
      *              against this scope, not against the actor's reach in general.
      */
@@ -121,6 +122,26 @@ public final class PrivilegeRules {
                                         Role role, ScopeRef scope) {
         if (actor.superAdmin()) {
             return;
+        }
+        // A platform-wide role — today, only SUPER_ADMIN — holds no permission rows: PrincipalLookup
+        // grants its bypass by role code, not by anything in role_permission. That made it invisible
+        // to every check below: grantsIdentityPermissions() streams permission codes for an
+        // IDENTITY. prefix and found none; requireHeldAtScope's allMatch ran over an empty set and
+        // was vacuously true. Any actor holding ROLE_ASSIGN anywhere could grant SUPER_ADMIN to a
+        // third party — full bypass, from a permission that grants nothing more than the ability to
+        // assign an ordinary role. Proved by a temporary test: an actor holding only ROLE_ASSIGN
+        // assigned SUPER_ADMIN to an accomplice with no exception thrown.
+        //
+        // Checked via isPlatformWide(), not isSystemRole(). The first fix used isSystemRole(),
+        // which was coincidentally correct — today the only platform-wide role is also the only
+        // seeded one — but asked the wrong question. system_role means immutable and seeded
+        // (requireEditable() is what it actually protects); whether a role needs a super admin to
+        // assign it is a question about scope, not provenance. A database CHECK keeps the two in
+        // agreement, so this is a correction, not a behaviour change: the protection stays
+        // continuous, the mechanism now names the property that actually matters.
+        if (role.isPlatformWide()) {
+            throw new DomainException(IdentityError.IDENTITY_PERMISSIONS_RESTRICTED,
+                    "Only a super admin may assign a platform-wide role.");
         }
         if (role.grantsIdentityPermissions()) {
             throw new DomainException(IdentityError.IDENTITY_PERMISSIONS_RESTRICTED,
