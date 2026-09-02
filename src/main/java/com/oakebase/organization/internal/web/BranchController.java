@@ -34,7 +34,7 @@ class BranchController {
 
     @GetMapping("/organizations/{organizationId}/branches")
     java.util.List<BranchView> listByOrganization(@PathVariable UUID organizationId) {
-        return branches.findByOrganization(organizationId);
+        return branches.listFor(organizationId);
     }
 
     @GetMapping("/branches/{id}")

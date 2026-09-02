@@ -4,6 +4,9 @@ import com.oakebase.organization.internal.service.command.CreateWarehouseCommand
 import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
 import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.organization.api.view.WarehouseView;
+import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Warehouse;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
 import com.oakebase.organization.internal.persistence.WarehouseRepository;
@@ -33,18 +36,54 @@ import static com.oakebase.organization.internal.error.OrganizationError.WAREHOU
 @Transactional(readOnly = true)
 public class WarehouseService implements WarehouseQuery {
 
+    private final AuthorizationService authorization;
     private final WarehouseRepository warehouses;
     private final OrganizationRepository organizations;
 
-    WarehouseService(WarehouseRepository warehouses, OrganizationRepository organizations) {
+    WarehouseService(WarehouseRepository warehouses, OrganizationRepository organizations,
+                     AuthorizationService authorization) {
+        this.authorization = authorization;
         this.warehouses = warehouses;
         this.organizations = organizations;
+    }
+
+
+    /**
+     * Checked at the application service, never in the controller — scheduled jobs and event
+     * handlers never pass through a filter chain.
+     *
+     * <p>Published {@code api/query} methods deliberately do not check: they are a module-to-module
+     * contract, called on behalf of a caller the other module has already authorized.
+     */
+    private void requireRead(UUID warehouseId) {
+        // 404, not 403 — a 403 confirms the warehouse exists (rule 15).
+        if (!authorization.has(OrganizationPermission.WAREHOUSE_READ,
+                ScopeRef.warehouse(warehouseId))) {
+            throw new DomainException(WAREHOUSE_NOT_FOUND,
+                    "No warehouse with id " + warehouseId + ".");
+        }
+    }
+
+    private void requireManage(UUID warehouseId) {
+        requireRead(warehouseId);
+        authorization.require(OrganizationPermission.WAREHOUSE_MANAGE,
+                ScopeRef.warehouse(warehouseId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<WarehouseView> listFor(UUID organizationId) {
+        authorization.require(OrganizationPermission.WAREHOUSE_READ,
+                ScopeRef.organization(organizationId));
+        return findByOrganization(organizationId);
     }
 
     // ---------------------------------------------------------------- commands
 
     @Transactional
     public WarehouseView create(CreateWarehouseCommand command) {
+        // At the organization: a warehouse that does not exist yet has no scope of its own.
+        authorization.require(OrganizationPermission.WAREHOUSE_MANAGE,
+                ScopeRef.organization(command.organizationId()));
         requireActiveOrganization(command.organizationId());
         requireCodeAvailable(command.organizationId(), command.code());
 
@@ -56,6 +95,7 @@ public class WarehouseService implements WarehouseQuery {
 
     @Transactional
     public WarehouseView update(UUID id, UpdateWarehouseCommand command) {
+        requireManage(id);
         Warehouse warehouse = require(id);
         warehouse.update(command.name(), command.type(), command.allowNegativeStock());
         warehouses.flush();
@@ -68,6 +108,7 @@ public class WarehouseService implements WarehouseQuery {
      */
     @Transactional
     public WarehouseView archive(UUID id) {
+        requireManage(id);
         Warehouse warehouse = require(id);
         warehouse.archive();
         warehouses.flush();
@@ -76,6 +117,7 @@ public class WarehouseService implements WarehouseQuery {
 
     @Transactional
     public WarehouseView activate(UUID id) {
+        requireManage(id);
         Warehouse warehouse = require(id);
         requireActiveOrganization(warehouse.getOrganizationId());
         warehouse.activate();
@@ -123,6 +165,7 @@ public class WarehouseService implements WarehouseQuery {
      * drift.
      */
     public WarehouseView getById(UUID id) {
+        requireRead(id);
         return toView(require(id));
     }
 

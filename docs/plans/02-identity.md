@@ -304,14 +304,69 @@ administrator creates every account.
 | | |
 |---|---|
 | Hashing | BCrypt cost 12 |
-| Access token | JWT, 15 minutes; claims `sub`, `typ`, `exp` |
+| Access token | JWT, 15 minutes; claims `sub`, `typ`, `exp`; header carries `kid` |
 | Refresh token | opaque, **hashed at rest**, rotating, **30 days** |
 | Reuse detection | presenting an already-rotated token revokes the **whole family** |
 | Revocation triggers | logout · password change · account disabled · admin revokes sessions |
 | Device binding | refresh token bound to a hashed device id; mismatch revokes the family |
-| Secret | `JWT_SECRET` from the environment; **absent means refuse to start** (rule 14) |
+| Signing | **RS256**, RSA-2048. Private key from `JWT_PRIVATE_KEY`; **absent means refuse to start** (rule 14) |
 | Lockout | 5 failures → 15 minutes |
 | Disabled user | denied on the **next request** |
+
+### Why RS256 and not HMAC — a deviation from the approved plan
+
+This plan originally specified a shared `JWT_SECRET`, which means HS256: one secret that both signs
+and verifies. **Changed to RS256 (RSA-2048) at the human's direction, 2026-09-01.** Recorded here
+because rule 5 says a departure from the plan is raised before it is built, not explained after.
+
+With HMAC, the ability to verify a token *is* the ability to mint one — they are the same secret.
+That is fine while exactly one process ever sees a token, which is true today. It stops being true
+the moment the online store integrates with this system: a storefront, or an edge proxy doing
+request filtering, needs to check that a token is genuine without gaining the power to issue one for
+any user it likes. RS256 splits those two capabilities; HS256 cannot.
+
+The cost is real but small: signing is roughly two orders of magnitude slower than HMAC — still well
+under a millisecond, and it happens once per login and once per refresh, never per request. Tokens
+grow by a few hundred bytes.
+
+**The decisive argument is timing, not cryptography.** Switching later is not a config change: every
+token in circulation becomes unverifiable, so every session breaks at the moment of deploy, and the
+`kid` header has to be introduced anyway. Doing it now costs an afternoon. Doing it in a year costs
+a forced logout of every user in the field.
+
+Ed25519 would be smaller and faster than RSA on every axis. RSA was chosen for breadth of tooling
+support — an integration partner's HTTP library will support RS256 without argument.
+
+### Key handling — three rules, each closing a failure class
+
+**1. The application never generates a key.** Not in dev, not on first boot, not ever. Generation
+lives in `make jwt-keygen`, which shells out to `openssl` and prints a PKCS#8 PEM to paste into
+`.env`. The tempting alternative — auto-generate in dev, require the env var in production — needs a
+profile check to separate them, and a wrong profile check means production quietly signs with a
+self-generated key that changes on every restart. Every session dies at each deploy, and nothing
+reports an error. With no generation code there is no check to get wrong.
+
+**2. The key is read from `JWT_PRIVATE_KEY`, and its absence stops startup in every profile.** No
+default, no fallback, no "dev only" branch — rule 14, and the previous codebase's `CRIT-3`. Tests
+build a throwaway keypair in-process, so the test suite needs no environment and no key on disk.
+
+**3. Every token header carries `kid`.** Nothing rotates keys in V1. The header is present anyway
+because adding it later changes the token format, and a verifier that has cached a keyless JWKS
+entry has no way to pick between two keys during a rotation. One field now; a rotation becomes
+possible without a flag day.
+
+### The public key is published
+
+`GET /.well-known/jwks.json` — unauthenticated, public key only, no private material, standard JWKS
+shape so any library consumes it without custom code.
+
+This endpoint is the entire reason RS256 is worth its cost. Without it nothing else can verify, and
+asymmetric signing is strictly worse than HMAC: slower, larger, more to manage, no benefit. It is
+about thirty lines, and it is what makes the storefront integration a configuration line rather than
+a shared secret handed between two systems.
+
+Publishing a public key is not a disclosure. It verifies signatures and cannot produce them, which
+is the property being bought.
 
 **Revocation is immediate** because grants are resolved from the database every request, and that
 resolution checks `account.status`. A dismissed employee loses access at once rather than whenever
@@ -604,7 +659,9 @@ password from `OAKEBASE_ADMIN_PASSWORD`. **Refuses to start in production if abs
 platform/internal/security/
 ├── SecurityConfig.java              stateless · CSRF off · deny by default
 ├── JwtAuthenticationFilter.java     token → PrincipalResolver → SecurityContext
-├── TokenIssuer.java                 sign · verify · rotate
+├── TokenIssuer.java                 sign · verify · rotate  (RS256)
+├── SigningKeys.java                 reads JWT_PRIVATE_KEY; refuses to start without it
+├── JwksController.java              GET /.well-known/jwks.json — public key only
 └── PasswordHasher.java              BCrypt
 
 identity/internal/service/
@@ -615,7 +672,8 @@ identity/internal/service/
 event handlers and import routines — none of which arrive through a filter chain. The check lives
 in the application service, the one place every caller passes through.
 
-`SecurityConfig` permits only `/api/v1/auth/**` and `/actuator/health`; everything else requires
+`SecurityConfig` permits only `/api/v1/auth/**`, `/.well-known/jwks.json` and
+`/actuator/health`; everything else requires
 authentication, and *authorization* is then the service's job.
 
 ---
@@ -679,7 +737,8 @@ authentication, and *authorization* is then the service's job.
 | **B** | `platform/api/security` — the nine contracts, no implementation | compiles; boundary test green |
 | **C** | `organization` implements `ScopeHierarchy` | cascade tests: org covers both, branch and warehouse cover only themselves |
 | **D** | `V5` schema, aggregates, permission sync | startup populates `identity.permission`; vanished codes flagged, not deleted |
-| **E** | Authentication — BCrypt, JWT, 30-day rotating refresh bound to a device, lockout, session management | login · refresh · **reuse detection revokes the family** · **device mismatch revokes the family** · password change revokes all · `GET/DELETE /me/sessions` · admin revoke-sessions |
+| **E1** | Signing keys, `TokenIssuer` (RS256 + `kid`), JWKS endpoint, BCrypt, login | refuses to start without `JWT_PRIVATE_KEY`; a token verifies against the published JWKS and against nothing else |
+| **E2** | 30-day rotating refresh bound to a device, lockout, session management | login · refresh · **reuse detection revokes the family** · **device mismatch revokes the family** · password change revokes all · `GET/DELETE /me/sessions` · admin revoke-sessions |
 | **F** | `AuthorizationServiceImpl` + `IdentityPrincipalResolver` + filter | grant resolution, cascade, disabled-user-denied-immediately |
 | **G** | Role and assignment services | **the four escalation tests** — the security core |
 | **H** | Endpoints — `/auth/login`, `/auth/refresh`, `/me`, users, roles, assignments | `/me` returns effective permissions for the frontend |
@@ -714,6 +773,10 @@ and `Quantity`.
 | 12 | `scope_id` has no cross-schema FK | a real foreign key | validity is a service check |
 | 13 | 30-day refresh, bound to a hashed device id, rotating with reuse detection | 7 days; or no device binding | field staff cannot re-login weekly; binding stops token transfer but not device compromise |
 | 14 | Device id supplied by the client, stored hashed | server-derived fingerprinting (UA, IP) | fingerprints break on browser and network changes, locking out legitimate users |
+| 15 | **RS256 (RSA-2048), not HS256** | a shared `JWT_SECRET` | slower signing and larger tokens, in exchange for verification that cannot mint — required the moment the storefront integrates |
+| 16 | **The application never generates a signing key** | auto-generate in dev, require it in prod | one manual `make jwt-keygen` step, in exchange for removing the profile check whose failure silently weakens production |
+| 17 | **`kid` in every token from day one** | add it when rotation is first needed | one unused header field, in exchange for rotation never needing a flag day |
+| 18 | **JWKS published at `/.well-known/jwks.json`** | keep verification internal until a second verifier exists | one public endpoint now; without it RS256 is strictly worse than HMAC |
 
 ---
 

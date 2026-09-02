@@ -2,7 +2,11 @@ package com.oakebase.organization;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -13,6 +17,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.UUID;
 
@@ -46,16 +54,40 @@ class OrganizationApiIT extends AbstractIntegrationTest {
      * Built by {@code @AutoConfigureMockMvc}, not by {@code webAppContextSetup}. The difference
      * matters: the manual builder registers controllers but no servlet filters, so
      * {@code CorrelationIdFilter} never runs and every correlation id comes back null — a gap
-     * that would have hidden the filter being broken entirely.
+     * that would have hidden the filter being broken entirely — and Spring Security would be
+     * absent too, so the chain this class now has to satisfy would never run.
      */
     @Autowired
     private MockMvc mvc;
 
     @Autowired
+    private TokenIssuer tokens;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
     private ObjectMapper json;
 
-    private MockMvc mvc() {
-        return mvc;
+    private String bearer;
+
+    /**
+     * A super admin, because this class tests organization behaviour and not authorization. Slice I
+     * adds the scope checks these endpoints will enforce, and the tests proving a narrower caller
+     * is refused belong there — a super admin passes every check and would prove nothing here.
+     */
+    @BeforeEach
+    void authenticateAsSuperAdmin() {
+        bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
+    }
+
+    /**
+     * Every request in this class goes through here, which is the only reason the token is attached
+     * in one place rather than at twenty-five call sites. A request that skipped it would now get a
+     * 401 and fail loudly, so there is no way to forget quietly.
+     */
+    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer));
     }
 
     /** Unique per call, so tests never collide on the code uniqueness constraints. */
@@ -68,7 +100,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
     }
 
     private JsonNode createOrganization() throws Exception {
-        MvcResult result = mvc().perform(post(ORGS)
+        MvcResult result = perform(post(ORGS)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"code":"%s","name":"Test Co","legalName":"Test Co Ltd",
@@ -80,7 +112,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
     }
 
     private JsonNode createBranch(UUID organizationId) throws Exception {
-        MvcResult result = mvc().perform(post(BRANCHES)
+        MvcResult result = perform(post(BRANCHES)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","code":"%s","name":"Dhaka Branch",
@@ -116,7 +148,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             assertThat(branch.get("address").get("city").asText()).isEqualTo("Dhaka");
 
             // A warehouse belongs to the organization, not to the branch just created.
-            MvcResult warehouse = mvc().perform(post(WAREHOUSES)
+            MvcResult warehouse = perform(post(WAREHOUSES)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"organizationId":"%s","code":"%s","name":"Main Store"}
@@ -130,7 +162,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             assertThat(created.get("allowNegativeStock").asBoolean()).isFalse();
 
             // Nested listing hangs off the organization, because that is what owns warehouses.
-            assertThat(mvc().perform(get(ORGS + "/" + organizationId + "/warehouses"))
+            assertThat(perform(get(ORGS + "/" + organizationId + "/warehouses"))
                     .andReturn().getResponse().getContentAsString())
                     .contains("Main Store");
         }
@@ -138,7 +170,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("the seeded organization exists")
         void seedApplied() throws Exception {
-            String all = mvc().perform(get(ORGS)).andReturn().getResponse().getContentAsString();
+            String all = perform(get(ORGS)).andReturn().getResponse().getContentAsString();
             assertThat(all).contains("MAIN").contains("Main Organization");
         }
     }
@@ -159,9 +191,9 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                     {"organizationId":"%s","code":"%s","name":"First"}
                     """.formatted(organizationId, code);
 
-            mvc().perform(post(BRANCHES).contentType(MediaType.APPLICATION_JSON).content(payload));
+            perform(post(BRANCHES).contentType(MediaType.APPLICATION_JSON).content(payload));
 
-            MvcResult second = mvc().perform(post(BRANCHES)
+            MvcResult second = perform(post(BRANCHES)
                     .contentType(MediaType.APPLICATION_JSON).content(payload)).andReturn();
 
             assertThat(second.getResponse().getStatus()).isEqualTo(409);
@@ -178,7 +210,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             String code = uniqueCode("SHARED");
 
             for (UUID organizationId : new UUID[]{first, second}) {
-                MvcResult result = mvc().perform(post(BRANCHES)
+                MvcResult result = perform(post(BRANCHES)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","code":"%s","name":"Branch"}
@@ -194,7 +226,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
             createBranch(organizationId);
 
-            MvcResult result = mvc().perform(post(ORGS + "/" + organizationId + "/archive"))
+            MvcResult result = perform(post(ORGS + "/" + organizationId + "/archive"))
                     .andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
@@ -207,12 +239,12 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         void archiveThenActivate() throws Exception {
             UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
 
-            mvc().perform(post(ORGS + "/" + organizationId + "/archive"));
-            assertThat(body(mvc().perform(get(ORGS + "/" + organizationId)).andReturn())
+            perform(post(ORGS + "/" + organizationId + "/archive"));
+            assertThat(body(perform(get(ORGS + "/" + organizationId)).andReturn())
                     .get("status").asText()).isEqualTo("ARCHIVED");
 
-            mvc().perform(post(ORGS + "/" + organizationId + "/activate"));
-            assertThat(body(mvc().perform(get(ORGS + "/" + organizationId)).andReturn())
+            perform(post(ORGS + "/" + organizationId + "/activate"));
+            assertThat(body(perform(get(ORGS + "/" + organizationId)).andReturn())
                     .get("status").asText()).isEqualTo("ACTIVE");
         }
 
@@ -220,9 +252,9 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @DisplayName("a branch under an archived organization is refused")
         void inactiveParent() throws Exception {
             UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
-            mvc().perform(post(ORGS + "/" + organizationId + "/archive"));
+            perform(post(ORGS + "/" + organizationId + "/archive"));
 
-            MvcResult result = mvc().perform(post(BRANCHES)
+            MvcResult result = perform(post(BRANCHES)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"organizationId":"%s","code":"%s","name":"Orphan"}
@@ -236,7 +268,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("an unknown id is 404, and says which kind of thing was missing")
         void notFound() throws Exception {
-            MvcResult result = mvc().perform(get(ORGS + "/" + UUID.randomUUID())).andReturn();
+            MvcResult result = perform(get(ORGS + "/" + UUID.randomUUID())).andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(404);
             assertThat(body(result).get("code").asText()).isEqualTo("ORGANIZATION.NOT_FOUND");
@@ -254,11 +286,11 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         void happyPath() throws Exception {
             UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
 
-            MvcResult read = mvc().perform(get(ORGS + "/" + organizationId)).andReturn();
+            MvcResult read = perform(get(ORGS + "/" + organizationId)).andReturn();
             String etag = read.getResponse().getHeader(HttpHeaders.ETAG);
             assertThat(etag).isEqualTo("\"0\"");
 
-            MvcResult updated = mvc().perform(put(ORGS + "/" + organizationId)
+            MvcResult updated = perform(put(ORGS + "/" + organizationId)
                             .header(HttpHeaders.IF_MATCH, etag)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
@@ -280,11 +312,11 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             String update = """
                     {"name":"Second Write","fiscalYearStartMonth":7,"timezone":"Asia/Dhaka"}""";
 
-            mvc().perform(put(ORGS + "/" + organizationId).header(HttpHeaders.IF_MATCH, "\"0\"")
+            perform(put(ORGS + "/" + organizationId).header(HttpHeaders.IF_MATCH, "\"0\"")
                     .contentType(MediaType.APPLICATION_JSON).content(update));
 
             // Replaying version 0 is exactly what a second user with a stale page would send.
-            MvcResult replay = mvc().perform(put(ORGS + "/" + organizationId)
+            MvcResult replay = perform(put(ORGS + "/" + organizationId)
                     .header(HttpHeaders.IF_MATCH, "\"0\"")
                     .contentType(MediaType.APPLICATION_JSON).content(update)).andReturn();
 
@@ -297,7 +329,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         void missingEtag() throws Exception {
             UUID organizationId = UUID.fromString(createOrganization().get("id").asText());
 
-            MvcResult result = mvc().perform(put(ORGS + "/" + organizationId)
+            MvcResult result = perform(put(ORGS + "/" + organizationId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"name":"No Precondition","fiscalYearStartMonth":7,
@@ -318,7 +350,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("validation failures name the offending fields")
         void validation() throws Exception {
-            MvcResult result = mvc().perform(post(ORGS)
+            MvcResult result = perform(post(ORGS)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"code":"OK1","name":"","fiscalYearStartMonth":99}""")).andReturn();
@@ -333,7 +365,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a code containing a space is rejected, because it lands in document numbers")
         void malformedCode() throws Exception {
-            MvcResult result = mvc().perform(post(ORGS)
+            MvcResult result = perform(post(ORGS)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"code":"BAD CODE","name":"Test"}""")).andReturn();
@@ -344,7 +376,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("an invalid timezone is rejected at the edge")
         void badTimezone() throws Exception {
-            MvcResult result = mvc().perform(post(ORGS)
+            MvcResult result = perform(post(ORGS)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {"code":"%s","name":"Test","timezone":"Asia/Nowhere"}
@@ -357,7 +389,7 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("every response carries a correlation id, echoed from the request")
         void correlationId() throws Exception {
-            MvcResult result = mvc().perform(get(ORGS + "/" + UUID.randomUUID())
+            MvcResult result = perform(get(ORGS + "/" + UUID.randomUUID())
                     .header("X-Correlation-Id", "test-correlation-1")).andReturn();
 
             assertThat(result.getResponse().getHeader("X-Correlation-Id"))

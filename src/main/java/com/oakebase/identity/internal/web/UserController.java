@@ -1,0 +1,84 @@
+package com.oakebase.identity.internal.web;
+
+import com.oakebase.identity.internal.service.UserService;
+import com.oakebase.identity.internal.service.command.CreateUserCommand;
+import com.oakebase.identity.internal.web.request.ChangePasswordRequest;
+import com.oakebase.identity.internal.web.request.CreateUserRequest;
+import com.oakebase.identity.internal.web.view.UserView;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Staff accounts.
+ *
+ * <p>{@code organizationId} is a required parameter on every operation because it is the scope the
+ * caller's authority is checked against. Making it implicit — "the caller's organization" — would
+ * mean an account spanning two organizations silently acts in whichever the server picked.
+ *
+ * <p>Enabling and disabling are commands, not a status field: {@code POST /users/{id}/disable}
+ * rather than a {@code PATCH} that sets {@code status}. A state transition has rules; a field
+ * assignment does not, and modelling it as one is how those rules end up in a controller.
+ */
+@RestController
+@RequestMapping("/api/v1/users")
+class UserController {
+
+    private final UserService users;
+
+    UserController(UserService users) {
+        this.users = users;
+    }
+
+    @GetMapping
+    List<UserView> list(@RequestParam UUID organizationId) {
+        return users.list(organizationId).stream().map(UserView::of).toList();
+    }
+
+    @GetMapping("/{id}")
+    UserView get(@RequestParam UUID organizationId, @PathVariable UUID id) {
+        return UserView.of(users.get(organizationId, id));
+    }
+
+    @PostMapping
+    ResponseEntity<UserView> create(@RequestParam UUID organizationId,
+                                    @Valid @RequestBody CreateUserRequest request) {
+        UserView created = UserView.of(users.create(organizationId, new CreateUserCommand(
+                request.username(), request.password(), request.displayName())));
+
+        return ResponseEntity
+                .created(UriComponentsBuilder.fromPath("/api/v1/users/{id}")
+                        .buildAndExpand(created.id()).toUri())
+                .body(created);
+    }
+
+    /** Also ends every session the account has — see {@code UserService.changePassword}. */
+    @PostMapping("/{id}/password")
+    ResponseEntity<Void> changePassword(@RequestParam UUID organizationId, @PathVariable UUID id,
+                                        @Valid @RequestBody ChangePasswordRequest request) {
+        users.changePassword(organizationId, id, request.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/disable")
+    ResponseEntity<Void> disable(@RequestParam UUID organizationId, @PathVariable UUID id) {
+        users.disable(organizationId, id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/enable")
+    ResponseEntity<Void> enable(@RequestParam UUID organizationId, @PathVariable UUID id) {
+        users.enable(organizationId, id);
+        return ResponseEntity.noContent().build();
+    }
+}

@@ -29,7 +29,7 @@ class WarehouseController {
 
     @GetMapping("/organizations/{organizationId}/warehouses")
     List<WarehouseView> listByOrganization(@PathVariable UUID organizationId) {
-        return warehouses.findByOrganization(organizationId);
+        return warehouses.listFor(organizationId);
     }
 
     @GetMapping("/warehouses/{id}")

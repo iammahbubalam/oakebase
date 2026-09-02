@@ -1,6 +1,9 @@
 package com.oakebase.platform;
 
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
@@ -37,12 +42,23 @@ class VirtualThreadsIT extends AbstractIntegrationTest {
     @Autowired
     private ProbeController probe;
 
+    @Autowired
+    private TokenIssuer tokens;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     @DisplayName("HTTP requests are served on a virtual thread")
     void requestsRunOnVirtualThreads() {
+        // The chain denies by default, and this probe is a real HTTP request rather than a
+        // MockMvc call, so it needs a real token like any other caller.
+        String bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
+
         String threadReport = RestClient.create()
                 .get()
                 .uri("http://localhost:" + port + "/__test__/thread")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
                 .retrieve()
                 .body(String.class);
 

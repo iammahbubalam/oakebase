@@ -4,7 +4,7 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down restart logs ps fresh wait-db run build clean \
+.PHONY: help up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
         test it verify boundary check pgadmin env doctor
 
@@ -80,6 +80,19 @@ pgadmin: ## Open pgadmin in a browser
 		|| echo "open http://localhost:$(PG_PORT)"
 
 # ---------------------------------------------------------------- application
+
+jwt-keygen: ## Generate an RSA-2048 signing key pair for JWT_PRIVATE_KEY
+	@command -v openssl >/dev/null || { echo "openssl not found"; exit 1; }
+	@echo "# Paste the line below into .env — it is a private key, never commit it."
+	@echo ""
+	@openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null \
+		| awk '{ printf "%s\\n", $$0 }' \
+		| sed 's/^/JWT_PRIVATE_KEY=/'
+	@echo ""
+	@echo ""
+	@echo "The public half is derived from this at startup and served at"
+	@echo "  GET /.well-known/jwks.json"
+	@echo "so there is nothing else to generate or store."
 
 run: ## Run the application with the dev profile
 	$(MVN) spring-boot:run -Dspring-boot.run.profiles=dev

@@ -50,6 +50,38 @@ spring:
     virtual:
       enabled: true
 
+oakebase:
+  security:
+    jwt:
+      # RS256. No default, deliberately: a signing key with a fallback value is a published one,
+      # and SigningKeys refuses to start without this. Generate with `make jwt-keygen`.
+      # The empty default exists only so the failure is our own message rather than Spring's
+      # unresolved-placeholder error, which says nothing about how to fix it.
+      private-key: ${JWT_PRIVATE_KEY:}
+      # The `iss` claim. Once a second system verifies these tokens, a verifier that accepts any
+      # issuer also accepts one minted by an attacker's system.
+      issuer: ${JWT_ISSUER:oakebase}
+      # A bearer credential with no revocation of its own, so its lifetime is its blast radius.
+      # Short by design; the client refreshes silently.
+      access-ttl: ${JWT_ACCESS_TTL:PT15M}
+      # Thirty days. Field staff work from phones and cannot be made to sign in weekly — a short
+      # refresh produces a shared password written on a wall, which is worse. Safe only because
+      # the token is stored hashed, is single-use, is bound to one device, and its whole family is
+      # revoked on reuse or device mismatch. Plan 02 §10.
+      refresh-ttl: ${JWT_REFRESH_TTL:P30D}
+
+  # The first administrator, created once at startup if no account exists at all.
+  #
+  # No default password, deliberately, and no generated one either: a default is a published
+  # credential, and a generated password would have to be printed to a log that is shipped
+  # somewhere less protected than this variable. Absent means no account is created and the
+  # deployment stays unusable until someone sets it — which is loud, and correct.
+  bootstrap:
+    admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    # Defaults to the organization seeded by V3.
+    organization-id: ${BOOTSTRAP_ORGANIZATION_ID:}
+
 server:
   port: ${SERVER_PORT:8080}
   error:

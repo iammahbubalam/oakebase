@@ -35,5 +35,10 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+
+        // The application refuses to start without a signing key, in every profile — so the suite
+        // supplies one it generated itself. No key is checked in and none is read from the
+        // environment, which is what keeps `mvn verify` runnable on a clean machine.
+        registry.add("oakebase.security.jwt.private-key", TestKeys::privateKeyPem);
     }
 }

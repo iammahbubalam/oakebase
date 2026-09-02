@@ -1,0 +1,136 @@
+package com.oakebase.identity.internal.service;
+
+import com.oakebase.platform.api.audit.AuditLog;
+import com.oakebase.platform.api.error.CommonError;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.CurrentUser;
+import com.oakebase.platform.api.security.Permission;
+import com.oakebase.platform.api.security.ScopeHierarchy;
+import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.security.ScopeType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The decision: does this caller hold this permission, here?
+ *
+ * <p>Both halves, always. A permission check without a scope check is a cross-branch data leak, and
+ * it is the specific hazard of a multi-branch system: a manager who may adjust stock at their own
+ * warehouse must not be able to adjust it at another one by supplying a different id. There is
+ * deliberately no {@code require(permission)} overload — the scope is a required argument, so the
+ * check cannot be written wrongly by omission.
+ *
+ * <p><strong>Default deny at every step.</strong> No caller, unknown scope type, missing hierarchy,
+ * no matching grant — each denies. No path turns absent information into permission.
+ *
+ * <p>It lives in {@code identity} because {@code identity} owns assignments; it is reached through
+ * {@code platform.api.security} because nothing may import {@code identity}. That inversion is the
+ * whole reason the contract sits where it does.
+ */
+@Service
+class AuthorizationServiceImpl implements AuthorizationService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthorizationServiceImpl.class);
+
+    /** One implementation per scope type, supplied by whichever module owns that scope. */
+    private final Map<ScopeType, ScopeHierarchy> hierarchies = new EnumMap<>(ScopeType.class);
+
+    private final AuditLog audit;
+
+    AuthorizationServiceImpl(List<ScopeHierarchy> providers, AuditLog audit) {
+        this.audit = audit;
+        for (ScopeHierarchy provider : providers) {
+            for (ScopeType type : provider.handles()) {
+                ScopeHierarchy clash = hierarchies.put(type, provider);
+                if (clash != null) {
+                    // Two modules claiming one scope type means one of them silently wins, and
+                    // which one depends on bean ordering. Refuse to start instead.
+                    throw new IllegalStateException(
+                            "two ScopeHierarchy implementations claim " + type + ": "
+                                    + clash.getClass().getName() + " and "
+                                    + provider.getClass().getName());
+                }
+            }
+        }
+    }
+
+    @Override
+    public void require(Permission permission, ScopeRef scope) {
+        if (!has(permission, scope)) {
+            // Recorded, and recorded in its own transaction — this path throws, so an entry
+            // written inside the caller's transaction would be rolled back with the refusal and
+            // the log would contain every success and no attempt.
+            CurrentUser denied = currentOrNull();
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", scope.id(),
+                    java.util.Map.of(
+                            "permission", permission.code(),
+                            "scopeType", scope.type().name(),
+                            "principal", denied == null ? "anonymous" : denied.id().toString()));
+            // No detail about what was missing. The caller learns they may not, not how close they
+            // came — and a scoped *read* is expected to turn this into a 404 rather than a 403,
+            // because a 403 confirms the record exists (rule 15).
+            throw new DomainException(CommonError.FORBIDDEN,
+                    "You do not hold this permission in this scope.");
+        }
+    }
+
+    @Override
+    public boolean has(Permission permission, ScopeRef scope) {
+        CurrentUser user = currentOrNull();
+        if (user == null || permission == null || scope == null) {
+            return false;
+        }
+
+        // The one bypass, and it is an explicit branch rather than a role holding every permission:
+        // a role listing them all would silently miss a new module's permissions until someone
+        // remembered to extend it, which is a privilege *gap* nobody would notice. Plan 02 §9.
+        if (user.superAdmin()) {
+            return true;
+        }
+
+        return user.holds(permission, scope, ancestorsOf(scope));
+    }
+
+    @Override
+    public CurrentUser current() {
+        CurrentUser user = currentOrNull();
+        if (user == null) {
+            throw new DomainException(CommonError.UNAUTHENTICATED,
+                    "This operation requires an authenticated caller.");
+        }
+        return user;
+    }
+
+    /**
+     * Scopes that a grant at a higher level would satisfy. A grant at the organization covers its
+     * branches and its warehouses; a grant at a branch covers only that branch.
+     */
+    private Set<ScopeRef> ancestorsOf(ScopeRef scope) {
+        ScopeHierarchy hierarchy = hierarchies.get(scope.type());
+        if (hierarchy == null) {
+            // A scope type no module claims. Denying is the only safe reading: the alternative is
+            // treating "we cannot work out where this sits" as "anywhere".
+            log.warn("no ScopeHierarchy handles {} — denying", scope.type());
+            return Set.of();
+        }
+        return new HashSet<>(hierarchy.ancestorsOf(scope));
+    }
+
+    private static CurrentUser currentOrNull() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return null;
+        }
+        return authentication.getPrincipal() instanceof CurrentUser user ? user : null;
+    }
+}

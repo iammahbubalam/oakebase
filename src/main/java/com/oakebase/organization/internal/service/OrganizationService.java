@@ -4,6 +4,9 @@ import com.oakebase.organization.internal.service.command.CreateOrganizationComm
 import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.view.OrganizationView;
+import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
@@ -40,22 +43,55 @@ import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZ
 @Transactional(readOnly = true)
 public class OrganizationService implements OrganizationQuery {
 
+    private final AuthorizationService authorization;
     private final OrganizationRepository organizations;
     private final BranchRepository branches;
     private final WarehouseRepository warehouses;
 
     OrganizationService(OrganizationRepository organizations,
                         BranchRepository branches,
-                        WarehouseRepository warehouses) {
+                        WarehouseRepository warehouses,
+                        AuthorizationService authorization) {
+        this.authorization = authorization;
         this.organizations = organizations;
         this.branches = branches;
         this.warehouses = warehouses;
+    }
+
+
+    /**
+     * Checked at the application service, never in the controller.
+     *
+     * <p>Published {@code api/query} methods deliberately do not check — they are a module-to-module
+     * contract, called on behalf of a caller the other module has already authorized.
+     */
+    private void requireRead(UUID organizationId) {
+        // 404, not 403 (rule 15).
+        if (!authorization.has(OrganizationPermission.READ,
+                ScopeRef.organization(organizationId))) {
+            throw new DomainException(ORGANIZATION_NOT_FOUND,
+                    "No organization with id " + organizationId + ".");
+        }
+    }
+
+    private void requireManage(UUID organizationId) {
+        requireRead(organizationId);
+        authorization.require(OrganizationPermission.MANAGE,
+                ScopeRef.organization(organizationId));
     }
 
     // ---------------------------------------------------------------- commands
 
     @Transactional
     public OrganizationView create(CreateOrganizationCommand command) {
+        // An organization that does not exist yet sits inside no scope, so there is nothing to
+        // check a scoped permission against. In a single-tenant deployment creating one is an
+        // owner-level act by definition, so the bypass flag is the check.
+        if (!authorization.current().superAdmin()) {
+            throw new DomainException(com.oakebase.platform.api.error
+                    .CommonError.FORBIDDEN,
+                    "Only a super admin may create an organization.");
+        }
         requireCodeAvailable(command.code());
 
         Organization organization = Organization.create(
@@ -67,6 +103,7 @@ public class OrganizationService implements OrganizationQuery {
 
     @Transactional
     public OrganizationView update(UUID id, UpdateOrganizationCommand command) {
+        requireManage(id);
         Organization organization = require(id);
         organization.update(command.name(), command.legalName(), command.bin(),
                 command.fiscalYearStartMonth(), command.timezone());
@@ -84,6 +121,7 @@ public class OrganizationService implements OrganizationQuery {
      */
     @Transactional
     public OrganizationView archive(UUID id) {
+        requireManage(id);
         Organization organization = require(id);
 
         if (branches.existsByOrganizationIdAndStatus(id, LifecycleStatus.ACTIVE)) {
@@ -107,6 +145,7 @@ public class OrganizationService implements OrganizationQuery {
 
     @Transactional
     public OrganizationView activate(UUID id) {
+        requireManage(id);
         Organization organization = require(id);
         organization.activate();
         organizations.flush();
@@ -116,7 +155,15 @@ public class OrganizationService implements OrganizationQuery {
     // ---------------------------------------------------------------- queries
 
     public List<OrganizationView> findAll() {
-        return organizations.findAll().stream().map(OrganizationService::toView).toList();
+        // Filtered, not refused. An administrator scoped to one organization sees that one; a
+        // listing that answered 403 would be useless to everyone but a super admin. Filtering also
+        // means a list endpoint cannot leak the existence of organizations the caller may not see,
+        // which is the same reasoning as answering 404 on a direct read.
+        return organizations.findAll().stream()
+                .filter(organization -> authorization.has(OrganizationPermission.READ,
+                        ScopeRef.organization(organization.getId())))
+                .map(OrganizationService::toView)
+                .toList();
     }
 
     @Override
@@ -140,6 +187,7 @@ public class OrganizationService implements OrganizationQuery {
      * drift.
      */
     public OrganizationView getById(UUID id) {
+        requireRead(id);
         return toView(require(id));
     }
 

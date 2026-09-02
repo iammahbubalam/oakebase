@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 19 | 4 |
+| 37 | 5 |
 
 ## BRANCH
 
@@ -40,6 +40,29 @@ The `message` is written for a human reading a log and may change at any time.
 | `COMMON.UNEXPECTED` | internal | An unexpected failure. Quote the correlationId when reporting it. |
 | `COMMON.VALIDATION_FAILED` | validation | The request was rejected. See details for the fields at fault. |
 | `COMMON.VERSION_CONFLICT` | concurrency | The record changed since you loaded it. Fetch it again and reapply your change. |
+
+## IDENTITY
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `IDENTITY.ACCOUNT_NOT_FOUND` | not_found | No account exists with that id. |
+| `IDENTITY.ASSIGNMENT_EXISTS` | conflict | This account already holds this role in this scope. |
+| `IDENTITY.ASSIGNMENT_NOT_FOUND` | not_found | No such role assignment. |
+| `IDENTITY.CANNOT_ASSIGN_TO_SELF` | forbidden | You cannot assign a role to your own account. Ask another administrator; the request is then visible in the audit log as their action. |
+| `IDENTITY.DEVICE_ID_REQUIRED` | validation | An X-Device-Id header is required. Generate a stable random identifier once per installation and send it on every sign-in and refresh. |
+| `IDENTITY.INVALID_CREDENTIALS` | unauthenticated | The username or password is incorrect, or the account cannot sign in. Repeated failures lock the account temporarily. |
+| `IDENTITY.INVALID_SESSION` | unauthenticated | This session is no longer valid. Sign in again. Reusing an old refresh token, or presenting one from a different device, ends every session in that chain. |
+| `IDENTITY.PERMISSIONS_RESTRICTED` | forbidden | Only a super admin may create or grant a role carrying IDENTITY permissions. Otherwise an administrator could build a role that hands out administration. |
+| `IDENTITY.PERMISSION_UNKNOWN` | validation | One or more permission codes are not declared by any module, or are no longer in use. See the permission catalog for the current list. |
+| `IDENTITY.ROLE_CODE_TAKEN` | conflict | Another role already uses this code. Role codes are unique and cannot be changed once set. |
+| `IDENTITY.ROLE_EMPTY` | validation | A role must grant at least one permission. A role granting nothing cannot be assigned to anyone. |
+| `IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS` | forbidden | You cannot create or edit a role granting permissions you do not hold yourself. Without this rule, anyone who can manage roles could build one granting everything and assign it. |
+| `IDENTITY.ROLE_IN_USE` | conflict | The role is still assigned to at least one user. Revoke those assignments before archiving it. |
+| `IDENTITY.ROLE_IS_SYSTEM` | conflict | This is a system role. It can be assigned but never edited, archived or deleted — otherwise SUPER_ADMIN would be one careless update away from harmless. |
+| `IDENTITY.ROLE_NOT_FOUND` | not_found | No role exists with that id. |
+| `IDENTITY.SCOPE_NOT_FOUND` | validation | No active organization, branch or warehouse exists with that id. A grant over a scope that does not exist would silently match nothing. |
+| `IDENTITY.SESSION_NOT_FOUND` | not_found | No such active session for this account. |
+| `IDENTITY.USERNAME_TAKEN` | conflict | That username is already in use. Usernames are unique and cannot be changed once set, because they appear in audit entries. |
 
 ## ORGANIZATION
 

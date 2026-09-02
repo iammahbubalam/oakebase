@@ -1,0 +1,356 @@
+package com.oakebase.identity;
+
+import com.jayway.jsonpath.JsonPath;
+import com.oakebase.identity.internal.permission.IdentityPermission;
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.security.TokenIssuer;
+import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import com.oakebase.support.TestPermissions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * The identity endpoints over HTTP: users, roles, assignments, {@code /me}.
+ *
+ * <p>The escalation rules themselves are proved in {@code PrivilegeEscalationIT} against the
+ * services. This class checks that the endpoints reach those services correctly, and that nothing
+ * leaks into a response along the way.
+ */
+@DisplayName("identity API")
+@AutoConfigureMockMvc
+class IdentityApiIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private TokenIssuer tokens;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private UUID organization;
+    private String owner;
+
+    @BeforeEach
+    void setUp() {
+        organization = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Test Org')
+                RETURNING id
+                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+
+        UUID account = TestIdentities.account(jdbc, "owner");
+        TestIdentities.assign(jdbc, account, TestIdentities.superAdminRole(jdbc),
+                "ORGANIZATION", organization);
+        owner = "Bearer " + tokens.issue(PrincipalType.STAFF, account);
+    }
+
+    private ResultActions as(String bearer, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer));
+    }
+
+    private String bearerFor(UUID accountId) {
+        return "Bearer " + tokens.issue(PrincipalType.STAFF, accountId);
+    }
+
+    private static String json(String body) {
+        return body;
+    }
+
+    // ---------------------------------------------------------------- users
+
+    @Nested
+    @DisplayName("users")
+    class Users {
+
+        @Test
+        @DisplayName("creates an account and never echoes the password or its hash")
+        void createsAnAccount() throws Exception {
+            String body = as(owner, post("/api/v1/users?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"username":"rahim%d","password":"correct-horse","displayName":"Rahim"}
+                            """.formatted(System.nanoTime() % 100000))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("ACTIVE"))
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(body)
+                    .doesNotContain("correct-horse", "$2a$", "passwordHash", "failedAttempts");
+        }
+
+        @Test
+        @DisplayName("refuses a password below the minimum")
+        void refusesWeakPassword() throws Exception {
+            as(owner, post("/api/v1/users?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"username":"weak%d","password":"abcd","displayName":"Weak"}
+                            """.formatted(System.nanoTime() % 100000))))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("refuses a duplicate username")
+        void refusesDuplicate() throws Exception {
+            String username = "dup" + (System.nanoTime() % 100000);
+            String body = json("""
+                    {"username":"%s","password":"correct-horse","displayName":"Dup"}
+                    """.formatted(username));
+
+            as(owner, post("/api/v1/users?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isCreated());
+
+            as(owner, post("/api/v1/users?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("IDENTITY.USERNAME_TAKEN"));
+        }
+
+        @Test
+        @DisplayName("changing a password ends every session that account had")
+        void passwordChangeEndsSessions() throws Exception {
+            // A password is changed because it may be known to someone else. Leaving thirty-day
+            // refresh tokens alive would keep that person's access for a month regardless.
+            String username = "sess" + (System.nanoTime() % 100000);
+            String created = as(owner, post("/api/v1/users?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"username":"%s","password":"correct-horse","displayName":"S"}
+                            """.formatted(username))))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .header("X-Device-Id", "phone")
+                            .content(json("""
+                                    {"username":"%s","password":"correct-horse"}
+                                    """.formatted(username))))
+                    .andExpect(status().isOk());
+
+            as(owner, post("/api/v1/users/" + id + "/password?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"password":"a-new-password"}
+                            """)))
+                    .andExpect(status().isNoContent());
+
+            Long live = jdbc.queryForObject(
+                    "SELECT count(*) FROM identity.refresh_token WHERE account_id = ? "
+                            + "AND revoked_at IS NULL", Long.class, id);
+            assertThat(live).isZero();
+        }
+
+        @Test
+        @DisplayName("disabling is a command, not a status field")
+        void disableIsACommand() throws Exception {
+            UUID id = TestIdentities.account(jdbc, "target");
+
+            as(owner, post("/api/v1/users/" + id + "/disable?organizationId=" + organization))
+                    .andExpect(status().isNoContent());
+
+            as(owner, get("/api/v1/users/" + id + "?organizationId=" + organization))
+                    .andExpect(jsonPath("$.status").value("DISABLED"));
+        }
+
+        @Test
+        @DisplayName("a caller without USER_MANAGE is refused")
+        void requiresPermission() throws Exception {
+            UUID weak = TestIdentities.account(jdbc, "weak");
+            UUID role = TestIdentities.role(jdbc, "WEAK", "Weak",
+                    TestPermissions.Code.ALPHA.code());
+            TestIdentities.assign(jdbc, weak, role, "ORGANIZATION", organization);
+
+            as(bearerFor(weak), post("/api/v1/users?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"username":"nope%d","password":"correct-horse","displayName":"N"}
+                            """.formatted(System.nanoTime() % 100000))))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    // ---------------------------------------------------------------- roles
+
+    @Nested
+    @DisplayName("roles")
+    class Roles {
+
+        @Test
+        @DisplayName("creates a role and returns an ETag")
+        void createsARole() throws Exception {
+            as(owner, post("/api/v1/roles?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"code":"PACKER%d","name":"Packer","permissions":["TESTING.ALPHA"]}
+                            """.formatted(System.nanoTime() % 100000))))
+                    .andExpect(status().isCreated())
+                    .andExpect(header -> assertThat(header.getResponse().getHeader("ETag"))
+                            .isNotNull())
+                    .andExpect(jsonPath("$.systemRole").value(false));
+        }
+
+        @Test
+        @DisplayName("a stale If-Match is refused — a lost update here silently changes access")
+        void refusesStaleUpdate() throws Exception {
+            String created = as(owner, post("/api/v1/roles?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"code":"P%d","name":"Packer","permissions":["TESTING.ALPHA"]}
+                            """.formatted(System.nanoTime() % 100000))))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+
+            as(owner, put("/api/v1/roles/" + id + "?organizationId=" + organization)
+                    .header(HttpHeaders.IF_MATCH, "\"999\"")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"name":"Packer","permissions":["TESTING.BETA"]}
+                            """)))
+                    .andExpect(status().isPreconditionFailed());
+        }
+
+        @Test
+        @DisplayName("refuses a permission code no module declares")
+        void refusesUnknownPermission() throws Exception {
+            // A code nothing declares would sit in role_permission matching nothing — a role that
+            // looks like it grants something and grants nothing.
+            as(owner, post("/api/v1/roles?organizationId=" + organization)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"code":"X%d","name":"X","permissions":["INVENTED.PERMISSION"]}
+                            """.formatted(System.nanoTime() % 100000))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("IDENTITY.PERMISSION_UNKNOWN"));
+        }
+    }
+
+    // ---------------------------------------------------------------- assignments
+
+    @Nested
+    @DisplayName("assignments")
+    class Assignments {
+
+        @Test
+        @DisplayName("grants a role and reports who granted it")
+        void grants() throws Exception {
+            UUID target = TestIdentities.account(jdbc, "target");
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
+                    TestPermissions.Code.ALPHA.code());
+
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"roleId":"%s","scopeType":"ORGANIZATION","scopeId":"%s"}
+                            """.formatted(role, organization))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.grantedBy").isNotEmpty())
+                    .andExpect(jsonPath("$.scopeType").value("ORGANIZATION"));
+        }
+
+        @Test
+        @DisplayName("refuses a scope that does not exist")
+        void refusesUnknownScope() throws Exception {
+            // No cross-module foreign key exists to catch this (spec §7.1); the service check is
+            // what stands in for one. A grant over a missing scope matches nothing forever.
+            UUID target = TestIdentities.account(jdbc, "target");
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
+                    TestPermissions.Code.ALPHA.code());
+
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"roleId":"%s","scopeType":"BRANCH","scopeId":"%s"}
+                            """.formatted(role, UUID.randomUUID()))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("IDENTITY.SCOPE_NOT_FOUND"));
+        }
+
+        @Test
+        @DisplayName("refuses the same role twice in the same scope")
+        void refusesDuplicate() throws Exception {
+            UUID target = TestIdentities.account(jdbc, "target");
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
+                    TestPermissions.Code.ALPHA.code());
+            String body = json("""
+                    {"roleId":"%s","scopeType":"ORGANIZATION","scopeId":"%s"}
+                    """.formatted(role, organization));
+
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isCreated());
+
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isConflict());
+        }
+    }
+
+    // ---------------------------------------------------------------- /me
+
+    @Nested
+    @DisplayName("/me")
+    class Me {
+
+        @Test
+        @DisplayName("reports grants with their scopes, not a scope-blind list alone")
+        void reportsGrantsWithScopes() throws Exception {
+            // A flat list answers "may I adjust stock?" when the real question is always "may I
+            // adjust stock here" — and a UI built on the flat answer shows buttons that fail.
+            UUID account = TestIdentities.account(jdbc, "staff");
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer",
+                    TestPermissions.Code.ALPHA.code());
+            TestIdentities.assign(jdbc, account, role, "ORGANIZATION", organization);
+
+            as(bearerFor(account), get("/api/v1/me"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.type").value("STAFF"))
+                    .andExpect(jsonPath("$.superAdmin").value(false))
+                    .andExpect(jsonPath("$.grants[0].permission").value("TESTING.ALPHA"))
+                    .andExpect(jsonPath("$.grants[0].scopeType").value("ORGANIZATION"))
+                    .andExpect(jsonPath("$.grants[0].scopeId").value(organization.toString()))
+                    .andExpect(jsonPath("$.permissions[0]").value("TESTING.ALPHA"));
+        }
+
+        @Test
+        @DisplayName("a super admin reports the flag, and an empty grant list")
+        void superAdminReportsTheFlag() throws Exception {
+            // The bypass is a branch in the service, not a pile of permissions. A UI must read the
+            // flag, not conclude from the empty list that the owner may do nothing.
+            as(owner, get("/api/v1/me"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.superAdmin").value(true))
+                    .andExpect(jsonPath("$.grants.length()").value(0));
+        }
+
+        @Test
+        @DisplayName("requires a token")
+        void requiresAuthentication() throws Exception {
+            mvc.perform(get("/api/v1/me")).andExpect(status().isUnauthorized());
+        }
+    }
+}

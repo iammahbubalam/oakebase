@@ -4,6 +4,9 @@ import com.oakebase.organization.internal.service.command.CreateBranchCommand;
 import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
 import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.view.BranchView;
+import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
@@ -33,18 +36,50 @@ import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_
 @Transactional(readOnly = true)
 public class BranchService implements BranchQuery {
 
+    private final AuthorizationService authorization;
     private final BranchRepository branches;
     private final OrganizationRepository organizations;
 
-    BranchService(BranchRepository branches, OrganizationRepository organizations) {
+    BranchService(BranchRepository branches, OrganizationRepository organizations,
+                  AuthorizationService authorization) {
         this.branches = branches;
         this.organizations = organizations;
+        this.authorization = authorization;
+    }
+
+    /**
+     * The checks below are at the <strong>application service</strong>, never in the controller.
+     * Scheduled jobs, event handlers and import routines never pass through a filter chain, and a
+     * check that lives only in the web layer silently exempts every one of them.
+     *
+     * <p>Methods published through {@code api/query} — {@code findById}, {@code existsAndActive},
+     * {@code findByOrganization} — deliberately do <em>not</em> check. They are a module-to-module
+     * contract, called on behalf of a caller the other module has already authorized; requiring a
+     * permission there would mean {@code identity} needed branch permissions to validate a scope.
+     */
+    private void requireRead(UUID branchId) {
+        // 404, not 403. A 403 confirms the branch exists, which is exactly the cross-branch
+        // information leak this rule exists to prevent (rule 15).
+        if (!authorization.has(OrganizationPermission.BRANCH_READ, ScopeRef.branch(branchId))) {
+            throw new DomainException(BRANCH_NOT_FOUND,
+                    "No branch with id " + branchId + ".");
+        }
+    }
+
+    private void requireManage(UUID branchId) {
+        // Read first: someone who may not even see this branch must be told it does not exist,
+        // rather than that they may not change it.
+        requireRead(branchId);
+        authorization.require(OrganizationPermission.BRANCH_MANAGE, ScopeRef.branch(branchId));
     }
 
     // ---------------------------------------------------------------- commands
 
     @Transactional
     public BranchView create(CreateBranchCommand command) {
+        // Checked at the organization: a branch that does not exist yet has no scope of its own.
+        authorization.require(OrganizationPermission.BRANCH_MANAGE,
+                ScopeRef.organization(command.organizationId()));
         requireActiveOrganization(command.organizationId());
         requireCodeAvailable(command.organizationId(), command.code());
 
@@ -56,6 +91,7 @@ public class BranchService implements BranchQuery {
 
     @Transactional
     public BranchView update(UUID id, UpdateBranchCommand command) {
+        requireManage(id);
         Branch branch = require(id);
         branch.update(command.name(), command.address(), command.phone(), command.email());
         branches.flush();
@@ -68,6 +104,7 @@ public class BranchService implements BranchQuery {
      */
     @Transactional
     public BranchView archive(UUID id) {
+        requireManage(id);
         Branch branch = require(id);
         branch.archive();
         branches.flush();
@@ -80,6 +117,7 @@ public class BranchService implements BranchQuery {
      */
     @Transactional
     public BranchView activate(UUID id) {
+        requireManage(id);
         Branch branch = require(id);
         requireActiveOrganization(branch.getOrganizationId());
         branch.activate();
@@ -99,6 +137,18 @@ public class BranchService implements BranchQuery {
         return branches.existsByIdAndStatus(id, LifecycleStatus.ACTIVE);
     }
 
+    /**
+     * The controller's list. Separate from the published {@link #findByOrganization} on purpose:
+     * that one is a module-to-module contract with no caller of its own to authorize, and merging
+     * the two would make {@code identity} need branch permissions to validate a scope.
+     */
+    @Transactional(readOnly = true)
+    public List<BranchView> listFor(UUID organizationId) {
+        authorization.require(OrganizationPermission.BRANCH_READ,
+                ScopeRef.organization(organizationId));
+        return findByOrganization(organizationId);
+    }
+
     @Override
     public List<BranchView> findByOrganization(UUID organizationId) {
         return branches.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
@@ -112,6 +162,7 @@ public class BranchService implements BranchQuery {
      * drift.
      */
     public BranchView getById(UUID id) {
+        requireRead(id);
         return toView(require(id));
     }
 
