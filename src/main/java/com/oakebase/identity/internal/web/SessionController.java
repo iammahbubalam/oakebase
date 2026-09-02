@@ -2,12 +2,10 @@ package com.oakebase.identity.internal.web;
 
 import com.oakebase.identity.internal.domain.RefreshToken;
 import com.oakebase.identity.internal.error.IdentityError;
-import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.service.RefreshTokenService;
 import com.oakebase.identity.internal.service.UserService;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
-import com.oakebase.platform.api.security.ScopeRef;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
