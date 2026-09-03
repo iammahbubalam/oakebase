@@ -1,0 +1,48 @@
+package com.oakebase.catalog.internal.persistence;
+
+import com.oakebase.catalog.internal.domain.Product;
+import com.oakebase.shared.Code;
+import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Module-private. */
+public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+    boolean existsByOrganizationIdAndCode(UUID organizationId, Code code);
+
+    boolean existsByOrganizationIdAndBarcode(UUID organizationId, String barcode);
+
+    List<Product> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
+
+    List<Product> findByParentProductIdOrderByCodeAsc(UUID parentProductId);
+
+    boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
+
+    /** A parent reference must resolve here — same organization, existence and scope in one check. */
+    boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    /** Whether any product already points at {@code id} as its parent — the reverse one-level-deep check. */
+    boolean existsByParentProductId(UUID parentProductId);
+
+    /**
+     * Whether {@code id} already has a parent of its own — the one-level-deep check. A projection
+     * rather than loading the row: {@code ProductService} asks this on every create/update that
+     * names a parent, and the caller has no business holding a full aggregate for it.
+     */
+    @Query("select p.parentProductId from Product p where p.id = :id")
+    Optional<UUID> findParentProductIdById(UUID id);
+
+    @Query("select p.organizationId from Product p where p.id = :id")
+    Optional<UUID> findOrganizationIdById(UUID id);
+
+    @Query("select p.baseUomId from Product p where p.id = :id")
+    Optional<UUID> findBaseUomIdById(UUID id);
+
+    @Query("select p.batchTracked from Product p where p.id = :id")
+    Optional<Boolean> findBatchTrackedById(UUID id);
+}

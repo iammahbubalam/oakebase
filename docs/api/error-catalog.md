@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 42 | 5 |
+| 65 | 7 |
 
 ## BRANCH
 
@@ -26,6 +26,18 @@ The `message` is written for a human reading a log and may change at any time.
 | `BRANCH.CODE_TAKEN` | conflict | Another branch in this organization already uses this code. Codes are unique per organization. |
 | `BRANCH.NOT_FOUND` | not_found | No branch exists with that id. |
 | `BRANCH.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
+
+## CATALOG
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `CATALOG.CATEGORY_CODE_TAKEN` | conflict | Another category in this organization already uses this code. |
+| `CATALOG.CATEGORY_NOT_FOUND` | not_found | No category exists with that id. |
+| `CATALOG.CATEGORY_ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
+| `CATALOG.TAX_CODE_NOT_FOUND` | not_found | No tax code exists with that id. |
+| `CATALOG.TAX_CODE_TAKEN` | conflict | Another tax code already uses this code. Codes are unique across the whole deployment — tax codes are global, not per organization. |
+| `CATALOG.UOM_CODE_TAKEN` | conflict | Another unit of measure already uses this code. Codes are unique across the whole deployment — units are global, not per organization. |
+| `CATALOG.UOM_NOT_FOUND` | not_found | No unit of measure exists with that id. |
 
 ## COMMON
 
@@ -77,6 +89,27 @@ The `message` is written for a human reading a log and may change at any time.
 | `ORGANIZATION.HAS_ACTIVE_BRANCHES` | conflict | The organization still has active branches. Archive them before archiving the organization. |
 | `ORGANIZATION.HAS_ACTIVE_WAREHOUSES` | conflict | The organization still has active warehouses. Archive them before archiving the organization. |
 | `ORGANIZATION.NOT_FOUND` | not_found | No organization exists with that id. |
+
+## PRODUCT
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `PRODUCT.ALREADY_HAS_VARIANTS` | validation | A product that other products already point to as their parent cannot itself be made a variant of something else — variant grouping is one level deep. |
+| `PRODUCT.BARCODE_TAKEN` | conflict | Another product in this organization already uses this barcode. |
+| `PRODUCT.CATEGORY_NOT_FOUND` | validation | No active category with that id in this organization. |
+| `PRODUCT.CODE_TAKEN` | conflict | Another product in this organization already uses this code. |
+| `PRODUCT.CONVERSION_EXISTS` | conflict | This product already has a conversion between these two units. |
+| `PRODUCT.CONVERSION_FACTOR_NOT_POSITIVE` | validation | A conversion factor must be greater than zero. |
+| `PRODUCT.CONVERSION_NOT_FOUND` | not_found | No unit-of-measure conversion exists with that id for this product. |
+| `PRODUCT.CONVERSION_SAME_UNIT` | validation | A conversion must be between two different units. |
+| `PRODUCT.NOT_FOUND` | not_found | No product exists with that id. |
+| `PRODUCT.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. |
+| `PRODUCT.PARENT_HAS_PARENT` | validation | A product that is itself a variant cannot be made the parent of another — variant grouping is one level deep. |
+| `PRODUCT.PARENT_NOT_FOUND` | validation | No active product with that id in this organization, to use as a parent. |
+| `PRODUCT.PRICE_NOT_FOUND` | not_found | This product has no price set for this organization yet. |
+| `PRODUCT.SHELF_LIFE_REQUIRED` | validation | A batch-tracked product must declare a shelf life in days. |
+| `PRODUCT.TAX_CODE_NOT_FOUND` | validation | No active tax code with that id. |
+| `PRODUCT.UOM_NOT_FOUND` | validation | No active unit of measure with that id. |
 
 ## WAREHOUSE
 

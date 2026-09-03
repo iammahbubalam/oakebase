@@ -10,12 +10,14 @@ import java.util.UUID;
  * {@code DELETE} on this table for every role including the owner. An audit log that can be edited
  * by whoever is being audited is a log of what someone wanted you to believe.
  *
- * <p><strong>Written in the same transaction as the thing it describes.</strong> That is a
- * deliberate departure from spec §11.1, which classifies audit as an asynchronous side effect: a
- * durable event is only written after the transaction commits, so a security event on a path that
- * <em>rejects</em> the request — a denied permission, a refused login, a detected token theft —
- * would be rolled back with the rejection and never recorded. The events worth auditing most are
- * precisely the ones that fail.
+ * <p><strong>Written durably regardless of what happens to the caller's own transaction.</strong>
+ * That is a deliberate departure from spec §11.1, which classifies audit as an asynchronous side
+ * effect written after the transaction commits: a security event on a path that <em>rejects</em> the
+ * request — a denied permission, a refused login, a detected token theft — would be rolled back with
+ * the rejection and never recorded if it shared that transaction. The implementation ({@code
+ * AuditLogWriter}) commits each entry in its own transaction instead, precisely so it survives a
+ * rollback the entry itself is reporting. The events worth auditing most are exactly the ones that
+ * fail.
  *
  * <p>Published from {@code platform} because every module needs it and none may import
  * {@code identity}.

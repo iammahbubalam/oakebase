@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 1 complete**, plus six items closed ahead of the phase order: plan 03 (audit-log read API, `Retry-After`), a critical fix (SUPER_ADMIN self-escalation), plan 04 (organization-bound roles), the branch/warehouse list-scope fix, a pre-launch migration consolidation (`V1`–`V5`, no gap), a database audit that found and fixed one N+1 the list-scope fix had introduced. |
-| Next action | **Phase 2** — `catalog` + `partner`. No plan doc yet; write one and stop for approval, per the standing workflow. |
+| Current phase | **Phase 2 in progress** — `catalog` complete (plan 05): six aggregates (`category`, `uom`, `tax_code`, `product`, `uom_conversion`, `price_list`), full vertical slices, `V6__catalog.sql`. `partner` not started. |
+| Next action | `partner` — party with CUSTOMER/SUPPLIER roles, addresses, contacts. Write `docs/plans/06-partner.md` and stop for approval, per the standing workflow. |
 | Last updated | 2026-09-03 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 461 tests green (212 unit, 249 integration) |
+| Build | `./mvnw verify` — 544 tests green (233 unit, 311 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -60,11 +60,22 @@ Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mec
 
 ## Phase 2 — Catalog + Partner
 
-- [ ] `catalog` — product, category, UoM + conversions, tax code, price list
+- [x] `catalog` — `category`, `uom`, `tax_code`, `product` (variants, `attributes jsonb`, batch-tracking
+  flag), `uom_conversion`, `price_list`. Full vertical slices — entity, repository, service,
+  controller, published `api/query` (`ProductQuery`, `UomConverter`, `TaxCodeQuery`, `PriceQuery`).
+  Plan: `docs/plans/05-catalog.md`. Tests: `CatalogRulesTest` (21, aggregate invariants, no DB),
+  `CatalogApiIT` (31, HTTP vertical slice), `CatalogPublishedApiIT` (13, `api/query` seeded with raw
+  SQL), `CatalogIsolationIT` (18, **test 6, third module**). 83 tests, all green — audited by
+  `module-auditor` after the first pass (see the decision-log entry below); the audit's findings,
+  once fixed, are most of the reason the count nearly doubled.
 - [ ] `partner` — party with CUSTOMER/SUPPLIER roles, addresses, contacts, terms
-- [ ] `batch` master (product, batch no, manufactured/expiry dates)
+- [x] ~~`batch` master~~ — **corrected in plan 05**: spec §5.1 assigns `batch` to `inventory`, not
+  `catalog`. What `product` actually owns is two columns, `is_batch_tracked` and `shelf_life_days`;
+  the `batch` table itself arrives in Phase 3 with the ledger it belongs to.
 
-**Exit criterion:** master data CRUD with scope enforcement working.
+**Exit criterion:** master data CRUD with scope enforcement working. **Met for `catalog`** — test 6
+passes a third time (`CatalogIsolationIT`), on a module whose only scope is organization (no
+branch/warehouse granularity, per plan 05's permission design).
 
 ---
 
@@ -110,6 +121,29 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
 - [ ] **Test 9** end-to-end
 
 **Exit criterion:** Test 9 passes. This is V1.
+
+---
+
+## Phase 6 (V1.1) — Manufacturing
+
+Not deferred indefinitely — confirmed with the human this is the immediate next phase once V1
+ships, not "someday." Named `manufacturing`, not `production` (the spec's deferred list still says
+"Production"; that collides with this project's constant use of "production" to mean the deployment
+environment — see memory `oakebase-dairy-supply-chain`). Needs Phase 3's ledgers proven first, which
+is why it isn't inside V1 itself: a work order posts to `stock_movement`/`stock_balance`, and V1's
+own timeline (~1 month, solo) doesn't hold if a module comparable in size to Purchasing or Sales is
+added before those already-scoped phases ship. Concrete design case: 100kg raw milk → some yield of
+ghee, cost flowing from the bulk purchase price plus processing cost through to the finished
+product's booked cost — the real business, not a generic BOM example. Design when this phase
+starts; nothing to plan yet.
+
+- [ ] `bill_of_material` — input product + quantity → output product + quantity (yield)
+- [ ] `work_order` — its own state machine, comparable to `purchase_order`/`sales_order`
+- [ ] Posting: consume inputs, produce outputs, one transaction — a new concurrency-sensitive path
+- [ ] Cost attribution: consumed inputs' moving-average cost + recorded processing cost → output's
+      booked cost
+
+**Exit criterion:** not yet defined — write it when this phase is actually designed.
 
 ---
 
@@ -265,6 +299,66 @@ Every local Postgres container was removed and rebuilt from empty before verifyi
 | 2026-09-03 | **`BranchService.listFor` / `WarehouseService.listFor` check the organization-wide grant once, before falling back to a per-row check that costs no further query.** Measured before the fix: an org-wide admin listing 10 branches cost 11 queries — the per-row `authorization.has(..., ScopeRef.branch(id))` call misses the exact-scope match for an org-level grant and falls through to `ancestorsOf`, a database read resolving each branch's owning organization, even though every row already belongs to the one organization `listFor` was called with. | Self-inflicted: introduced by the branch/warehouse list-scope fix earlier the same day (correctness fix, unmeasured performance cost). Caught during a database audit prompted directly, verified by Hibernate statistics (`ListScopeQueryCountIT`) before and after — 10 branches now costs exactly 1 query for an org-wide admin, 1 for a branch-scoped one. Both counts asserted, not estimated; the fix mutated back to the old shape and confirmed the tests go red. `OrganizationService.findAll` uses the identical per-row `has()` pattern and is **not** affected — `ORGANIZATION`-type scope has no ancestor to resolve, ever, so its per-row check never touches the database regardless of grant level. |
 
 Rest of the audit (FK indexing, JSONB bounds, connection pool, tenant-isolation query patterns, soft-delete, cascade behaviour) checked and found sound for what exists today — Phase 1 only (`platform`, `identity`, `organization`); Phase 3's ledgers don't exist yet, so most of a generic database-audit checklist (composite indexes for high-frequency business queries, audit-table partitioning, keyset pagination at scale) has no real table to apply to. Recorded in full in the session transcript rather than repeated here; nothing else changed.
+
+### 2026-09-03 — catalog design decisions, and Manufacturing's place on the roadmap
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-03 | **`catalog` is per-organization, not shared deployment-wide** — the spec's dependency matrix (no edge to `organization`) read literally the other way. `product`, `category`, `price_list` all get `organization_id`; `uom`/`tax_code` stay global reference data. | Confirmed directly rather than guessed, the same way `identity.role`'s organization-binding was (plan 04) — asking first cost one question, guessing wrong would have cost a schema rebuild. |
+| 2026-09-03 | **`product` carries a rich common schema (brand, barcode, manufacturer, net weight, pack size, country of origin, reorder point) plus an `attributes jsonb` escape hatch**, and a nullable one-level `parent_product_id` for variant grouping (pack sizes of the same item). | The real catalog spans milk, ghee, cheese, butter, furniture, hand wash — a fixed column set can't hold all of them without either mostly-empty columns or perpetual schema growth. Rule applied: if inventory/purchasing/sales will ever filter or sum on a field, it's a real column; if it's only ever displayed, it goes in `attributes`. Quality variants (grade A vs B) need no new mechanism — they're just two `product` rows, already supported. |
+| 2026-09-03 | **Manufacturing (raw milk → ghee/cheese/butter, with cost roll-up) is named, scheduled, and explicitly *not* inside V1.** Confirmed with the human: it lands immediately after V1 ships (Phase 6 / V1.1), not indefinitely deferred and not squeezed into V1's original ~1-month scope either. Renamed from the spec's "Production" to `manufacturing` — "production" collides with this project's constant use of the word for the deployment environment. | Manufacturing needs Phase 3's ledgers proven first regardless of which side of "V1 done" it sits on — a work order has nothing to post stock movements to until `stock_movement`/`stock_balance` exist. Real business case (100kg milk → ghee, cost flowing through) recorded in memory `oakebase-dairy-supply-chain`, not just a generic BOM placeholder. |
+
+### 2026-09-03 — catalog implementation complete (plan 05)
+
+Six aggregates, in build order: `Uom`, `TaxCode` (global, prove the pattern), `Category` (simplest
+organization-scoped), `Product` (variants, `attributes jsonb`, batch-tracking invariant), `UomConversion`
+(child of `Product`, create/delete only — no `AuditableEntity`, same shape as `identity.RoleAssignment`),
+`PriceList` (organization+product, upsert via `PUT`). `V6__catalog.sql` verified against real Postgres
+(`BaselineMigrationIT`) after each addition, not just at the end.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-03 | **`catalog` gets a `ModuleBoundaryTest` exception to import `organization.api`.** The spec's dependency matrix shows no edge; `catalog` needs it to validate `organizationId` against a real, active organization the same way every other organization-scoped module does. Recorded as a correction in plan 05 before implementing, not discovered mid-slice. | The matrix predates the per-organization-catalog decision two entries above — the edge follows directly from it. Verified: `catalog` still imports only `organization.api`, never its tables or internals; the boundary test's other seven rules are untouched. |
+| 2026-09-03 | **`Uom`/`TaxCode` reads are checked by iterating the caller's grants directly (`caller.grants().stream().anyMatch(...)`), not through `AuthorizationService.has`/`require`.** Both are global — visible to every organization, per the second decision above — so there is no single `ScopeRef` meaning "everywhere" for the ordinary two-argument check to take. `UOM_MANAGE`/`TAX_CODE_MANAGE` still go through the normal `require(permission, ScopeRef.organization(callerOrg))` path; only the read side needs the exception, and only because the data itself isn't organization-scoped. | A grant-iteration bypass of `AuthorizationService` is exactly the kind of thing that could hide a real bug, so it's confined to two read paths, commented at both call sites, and covered by `CatalogApiIT`'s global-visibility tests rather than asserted only by inspection. |
+| 2026-09-03 | **`Category`/`Product` authorize by loading the row first, then checking `CATEGORY_READ`/`PRODUCT_READ` at its owning organization** — `requireReadable(id)` — rather than taking an `organizationId` parameter the way `Warehouse`/`Branch` scope checks do. Neither has its own `ScopeType`; the only scope that exists for either is the organization, and the only way to learn which one a given row belongs to is to read it. A 403 on the permission check is downgraded to the identical `NOT_FOUND` a missing row would give (rule 16) — a 403 would confirm the row exists. `UomConversionService` and `PriceListService` reuse these two methods (widened from `private` to package-private) rather than re-deriving the same check, since both hang a sub-resource off `Product` and need the identical question answered the identical way. | Matches the plan's own API surface exactly — `GET/PUT/archive/activate /categories/{id}` and `/products/{id}` take no `organizationId`, only the list endpoints do. Verified by `CatalogIsolationIT`, which is test 6 for a third module: an organization-A admin reading organization B's category or product by direct id gets the same `NOT_FOUND` body as a nonexistent id, and listing organization B returns `[]`, not a 403 or everything. |
+| 2026-09-03 | **`price_list`'s upsert `PUT` accepts an optional `If-Match`** (`ETag.optional`, a new method alongside the existing `require`) — enforced only when a price already exists for the product; ignored on the call that creates the first one, since there is no version yet to match. | The alternative — always requiring `If-Match` — has no answer for what a client sends before any price has ever been set. Verified by `CatalogApiIT.upsertIsOneRow`: first `PUT` with no header creates (200, version 0), second `PUT` with `"0"` updates the same row (version 1), and a row-count query against `catalog.price_list` confirms one row, not two. A third test confirms a missing `If-Match` on an *existing* price is still `428`, so the exception is narrow, not a general weakening. |
+
+First pass: 66 catalog-specific tests. The `module-auditor` run below found real defects this pass
+had missed; see that section for the count after fixing them.
+
+### 2026-09-03 — module-auditor pass on `catalog`, and the fixes
+
+Run per the session protocol ("run `module-auditor` when a module is done") immediately after the
+first pass above. It measures rather than opines — every finding below was proven by running
+something (a temporary integration test, a mutation, a Hibernate statistics count), not asserted by
+reading. Two HIGH, eight MEDIUM, eleven LOW. All fixed; none rejected.
+
+| Severity | Finding | Fix |
+|---|---|---|
+| HIGH | One-level-deep variant rule broken on **update**: `requireValidParent` only checked the proposed parent's own parent, never whether *this* product already had variants — two ordinary requests (A→B, then B→A's-new-parent) built a depth-2 chain with neither individually looking illegal. | `requireValidParent` now checks both directions; new `ProductRepository.existsByParentProductId`; new `PRODUCT.ALREADY_HAS_VARIANTS` code. `CatalogApiIT.twoEdgesCannotBuildADepth2Chain` proves it. |
+| HIGH | `PRODUCT.PARENT_CROSS_ORGANIZATION` vs `PRODUCT.PARENT_NOT_FOUND` was a cross-organization existence oracle (rule 16) — a caller could learn whether a random id was a real product in an organization it cannot otherwise see. | Collapsed to one code, `PRODUCT_PARENT_NOT_FOUND`, backed by one query (`existsByIdAndOrganizationId`). `CatalogApiIT.parentErrorIsNotAnExistenceOracle` asserts the identical response for both cases. |
+| MEDIUM | Price sub-resource authorization (`PRICE_READ`/`PRICE_MANAGE`, `requireMatchingOrganization`) was asserted by nothing — mutating all three checks away left 48/48 catalog tests green, because the only existing "isolation" test failed one step earlier at `PRODUCT_READ`. | Four new `CatalogIsolationIT` cases with accounts holding `PRODUCT_READ`/`PRODUCT_MANAGE` but deliberately **not** `PRICE_*`, plus a positive control and an organization-mismatch case. |
+| MEDIUM | Conversions' `PRODUCT_MANAGE` requirement was equally untested — downgrading to `PRODUCT_READ` on create/delete also left everything green. Conversions had **no** isolation test at all. | `CatalogIsolationIT` gained a read-only account proving 403 on create/delete, a positive control, and full cross-organization coverage (list/create/delete all 404 on another organization's product). |
+| MEDIUM | Archiving a category made every product filed under it un-updatable — even a rename — because `update` re-validated `categoryId` unconditionally against a full-replace request that echoes the existing (now-archived) value back. | `ProductService.update` now re-validates `categoryId` only when it is actually changing, mirroring the barcode check two lines above. Regression test: `archivingDoesNotFreezeItsProducts`. |
+| MEDIUM | `isBatchTracked` failed **open** for an unknown product (`orElse(false)` — "no batch required"), the opposite safety direction from the comment's own cited precedent (`WarehouseQuery.allowsNegativeStock`, where `false` is the strict answer). | Flipped to `orElse(true)`; javadoc now states the polarity explicitly rather than borrowing a comparison that pointed the wrong way. |
+| MEDIUM | `countryOfOrigin`, `netWeight`, `reorderPoint` had no aggregate or request-level guard — bad input reached the database `CHECK` first and surfaced as a generic 409 `COMMON.VALIDATION_FAILED` describing a different failure than the one that occurred. | Three guards added to `Product.apply`, matching the DB constraints exactly; `@Positive`/`@PositiveOrZero`/`@Pattern` added to both request records as a second, faster-failing layer. Six new `CatalogRulesTest` cases. |
+| MEDIUM | A price with more than four decimal places was silently rounded by `NUMERIC(19,4)` — the `PUT` response echoed the unrounded value, so the caller believed it stored something the row did not hold. | `PriceList.requireValid` (now `public static`, shared with the race-safe insert path below) rejects scale > 4. Test: `tooManyDecimalPlacesRejected`, asserting both the 400 and that nothing was written. |
+| MEDIUM | `Uom`/`TaxCode`'s global-read exception (grants checked directly, not through `AuthorizationService`) skipped the `SECURITY.PERMISSION_DENIED` audit entry every other denial in the system writes — and its message named the exact permission code, where every other denial says only "You do not hold this permission in this scope." | Both services now inject `AuditLog` and record the identical entry shape `AuthorizationServiceImpl.require` does; message brought into line with the standard wording. |
+| MEDIUM | The price upsert was a plain read-check-write: two callers racing to set the *first* price for one product could both pass the "does a row exist" check, and the loser hit a raw unique-constraint violation reported as a generic conflict. | `PriceListRepository.insertIfAbsent` — a native `INSERT ... ON CONFLICT (organization_id, product_id) DO NOTHING` — lets Postgres itself decide the winner; a `0` return means a row now exists, so the loser falls straight into the ordinary versioned-update path, which is the correct answer. |
+| LOW | `UomConversion`'s factor-positive rule threw `IllegalArgumentException` — the one place in the module that broke "one exception class, a new failure is a new `ErrorCode`". | New `CatalogError.CONVERSION_FACTOR_NOT_POSITIVE`, thrown as a `DomainException` like every other rule in the file. |
+| LOW | `UomConversionService` reported an inactive unit of measure as the module-level `UOM_NOT_FOUND` (404) instead of `PRODUCT_UOM_NOT_FOUND` (400) — the identical condition `ProductService` reports the second way, and the 404 read as "the product does not exist." | Reuses `PRODUCT_UOM_NOT_FOUND`, documented at the call site. |
+| LOW | Four false or stale comments: the migration claimed the one-level-deep rule was aggregate-enforced (it is service-enforced); the plan claimed a raw-SQL `CHECK`-constraint test existed for shelf life (it did not — only a valid-insert test did); `UOM_MANAGE`/`TAX_CODE_MANAGE`'s descriptions promised an "archive" capability that has no endpoint; `AuditLog`'s own javadoc said entries are "written in the same transaction" when the implementation deliberately uses `REQUIRES_NEW`, its opposite. | All four corrected. The missing test was also added for real — `CatalogPublishedApiIT.shelfLifeCheckConstraintFiresOnRawSql` — rather than just fixing the claim about it. |
+| LOW | `UomConverter`'s name and javadoc promised a quantity-conversion method that plan 05 shipped without — nothing outside the module needs one yet. | Javadoc rewritten to state the interface is lookup-only by design, and why (no second caller yet — the guide's own anti-speculation rule), rather than promising a future it doesn't own. |
+| LOW | Dead code: an unused `Objects_equals` helper (superseded by `java.util.Objects.equals` at both call sites but never deleted), `CategoryRepository.existsByIdAndStatus`, `ProductRepository.existsByIdAndOrganizationIdAndStatus` — none referenced anywhere. | Deleted, confirmed by grep across `src/main` and `src/test` first. |
+| LOW | `@Transactional` placed above the javadoc on three `update()` methods, orphaning the comment from the method it documents; `ProductService.requireReadable` carried two consecutive javadoc blocks, only the second of which actually attaches. | Reordered in all three services; the two blocks on `requireReadable` merged into one. |
+| LOW | Four indexes were redundant prefixes of an existing composite unique index on the same table (`category`/`product`/`uom_conversion`/`price_list`'s own `organization_id`- or `product_id`-only index, each already served by a unique constraint starting with that column) — write amplification for no read benefit. | Dropped directly in `V6__catalog.sql` (pre-launch; no `ALTER` needed), each replaced with a one-line comment explaining which constraint already serves it. |
+| LOW | Plan 05's own hand-verification curl walkthrough sent `organizationId` as a query parameter on `POST /products` (the field lives in the body), `isBatchTracked` instead of the real field `batchTracked`, and predicted the wrong error code — Jackson silently dropped the unknown field rather than rejecting the request, so running the documented commands would create a product the human believed was batch-tracked when it was not. | Curl block corrected to match the shipped API. Separately: `spring.jackson.deserialization.fail-on-unknown-properties: true` added to `application.yaml` — app-wide, not catalog-only — closing the silent-typo class of bug everywhere, not just in this one example. Verified against the full suite (not just catalog) before keeping it; nothing elsewhere in the app depended on the lenient behavior. |
+
+**83 catalog-specific tests** (up from 66 before the audit — the gap is almost entirely the missing
+authorization and isolation coverage the audit found): `CatalogRulesTest` (21, no database),
+`CatalogApiIT` (31), `CatalogPublishedApiIT` (13), `CatalogIsolationIT` (18, test 6). Full suite: 544
+green (233 unit, 311 integration), zero regressions elsewhere. `docs/api/permission-catalog.md` and
+`docs/api/error-catalog.md` regenerated.
 
 ---
 

@@ -44,6 +44,20 @@ public final class ETag {
     }
 
     /**
+     * For an upsert endpoint, where the header is meaningless the first time — there is no version
+     * to match against a resource that does not exist yet. Empty means absent; a client sending one
+     * anyway for a row that turns out not to exist is harmless and is not enforced.
+     *
+     * @throws DomainException {@code 412} if present but unparseable
+     */
+    public static java.util.Optional<Long> optional(String ifMatch) {
+        if (ifMatch == null || ifMatch.isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(require(ifMatch));
+    }
+
+    /**
      * @throws DomainException {@code 428} if absent, {@code 412} if unparseable
      */
     public static long require(String ifMatch) {

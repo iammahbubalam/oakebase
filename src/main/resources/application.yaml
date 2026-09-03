@@ -12,6 +12,15 @@ spring:
   application:
     name: oakebase
 
+  jackson:
+    deserialization:
+      # A typo'd field name in a state-changing request body is otherwise a silent no-op: the
+      # field is dropped, the request still succeeds, and the caller believes it set something it
+      # never did. Caught during the catalog module audit — the plan's own example curl sent
+      # "isBatchTracked" against a field actually named "batchTracked" and got a 201 with the flag
+      # left false.
+      fail-on-unknown-properties: true
+
   jpa:
     hibernate:
       # Never anything else. Flyway owns the schema; Hibernate only checks it agrees.

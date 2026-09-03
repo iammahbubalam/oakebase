@@ -10,7 +10,22 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 12 | 2 |
+| 22 | 3 |
+
+## CATALOG
+
+| Code | Allows |
+|---|---|
+| `CATALOG.CATEGORY_MANAGE` | Create, rename and archive categories. |
+| `CATALOG.CATEGORY_READ` | View categories within an organization. |
+| `CATALOG.PRICE_MANAGE` | Set a product's current selling price. |
+| `CATALOG.PRICE_READ` | View a product's current selling price. |
+| `CATALOG.PRODUCT_MANAGE` | Create, edit and archive products, and manage their unit-of-measure conversions. |
+| `CATALOG.PRODUCT_READ` | View products within an organization. |
+| `CATALOG.TAX_CODE_MANAGE` | Create and rename tax codes. Global: affects every organization. |
+| `CATALOG.TAX_CODE_READ` | View tax codes and their rates. Global — visible to every organization. |
+| `CATALOG.UOM_MANAGE` | Create and rename units of measure. Global: affects every organization. |
+| `CATALOG.UOM_READ` | View units of measure. Global — visible to every organization. |
 
 ## IDENTITY
 

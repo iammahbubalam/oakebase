@@ -124,7 +124,15 @@ class ModuleBoundaryTest {
                         "inventory", "accounting", "purchasing", "sales")
 
                 .whereLayer("organization").mayOnlyBeAccessedByLayers(
-                        "identity", "inventory", "accounting", "purchasing", "sales")
+                        "identity", "catalog", "inventory", "accounting", "purchasing", "sales")
+                // catalog added post-hoc, not in the original spec matrix: the matrix predates the
+                // decision (plan 05) that product/category/price_list are organization-scoped.
+                // Without this, nothing could validate an organizationId stamped on a product
+                // against a real, active organization — every other module that stamps one
+                // (identity's RoleAssignmentService.owningOrganization) validates it through
+                // organization's published api/query, and catalog would otherwise be the one place
+                // in the codebase trusting an organization id on faith. Still no cross-module FK
+                // (rule 4) — a query-time existence check only.
                 // Nothing imports identity. Every module needs an authorization check, and
                 // identity already depends on organization for scope assignments — so letting
                 // organization import identity back would be a cycle this test would fail on.
