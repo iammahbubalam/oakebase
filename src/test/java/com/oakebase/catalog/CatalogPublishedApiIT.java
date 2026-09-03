@@ -110,7 +110,7 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     @DisplayName("findAll includes archived units, ordered by code")
     void uomFindAll() {
         List<UomView> found = uoms.findAll();
-        assertThat(found).extracting(UomView::id).contains(activeUom, archivedUom);
+        assertThat(found).extracting(view -> view.id()).contains(activeUom, archivedUom);
         assertThat(found).extracting(view -> view.code().value()).isSorted();
     }
 
@@ -138,7 +138,7 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("findAll lists every tax code")
     void taxCodeFindAll() {
-        assertThat(taxCodes.findAll()).extracting(TaxCodeView::id).contains(activeTaxCode);
+        assertThat(taxCodes.findAll()).extracting(view -> view.id()).contains(activeTaxCode);
     }
 
     // ---------------------------------------------------------------- ProductQuery

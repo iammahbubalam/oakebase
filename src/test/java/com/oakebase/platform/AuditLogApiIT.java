@@ -1,6 +1,5 @@
 package com.oakebase.platform;
 
-import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.platform.internal.service.AuditLogQuery;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
@@ -17,7 +16,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
