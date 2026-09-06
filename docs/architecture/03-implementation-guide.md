@@ -360,15 +360,17 @@ check that it does.**
 - [ ] No new `@Transactional` outside `internal/service`
 - [ ] `docs/PROGRESS.md` updated — slice checked off, decisions recorded
 - [ ] Manual verification steps written down and actually run
-- [ ] **Auditor run and its findings resolved** (§8)
+- [ ] **Both auditors run and their findings resolved** (§8) — this list is the quick-glance
+      version of `docs/DEFINITION_OF_DONE.md`, which the second auditor checks in full
 
 ---
 
-## 8. The auditor
+## 8. The auditors
 
-After each module, ask for the auditor by name:
+After each module, ask for an auditor by name:
 
 > *"audit the identity module with the module-auditor agent"*
+> *"run the definition-of-done-auditor against the catalog module"*
 
 **There is no list to browse, and looking for one wastes time.** `/agents` is a stub that only
 points at the directory. `/list-agents` shows other Claude **sessions** — your other terminals,
@@ -378,8 +380,20 @@ never appears there. You invoke one by asking for it by name.
 A newly written `.claude/agents/*.md` is picked up without restarting, though not always instantly.
 If the first request says the agent is unknown, wait a moment and ask again.
 
-It is defined in `.claude/agents/module-auditor.md`. It reviews against §6 specifically, and it is
-instructed to **measure rather than assume** — query counts, concurrency, mutation-testing the
-claims a test makes. Its findings are a starting point, not a verdict: it has been wrong before
-(it once reported a missing `@Component` that was present on the line above the one it quoted).
-**Verify each finding before acting on it, and say so when one does not hold.**
+**Two auditors, two different jobs:**
+
+- `.claude/agents/module-auditor.md` hunts for defects and ranks them by severity — concurrency,
+  N+1, transaction traps, null safety, false comments, package cohesion, tests that assert nothing.
+  It reviews against §6 specifically, and is instructed to **measure rather than assume** — query
+  counts, concurrency, mutation-testing the claims a test makes.
+- `.claude/agents/definition-of-done-auditor.md` is written project-agnostic (portable to any
+  codebase) and carries its own full checklist inline — folder structure, DDD, code quality,
+  concurrency, performance, reliability, security, observability, API readiness, testing, docs. In
+  this repo it additionally discovers and layers in `docs/DEFINITION_OF_DONE.md` (this project's
+  own §1 table, numbered rules, and other specifics) on top of its baseline. Broader and more
+  mechanical than the module-auditor: it reports which boxes are ticked, which are not, and which
+  are marked not-applicable with a reason — rather than free-form findings.
+
+Both are instructed to **measure rather than assume**, and both have been wrong before (the
+module-auditor once reported a missing `@Component` that was present on the line above the one it
+quoted). **Verify each finding before acting on it, and say so when one does not hold.**

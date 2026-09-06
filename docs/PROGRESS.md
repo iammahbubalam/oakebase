@@ -83,6 +83,15 @@ branch/warehouse granularity, per plan 05's permission design).
 
 Do not rush this one. Everything downstream assumes both ledgers are correct.
 
+- [ ] **Idempotency store + interceptor (rule 13), platform-level, before any endpoint in this phase
+  ships.** Not built anywhere yet — checked 2026-09-06, only reference to `Idempotency-Key` in the
+  whole codebase is `SecurityConfig`'s CORS allow-list, which lets the header through and does
+  nothing with it. Harmless gap today: a retried `POST /products` hits a unique-code constraint and
+  gets a clean 409. Not harmless here: a retried "post this stock movement" or "post this journal
+  entry" has no constraint to catch it — a duplicate looks like a second legitimate event, not an
+  error, and rules 1-3 already treat these ledgers as sole-source-of-truth and append-only, so a
+  duplicate can only be undone with a correcting entry, not a delete. One implementation, all
+  modules get it — build once, generically, first thing in this phase.
 - [ ] `stock_movement` append-only ledger, signed quantities, always references a source document
 - [ ] `stock_balance` derived row with `@Version`
 - [ ] `stock_reservation` + expiry sweep job
