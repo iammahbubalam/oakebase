@@ -165,7 +165,7 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("isBatchTracked reflects the stored flag, false for an unknown id")
+    @DisplayName("isBatchTracked reflects the stored flag, fails closed (true) for an unknown id")
     void productIsBatchTracked() {
         assertThat(products.isBatchTracked(batchTrackedProduct)).isTrue();
         assertThat(products.isBatchTracked(activeProduct)).isFalse();
