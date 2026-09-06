@@ -387,10 +387,12 @@ If the first request says the agent is unknown, wait a moment and ask again.
   It reviews against §6 specifically, and is instructed to **measure rather than assume** — query
   counts, concurrency, mutation-testing the claims a test makes.
 - `.claude/agents/definition-of-done-auditor.md` is written project-agnostic (portable to any
-  codebase) and carries its own full checklist inline — folder structure, DDD, code quality,
-  concurrency, performance, reliability, security, observability, API readiness, testing, docs. In
-  this repo it additionally discovers and layers in `docs/DEFINITION_OF_DONE.md` (this project's
-  own §1 table, numbered rules, and other specifics) on top of its baseline. Broader and more
+  codebase) and carries its own full checklist inline — **scope completeness against the module's
+  own plan and its fit against the module map/context diagram first**, then folder structure, DDD,
+  code quality, concurrency, performance, reliability, security, observability, API readiness,
+  testing, docs. In this repo it additionally discovers and layers in `docs/DEFINITION_OF_DONE.md`
+  (this project's own §1 table, numbered rules, and other specifics) on top of its baseline. Broader
+  and more
   mechanical than the module-auditor: it reports which boxes are ticked, which are not, and which
   are marked not-applicable with a reason — rather than free-form findings.
 

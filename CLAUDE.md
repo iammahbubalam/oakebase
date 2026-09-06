@@ -141,7 +141,9 @@ published under the human's name.
 7. **Before calling a module or feature "done," run the `definition-of-done-auditor` agent**
    (`.claude/agents/`). It carries its own project-agnostic checklist and layers
    `docs/DEFINITION_OF_DONE.md` on top — this project's folder table (guide §1, strictly), numbered
-   rules, and the rest. Architecture, DDD, code quality, concurrency, performance, reliability,
-   security, observability, API readiness, testing, docs — every box has evidence (a test, a
-   measurement, a grep), not an
+   rules, and the rest. **Scope completeness and system fit first** — every planned item actually
+   shipped, the module's published surface genuinely fits what the module map says depends on it —
+   then architecture, DDD, code quality, concurrency, performance, reliability, security,
+   observability, API readiness, testing, docs. Every box has evidence (a test, a measurement, a
+   grep), not an
    opinion. A box that doesn't apply gets a stated reason in the module's plan, not a silent skip.
