@@ -5,6 +5,7 @@ import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
 import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.view.BranchView;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
@@ -30,23 +31,26 @@ import static com.oakebase.organization.internal.error.OrganizationError.BRANCH_
 /**
  * The transaction boundary for branches.
  *
- * <p>Three things live here that {@link Branch} cannot enforce alone, because each needs a
- * repository: the owning organization exists and is active, the code is free within that
- * organization, and no active warehouse blocks archiving.
+ * <p>Two things live here that {@link Branch} cannot enforce alone, because each needs a
+ * repository: the owning organization exists and is active, and the code is free within that
+ * organization. There is no warehouse guard on archive — see {@link #archive}: warehouses belong
+ * to the organization, not to a branch, so archiving one strands nothing.
  */
 @Service
 @Transactional(readOnly = true)
 public class BranchService implements BranchQuery {
 
     private final AuthorizationService authorization;
+    private final AuditLog audit;
     private final BranchRepository branches;
     private final OrganizationRepository organizations;
 
     BranchService(BranchRepository branches, OrganizationRepository organizations,
-                  AuthorizationService authorization) {
+                  AuthorizationService authorization, AuditLog audit) {
         this.branches = branches;
         this.organizations = organizations;
         this.authorization = authorization;
+        this.audit = audit;
     }
 
     /**
@@ -58,11 +62,22 @@ public class BranchService implements BranchQuery {
      * {@code findByOrganization} — deliberately do <em>not</em> check. They are a module-to-module
      * contract, called on behalf of a caller the other module has already authorized; requiring a
      * permission there would mean {@code identity} needed branch permissions to validate a scope.
+     *
+     * <p><strong>Audits the denial.</strong> {@link AuthorizationService#require} writes
+     * {@code SECURITY.PERMISSION_DENIED} on every refusal; this method denies through {@code has()}
+     * instead, specifically so an out-of-scope caller gets the same 404 an absent id would (rule
+     * 16) rather than the 403 {@code require} throws. That downgrade silently took the audit trail
+     * with it — cross-branch id enumeration, the exact attack this module exists to catch, left
+     * zero trace. Found by the definition-of-done audit, 2026-09-06.
      */
     private void requireRead(UUID branchId) {
         // 404, not 403. A 403 confirms the branch exists, which is exactly the cross-branch
-        // information leak this rule exists to prevent (rule 15).
+        // information leak this rule exists to prevent (rule 16).
         if (!authorization.has(OrganizationPermission.BRANCH_READ, ScopeRef.branch(branchId))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", branchId,
+                    Map.of("permission", OrganizationPermission.BRANCH_READ.code(),
+                            "scopeType", "BRANCH",
+                            "principal", authorization.current().id().toString()));
             throw new DomainException(BRANCH_NOT_FOUND,
                     "No branch with id " + branchId + ".");
         }

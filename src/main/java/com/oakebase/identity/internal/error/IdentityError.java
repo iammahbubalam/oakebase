@@ -45,6 +45,9 @@ public enum IdentityError implements ErrorCode {
     ROLE_CODE_TAKEN("IDENTITY.ROLE_CODE_TAKEN", Problem.CONFLICT,
             "Another role already uses this code. Role codes are unique and cannot be changed once set."),
 
+    ROLE_CODE_RESERVED("IDENTITY.ROLE_CODE_RESERVED", Problem.CONFLICT,
+            "This code is reserved for a system role and cannot be used for an organization-scoped one."),
+
     ROLE_IS_SYSTEM("IDENTITY.ROLE_IS_SYSTEM", Problem.CONFLICT,
             "This is a system role. It can be assigned but never edited, archived or deleted — otherwise SUPER_ADMIN would be one careless update away from harmless."),
 

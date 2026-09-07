@@ -46,10 +46,30 @@ import java.util.UUID;
 public class PrincipalLookup {
 
     /**
-     * The role whose holder bypasses permission checks. Matched by code because the bypass is an
-     * explicit branch in {@code AuthorizationServiceImpl}, not a role that happens to hold every
-     * permission — a role listing them all would silently miss a new module's permissions until
-     * someone remembered to add them. Plan 02 §9.
+     * The role whose holder bypasses permission checks — an explicit branch in
+     * {@code AuthorizationServiceImpl}, not a role that happens to hold every permission (a role
+     * listing them all would silently miss a new module's permissions until someone remembered to
+     * add them). Plan 02 §9.
+     *
+     * <p><strong>Matched by code alone once, and that was a privilege-escalation hole.</strong>
+     * Plan 04 replaced the single global {@code UNIQUE(code)} on {@code identity.role} with two
+     * partial indexes — one unique among platform-wide roles, one unique per organization — so
+     * that "CASHIER" in org A and "CASHIER" in org B can coexist. That also meant nothing stopped
+     * an <em>organization-scoped</em> role from taking the code {@code SUPER_ADMIN}. An org admin
+     * holding {@code ROLE_MANAGE}+{@code ROLE_ASSIGN} could create exactly that role, assign it to
+     * an accomplice, and the check below — matching on {@code role.getCode()} only — made that
+     * accomplice a genuine platform super admin. Proven with a temporary test during the
+     * definition-of-done audit dated 2026-09-06.
+     *
+     * <p>The fix is {@link #isGenuineSuperAdmin}: {@code RoleService.create} can never produce a
+     * {@link Role#isSystemRole()} row — there is no endpoint for it, only {@code V5__seed_identity.
+     * sql}'s {@code Role.createSystem} call does — so requiring {@code isSystemRole()} closes the
+     * hole no matter what code an attacker's role carries. {@code isPlatformWide()} and an
+     * {@code ACTIVE} status check are added for the same reason every invariant here gets belt and
+     * braces: {@code role_organization_matches_system_flag} already ties {@code isSystemRole()} to
+     * {@code isPlatformWide()} at the database level, and {@code role_super_admin_code_is_system_only}
+     * (added in the same fix) reserves this code for a system role even against a bug that bypasses
+     * the service entirely.
      */
     private static final String SUPER_ADMIN = "SUPER_ADMIN";
 
@@ -84,7 +104,7 @@ public class PrincipalLookup {
 
         boolean superAdmin = held.stream()
                 .map(assignment -> byId.get(assignment.getRoleId()))
-                .anyMatch(role -> role != null && SUPER_ADMIN.equals(role.getCode().value()));
+                .anyMatch(PrincipalLookup::isGenuineSuperAdmin);
 
         Set<Grant> grants = new HashSet<>();
         for (RoleAssignment assignment : held) {
@@ -101,6 +121,24 @@ public class PrincipalLookup {
 
         return Optional.of(new CurrentUser(account.getId(), PrincipalType.STAFF,
                 account.getDisplayName(), superAdmin, grants));
+    }
+
+    /**
+     * Whether holding this role grants the platform-wide bypass — see {@link #SUPER_ADMIN}'s
+     * javadoc for the incident this replaced a weaker check for.
+     *
+     * <p>{@code isSystemRole()} is the load-bearing check: no application code path can ever
+     * produce a role with this flag set, only {@code V5__seed_identity.sql}. {@code isPlatformWide()}
+     * and the {@code ACTIVE} status are checked too — belt and braces, not redundant with
+     * {@code isSystemRole()} alone, since a future migration or repair script could in principle
+     * touch one without the other even though today's schema ties them together.
+     */
+    private static boolean isGenuineSuperAdmin(Role role) {
+        return role != null
+                && role.isSystemRole()
+                && role.isPlatformWide()
+                && role.getStatus() == LifecycleStatus.ACTIVE
+                && SUPER_ADMIN.equals(role.getCode().value());
     }
 
     /** One query for every role held, permissions included — see {@code RoleRepository}. */

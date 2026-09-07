@@ -67,6 +67,7 @@ public class RoleService {
             throw new DomainException(IdentityError.ROLE_CODE_TAKEN,
                     "Another role in this organization already uses the code " + code + ".");
         }
+        requireCodeNotReserved(code);
 
         UUID id = roles.save(Role.create(organizationId, code, command.name(),
                 command.description(), requested)).getId();
@@ -170,6 +171,32 @@ public class RoleService {
                 .filter(role -> role.belongsTo(organizationId))
                 .orElseThrow(() -> new DomainException(IdentityError.ROLE_NOT_FOUND,
                         "No role with id " + roleId + "."));
+    }
+
+    /**
+     * Refuses to let an organization-scoped role take a code that already belongs to a system
+     * role — {@code SUPER_ADMIN} today, whatever else is seeded tomorrow.
+     *
+     * <p>Belt to the database's braces: {@code role_super_admin_code_is_system_only} already
+     * refuses this at the schema level, so a bypass of this service could not create the row
+     * either. This half exists so the refusal is a clean {@code IDENTITY.ROLE_CODE_RESERVED},
+     * not a raw constraint violation surfacing as a generic conflict — and so the check runs
+     * before {@code Role.create} rather than being discovered only at flush.
+     *
+     * <p><strong>The gap this closes:</strong> before this fix, an organization admin holding
+     * {@code ROLE_MANAGE} + {@code ROLE_ASSIGN} could create a role coded {@code SUPER_ADMIN} in
+     * their own organization — {@link #existsByCodeAndOrganizationId} above only checks
+     * uniqueness *within* an organization, and plan 04's two partial unique indexes never checked
+     * across the platform-wide/organization-scoped split. {@code PrincipalLookup} matched the
+     * bypass on the role's code alone, so assigning that role made the recipient a genuine
+     * platform super admin. See {@code PrincipalLookup.SUPER_ADMIN}'s javadoc for the full
+     * incident; fixed there and here together, 2026-09-06.
+     */
+    private void requireCodeNotReserved(Code code) {
+        if (roles.findByCode(code).filter(Role::isSystemRole).isPresent()) {
+            throw new DomainException(IdentityError.ROLE_CODE_RESERVED,
+                    "The code " + code + " is reserved for a system role.");
+        }
     }
 
     /**

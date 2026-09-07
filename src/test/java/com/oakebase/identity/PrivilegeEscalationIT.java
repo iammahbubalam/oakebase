@@ -431,6 +431,96 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         }
     }
 
+    // ---------------------------------------------------------------- R5
+
+    @Nested
+    @DisplayName("R5 — the SUPER_ADMIN code cannot be squatted")
+    class SuperAdminCodeCannotBeSquatted {
+
+        /**
+         * <strong>This is the CRITICAL found by the definition-of-done audit, 2026-09-06.</strong>
+         * Before the fix: an actor holding {@code ROLE_MANAGE} + {@code ROLE_ASSIGN} + one ordinary
+         * permission — exactly R1's control, nothing more — created an organization-scoped role
+         * whose <em>code</em> was the literal string {@code SUPER_ADMIN}, assigned it to an
+         * accomplice, and {@code PrincipalLookup} (matching the bypass on the code alone) made that
+         * accomplice a genuine platform super admin: unconditional read/write on every
+         * organization, branch and warehouse, and the power to create new organizations
+         * ({@code OrganizationService.create}'s only gate is the same flag). R2 could not stop it —
+         * the role carried no {@code IDENTITY.*} permission at all, so R4's own subset check was
+         * vacuously satisfied, the identical shape {@code systemRolesCannotBeDelegated} above
+         * already covers for the *real* system role. This test is that same attack, through the
+         * door plan 04's two partial unique indexes opened: nothing checked a code across the
+         * platform-wide/organization-scoped split.
+         */
+        @Test
+        @DisplayName("creating an organization-scoped role coded SUPER_ADMIN is refused")
+        void serviceRefusesTheReservedCode() {
+            authenticateAs(actorHolding(IdentityPermission.ROLE_MANAGE, IdentityPermission.ROLE_ASSIGN,
+                    TestPermissions.Code.ALPHA));
+
+            assertThatThrownBy(() -> roleService.create(organization(),
+                    new SaveRoleCommand("SUPER_ADMIN", "Impersonator", null,
+                            Set.of(TestPermissions.Code.ALPHA.code()))))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(PrivilegeEscalationIT::codeOf)
+                    .isEqualTo(IdentityError.ROLE_CODE_RESERVED);
+
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM identity.role
+                    WHERE code = 'SUPER_ADMIN' AND organization_id = ?
+                    """, Integer.class, organization()))
+                    .as("no organization-scoped row was written under the reserved code")
+                    .isZero();
+        }
+
+        /**
+         * Belt and braces: even a caller that bypasses {@code RoleService} entirely — a migration,
+         * a repair script, a future admin tool writing SQL directly — cannot create the row the
+         * exploit needed. {@code role_super_admin_code_is_system_only} refuses it at the database,
+         * independently of the application check above.
+         */
+        @Test
+        @DisplayName("the database itself refuses the reserved code on an organization-scoped row")
+        void databaseRefusesTheReservedCodeEvenBypassingTheService() {
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO identity.role (organization_id, code, name, system_role)
+                    VALUES (?, 'SUPER_ADMIN', 'Impersonator', false)
+                    """, organization()))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                    .hasMessageContaining("role_super_admin_code_is_system_only");
+        }
+
+        /**
+         * The other half of the same defect: {@code PrincipalLookup} granted the bypass to a role
+         * matching the code with <strong>no status check</strong>, so archiving the real
+         * {@code SUPER_ADMIN} role — the one action available to withdraw it from everyone at
+         * once — did not actually withdraw the bypass it grants. Operates on the row {@link
+         * TestIdentities#superAdminRole} shares across the whole test run; restored in a
+         * {@code finally} so no other test in this class or elsewhere sees it archived.
+         */
+        @Test
+        @DisplayName("an archived SUPER_ADMIN role no longer grants the bypass")
+        void archivedSuperAdminLosesTheBypass() {
+            UUID account = superAdmin();
+            assertThat(authenticateAs(account).superAdmin())
+                    .as("control: the bypass works while the role is active")
+                    .isTrue();
+
+            jdbc.update("UPDATE identity.role SET status = 'ARCHIVED' WHERE code = 'SUPER_ADMIN'");
+            try {
+                CurrentUser resolved = resolvers.stream()
+                        .filter(r -> r.type() == PrincipalType.STAFF).findFirst().orElseThrow()
+                        .resolve(account).orElseThrow();
+
+                assertThat(resolved.superAdmin())
+                        .as("archiving SUPER_ADMIN must actually withdraw the bypass it grants")
+                        .isFalse();
+            } finally {
+                jdbc.update("UPDATE identity.role SET status = 'ACTIVE' WHERE code = 'SUPER_ADMIN'");
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- the whole attack
 
     @Test

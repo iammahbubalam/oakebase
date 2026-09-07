@@ -5,6 +5,7 @@ import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand
 import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
@@ -45,12 +46,14 @@ import static com.oakebase.organization.internal.error.OrganizationError.WAREHOU
 public class WarehouseService implements WarehouseQuery {
 
     private final AuthorizationService authorization;
+    private final AuditLog audit;
     private final WarehouseRepository warehouses;
     private final OrganizationRepository organizations;
 
     WarehouseService(WarehouseRepository warehouses, OrganizationRepository organizations,
-                     AuthorizationService authorization) {
+                     AuthorizationService authorization, AuditLog audit) {
         this.authorization = authorization;
+        this.audit = audit;
         this.warehouses = warehouses;
         this.organizations = organizations;
     }
@@ -62,11 +65,21 @@ public class WarehouseService implements WarehouseQuery {
      *
      * <p>Published {@code api/query} methods deliberately do not check: they are a module-to-module
      * contract, called on behalf of a caller the other module has already authorized.
+     *
+     * <p><strong>Audits the denial.</strong> {@link AuthorizationService#require} writes
+     * {@code SECURITY.PERMISSION_DENIED} on every refusal; this method denies through {@code has()}
+     * instead, specifically so an out-of-scope caller gets the same 404 an absent id would (rule
+     * 16) rather than the 403 {@code require} throws. That downgrade silently took the audit trail
+     * with it. Found by the definition-of-done audit, 2026-09-06.
      */
     private void requireRead(UUID warehouseId) {
-        // 404, not 403 — a 403 confirms the warehouse exists (rule 15).
+        // 404, not 403 — a 403 confirms the warehouse exists (rule 16).
         if (!authorization.has(OrganizationPermission.WAREHOUSE_READ,
                 ScopeRef.warehouse(warehouseId))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", warehouseId,
+                    Map.of("permission", OrganizationPermission.WAREHOUSE_READ.code(),
+                            "scopeType", "WAREHOUSE",
+                            "principal", authorization.current().id().toString()));
             throw new DomainException(WAREHOUSE_NOT_FOUND,
                     "No warehouse with id " + warehouseId + ".");
         }

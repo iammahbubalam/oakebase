@@ -124,6 +124,17 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         return body(result);
     }
 
+    private JsonNode createWarehouse(UUID organizationId) throws Exception {
+        MvcResult result = perform(post(WAREHOUSES)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","code":"%s","name":"Main Store"}
+                                """.formatted(organizationId, uniqueCode("WH"))))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        return body(result);
+    }
+
     // ---------------------------------------------------------------- happy path
 
     @Nested
@@ -234,6 +245,27 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                     .isEqualTo("ORGANIZATION.HAS_ACTIVE_BRANCHES");
         }
 
+        /**
+         * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
+         * this exact guard in {@code OrganizationService.archive} and the suite stayed green — only
+         * the sibling branches check above was ever asserted. Without this, an organization with
+         * live warehouses could be archived, and its stock locations would still be real while the
+         * company that owns them was not.
+         */
+        @Test
+        @DisplayName("an organization with active warehouses cannot be archived")
+        void archiveGuardForWarehouses() throws Exception {
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
+            createWarehouse(organizationId);
+
+            MvcResult result = perform(post(ORGS + "/" + organizationId + "/archive"))
+                    .andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(409);
+            assertThat(body(result).get("code").stringValue())
+                    .isEqualTo("ORGANIZATION.HAS_ACTIVE_WAREHOUSES");
+        }
+
         @Test
         @DisplayName("archive then activate round-trips, and the row is never deleted")
         void archiveThenActivate() throws Exception {
@@ -263,6 +295,59 @@ class OrganizationApiIT extends AbstractIntegrationTest {
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue())
                     .isEqualTo("BRANCH.ORGANIZATION_INACTIVE");
+        }
+
+        /**
+         * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
+         * {@code BranchService.activate}'s {@code requireActiveOrganization} guard and the suite
+         * stayed green — its own javadoc calls the guard load-bearing ("a branch could become live
+         * inside a company that is not, and every downstream scope check would silently accept
+         * it"), and nothing was asserting it.
+         */
+        @Test
+        @DisplayName("a branch cannot be activated under an archived organization")
+        void cannotActivateBranchUnderArchivedOrganization() throws Exception {
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
+            UUID branchId = UUID.fromString(createBranch(organizationId).get("id").stringValue());
+            perform(post(BRANCHES + "/" + branchId + "/archive"));
+            // No active branches or warehouses remain, so the organization itself can archive.
+            perform(post(ORGS + "/" + organizationId + "/archive"));
+
+            MvcResult result = perform(post(BRANCHES + "/" + branchId + "/activate")).andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(409);
+            assertThat(body(result).get("code").stringValue())
+                    .isEqualTo("BRANCH.ORGANIZATION_INACTIVE");
+
+            String status = perform(get(BRANCHES + "/" + branchId)).andReturn()
+                    .getResponse().getContentAsString();
+            assertThat(status).as("still archived").contains("\"status\":\"ARCHIVED\"");
+        }
+
+        /**
+         * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
+         * {@code WarehouseService.create}'s service-level {@code requireCodeAvailable} check and
+         * the suite stayed green — the database constraint still catches the duplicate, but as a
+         * generic {@code COMMON.VALIDATION_FAILED} 409 rather than the module's own
+         * {@code WAREHOUSE.CODE_TAKEN}, so this also locks in the specific error contract.
+         */
+        @Test
+        @DisplayName("a duplicate warehouse code within one organization is refused")
+        void duplicateWarehouseCode() throws Exception {
+            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
+            String code = uniqueCode("DUPWH");
+
+            String payload = """
+                    {"organizationId":"%s","code":"%s","name":"First Store"}
+                    """.formatted(organizationId, code);
+            perform(post(WAREHOUSES).contentType(MediaType.APPLICATION_JSON).content(payload));
+
+            MvcResult second = perform(post(WAREHOUSES)
+                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andReturn();
+
+            assertThat(second.getResponse().getStatus()).isEqualTo(409);
+            assertThat(body(second).get("code").stringValue())
+                    .isEqualTo("WAREHOUSE.CODE_TAKEN");
         }
 
         @Test

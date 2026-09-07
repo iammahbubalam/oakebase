@@ -117,6 +117,31 @@ class BranchIsolationIT extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * <strong>Regression test, added 2026-09-06.</strong> Before the fix, {@code requireRead}
+     * denied through {@code AuthorizationService.has(...)} (so an out-of-scope caller gets 404, not
+     * 403 — the rule this whole class exists to prove) without ever calling {@code require(...)},
+     * the only method that writes {@code SECURITY.PERMISSION_DENIED}. Measured by the
+     * definition-of-done audit at zero rows before and after a real out-of-scope attempt — the
+     * exact attack this module exists to catch left no trace. This asserts the trace now exists.
+     */
+    @Test
+    @DisplayName("an out-of-scope read attempt is written to the audit log")
+    void outOfScopeReadIsAudited() throws Exception {
+        Integer before = jdbc.queryForObject("""
+                SELECT count(*) FROM platform.audit_log WHERE action = 'SECURITY.PERMISSION_DENIED'
+                """, Integer.class);
+
+        asManager(get("/api/v1/branches/" + branchB)).andExpect(status().isNotFound());
+
+        Integer after = jdbc.queryForObject("""
+                SELECT count(*) FROM platform.audit_log WHERE action = 'SECURITY.PERMISSION_DENIED'
+                """, Integer.class);
+
+        assertThat(after).as("the denial must leave a trace, even though the response is a 404")
+                .isEqualTo(before + 1);
+    }
+
     @Test
     @DisplayName("a branch outside scope is indistinguishable from one that does not exist")
     void outOfScopeLooksLikeAbsent() throws Exception {

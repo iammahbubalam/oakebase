@@ -5,6 +5,7 @@ import com.oakebase.organization.internal.service.command.UpdateOrganizationComm
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Organization;
@@ -44,6 +45,7 @@ import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZ
 public class OrganizationService implements OrganizationQuery {
 
     private final AuthorizationService authorization;
+    private final AuditLog audit;
     private final OrganizationRepository organizations;
     private final BranchRepository branches;
     private final WarehouseRepository warehouses;
@@ -51,8 +53,10 @@ public class OrganizationService implements OrganizationQuery {
     OrganizationService(OrganizationRepository organizations,
                         BranchRepository branches,
                         WarehouseRepository warehouses,
-                        AuthorizationService authorization) {
+                        AuthorizationService authorization,
+                        AuditLog audit) {
         this.authorization = authorization;
+        this.audit = audit;
         this.organizations = organizations;
         this.branches = branches;
         this.warehouses = warehouses;
@@ -64,11 +68,22 @@ public class OrganizationService implements OrganizationQuery {
      *
      * <p>Published {@code api/query} methods deliberately do not check — they are a module-to-module
      * contract, called on behalf of a caller the other module has already authorized.
+     *
+     * <p><strong>Audits the denial.</strong> {@link AuthorizationService#require} writes
+     * {@code SECURITY.PERMISSION_DENIED} on every refusal; this method denies through {@code has()}
+     * instead, specifically so an out-of-scope caller gets the same 404 an absent id would (rule
+     * 16) rather than the 403 {@code require} throws. That downgrade silently took the audit trail
+     * with it — id enumeration across organizations left zero trace, on the module whose entire
+     * purpose is scope isolation. Found by the definition-of-done audit, 2026-09-06.
      */
     private void requireRead(UUID organizationId) {
-        // 404, not 403 (rule 15).
+        // 404, not 403 (rule 16).
         if (!authorization.has(OrganizationPermission.READ,
                 ScopeRef.organization(organizationId))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", organizationId,
+                    Map.of("permission", OrganizationPermission.READ.code(),
+                            "scopeType", "ORGANIZATION",
+                            "principal", authorization.current().id().toString()));
             throw new DomainException(ORGANIZATION_NOT_FOUND,
                     "No organization with id " + organizationId + ".");
         }

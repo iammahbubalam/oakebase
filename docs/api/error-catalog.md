@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 65 | 7 |
+| 66 | 7 |
 
 ## BRANCH
 
@@ -71,6 +71,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `IDENTITY.INVALID_SESSION` | unauthenticated | This session is no longer valid. Sign in again. Reusing an old refresh token, or presenting one from a different device, ends every session in that chain. |
 | `IDENTITY.PERMISSIONS_RESTRICTED` | forbidden | Only a super admin may create or grant a role carrying IDENTITY permissions. Otherwise an administrator could build a role that hands out administration. |
 | `IDENTITY.PERMISSION_UNKNOWN` | validation | One or more permission codes are not declared by any module, or are no longer in use. See the permission catalog for the current list. |
+| `IDENTITY.ROLE_CODE_RESERVED` | conflict | This code is reserved for a system role and cannot be used for an organization-scoped one. |
 | `IDENTITY.ROLE_CODE_TAKEN` | conflict | Another role already uses this code. Role codes are unique and cannot be changed once set. |
 | `IDENTITY.ROLE_EMPTY` | validation | A role must grant at least one permission. A role granting nothing cannot be assigned to anyone. |
 | `IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS` | forbidden | You cannot create or edit a role granting permissions you do not hold yourself. Without this rule, anyone who can manage roles could build one granting everything and assign it. |

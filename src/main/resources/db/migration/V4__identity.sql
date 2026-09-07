@@ -79,7 +79,16 @@ CREATE TABLE identity.role
     -- platform-wide role that is not seeded, or a seeded org-scoped template) it is a new,
     -- deliberate migration, not a constraint loosened now for a need that does not exist yet.
     CONSTRAINT role_organization_matches_system_flag
-        CHECK ((organization_id IS NULL) = system_role)
+        CHECK ((organization_id IS NULL) = system_role),
+    -- CRITICAL FIX: an organization admin could once create an org-scoped role whose *code* was
+    -- the literal string "SUPER_ADMIN" (the two partial unique indexes below only enforce
+    -- uniqueness within each half, not across them) and hand it to an accomplice. PrincipalLookup
+    -- matched the bypass on this code string alone, so that accomplice became a genuine platform
+    -- super admin. The application-level fix is in PrincipalLookup (also require isSystemRole()
+    -- and ACTIVE status); this is the belt to that braces — the code "SUPER_ADMIN" can only ever
+    -- belong to a system role, full stop, enforced even against a bug that bypasses the service.
+    CONSTRAINT role_super_admin_code_is_system_only
+        CHECK (code <> 'SUPER_ADMIN' OR system_role = true)
 );
 
 -- Two partial indexes, not one global UNIQUE(code): a code is unique among platform-wide roles,
