@@ -68,7 +68,11 @@ Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mec
   SQL), `CatalogIsolationIT` (18, **test 6, third module**). 83 tests, all green — audited by
   `module-auditor` after the first pass (see the decision-log entry below); the audit's findings,
   once fixed, are most of the reason the count nearly doubled.
-- [ ] `partner` — party with CUSTOMER/SUPPLIER roles, addresses, contacts, terms
+- [ ] `supplier` — the sourcing side, addresses, contacts, terms. Split from a single `partner`
+  module during planning — see the decision log below, dated 2026-09-08.
+- [ ] `customer` — the buyer side, addresses, contacts, credit terms. Deliberately the foundation
+  for a future CRM (leads, engagement, marketing) — not built now, but the module boundary exists
+  so that growth lands here without a redesign.
 - [x] ~~`batch` master~~ — **corrected in plan 05**: spec §5.1 assigns `batch` to `inventory`, not
   `catalog`. What `product` actually owns is two columns, `is_batch_tracked` and `shelf_life_days`;
   the `batch` table itself arrives in Phase 3 with the ledger it belongs to.
@@ -368,6 +372,42 @@ authorization and isolation coverage the audit found): `CatalogRulesTest` (21, n
 `CatalogApiIT` (31), `CatalogPublishedApiIT` (13), `CatalogIsolationIT` (18, test 6). Full suite: 544
 green (233 unit, 311 integration), zero regressions elsewhere. `docs/api/permission-catalog.md` and
 `docs/api/error-catalog.md` regenerated.
+
+### 2026-09-06 — `definition-of-done-auditor` built, run against `organization`/`identity`/`catalog`; one CRITICAL and two HIGH fixed
+
+Wrote `docs/DEFINITION_OF_DONE.md` and `.claude/agents/definition-of-done-auditor.md` (a
+project-agnostic checklist agent, portable to any codebase, that layers this project's own
+checklist on top when run here — see the agent file's own header for the design). Ran it against
+the three modules declared done so far. Full findings live in the session transcript; the two that
+could not wait are recorded here.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-06 | **CRITICAL, fixed same day: `PrincipalLookup` granted the platform-wide `SUPER_ADMIN` bypass by matching a role's *code string* alone.** Plan 04's two partial unique indexes (one per organization, one platform-wide) meant nothing stopped an ordinary organization admin — holding only `ROLE_MANAGE` + `ROLE_ASSIGN` + one ordinary permission — from creating an organization-scoped role literally coded `SUPER_ADMIN` and assigning it to an accomplice, who then became a genuine platform super admin: unconditional access to every organization, and the power to create new ones (`OrganizationService.create`'s only gate is the same flag). Proven end to end with a real exploit test before fixing. | Fixed in `PrincipalLookup` (check `role.isSystemRole()` + `isPlatformWide()` + `ACTIVE` status, not the code — `RoleService.create` can never produce a system-role row, so this closes the hole regardless of what an attacker names their role) and in `RoleService.create` (a new `IDENTITY.ROLE_CODE_RESERVED` refusal, clean rather than a raw constraint violation). Belt and braces: new DB constraint `role_super_admin_code_is_system_only` reserves the code even against a bug that bypasses the service. Same fix also closed a second issue found alongside it: an *archived* `SUPER_ADMIN` role kept granting the bypass, because the original check had no status test either. Three new tests in `PrivilegeEscalationIT` (`R5`), each proved load-bearing by reverting the fix and watching them go red before restoring. |
+| 2026-09-06 | **HIGH: out-of-scope denials in `organization` wrote nothing to the audit log.** `OrganizationService`/`BranchService`/`WarehouseService`'s `requireRead` denies through `authorization.has(...)` rather than `require(...)`, specifically so an out-of-scope caller gets the same 404 a nonexistent id would (rule 16) — but only `require` writes `SECURITY.PERMISSION_DENIED`. Cross-organization/branch/warehouse id enumeration — the exact attack this module exists to catch — left zero trace. Measured directly: 0 audit rows before and after a real out-of-scope attempt. | All three services now inject `AuditLog` and record the identical entry shape `AuthorizationServiceImpl.require` already does. New test in `BranchIsolationIT` proves a denial now leaves exactly one row. Also fixed in passing: three call sites citing "(rule 15)" for the 404-not-403 rule — rule 15 is about secrets, the rule they meant is 16 — and a stale `BranchService` class comment claiming a warehouse guard on archive that was never actually there. |
+| 2026-09-06 | **HIGH: three real invariants in `organization` were enforced by code and asserted by nothing.** Proven by mutation — delete the guard, the whole suite stays green: archiving an organization with live warehouses (`ORGANIZATION.HAS_ACTIVE_WAREHOUSES`), a duplicate warehouse code within one organization (`WAREHOUSE.CODE_TAKEN`), and activating a branch under an archived organization (`BranchService.activate`'s own javadoc calls this guard load-bearing — "every downstream scope check would silently accept it" — and nothing was checking that it still did). | Three new regression tests in `OrganizationApiIT`, each confirmed red against the reverted guard before restoring. |
+
+**Everything else the audit found** (identity's untested `DELETE` role-assignment endpoint, a
+`RoleController` read-back bug, no idempotency on `/auth/refresh`; organization's thin warehouse
+test coverage, zero write attribution anywhere, no chosen database timeouts; catalog's unvalidated
+`shelfLifeDays`, untested error codes, unpaginated lists) — none of it a safety issue, all of it
+recorded in `docs/BACKLOG.md` rather than here, per the human's explicit instruction to keep
+"fix later, corner case, depends on another module" items out of this file. Full suite after the
+two fixes above: 318 integration tests (up from 311), 233 unit, zero regressions.
+
+### 2026-09-08 — `partner` split into `customer` and `supplier`, before any code was written
+
+Plan 06 was drafted as a single `partner` module (one `Partner` aggregate holding `CUSTOMER`/
+`SUPPLIER` roles) — the shape the original architecture spec calls for (§1.3, restated at spec line
+63: "Partner instead of separate Customer and Supplier"). Before approving it, the human revealed a
+real, concrete future plan that the spec's authors did not have: `customer` is going to grow into an
+actual CRM (engagement, leads, marketing — not built now, but a real stated direction), while
+`supplier` is expected to stay a lean sourcing/vendor master. That is new information changing the
+right answer, not a reason to defend the original plan.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-08 | **`customer` and `supplier` are separate modules, not one `Partner` with roles.** The single-aggregate design assumes both sides grow at the same rate and are used the same way. They won't here — forcing a future CRM's columns onto the same row that also has to stay a lean vendor master is the "one table, two jobs" smell the guide's own package rule (§1) already warns against. Confirmed directly with the human, twice: first that `partner` should be organization-scoped at all (reversing the spec's literal dependency-matrix reading, now the default for every module going forward unless stated otherwise), then that the dual-role case — one real company being both a customer and a supplier — is rare enough in general (not just for this dairy business specifically; the human was explicit the design should generalize to any business) that it is not worth a shared-identity layer. | The one thing a shared `Partner`/roles model buys is avoiding two disconnected records for a company that is genuinely both. Accepted as a deliberate, reversible trade: if that case becomes real and recurring, the fix is a small cross-reference between two existing modules, not a redesign — the same "reversible decision" framing spec §3.2 already uses for shallow layering. Splitting also removed a whole layer of accidental complexity the single-aggregate design needed only to support the dual-role case: no more embedded role collection, no more "must hold ≥1 role" invariant, no add/update/remove-role endpoints — a customer is just a customer, a supplier is just a supplier. `docs/plans/06-partner.md` (never approved, no code written against it) replaced by `docs/plans/06-supplier.md` and `docs/plans/07-customer.md` — supplier first, since Phase 4 (purchasing) needs it before Phase 5 (sales) needs customer. `CLAUDE.md`'s module map updated to match. |
 
 ---
 

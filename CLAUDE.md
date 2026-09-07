@@ -39,12 +39,24 @@ platform      errors · idempotency · audit · sequences · events · security
 identity      users · roles · permissions · scope assignments      → organization
 organization  organization · branch · warehouse
 catalog       product · category · UoM · tax code · price
-partner       party + CUSTOMER/SUPPLIER roles
+customer      customer, address, contact — the buyer side; grows into CRM later
+supplier      supplier, address, contact — the sourcing side; stays a lean vendor master
 inventory     stock ledger · balances · reservations · batches     → catalog, organization
 accounting    chart of accounts · periods · journal · AR/AP        → organization
-purchasing    PO → GRN → bill → payment          → inventory, accounting, catalog, partner
-sales         SO → delivery → invoice → receipt  → inventory, accounting, catalog, partner
+purchasing    PO → GRN → bill → payment          → inventory, accounting, catalog, supplier
+sales         SO → delivery → invoice → receipt  → inventory, accounting, catalog, customer
 ```
+
+**`customer` and `supplier` are deliberately separate modules, not one `Partner` with roles.**
+The spec's original design (§1.3, "Partner instead of separate Customer and Supplier") assumed both
+sides grow at the same rate. They don't here: `customer` is the foundation for a real CRM later
+(engagement, leads, marketing — not built yet, deliberately deferred); `supplier` stays a lean
+sourcing/vendor master. Forcing both into one aggregate would mean every CRM-specific column sits
+as a permanently unused null on every supplier row, and vice versa — the "one table, two jobs"
+smell the guide's own package rule already warns against. The tradeoff accepted: if one real
+company is ever genuinely both a customer and a supplier, it exists as two separate records with no
+structural link — confirmed with the human as rare enough not to build a shared-identity layer for
+now. Reversible later (a small cross-reference) if that ever becomes a real, recurring case.
 
 Dependencies flow **down only**; `purchasing` and `sales` never reference each other. No cycles —
 the boundary test proves it. Never name a package `interface` (reserved word).
