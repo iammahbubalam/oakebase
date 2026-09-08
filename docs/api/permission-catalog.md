@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 22 | 3 |
+| 24 | 4 |
 
 ## CATALOG
 
@@ -48,4 +48,11 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | `ORGANIZATION.READ` | View organizations — their name, currency, timezone and status. |
 | `ORGANIZATION.WAREHOUSE_MANAGE` | Create, rename and archive warehouses, and set whether one permits negative stock. |
 | `ORGANIZATION.WAREHOUSE_READ` | View warehouses within an organization. |
+
+## SUPPLIER
+
+| Code | Allows |
+|---|---|
+| `SUPPLIER.MANAGE` | Create, edit and archive suppliers, and manage their addresses and contacts. |
+| `SUPPLIER.READ` | View suppliers, their addresses and contacts, within an organization. |
 

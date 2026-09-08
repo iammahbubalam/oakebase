@@ -1,0 +1,239 @@
+package com.oakebase.supplier.internal.service;
+
+import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.shared.Code;
+import com.oakebase.shared.LifecycleStatus;
+import com.oakebase.supplier.api.query.SupplierQuery;
+import com.oakebase.supplier.api.view.SupplierView;
+import com.oakebase.supplier.internal.domain.Supplier;
+import com.oakebase.supplier.internal.permission.SupplierPermission;
+import com.oakebase.supplier.internal.persistence.SupplierRepository;
+import com.oakebase.supplier.internal.service.command.CreateSupplierCommand;
+import com.oakebase.supplier.internal.service.command.UpdateSupplierCommand;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+import static com.oakebase.supplier.internal.error.SupplierError.BIN_TAKEN;
+import static com.oakebase.supplier.internal.error.SupplierError.CODE_TAKEN;
+import static com.oakebase.supplier.internal.error.SupplierError.NOT_FOUND;
+import static com.oakebase.supplier.internal.error.SupplierError.ORGANIZATION_INACTIVE;
+
+/**
+ * The transaction boundary for suppliers. Same shape as {@code CategoryService} — organization-
+ * scoped master data, no children whose absence gates archive.
+ */
+@Service
+@Transactional(readOnly = true)
+public class SupplierService implements SupplierQuery {
+
+    private final AuthorizationService authorization;
+    private final SupplierRepository suppliers;
+    private final OrganizationQuery organizations;
+
+    SupplierService(SupplierRepository suppliers, OrganizationQuery organizations,
+                    AuthorizationService authorization) {
+        this.authorization = authorization;
+        this.suppliers = suppliers;
+        this.organizations = organizations;
+    }
+
+    /**
+     * Loads and authorizes in one step. There is no {@code SUPPLIER} {@code ScopeType} — a supplier
+     * is authorized at its owning organization's scope, and the only way to learn that scope is to
+     * read the row. If the row is absent <em>or</em> the caller lacks {@code SUPPLIER.READ} at its
+     * organization, this throws the same {@code NOT_FOUND} either way (rule 16) — a 403 here would
+     * confirm the supplier exists.
+     *
+     * <p>Package-private, not {@code private}: {@code SupplierAddressService} and
+     * {@code SupplierContactService} reuse this exact check rather than re-deriving it — both hang
+     * a sub-resource off a supplier and need the identical "does this supplier exist, and may this
+     * caller read it" question answered the same way, including the same {@code NOT_FOUND} shape.
+     */
+    Supplier requireReadable(UUID supplierId) {
+        Supplier supplier = suppliers.findById(supplierId)
+                .orElseThrow(() -> DomainException.notFound(NOT_FOUND, "supplier", supplierId));
+        if (!authorization.has(SupplierPermission.READ,
+                ScopeRef.organization(supplier.getOrganizationId()))) {
+            throw DomainException.notFound(NOT_FOUND, "supplier", supplierId);
+        }
+        return supplier;
+    }
+
+    /** Package-private for the same reason as {@link #requireReadable} — see there. */
+    Supplier requireManageable(UUID supplierId) {
+        Supplier supplier = requireReadable(supplierId);
+        authorization.require(SupplierPermission.MANAGE,
+                ScopeRef.organization(supplier.getOrganizationId()));
+        return supplier;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    @Transactional
+    public SupplierView create(CreateSupplierCommand command) {
+        authorization.require(SupplierPermission.MANAGE,
+                ScopeRef.organization(command.organizationId()));
+        requireActiveOrganization(command.organizationId());
+        requireCodeAvailable(command.organizationId(), command.code());
+        requireBinAvailable(command.organizationId(), command.bin());
+
+        Supplier supplier = Supplier.create(command.organizationId(), command.code(),
+                command.name(), command.legalName(), command.supplierKind(),
+                command.nationalId(), command.bin(), command.tin(), command.tradeLicenseNo(),
+                command.category(), command.paymentTermsDays(), command.leadTimeDays(),
+                command.preferred(), command.preferredPaymentMethod(), command.bankName(),
+                command.bankBranch(), command.bankAccountNumber(), command.bankRoutingNumber(),
+                command.mobileBankingProvider(), command.mobileBankingNumber(),
+                command.website(), command.notes());
+
+        return toView(suppliers.save(supplier));
+    }
+
+    /**
+     * @param expectedVersion the version the caller's {@code If-Match} named, compared inside the
+     *                        writing transaction — see {@code WarehouseService.update}.
+     */
+    @Transactional
+    public SupplierView update(UUID id, long expectedVersion, UpdateSupplierCommand command) {
+        Supplier supplier = requireManageable(id);
+        supplier.requireVersion(expectedVersion);
+
+        // Only re-validated when it is actually changing — same reasoning as
+        // ProductService.update's barcode check: the request is a full replace, so an unchanged
+        // bin is echoed back on every ordinary edit.
+        if (!Objects.equals(command.bin(), supplier.getBin())) {
+            requireBinAvailable(supplier.getOrganizationId(), command.bin());
+        }
+
+        supplier.update(command.name(), command.legalName(), command.supplierKind(),
+                command.nationalId(), command.bin(), command.tin(), command.tradeLicenseNo(),
+                command.category(), command.paymentTermsDays(), command.leadTimeDays(),
+                command.preferred(), command.preferredPaymentMethod(), command.bankName(),
+                command.bankBranch(), command.bankAccountNumber(), command.bankRoutingNumber(),
+                command.mobileBankingProvider(), command.mobileBankingNumber(),
+                command.website(), command.notes());
+
+        suppliers.flush();
+        return toView(supplier);
+    }
+
+    @Transactional
+    public SupplierView archive(UUID id) {
+        Supplier supplier = requireManageable(id);
+        supplier.archive();
+        suppliers.flush();
+        return toView(supplier);
+    }
+
+    @Transactional
+    public SupplierView activate(UUID id) {
+        Supplier supplier = requireManageable(id);
+        requireActiveOrganization(supplier.getOrganizationId());
+        supplier.activate();
+        suppliers.flush();
+        return toView(supplier);
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
+    @Transactional(readOnly = true)
+    public List<SupplierView> listFor(UUID organizationId) {
+        if (!authorization.has(SupplierPermission.READ, ScopeRef.organization(organizationId))) {
+            return List.of();
+        }
+        return suppliers.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
+                .map(SupplierService::toView)
+                .toList();
+    }
+
+    public SupplierView getById(UUID id) {
+        return toView(requireReadable(id));
+    }
+
+    @Override
+    public Optional<SupplierView> findById(UUID id) {
+        return suppliers.findById(id).map(SupplierService::toView);
+    }
+
+    @Override
+    public boolean existsAndActive(UUID id) {
+        return suppliers.existsByIdAndStatus(id, LifecycleStatus.ACTIVE);
+    }
+
+    @Override
+    public Optional<UUID> organizationOf(UUID supplierId) {
+        return suppliers.findOrganizationIdById(supplierId);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void requireActiveOrganization(UUID organizationId) {
+        if (!organizations.existsAndActive(organizationId)) {
+            throw DomainException.conflict(ORGANIZATION_INACTIVE,
+                    "organization " + organizationId + " does not exist or is archived",
+                    Map.of("organizationId", organizationId.toString()));
+        }
+    }
+
+    private void requireCodeAvailable(UUID organizationId, Code code) {
+        if (suppliers.existsByOrganizationIdAndCode(organizationId, code)) {
+            throw DomainException.conflict(CODE_TAKEN,
+                    "supplier code " + code + " is already used in this organization",
+                    Map.of("code", code.value()));
+        }
+    }
+
+    /**
+     * Called on create (where no row can collide with itself) and on update only when the BIN is
+     * actually changing (see the caller) — so "taken" here always means taken by a different row.
+     */
+    private void requireBinAvailable(UUID organizationId, String bin) {
+        if (bin == null) {
+            return;
+        }
+        if (suppliers.existsByOrganizationIdAndBin(organizationId, bin)) {
+            throw DomainException.conflict(BIN_TAKEN,
+                    "BIN " + bin + " is already used in this organization",
+                    Map.of("bin", bin));
+        }
+    }
+
+    private static SupplierView toView(Supplier supplier) {
+        return new SupplierView(
+                supplier.getId(),
+                supplier.getOrganizationId(),
+                supplier.getCode(),
+                supplier.getName(),
+                supplier.getLegalName(),
+                supplier.getSupplierKind(),
+                supplier.getNationalId(),
+                supplier.getBin(),
+                supplier.getTin(),
+                supplier.getTradeLicenseNo(),
+                supplier.getCategory(),
+                supplier.getPaymentTermsDays(),
+                supplier.getLeadTimeDays(),
+                supplier.isPreferred(),
+                supplier.getPreferredPaymentMethod(),
+                supplier.getBankName(),
+                supplier.getBankBranch(),
+                supplier.getBankAccountNumber(),
+                supplier.getBankRoutingNumber(),
+                supplier.getMobileBankingProvider(),
+                supplier.getMobileBankingNumber(),
+                supplier.getWebsite(),
+                supplier.getNotes(),
+                supplier.getStatus(),
+                supplier.getVersion());
+    }
+}

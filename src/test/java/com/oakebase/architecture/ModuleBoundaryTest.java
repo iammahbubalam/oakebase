@@ -38,7 +38,7 @@ class ModuleBoundaryTest {
      */
     private static final String[] MODULES = {
             "shared", "platform", "identity", "organization",
-            "catalog", "partner", "inventory", "accounting",
+            "catalog", "supplier", "inventory", "accounting",
             "purchasing", "sales"
     };
 
@@ -109,7 +109,7 @@ class ModuleBoundaryTest {
                 .optionalLayer("identity").definedBy(pkg("identity") + "..")
                 .optionalLayer("organization").definedBy(pkg("organization") + "..")
                 .optionalLayer("catalog").definedBy(pkg("catalog") + "..")
-                .optionalLayer("partner").definedBy(pkg("partner") + "..")
+                .optionalLayer("supplier").definedBy(pkg("supplier") + "..")
                 .optionalLayer("inventory").definedBy(pkg("inventory") + "..")
                 .optionalLayer("accounting").definedBy(pkg("accounting") + "..")
                 .optionalLayer("purchasing").definedBy(pkg("purchasing") + "..")
@@ -117,22 +117,23 @@ class ModuleBoundaryTest {
 
                 // shared depends on nothing and is available to all
                 .whereLayer("shared").mayOnlyBeAccessedByLayers(
-                        "platform", "identity", "organization", "catalog", "partner",
+                        "platform", "identity", "organization", "catalog", "supplier",
                         "inventory", "accounting", "purchasing", "sales")
                 .whereLayer("platform").mayOnlyBeAccessedByLayers(
-                        "identity", "organization", "catalog", "partner",
+                        "identity", "organization", "catalog", "supplier",
                         "inventory", "accounting", "purchasing", "sales")
 
                 .whereLayer("organization").mayOnlyBeAccessedByLayers(
-                        "identity", "catalog", "inventory", "accounting", "purchasing", "sales")
-                // catalog added post-hoc, not in the original spec matrix: the matrix predates the
-                // decision (plan 05) that product/category/price_list are organization-scoped.
-                // Without this, nothing could validate an organizationId stamped on a product
-                // against a real, active organization — every other module that stamps one
-                // (identity's RoleAssignmentService.owningOrganization) validates it through
-                // organization's published api/query, and catalog would otherwise be the one place
-                // in the codebase trusting an organization id on faith. Still no cross-module FK
-                // (rule 4) — a query-time existence check only.
+                        "identity", "catalog", "supplier", "inventory", "accounting",
+                        "purchasing", "sales")
+                // catalog and supplier added post-hoc, not in the original spec matrix: the matrix
+                // predates the decision (plan 05, then plan 06) that product/category/price_list
+                // and supplier are organization-scoped. Without this, nothing could validate an
+                // organizationId stamped on either against a real, active organization — every
+                // other module that stamps one (identity's RoleAssignmentService.owningOrganization)
+                // validates it through organization's published api/query, and these would
+                // otherwise be the one place in the codebase trusting an organization id on faith.
+                // Still no cross-module FK (rule 4) — a query-time existence check only.
                 // Nothing imports identity. Every module needs an authorization check, and
                 // identity already depends on organization for scope assignments — so letting
                 // organization import identity back would be a cycle this test would fail on.
@@ -141,7 +142,10 @@ class ModuleBoundaryTest {
                 // implementation at runtime. Dependency inversion, and it keeps the graph acyclic.
                 .whereLayer("identity").mayNotBeAccessedByAnyLayer()
                 .whereLayer("catalog").mayOnlyBeAccessedByLayers("inventory", "purchasing", "sales")
-                .whereLayer("partner").mayOnlyBeAccessedByLayers("accounting", "purchasing", "sales")
+                // supplier feeds purchasing only — sales needs customer instead (plan 07), not
+                // supplier; the two are siblings with no dependency on each other, matching
+                // purchasing/sales' own no-cross-reference rule.
+                .whereLayer("supplier").mayOnlyBeAccessedByLayers("purchasing")
                 .whereLayer("inventory").mayOnlyBeAccessedByLayers("purchasing", "sales")
                 .whereLayer("accounting").mayOnlyBeAccessedByLayers("purchasing", "sales")
 
@@ -170,7 +174,7 @@ class ModuleBoundaryTest {
                 .that().resideInAPackage(pkg("shared") + "..")
                 .should().dependOnClassesThat().resideInAnyPackage(
                         pkg("platform") + "..", pkg("identity") + "..", pkg("organization") + "..",
-                        pkg("catalog") + "..", pkg("partner") + "..", pkg("inventory") + "..",
+                        pkg("catalog") + "..", pkg("supplier") + "..", pkg("inventory") + "..",
                         pkg("accounting") + "..", pkg("purchasing") + "..", pkg("sales") + "..")
                 .because("shared is value types only")
                 .allowEmptyShould(true)

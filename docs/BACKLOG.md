@@ -54,6 +54,19 @@ When an item is fixed, delete it from here — this is a to-do list, not a histo
   roles organization-bound after the fact and there's no organization to seed them into at migration
   time, but the gap was never written down as a deviation.
 
+## supplier (not yet built — see `docs/plans/06-supplier.md`)
+
+- [ ] **Supplier self-service portal** — a supplier logs in on their own (separate frontend) and
+  sees, read-only: what they've supplied and when, how much they're owed, how much has been paid.
+  **Depends on:** `purchasing` (Phase 4 — GRN records are "what/when supplied") and `accounting`
+  (Phase 3/4 — the AP ledger tagged with `supplier_id` is "owed/paid"). Neither exists yet, so
+  there is nothing for a portal to read today. **Not `identity`'s staff RBAC** — a supplier needs
+  exactly one thing, read-only access to their own record, not a role/permission/scope hierarchy
+  built for staff with different permissions at different branches. The right shape is a much
+  simpler ownership check (a credential stamped with one `supplier_id`; every query it can run is
+  filtered to that id) — plan this properly once `purchasing` and `accounting` exist and the AP
+  ledger's actual shape is known, rather than guessing at it now.
+
 ## organization
 
 - [ ] `warehouse` has noticeably thinner test coverage than `branch` — the reference module's own

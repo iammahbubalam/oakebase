@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 66 | 7 |
+| 72 | 8 |
 
 ## BRANCH
 
@@ -111,6 +111,17 @@ The `message` is written for a human reading a log and may change at any time.
 | `PRODUCT.SHELF_LIFE_REQUIRED` | validation | A batch-tracked product must declare a shelf life in days. |
 | `PRODUCT.TAX_CODE_NOT_FOUND` | validation | No active tax code with that id. |
 | `PRODUCT.UOM_NOT_FOUND` | validation | No active unit of measure with that id. |
+
+## SUPPLIER
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `SUPPLIER.ADDRESS_NOT_FOUND` | not_found | No address exists with that id for this supplier. |
+| `SUPPLIER.BIN_TAKEN` | conflict | Another supplier in this organization already uses this BIN. |
+| `SUPPLIER.CODE_TAKEN` | conflict | Another supplier in this organization already uses this code. |
+| `SUPPLIER.CONTACT_NOT_FOUND` | not_found | No contact exists with that id for this supplier. |
+| `SUPPLIER.NOT_FOUND` | not_found | No supplier exists with that id. |
+| `SUPPLIER.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
 
 ## WAREHOUSE
 
