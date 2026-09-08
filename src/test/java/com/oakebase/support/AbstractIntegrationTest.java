@@ -3,7 +3,7 @@ package com.oakebase.support;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -19,7 +19,7 @@ import org.testcontainers.utility.DockerImageName;
 @SpringBootTest
 public abstract class AbstractIntegrationTest {
 
-    protected static final PostgreSQLContainer<?> POSTGRES = startSharedContainer();
+    protected static final PostgreSQLContainer POSTGRES = startSharedContainer();
 
     /**
      * Starts the one container the whole suite shares, and deliberately never closes it.
@@ -33,9 +33,9 @@ public abstract class AbstractIntegrationTest {
      * the container is constructed, and a static initializer block cannot carry an annotation.
      */
     @SuppressWarnings("resource")
-    private static PostgreSQLContainer<?> startSharedContainer() {
-        PostgreSQLContainer<?> container =
-                new PostgreSQLContainer<>(DockerImageName.parse("postgres:18"))
+    private static PostgreSQLContainer startSharedContainer() {
+        PostgreSQLContainer container =
+                new PostgreSQLContainer(DockerImageName.parse("postgres:18"))
                         .withDatabaseName("oakebase")
                         .withUsername("oakebase")
                         .withPassword("oakebase")

@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -145,10 +146,10 @@ class SupplierIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("organization A's admin cannot reach organization B's supplier's address by direct id")
-    void cannotReadAddressAcrossOrganizations() throws Exception {
+    @DisplayName("organization A's admin cannot delete organization B's supplier's address by direct id")
+    void cannotDeleteAddressAcrossOrganizations() throws Exception {
         MvcResult result = perform(
-                        get("/api/v1/suppliers/" + supplierB + "/addresses/" + addressB), adminOfA)
+                        delete("/api/v1/suppliers/" + supplierB + "/addresses/" + addressB), adminOfA)
                 .andReturn();
 
         // The parent supplier itself is not found, before the address id is ever considered.
