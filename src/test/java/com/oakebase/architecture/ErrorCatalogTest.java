@@ -46,8 +46,8 @@ class ErrorCatalogTest {
     /** Module names that may prefix a code. "COMMON" is the cross-cutting one. */
     private static final Set<String> VALID_PREFIXES = Set.of(
             "COMMON", "INTERNAL", "PLATFORM", "IDENTITY", "ORGANIZATION", "BRANCH", "WAREHOUSE",
-            "CATALOG", "PRODUCT", "SUPPLIER", "INVENTORY", "STOCK", "ACCOUNTING", "JOURNAL",
-            "PURCHASING", "SALES");
+            "CATALOG", "PRODUCT", "SUPPLIER", "CUSTOMER", "INVENTORY", "STOCK", "ACCOUNTING",
+            "JOURNAL", "PURCHASING", "SALES");
 
     private static final JavaClasses CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

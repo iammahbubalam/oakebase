@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 24 | 4 |
+| 26 | 5 |
 
 ## CATALOG
 
@@ -26,6 +26,13 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | `CATALOG.TAX_CODE_READ` | View tax codes and their rates. Global — visible to every organization. |
 | `CATALOG.UOM_MANAGE` | Create and rename units of measure. Global: affects every organization. |
 | `CATALOG.UOM_READ` | View units of measure. Global — visible to every organization. |
+
+## CUSTOMER
+
+| Code | Allows |
+|---|---|
+| `CUSTOMER.MANAGE` | Create, edit and archive customers; change their pipeline stage; manage their addresses, contacts and interaction log. |
+| `CUSTOMER.READ` | View customers, their addresses, contacts and interaction history, within an organization. |
 
 ## IDENTITY
 

@@ -68,11 +68,20 @@ Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mec
   SQL), `CatalogIsolationIT` (18, **test 6, third module**). 83 tests, all green — audited by
   `module-auditor` after the first pass (see the decision-log entry below); the audit's findings,
   once fixed, are most of the reason the count nearly doubled.
-- [ ] `supplier` — the sourcing side, addresses, contacts, terms. Split from a single `partner`
-  module during planning — see the decision log below, dated 2026-09-08.
-- [ ] `customer` — the buyer side, addresses, contacts, credit terms. Deliberately the foundation
-  for a future CRM (leads, engagement, marketing) — not built now, but the module boundary exists
-  so that growth lands here without a redesign.
+- [x] `supplier` — the sourcing side: lean vendor master, individual farmers alongside registered
+  companies, mobile banking alongside bank transfer. Split from a single `partner` module during
+  planning — see the decision log below, dated 2026-09-08. Plan: `docs/plans/06-supplier.md`.
+  Tests: `SupplierRulesTest` (9), `SupplierApiIT` (10), `SupplierPublishedApiIT` (7, `api/query`
+  seeded with raw SQL, plus the CHECK-constraint belt half), `SupplierIsolationIT` (7, **test 6,
+  fourth module**). 33 tests, all green.
+- [x] `customer` — the buyer side, deliberately built as the foundation for a future CRM, not the
+  CRM itself: a pipeline stage (lead → prospect → customer → inactive) as its own state machine,
+  source tracking with an idempotent-upsert key for a not-yet-built e-commerce sync, an owner, and
+  a dated interaction log — see the decision log below, dated 2026-09-08. Plan:
+  `docs/plans/07-customer.md`. Tests: `CustomerRulesTest` (12, the stage machine's transition table
+  as unit tests), `CustomerApiIT` (15), `CustomerPublishedApiIT` (10, `CustomerQuery`/
+  `CreditPolicyQuery` seeded with raw SQL, plus the CHECK-constraint belt half),
+  `CustomerIsolationIT` (7, **test 6, sixth module**). 44 tests, all green.
 - [x] ~~`batch` master~~ — **corrected in plan 05**: spec §5.1 assigns `batch` to `inventory`, not
   `catalog`. What `product` actually owns is two columns, `is_batch_tracked` and `shelf_life_days`;
   the `batch` table itself arrives in Phase 3 with the ledger it belongs to.
@@ -105,7 +114,9 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
 - [ ] `account`, `fiscal_year`, `fiscal_period`
 - [ ] `journal_entry` + `journal_line`, balanced by aggregate invariant **and** deferred DB constraint
 - [ ] `REVOKE UPDATE, DELETE` on all ledger tables
-- [ ] AR/AP as journal lines tagged with `partner_id`; index `(account_id, partner_id)`
+- [ ] AR as journal lines tagged with `customer_id`; AP as journal lines tagged with `supplier_id`
+  — corrected from the spec's original single `partner_id` now that `partner` is split (2026-09-08
+  decision log); index `(account_id, customer_id)` and `(account_id, supplier_id)` separately
 - [ ] `payment_allocation`
 - [ ] **Tests 2, 3, 4, 7**
 
@@ -408,6 +419,20 @@ right answer, not a reason to defend the original plan.
 | Date | Decision | Why |
 |---|---|---|
 | 2026-09-08 | **`customer` and `supplier` are separate modules, not one `Partner` with roles.** The single-aggregate design assumes both sides grow at the same rate and are used the same way. They won't here — forcing a future CRM's columns onto the same row that also has to stay a lean vendor master is the "one table, two jobs" smell the guide's own package rule (§1) already warns against. Confirmed directly with the human, twice: first that `partner` should be organization-scoped at all (reversing the spec's literal dependency-matrix reading, now the default for every module going forward unless stated otherwise), then that the dual-role case — one real company being both a customer and a supplier — is rare enough in general (not just for this dairy business specifically; the human was explicit the design should generalize to any business) that it is not worth a shared-identity layer. | The one thing a shared `Partner`/roles model buys is avoiding two disconnected records for a company that is genuinely both. Accepted as a deliberate, reversible trade: if that case becomes real and recurring, the fix is a small cross-reference between two existing modules, not a redesign — the same "reversible decision" framing spec §3.2 already uses for shallow layering. Splitting also removed a whole layer of accidental complexity the single-aggregate design needed only to support the dual-role case: no more embedded role collection, no more "must hold ≥1 role" invariant, no add/update/remove-role endpoints — a customer is just a customer, a supplier is just a supplier. `docs/plans/06-partner.md` (never approved, no code written against it) replaced by `docs/plans/06-supplier.md` and `docs/plans/07-customer.md` — supplier first, since Phase 4 (purchasing) needs it before Phase 5 (sales) needs customer. `CLAUDE.md`'s module map updated to match. |
+
+### 2026-09-08 — `supplier` and `customer` implemented; Testcontainers bumped 1.21.3 → 2.0.5
+
+Both modules built from the plans above, `supplier` first. `customer` grew a real pipeline-stage
+state machine (`LEAD`→`PROSPECT`→`CUSTOMER`, `INACTIVE` reachable from any stage) and a dated
+interaction log during planning, once the human clarified `customer` is the real foundation of a
+future CRM, not a label for it — see plan 07's "Why". 33 + 44 tests, all green against real
+Postgres (`SupplierRulesTest`/`SupplierApiIT`/`SupplierPublishedApiIT`/`SupplierIsolationIT`,
+`CustomerRulesTest`/`CustomerApiIT`/`CustomerPublishedApiIT`/`CustomerIsolationIT`).
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-08 | **`SupplierPermission`/`CustomerPermission` use bare `READ`/`MANAGE`, not `SUPPLIER_READ`/`CUSTOMER_READ`.** The module's own primary entity gets the bare verb (`ORGANIZATION.READ`, matching `OrganizationPermission`); a sub-entity within a module gets the qualified form (`ORGANIZATION.BRANCH_READ`). Caught before it shipped, not after — `SUPPLIER.SUPPLIER_READ` would have been the one inconsistent pair in the whole permission catalog. | Consistency with the one existing precedent (`organization`) rather than copying `catalog`'s shape, where `PRODUCT_READ` genuinely is a sub-entity of the `catalog` module and earns the qualifier. |
+| 2026-09-08 | **Testcontainers `1.21.3` → `2.0.5`, not an env-var workaround.** Docker Engine 29 (this machine's daemon) refuses any client below API 1.40; Testcontainers 1.x's bundled `docker-java` hardcodes 1.32 with no negotiation, so every Postgres-backed test failed with `Could not find a valid Docker environment` before a single container started. A `DOCKER_API_VERSION` override was tried first and rejected — correctly: it treats the symptom per-machine, not the cause. Testcontainers 2.x negotiates the daemon's real API version; separately confirmed Spring Boot 4.x's own release train already targets 2.x, so the old pin was wrong for this stack regardless of the Docker-29 trigger. | Migration was small in practice — only `AbstractIntegrationTest.java` and `pom.xml` reference Testcontainers directly in this codebase. Changed: artifact `org.testcontainers:postgresql` → `testcontainers-postgresql`; import `org.testcontainers.containers.PostgreSQLContainer` → `org.testcontainers.postgresql.PostgreSQLContainer` (2.x gives each container its own package); `PostgreSQLContainer` is no longer generic in 2.x (`PostgreSQLContainer<?>` → `PostgreSQLContainer`). The old `docker.api.version` system-property wiring on Failsafe is removed — it never actually worked anyway, since it was wired only to `verify`, not `test`. Full regression run after the bump: `architecture`, `catalog`, `organization`, `identity`, `supplier`, `customer` all green. |
 
 ---
 

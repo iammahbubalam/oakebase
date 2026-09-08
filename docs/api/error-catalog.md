@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 72 | 8 |
+| 81 | 9 |
 
 ## BRANCH
 
@@ -57,6 +57,20 @@ The `message` is written for a human reading a log and may change at any time.
 | `COMMON.UNSUPPORTED_MEDIA_TYPE` | unsupported_media_type | The request body was not in a media type this endpoint reads. Send application/json and set the Content-Type header to match. |
 | `COMMON.VALIDATION_FAILED` | validation | The request was rejected. See details for the fields at fault. |
 | `COMMON.VERSION_CONFLICT` | concurrency | The record changed since you loaded it. Fetch it again and reapply your change. |
+
+## CUSTOMER
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `CUSTOMER.ADDRESS_NOT_FOUND` | not_found | No address exists with that id for this customer. |
+| `CUSTOMER.BIN_TAKEN` | conflict | Another customer in this organization already uses this BIN. |
+| `CUSTOMER.CODE_TAKEN` | conflict | Another customer in this organization already uses this code. |
+| `CUSTOMER.CONTACT_NOT_FOUND` | not_found | No contact exists with that id for this customer. |
+| `CUSTOMER.EXTERNAL_REFERENCE_TAKEN` | conflict | Another customer in this organization already uses this external reference — a sync should treat this as the existing customer, not create a new one. |
+| `CUSTOMER.INTERACTION_NOT_FOUND` | not_found | No interaction exists with that id for this customer. |
+| `CUSTOMER.INVALID_STAGE_TRANSITION` | conflict | This stage change is not legal from the customer's current stage. |
+| `CUSTOMER.NOT_FOUND` | not_found | No customer exists with that id. |
+| `CUSTOMER.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
 
 ## IDENTITY
 
