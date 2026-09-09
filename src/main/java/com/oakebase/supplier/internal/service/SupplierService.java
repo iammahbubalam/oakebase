@@ -1,11 +1,13 @@
 package com.oakebase.supplier.internal.service;
 
 import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import com.oakebase.shared.Text;
 import com.oakebase.supplier.api.query.SupplierQuery;
 import com.oakebase.supplier.api.view.SupplierView;
 import com.oakebase.supplier.internal.domain.Supplier;
@@ -36,12 +38,14 @@ import static com.oakebase.supplier.internal.error.SupplierError.ORGANIZATION_IN
 public class SupplierService implements SupplierQuery {
 
     private final AuthorizationService authorization;
+    private final AuditLog audit;
     private final SupplierRepository suppliers;
     private final OrganizationQuery organizations;
 
     SupplierService(SupplierRepository suppliers, OrganizationQuery organizations,
-                    AuthorizationService authorization) {
+                    AuthorizationService authorization, AuditLog audit) {
         this.authorization = authorization;
+        this.audit = audit;
         this.suppliers = suppliers;
         this.organizations = organizations;
     }
@@ -57,12 +61,24 @@ public class SupplierService implements SupplierQuery {
      * {@code SupplierContactService} reuse this exact check rather than re-deriving it — both hang
      * a sub-resource off a supplier and need the identical "does this supplier exist, and may this
      * caller read it" question answered the same way, including the same {@code NOT_FOUND} shape.
+     *
+     * <p><strong>Audits the denial.</strong> {@link AuthorizationService#require} writes
+     * {@code SECURITY.PERMISSION_DENIED} on every refusal; this method denies through {@code has()}
+     * instead, specifically so an out-of-scope caller gets the same 404 an absent id would (rule
+     * 16) rather than the 403 {@code require} throws. That downgrade silently took the audit trail
+     * with it — cross-organization id enumeration, the exact attack this check exists to catch,
+     * left zero trace. Same defect class {@code WarehouseService.requireRead} already found and
+     * fixed, 2026-09-06; found again here by the definition-of-done audit, 2026-09-08.
      */
     Supplier requireReadable(UUID supplierId) {
         Supplier supplier = suppliers.findById(supplierId)
                 .orElseThrow(() -> DomainException.notFound(NOT_FOUND, "supplier", supplierId));
         if (!authorization.has(SupplierPermission.READ,
                 ScopeRef.organization(supplier.getOrganizationId()))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", supplierId,
+                    Map.of("permission", SupplierPermission.READ.code(),
+                            "scopeType", "ORGANIZATION",
+                            "principal", authorization.current().id().toString()));
             throw DomainException.notFound(NOT_FOUND, "supplier", supplierId);
         }
         return supplier;
@@ -84,11 +100,17 @@ public class SupplierService implements SupplierQuery {
                 ScopeRef.organization(command.organizationId()));
         requireActiveOrganization(command.organizationId());
         requireCodeAvailable(command.organizationId(), command.code());
-        requireBinAvailable(command.organizationId(), command.bin());
+        // Normalised once, here, and used for both the availability check and the aggregate call
+        // below — checking the raw value would let leading/trailing whitespace slip past this
+        // check and still collide with an existing row once Supplier.apply trims it, surfacing as
+        // a generic constraint-violation 409 instead of SUPPLIER.BIN_TAKEN. Found by the
+        // definition-of-done audit, 2026-09-08.
+        String bin = Text.trimToNull(command.bin());
+        requireBinAvailable(command.organizationId(), bin);
 
         Supplier supplier = Supplier.create(command.organizationId(), command.code(),
                 command.name(), command.legalName(), command.supplierKind(),
-                command.nationalId(), command.bin(), command.tin(), command.tradeLicenseNo(),
+                command.nationalId(), bin, command.tin(), command.tradeLicenseNo(),
                 command.category(), command.paymentTermsDays(), command.leadTimeDays(),
                 command.preferred(), command.preferredPaymentMethod(), command.bankName(),
                 command.bankBranch(), command.bankAccountNumber(), command.bankRoutingNumber(),
@@ -107,15 +129,19 @@ public class SupplierService implements SupplierQuery {
         Supplier supplier = requireManageable(id);
         supplier.requireVersion(expectedVersion);
 
+        // Normalised before the comparison and the check, same reasoning as create() above —
+        // otherwise a re-sent BIN differing only in whitespace looks like a change and gets
+        // needlessly re-validated, or worse, passes a whitespace-corrupted check.
+        String bin = Text.trimToNull(command.bin());
         // Only re-validated when it is actually changing — same reasoning as
         // ProductService.update's barcode check: the request is a full replace, so an unchanged
         // bin is echoed back on every ordinary edit.
-        if (!Objects.equals(command.bin(), supplier.getBin())) {
-            requireBinAvailable(supplier.getOrganizationId(), command.bin());
+        if (!Objects.equals(bin, supplier.getBin())) {
+            requireBinAvailable(supplier.getOrganizationId(), bin);
         }
 
         supplier.update(command.name(), command.legalName(), command.supplierKind(),
-                command.nationalId(), command.bin(), command.tin(), command.tradeLicenseNo(),
+                command.nationalId(), bin, command.tin(), command.tradeLicenseNo(),
                 command.category(), command.paymentTermsDays(), command.leadTimeDays(),
                 command.preferred(), command.preferredPaymentMethod(), command.bankName(),
                 command.bankBranch(), command.bankAccountNumber(), command.bankRoutingNumber(),

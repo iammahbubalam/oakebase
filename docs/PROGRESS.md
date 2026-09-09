@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 2 in progress** — `catalog` complete (plan 05): six aggregates (`category`, `uom`, `tax_code`, `product`, `uom_conversion`, `price_list`), full vertical slices, `V6__catalog.sql`. `partner` not started. |
-| Next action | `partner` — party with CUSTOMER/SUPPLIER roles, addresses, contacts. Write `docs/plans/06-partner.md` and stop for approval, per the standing workflow. |
-| Last updated | 2026-09-03 |
+| Current phase | **Phase 2 complete** — `catalog` (plan 05), `supplier` (plan 06), `customer` (plan 07). `partner` was planned then split into `supplier`/`customer` before any code existed against it — see the decision log, 2026-09-08. |
+| Next action | Phase 3 — `platform`'s idempotency guard (plan 08, drafted, awaiting approval), then `inventory` + `accounting`. See Phase 3's own checklist below for why the guard goes first. |
+| Last updated | 2026-09-08 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 544 tests green (233 unit, 311 integration) |
+| Build | `./mvnw verify` — 630 tests green (251 unit, 379 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -71,17 +71,20 @@ Nothing business-facing. The point is that every rule in `CLAUDE.md` becomes mec
 - [x] `supplier` — the sourcing side: lean vendor master, individual farmers alongside registered
   companies, mobile banking alongside bank transfer. Split from a single `partner` module during
   planning — see the decision log below, dated 2026-09-08. Plan: `docs/plans/06-supplier.md`.
-  Tests: `SupplierRulesTest` (9), `SupplierApiIT` (10), `SupplierPublishedApiIT` (7, `api/query`
-  seeded with raw SQL, plus the CHECK-constraint belt half), `SupplierIsolationIT` (7, **test 6,
-  fourth module**). 33 tests, all green.
+  Tests: `SupplierRulesTest` (9), `SupplierApiIT` (12), `SupplierPublishedApiIT` (7, `api/query`
+  seeded with raw SQL, plus the CHECK-constraint belt half), `SupplierIsolationIT` (9, **test 6,
+  fifth module**). 37 tests, all green — audited by `module-auditor` and
+  `definition-of-done-auditor` the same day (see the decision-log entry below); the build-breaking
+  and silent-data-loss findings are why the count moved from the original 33.
 - [x] `customer` — the buyer side, deliberately built as the foundation for a future CRM, not the
   CRM itself: a pipeline stage (lead → prospect → customer → inactive) as its own state machine,
   source tracking with an idempotent-upsert key for a not-yet-built e-commerce sync, an owner, and
   a dated interaction log — see the decision log below, dated 2026-09-08. Plan:
   `docs/plans/07-customer.md`. Tests: `CustomerRulesTest` (12, the stage machine's transition table
-  as unit tests), `CustomerApiIT` (15), `CustomerPublishedApiIT` (10, `CustomerQuery`/
+  as unit tests), `CustomerApiIT` (17), `CustomerPublishedApiIT` (10, `CustomerQuery`/
   `CreditPolicyQuery` seeded with raw SQL, plus the CHECK-constraint belt half),
-  `CustomerIsolationIT` (7, **test 6, sixth module**). 44 tests, all green.
+  `CustomerIsolationIT` (9, **test 6, sixth module**). 48 tests, all green — same same-day audit
+  pass as `supplier`.
 - [x] ~~`batch` master~~ — **corrected in plan 05**: spec §5.1 assigns `batch` to `inventory`, not
   `catalog`. What `product` actually owns is two columns, `is_batch_tracked` and `shelf_life_days`;
   the `batch` table itself arrives in Phase 3 with the ledger it belongs to.
@@ -425,14 +428,57 @@ right answer, not a reason to defend the original plan.
 Both modules built from the plans above, `supplier` first. `customer` grew a real pipeline-stage
 state machine (`LEAD`→`PROSPECT`→`CUSTOMER`, `INACTIVE` reachable from any stage) and a dated
 interaction log during planning, once the human clarified `customer` is the real foundation of a
-future CRM, not a label for it — see plan 07's "Why". 33 + 44 tests, all green against real
-Postgres (`SupplierRulesTest`/`SupplierApiIT`/`SupplierPublishedApiIT`/`SupplierIsolationIT`,
-`CustomerRulesTest`/`CustomerApiIT`/`CustomerPublishedApiIT`/`CustomerIsolationIT`).
+future CRM, not a label for it — see plan 07's "Why". All green against real Postgres
+(`SupplierRulesTest`/`SupplierApiIT`/`SupplierPublishedApiIT`/`SupplierIsolationIT`,
+`CustomerRulesTest`/`CustomerApiIT`/`CustomerPublishedApiIT`/`CustomerIsolationIT`) — see the next
+entry for the audit pass that followed the same day and the final counts it produced.
 
 | Date | Decision | Why |
 |---|---|---|
 | 2026-09-08 | **`SupplierPermission`/`CustomerPermission` use bare `READ`/`MANAGE`, not `SUPPLIER_READ`/`CUSTOMER_READ`.** The module's own primary entity gets the bare verb (`ORGANIZATION.READ`, matching `OrganizationPermission`); a sub-entity within a module gets the qualified form (`ORGANIZATION.BRANCH_READ`). Caught before it shipped, not after — `SUPPLIER.SUPPLIER_READ` would have been the one inconsistent pair in the whole permission catalog. | Consistency with the one existing precedent (`organization`) rather than copying `catalog`'s shape, where `PRODUCT_READ` genuinely is a sub-entity of the `catalog` module and earns the qualifier. |
 | 2026-09-08 | **Testcontainers `1.21.3` → `2.0.5`, not an env-var workaround.** Docker Engine 29 (this machine's daemon) refuses any client below API 1.40; Testcontainers 1.x's bundled `docker-java` hardcodes 1.32 with no negotiation, so every Postgres-backed test failed with `Could not find a valid Docker environment` before a single container started. A `DOCKER_API_VERSION` override was tried first and rejected — correctly: it treats the symptom per-machine, not the cause. Testcontainers 2.x negotiates the daemon's real API version; separately confirmed Spring Boot 4.x's own release train already targets 2.x, so the old pin was wrong for this stack regardless of the Docker-29 trigger. | Migration was small in practice — only `AbstractIntegrationTest.java` and `pom.xml` reference Testcontainers directly in this codebase. Changed: artifact `org.testcontainers:postgresql` → `testcontainers-postgresql`; import `org.testcontainers.containers.PostgreSQLContainer` → `org.testcontainers.postgresql.PostgreSQLContainer` (2.x gives each container its own package); `PostgreSQLContainer` is no longer generic in 2.x (`PostgreSQLContainer<?>` → `PostgreSQLContainer`). The old `docker.api.version` system-property wiring on Failsafe is removed — it never actually worked anyway, since it was wired only to `verify`, not `test`. Full regression run after the bump: `architecture`, `catalog`, `organization`, `identity`, `supplier`, `customer` all green. |
+
+### 2026-09-08 — `module-auditor` and `definition-of-done-auditor` run against `supplier` and
+`customer`; one build-breaking and four silent-correctness findings fixed same day
+
+Session protocol step 6/7 — run both agents when a slice is done, before calling it done. Skipped
+in the moment the two modules shipped; run only after being asked directly why. Four agents (both
+audits, both modules) launched in the background; the first attempt hit the session's own rate
+limit before doing any real work and was relaunched. All four completed, each independently
+measuring against the tree rather than reading the plans and trusting they were followed.
+
+**The build was red, and "all green" in the entry above was wrong when it was written.**
+`V7__supplier.sql`'s `DROP SCHEMA IF EXISTS partner` (a deliberate, correct cleanup — `partner` was
+the abandoned module, never holding a real table) broke `BaselineMigrationIT.createsModuleSchemas`,
+which still asserted a `partner` schema. Both module suites passed in isolation, which is exactly
+how the regression stayed invisible — nothing had run a full `./mvnw verify` since the migration
+landed. Fixed: the test's expected-schema list (`partner` → `supplier`, `customer`); the identical
+stale name in `Makefile`'s `schema` target; a stale `partner` reference in `V4__identity.sql`'s
+comment.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-08 | **Two silent-default bugs, identical shape, one per module: a full-replace `PUT` omitting a required classification field invented a value instead of rejecting the request.** `UpdateSupplierRequest.supplierKind` and `UpdateCustomerRequest.source` both had a `*OrDefault()` fallback copied from their `Create*Request` sibling, where defaulting is correct (a fresh row with no stated opinion). On update it is not: a `PUT {"name":"…"}` on an `INDIVIDUAL` supplier silently reclassified it `COMPANY`; the same shape on an `ECOMMERCE` customer reset its `source` to `MANUAL` and nulled `externalReference` — the exact field pair the module exists to protect for a future sync's find-or-create. Both measured end to end before the fix, both by the definition-of-done audit. | Both fields are now `@NotNull` on their `Update*Request`, the `*OrDefault()` methods removed from the update side (kept on create, where the default is the documented behaviour), and a regression test added on each side: rejecting an omitted value, and preserving the original across a `PUT` that repeats it. |
+| 2026-09-08 | **Out-of-scope reads on both modules wrote no audit entry** — the same defect class already found and fixed for `organization` on 2026-09-06, reintroduced by copying `ProductService`/`CategoryService`'s shape (which have it too, still unfixed — see `docs/BACKLOG.md`) rather than `WarehouseService`'s. `requireReadable` denies through `authorization.has(...)` specifically so an out-of-scope caller gets 404 not 403 (rule 16); only `authorization.require(...)` writes `SECURITY.PERMISSION_DENIED`. Cross-organization id enumeration — what this check exists to catch — left zero trace, measured as 0 audit rows before and after on both modules. | Both services now inject `AuditLog` and record the denial before throwing, matching `WarehouseService`'s shape exactly. A regression test added to each isolation suite. |
+| 2026-09-08 | **The cross-organization child-ownership guard on both modules was completely untested, independently proven by three of the four agents.** `SupplierAddressService`/`SupplierContactService` and all three `Customer*Service` child services filter a loaded child row by `candidate.getXId().equals(parentId)` — the only thing standing between "my own supplier/customer" and "someone else's address by id". Every existing isolation test paired an *out-of-scope parent* with a child id, which 404s one step earlier at `requireManageable` and never reaches the filter; deleting the filter line left the entire committed suite green on both modules. A live probe with the filter removed confirmed it is exploitable (`PUT` succeeded, 200, and the foreign row was overwritten), and with the filter present, correctly refused (404, row unchanged). | The production code was already correct; only the test coverage was missing. Added one representative case per module (`SupplierIsolationIT.foreignAddressIdUnderOwnSupplierIsNotFound`, `CustomerIsolationIT.foreignAddressIdUnderOwnCustomerIsNotFound`) pairing the caller's own authorized parent with another organization's child id, asserting both the 404 and that the row is unchanged. The identical contact/interaction cases are not yet covered — tracked in `docs/BACKLOG.md`, since the fix is the same test shape repeated, not a new mechanism. |
+| 2026-09-08 | **Leading/trailing whitespace bypassed the BIN and external-reference uniqueness pre-checks on both modules.** `requireBinAvailable`/`requireExternalReferenceAvailable` queried the caller's raw string; `Supplier.apply`/`Customer.apply` then trimmed it via `Text.trimToNull` before storing. A BIN sent as `"  001234567-0202  "` against an existing `"001234567-0202"` passed the check, then hit the real partial unique index and surfaced as a generic `409 COMMON.VALIDATION_FAILED` instead of `SUPPLIER.BIN_TAKEN`/`CUSTOMER.BIN_TAKEN`, with a misleading `WARN "database constraint rejected a write the service allowed"` — a real service bug logged for input that was never actually validated. | Both services now normalise once, at the top of `create`/`update`, and use that single trimmed value for the availability check, the equality comparison against the stored value, and the aggregate call — no double-trim, no divergence between what was checked and what was stored. |
+
+**Left deferred, not fixed, and recorded in `docs/BACKLOG.md` under `supplier`/`customer`** — none
+data-integrity-critical, none exploitable today given what's already fixed above: concurrent-create
+races surfacing the wrong error code (correctly blocked, wrong message — same shape as an existing
+identity/organization backlog item); the stage-transition commands' optimistic-lock collisions
+under real concurrency (`convert()` et al. — a real instance of the exact class Phase 3's
+idempotency guard, plan 08, is meant to generalise); archived parents still accepting new children;
+unpaginated list endpoints on both modules; `CreditPolicyQuery`'s three-way `Optional.empty()`
+ambiguity (no consumer yet — `sales` doesn't exist); several reachable-but-untested error codes and
+`CHECK` constraints; `SupplierView` exposing settlement details to any `SUPPLIER.READ` holder
+without a recorded decision; a stale claim in plan 07 about validating `assignedTo` through an
+`identity` API that cannot exist per the module map.
+
+**Final state, full `./mvnw clean verify`: 630 tests, 0 failures, 0 errors** (251 unit, 379
+integration) — `supplier` 37 (was 33), `customer` 48 (was 44), both counts corrected in the Phase 2
+checklist above alongside this entry, having been wrong when first written because the audit that
+would have caught it had not yet run.
 
 ---
 

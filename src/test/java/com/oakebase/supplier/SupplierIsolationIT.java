@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * <strong>Test 6 of the nine mandatory tests, fifth module.</strong> A user scoped to organization
@@ -114,6 +115,24 @@ class SupplierIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("an out-of-scope read is audited, even though the response is a 404 — found "
+            + "missing by the definition-of-done audit, 2026-09-08")
+    void outOfScopeReadIsAudited() throws Exception {
+        Integer before = jdbc.queryForObject("""
+                SELECT count(*) FROM platform.audit_log WHERE action = 'SECURITY.PERMISSION_DENIED'
+                """, Integer.class);
+
+        perform(get("/api/v1/suppliers/" + supplierB), adminOfA).andReturn();
+
+        Integer after = jdbc.queryForObject("""
+                SELECT count(*) FROM platform.audit_log WHERE action = 'SECURITY.PERMISSION_DENIED'
+                """, Integer.class);
+
+        assertThat(after).as("the denial must leave a trace, even though the response is a 404")
+                .isEqualTo(before + 1);
+    }
+
+    @Test
     @DisplayName("organization A's admin cannot archive organization B's supplier by direct id — "
             + "same 404, not 403, so the response cannot be used to probe existence")
     void cannotArchiveAcrossOrganizations() throws Exception {
@@ -176,5 +195,39 @@ class SupplierIsolationIT extends AbstractIntegrationTest {
                 .andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(404);
+    }
+
+    /**
+     * The gap every other test in this class cannot see: they all pair an out-of-scope
+     * <em>parent</em> with a child id, which 404s one step earlier at {@code requireManageable} and
+     * never reaches the child-ownership filter at all. This pairs the caller's own, in-scope
+     * supplier with another organization's child id — the only case that actually exercises
+     * {@code SupplierAddressService.require}'s {@code .filter(candidate -> candidate.getSupplierId()
+     * .equals(supplierId))} line. Found untested by the definition-of-done audit, 2026-09-08 — the
+     * production check already existed and already worked; nothing proved it.
+     */
+    @Test
+    @DisplayName("a foreign address id under the caller's own supplier cannot be overwritten, and "
+            + "is left untouched")
+    void foreignAddressIdUnderOwnSupplierIsNotFound() throws Exception {
+        MvcResult result = perform(put("/api/v1/suppliers/" + supplierA + "/addresses/" + addressB)
+                        .header(HttpHeaders.IF_MATCH, "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"addressType":"OTHER","address":{"city":"HIJACKED"}}
+                                """), adminOfA)
+                .andReturn();
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(404);
+        assertThat(result.getResponse().getContentAsString()).contains("SUPPLIER.ADDRESS_NOT_FOUND");
+
+        String stillOwnedBy = jdbc.queryForObject(
+                "SELECT supplier_id FROM supplier.supplier_address WHERE id = ?",
+                String.class, addressB);
+        assertThat(stillOwnedBy).isEqualTo(supplierB.toString());
+        String city = jdbc.queryForObject(
+                "SELECT address_city FROM supplier.supplier_address WHERE id = ?",
+                String.class, addressB);
+        assertThat(city).isEqualTo("City B");
     }
 }

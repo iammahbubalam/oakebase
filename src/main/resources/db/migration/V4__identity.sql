@@ -1,8 +1,11 @@
 -- Workforce identity: staff accounts, roles, permissions, scoped assignments, sessions.
 --
--- Staff only. Customers will live in `ecom` and supplier logins in `partner`, each owning its own
--- accounts table — different columns, different lifecycles, and a bug in customer sign-up must
--- have no code path to the table that grants ACCOUNTING.POST. Plan 02 §2.
+-- Staff only. A future customer/supplier self-service portal (docs/BACKLOG.md) will need its own
+-- login table, owning its own accounts — different columns, different lifecycle, and a bug in that
+-- sign-up must have no code path to the table that grants ACCOUNTING.POST. Plan 02 §2. (This
+-- comment named `ecom`/`partner` as the future schemas before the master-data side was actually
+-- built as `customer`/`supplier`; corrected 2026-09-08 rather than asserting a schema that was
+-- never designed — see the portal backlog entry for the real shape that would take.)
 
 -- ---------------------------------------------------------------- account
 

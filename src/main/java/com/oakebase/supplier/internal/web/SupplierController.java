@@ -63,7 +63,7 @@ class SupplierController {
             @Valid @RequestBody UpdateSupplierRequest request) {
 
         return withETag(suppliers.update(id, ETag.require(ifMatch), new UpdateSupplierCommand(
-                request.name(), request.legalName(), request.supplierKindOrDefault(),
+                request.name(), request.legalName(), request.supplierKind(),
                 request.nationalId(), request.bin(), request.tin(), request.tradeLicenseNo(),
                 request.category(), request.paymentTermsDays(), request.leadTimeDays(),
                 request.preferredOrDefault(), request.preferredPaymentMethod(),

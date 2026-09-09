@@ -54,7 +54,11 @@ When an item is fixed, delete it from here — this is a to-do list, not a histo
   roles organization-bound after the fact and there's no organization to seed them into at migration
   time, but the gap was never written down as a deviation.
 
-## supplier (not yet built — see `docs/plans/06-supplier.md`)
+## supplier
+
+Built 2026-09-08 (plan 06). Audited the same day by `module-auditor` and `definition-of-done-auditor`
+— the build-breaking, silent-data-loss and untested-guard findings were fixed immediately (see
+`PROGRESS.md`'s decision log); everything below is what was deliberately left for later.
 
 - [ ] **Supplier self-service portal** — a supplier logs in on their own (separate frontend) and
   sees, read-only: what they've supplied and when, how much they're owed, how much has been paid.
@@ -66,6 +70,117 @@ When an item is fixed, delete it from here — this is a to-do list, not a histo
   simpler ownership check (a credential stamped with one `supplier_id`; every query it can run is
   filtered to that id) — plan this properly once `purchasing` and `accounting` exist and the AP
   ledger's actual shape is known, rather than guessing at it now.
+- [ ] A concurrent duplicate create (two requests, same code or BIN, at the same instant) is
+  correctly blocked by the database — no duplicate row is ever created — but the loser sees a
+  generic `409 COMMON.VALIDATION_FAILED` instead of `SUPPLIER.CODE_TAKEN`/`SUPPLIER.BIN_TAKEN`, and
+  the server logs a WARN claiming a missing service check for a race the service could not have
+  caught. Same shape as identity's username/role-code item and organization's branch-code item
+  above; the fix everywhere is the same — catch `DataIntegrityViolationException` in the service
+  and map the constraint name to the specific code. Proven with a real two-thread test during the
+  audit (not committed).
+- [ ] An `ARCHIVED` supplier still accepts new addresses and contacts — `requireManageable` checks
+  permission and scope but never status, so "archived master data is read-only"
+  (`LifecycleEntity.requireActive`, and `Supplier.update`'s own guard) holds for the parent's own
+  fields and not for its children. `UomConversionService` has the identical gap. Decide
+  deliberately — either call `requireActive()` before a child mutation, or state in the plan that
+  children stay editable on an archived parent and why.
+- [ ] `GET /api/v1/suppliers?organizationId=` is unbounded. Plan 06's whole premise is that
+  individual farmers are a first-class, high-count part of this supplier base — this is the one
+  list in the module actually likely to grow large. **Depends on:** the same project-wide
+  pagination convention `catalog`'s equivalent item below is waiting on.
+- [ ] `SupplierView` returns bank account number, routing number and mobile-banking number to every
+  holder of `SUPPLIER.READ`, in both the list and single-get response — a read-only clerk who can
+  list suppliers can read every supplier's settlement details in one request. Plan 06 justifies
+  collecting the fields for `purchasing`'s future payment step; it never states whether reading them
+  should need more than `READ`. Needs a recorded decision, not necessarily a code change.
+- [ ] The cross-organization child-ownership guard (`SupplierAddressService`/
+  `SupplierContactService`'s `.filter(candidate -> candidate.getSupplierId().equals(supplierId))`)
+  had zero test coverage until the 2026-09-08 audit — every existing isolation test paired an
+  out-of-scope *parent* with a child id, which 404s one step earlier and never reaches the filter.
+  One address case is now covered (`SupplierIsolationIT.foreignAddressIdUnderOwnSupplierIsNotFound`);
+  the identical contact case is not.
+- [ ] Reachable but untested error codes: `SUPPLIER.ORGANIZATION_INACTIVE`,
+  `SUPPLIER.ADDRESS_NOT_FOUND`, `SUPPLIER.CONTACT_NOT_FOUND`. Two of five database `CHECK`
+  constraints (`supplier_mobile_provider_valid`, `supplier_lead_time_not_negative`) have no raw-SQL
+  test, though plan 06 said the mobile-provider one would.
+- [ ] `SupplierApiIT.sameCodeDifferentOrganizationAllowed`'s first `POST` result is never asserted —
+  if that create silently failed, the test would still pass while proving nothing about
+  per-organization code scoping. Assert its status like every other fixture helper in the class does.
+- [ ] `SupplierQuery.existsAndActive`/`organizationOf` have no production caller yet (only the
+  published-API test uses them) — the interface's own javadoc claims nothing is added speculatively.
+  Either true once `purchasing` exists, or the comment should say they were published ahead of the
+  caller deliberately.
+- [ ] `V4__identity.sql`'s file-level comment previously named `partner` as a future schema; the
+  wording it now carries is deliberately vague about the eventual login-portal schema's real name,
+  since that hasn't been designed — revisit when the portal item above is actually planned.
+
+## customer
+
+Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `definition-of-done-auditor`
+— the build-breaking, silent-data-loss and untested-guard findings were fixed immediately (see
+`PROGRESS.md`'s decision log); everything below is what was deliberately left for later.
+
+- [ ] **`convert()`/`qualify()`/`deactivate()`/`reactivate()` are not concurrency-safe despite being
+  designed idempotent.** `convert()` is documented "a no-op if already `CUSTOMER`" — true
+  sequentially. Under real concurrency (measured: six parallel `convert()` calls on one lead), one
+  succeeds and five collide on `@Version` inside the same transaction and surface as
+  `412 COMMON.VERSION_CONFLICT` on an endpoint that accepts no `If-Match` — a precondition failure
+  for a precondition the caller never sent. No data is lost (`convertedAt` is stamped once
+  regardless), but the error is wrong, and the module's own stated reason for existing — an
+  e-commerce sync that will retry in parallel — is exactly the caller this bites. **This is a real
+  instance of the class Phase 3's idempotency guard (plan 08) is meant to generalise**; a narrower
+  fix (catch the optimistic-lock failure in `CustomerService`, reload, return 200 if already at the
+  target stage) could land sooner if this becomes a live complaint.
+- [ ] A concurrent duplicate create (same code, BIN, or external reference, at the same instant) is
+  correctly blocked by the database — no duplicate row is ever created — but the loser sees a
+  generic `409 COMMON.VALIDATION_FAILED` instead of the specific `CUSTOMER.*_TAKEN` code. Same shape
+  as the identical item under `supplier`, and the same fix. This one matters more here:
+  `CUSTOMER.EXTERNAL_REFERENCE_TAKEN`'s own description tells a caller "treat this as the existing
+  customer, not a new one" — a concurrent or retried sync never sees that code and cannot follow it.
+- [ ] An `ARCHIVED` customer still accepts new addresses, contacts and interactions — same gap as
+  `supplier`'s children, and `CustomerRulesTest.archivedIsReadOnly` asserts "archived is read-only"
+  by name while the code only enforces it for the parent's own fields.
+- [ ] `CreditPolicyQuery.creditLimitOf`'s `Optional.empty()` means three different things (unknown
+  id, archived customer, active customer with no limit configured), and the interface's own javadoc
+  ("the safe, closed answer for a credit check") and the schema's comment ("NULL means no limit has
+  been set, not zero" — i.e. *allow*) read as contradictory. No consumer exists yet (`sales` is
+  unbuilt), which is exactly why this is cheap to fix now and expensive to leave: whoever writes the
+  Phase 5 credit check will pick one reading, and the other one either blocks every customer with no
+  configured limit or lets an archived/nonexistent customer through unbounded. Split the contract or
+  pick and document one meaning before `sales` is planned.
+- [ ] `GET /api/v1/customers?organizationId=` and `GET /customers/{id}/interactions` are unbounded —
+  measured, 250 seeded rows returned in one response with no cap. Unlike `supplier`/`catalog`'s
+  equivalent items, this table is *designed* to grow without staff involvement (plan 07: e-commerce
+  sync, every walk-in lead). **Depends on:** the same project-wide pagination convention `catalog`'s
+  item is waiting on — this module is the strongest case yet for actually deciding it.
+- [ ] The cross-organization child-ownership guard (`CustomerAddressService`/`CustomerContactService`/
+  `CustomerInteractionService`'s ownership filter) had zero test coverage until the 2026-09-08 audit,
+  for the identical reason as `supplier`'s equivalent item — one address case is now covered
+  (`CustomerIsolationIT.foreignAddressIdUnderOwnCustomerIsNotFound`); the contact and interaction
+  cases are not.
+- [ ] Reachable but untested error codes: `CUSTOMER.ORGANIZATION_INACTIVE`,
+  `CUSTOMER.ADDRESS_NOT_FOUND`, `CUSTOMER.CONTACT_NOT_FOUND`, `CUSTOMER.INTERACTION_NOT_FOUND`. Plan
+  07's own test list asks for "same code/BIN/reference in a second organization → allowed" in both
+  directions; only the refusal direction shipped. No stale-`If-Match` (412) test exists for any
+  child row, and contact's own `PUT` is never exercised at all.
+- [ ] `DELETE` on a child address/contact/interaction takes no `If-Match`, while `PUT` on the same
+  resource requires one and is version-checked — the lost-update `@Version` exists to prevent is
+  reachable by deleting instead of updating. Either add the precondition to the three deletes or
+  record why a delete is exempt.
+- [ ] `convertedAt` is stamped from `Instant.now()` inside the aggregate and cannot be supplied by
+  the caller, unlike `CustomerInteraction.occurredAt`, which makes the opposite case for the
+  identical kind of column (rule 9: "a visit is often logged after the fact"). Matters once a
+  backfill from an existing e-commerce store needs to import a real historical conversion date
+  instead of stamping every imported customer with the import date.
+- [ ] Plan 07 states `assignedTo`'s validity "if ever checked, is a service-level call to identity's
+  published api" — `identity` has no `api/` and nothing may import it (`ModuleBoundaryTest`
+  enforces this), so that remedy cannot be written as stated. The `V8` migration comment is
+  accurate; the plan is stale. Either correct the plan to say `assignedTo` is unvalidated and why,
+  or design the same dependency-inversion `AuthorizationService` already uses for a validation path.
+- [ ] `CustomerService.create` trusts `command.organizationId()` down to `ScopeRef.organization(...)`,
+  which NPEs (`500 COMMON.UNEXPECTED`) on a null rather than a clean `400`. Bean Validation's
+  `@NotNull` on the HTTP request record covers every caller today; guard it in the service too for
+  a future non-HTTP caller (a job, a sync) that builds the command directly.
 
 ## organization
 

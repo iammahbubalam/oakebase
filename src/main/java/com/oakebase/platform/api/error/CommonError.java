@@ -24,6 +24,14 @@ public enum CommonError implements ErrorCode {
     PRECONDITION_REQUIRED("COMMON.PRECONDITION_REQUIRED", Problem.PRECONDITION_REQUIRED,
             "This endpoint requires an If-Match header carrying the ETag from a prior GET."),
 
+    IDEMPOTENCY_KEY_REQUIRED("COMMON.IDEMPOTENCY_KEY_REQUIRED", Problem.PRECONDITION_REQUIRED,
+            "This endpoint requires an Idempotency-Key header. Generate one per distinct attempt "
+                    + "and send the same value again if you retry."),
+
+    IDEMPOTENCY_KEY_CONFLICT("COMMON.IDEMPOTENCY_KEY_CONFLICT", Problem.CONFLICT,
+            "This Idempotency-Key was already used with a different request, or is still being "
+                    + "processed. Send a new key, or wait and retry with the same one."),
+
     VALIDATION_FAILED("COMMON.VALIDATION_FAILED", Problem.VALIDATION,
             "The request was rejected. See details for the fields at fault."),
 

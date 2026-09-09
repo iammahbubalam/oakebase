@@ -122,7 +122,7 @@ db-reset: fresh ## Alias for fresh
 
 schema: ## Print the tables in every module schema
 	@$(PSQL) -c "SELECT table_schema, table_name FROM information_schema.tables \
-		WHERE table_schema IN ('platform','identity','organization','catalog','partner', \
+		WHERE table_schema IN ('platform','identity','organization','catalog','supplier','customer', \
 		'inventory','accounting','purchasing','sales') ORDER BY 1, 2;"
 
 # ---------------------------------------------------------------- tests

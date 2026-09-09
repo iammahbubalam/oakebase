@@ -64,7 +64,7 @@ class CustomerController {
             @Valid @RequestBody UpdateCustomerRequest request) {
 
         return withETag(customers.update(id, ETag.require(ifMatch), new UpdateCustomerCommand(
-                request.name(), request.legalName(), request.bin(), request.sourceOrDefault(),
+                request.name(), request.legalName(), request.bin(), request.source(),
                 request.externalReference(), request.category(), request.assignedTo(),
                 request.creditLimit(), request.paymentTermsDays(), request.notes())));
     }

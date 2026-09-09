@@ -143,7 +143,7 @@ class CustomerApiIT extends AbstractIntegrationTest {
                             .header(HttpHeaders.IF_MATCH, "\"0\"")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"name":"Rahim Bazar","creditLimit":75000.00}
+                                    {"name":"Rahim Bazar","source":"MANUAL","creditLimit":75000.00}
                                     """))
                     .andReturn();
 
@@ -168,11 +168,56 @@ class CustomerApiIT extends AbstractIntegrationTest {
                             .header(HttpHeaders.IF_MATCH, "\"99\"")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"name":"Whoever Got There Second"}
+                                    {"name":"Whoever Got There Second","source":"MANUAL"}
                                     """))
                     .andReturn();
 
             assertThat(result.getResponse().getStatus()).isEqualTo(412);
+        }
+
+        @Test
+        @DisplayName("PUT omitting source is refused — it must not silently default, unlike every "
+                + "other optional field. Found by the definition-of-done audit, 2026-09-08: a PUT "
+                + "naming only \"name\" used to reset an ECOMMERCE customer's source to MANUAL and "
+                + "null its externalReference.")
+        void updateWithoutSourceRefused() throws Exception {
+            UUID id = createCustomerId();
+
+            MvcResult result = perform(put(CUSTOMERS + "/" + id)
+                            .header(HttpHeaders.IF_MATCH, "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"Missing Source"}
+                                    """))
+                    .andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        }
+
+        @Test
+        @DisplayName("an e-commerce customer's source and external reference survive a full-replace "
+                + "update that repeats them")
+        void updatePreservesSourceAndReferenceWhenRepeated() throws Exception {
+            JsonNode created = createCustomer(organizationId, """
+                    "source":"ECOMMERCE","externalReference":"shopify-cust-77000"
+                    """);
+            UUID id = UUID.fromString(created.get("id").stringValue());
+
+            MvcResult updated = perform(put(CUSTOMERS + "/" + id)
+                            .header(HttpHeaders.IF_MATCH, "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"Web Buyer Renamed","source":"ECOMMERCE",
+                                     "externalReference":"shopify-cust-77000"}
+                                    """))
+                    .andReturn();
+
+            assertThat(updated.getResponse().getStatus())
+                    .as(updated.getResponse().getContentAsString())
+                    .isEqualTo(200);
+            assertThat(body(updated).get("source").stringValue()).isEqualTo("ECOMMERCE");
+            assertThat(body(updated).get("externalReference").stringValue())
+                    .isEqualTo("shopify-cust-77000");
         }
 
         @Test

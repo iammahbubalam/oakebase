@@ -10,11 +10,13 @@ import com.oakebase.customer.internal.persistence.CustomerRepository;
 import com.oakebase.customer.internal.service.command.CreateCustomerCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import com.oakebase.shared.Text;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,19 +43,23 @@ import static com.oakebase.customer.internal.error.CustomerError.ORGANIZATION_IN
 public class CustomerService implements CustomerQuery, CreditPolicyQuery {
 
     private final AuthorizationService authorization;
+    private final AuditLog audit;
     private final CustomerRepository customers;
     private final OrganizationQuery organizations;
 
     CustomerService(CustomerRepository customers, OrganizationQuery organizations,
-                    AuthorizationService authorization) {
+                    AuthorizationService authorization, AuditLog audit) {
         this.authorization = authorization;
+        this.audit = audit;
         this.customers = customers;
         this.organizations = organizations;
     }
 
     /**
      * Loads and authorizes in one step — see {@code SupplierService.requireReadable}'s javadoc for
-     * the full reasoning; identical here.
+     * the full reasoning; identical here, including auditing the denial (same defect class found
+     * and fixed there by the definition-of-done audit, 2026-09-08 — fixed here in the same pass
+     * rather than waiting for a separate finding, since it is the same copy-pasted method).
      *
      * <p>Package-private, not {@code private}: {@code CustomerAddressService},
      * {@code CustomerContactService} and {@code CustomerInteractionService} reuse this exact check.
@@ -63,6 +69,10 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
                 .orElseThrow(() -> DomainException.notFound(NOT_FOUND, "customer", customerId));
         if (!authorization.has(CustomerPermission.READ,
                 ScopeRef.organization(customer.getOrganizationId()))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", customerId,
+                    Map.of("permission", CustomerPermission.READ.code(),
+                            "scopeType", "ORGANIZATION",
+                            "principal", authorization.current().id().toString()));
             throw DomainException.notFound(NOT_FOUND, "customer", customerId);
         }
         return customer;
@@ -84,12 +94,19 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
                 ScopeRef.organization(command.organizationId()));
         requireActiveOrganization(command.organizationId());
         requireCodeAvailable(command.organizationId(), command.code());
-        requireBinAvailable(command.organizationId(), command.bin());
-        requireExternalReferenceAvailable(command.organizationId(), command.externalReference());
+        // Normalised once, here, and used for both the availability checks and the aggregate call
+        // below — checking the raw value would let leading/trailing whitespace slip past this
+        // check and still collide with an existing row once Customer.apply trims it, surfacing as
+        // a generic constraint-violation 409 instead of CUSTOMER.BIN_TAKEN/EXTERNAL_REFERENCE_TAKEN.
+        // Found by the definition-of-done audit, 2026-09-08.
+        String bin = Text.trimToNull(command.bin());
+        String externalReference = Text.trimToNull(command.externalReference());
+        requireBinAvailable(command.organizationId(), bin);
+        requireExternalReferenceAvailable(command.organizationId(), externalReference);
 
         Customer customer = Customer.create(command.organizationId(), command.code(),
-                command.name(), command.legalName(), command.bin(), command.stage(),
-                command.source(), command.externalReference(), command.category(),
+                command.name(), command.legalName(), bin, command.stage(),
+                command.source(), externalReference, command.category(),
                 command.assignedTo(), command.creditLimit(), command.paymentTermsDays(),
                 command.notes());
 
@@ -105,16 +122,19 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
         Customer customer = requireManageable(id);
         customer.requireVersion(expectedVersion);
 
-        if (!Objects.equals(command.bin(), customer.getBin())) {
-            requireBinAvailable(customer.getOrganizationId(), command.bin());
+        // Normalised before the comparisons and the checks, same reasoning as create() above.
+        String bin = Text.trimToNull(command.bin());
+        String externalReference = Text.trimToNull(command.externalReference());
+
+        if (!Objects.equals(bin, customer.getBin())) {
+            requireBinAvailable(customer.getOrganizationId(), bin);
         }
-        if (!Objects.equals(command.externalReference(), customer.getExternalReference())) {
-            requireExternalReferenceAvailable(customer.getOrganizationId(),
-                    command.externalReference());
+        if (!Objects.equals(externalReference, customer.getExternalReference())) {
+            requireExternalReferenceAvailable(customer.getOrganizationId(), externalReference);
         }
 
-        customer.update(command.name(), command.legalName(), command.bin(), command.source(),
-                command.externalReference(), command.category(), command.assignedTo(),
+        customer.update(command.name(), command.legalName(), bin, command.source(),
+                externalReference, command.category(), command.assignedTo(),
                 command.creditLimit(), command.paymentTermsDays(), command.notes());
 
         customers.flush();

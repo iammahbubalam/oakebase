@@ -32,7 +32,7 @@ class BaselineMigrationIT extends AbstractIntegrationTest {
                 "SELECT schema_name FROM information_schema.schemata", String.class);
 
         assertThat(schemas).contains(
-                "platform", "identity", "organization", "catalog", "partner",
+                "platform", "identity", "organization", "catalog", "supplier", "customer",
                 "inventory", "accounting", "purchasing", "sales");
     }
 

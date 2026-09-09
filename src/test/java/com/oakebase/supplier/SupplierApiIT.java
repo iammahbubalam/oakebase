@@ -141,7 +141,8 @@ class SupplierApiIT extends AbstractIntegrationTest {
                             .header(HttpHeaders.IF_MATCH, "\"0\"")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"name":"Agro Traders Ltd","paymentTermsDays":45}
+                                    {"name":"Agro Traders Ltd","supplierKind":"COMPANY",
+                                     "paymentTermsDays":45}
                                     """))
                     .andReturn();
 
@@ -157,6 +158,48 @@ class SupplierApiIT extends AbstractIntegrationTest {
         }
 
         @Test
+        @DisplayName("PUT omitting supplierKind is refused — it must not silently default, unlike "
+                + "every other optional field. Found by the definition-of-done audit, 2026-09-08: "
+                + "a PUT naming only \"name\" used to reset a stored INDIVIDUAL supplier to COMPANY.")
+        void updateWithoutSupplierKindRefused() throws Exception {
+            UUID id = createSupplierId();
+
+            MvcResult result = perform(put(SUPPLIERS + "/" + id)
+                            .header(HttpHeaders.IF_MATCH, "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"Missing Kind"}
+                                    """))
+                    .andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        }
+
+        @Test
+        @DisplayName("an INDIVIDUAL supplier's kind survives a full-replace update that repeats it")
+        void updatePreservesSupplierKindWhenRepeated() throws Exception {
+            JsonNode created = createSupplier(organizationId, """
+                    "supplierKind":"INDIVIDUAL","nationalId":"1990123456789"
+                    """);
+            UUID id = UUID.fromString(created.get("id").stringValue());
+
+            MvcResult updated = perform(put(SUPPLIERS + "/" + id)
+                            .header(HttpHeaders.IF_MATCH, "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"name":"Abdul Karim Dairy","supplierKind":"INDIVIDUAL",
+                                     "nationalId":"1990123456789"}
+                                    """))
+                    .andReturn();
+
+            assertThat(updated.getResponse().getStatus())
+                    .as(updated.getResponse().getContentAsString())
+                    .isEqualTo(200);
+            assertThat(body(updated).get("supplierKind").stringValue()).isEqualTo("INDIVIDUAL");
+            assertThat(body(updated).get("nationalId").stringValue()).isEqualTo("1990123456789");
+        }
+
+        @Test
         @DisplayName("a stale If-Match is refused with 412")
         void staleIfMatchRefused() throws Exception {
             UUID id = createSupplierId();
@@ -165,7 +208,7 @@ class SupplierApiIT extends AbstractIntegrationTest {
                             .header(HttpHeaders.IF_MATCH, "\"99\"")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
-                                    {"name":"Whoever Got There Second"}
+                                    {"name":"Whoever Got There Second","supplierKind":"COMPANY"}
                                     """))
                     .andReturn();
 
