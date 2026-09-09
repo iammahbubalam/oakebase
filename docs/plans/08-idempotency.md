@@ -1,6 +1,7 @@
 # Plan 08 — idempotency guard
 
-Status: draft for review · 2026-09-08 · no code written yet
+Status: implemented · 2026-09-09 · see `docs/PROGRESS.md`'s decision log for the audit pass and
+what it found
 
 ## Why, and what's already decided
 

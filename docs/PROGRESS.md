@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 2 complete** — `catalog` (plan 05), `supplier` (plan 06), `customer` (plan 07). `partner` was planned then split into `supplier`/`customer` before any code existed against it — see the decision log, 2026-09-08. |
-| Next action | Phase 3 — `platform`'s idempotency guard (plan 08, drafted, awaiting approval), then `inventory` + `accounting`. See Phase 3's own checklist below for why the guard goes first. |
-| Last updated | 2026-09-08 |
+| Current phase | **Phase 2 complete** (`catalog`, `supplier`, `customer`) — **Phase 3 started**: the idempotency guard (plan 08) is in, audited, fixed. `partner` was planned then split into `supplier`/`customer` before any code existed against it — see the decision log, 2026-09-08. |
+| Next action | Phase 3 — `inventory`: write `docs/plans/09-inventory.md` and stop for approval, per the standing workflow. The idempotency guard exists for its first mutating command to use. |
+| Last updated | 2026-09-09 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 630 tests green (251 unit, 379 integration) |
+| Build | `./mvnw verify` — 641 tests green (251 unit, 390 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -99,14 +99,18 @@ branch/warehouse granularity, per plan 05's permission design).
 
 Do not rush this one. Everything downstream assumes both ledgers are correct.
 
-- [ ] **Idempotency store + interceptor (rule 13), platform-level, before any endpoint in this phase
-  ships.** Not built anywhere yet — checked 2026-09-06, only reference to `Idempotency-Key` in the
-  whole codebase is `SecurityConfig`'s CORS allow-list, which lets the header through and does
-  nothing with it. Harmless gap today: a retried `POST /products` hits a unique-code constraint and
-  gets a clean 409. Not harmless here: a retried "post this stock movement" or "post this journal
-  entry" has no constraint to catch it — a duplicate looks like a second legitimate event, not an
-  error, and rules 1-3 already treat these ledgers as sole-source-of-truth and append-only, so a
-  duplicate can only be undone with a correcting entry, not a delete. One implementation, all
+- [x] **Idempotency guard (rule 13), platform-level, before any endpoint in this phase ships.**
+  Plan: `docs/plans/08-idempotency.md`. `platform.api.idempotency.IdempotencyGuard` claims a row in
+  the schema `V1__baseline.sql` declared and left unused since Phase 0, runs a command at most once
+  per `(endpoint, idempotencyKey)`, and replays the stored result for a repeat — see the decision
+  log below, 2026-09-09, for the audit pass and the real findings it fixed. Not yet wired to any
+  real endpoint; that arrives with this phase's first mutating command. Originally: not built
+  anywhere yet — checked 2026-09-06, only reference to `Idempotency-Key` in the whole codebase was
+  `SecurityConfig`'s CORS allow-list, which let the header through and did nothing with it. Harmless
+  gap for master data (a retried `POST /products` hits a unique-code constraint and gets a clean
+  409); not harmless here — a retried "post this stock movement" or "post this journal entry" has
+  no constraint to catch it, and rules 1-3 mean a duplicate can only be undone with a correcting
+  entry, not a delete. One implementation, all
   modules get it — build once, generically, first thing in this phase.
 - [ ] `stock_movement` append-only ledger, signed quantities, always references a source document
 - [ ] `stock_balance` derived row with `@Version`
@@ -479,6 +483,23 @@ without a recorded decision; a stale claim in plan 07 about validating `assigned
 integration) — `supplier` 37 (was 33), `customer` 48 (was 44), both counts corrected in the Phase 2
 checklist above alongside this entry, having been wrong when first written because the audit that
 would have caught it had not yet run.
+
+### 2026-09-09 — idempotency guard (plan 08) built and audited same day; five real findings fixed
+
+Implemented per the plan, then both agents run immediately — this time before calling it done, not
+after being asked why they hadn't run.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-09 | **`execute()` now enforces the two preconditions its own javadoc only asked nicely for.** Called with no active transaction (measured: a failing operation's claim row survived, permanently refusing every future retry of that key — the table has no cleanup sweep by design, so this was forever), or with a blank `endpoint`/`idempotencyKey` (measured: a blank key silently collapsed every caller that forgot to send one onto the identical stored response — the second caller's operation never ran, and it received the first caller's result as if it had). Both were structural: nothing stopped either misuse, and the mechanism's entire correctness argument rested on both never happening. | `TransactionSynchronizationManager.isActualTransactionActive()` checked first, throwing `IllegalStateException` (a defect assertion, not a business refusal — nothing about it should ever reach a real caller). Blank/oversized `endpoint`/`idempotencyKey` now checked in `execute()` itself, not only in the web-layer `IdempotencyKey.require` helper that guards just one call site — guide §6.3's own rule, "guard a public method's inputs in that method." |
+| 2026-09-09 | **The "serialised canonically" claim in the interface's own javadoc was false.** Measured: a payload map with its two entries swapped hashed differently and produced a false `IDEMPOTENCY_KEY_CONFLICT` for what any caller would call the identical request — `writeValueAsString` preserves `Map` insertion order and Jackson applies no key sorting by default. | A second `ObjectMapper`, built via `.rebuild()` from the injected one with `MapperFeature.SORT_PROPERTIES_ALPHABETICALLY` and `SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS` enabled, used only for the hash — the response body itself is still written and read with the ordinary mapper, so nothing about storage or replay changes shape. |
+| 2026-09-09 | **`idempotencyKey` is not, and by design cannot be, scoped by caller — this was true from the plan but never stated as a caller obligation.** Two different callers sending the same key for the same command are, by this contract, the same request: the second one's operation never runs. Plan 08 already treats account-scoping as deliberately deferred (spec §7.6's literal key shape, "nobody has asked"); what was missing was telling the *next* caller what to do about it. | Added to `IdempotencyGuard`'s class javadoc, explicitly: a calling service must compose a key that already encodes the caller (`currentUser.id() + ":" + idempotencyKey`) if that distinction matters, before calling `execute`. The generic mechanism deliberately still does not do this itself — it has no notion of "caller," and inventing one here would tie a platform mechanism to a security concept it should not need to know about. Also documented, not fixed (true today, no caller raises it): the mechanism requires `READ COMMITTED` or weaker — `REPEATABLE READ`/`SERIALIZABLE` would surface a concurrent duplicate's claim as an unmapped 500 rather than the intended conflict. |
+| 2026-09-09 | **The "still processing" conflict branch was untested, and unreachable through the calling convention the guard itself now enforces.** Deleting it kept the suite green. Investigated rather than deleted: under the enforced convention (must run inside a transaction), a concurrent duplicate's claim blocks on the unique index until the winner's transaction commits — which only happens after the completion update, in the same commit — so a caller that was ever blocked always sees an already-completed row. The branch is real defence in depth against a future change to that convention, not something a live caller can reach today; the comment now says so instead of implying a fast conflict response that cannot happen in practice. | Proven directly rather than left unverified: `IdempotencyGuardIT` now seeds a not-yet-completed row with raw SQL, bypassing the guard's own claim step entirely, and asserts `execute()` on the same key still conflicts — the one way to exercise this branch without a genuinely broken caller. |
+
+**Also fixed in the same pass, smaller:** the completion `UPDATE`'s row count is now checked (was silently trusted); a manufactured-then-immediately-caught `EmptyResultDataAccessException` replaced with a plain empty-list check; `execute()` trims its inputs the same way the web helper does, closing a gap where `"abc"` and `" abc"` would have been two distinct claims; two test assertions that matched either new error code by message substring now assert `errorCode()` specifically; a `{@link}` to a package-private implementation class replaced with `{@code}` so the published interface's javadoc does not point at something unresolvable from outside the module. `docs/api/error-catalog.md` regenerated — the two new codes had been added without it, which meant the tree's last commit (`8c0cd80`) was red on a fresh checkout; flagged rather than fixed by a commit of my own, since nothing here should be committed unasked.
+
+**Final state, full `./mvnw clean verify`: 641 tests, 0 failures, 0 errors** (251 unit, 390
+integration) — `IdempotencyGuardIT` grew from 7 to 11 tests across the fix pass.
 
 ---
 
