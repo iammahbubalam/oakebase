@@ -16,11 +16,16 @@ import java.util.UUID;
 /**
  * A physical stock location owned by an organization.
  *
- * <p>A sibling of {@link Branch}, not a child of one. A central distribution centre supplies
- * several branches and is nobody's branch warehouse; a branch may keep a small store; stock moves
- * between all of them by transfer. Since the relationship does not exist, there is no
- * {@code branchId} here — not even a nullable one, which would leave every reader asking whether
- * absent meant "central by design" or "not filled in".
+ * <p>A sibling of {@link Branch}, not a child of one, and deliberately never linked to one — not
+ * even optionally. A warehouse is just a stock point: bulk storage, a production stage, a shop
+ * floor, a distribution point near a cluster of customers. Any of them may sell, receive or
+ * transfer stock regardless of which branch, if any, is usually associated with it — tying a
+ * warehouse to one branch would break the moment a bulk warehouse also sells directly, or one
+ * branch draws stock from several warehouses in a day, both ordinary here. Since the relationship
+ * does not exist, there is no {@code branchId} here — not even a nullable one, which would leave
+ * every reader asking whether absent meant "central by design" or "not filled in". Which branch a
+ * sale is recorded under, and which warehouse it drew from, are independent facts that belong on
+ * the transaction, never a fixed assignment on this master data.
  *
  * <p>The grain of the stock ledger: every movement names a warehouse, and every balance is per
  * warehouse. Nothing here knows about quantities — inventory owns those.

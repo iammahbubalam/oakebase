@@ -1,0 +1,167 @@
+package com.oakebase.inventory.internal.service;
+
+import com.oakebase.catalog.api.query.ProductQuery;
+import com.oakebase.inventory.api.query.BatchQuery;
+import com.oakebase.inventory.api.type.BatchStatus;
+import com.oakebase.inventory.api.view.BatchView;
+import com.oakebase.inventory.internal.domain.Batch;
+import com.oakebase.inventory.internal.permission.InventoryPermission;
+import com.oakebase.inventory.internal.persistence.BatchRepository;
+import com.oakebase.inventory.internal.service.command.CreateBatchCommand;
+import com.oakebase.platform.api.audit.AuditLog;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NOT_FOUND;
+import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NO_TAKEN;
+import static com.oakebase.inventory.internal.error.InventoryError.PRODUCT_INACTIVE;
+
+/**
+ * The transaction boundary for batches. Separate from {@link InventoryService} — a batch has no
+ * warehouse of its own, only a product, so its authorization resolves indirectly through
+ * {@code ProductQuery.organizationOf} rather than the {@code WAREHOUSE} scope every stock command
+ * uses. Plan 09's "Permissions": {@code INVENTORY.ADJUST} covers batch create/block/activate too,
+ * the same "managing a sub-resource falls under the one permission that manages its parent"
+ * reasoning {@code catalog}/{@code supplier}/{@code customer} already use.
+ */
+@Service
+@Transactional(readOnly = true)
+public class BatchService implements BatchQuery {
+
+    private final AuthorizationService authorization;
+    private final AuditLog audit;
+    private final BatchRepository batches;
+    private final ProductQuery products;
+
+    BatchService(BatchRepository batches, ProductQuery products,
+                AuthorizationService authorization, AuditLog audit) {
+        this.batches = batches;
+        this.products = products;
+        this.authorization = authorization;
+        this.audit = audit;
+    }
+
+    /**
+     * Loads and authorizes in one step, the same shape as {@code SupplierService.requireReadable}:
+     * there is no {@code BATCH} scope type, so the only way to learn a batch's scope is to resolve
+     * its product's organization and read the row first. Audits the denial (rule 16's 404, not
+     * 403, plus the audit trail that downgrade has twice now been found missing elsewhere).
+     */
+    private Batch requireReadable(UUID batchId) {
+        Batch batch = batches.findById(batchId)
+                .orElseThrow(() -> DomainException.notFound(BATCH_NOT_FOUND, "batch", batchId));
+        UUID organizationId = products.organizationOf(batch.getProductId()).orElse(null);
+        if (organizationId == null
+                || !authorization.has(InventoryPermission.READ, ScopeRef.organization(organizationId))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", batchId,
+                    Map.of("permission", InventoryPermission.READ.code(),
+                            "scopeType", "ORGANIZATION",
+                            "principal", authorization.current().id().toString()));
+            throw DomainException.notFound(BATCH_NOT_FOUND, "batch", batchId);
+        }
+        return batch;
+    }
+
+    private Batch requireManageable(UUID batchId) {
+        Batch batch = requireReadable(batchId);
+        UUID organizationId = products.organizationOf(batch.getProductId()).orElseThrow();
+        authorization.require(InventoryPermission.ADJUST, ScopeRef.organization(organizationId));
+        return batch;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    @Transactional
+    public BatchView create(CreateBatchCommand command) {
+        UUID organizationId = products.organizationOf(command.productId())
+                .filter(id -> products.existsAndActive(command.productId()))
+                .orElseThrow(() -> DomainException.conflict(PRODUCT_INACTIVE,
+                        "product " + command.productId() + " does not exist or is archived",
+                        Map.of("productId", command.productId().toString())));
+        // No existing resource to hide behind a 404 yet — a direct require, same as
+        // WarehouseService.create's WAREHOUSE_MANAGE check at organization scope.
+        authorization.require(InventoryPermission.ADJUST, ScopeRef.organization(organizationId));
+        requireBatchNoAvailable(command.productId(), command.batchNo());
+
+        Batch batch = Batch.create(command.productId(), command.batchNo(),
+                command.manufacturedOn(), command.expiresOn());
+        return toView(batches.save(batch));
+    }
+
+    @Transactional
+    public BatchView block(UUID id) {
+        Batch batch = requireManageable(id);
+        batch.block();
+        batches.flush();
+        return toView(batch);
+    }
+
+    @Transactional
+    public BatchView activate(UUID id) {
+        Batch batch = requireManageable(id);
+        batch.activate();
+        batches.flush();
+        return toView(batch);
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    public BatchView getById(UUID id) {
+        return toView(requireReadable(id));
+    }
+
+    /**
+     * All-or-nothing by the product's organization, same shape as {@code SupplierService.listFor}:
+     * a caller without {@code INVENTORY.READ} there sees an empty list, not a 403.
+     */
+    @Transactional(readOnly = true)
+    public List<BatchView> listFor(UUID productId) {
+        UUID organizationId = products.organizationOf(productId).orElse(null);
+        if (organizationId == null
+                || !authorization.has(InventoryPermission.READ, ScopeRef.organization(organizationId))) {
+            return List.of();
+        }
+        return batches.findByProductIdOrderByExpiresOnAsc(productId).stream()
+                .map(BatchService::toView)
+                .toList();
+    }
+
+    @Override
+    public Optional<BatchView> findById(UUID id) {
+        return batches.findById(id).map(BatchService::toView);
+    }
+
+    @Override
+    public boolean existsAndActive(UUID id) {
+        return batches.findStatusById(id).map(status -> status == BatchStatus.ACTIVE).orElse(false);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void requireBatchNoAvailable(UUID productId, String batchNo) {
+        if (batches.existsByProductIdAndBatchNo(productId, batchNo)) {
+            throw DomainException.conflict(BATCH_NO_TAKEN,
+                    "batch " + batchNo + " already exists for product " + productId,
+                    Map.of("batchNo", batchNo));
+        }
+    }
+
+    private static BatchView toView(Batch batch) {
+        return new BatchView(
+                batch.getId(),
+                batch.getProductId(),
+                batch.getBatchNo(),
+                batch.getManufacturedOn(),
+                batch.getExpiresOn(),
+                batch.getStatus(),
+                batch.getVersion());
+    }
+}

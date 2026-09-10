@@ -1,0 +1,77 @@
+package com.oakebase.inventory.internal.error;
+
+import com.oakebase.platform.api.error.ErrorCode;
+import com.oakebase.platform.api.error.Problem;
+
+/**
+ * Everything this module can refuse, in one file. Not published in {@code api} — other modules
+ * call the query interfaces, which return {@code Optional}/{@code BigDecimal}; only HTTP clients
+ * see these codes.
+ *
+ * <p>Plan 09 listed {@code NEGATIVE_STOCK_DENIED} as a code distinct from
+ * {@code INSUFFICIENT_STOCK}. Implementing it surfaced that the two have no distinct trigger in
+ * this slice — reservations, the one thing that would give "available" a meaning different from
+ * "on hand", do not exist yet — so a warehouse denying negative stock and a warehouse simply not
+ * holding enough are the identical condition observed the same way. Collapsed to one code rather
+ * than shipping two that always fire together; recorded in {@code docs/PROGRESS.md}'s decision log
+ * rather than silently diverging from the plan.
+ */
+public enum InventoryError implements ErrorCode {
+
+    WAREHOUSE_NOT_FOUND("INVENTORY.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
+            "No warehouse exists with that id, or it is outside your scope. Both are reported the "
+                    + "same way so the response cannot be used to probe for existence."),
+    WAREHOUSE_INACTIVE("INVENTORY.WAREHOUSE_INACTIVE", Problem.CONFLICT,
+            "The warehouse does not exist or is archived."),
+    PRODUCT_INACTIVE("INVENTORY.PRODUCT_INACTIVE", Problem.CONFLICT,
+            "The product does not exist or is archived."),
+
+    INSUFFICIENT_STOCK("INVENTORY.INSUFFICIENT_STOCK", Problem.CONFLICT,
+            "This issue would take the warehouse below zero on hand, and it does not permit "
+                    + "negative stock."),
+    SAME_WAREHOUSE_TRANSFER("INVENTORY.SAME_WAREHOUSE_TRANSFER", Problem.VALIDATION,
+            "Source and destination warehouse must be different; a transfer to the same warehouse "
+                    + "moves nothing."),
+    ADJUSTMENT_REASON_INVALID_FOR_DIRECTION("INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION",
+            Problem.VALIDATION,
+            "This reason code does not belong to the direction the quantity's sign implies — for "
+                    + "example WASTAGE on a positive quantity, or OPENING_BALANCE on a negative one."),
+
+    BATCH_NOT_FOUND("INVENTORY.BATCH_NOT_FOUND", Problem.NOT_FOUND,
+            "No batch exists with that id, or it is outside your scope."),
+    BATCH_NO_TAKEN("INVENTORY.BATCH_NO_TAKEN", Problem.CONFLICT,
+            "Another batch for this product already uses this batch number."),
+    BATCH_REQUIRED("INVENTORY.BATCH_REQUIRED", Problem.VALIDATION,
+            "This product is batch-tracked; every movement against it must name a real batch."),
+    BATCH_NOT_ACTIVE("INVENTORY.BATCH_NOT_ACTIVE", Problem.CONFLICT,
+            "This batch is expired or blocked and cannot be issued from."),
+    BATCH_EXPIRED("INVENTORY.BATCH_EXPIRED", Problem.CONFLICT,
+            "This batch has expired. EXPIRED is terminal — it cannot be blocked or reactivated."),
+    BATCH_ALREADY_ACTIVE("INVENTORY.BATCH_ALREADY_ACTIVE", Problem.CONFLICT,
+            "This batch is already active.");
+
+    private final String code;
+    private final Problem problem;
+    private final String description;
+
+    InventoryError(String code, Problem problem, String description) {
+        this.code = code;
+        this.problem = problem;
+        this.description = description;
+    }
+
+    @Override
+    public String code() {
+        return code;
+    }
+
+    @Override
+    public Problem problem() {
+        return problem;
+    }
+
+    @Override
+    public String description() {
+        return description;
+    }
+}

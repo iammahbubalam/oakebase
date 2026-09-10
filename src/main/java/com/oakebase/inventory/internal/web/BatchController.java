@@ -1,0 +1,57 @@
+package com.oakebase.inventory.internal.web;
+
+import com.oakebase.inventory.api.view.BatchView;
+import com.oakebase.inventory.internal.service.BatchService;
+import com.oakebase.inventory.internal.service.command.CreateBatchCommand;
+import com.oakebase.inventory.internal.web.request.CreateBatchRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.List;
+import java.util.UUID;
+
+/** HTTP for batches. Conventions as in {@code WarehouseController}. */
+@RestController
+@RequestMapping("/api/v1/inventory/batches")
+class BatchController {
+
+    private final BatchService batches;
+
+    BatchController(BatchService batches) {
+        this.batches = batches;
+    }
+
+    @GetMapping
+    List<BatchView> list(@RequestParam UUID productId) {
+        return batches.listFor(productId);
+    }
+
+    @GetMapping("/{id}")
+    BatchView get(@PathVariable UUID id) {
+        return batches.getById(id);
+    }
+
+    @PostMapping
+    ResponseEntity<BatchView> create(@Valid @RequestBody CreateBatchRequest request) {
+        BatchView created = batches.create(new CreateBatchCommand(
+                request.productId(), request.batchNo(), request.manufacturedOn(),
+                request.expiresOn()));
+
+        return ResponseEntity
+                .created(UriComponentsBuilder.fromPath("/api/v1/inventory/batches/{id}")
+                        .buildAndExpand(created.id()).toUri())
+                .body(created);
+    }
+
+    @PostMapping("/{id}/block")
+    BatchView block(@PathVariable UUID id) {
+        return batches.block(id);
+    }
+
+    @PostMapping("/{id}/activate")
+    BatchView activate(@PathVariable UUID id) {
+        return batches.activate(id);
+    }
+}

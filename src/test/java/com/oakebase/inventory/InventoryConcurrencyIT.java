@@ -1,0 +1,239 @@
+package com.oakebase.inventory;
+
+import com.oakebase.inventory.api.type.AdjustmentReason;
+import com.oakebase.inventory.internal.service.InventoryService;
+import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
+import com.oakebase.inventory.internal.service.command.TransferStockCommand;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.CurrentUser;
+import com.oakebase.platform.api.security.PrincipalResolver;
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Test 4: two concurrent writers for the last unit — exactly one succeeds, the other gets
+ * {@code 409 INSUFFICIENT_STOCK}, and on-hand never goes negative. Same
+ * {@code CountDownLatch}-synchronised-start pattern already used for the idempotency and price-race
+ * concurrency tests in this codebase (see {@code IdempotencyGuardIT}).
+ *
+ * <p>Calls {@link InventoryService} directly rather than through HTTP: two {@code MockMvc} threads
+ * sharing one servlet container add nothing to what is under test here (row locking inside one
+ * transaction), and remove control over exactly when each thread's transaction starts — the one
+ * thing a {@code CountDownLatch} start needs to be precise about.
+ */
+@DisplayName("inventory concurrency")
+class InventoryConcurrencyIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private InventoryService inventory;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private List<PrincipalResolver> resolvers;
+
+    private UUID organization;
+    private UUID warehouse;
+    private UUID warehouseA;
+    private UUID warehouseB;
+    private UUID product;
+    private CurrentUser currentUser;
+
+    private static String unique(String prefix) {
+        return prefix + (System.nanoTime() % 1000000);
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @BeforeEach
+    void setUp() {
+        organization = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Race Co') RETURNING id
+                """, UUID.class, unique("RO"));
+        warehouse = warehouse();
+        warehouseA = warehouse();
+        warehouseB = warehouse();
+
+        UUID uom = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
+                """, UUID.class, unique("KG"));
+        product = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Milk', ?) RETURNING id
+                """, UUID.class, organization, unique("MILK"), uom);
+
+        // Every InventoryService call authorizes; a super admin passes every check so this class
+        // is free to test only the concurrency mechanism, not authorization — same reasoning
+        // OrganizationApiIT gives for using a super admin throughout.
+        UUID account = TestIdentities.superAdmin(jdbc);
+        currentUser = resolver().resolve(account).orElseThrow();
+        authenticateCurrentThread();
+    }
+
+    private UUID warehouse() {
+        return jdbc.queryForObject("""
+                INSERT INTO organization.warehouse (organization_id, code, name)
+                VALUES (?, ?, 'Store') RETURNING id
+                """, UUID.class, organization, unique("WH"));
+    }
+
+    private PrincipalResolver resolver() {
+        return resolvers.stream()
+                .filter(r -> r.type() == PrincipalType.STAFF)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * {@code SecurityContextHolder}'s default strategy is thread-local — a worker thread does not
+     * inherit the test thread's authentication, so each one authenticates itself before calling
+     * the service, exactly as the servlet filter would per-request.
+     */
+    private void authenticateCurrentThread() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(currentUser, null, List.of()));
+    }
+
+    private <T> T inTransaction(java.util.function.Supplier<T> work) {
+        return new TransactionTemplate(transactionManager).execute(status -> work.get());
+    }
+
+    @Test
+    @DisplayName("two concurrent issues for the last unit: exactly one succeeds, on-hand never negative")
+    void concurrentIssuesForTheLastUnit() throws Exception {
+        inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouse, product, null,
+                BigDecimal.ONE, BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
+
+        CountDownLatch bothReady = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+
+        Callable<Object> attempt = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            try {
+                return inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouse,
+                        product, null, BigDecimal.ONE.negate(), BigDecimal.ZERO,
+                        AdjustmentReason.RECOUNT, null, null)));
+            } catch (DomainException e) {
+                return e;
+            }
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Object> first = pool.submit(attempt);
+            Future<Object> second = pool.submit(attempt);
+
+            assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+
+            Object a = first.get(10, TimeUnit.SECONDS);
+            Object b = second.get(10, TimeUnit.SECONDS);
+
+            List<Object> results = List.of(a, b);
+            long succeeded = results.stream().filter(r -> !(r instanceof DomainException)).count();
+            long failed = results.stream().filter(r -> r instanceof DomainException).count();
+
+            assertThat(succeeded).as("exactly one issue succeeds").isEqualTo(1);
+            assertThat(failed).as("exactly one is refused").isEqualTo(1);
+            DomainException loser = (DomainException) results.stream()
+                    .filter(r -> r instanceof DomainException).findFirst().orElseThrow();
+            assertThat(loser.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+        } finally {
+            pool.shutdownNow();
+        }
+
+        BigDecimal onHand = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, product);
+        assertThat(onHand).as("never negative").isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("two transfers in opposite directions on the same product complete without deadlock")
+    void oppositeTransfersDoNotDeadlock() throws Exception {
+        inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouseA, product, null,
+                new BigDecimal("100"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
+        inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouseB, product, null,
+                new BigDecimal("100"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
+
+        CountDownLatch bothReady = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+
+        Callable<List<?>> aToB = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            return inTransaction(() -> inventory.transfer(new TransferStockCommand(
+                    product, null, BigDecimal.ONE, warehouseA, warehouseB, null)));
+        };
+        Callable<List<?>> bToA = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            return inTransaction(() -> inventory.transfer(new TransferStockCommand(
+                    product, null, BigDecimal.ONE, warehouseB, warehouseA, null)));
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<List<?>> f1 = pool.submit(aToB);
+            Future<List<?>> f2 = pool.submit(bToA);
+
+            assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+
+            // The proof is that both complete at all within the timeout — a deadlock would hang
+            // here until Postgres's own deadlock detector kills one, which is the failure this
+            // test exists to catch happening in the first place.
+            assertThat(f1.get(10, TimeUnit.SECONDS)).hasSize(2);
+            assertThat(f2.get(10, TimeUnit.SECONDS)).hasSize(2);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        BigDecimal onHandA = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouseA, product);
+        BigDecimal onHandB = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouseB, product);
+        // Net effect of +1 A->B and +1 B->A is zero change to each side.
+        assertThat(onHandA).isEqualByComparingTo("100");
+        assertThat(onHandB).isEqualByComparingTo("100");
+    }
+}

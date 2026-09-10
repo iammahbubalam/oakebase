@@ -89,13 +89,42 @@ CREATE INDEX branch_organization_status_idx
 
 -- ---------------------------------------------------------------- warehouse
 
--- A warehouse belongs to an organization, not to a branch. Branch and warehouse are siblings:
--- a central distribution centre supplies several branches and is nobody's branch warehouse, while
--- a branch may keep a small store of its own, and stock moves between all of them by transfer.
+-- A warehouse belongs to an organization, not to a branch — and deliberately never to a branch,
+-- not even optionally. A warehouse is just a stock point: bulk storage, a production stage, a
+-- collection point, a shop floor, a distribution point sitting near a cluster of customers. Any
+-- of them may receive, hold, transfer or sell stock regardless of which branch, if any, is nearby
+-- or usually associated with it — a bulk MAIN warehouse selling directly to a walk-in customer,
+-- or one branch's staff drawing stock from three different warehouses in a single day, are both
+-- ordinary and both already true of Bangladeshi grocery/dairy distribution. Tying a warehouse to
+-- one branch would be exactly the kind of structural coupling that breaks the first time either
+-- happens.
 --
--- Deliberately not a nullable branch_id: NULL would be ambiguous between "central by design" and
--- "nobody filled it in", needing a discriminator column and a paired CHECK to disambiguate. None
--- of that is required once the relationship is simply absent.
+-- Which branch a transaction is recorded under, and which warehouse the stock actually moved
+-- through, are two independent facts that belong on the transaction itself — a sale, a transfer —
+-- never a fixed assignment on master data. `type` says what role a warehouse generically plays
+-- (see WarehouseType); it is not an ownership tag, and nothing here reads it as one.
+--
+-- Deliberately not a nullable branch_id either: NULL would be ambiguous between "central by
+-- design" and "nobody filled it in", needing a discriminator column and a paired CHECK to
+-- disambiguate. None of that is required once the relationship is simply absent — and, per the
+-- above, it should be.
+--
+-- `type` is intentionally a flat, open vocabulary rather than a node hierarchy: a supply chain —
+-- collection, production, packaging, cold storage, general storage, a retail floor, goods in
+-- transit between any two of them — is all the same table, distinguished only by this column and
+-- chained by `stock_movement` transfers between rows. Adding a stage costs an enum constant; it
+-- has never cost a schema change. Deliberately no separate "supply chain node" abstraction either:
+-- extending an existing generic model this way costs little; a parallel polymorphic hierarchy
+-- would cost a redesign for no extra expressiveness (spec risk R-3 — build the core generic, do
+-- not design for an imagined third).
+--
+-- Manufacturing (raw material consumed, finished goods produced) stays explicitly deferred:
+-- PRODUCTION is a place a movement can point at, not a conversion this system knows how to
+-- perform. That logic — and the bill-of-materials it needs — is the Production module, not built
+-- yet, and is not being smuggled in through a warehouse type.
+--
+-- An external dealer or distributor is never a warehouse: it is not stock this business owns.
+-- Stock leaving to a dealer is an ISSUE against a `customer`, exactly like any other sale.
 --
 -- Consequence for authorization: scope does not cascade branch -> warehouse, because there is no
 -- path to cascade along. Reaching a warehouse takes an explicit warehouse grant or organization
@@ -123,16 +152,22 @@ CREATE TABLE organization.warehouse
     -- transfer documents. Matches how branch already keys.
     CONSTRAINT warehouse_code_unique UNIQUE (organization_id, code),
     CONSTRAINT warehouse_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED')),
-    CONSTRAINT warehouse_type_valid CHECK (type IN ('MAIN', 'RETAIL', 'TRANSIT', 'QUARANTINE'))
+    CONSTRAINT warehouse_type_valid CHECK (type IN (
+        'MAIN', 'RETAIL', 'TRANSIT', 'QUARANTINE',
+        'COLLECTION_POINT', 'PRODUCTION', 'PACKAGING', 'COLD_STORAGE'))
 );
 
 CREATE INDEX warehouse_organization_status_idx
     ON organization.warehouse (organization_id, status);
 
 COMMENT ON COLUMN organization.warehouse.type IS
-    'MAIN general storage · RETAIL shop floor · TRANSIT holds goods in flight between warehouses '
-        'so transfers can model real transit time without changing the stock ledger · '
-        'QUARANTINE received but not yet accepted.';
+    'MAIN general storage, and — like RETAIL — already sellable direct to a walk-in customer · '
+        'RETAIL shop floor · TRANSIT holds goods in flight between warehouses so transfers can '
+        'model real transit time without changing the stock ledger · QUARANTINE received but not '
+        'yet accepted · COLLECTION_POINT gathers raw material (e.g. raw milk from farmers) before '
+        'it enters processing · PRODUCTION where raw material becomes finished goods, the '
+        'conversion itself belongs to the Production module and is not built yet · PACKAGING · '
+        'COLD_STORAGE refrigerated hold.';
 COMMENT ON COLUMN organization.warehouse.allow_negative_stock IS
     'Per-warehouse override. Default deny: an issue that would drive on-hand below zero is '
         'rejected by the Inventory aggregate.';

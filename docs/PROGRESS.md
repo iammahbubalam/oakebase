@@ -501,6 +501,23 @@ after being asked why they hadn't run.
 **Final state, full `./mvnw clean verify`: 641 tests, 0 failures, 0 errors** (251 unit, 390
 integration) — `IdempotencyGuardIT` grew from 7 to 11 tests across the fix pass.
 
+### 2026-09-09 — warehouse stays standalone; `WarehouseType` widened for supply-chain flexibility
+
+Before starting plan 09 (`inventory`), a real gap surfaced: a branch's own day-to-day sellable
+stock (e.g. a shop floor holding 1kg-packet, 500g-packet and loose-bulk milk, replenished daily)
+had nowhere obvious to live, since `organization.warehouse` has no branch relationship at all.
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-09 | **Considered, then explicitly rejected: a nullable `warehouse.branch_id`.** Implemented once, including migration, entity, service validation and tests — then reverted in full before commit. | The branch-stock gap is real, but the fix was wrong: it modelled "this warehouse belongs to that branch" as ownership. Caught directly: a warehouse is just a stock point — a bulk `MAIN` warehouse already sells straight to a nearby walk-in customer (`WarehouseType.isSellable()` already said so, independent of any branch), and one branch routinely draws stock from several different warehouses in a day. A `branch_id` column would have modelled a 1-warehouse relationship where the real one is many-to-many, and the many-to-many part (which warehouse supplied which branch) is already free — it is just `stock_movement` transfers naming two warehouse ids, unconstrained by anything on this table. |
+| 2026-09-09 | **`WarehouseType` widened: `COLLECTION_POINT`, `PRODUCTION`, `PACKAGING`, `COLD_STORAGE` added alongside the existing `MAIN`/`RETAIL`/`TRANSIT`/`QUARANTINE`.** | The actual ask behind the branch-stock question was broader: model an arbitrary supply chain (collection → production → packaging → cold storage → distribution → branch → dealer) without a schema redesign per stage. A flat, open `type` vocabulary on the existing generic `warehouse` table already does this — a stage costs an enum constant, never a schema change or a new abstraction (spec risk R-3: build the core generic, do not design for an imagined third). `PRODUCTION` names a place a movement can point at; it does not implement manufacturing — raw-material consumption / BOM stays deferred to the Production module, per the architecture's explicit scope cut. An external dealer/distributor is not a warehouse at all: stock leaving to one is an `ISSUE` against a `customer`, like any other sale. |
+| 2026-09-09 | **`V2__organization.sql` edited directly, no ALTER migration; re-migrated with `make fresh`.** | Pre-launch convention already used for `V4__identity.sql` and `V7__supplier.sql` this session — no real deployed data exists yet, so a second migration file for a schema three weeks old would only add churn. `./mvnw clean verify` re-run afterward against the destroyed-and-rebuilt volume: still 641/641. |
+
+No code changed as a result of the first decision — `Warehouse`, its commands/requests/view and
+`WarehouseQuery` are byte-for-byte the same shape as before this investigation, just with clearer
+javadoc explaining *why* branch and warehouse stay decoupled. Only `WarehouseType` and the
+migration's comments actually changed.
+
 ---
 
 ## Open questions

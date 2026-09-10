@@ -16,8 +16,9 @@ public interface WarehouseQuery {
     /**
      * The organization a warehouse belongs to — how inventory resolves a movement to its scope.
      *
-     * <p>There is no {@code branchOf}: a warehouse has no branch. Branch and warehouse are
-     * siblings under an organization.
+     * <p>There is no {@code branchOf}: a warehouse has no branch, not even optionally. Branch and
+     * warehouse are siblings under an organization, and which branch a transaction is recorded
+     * under is a fact carried by the transaction, never by the warehouse.
      */
     Optional<UUID> organizationOf(UUID warehouseId);
 
