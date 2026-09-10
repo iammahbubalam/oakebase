@@ -13,8 +13,4 @@ public record StockBalanceView(
         BigDecimal avgUnitCost,
         BigDecimal totalValue,
         long version) {
-
-    public BigDecimal available() {
-        return quantityOnHand.subtract(quantityReserved);
-    }
 }

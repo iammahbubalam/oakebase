@@ -1,6 +1,5 @@
 package com.oakebase.inventory.internal.domain;
 
-import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -123,14 +122,6 @@ public class StockBalance {
                             + " — this warehouse does not permit negative stock");
         }
         quantityOnHand = newQty;
-    }
-
-    /** Compared inside the writing transaction — see {@code AuditableEntity.requireVersion}. */
-    public void requireVersion(long expected) {
-        if (version != expected) {
-            throw new DomainException(CommonError.VERSION_CONFLICT,
-                    "the balance changed since it was loaded; retry the operation");
-        }
     }
 
     public UUID getWarehouseId() {

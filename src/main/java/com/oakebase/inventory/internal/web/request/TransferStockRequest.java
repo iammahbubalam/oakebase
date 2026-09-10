@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/** {@code occurredAt} is not defaulted here — see {@link AdjustStockRequest}. */
 public record TransferStockRequest(
         @NotNull UUID productId,
         UUID batchId,
@@ -13,8 +14,4 @@ public record TransferStockRequest(
         @NotNull UUID fromWarehouseId,
         @NotNull UUID toWarehouseId,
         Instant occurredAt) {
-
-    public Instant occurredAtOrNow() {
-        return occurredAt == null ? Instant.now() : occurredAt;
-    }
 }

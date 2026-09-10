@@ -50,7 +50,11 @@ CREATE TABLE inventory.stock_movement
     id              uuid PRIMARY KEY      DEFAULT uuidv7(),
     warehouse_id    uuid          NOT NULL,
     product_id      uuid          NOT NULL,
-    batch_id        uuid,
+    -- Never NULL: an untracked product's movements carry the nil-uuid sentinel, exactly as
+    -- stock_balance does, so a replay GROUP BY (warehouse_id, product_id, batch_id) joins the two
+    -- tables cleanly (test 2). The application only ever writes the sentinel; the DEFAULT is here
+    -- so a raw SQL insert cannot break that join by leaving it null.
+    batch_id        uuid          NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     quantity        numeric(19, 6) NOT NULL,
     unit_cost       numeric(19, 4) NOT NULL,
     total_cost      numeric(19, 4) GENERATED ALWAYS AS (round(quantity * unit_cost, 4)) STORED,
@@ -91,6 +95,11 @@ CREATE TABLE inventory.stock_movement
 
 CREATE INDEX stock_movement_ledger_idx
     ON inventory.stock_movement (warehouse_id, product_id, occurred_at);
+-- The GET /movements page: filtered by warehouse, ordered by business time then id as tiebreak,
+-- walked as a keyset (occurred_at, id) < (?, ?). Distinct from the ledger index above, whose
+-- product_id in the middle a warehouse-only page cannot skip past.
+CREATE INDEX stock_movement_page_idx
+    ON inventory.stock_movement (warehouse_id, occurred_at DESC, id DESC);
 CREATE INDEX stock_movement_source_doc_idx
     ON inventory.stock_movement (source_doc_type, source_doc_id);
 -- Serves "total wastage value this quarter" and similar. Partial: most movements have no
@@ -128,14 +137,21 @@ CREATE TABLE inventory.stock_balance
 
     PRIMARY KEY (warehouse_id, product_id, batch_id),
     CONSTRAINT stock_balance_reserved_not_negative CHECK (quantity_reserved >= 0),
-    -- Deliberately NOT enforced here: on-hand going negative unless the warehouse allows it. That
-    -- check needs organization.warehouse's allow_negative_stock flag, a different module's schema
-    -- — a CHECK cannot reach across it. Single-layer, in the aggregate/service only.
-    CONSTRAINT stock_balance_reserved_not_exceeding_on_hand CHECK (quantity_reserved <= quantity_on_hand),
+    -- Reserved never exceeds the stock actually available to reserve against. GREATEST(…, 0) is
+    -- load-bearing, not cosmetic: a warehouse with allow_negative_stock = true legitimately drives
+    -- quantity_on_hand below zero, and a plain `quantity_reserved <= quantity_on_hand` would then
+    -- read `0 <= -5` and reject the write — turning the per-warehouse negative-stock policy into a
+    -- policy nothing can actually use. On-hand going negative is still NOT enforced here: that
+    -- needs organization.warehouse's flag, a different module's schema a CHECK cannot reach.
+    -- Single-layer, in StockBalance.issue().
+    CONSTRAINT stock_balance_reserved_not_exceeding_on_hand
+        CHECK (quantity_reserved <= GREATEST(quantity_on_hand, 0)),
     CONSTRAINT stock_balance_avg_cost_not_negative CHECK (avg_unit_cost >= 0)
 );
 
--- Availability across warehouses for one product — the query a sales confirmation (next plan) and
--- a reorder report both need.
+-- On-hand of one product across every warehouse — the query a sales availability check and a
+-- reorder report will both need. No caller yet: it lands with StockAvailabilityQuery's
+-- cross-warehouse method, which arrives with sales (Phase 5). Kept now rather than added later
+-- because spec §7.4 names it and a partial index over only in-stock rows costs almost nothing.
 CREATE INDEX stock_balance_available_idx
     ON inventory.stock_balance (product_id) WHERE quantity_on_hand > 0;

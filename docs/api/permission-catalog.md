@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 26 | 5 |
+| 29 | 6 |
 
 ## CATALOG
 
@@ -44,6 +44,14 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | `IDENTITY.SESSION_REVOKE` | End another user's sessions — used when a device is lost or an account is suspected compromised. |
 | `IDENTITY.USER_MANAGE` | Create staff accounts, reset passwords, disable and re-enable them. |
 | `IDENTITY.USER_READ` | View staff accounts and their role assignments. |
+
+## INVENTORY
+
+| Code | Allows |
+|---|---|
+| `INVENTORY.ADJUST` | Post a manual stock adjustment (opening balance, wastage, damage, a recount), and create or change the status of a batch. |
+| `INVENTORY.READ` | View stock balances and the movement ledger. |
+| `INVENTORY.TRANSFER` | Move stock from one warehouse to another. Checked at both warehouses. |
 
 ## ORGANIZATION
 

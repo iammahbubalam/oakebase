@@ -24,8 +24,9 @@ class BatchController {
     }
 
     @GetMapping
-    List<BatchView> list(@RequestParam UUID productId) {
-        return batches.listFor(productId);
+    List<BatchView> list(@RequestParam UUID productId,
+                         @RequestParam(defaultValue = "false") boolean includeInactive) {
+        return batches.listFor(productId, includeInactive);
     }
 
     @GetMapping("/{id}")

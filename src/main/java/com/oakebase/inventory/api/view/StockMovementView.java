@@ -22,5 +22,7 @@ public record StockMovementView(
         String sourceDocType,
         UUID sourceDocId,
         Instant occurredAt,
-        Instant createdAt) {
+        Instant createdAt,
+        /** The principal who posted it, or {@code null} for a movement posted with no principal. */
+        UUID createdBy) {
 }

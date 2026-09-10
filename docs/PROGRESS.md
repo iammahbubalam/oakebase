@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 2 complete** (`catalog`, `supplier`, `customer`) — **Phase 3 started**: the idempotency guard (plan 08) is in, audited, fixed. `partner` was planned then split into `supplier`/`customer` before any code existed against it — see the decision log, 2026-09-08. |
-| Next action | Phase 3 — `inventory`: write `docs/plans/09-inventory.md` and stop for approval, per the standing workflow. The idempotency guard exists for its first mutating command to use. |
-| Last updated | 2026-09-09 |
+| Current phase | **Phase 3 in progress** — `inventory` (plan 09) implemented: stock ledger, balances, batches, adjustments, transfers, moving-average valuation, tests 2/4/7. `stock_reservation` deferred to its own later plan. `accounting` (the second Phase 3 plan) is next. |
+| Next action | Phase 3 — `accounting`: write `docs/plans/10-accounting.md` and stop for approval. Then `inventory`'s `stock_reservation` sub-plan, sequenced before `sales`. |
+| Last updated | 2026-09-10 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 641 tests green (251 unit, 390 integration) |
+| Build | `./mvnw verify` — 719 tests green (284 unit, 435 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -112,12 +112,27 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
   no constraint to catch it, and rules 1-3 mean a duplicate can only be undone with a correcting
   entry, not a delete. One implementation, all
   modules get it — build once, generically, first thing in this phase.
-- [ ] `stock_movement` append-only ledger, signed quantities, always references a source document
-- [ ] `stock_balance` derived row with `@Version`
-- [ ] `stock_reservation` + expiry sweep job
-- [ ] Adjustments (reason mandatory), inter-warehouse transfers as a movement pair
-- [ ] Moving weighted average valuation
-- [ ] Batch/expiry on the ledger grain; expired-batch blocking
+- [x] `stock_movement` append-only ledger, signed quantities, always references a source document —
+  `V9__inventory.sql`, `forbid_mutation()` trigger, six-value `movement_type`. Test 7 in
+  `InventoryDatabaseIT`. Plan: `docs/plans/09-inventory.md`, 2026-09-10.
+- [x] `stock_balance` derived row with `@Version` — composite PK `(warehouse, product, batch)`,
+  generated `total_value`, `quantity_reserved` column present but 0 until reservations land. Test 2
+  (`InventoryLedgerReconciliationIT`) replays the ledger and asserts equality.
+- [ ] `stock_reservation` + expiry sweep job — **deferred to its own inventory plan**, sequenced
+  before `sales` (Phase 5) needs it, same split as `supplier` before `customer`. See plan 09's
+  "Why" and the decision log below, 2026-09-10.
+- [x] Adjustments (structured `reason_code` + optional `reason_detail`, direction-checked),
+  inter-warehouse transfers as a movement pair sharing one `source_doc_id`, locked in fixed
+  warehouse-id order. Test 4 (`InventoryConcurrencyIT`) proves the last-unit race and the
+  no-deadlock transfer pair.
+- [x] Moving weighted average valuation — `StockBalance.receive()`; issues valued at the current
+  average and never at a caller-supplied cost. Worked numeric example in `InventoryRulesTest`.
+- [~] Batch/expiry on the ledger grain — `inventory.batch` (3-state `ACTIVE`/`EXPIRED`/`BLOCKED`),
+  batch required on every movement of a batch-tracked product, issue refused against an
+  `EXPIRED`/`BLOCKED` batch. **The automatic `ACTIVE -> EXPIRED` transition and a FEFO picking
+  strategy are deferred** to the reservations plan — `BLOCKED` (manual hold) and the issue-time
+  guard ship now; the `EXPIRED`-terminal guard is proven via a raw-SQL-seeded row in
+  `InventoryApiIT` since nothing in this slice produces `EXPIRED` on its own.
 - [ ] `account`, `fiscal_year`, `fiscal_period`
 - [ ] `journal_entry` + `journal_line`, balanced by aggregate invariant **and** deferred DB constraint
 - [ ] `REVOKE UPDATE, DELETE` on all ledger tables
@@ -518,6 +533,35 @@ No code changed as a result of the first decision — `Warehouse`, its commands/
 javadoc explaining *why* branch and warehouse stay decoupled. Only `WarehouseType` and the
 migration's comments actually changed.
 
+### 2026-09-10 — `inventory` (plan 09) implemented: stock ledger core
+
+The first module in the codebase that owns a real ledger. `V9__inventory.sql` +
+`inventory/api/**` + `inventory/internal/**`; full `./mvnw clean verify` green at **719 tests, 0
+failures** (284 unit, 435 integration — +78 over the 641 baseline). `make fresh` re-migration
+verified. Both audit agents were run; findings folded in (see the follow-up entry).
+
+Built to plan: `stock_movement` (append-only via `forbid_mutation()`, generated `total_cost`),
+`stock_balance` (composite PK, `@Version`, generated `total_value`), `batch` (3-state status).
+Adjustments (HTTP), transfers (HTTP, movement pair, fixed lock order), `RECEIPT`/`ISSUE` via the
+published `StockLedger` only (no caller yet). Moving weighted-average valuation. Published
+`inventory.api`: `StockLedger`, `StockAvailabilityQuery`, `BatchQuery`, `AdjustmentReason`.
+Mandatory tests **2** (`InventoryLedgerReconciliationIT`), **4** (`InventoryConcurrencyIT`) and
+**7** (`InventoryDatabaseIT`) all present; the reason-direction guard and the pessimistic lock
+were both mutation-tested (delete → red → restore → green).
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-09-10 | **`stock_movement.reason` became a structured `reason_code` (fixed 9-value `AdjustmentReason`) plus optional free-text `reason_detail`.** Confirmed with the human before writing code. | Process loss, batch spoilage and damaged customer returns all need to be *summed by cause* for the finance side, not re-read as prose. `CUSTOMER_RETURN` is a reason code on a plain `ADJUSTMENT_IN`, not a returns feature — spec Q-6's own "returns are data, not a new feature". Direction validity (`WASTAGE` can't land on an `ADJUSTMENT_IN`) enforced in the aggregate **and** two database `CHECK`s. Does not post to the general ledger — `inventory` does not call `accounting`; `total_cost` is the number `accounting` will read once it exists. |
+| 2026-09-10 | **`NEGATIVE_STOCK_DENIED` (listed as a distinct code in plan 09) collapsed into `INSUFFICIENT_STOCK`.** | Implementing it surfaced that the two have no distinct trigger in this slice: without reservations, "this warehouse denies going negative" and "there isn't enough" are the identical condition observed identically. Shipping two codes that always fire together is worse than one. Recorded in `InventoryError.java`'s own javadoc. |
+| 2026-09-10 | **`ADJUSTMENT_REASON_INVALID_FOR_DIRECTION` and `SAME_WAREHOUSE_TRANSFER` map to 400 (`Problem.VALIDATION`), not the 409 plan 09's curl walkthrough first guessed.** | Both are malformed-request shapes — a value in the wrong place, a no-op transfer — not conflicts with stored state. Plan text corrected to match. |
+| 2026-09-10 | **Movement-list pagination keys on `id` (UUIDv7, time-ordered), not `occurred_at`.** | Same choice `AuditLogQuery` already made and tested for its own append-only table: a single-column keyset cursor is simpler and correct at page boundaries, and `id` order equals `occurred_at` order for every realistic caller in this slice. `from`/`to` still filter on `occurred_at`, the business timestamp. |
+| 2026-09-10 | **A new `InventoryError.WAREHOUSE_NOT_FOUND` (404) was added beyond plan 09's error list**, distinct from `WAREHOUSE_INACTIVE` (409). | Rule 16: an out-of-scope warehouse read must 404 identically to a nonexistent one. `WAREHOUSE_INACTIVE` (a write-time conflict) is the wrong shape for that. Mirrors `organization`'s own `WAREHOUSE_NOT_FOUND` / `WAREHOUSE_ORGANIZATION_INACTIVE` split. |
+
+Deferred, unchanged from the plan: `stock_reservation` + expiry sweep (its own later plan, before
+`sales`), FEFO picking, the automatic `ACTIVE -> EXPIRED` batch transition, `RECEIPT`/`ISSUE` HTTP
+endpoints, `stock_movement` partitioning. `quantity_reserved` exists on `stock_balance` now so the
+reservation slice is an `UPDATE`, not a migration.
+
 ---
 
 ## Open questions
@@ -529,7 +573,7 @@ Tracked in spec §2.3. Blocking status here.
 | Q-1 | Bangladesh VAT — Mushak 6.3 fields, gapless numbering required? | Phase 4 invoicing | **Ask an accountant.** Design supports either answer. |
 | Q-2 | POS / offline in scope? | Nothing in V1 | UUIDv7 keys keep the door open |
 | Q-3 | Credit-limit enforcement point | Phase 5 | Default: at SO confirmation |
-| Q-4 | Negative stock permitted? | Phase 3 | Default: denied, per-warehouse flag |
+| Q-4 | Negative stock permitted? | ~~Phase 3~~ **resolved 2026-09-10** | Denied by default; per-warehouse `allow_negative_stock` flag, read from `organization` and enforced in `StockBalance.issue()`. A deny-negative issue past on-hand is `INVENTORY.INSUFFICIENT_STOCK`. |
 | Q-5 | Landed cost on purchases | Deferred | Movement carries `unit_cost`, addable later |
 
 ---

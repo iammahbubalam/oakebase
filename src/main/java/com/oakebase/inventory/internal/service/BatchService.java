@@ -121,17 +121,23 @@ public class BatchService implements BatchQuery {
     /**
      * All-or-nothing by the product's organization, same shape as {@code SupplierService.listFor}:
      * a caller without {@code INVENTORY.READ} there sees an empty list, not a 403.
+     *
+     * <p>Defaults to {@code ACTIVE} only. A product accumulates one {@code EXPIRED} batch per
+     * production run forever ({@code EXPIRED} is terminal, never deleted), so an unfiltered list
+     * grows without bound; {@code includeInactive} is the deliberate opt-in for the rare caller
+     * that wants the history.
      */
     @Transactional(readOnly = true)
-    public List<BatchView> listFor(UUID productId) {
+    public List<BatchView> listFor(UUID productId, boolean includeInactive) {
         UUID organizationId = products.organizationOf(productId).orElse(null);
         if (organizationId == null
                 || !authorization.has(InventoryPermission.READ, ScopeRef.organization(organizationId))) {
             return List.of();
         }
-        return batches.findByProductIdOrderByExpiresOnAsc(productId).stream()
-                .map(BatchService::toView)
-                .toList();
+        List<com.oakebase.inventory.internal.domain.Batch> found = includeInactive
+                ? batches.findByProductIdOrderByExpiresOnAsc(productId)
+                : batches.findByProductIdAndStatusOrderByExpiresOnAsc(productId, BatchStatus.ACTIVE);
+        return found.stream().map(BatchService::toView).toList();
     }
 
     @Override

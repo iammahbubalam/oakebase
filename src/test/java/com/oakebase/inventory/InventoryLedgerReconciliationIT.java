@@ -4,6 +4,8 @@ import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.internal.service.InventoryService;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.internal.service.command.TransferStockCommand;
+import com.oakebase.platform.api.security.PrincipalResolver;
+import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.AfterEach;
@@ -42,6 +44,9 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private List<PrincipalResolver> resolvers;
 
     private UUID organization;
     private UUID warehouseA;
@@ -84,19 +89,12 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                 """, UUID.class, packetProduct, unique("B"));
 
         UUID account = TestIdentities.superAdmin(jdbc);
+        Object principal = resolvers.stream()
+                .filter(r -> r.type() == PrincipalType.STAFF)
+                .findFirst().orElseThrow()
+                .resolve(account).orElseThrow();
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
-                        new org.springframework.security.core.userdetails.User(
-                                account.toString(), "", List.of()), null, List.of()));
-        // The concurrency test's PrincipalResolver route is the faithful one; here the calls only
-        // need to pass authorization as a super admin, and AuthorizationService reads the account
-        // id from the principal — mirror what OrganizationApiIT's token carries.
-        SecurityContextHolder.getContext().setAuthentication(
-                authFor(account));
-    }
-
-    private static UsernamePasswordAuthenticationToken authFor(UUID account) {
-        return new UsernamePasswordAuthenticationToken(account, null, List.of());
+                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
     }
 
     private UUID warehouse() {
@@ -111,30 +109,27 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
     @DisplayName("stock_balance equals the replayed ledger, movement for movement")
     void balancesReconcileWithTheLedger() {
         // A varied history.
-        inventory.adjust(new AdjustStockCommand(warehouseA, looseProduct, null,
-                new BigDecimal("500"), new BigDecimal("45"), AdjustmentReason.OPENING_BALANCE, null, null));
-        inventory.adjust(new AdjustStockCommand(warehouseA, looseProduct, null,
-                new BigDecimal("300"), new BigDecimal("47"), AdjustmentReason.OPENING_BALANCE, null, null));
-        inventory.adjust(new AdjustStockCommand(warehouseA, looseProduct, null,
-                new BigDecimal("-120"), BigDecimal.ZERO, AdjustmentReason.WASTAGE, "spoilage", null));
+        adjust(warehouseA, looseProduct, null, "500", "45", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(warehouseA, looseProduct, null, "300", "47", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(warehouseA, looseProduct, null, "-120", "0", AdjustmentReason.WASTAGE, "spoilage");
 
-        inventory.adjust(new AdjustStockCommand(warehouseA, packetProduct, batch,
-                new BigDecimal("200"), new BigDecimal("50"), AdjustmentReason.OPENING_BALANCE, null, null));
-        inventory.adjust(new AdjustStockCommand(warehouseA, packetProduct, batch,
-                new BigDecimal("-15.5"), BigDecimal.ZERO, AdjustmentReason.PROCESS_LOSS, "repack", null));
+        adjust(warehouseA, packetProduct, batch, "200", "50", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(warehouseA, packetProduct, batch, "-15.5", "0", AdjustmentReason.PROCESS_LOSS, "repack");
 
-        inventory.adjust(new AdjustStockCommand(warehouseB, looseProduct, null,
-                new BigDecimal("1000"), new BigDecimal("46"), AdjustmentReason.OPENING_BALANCE, null, null));
+        adjust(warehouseB, looseProduct, null, "1000", "46", AdjustmentReason.OPENING_BALANCE, null);
 
-        inventory.transfer(new TransferStockCommand(looseProduct, null, new BigDecimal("250"),
-                warehouseB, warehouseA, null));
+        inventory.transfer(UUID.randomUUID().toString(), new TransferStockCommand(
+                looseProduct, null, new BigDecimal("250"), warehouseB, warehouseA, null));
 
-        // Replay: SUM(quantity) per triple, from the ledger alone.
+        // Replay: SUM(quantity) per triple, from the ledger alone — scoped to the ids this test
+        // seeded, so a raw movement another class committed to the shared container cannot make
+        // the assertion pass or fail for a reason this test did not set up.
         List<Map<String, Object>> replayed = jdbc.queryForList("""
                 SELECT warehouse_id, product_id, batch_id, SUM(quantity) AS total
                 FROM inventory.stock_movement
+                WHERE warehouse_id IN (?, ?)
                 GROUP BY warehouse_id, product_id, batch_id
-                """);
+                """, warehouseA, warehouseB);
 
         assertThat(replayed).isNotEmpty();
         for (Map<String, Object> row : replayed) {
@@ -150,15 +145,24 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                     .isEqualByComparingTo(replayedTotal);
         }
 
-        // And nothing the other way: no balance row without a matching ledger history.
+        // And nothing the other way, again scoped: no balance row for these warehouses without a
+        // matching ledger history.
         Integer orphanBalances = jdbc.queryForObject("""
                 SELECT count(*) FROM inventory.stock_balance b
-                WHERE NOT EXISTS (
+                WHERE b.warehouse_id IN (?, ?)
+                  AND NOT EXISTS (
                     SELECT 1 FROM inventory.stock_movement m
                     WHERE m.warehouse_id = b.warehouse_id
                       AND m.product_id = b.product_id
                       AND m.batch_id = b.batch_id)
-                """, Integer.class);
+                """, Integer.class, warehouseA, warehouseB);
         assertThat(orphanBalances).isZero();
+    }
+
+    private void adjust(UUID warehouse, UUID product, UUID batchId, String quantity, String unitCost,
+                        AdjustmentReason reason, String detail) {
+        inventory.adjust(UUID.randomUUID().toString(), new AdjustStockCommand(
+                warehouse, product, batchId, new BigDecimal(quantity), new BigDecimal(unitCost),
+                reason, detail, null));
     }
 }

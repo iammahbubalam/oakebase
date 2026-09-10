@@ -5,6 +5,7 @@ import com.oakebase.inventory.internal.domain.StockBalanceId;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -33,6 +34,25 @@ public interface StockBalanceRepository extends JpaRepository<StockBalance, Stoc
     Optional<StockBalance> findForUpdate(@Param("warehouseId") UUID warehouseId,
                                          @Param("productId") UUID productId,
                                          @Param("batchId") UUID batchId);
+
+    /**
+     * Creates the zero-quantity row for this triple if it does not exist yet, doing nothing if it
+     * does. {@code ON CONFLICT DO NOTHING} so two transactions racing to post the very first
+     * movement for a brand-new (warehouse, product, batch) — a GRN receiving a new batch while
+     * anything else touches it — both proceed: one inserts, the other's insert is a silent no-op,
+     * and both then {@link #findForUpdate} the same row and serialise on its lock. The alternative
+     * (catch the PK violation and retry) cannot work: PostgreSQL aborts the whole transaction on
+     * the failed insert, so nothing can run afterward without a savepoint.
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id)
+            VALUES (:warehouseId, :productId, :batchId)
+            ON CONFLICT DO NOTHING
+            """)
+    void insertIfAbsent(@Param("warehouseId") UUID warehouseId,
+                        @Param("productId") UUID productId,
+                        @Param("batchId") UUID batchId);
 
     Optional<StockBalance> findByWarehouseIdAndProductIdAndBatchId(
             UUID warehouseId, UUID productId, UUID batchId);

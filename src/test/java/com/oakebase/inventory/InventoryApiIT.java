@@ -108,10 +108,26 @@ class InventoryApiIT extends AbstractIntegrationTest {
         return json.readTree(result.getResponse().getContentAsString());
     }
 
-    private JsonNode adjust(String bodyJson) throws Exception {
-        MvcResult result = perform(post(ADJUSTMENTS)
-                        .contentType(MediaType.APPLICATION_JSON).content(bodyJson))
+    /** A POST to a ledger endpoint with a fresh Idempotency-Key (rule 13). */
+    private MvcResult postLedger(String path, String bodyJson) throws Exception {
+        return perform(post(path)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .content(bodyJson))
                 .andReturn();
+    }
+
+    /** A POST to a ledger endpoint reusing a caller-chosen key — for the replay test. */
+    private MvcResult postLedger(String path, String key, String bodyJson) throws Exception {
+        return perform(post(path)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", key)
+                        .content(bodyJson))
+                .andReturn();
+    }
+
+    private JsonNode adjust(String bodyJson) throws Exception {
+        MvcResult result = postLedger(ADJUSTMENTS, bodyJson);
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         return body(result);
     }
@@ -166,13 +182,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a WASTAGE reason on a positive quantity is refused, not accepted")
         void wastageOnPositiveQuantityRefused() throws Exception {
-            MvcResult result = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","quantity":10,
-                                     "unitCost":1,"reasonCode":"WASTAGE"}
-                                    """.formatted(warehouseA, product)))
-                    .andReturn();
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","quantity":10,
+                     "unitCost":1,"reasonCode":"WASTAGE"}
+                    """.formatted(warehouseA, product));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue())
@@ -182,12 +195,9 @@ class InventoryApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("reasonCode is required")
         void reasonCodeRequired() throws Exception {
-            MvcResult result = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","quantity":10,"unitCost":1}
-                                    """.formatted(warehouseA, product)))
-                    .andReturn();
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","quantity":10,"unitCost":1}
+                    """.formatted(warehouseA, product));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
         }
@@ -200,13 +210,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
                      "reasonCode":"OPENING_BALANCE"}
                     """.formatted(warehouseA, product));
 
-            MvcResult result = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","quantity":-500,
-                                     "unitCost":0,"reasonCode":"RECOUNT"}
-                                    """.formatted(warehouseA, product)))
-                    .andReturn();
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","quantity":-500,
+                     "unitCost":0,"reasonCode":"RECOUNT"}
+                    """.formatted(warehouseA, product));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
@@ -231,13 +238,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a batch-tracked product without a batch is refused")
         void batchRequired() throws Exception {
-            MvcResult result = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","quantity":1,
-                                     "unitCost":1,"reasonCode":"OPENING_BALANCE"}
-                                    """.formatted(warehouseA, trackedProduct)))
-                    .andReturn();
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","quantity":1,
+                     "unitCost":1,"reasonCode":"OPENING_BALANCE"}
+                    """.formatted(warehouseA, trackedProduct));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_REQUIRED");
@@ -258,14 +262,13 @@ class InventoryApiIT extends AbstractIntegrationTest {
                      "reasonCode":"OPENING_BALANCE"}
                     """.formatted(warehouseA, product));
 
-            MvcResult result = perform(post(TRANSFERS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"productId":"%s","quantity":100,
-                                     "fromWarehouseId":"%s","toWarehouseId":"%s"}
-                                    """.formatted(product, warehouseA, warehouseB)))
-                    .andReturn();
+            MvcResult result = postLedger(TRANSFERS, """
+                    {"productId":"%s","quantity":100,
+                     "fromWarehouseId":"%s","toWarehouseId":"%s"}
+                    """.formatted(product, warehouseA, warehouseB));
             assertThat(result.getResponse().getStatus()).isEqualTo(201);
+            assertThat(body(result).get("out").get("movementType").stringValue()).isEqualTo("TRANSFER_OUT");
+            assertThat(body(result).get("in").get("movementType").stringValue()).isEqualTo("TRANSFER_IN");
 
             String balancesA = perform(get(BALANCES)
                             .param("warehouseId", warehouseA.toString())
@@ -285,13 +288,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("source and destination the same warehouse is refused")
         void sameWarehouseRefused() throws Exception {
-            MvcResult result = perform(post(TRANSFERS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"productId":"%s","quantity":1,
-                                     "fromWarehouseId":"%s","toWarehouseId":"%s"}
-                                    """.formatted(product, warehouseA, warehouseA)))
-                    .andReturn();
+            MvcResult result = postLedger(TRANSFERS, """
+                    {"productId":"%s","quantity":1,
+                     "fromWarehouseId":"%s","toWarehouseId":"%s"}
+                    """.formatted(product, warehouseA, warehouseA));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue())

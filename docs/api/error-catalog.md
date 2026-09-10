@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 83 | 9 |
+| 95 | 10 |
 
 ## BRANCH
 
@@ -97,6 +97,23 @@ The `message` is written for a human reading a log and may change at any time.
 | `IDENTITY.SCOPE_NOT_FOUND` | validation | No active organization, branch or warehouse exists with that id. A grant over a scope that does not exist would silently match nothing. |
 | `IDENTITY.SESSION_NOT_FOUND` | not_found | No such active session for this account. |
 | `IDENTITY.USERNAME_TAKEN` | conflict | That username is already in use. Usernames are unique and cannot be changed once set, because they appear in audit entries. |
+
+## INVENTORY
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION` | validation | This reason code does not belong to the direction the quantity's sign implies — for example WASTAGE on a positive quantity, or OPENING_BALANCE on a negative one. |
+| `INVENTORY.BATCH_ALREADY_ACTIVE` | conflict | This batch is already active. |
+| `INVENTORY.BATCH_EXPIRED` | conflict | This batch has expired. EXPIRED is terminal — it cannot be blocked or reactivated. |
+| `INVENTORY.BATCH_NOT_ACTIVE` | conflict | This batch is expired or blocked and cannot be issued from. |
+| `INVENTORY.BATCH_NOT_FOUND` | not_found | No batch exists with that id, or it is outside your scope. |
+| `INVENTORY.BATCH_NO_TAKEN` | conflict | Another batch for this product already uses this batch number. |
+| `INVENTORY.BATCH_REQUIRED` | validation | This product is batch-tracked; every movement against it must name a real batch. |
+| `INVENTORY.INSUFFICIENT_STOCK` | conflict | This issue would take the warehouse below zero on hand, and it does not permit negative stock. |
+| `INVENTORY.PRODUCT_INACTIVE` | conflict | The product does not exist or is archived. |
+| `INVENTORY.SAME_WAREHOUSE_TRANSFER` | validation | Source and destination warehouse must be different; a transfer to the same warehouse moves nothing. |
+| `INVENTORY.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist or is archived. |
+| `INVENTORY.WAREHOUSE_NOT_FOUND` | not_found | No warehouse exists with that id, or it is outside your scope. Both are reported the same way so the response cannot be used to probe for existence. |
 
 ## ORGANIZATION
 

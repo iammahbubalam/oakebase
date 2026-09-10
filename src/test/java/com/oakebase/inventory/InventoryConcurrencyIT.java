@@ -128,10 +128,16 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         return new TransactionTemplate(transactionManager).execute(status -> work.get());
     }
 
+    /** A distinct idempotency key per call — these tests want the operations to actually race,
+     *  not for the second to replay the first. */
+    private Object adjust(AdjustStockCommand command) {
+        return inventory.adjust(UUID.randomUUID().toString(), command);
+    }
+
     @Test
     @DisplayName("two concurrent issues for the last unit: exactly one succeeds, on-hand never negative")
     void concurrentIssuesForTheLastUnit() throws Exception {
-        inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouse, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
                 BigDecimal.ONE, BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
 
         CountDownLatch bothReady = new CountDownLatch(2);
@@ -142,7 +148,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             bothReady.countDown();
             go.await();
             try {
-                return inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouse,
+                return inTransaction(() -> adjust(new AdjustStockCommand(warehouse,
                         product, null, BigDecimal.ONE.negate(), BigDecimal.ZERO,
                         AdjustmentReason.RECOUNT, null, null)));
             } catch (DomainException e) {
@@ -184,33 +190,33 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("two transfers in opposite directions on the same product complete without deadlock")
     void oppositeTransfersDoNotDeadlock() throws Exception {
-        inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouseA, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(warehouseA, product, null,
                 new BigDecimal("100"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
-        inTransaction(() -> inventory.adjust(new AdjustStockCommand(warehouseB, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(warehouseB, product, null,
                 new BigDecimal("100"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
 
         CountDownLatch bothReady = new CountDownLatch(2);
         CountDownLatch go = new CountDownLatch(1);
 
-        Callable<List<?>> aToB = () -> {
+        Callable<Object> aToB = () -> {
             authenticateCurrentThread();
             bothReady.countDown();
             go.await();
-            return inTransaction(() -> inventory.transfer(new TransferStockCommand(
-                    product, null, BigDecimal.ONE, warehouseA, warehouseB, null)));
+            return inTransaction(() -> inventory.transfer(UUID.randomUUID().toString(),
+                    new TransferStockCommand(product, null, BigDecimal.ONE, warehouseA, warehouseB, null)));
         };
-        Callable<List<?>> bToA = () -> {
+        Callable<Object> bToA = () -> {
             authenticateCurrentThread();
             bothReady.countDown();
             go.await();
-            return inTransaction(() -> inventory.transfer(new TransferStockCommand(
-                    product, null, BigDecimal.ONE, warehouseB, warehouseA, null)));
+            return inTransaction(() -> inventory.transfer(UUID.randomUUID().toString(),
+                    new TransferStockCommand(product, null, BigDecimal.ONE, warehouseB, warehouseA, null)));
         };
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<List<?>> f1 = pool.submit(aToB);
-            Future<List<?>> f2 = pool.submit(bToA);
+            Future<Object> f1 = pool.submit(aToB);
+            Future<Object> f2 = pool.submit(bToA);
 
             assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
             go.countDown();
@@ -218,8 +224,8 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             // The proof is that both complete at all within the timeout — a deadlock would hang
             // here until Postgres's own deadlock detector kills one, which is the failure this
             // test exists to catch happening in the first place.
-            assertThat(f1.get(10, TimeUnit.SECONDS)).hasSize(2);
-            assertThat(f2.get(10, TimeUnit.SECONDS)).hasSize(2);
+            f1.get(10, TimeUnit.SECONDS);
+            f2.get(10, TimeUnit.SECONDS);
         } finally {
             pool.shutdownNow();
         }
@@ -235,5 +241,47 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         // Net effect of +1 A->B and +1 B->A is zero change to each side.
         assertThat(onHandA).isEqualByComparingTo("100");
         assertThat(onHandB).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("two concurrent first-ever movements for one triple: both succeed, balance is their sum")
+    void concurrentFirstEverMovementsForOneTriple() throws Exception {
+        // No opening balance — the balance row does not exist yet, so this races the ON CONFLICT
+        // DO NOTHING create path in lockOrCreateBalance.
+        CountDownLatch bothReady = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+
+        Callable<Object> attempt = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            try {
+                return inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
+                        new BigDecimal("10"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
+            } catch (RuntimeException e) {
+                return e;
+            }
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Object> first = pool.submit(attempt);
+            Future<Object> second = pool.submit(attempt);
+            assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+
+            Object a = first.get(10, TimeUnit.SECONDS);
+            Object b = second.get(10, TimeUnit.SECONDS);
+            assertThat(a).as("neither first-ever movement fails").isNotInstanceOf(RuntimeException.class);
+            assertThat(b).as("neither first-ever movement fails").isNotInstanceOf(RuntimeException.class);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        BigDecimal onHand = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, product);
+        assertThat(onHand).as("both 10s landed").isEqualByComparingTo("20");
     }
 }

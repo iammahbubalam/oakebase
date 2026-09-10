@@ -61,8 +61,11 @@ public class StockMovement {
     @Column(name = "product_id", nullable = false, updatable = false)
     private UUID productId;
 
-    /** The nil-uuid sentinel for an untracked product — never {@code null}. See {@code Batches}. */
-    @Column(name = "batch_id", updatable = false)
+    /**
+     * The nil-uuid sentinel ({@link StockBalance#NIL_BATCH}) for an untracked product — never
+     * {@code null}. Resolving a caller's {@code null} into that sentinel is the service's job.
+     */
+    @Column(name = "batch_id", nullable = false, updatable = false)
     private UUID batchId;
 
     @Column(name = "quantity", nullable = false, updatable = false)
@@ -100,13 +103,18 @@ public class StockMovement {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Who posted this movement — the authenticated principal at the time. Never changes. */
+    @Column(name = "created_by", updatable = false)
+    private UUID createdBy;
+
     protected StockMovement() {
     }
 
     private StockMovement(UUID warehouseId, UUID productId, UUID batchId, BigDecimal quantity,
                           BigDecimal unitCost, MovementType movementType,
                           AdjustmentReason reasonCode, String reasonDetail,
-                          String sourceDocType, UUID sourceDocId, Instant occurredAt) {
+                          String sourceDocType, UUID sourceDocId, Instant occurredAt,
+                          UUID createdBy) {
         this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
         this.productId = Objects.requireNonNull(productId, "productId");
         this.batchId = Objects.requireNonNull(batchId, "batchId");
@@ -119,6 +127,7 @@ public class StockMovement {
         this.sourceDocType = com.oakebase.shared.Text.required(sourceDocType, "sourceDocType");
         this.sourceDocId = Objects.requireNonNull(sourceDocId, "sourceDocId");
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
+        this.createdBy = createdBy;
     }
 
     /**
@@ -130,14 +139,16 @@ public class StockMovement {
      *                   {@code null} for every other type — the database mirrors both halves of
      *                   this with {@code stock_movement_reason_code_required_for_adjustment} and
      *                   {@code stock_movement_reason_code_matches_direction}.
+     * @param createdBy  the authenticated principal id, or {@code null} for a movement posted by a
+     *                   context with no principal (a scheduled job — none exist yet).
      */
     public static StockMovement post(UUID warehouseId, UUID productId, UUID batchId,
                                      BigDecimal quantity, BigDecimal unitCost,
                                      MovementType movementType, AdjustmentReason reasonCode,
                                      String reasonDetail, String sourceDocType, UUID sourceDocId,
-                                     Instant occurredAt) {
+                                     Instant occurredAt, UUID createdBy) {
         return new StockMovement(warehouseId, productId, batchId, quantity, unitCost, movementType,
-                reasonCode, reasonDetail, sourceDocType, sourceDocId, occurredAt);
+                reasonCode, reasonDetail, sourceDocType, sourceDocId, occurredAt, createdBy);
     }
 
     private static BigDecimal requireSignMatchesType(BigDecimal quantity, MovementType type) {
@@ -233,5 +244,9 @@ public class StockMovement {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public UUID getCreatedBy() {
+        return createdBy;
     }
 }

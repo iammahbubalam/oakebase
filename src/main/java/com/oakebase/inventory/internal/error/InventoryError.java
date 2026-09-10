@@ -18,6 +18,9 @@ import com.oakebase.platform.api.error.Problem;
  */
 public enum InventoryError implements ErrorCode {
 
+    MOVEMENT_INVALID_TYPE_FOR_ENDPOINT("INVENTORY.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT", Problem.VALIDATION,
+            "This endpoint does not accept that movement type. StockLedger.post is RECEIPT or ISSUE "
+                    + "only; adjustments and transfers have their own endpoints."),
     WAREHOUSE_NOT_FOUND("INVENTORY.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
             "No warehouse exists with that id, or it is outside your scope. Both are reported the "
                     + "same way so the response cannot be used to probe for existence."),

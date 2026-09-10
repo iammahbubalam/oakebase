@@ -3,13 +3,15 @@ package com.oakebase.inventory.internal.web;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.view.StockBalanceView;
 import com.oakebase.inventory.api.view.StockMovementView;
+import com.oakebase.inventory.api.view.TransferResultView;
 import com.oakebase.inventory.internal.service.InventoryService;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.internal.service.command.TransferStockCommand;
 import com.oakebase.inventory.internal.web.request.AdjustStockRequest;
 import com.oakebase.inventory.internal.web.request.TransferStockRequest;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.web.IdempotencyKey;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +24,8 @@ import java.util.UUID;
 @RequestMapping("/api/v1/inventory")
 class InventoryController {
 
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+
     private final InventoryService inventory;
 
     InventoryController(InventoryService inventory) {
@@ -29,20 +33,28 @@ class InventoryController {
     }
 
     @PostMapping("/adjustments")
-    ResponseEntity<StockMovementView> adjust(@Valid @RequestBody AdjustStockRequest request) {
-        StockMovementView posted = inventory.adjust(new AdjustStockCommand(
-                request.warehouseId(), request.productId(), request.batchId(),
-                request.quantity(), request.unitCost(), request.reasonCode(),
-                request.reasonDetail(), request.occurredAtOrNow()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(posted);
+    ResponseEntity<StockMovementView> adjust(
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody AdjustStockRequest request) {
+
+        IdempotentResult<StockMovementView> result = inventory.adjust(
+                IdempotencyKey.require(idempotencyKey),
+                new AdjustStockCommand(request.warehouseId(), request.productId(), request.batchId(),
+                        request.quantity(), request.unitCost(), request.reasonCode(),
+                        request.reasonDetail(), request.occurredAt()));
+        return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @PostMapping("/transfers")
-    ResponseEntity<List<StockMovementView>> transfer(@Valid @RequestBody TransferStockRequest request) {
-        List<StockMovementView> posted = inventory.transfer(new TransferStockCommand(
-                request.productId(), request.batchId(), request.quantity(),
-                request.fromWarehouseId(), request.toWarehouseId(), request.occurredAtOrNow()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(posted);
+    ResponseEntity<TransferResultView> transfer(
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody TransferStockRequest request) {
+
+        IdempotentResult<TransferResultView> result = inventory.transfer(
+                IdempotencyKey.require(idempotencyKey),
+                new TransferStockCommand(request.productId(), request.batchId(), request.quantity(),
+                        request.fromWarehouseId(), request.toWarehouseId(), request.occurredAt()));
+        return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @GetMapping("/balances")
@@ -53,18 +65,15 @@ class InventoryController {
     }
 
     @GetMapping("/movements")
-    MovementPage movements(@RequestParam UUID warehouseId,
-                           @RequestParam(required = false) UUID productId,
-                           @RequestParam(required = false) AdjustmentReason reasonCode,
-                           @RequestParam(required = false) Instant from,
-                           @RequestParam(required = false) Instant to,
-                           @RequestParam(required = false) UUID cursor,
-                           @RequestParam(defaultValue = "50") int limit) {
-        InventoryService.MovementPage page =
-                inventory.movements(warehouseId, productId, reasonCode, from, to, cursor, limit);
-        return new MovementPage(page.entries(), page.nextCursor());
-    }
-
-    record MovementPage(List<StockMovementView> entries, UUID nextCursor) {
+    InventoryService.MovementPage movements(@RequestParam UUID warehouseId,
+                                           @RequestParam(required = false) UUID productId,
+                                           @RequestParam(required = false) AdjustmentReason reasonCode,
+                                           @RequestParam(required = false) Instant from,
+                                           @RequestParam(required = false) Instant to,
+                                           @RequestParam(required = false) Instant cursorOccurredAt,
+                                           @RequestParam(required = false) UUID cursorId,
+                                           @RequestParam(defaultValue = "50") int limit) {
+        return inventory.movements(warehouseId, productId, reasonCode, from, to,
+                cursorOccurredAt, cursorId, limit);
     }
 }

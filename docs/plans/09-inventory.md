@@ -1,6 +1,6 @@
 # Plan 09 — inventory (stock ledger core)
 
-Status: draft for review · 2026-09-09 · no code written yet
+Status: implemented · 2026-09-10 · `V9__inventory.sql` + `inventory/**`, full `mvn clean verify` green (719 tests). See docs/PROGRESS.md decision log for the two implementation-time deviations.
 
 ## Why, and what's already decided
 

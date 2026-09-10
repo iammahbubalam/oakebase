@@ -39,12 +39,13 @@ class InventoryRulesTest {
     private static final UUID PRODUCT = UUID.randomUUID();
     private static final UUID BATCH = UUID.randomUUID();
     private static final UUID SOURCE_DOC = UUID.randomUUID();
+    private static final UUID ACTOR = UUID.randomUUID();
     private static final Instant NOW = Instant.parse("2026-09-10T00:00:00Z");
 
     private static StockMovement anAdjustment(BigDecimal quantity, MovementType type,
                                               AdjustmentReason reason) {
         return StockMovement.post(WAREHOUSE, PRODUCT, BATCH, quantity, BigDecimal.TEN, type,
-                reason, null, "ADJUSTMENT", SOURCE_DOC, NOW);
+                reason, null, "ADJUSTMENT", SOURCE_DOC, NOW, ACTOR);
     }
 
     @Nested
@@ -79,7 +80,7 @@ class InventoryRulesTest {
         void unitCostNotNegative() {
             assertThatThrownBy(() -> StockMovement.post(WAREHOUSE, PRODUCT, BATCH, BigDecimal.ONE,
                     BigDecimal.ONE.negate(), MovementType.ADJUSTMENT_IN,
-                    AdjustmentReason.OPENING_BALANCE, null, "ADJUSTMENT", SOURCE_DOC, NOW))
+                    AdjustmentReason.OPENING_BALANCE, null, "ADJUSTMENT", SOURCE_DOC, NOW, ACTOR))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("negative");
         }
@@ -140,18 +141,18 @@ class InventoryRulesTest {
         void nonAdjustmentIgnoresReason() {
             StockMovement receipt = StockMovement.post(WAREHOUSE, PRODUCT, BATCH, BigDecimal.ONE,
                     BigDecimal.TEN, MovementType.RECEIPT, AdjustmentReason.WASTAGE, null,
-                    "GRN", SOURCE_DOC, NOW);
+                    "GRN", SOURCE_DOC, NOW, ACTOR);
             assertThat(receipt.getReasonCode()).isNull();
         }
 
         @Test
-        @DisplayName("total cost is never set by this class — it has no setter for it")
-        void totalCostHasNoJavaSetter() {
-            assertThat(StockMovement.class.getDeclaredFields())
-                    .filteredOn(f -> f.getName().equals("totalCost"))
-                    .isNotEmpty();
-            // The database computes it (GENERATED ALWAYS); proven at the database level in
-            // InventoryDatabaseIT, not here — this class has no DB to ask.
+        @DisplayName("nothing on this class can mutate a posted movement — no setter of any kind")
+        void noSetters() {
+            assertThat(StockMovement.class.getDeclaredMethods())
+                    .as("an append-only row must expose no way to change a field after construction")
+                    .noneMatch(m -> m.getName().startsWith("set"));
+            // total_cost specifically is a GENERATED ALWAYS column — proven at the database in
+            // InventoryDatabaseIT.totalCostIsGenerated; this class has no DB to ask.
         }
     }
 
@@ -200,16 +201,6 @@ class InventoryRulesTest {
             // Same call, permitted — goes negative cleanly.
             balance.issue(new BigDecimal("-11"), true);
             assertThat(balance.getQuantityOnHand()).isEqualByComparingTo("-1");
-        }
-
-        @Test
-        @DisplayName("requireVersion rejects a stale copy")
-        void requireVersionRejectsStale() {
-            StockBalance balance = StockBalance.zero(WAREHOUSE, PRODUCT, BATCH);
-            assertThatThrownBy(() -> balance.requireVersion(99))
-                    .isInstanceOf(DomainException.class)
-                    .extracting(e -> ((DomainException) e).errorCode().code())
-                    .isEqualTo("COMMON.VERSION_CONFLICT");
         }
     }
 

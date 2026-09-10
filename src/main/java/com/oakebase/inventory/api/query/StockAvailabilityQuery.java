@@ -8,9 +8,13 @@ import java.util.UUID;
  * do not exist until the next inventory plan, so {@link #available} is on-hand only for now; it
  * grows to subtract {@code quantity_reserved} the day that column starts being written.
  *
- * @implNote {@code batchId} is nullable in every method here — {@code null} means the caller does
- *     not care which batch, or the product is untracked; the nil-uuid balance-row sentinel never
- *     crosses this boundary.
+ * <p><strong>{@code batchId} addresses exactly one balance row.</strong> A concrete id is that
+ * batch's row; {@code null} is the single row an untracked product has (the nil-uuid sentinel,
+ * which never crosses this boundary). {@code null} is <em>not</em> "sum across all batches of a
+ * tracked product" — that is a genuinely different query (a sales availability check needs it,
+ * with a reservation-aware definition of "available"), and it arrives as its own method with that
+ * caller rather than being guessed at here. Calling {@link #onHand} with {@code batchId == null}
+ * for a batch-tracked product returns {@code 0}.
  */
 public interface StockAvailabilityQuery {
 
