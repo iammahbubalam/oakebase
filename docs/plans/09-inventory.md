@@ -86,9 +86,11 @@ cross-module reference in this codebase (`Product`'s `parentProductId` validated
 - `Batch` — master-data-shaped: `@Version`, audit columns, a `status` of its own
   (`ACTIVE`/`EXPIRED`/`BLOCKED` — not `shared.LifecycleStatus`'s `ACTIVE`/`ARCHIVED`, because a
   batch's lifecycle is genuinely three states, not two).
-- Commands: receive (published only), issue (published only), adjust in/out (HTTP + published),
-  transfer (HTTP + published) — one service method per command, one transaction, both movements of
-  a transfer in the same commit.
+- Commands: receive / issue (published `StockLedger.post` only — RECEIPT/ISSUE), adjust in/out
+  (HTTP), transfer (HTTP) — one service method per command, one transaction, both movements of a
+  transfer in the same commit. Adjust/transfer are **HTTP-only as shipped**, not also published:
+  they are admin operations, and no module needs to invoke them yet — see the PROGRESS decision
+  log, 2026-09-10. Adjust and transfer both carry `Idempotency-Key` (rule 13).
 - Moving weighted-average valuation on every receipt (`ADJUSTMENT_IN`, and `RECEIPT` once
   `purchasing` calls it); issues valued at the current average.
 - The negative-stock guard, denied by default, checked against `WarehouseQuery.allowsNegativeStock`.
@@ -112,6 +114,18 @@ cross-module reference in this codebase (`Product`'s `parentProductId` validated
 - **Partitioning `stock_movement`** — spec §7.4 explicitly defers this; the `occurred_at` column
   already makes it a migration rather than a redesign later.
 - **`RECEIPT`/`ISSUE` HTTP endpoints** — no caller yet; published-API only, per "Why" above.
+- **`StockLedger.reverse`** — spec §5.1 lists the published contract as "post/reverse". Deferred:
+  a reversal needs a `reversal_of_id` column and a source-doc convention best designed against a
+  real caller (a purchasing GRN cancellation, a sales delivery reversal), and the aggregate's
+  own append-only shape already makes a manual correcting `ADJUSTMENT` possible in the meantime.
+  Arrives with `purchasing`. Recorded in the PROGRESS decision log, 2026-09-10.
+- **A published way to create a batch** — `purchasing` receiving a batch-tracked product will need
+  one; `BatchQuery` is read-only today. Noted for the `purchasing` plan (it may want a
+  `BatchCommand` in `inventory.api.command`).
+- **`StockAvailabilityQuery` across warehouses / batches** — `onHand(w, p, null)` addresses one
+  balance row, not a sum. A sales availability check needs the cross-batch sum with a
+  reservation-aware definition of "available"; it arrives with `sales`, alongside the reservation
+  slice. `stock_balance_available_idx` is built now (spec §7.4) for that caller.
 - Cost layers, FIFO, any second valuation strategy, or a `ValuationMethod` enum — `CLAUDE.md`'s own
   "do not" list.
 - Landed cost, serial numbers, bin-level locations — `CLAUDE.md`'s deferred-scope list.
@@ -167,7 +181,9 @@ CREATE TABLE inventory.stock_movement
     id              uuid PRIMARY KEY      DEFAULT uuidv7(),
     warehouse_id    uuid          NOT NULL,
     product_id      uuid          NOT NULL,
-    batch_id        uuid,
+    -- Never NULL: an untracked product's movements carry the nil-uuid sentinel, exactly as
+    -- stock_balance does, so a replay GROUP BY the triple joins the two tables cleanly (test 2).
+    batch_id        uuid          NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     quantity        numeric(19, 6) NOT NULL,
     unit_cost       numeric(19, 4) NOT NULL,
     total_cost      numeric(19, 4) GENERATED ALWAYS AS (round(quantity * unit_cost, 4)) STORED,
@@ -211,6 +227,10 @@ CREATE TABLE inventory.stock_movement
 
 CREATE INDEX stock_movement_ledger_idx
     ON inventory.stock_movement (warehouse_id, product_id, occurred_at);
+-- The GET /movements keyset page: filtered by warehouse, ordered (occurred_at, id) DESC — a
+-- warehouse-only page cannot skip the product_id in the middle of the ledger index.
+CREATE INDEX stock_movement_page_idx
+    ON inventory.stock_movement (warehouse_id, occurred_at DESC, id DESC);
 CREATE INDEX stock_movement_source_doc_idx
     ON inventory.stock_movement (source_doc_type, source_doc_id);
 -- Serves "total wastage value this quarter" and similar — the query "calculation on finance"
@@ -249,16 +269,18 @@ CREATE TABLE inventory.stock_balance
 
     PRIMARY KEY (warehouse_id, product_id, batch_id),
     CONSTRAINT stock_balance_reserved_not_negative CHECK (quantity_reserved >= 0),
-    -- Deliberately NOT enforced here: on-hand going negative unless the warehouse allows it. That
-    -- check needs organization.warehouse's allow_negative_stock flag, a different module's schema
-    -- — a CHECK cannot reach across it, and a cross-schema trigger would be the same boundary
-    -- violation in a different shape. Single-layer, in the aggregate/service only. See "Why".
-    CONSTRAINT stock_balance_reserved_not_exceeding_on_hand CHECK (quantity_reserved <= quantity_on_hand),
+    -- GREATEST(…, 0) is load-bearing: a warehouse with allow_negative_stock = true legitimately
+    -- drives on-hand below zero, and a plain `quantity_reserved <= quantity_on_hand` would then
+    -- read `0 <= -5` and reject the write, making that policy unusable. On-hand going negative is
+    -- still NOT enforced here — that needs organization.warehouse's flag, a different module's
+    -- schema a CHECK cannot reach. Single-layer, in StockBalance.issue(). See "Why".
+    CONSTRAINT stock_balance_reserved_not_exceeding_on_hand
+        CHECK (quantity_reserved <= GREATEST(quantity_on_hand, 0)),
     CONSTRAINT stock_balance_avg_cost_not_negative CHECK (avg_unit_cost >= 0)
 );
 
--- Availability across warehouses for one product — the query a sales confirmation (next plan) and
--- a reorder report both need.
+-- On-hand of one product across every warehouse — for a sales availability check and a reorder
+-- report. No caller yet; lands with StockAvailabilityQuery's cross-warehouse method (with sales).
 CREATE INDEX stock_balance_available_idx
     ON inventory.stock_balance (product_id) WHERE quantity_on_hand > 0;
 ```
@@ -288,40 +310,42 @@ retry, per spec's own table — not a version-conflict message that gives no act
 ## API surface
 
 ```
-POST   /api/v1/inventory/adjustments
+POST   /api/v1/inventory/adjustments        Idempotency-Key: <required> (rule 13)
        body: {warehouseId, productId, batchId?, quantity (signed), unitCost,
               reasonCode, reasonDetail?, occurredAt?}
        — quantity>0 posts ADJUSTMENT_IN, quantity<0 posts ADJUSTMENT_OUT; reasonCode is required
-       (400 if absent, same as any other missing required field) and must be valid for that
-       direction — a WASTAGE on a positive quantity is refused with
-       INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION, not silently accepted or sign-flipped.
-       reasonDetail is optional free text. occurredAt defaults to now() if omitted (rule 9 still
-       wants it distinct from created_at, but a live adjustment usually IS "right now" — unlike
-       customer's interaction log, which is routinely logged after the fact).
+       (400 if absent) and must be valid for that direction — a WASTAGE on a positive quantity is
+       refused with INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION (400), not sign-flipped.
+       reasonDetail is optional. occurredAt is NOT defaulted in the request record (so a client's
+       retry hashes identical for the idempotency guard); the service stamps now() when absent.
+       Response 201, body a single StockMovementView. A missing Idempotency-Key is 428; the same
+       key replayed returns the first result and writes nothing.
 
-POST   /api/v1/inventory/transfers
+POST   /api/v1/inventory/transfers          Idempotency-Key: <required>
        body: {productId, batchId?, quantity (positive), fromWarehouseId, toWarehouseId, occurredAt?}
        — posts one TRANSFER_OUT and one TRANSFER_IN, same transaction, sharing a generated
-       source_doc_id (source_doc_type "TRANSFER").
+       source_doc_id (source_doc_type "TRANSFER"). Response 201, body {out, in} (TransferResultView,
+       not a bare array).
 
-POST   /api/v1/inventory/batches
+POST   /api/v1/inventory/batches            (no Idempotency-Key — batch_no uniqueness catches a dup)
        body: {productId, batchNo, manufacturedOn?, expiresOn?}
 GET    /api/v1/inventory/batches/{id}
-GET    /api/v1/inventory/batches?productId=
+GET    /api/v1/inventory/batches?productId=&includeInactive=false
+       — ACTIVE only by default; includeInactive=true adds EXPIRED/BLOCKED. A product accrues one
+       EXPIRED batch per run forever, so the unfiltered list is opt-in.
 POST   /api/v1/inventory/batches/{id}/block      (ACTIVE -> BLOCKED; a manual hold, e.g. a recall)
 POST   /api/v1/inventory/batches/{id}/activate   (BLOCKED -> ACTIVE only; EXPIRED is terminal)
 
-GET    /api/v1/inventory/balances?warehouseId=&productId=
+GET    /api/v1/inventory/balances?warehouseId=&productId=&batchId=
        — one row if batchId is also given, otherwise every batch's balance for that product in
        that warehouse (untracked products: the single nil-batch row).
-GET    /api/v1/inventory/movements?warehouseId=&productId=&reasonCode=&from=&to=
-       — the ledger itself, paginated (cursor, on occurred_at — the one list endpoint in this
-       codebase built paginated from day one, because this table is the one named explicitly as
-       growing without bound, spec §7.4). reasonCode filters to one cause — "every WASTAGE
-       movement this month" — the read this whole taxonomy exists for. Not a report or an
-       aggregation endpoint (CLAUDE.md's own deferred-scope list names reporting explicitly) — it
-       returns rows, the same shape every other filter on this endpoint already returns; summing
-       total_cost across them is the caller's job, same as any other list.
+GET    /api/v1/inventory/movements?warehouseId=&productId=&reasonCode=&from=&to=&cursorOccurredAt=&cursorId=
+       — the ledger, keyset-paginated on (occurred_at, id) DESC — business time first, so a
+       backdated stock count reads in its business position (rule 9), not its insertion position.
+       stock_movement_page_idx covers that order. Response {entries, nextCursorOccurredAt,
+       nextCursorId}; the cursor pair is null when exhausted. from/to are full ISO-8601 instants
+       and filter on occurred_at. reasonCode filters to one cause — "every WASTAGE movement this
+       month". Not a report/aggregation endpoint (CLAUDE.md defers reporting); it returns rows.
 ```
 
 Published `inventory.api`:
@@ -362,17 +386,23 @@ public enum AdjustmentReason {
 
 ## Error codes
 
-`InventoryError`: `MOVEMENT_INVALID_TYPE_FOR_ENDPOINT` (an adjustment endpoint given a non-adjustment
-sign is a validation failure, not a silent sign flip), `ADJUSTMENT_REASON_INVALID_FOR_DIRECTION`
-(a `WASTAGE` on a positive quantity, an `OPENING_BALANCE` on a negative one — the reason code named
-does not belong to the direction the sign implies), `INSUFFICIENT_STOCK`, `NEGATIVE_STOCK_DENIED`
-(distinct from `INSUFFICIENT_STOCK`: the former is "this warehouse permits it and there just isn't
-enough," the latter is "this warehouse's policy refuses to go below zero at all" — the two need
-different messages even though both are a `409`), `BATCH_NOT_FOUND`, `BATCH_CODE_TAKEN`,
-`BATCH_REQUIRED` (a batch-tracked product's movement named no batch), `BATCH_NOT_ACTIVE` (issue
-against an `EXPIRED`/`BLOCKED` batch), `WAREHOUSE_INACTIVE`, `PRODUCT_INACTIVE`,
-`SAME_WAREHOUSE_TRANSFER` (source and destination identical — a validation failure, not a movement
-pair with no actual transfer).
+As shipped (some names moved from this draft during implementation — see the PROGRESS decision
+log, 2026-09-10):
+
+`InventoryError`: `MOVEMENT_INVALID_TYPE_FOR_ENDPOINT` (`StockLedger.post` given anything but
+`RECEIPT`/`ISSUE` — a 400, `Problem.VALIDATION`), `ADJUSTMENT_REASON_INVALID_FOR_DIRECTION` (a
+`WASTAGE` on a positive quantity, an `OPENING_BALANCE` on a negative one — 400, not the 409 this
+draft first guessed), `INSUFFICIENT_STOCK` (an issue would take a deny-negative warehouse below
+zero — `NEGATIVE_STOCK_DENIED` was dropped: without reservations the two conditions are
+indistinguishable), `SAME_WAREHOUSE_TRANSFER` (400), `BATCH_NOT_FOUND` (also a batch that belongs
+to another product — same code as a nonexistent id, rule 16), `BATCH_NO_TAKEN` (a duplicate batch
+number for one product — 409; renamed from `BATCH_CODE_TAKEN`, a batch has a *number*, not a
+`Code`), `BATCH_REQUIRED`, `BATCH_NOT_ACTIVE` (issue against `EXPIRED`/`BLOCKED`), `BATCH_EXPIRED`
+(`EXPIRED` is terminal — cannot be blocked or reactivated), `BATCH_ALREADY_ACTIVE`,
+`WAREHOUSE_NOT_FOUND` (404 — an out-of-scope warehouse read, rule 16; distinct from
+`WAREHOUSE_INACTIVE`, the 409 write-time precondition), `WAREHOUSE_INACTIVE`, `PRODUCT_INACTIVE`
+(product missing, archived, **or belonging to another organization than the warehouse** — one code
+so the response is not a cross-organization existence oracle).
 
 ## Permissions
 
@@ -425,6 +455,9 @@ needed yet because every other module's aggregates carry their own scope column 
 
 ## How the human verifies it by hand
 
+`IDEM()` is shorthand for a fresh `Idempotency-Key` header — every state-changing call needs one
+(rule 13). In bash: `IDEM() { echo "-H Idempotency-Key:$(uuidgen)"; }`.
+
 ```bash
 # a batch-tracked product needs a batch before it can receive stock
 curl -s -X POST localhost:8080/api/v1/inventory/batches \
@@ -433,7 +466,7 @@ curl -s -X POST localhost:8080/api/v1/inventory/batches \
        "expiresOn":"2026-09-16"}'
 
 # opening balance: 500L of milk into the Dhaka warehouse, this batch
-curl -s -X POST localhost:8080/api/v1/inventory/adjustments \
+curl -s -X POST localhost:8080/api/v1/inventory/adjustments $(IDEM) \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"warehouseId":"'$DHAKA_WH'","productId":"'$MILK_ID'","batchId":"'$BATCH_ID'",
        "quantity":500,"unitCost":45.50,"reasonCode":"OPENING_BALANCE"}'
@@ -442,50 +475,57 @@ curl -s "localhost:8080/api/v1/inventory/balances?warehouseId=$DHAKA_WH&productI
   -H "Authorization: Bearer $ADMIN_TOKEN"
   # -> quantityOnHand: 500, avgUnitCost: 45.5000, totalValue: 22750.0000
 
+# replay the SAME key — no second movement, the first result comes back
+KEY=$(uuidgen)
+for i in 1 2; do curl -s -X POST localhost:8080/api/v1/inventory/adjustments \
+  -H "Idempotency-Key:$KEY" -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"warehouseId":"'$DHAKA_WH'","productId":"'$MILK_ID'","batchId":"'$BATCH_ID'",
+       "quantity":100,"unitCost":45.50,"reasonCode":"OPENING_BALANCE"}'; echo; done
+  # -> both responses identical, same movement id; on-hand rose by 100, not 200
+
 # a second receipt at a different cost — proves the moving average
-curl -s -X POST localhost:8080/api/v1/inventory/adjustments \
+curl -s -X POST localhost:8080/api/v1/inventory/adjustments $(IDEM) \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"warehouseId":"'$DHAKA_WH'","productId":"'$MILK_ID'","batchId":"'$BATCH_ID'",
-       "quantity":500,"unitCost":47.50,"reasonCode":"OPENING_BALANCE",
-       "reasonDetail":"Second delivery, higher cost"}'
-  # -> avgUnitCost should now read 46.5000 — (500*45.5 + 500*47.5) / 1000
+       "quantity":400,"unitCost":47.50,"reasonCode":"OPENING_BALANCE",
+       "reasonDetail":"Higher-cost delivery"}'
+  # -> avgUnitCost moves toward 47.50, weighted by the running quantity
 
 # 1.5kg lost repacking this batch into retail packets — a real cost, now a reportable cause
-curl -s -X POST localhost:8080/api/v1/inventory/adjustments \
+curl -s -X POST localhost:8080/api/v1/inventory/adjustments $(IDEM) \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"warehouseId":"'$DHAKA_WH'","productId":"'$MILK_ID'","batchId":"'$BATCH_ID'",
        "quantity":-1.5,"unitCost":46.50,"reasonCode":"PROCESS_LOSS",
        "reasonDetail":"Spillage repacking into 1kg/500g packets"}'
 
-# a WASTAGE reason on a positive quantity — the direction is wrong, and it is refused, not accepted
-curl -s -X POST localhost:8080/api/v1/inventory/adjustments \
+# a WASTAGE reason on a positive quantity — the direction is wrong, and it is refused
+curl -s -X POST localhost:8080/api/v1/inventory/adjustments $(IDEM) \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"warehouseId":"'$DHAKA_WH'","productId":"'$MILK_ID'","batchId":"'$BATCH_ID'",
        "quantity":10,"unitCost":45.50,"reasonCode":"WASTAGE"}'
-  # -> 400 INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION — malformed input (Problem.VALIDATION),
-  #    same status class as any other rejected field, not a 409 state conflict
+  # -> 400 INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION (Problem.VALIDATION)
 
-# every WASTAGE movement this month, for the finance conversation this taxonomy exists for
-curl -s "localhost:8080/api/v1/inventory/movements?warehouseId=$DHAKA_WH&reasonCode=WASTAGE&from=2026-09-01&to=2026-09-30" \
+# every WASTAGE movement this month — from/to are full ISO-8601 instants
+curl -s "localhost:8080/api/v1/inventory/movements?warehouseId=$DHAKA_WH&reasonCode=WASTAGE&from=2026-09-01T00:00:00Z&to=2026-09-30T23:59:59Z" \
   -H "Authorization: Bearer $ADMIN_TOKEN"
 
-# an issue larger than what's on hand, on a warehouse that denies negative stock — expect 409
-curl -s -X POST localhost:8080/api/v1/inventory/adjustments \
+# an issue larger than what's on hand, on a warehouse that denies negative stock
+curl -s -X POST localhost:8080/api/v1/inventory/adjustments $(IDEM) \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"warehouseId":"'$DHAKA_WH'","productId":"'$MILK_ID'","batchId":"'$BATCH_ID'",
        "quantity":-5000,"unitCost":0,"reasonCode":"RECOUNT","reasonDetail":"Testing the guard"}'
-  # -> 409 INVENTORY.INSUFFICIENT_STOCK or NEGATIVE_STOCK_DENIED depending on the warehouse's flag
+  # -> 409 INVENTORY.INSUFFICIENT_STOCK  (a warehouse with allow_negative_stock=true would 201
+  #    here and the balance would go negative)
 
-# move 100L to the Chattogram warehouse
-curl -s -X POST localhost:8080/api/v1/inventory/transfers \
+# move 100L to the Chattogram warehouse — response is {out:{...}, in:{...}}
+curl -s -X POST localhost:8080/api/v1/inventory/transfers $(IDEM) \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
   -d '{"productId":"'$MILK_ID'","batchId":"'$BATCH_ID'","quantity":100,
        "fromWarehouseId":"'$DHAKA_WH'","toWarehouseId":"'$CTG_WH'"}'
 
 curl -s "localhost:8080/api/v1/inventory/movements?warehouseId=$DHAKA_WH&productId=$MILK_ID" \
   -H "Authorization: Bearer $ADMIN_TOKEN"
-  # -> the full ledger for this warehouse/product: two ADJUSTMENT_IN (OPENING_BALANCE), one
-  #    ADJUSTMENT_OUT (PROCESS_LOSS), one TRANSFER_OUT — the two rejected calls above posted nothing
+  # -> the ledger for this warehouse/product, newest business time first, {entries, nextCursor*}
 
 # and separately, that the raw CHECK fires bypassing the service entirely:
 psql -c "INSERT INTO inventory.stock_movement

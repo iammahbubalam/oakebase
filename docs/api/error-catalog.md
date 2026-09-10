@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 95 | 10 |
+| 96 | 10 |
 
 ## BRANCH
 
@@ -110,6 +110,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `INVENTORY.BATCH_NO_TAKEN` | conflict | Another batch for this product already uses this batch number. |
 | `INVENTORY.BATCH_REQUIRED` | validation | This product is batch-tracked; every movement against it must name a real batch. |
 | `INVENTORY.INSUFFICIENT_STOCK` | conflict | This issue would take the warehouse below zero on hand, and it does not permit negative stock. |
+| `INVENTORY.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT` | validation | This endpoint does not accept that movement type. StockLedger.post is RECEIPT or ISSUE only; adjustments and transfers have their own endpoints. |
 | `INVENTORY.PRODUCT_INACTIVE` | conflict | The product does not exist or is archived. |
 | `INVENTORY.SAME_WAREHOUSE_TRANSFER` | validation | Source and destination warehouse must be different; a transfer to the same warehouse moves nothing. |
 | `INVENTORY.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist or is archived. |

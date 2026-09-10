@@ -8,7 +8,7 @@
 | Next action | Phase 3 — `accounting`: write `docs/plans/10-accounting.md` and stop for approval. Then `inventory`'s `stock_reservation` sub-plan, sequenced before `sales`. |
 | Last updated | 2026-09-10 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 719 tests green (284 unit, 435 integration) |
+| Build | `./mvnw verify` — 728 tests green (283 unit, 445 integration), also under `-Dfailsafe.runOrder=alphabetical` |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -536,9 +536,11 @@ migration's comments actually changed.
 ### 2026-09-10 — `inventory` (plan 09) implemented: stock ledger core
 
 The first module in the codebase that owns a real ledger. `V9__inventory.sql` +
-`inventory/api/**` + `inventory/internal/**`; full `./mvnw clean verify` green at **719 tests, 0
-failures** (284 unit, 435 integration — +78 over the 641 baseline). `make fresh` re-migration
-verified. Both audit agents were run; findings folded in (see the follow-up entry).
+`inventory/api/**` + `inventory/internal/**`. First implementation was `./mvnw clean verify` green
+at 719 tests; both audit agents then ran and found real defects — see the follow-up entry below,
+**2026-09-10 — inventory audit pass**, for what they found and the fixes. Final state after the
+fix pass: **728 tests, 0 failures** (283 unit, 445 integration), `make fresh` re-migration
+verified, all under `-Dfailsafe.runOrder=alphabetical` too.
 
 Built to plan: `stock_movement` (append-only via `forbid_mutation()`, generated `total_cost`),
 `stock_balance` (composite PK, `@Version`, generated `total_value`), `batch` (3-state status).
@@ -554,13 +556,43 @@ were both mutation-tested (delete → red → restore → green).
 | 2026-09-10 | **`stock_movement.reason` became a structured `reason_code` (fixed 9-value `AdjustmentReason`) plus optional free-text `reason_detail`.** Confirmed with the human before writing code. | Process loss, batch spoilage and damaged customer returns all need to be *summed by cause* for the finance side, not re-read as prose. `CUSTOMER_RETURN` is a reason code on a plain `ADJUSTMENT_IN`, not a returns feature — spec Q-6's own "returns are data, not a new feature". Direction validity (`WASTAGE` can't land on an `ADJUSTMENT_IN`) enforced in the aggregate **and** two database `CHECK`s. Does not post to the general ledger — `inventory` does not call `accounting`; `total_cost` is the number `accounting` will read once it exists. |
 | 2026-09-10 | **`NEGATIVE_STOCK_DENIED` (listed as a distinct code in plan 09) collapsed into `INSUFFICIENT_STOCK`.** | Implementing it surfaced that the two have no distinct trigger in this slice: without reservations, "this warehouse denies going negative" and "there isn't enough" are the identical condition observed identically. Shipping two codes that always fire together is worse than one. Recorded in `InventoryError.java`'s own javadoc. |
 | 2026-09-10 | **`ADJUSTMENT_REASON_INVALID_FOR_DIRECTION` and `SAME_WAREHOUSE_TRANSFER` map to 400 (`Problem.VALIDATION`), not the 409 plan 09's curl walkthrough first guessed.** | Both are malformed-request shapes — a value in the wrong place, a no-op transfer — not conflicts with stored state. Plan text corrected to match. |
-| 2026-09-10 | **Movement-list pagination keys on `id` (UUIDv7, time-ordered), not `occurred_at`.** | Same choice `AuditLogQuery` already made and tested for its own append-only table: a single-column keyset cursor is simpler and correct at page boundaries, and `id` order equals `occurred_at` order for every realistic caller in this slice. `from`/`to` still filter on `occurred_at`, the business timestamp. |
 | 2026-09-10 | **A new `InventoryError.WAREHOUSE_NOT_FOUND` (404) was added beyond plan 09's error list**, distinct from `WAREHOUSE_INACTIVE` (409). | Rule 16: an out-of-scope warehouse read must 404 identically to a nonexistent one. `WAREHOUSE_INACTIVE` (a write-time conflict) is the wrong shape for that. Mirrors `organization`'s own `WAREHOUSE_NOT_FOUND` / `WAREHOUSE_ORGANIZATION_INACTIVE` split. |
 
 Deferred, unchanged from the plan: `stock_reservation` + expiry sweep (its own later plan, before
 `sales`), FEFO picking, the automatic `ACTIVE -> EXPIRED` batch transition, `RECEIPT`/`ISSUE` HTTP
 endpoints, `stock_movement` partitioning. `quantity_reserved` exists on `stock_balance` now so the
 reservation slice is an `UPDATE`, not a migration.
+
+### 2026-09-10 — inventory audit pass: `module-auditor` + `definition-of-done-auditor` findings fixed
+
+Both agents ran against the first implementation. They agreed on the serious ones and each found
+extra. Nine defects were real and reproduced; all fixed in one pass, `./mvnw clean verify` re-run
+green at **728 tests** (also under `-Dfailsafe.runOrder=alphabetical`, which had exposed one of
+them).
+
+| Severity | Defect | Fix |
+|---|---|---|
+| **Blocking** | **`stock_balance_reserved_not_exceeding_on_hand` made `allow_negative_stock` unusable.** With `quantity_reserved` always 0, `quantity_reserved <= quantity_on_hand` reduces to `on_hand >= 0` — the exact invariant the migration comment said was *not* enforced here. A warehouse configured to permit negative stock got a `DataIntegrityViolationException` (→ generic 409) on a legal issue. Q-4 had been recorded resolved on this guard. | `CHECK (quantity_reserved <= GREATEST(quantity_on_hand, 0))`. New `InventoryDatabaseIT.negativeOnHandPermittedWhenNothingReserved` and `InventoryApiIT.negativeStockAllowedWhenWarehousePermitsIt` (201 + negative balance in the table). Migration edited directly, `make fresh`. |
+| **Blocking** | **`lockOrCreateBalance` recovery could not work on PostgreSQL.** Two concurrent first-ever movements for one triple: the loser's `saveAndFlush` raised `JpaSystemException` (not the `DataIntegrityViolationException` the `catch` named), and PostgreSQL had aborted the transaction anyway, so the retry `findForUpdate` ran inside an aborted transaction → 500, loser's movement lost. The javadoc claimed it worked. | `StockBalanceRepository.insertIfAbsent` — native `INSERT … ON CONFLICT DO NOTHING` before `findForUpdate`; `try/catch` and false javadoc deleted. `InventoryConcurrencyIT.concurrentFirstEverMovementsForOneTriple` — two threads, no seeded balance, both succeed, balance is the sum. Also removes the extra `merge` SELECT the auditor measured. |
+| **Blocking** | **Test 2 (ledger reconciliation) passed only by default run order.** `InventoryLedgerReconciliationIT` replayed `GROUP BY` over the *entire* `stock_movement` table; `InventoryDatabaseIT` commits raw movements with no balance row to the shared container. `-Dfailsafe.runOrder=alphabetical` → `EmptyResultDataAccessException`, build failure. | Both replay queries scoped `WHERE warehouse_id IN (?, ?)`. Plus the underlying schema mismatch: `stock_movement.batch_id` was nullable while the app only ever writes the nil sentinel — now `NOT NULL DEFAULT '00000000-…'`, matching `stock_balance`, so a raw insert cannot break the join. |
+| **Blocking** | **Cross-organization movements accepted.** A caller scoped to warehouse A (org A) could post org B's product into warehouse A — `requireActiveProduct` only checked `existsAndActive`, never that the product's organization matched the warehouse's. `WarehouseQuery.organizationOf`, whose javadoc names this job, was never called. The 201-vs-`PRODUCT_INACTIVE` difference was itself a cross-org existence oracle. | `requireProductInOrganization(productId, warehouseOrgId)` on `adjust`/`transfer`/`post` (transfer checks both warehouses' org — which also refuses a cross-org transfer with no new code). Missing/archived/wrong-org all report `PRODUCT_INACTIVE` identically. `InventoryApiIT.foreignProductBatchIsNotFound` compares the two response bodies. |
+| **Blocking** | **No `Idempotency-Key` on the two ledger-posting endpoints (rule 13).** Measured: same key twice → 2 movements, on-hand doubled. `PROGRESS.md:102` had said this phase's first mutating command must not ship without it. | `InventoryService.adjust`/`transfer` now wrap their work in `IdempotencyGuard.execute` (key scoped by caller); `InventoryController` requires the header (`IdempotencyKey.require`), returns `IdempotentResult`. `transfer` returns a `TransferResultView` record (so the guard has a real type to deserialise a replay into) instead of a bare list. `AdjustStockRequest`/`TransferStockRequest` stopped defaulting `occurredAt` so a retry hashes identical. `InventoryApiIT.Idempotency` — replay posts nothing, missing key is 428. First endpoints in the codebase to wire the guard. |
+| High | **`StockAvailabilityQuery` contract/impl mismatch.** `@implNote` said `batchId == null` meant "any batch"; the code made it the untracked-product row (0 for a tracked product with stock). | Javadoc rewritten to match: `null` addresses exactly the nil-batch row; a cross-batch sum is a separate future method with its caller. New raw-SQL-seeded positive `onHand` test (was asserted only via `StockLedger.post`, the code under test). |
+| High | **Movement page ordered by `id` (insertion), not `occurred_at` (business).** `occurredAt` is a caller field (rule 9); a backdated stock count read in the wrong position, and no index supported the query. The earlier decision-log row that defended keying on `id` was wrong. | Cursor is now `(occurred_at, id)` DESC via PostgreSQL row comparison; new `stock_movement_page_idx (warehouse_id, occurred_at DESC, id DESC)`; response is `{entries, nextCursorOccurredAt, nextCursorId}`. `InventoryApiIT.isPaginated` walks every row and asserts no skip/duplicate; `filtersByOccurredAtRange` added. |
+| Medium | **`stock_movement.created_by` declared, never written** — a `THEFT` adjustment attributable to nobody. | `StockMovement` maps `createdBy`, set from `authorization.current().id()` at construction (immutable — constructor arg, not a listener). Exposed on `StockMovementView`. `PostMovementCommand` given a compact constructor so a null quantity from the published API is a clear NPE, not one three frames deep; the movement is now built before the balance is touched so its own guards run first. |
+| Medium | **`GET /batches?productId=` unbounded** — a product accrues one `EXPIRED` batch per run forever. | `?includeInactive=false` default (ACTIVE only); `BatchRepository.findByProductIdAndStatusOrderByExpiresOnAsc`. |
+| Low | `StockLedger` moved to `api/command/` (guide §1 — a command interface and its parameter type are one package); `StockMovement.java` javadoc `{@code Batches}` → `{@link StockBalance#NIL_BATCH}`; dead `BatchRepository.findProductIdById`, `StockBalance.requireVersion` (+ its test), `StockBalanceView.available()` removed; `totalCostHasNoJavaSetter` (asserted a field existed, not "no setter") → `noSetters`. |
+
+Also recorded as deviations from plan 09 (all now in the plan text): `StockLedger.reverse` (spec
+§5.1's "post/reverse") is deferred — it needs a `reversal_of_id` column best designed against a
+real caller, and a manual correcting `ADJUSTMENT` covers the gap until `purchasing`; `adjust` and
+`transfer` shipped HTTP-only, not also published (no module needs them yet); `BATCH_CODE_TAKEN`
+shipped as `BATCH_NO_TAKEN` (a batch has a *number*, not a `Code`); `MOVEMENT_INVALID_TYPE_FOR_ENDPOINT`
+is a real `InventoryError` now (was a raw `IllegalArgumentException`).
+
+**Q-4 correction:** the flag now works — a deny-negative issue past on-hand is
+`INVENTORY.INSUFFICIENT_STOCK`, and an `allow_negative_stock = true` warehouse issues below zero
+cleanly, both covered by tests against the database.
 
 ---
 

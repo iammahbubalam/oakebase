@@ -7,15 +7,22 @@ import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.PrincipalResolver;
+import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +48,9 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private List<PrincipalResolver> resolvers;
 
     private UUID organization;
     private UUID warehouse;
@@ -88,6 +98,20 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
                 INSERT INTO inventory.batch (product_id, batch_no, status) VALUES (?, ?, 'BLOCKED')
                 RETURNING id
                 """, UUID.class, trackedProduct, unique("BB"));
+
+        // StockLedger.post skips authorization, but every real caller (purchasing, sales) invokes
+        // it inside an authenticated request, and the movement records who posted it. Mirror that.
+        Object principal = resolvers.stream()
+                .filter(r -> r.type() == PrincipalType.STAFF)
+                .findFirst().orElseThrow()
+                .resolve(TestIdentities.superAdmin(jdbc)).orElseThrow();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
     }
 
     // ---------------------------------------------------------------- StockLedger
@@ -125,7 +149,18 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> ledger.post(new PostMovementCommand(warehouse, untrackedProduct,
                 null, new BigDecimal("1"), BigDecimal.TEN, MovementType.ADJUSTMENT_IN,
                 "X", UUID.randomUUID(), Instant.now())))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT");
+    }
+
+    @Test
+    @DisplayName("the command's own compact constructor rejects a null quantity — not a deep NPE")
+    void commandRejectsNullQuantity() {
+        assertThatThrownBy(() -> new PostMovementCommand(warehouse, untrackedProduct, null,
+                null, BigDecimal.TEN, MovementType.RECEIPT, "GRN", UUID.randomUUID(), Instant.now()))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("quantity");
     }
 
     @Test
@@ -162,6 +197,24 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
         assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("0");
         assertThat(availability.available(UUID.randomUUID(), UUID.randomUUID(), null))
                 .isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("onHand reads a positive balance seeded with raw SQL — not built by the code under test")
+    void onHandReadsARawSeededBalance() {
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand)
+                VALUES (?, ?, 42.5)
+                """, warehouse, untrackedProduct);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand)
+                VALUES (?, ?, ?, 7)
+                """, warehouse, trackedProduct, batch);
+
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("42.5");
+        assertThat(availability.onHand(warehouse, trackedProduct, batch)).isEqualByComparingTo("7");
+        // batchId == null on a tracked product addresses only the nil-batch row, which has none.
+        assertThat(availability.onHand(warehouse, trackedProduct, null)).isEqualByComparingTo("0");
     }
 
     // ---------------------------------------------------------------- BatchQuery

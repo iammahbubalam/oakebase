@@ -246,6 +246,35 @@ class InventoryApiIT extends AbstractIntegrationTest {
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_REQUIRED");
         }
+
+        @Test
+        @DisplayName("a warehouse that permits negative stock can be issued below zero")
+        void negativeStockAllowedWhenWarehousePermitsIt() throws Exception {
+            UUID permissive = jdbc.queryForObject("""
+                    INSERT INTO organization.warehouse
+                        (organization_id, code, name, allow_negative_stock)
+                    VALUES (?, ?, 'Shop Floor', true) RETURNING id
+                    """, UUID.class, organization, unique("NW"));
+
+            adjust("""
+                    {"warehouseId":"%s","productId":"%s","quantity":10,"unitCost":5,
+                     "reasonCode":"OPENING_BALANCE"}
+                    """.formatted(permissive, product));
+
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","quantity":-25,"unitCost":0,
+                     "reasonCode":"RECOUNT"}
+                    """.formatted(permissive, product));
+            assertThat(result.getResponse().getStatus())
+                    .as("the policy allows it — no INSUFFICIENT_STOCK, no 500 from a DB constraint")
+                    .isEqualTo(201);
+
+            JsonNode balance = json.readTree(perform(get(BALANCES)
+                            .param("warehouseId", permissive.toString())
+                            .param("productId", product.toString()))
+                    .andReturn().getResponse().getContentAsString()).get(0);
+            assertThat(balance.get("quantityOnHand").decimalValue()).isEqualByComparingTo("-15");
+        }
     }
 
     // ---------------------------------------------------------------- transfers
@@ -328,34 +357,111 @@ class InventoryApiIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("is paginated with a cursor")
+        @DisplayName("keyset pagination walks every row once — no skip, no duplicate")
         void isPaginated() throws Exception {
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 7; i++) {
                 adjust("""
                         {"warehouseId":"%s","productId":"%s","quantity":1,"unitCost":1,
                          "reasonCode":"OPENING_BALANCE"}
                         """.formatted(warehouseA, product));
             }
 
-            String firstPage = perform(get(MOVEMENTS)
-                            .param("warehouseId", warehouseA.toString())
-                            .param("limit", "2"))
-                    .andReturn().getResponse().getContentAsString();
-            JsonNode firstJson = json.readTree(firstPage);
-            assertThat(firstJson.get("entries")).hasSize(2);
-            String cursor = firstJson.get("nextCursor").stringValue();
-            assertThat(cursor).isNotNull();
+            java.util.List<String> seen = new java.util.ArrayList<>();
+            String cursorOccurredAt = null;
+            String cursorId = null;
+            for (int page = 0; page < 10; page++) {
+                var request = get(MOVEMENTS)
+                        .param("warehouseId", warehouseA.toString())
+                        .param("limit", "3");
+                if (cursorId != null) {
+                    request.param("cursorOccurredAt", cursorOccurredAt).param("cursorId", cursorId);
+                }
+                JsonNode body = json.readTree(perform(request)
+                        .andReturn().getResponse().getContentAsString());
+                for (JsonNode entry : body.get("entries")) {
+                    seen.add(entry.get("id").stringValue());
+                }
+                if (body.get("nextCursorId").isNull()) {
+                    break;
+                }
+                cursorOccurredAt = body.get("nextCursorOccurredAt").stringValue();
+                cursorId = body.get("nextCursorId").stringValue();
+            }
 
-            String secondPage = perform(get(MOVEMENTS)
-                            .param("warehouseId", warehouseA.toString())
-                            .param("limit", "2")
-                            .param("cursor", cursor))
-                    .andReturn().getResponse().getContentAsString();
-            JsonNode secondEntries = json.readTree(secondPage).get("entries");
-            assertThat(secondEntries).hasSize(2);
+            assertThat(seen).as("every movement seen exactly once").hasSize(7).doesNotHaveDuplicates();
+        }
 
-            assertThat(firstJson.get("entries").get(0).get("id").stringValue())
-                    .isNotEqualTo(secondEntries.get(0).get("id").stringValue());
+        @Test
+        @DisplayName("from/to filter on occurred_at")
+        void filtersByOccurredAtRange() throws Exception {
+            adjust("""
+                    {"warehouseId":"%s","productId":"%s","quantity":1,"unitCost":1,
+                     "reasonCode":"OPENING_BALANCE","occurredAt":"2020-01-01T00:00:00Z"}
+                    """.formatted(warehouseA, product));
+            adjust("""
+                    {"warehouseId":"%s","productId":"%s","quantity":1,"unitCost":1,
+                     "reasonCode":"OPENING_BALANCE","occurredAt":"2026-06-15T00:00:00Z"}
+                    """.formatted(warehouseA, product));
+
+            JsonNode body = json.readTree(perform(get(MOVEMENTS)
+                            .param("warehouseId", warehouseA.toString())
+                            .param("from", "2026-01-01T00:00:00Z")
+                            .param("to", "2026-12-31T00:00:00Z"))
+                    .andReturn().getResponse().getContentAsString());
+
+            assertThat(body.get("entries")).hasSize(1);
+            assertThat(body.get("entries").get(0).get("occurredAt").stringValue())
+                    .startsWith("2026-06-15");
+        }
+    }
+
+    // ---------------------------------------------------------------- idempotency
+
+    @Nested
+    @DisplayName("idempotency")
+    class Idempotency {
+
+        @Test
+        @DisplayName("the same Idempotency-Key replays the first result and posts nothing new")
+        void replayedKeyPostsNothing() throws Exception {
+            String key = UUID.randomUUID().toString();
+            String bodyJson = """
+                    {"warehouseId":"%s","productId":"%s","quantity":25,"unitCost":10,
+                     "reasonCode":"OPENING_BALANCE"}
+                    """.formatted(warehouseA, product);
+
+            MvcResult first = postLedger(ADJUSTMENTS, key, bodyJson);
+            MvcResult second = postLedger(ADJUSTMENTS, key, bodyJson);
+
+            assertThat(first.getResponse().getStatus()).isEqualTo(201);
+            assertThat(second.getResponse().getStatus()).isEqualTo(201);
+            assertThat(body(first).get("id").stringValue())
+                    .isEqualTo(body(second).get("id").stringValue());
+
+            JsonNode movements = json.readTree(perform(get(MOVEMENTS)
+                            .param("warehouseId", warehouseA.toString())
+                            .param("productId", product.toString()))
+                    .andReturn().getResponse().getContentAsString());
+            assertThat(movements.get("entries")).as("only one movement, not two").hasSize(1);
+
+            JsonNode balance = json.readTree(perform(get(BALANCES)
+                            .param("warehouseId", warehouseA.toString())
+                            .param("productId", product.toString()))
+                    .andReturn().getResponse().getContentAsString()).get(0);
+            assertThat(balance.get("quantityOnHand").decimalValue()).isEqualByComparingTo("25");
+        }
+
+        @Test
+        @DisplayName("a state-changing request with no Idempotency-Key is refused with 428")
+        void missingKeyRefused() throws Exception {
+            MvcResult result = perform(post(ADJUSTMENTS)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"warehouseId":"%s","productId":"%s","quantity":1,"unitCost":1,
+                                     "reasonCode":"OPENING_BALANCE"}
+                                    """.formatted(warehouseA, product)))
+                    .andReturn();
+            assertThat(result.getResponse().getStatus()).isEqualTo(428);
         }
     }
 
@@ -383,14 +489,45 @@ class InventoryApiIT extends AbstractIntegrationTest {
             JsonNode batch = createBatch();
             String batchId = batch.get("id").stringValue();
 
-            MvcResult result = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
-                                     "quantity":50,"unitCost":45,"reasonCode":"OPENING_BALANCE"}
-                                    """.formatted(warehouseA, trackedProduct, batchId)))
-                    .andReturn();
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
+                     "quantity":50,"unitCost":45,"reasonCode":"OPENING_BALANCE"}
+                    """.formatted(warehouseA, trackedProduct, batchId));
             assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        }
+
+        @Test
+        @DisplayName("a batch belonging to a different product is 404 — same code as a nonexistent id")
+        void foreignProductBatchIsNotFound() throws Exception {
+            JsonNode ownBatch = createBatch();
+
+            // A second batch-tracked product, and a batch of it.
+            UUID otherProduct = jdbc.queryForObject("""
+                    INSERT INTO catalog.product
+                        (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                    VALUES (?, ?, 'Other Packeted', (SELECT base_uom_id FROM catalog.product WHERE id = ?),
+                            true, 7) RETURNING id
+                    """, UUID.class, organization, unique("OP"), trackedProduct);
+            UUID foreignBatch = jdbc.queryForObject("""
+                    INSERT INTO inventory.batch (product_id, batch_no) VALUES (?, ?) RETURNING id
+                    """, UUID.class, otherProduct, unique("FB"));
+
+            MvcResult withForeignBatch = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
+                     "quantity":1,"unitCost":1,"reasonCode":"OPENING_BALANCE"}
+                    """.formatted(warehouseA, trackedProduct, foreignBatch));
+            MvcResult withNonexistentBatch = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
+                     "quantity":1,"unitCost":1,"reasonCode":"OPENING_BALANCE"}
+                    """.formatted(warehouseA, trackedProduct, UUID.randomUUID()));
+
+            assertThat(withForeignBatch.getResponse().getStatus()).isEqualTo(404);
+            assertThat(withNonexistentBatch.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(withForeignBatch).get("code").stringValue())
+                    .as("a batch that belongs to someone else's product looks exactly like one that does not exist")
+                    .isEqualTo(body(withNonexistentBatch).get("code").stringValue());
+            // ownBatch was only created to prove the fixture is real.
+            assertThat(ownBatch.get("id")).isNotNull();
         }
 
         @Test
@@ -433,13 +570,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
                     """.formatted(warehouseA, trackedProduct, batchId));
             perform(post(BATCHES + "/" + batchId + "/block"));
 
-            MvcResult result = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
-                                     "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
-                                    """.formatted(warehouseA, trackedProduct, batchId)))
-                    .andReturn();
+            MvcResult result = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
+                     "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
+                    """.formatted(warehouseA, trackedProduct, batchId));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
@@ -461,13 +595,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
             assertThat(activateResult.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(activateResult).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_EXPIRED");
 
-            MvcResult issueResult = perform(post(ADJUSTMENTS)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
-                                     "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
-                                    """.formatted(warehouseA, trackedProduct, batchId)))
-                    .andReturn();
+            MvcResult issueResult = postLedger(ADJUSTMENTS, """
+                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
+                     "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
+                    """.formatted(warehouseA, trackedProduct, batchId));
             assertThat(issueResult.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(issueResult).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
         }

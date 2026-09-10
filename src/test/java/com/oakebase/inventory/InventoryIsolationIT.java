@@ -1,5 +1,6 @@
 package com.oakebase.inventory;
 
+import com.jayway.jsonpath.JsonPath;
 import com.oakebase.inventory.internal.permission.InventoryPermission;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -115,6 +117,25 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("an out-of-scope warehouse and a nonexistent one return the identical error code, not just the same status")
+    void outOfScopeAndNonexistentAreIndistinguishable() throws Exception {
+        String outOfScope = asStaff(get("/api/v1/inventory/balances")
+                        .param("warehouseId", warehouseB.toString())
+                        .param("productId", product.toString()))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        String nonexistent = asStaff(get("/api/v1/inventory/balances")
+                        .param("warehouseId", UUID.randomUUID().toString())
+                        .param("productId", product.toString()))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(JsonPath.<String>read(outOfScope, "$.code"))
+                .as("a matching status with a differing code would still be an existence oracle")
+                .isEqualTo(JsonPath.read(nonexistent, "$.code"));
+    }
+
+    @Test
     @DisplayName("reading the movement ledger at another warehouse is 404, not 403")
     void cannotReadAnotherWarehouseMovements() throws Exception {
         asStaff(get("/api/v1/inventory/movements")
@@ -127,6 +148,7 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     void cannotAdjustAnotherWarehouse() throws Exception {
         asStaff(post("/api/v1/inventory/adjustments")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .content("""
                         {"warehouseId":"%s","productId":"%s","quantity":10,"unitCost":1,
                          "reasonCode":"OPENING_BALANCE"}
@@ -139,6 +161,7 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     void cannotTransferFromAnotherWarehouse() throws Exception {
         asStaff(post("/api/v1/inventory/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .content("""
                         {"productId":"%s","quantity":1,
                          "fromWarehouseId":"%s","toWarehouseId":"%s"}
@@ -156,6 +179,7 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
 
         asStaff(post("/api/v1/inventory/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .content("""
                         {"productId":"%s","quantity":1,
                          "fromWarehouseId":"%s","toWarehouseId":"%s"}

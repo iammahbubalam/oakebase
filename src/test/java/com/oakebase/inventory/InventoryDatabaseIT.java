@@ -176,6 +176,19 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a negative on-hand with zero reserved is permitted — the constraint uses GREATEST(on_hand, 0)")
+    void negativeOnHandPermittedWhenNothingReserved() {
+        // The bug this guards: `quantity_reserved <= quantity_on_hand` would read `0 <= -5` and
+        // reject, making a warehouse's allow_negative_stock policy unusable.
+        int inserted = jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, -5, 0)
+                """, warehouse, product);
+        assertThat(inserted).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("a batch's expiry may not precede its manufacture date")
     void batchExpiryNotBeforeManufacture() {
         assertThatThrownBy(() -> jdbc.update("""
