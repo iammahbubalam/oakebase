@@ -105,9 +105,9 @@ public class PostingServiceImpl implements PostingService {
             // JournalEntry.post raises JOURNAL_TOO_FEW_LINES; keep the null-safe path here.
             return List.of();
         }
-        List<UUID> ids = lines.stream().map(JournalLineCommand::accountId).distinct().toList();
+        List<UUID> ids = lines.stream().map(l -> l.accountId()).distinct().toList();
         Map<UUID, LedgerAccount> byId = accounts.findAllById(ids).stream()
-                .collect(Collectors.toMap(LedgerAccount::getId, Function.identity()));
+                .collect(Collectors.toMap(a -> a.getId(), Function.identity()));
         return lines.stream()
                 .map(line -> new PostingLine(
                         requireAccount(byId, line.accountId(), organizationId),

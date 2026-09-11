@@ -10,7 +10,6 @@ import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
-import com.oakebase.accounting.internal.domain.LedgerAccount;
 import com.oakebase.shared.Code;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -117,7 +116,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
 
     @Override
     public Optional<UUID> accountFor(UUID organizationId, AccountRole role) {
-        return accounts.findByOrganizationIdAndRole(organizationId, role).map(LedgerAccount::getId);
+        return accounts.findByOrganizationIdAndRole(organizationId, role).map(a -> a.getId());
     }
 
     @Override

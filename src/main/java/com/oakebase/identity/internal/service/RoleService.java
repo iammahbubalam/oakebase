@@ -193,7 +193,7 @@ public class RoleService {
      * incident; fixed there and here together, 2026-09-06.
      */
     private void requireCodeNotReserved(Code code) {
-        if (roles.findByCode(code).filter(Role::isSystemRole).isPresent()) {
+        if (roles.findByCode(code).filter(r -> r.isSystemRole()).isPresent()) {
             throw new DomainException(IdentityError.ROLE_CODE_RESERVED,
                     "The code " + code + " is reserved for a system role.");
         }

@@ -145,11 +145,11 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
         List<TrialBalanceRow> rows = ledger.trialBalance(organization, fiscalYear, null);
         assertThat(rows).hasSize(3);
-        assertThat(rows.stream().map(TrialBalanceRow::net).reduce(BigDecimal.ZERO, BigDecimal::add))
+        assertThat(rows.stream().map(r -> r.net()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b)))
                 .isEqualByComparingTo("0");
-        assertThat(rows.stream().map(TrialBalanceRow::debitTotal).reduce(BigDecimal.ZERO, BigDecimal::add))
+        assertThat(rows.stream().map(r -> r.debitTotal()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b)))
                 .isEqualByComparingTo(
-                        rows.stream().map(TrialBalanceRow::creditTotal).reduce(BigDecimal.ZERO, BigDecimal::add));
+                        rows.stream().map(r -> r.creditTotal()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b)));
     }
 
     @Test

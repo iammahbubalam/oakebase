@@ -370,7 +370,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     public BigDecimal onHand(UUID warehouseId, UUID productId, UUID batchId) {
         UUID resolved = batchId == null ? StockBalance.NIL_BATCH : batchId;
         return balances.findByWarehouseIdAndProductIdAndBatchId(warehouseId, productId, resolved)
-                .map(StockBalance::getQuantityOnHand)
+                .map(b -> b.getQuantityOnHand())
                 .orElse(BigDecimal.ZERO);
     }
 
