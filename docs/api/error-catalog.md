@@ -17,7 +17,34 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 96 | 10 |
+| 118 | 11 |
+
+## ACCOUNTING
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `ACCOUNTING.ACCOUNT_CODE_TAKEN` | conflict | Another account in this organization already uses this code. Codes are unique per organization and cannot be changed once set. |
+| `ACCOUNTING.ACCOUNT_NOT_FOUND` | not_found | No account exists with that id, or it is outside your scope. |
+| `ACCOUNTING.ACCOUNT_NOT_POSTABLE` | unprocessable | A line names an account that is a heading or archived. Only postable, active accounts receive journal lines. |
+| `ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
+| `ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH` | unprocessable | A line names an account that does not belong to the entry's organization. |
+| `ACCOUNTING.ACCOUNT_PARENT_INVALID` | conflict | The parent must be another account in the same organization, and may not be this account or one of its descendants. |
+| `ACCOUNTING.ACCOUNT_ROLE_TAKEN` | conflict | Another account in this organization already carries this role. A role maps to exactly one account. |
+| `ACCOUNTING.ALREADY_REVERSED` | conflict | That journal entry has already been reversed. An entry can be reversed at most once. |
+| `ACCOUNTING.CANNOT_REVERSE_A_REVERSAL` | conflict | That journal entry is itself a reversal and cannot be reversed. Reverse the original instead. |
+| `ACCOUNTING.ENTRY_NOT_FOUND` | not_found | No journal entry exists with that id, or it is outside your scope. |
+| `ACCOUNTING.FISCAL_PERIOD_NOT_FOUND` | not_found | No fiscal period exists with that id, or it is outside your scope. |
+| `ACCOUNTING.FISCAL_YEAR_NOT_FOUND` | not_found | No fiscal year exists with that id, or it is outside your scope. |
+| `ACCOUNTING.FISCAL_YEAR_OVERLAPS` | conflict | A fiscal year already covers part of that date range for this organization. Years may not overlap. |
+| `ACCOUNTING.JOURNAL_LINE_DEBIT_XOR_CREDIT` | validation | Each line carries a debit or a credit — not both, and not neither. Amounts are non-negative. |
+| `ACCOUNTING.JOURNAL_LINE_PARTNER_AMBIGUOUS` | validation | A line is tagged with both a customer and a supplier. A line is AR, or AP, or neither. |
+| `ACCOUNTING.JOURNAL_NOT_BALANCED` | unprocessable | The entry's debits and credits are not equal. Every journal entry must balance. |
+| `ACCOUNTING.JOURNAL_TOO_FEW_LINES` | unprocessable | A journal entry needs at least two lines. |
+| `ACCOUNTING.NO_PERIOD_FOR_DATE` | unprocessable | No fiscal period covers that date for this organization. Create the fiscal year first. |
+| `ACCOUNTING.PERIOD_ALREADY_CLOSED` | conflict | The fiscal period is already closed. |
+| `ACCOUNTING.PERIOD_ALREADY_OPEN` | conflict | The fiscal period is already open. |
+| `ACCOUNTING.PERIOD_CLOSED` | unprocessable | The fiscal period that date falls in is closed. Reopen it or post into an open period. |
+| `ACCOUNTING.PERIOD_HAS_UNPOSTED_DOCUMENTS` | conflict | The fiscal period still has unposted documents in it and cannot be closed. (The check itself lands with purchasing/sales, which own the documents.) |
 
 ## BRANCH
 

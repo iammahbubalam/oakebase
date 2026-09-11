@@ -1,0 +1,23 @@
+package com.oakebase.accounting.internal.domain;
+
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * A journal line with its account already resolved — what {@code PostingServiceImpl} hands to
+ * {@link JournalEntry#post}. The aggregate needs the {@link LedgerAccount} itself (not just an id)
+ * to check {@code isPostable} and same-organization; the service does the loading so the aggregate
+ * stays free of a repository.
+ */
+public record PostingLine(
+        LedgerAccount account,
+        BigDecimal debit,
+        BigDecimal credit,
+        UUID customerId,
+        UUID supplierId,
+        UUID projectId,
+        UUID costCenterId,
+        Map<String, Object> dimensions,
+        String description) {
+}

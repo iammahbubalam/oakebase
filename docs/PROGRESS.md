@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 3 in progress** — `inventory` (plan 09) implemented: stock ledger, balances, batches, adjustments, transfers, moving-average valuation, tests 2/4/7. `stock_reservation` deferred to its own later plan. `accounting` (the second Phase 3 plan) is next. |
-| Next action | Phase 3 — `accounting`: write `docs/plans/10-accounting.md` and stop for approval. Then `inventory`'s `stock_reservation` sub-plan, sequenced before `sales`. |
+| Current phase | **Phase 3 in progress** — `inventory` (plan 09) done. `accounting` (plan 10): **all code landed** (slices 1–6). `SequenceService`, chart of accounts, fiscal calendar, journal + posting engine, and the published read surface (`LedgerQuery`, `CustomerExposureQuery`, `SupplierExposureQuery`) + `/api/v1/ledger` reporting endpoints. The nine mandatory tests it touches — 3 (trial balance zero), 6 (isolation), 7 (immutability), 8 (closed period) — all pass. Left: slice 7 is a plan-doc walkthrough only; then the two mandatory audit agents before calling the module done. |
+| Next action | Phase 3 — `accounting`: run `module-auditor` then `definition-of-done-auditor`, fix real findings, re-verify. (Slice 7 = the opening-balance walkthrough is already written into `docs/plans/10-accounting.md` "How the human verifies".) Then `inventory`'s `stock_reservation` sub-plan, before `sales`. |
 | Last updated | 2026-09-10 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 728 tests green (283 unit, 445 integration), also under `-Dfailsafe.runOrder=alphabetical` |
+| Build | `./mvnw verify` — 823 tests green (317 unit, 506 integration) |
 
 Spec: `docs/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -133,16 +133,61 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
   strategy are deferred** to the reservations plan — `BLOCKED` (manual hold) and the issue-time
   guard ship now; the `EXPIRED`-terminal guard is proven via a raw-SQL-seeded row in
   `InventoryApiIT` since nothing in this slice produces `EXPIRED` on its own.
-- [ ] `account`, `fiscal_year`, `fiscal_period`
-- [ ] `journal_entry` + `journal_line`, balanced by aggregate invariant **and** deferred DB constraint
-- [ ] `REVOKE UPDATE, DELETE` on all ledger tables
-- [ ] AR as journal lines tagged with `customer_id`; AP as journal lines tagged with `supplier_id`
+- [x] `account`, `fiscal_year`, `fiscal_period` — **done.** `account` (slice 2): n-level chart of
+  accounts as `LedgerAccount`; `account_type` / `normal_balance` fixed at creation, contra
+  override; 23-value `role` in lockstep with a CHECK; per-org unique code and role; parent same-org
+  and no-cycle checks in `AccountService`; ETag CRUD + archive/activate. `fiscal_year` /
+  `fiscal_period` (slice 3): `FiscalYear.open(org, startsOn)` generates exactly 12 contiguous
+  monthly `FiscalPeriod`s (period 1 on `startsOn`, period 12 ending a year−1‑day later),
+  `startsOn` defaulting from `organization.fiscal_year_start_month`; `FiscalCalendarService`
+  create/list/get + `FiscalPeriod.close(actor)` / `reopen()` (reopen also audited); years may not
+  overlap within an org (`FISCAL_YEAR_OVERLAPS`); `FiscalPeriod` carries `@Version` but no audit
+  columns (create/delete-shaped like `catalog.UomConversion`), close stamps `closed_at`/
+  `closed_by`. `PERIOD_HAS_UNPOSTED_DOCUMENTS` code defined, check deferred to Phase 4 (needs
+  purchasing/sales drafts). Test 6 extended to fiscal years/periods in `AccountingIsolationIT`;
+  `FiscalYearRulesTest`, `AccountingCalendarIT`.
+- [x] Gapless document numbering — `platform.SequenceService` (slice 1). `nextValue(SequenceRef)`
+  takes a `platform.document_sequence` row lock in the caller's transaction (no `@Transactional`,
+  refuses without an active transaction), `INSERT … ON CONFLICT DO NOTHING` then `SELECT … FOR
+  UPDATE`. `SequenceServiceIT` — fresh series starts at 1, independent counters, refuses outside a
+  transaction, 20-thread no-gap-no-dup race.
+- [x] `journal_entry` + `journal_line`, balanced by aggregate invariant **and** deferred DB
+  constraint (slice 4). Append-only `JournalEntry`/`JournalLine` (own `@Id`, no `@Version`, no
+  setters — guide §6.2), `JournalEntry.post(...)` checks ≥2 lines, debit-xor-credit per line, one
+  partner tag per line, every line's account postable+active+same-org, Σdebits=Σcredits at scale 4;
+  `JournalEntry.reverse(...)` swaps every line, marks `REVERSAL`, refuses a reversal-of-a-reversal.
+  `assert_entry_balanced()` deferred CONSTRAINT TRIGGER is the bypass-proof twin (proven at COMMIT
+  in `AccountingDatabaseIT` via `TransactionTemplate`). `PostingServiceImpl` (published
+  `accounting.api.command.PostingService`) resolves + `SELECT … FOR UPDATE`-locks the fiscal period
+  for `occurredAt`, loads accounts, allocates `entry_no` (`JE-2026-000001`, gapless per org+year
+  via `SequenceService`), writes entry+lines in one transaction. `ManualJournalService` wraps it
+  with the `ACCOUNTING.POST` check and `Idempotency-Key` (rule 13) for the HTTP path;
+  `POST /api/v1/journal-entries`, `GET /{id}`, `POST /{id}/reverse`. `JournalEntryRulesTest`,
+  `AccountingPostingIT` (incl. **test 8** — closed period → 422, works after reopen),
+  `AccountingDatabaseIT` (**test 7** + CHECKs + reverse-once), `AccountingIsolationIT` extended.
+- [x] `REVOKE UPDATE, DELETE` on all ledger tables — `platform.forbid_mutation()` triggers on
+  `journal_entry` / `journal_line` / `payment_allocation` (in `V10`); test 7 in `AccountingDatabaseIT`.
+- [x] AR as journal lines tagged with `customer_id`; AP as journal lines tagged with `supplier_id`
   — corrected from the spec's original single `partner_id` now that `partner` is split (2026-09-08
-  decision log); index `(account_id, customer_id)` and `(account_id, supplier_id)` separately
-- [ ] `payment_allocation`
-- [ ] **Tests 2, 3, 4, 7**
+  decision log); `journal_line_ar_idx (account_id, customer_id)` and `journal_line_ap_idx
+  (account_id, supplier_id)` partial indexes in `V10`; `journal_line_one_partner` CHECK + aggregate
+  guard. The `CustomerExposureQuery`/`SupplierExposureQuery` that read the subledger land in slice 6.
+- [~] `payment_allocation` — table + `forbid_mutation()` guard in `V10` (slice 2). Service and
+  endpoint deferred to `purchasing`/`sales`, which own the payment documents (plan 10 "one real
+  scoping decision"). Same discipline as `stock_reservation`.
+- [x] Published `accounting.api` read surface (slice 6) — `LedgerQuery` (`trialBalance`,
+  `accountBalance`, `entriesForDocument`, `accountFor(orgId, role)`), `CustomerExposureQuery`,
+  `SupplierExposureQuery`, all on one check-free `LedgerQueryImpl` (`JdbcTemplate` aggregations,
+  nothing stored). `LedgerReadService` is the `ACCOUNTING.READ`-checked HTTP boundary;
+  `GET /api/v1/ledger/{trial-balance,accounts/{id}/balance,entries}`. `AccountingPublishedApiIT`;
+  **test 3** in `AccountingLedgerIT` — founder capital across three accounts, a mid-year investor
+  at a premium, an `OPENING_BALANCE` entry, a sale, a receipt, a depreciation-shaped entry and a
+  `dimensions`-tagged line all posted through the real HTTP path, trial balance asserted exactly
+  zero, `dimensions` jsonb round-trips.
+- [x] **Tests 2, 3, 4, 7** — all pass. 2/4 in `inventory`; 3 in `AccountingLedgerIT`; 7 in
+  `AccountingDatabaseIT`. (Test 8 — closed period — also passes, in `AccountingPostingIT`.)
 
-**Exit criterion:** tests 2, 3, 4 and 7 pass.
+**Exit criterion:** tests 2, 3, 4 and 7 pass — **met.**
 
 ---
 
@@ -593,6 +638,114 @@ is a real `InventoryError` now (was a raw `IllegalArgumentException`).
 **Q-4 correction:** the flag now works — a deny-negative issue past on-hand is
 `INVENTORY.INSUFFICIENT_STOCK`, and an `allow_negative_stock = true` warehouse issues below zero
 cleanly, both covered by tests against the database.
+
+---
+
+### 2026-09-10 — plan 10 (`accounting`) approved with a revised scope; slices 1–2 landed
+
+The first plan draft framed `accounting` as "the general ledger". The human pushed for a
+**full-fledged accounting service for the whole company** — multiple founders investing different
+amounts, initial stock/equipment/infrastructure cost, daily P&L, mid-stream external investors,
+owner loans. Resolution, after talking through what the industry actually does (SAP AA / Oracle FA
+for the asset register; Carta-style external cap tables): **a small rigid double-entry core plus an
+extensible chart of accounts already models every one of those money flows.** Founder capital,
+in-kind contributions, an investor coming in at a premium, an owner loan, CapEx, drawings, a
+year-end close — each is a balanced journal entry against the right accounts, not a schema change.
+
+So plan 10's scope is the **GL spine**: chart of accounts, fiscal calendar, journal + posting
+engine, AR/AP subledgers as tagged journal lines, trial balance, an opening-balance path. Two
+things that *look* like they belong here are deliberately **their own later plans** because the
+industry builds them as separate registers that post into / reference the GL, not as ledger
+features:
+
+- **`fixed-assets`** — the depreciation register (asset master, useful life, method, schedule).
+  Posts `Dr Depreciation Expense / Cr Accumulated Depreciation` into the GL. ~Phase 4.
+- **`equity` / cap table** — the shareholding register (who owns what %, share classes, dilution,
+  investment rounds). References the GL's equity accounts; the register itself is often external.
+  Later, optional.
+
+The chart of accounts carries the hooks for both now — `role` values `SHARE_CAPITAL`,
+`SHARE_PREMIUM`, `RETAINED_EARNINGS`, `CURRENT_YEAR_EARNINGS`, `DRAWINGS`, `SHAREHOLDER_LOAN`,
+`OPENING_BALANCE_EQUITY`, `FIXED_ASSETS`, `ACCUM_DEPRECIATION`, `DEPRECIATION_EXPENSE` — so adding
+those modules needs no accounting migration. `journal_line` also reserves `project_id`,
+`cost_center_id` (nullable, no module behind them yet) and `dimensions jsonb` so new report slicing
+never migrates the ledger.
+
+**Deviation — `Account` renamed to `LedgerAccount`.** `identity` already owns an `@Entity Account`
+(a user login) and its `AccountRepository`. A JPA entity name is the bare simple class name
+regardless of schema, and a Spring Data repository bean name is the interface simple name — so
+`accounting.Account` / `accounting.AccountRepository` collided at boot with
+`BeanDefinitionOverrideException` (and a `DuplicateMappingException` waiting behind it). The
+accounting aggregate is `LedgerAccount` and its repository `LedgerAccountRepository`; the table is
+still `accounting.account`, the service is still `AccountService`, the DTO still `AccountView`, the
+REST path still `/api/v1/accounts`. "Ledger account" is also the precise term — it distinguishes a
+chart-of-accounts line from a login.
+
+**Seeding deferred.** `V11__seed_accounting.sql` (a ~30-account starter chart + the first fiscal
+year) was written, then pulled: the system is not in production, tests seed their own fixtures with
+raw SQL, and a starter chart is a per-business setup choice, not schema. Re-added just before
+`purchasing` (Phase 4), which is the first thing that needs a populated chart.
+
+Slices landed and verified (`./mvnw verify`, 775 green — 302 unit, 473 integration):
+
+- **Slice 1 — `platform.SequenceService`.** Gapless per-`(scopeId, series, periodKey)` counters on
+  the `platform.document_sequence` row reserved since `V1`, `SELECT … FOR UPDATE` in the caller's
+  transaction — same "no `@Transactional`, refuse without an active transaction" shape as
+  `IdempotencyGuardImpl`. `entry_no` and later document numbers use it.
+- **Slice 2 — chart of accounts.** `V10__accounting.sql` (all six accounting tables written in one
+  migration, per the pre-production edit-in-place rule — only `account` has Java so far),
+  `LedgerAccount` aggregate, `AccountService`, `AccountController`, `AccountingError` (5 codes),
+  `AccountingPermission` (`READ` / `MANAGE_ACCOUNTS` / `POST` / `CLOSE_PERIOD`). Error and
+  permission catalogs regenerated. Tests: `AccountRulesTest` (10, no DB), `AccountingApiIT` (9),
+  `AccountingIsolationIT` (6 — test 6 for this module).
+
+**Slice 6 — published ledger reads + test 3** (landed, `./mvnw verify` 823 green — 317 unit, 506
+integration). `LedgerQueryImpl` implements all three published query interfaces on one bean and
+does **no** auth (module-to-module); `LedgerReadService` is the `ACCOUNTING.READ` + scope
+(404-not-403) boundary for the `/api/v1/ledger` endpoints. `trialBalance` / `accountBalance` are
+`JdbcTemplate` aggregations over `journal_line` with the `CAST(? AS timestamptz) IS NULL OR …`
+as-of idiom (same as `InventoryService.movements`); `CustomerExposureQuery` / `SupplierExposureQuery`
+join `journal_line` to `account` on `role = 'AR_CONTROL'` / `'AP_CONTROL'` and sum the tagged
+lines — payable's sign is flipped (`credit − debit`) so "what we owe" stays positive. Test 3
+(`AccountingLedgerIT`) posts the whole first-months story through `POST /api/v1/journal-entries`
+and asserts `Σ net = 0` and `Σ debitTotal = Σ creditTotal` off the `/ledger/trial-balance`
+response, plus a `dimensions` jsonb round-trip. Slice 5 (`payment_allocation`) stays table-only;
+slice 7 (opening-balance walkthrough) is already in the plan doc. **Plan 10 code is complete** —
+next is the two mandatory audit passes.
+
+**Slice 4 — journal + posting engine** (landed, `./mvnw verify` 816 green — 317 unit, 499
+integration). `JournalEntry`/`JournalLine` are append-only (own `@Id`, `@CreationTimestamp`, no
+`@Version`, no setters — the `StockMovement` shape, guide §6.2). The balance and ≥2-lines
+invariants are enforced twice: `JournalEntry.post(...)` raises a clean `DomainException`, and the
+`assert_entry_balanced()` `DEFERRABLE INITIALLY DEFERRED` constraint trigger re-checks at COMMIT —
+`AccountingDatabaseIT` drives the trigger with a `TransactionTemplate` so the failure lands at
+commit, not at insert, which is the point of "deferred". `PostingService` is published
+(`accounting.api.command`) and does **no** auth check — that and `Idempotency-Key` live in
+`ManualJournalService`, the HTTP boundary; `purchasing`/`sales` will call `PostingService` inside
+their own already-authorized transaction. The manual endpoint's `sourceDocType` is a two-value
+enum (`MANUAL`/`OPENING_BALANCE`) so a client cannot forge a `SALES_INVOICE`. `entry_no` is
+`JE-<startYear>-NNNNNN`, gapless per `(org, fiscal-year label)` via `SequenceService`.
+
+**Deviation — `journal_line.currency_code` / `payment_allocation.currency_code` `char(3)` →
+`varchar(3)`.** Plan 10's DDL (following spec §7.2's `CHAR(3)`) wrote `char(3)`; Hibernate
+`validate` wants `varchar` for a `String` field, and `V2`'s `organization.base_currency` is
+already `varchar(3)`. Matched the existing column rather than annotate around bpchar. `V10` edited
+directly, `make fresh`.
+
+**Slice 3 — fiscal calendar** (landed, `./mvnw verify` 790 green — 307 unit, 483 integration).
+`FiscalYear extends AuditableEntity` owns twelve `FiscalPeriod`s generated at `open()`; a period is
+a standalone `@Entity` with `@Version` and no audit columns (its only mutation is close/reopen,
+which stamps `closed_at`/`closed_by` — an `updated_by` on top would say the same thing twice; same
+call as `catalog.UomConversion`). `FiscalCalendarService` mirrors `AccountService`'s
+read-then-manage / 404-not-403 / audit-on-denial shape; `MANAGE_ACCOUNTS` creates a year,
+`CLOSE_PERIOD` closes/reopens. `POST /api/v1/fiscal-years` (`startsOn?` defaults from the org's
+`fiscal_year_start_month` via `OrganizationQuery.findById`), `GET` list/one, `POST
+/api/v1/fiscal-periods/{id}/{close,reopen}`. Six new `AccountingError` codes. Test split:
+`AccountingCalendarIT` (7) rather than folding into `AccountingApiIT`.
+
+Not yet done for `accounting`: `journal_entry` / `journal_line` + posting engine + deferred
+balance trigger, `payment_allocation` note, the published `accounting.api`, opening-balance
+walkthrough, tests 3 / 7 / 8, and the two mandatory audit-agent passes.
 
 ---
 

@@ -1,0 +1,100 @@
+package com.oakebase.accounting.internal.error;
+
+import com.oakebase.platform.api.error.ErrorCode;
+import com.oakebase.platform.api.error.Problem;
+
+/**
+ * Everything this module can refuse, in one file. Not published in {@code api} — other modules
+ * call the published query/command interfaces; only HTTP clients see these codes.
+ *
+ * <p>Grows slice by slice: chart of accounts and fiscal-calendar codes are here now; journal
+ * codes arrive with that slice.
+ *
+ * <p>No code for an invalid {@code accountType}/{@code normalBalance}/{@code role} string — that
+ * is a {@code 400} Bean Validation failure at the request boundary, backed by the database
+ * {@code CHECK}, the same split {@code catalog}/{@code supplier}/{@code inventory} use.
+ */
+public enum AccountingError implements ErrorCode {
+
+    ACCOUNT_NOT_FOUND("ACCOUNTING.ACCOUNT_NOT_FOUND", Problem.NOT_FOUND,
+            "No account exists with that id, or it is outside your scope."),
+    ACCOUNT_CODE_TAKEN("ACCOUNTING.ACCOUNT_CODE_TAKEN", Problem.CONFLICT,
+            "Another account in this organization already uses this code. Codes are unique per "
+                    + "organization and cannot be changed once set."),
+    ACCOUNT_ROLE_TAKEN("ACCOUNTING.ACCOUNT_ROLE_TAKEN", Problem.CONFLICT,
+            "Another account in this organization already carries this role. A role maps to exactly "
+                    + "one account."),
+    ACCOUNT_PARENT_INVALID("ACCOUNTING.ACCOUNT_PARENT_INVALID", Problem.CONFLICT,
+            "The parent must be another account in the same organization, and may not be this "
+                    + "account or one of its descendants."),
+    ACCOUNT_ORGANIZATION_INACTIVE("ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE", Problem.CONFLICT,
+            "The organization does not exist or is archived. Both are reported the same way so the "
+                    + "response cannot be used to probe for existence."),
+
+    FISCAL_YEAR_NOT_FOUND("ACCOUNTING.FISCAL_YEAR_NOT_FOUND", Problem.NOT_FOUND,
+            "No fiscal year exists with that id, or it is outside your scope."),
+    FISCAL_YEAR_OVERLAPS("ACCOUNTING.FISCAL_YEAR_OVERLAPS", Problem.CONFLICT,
+            "A fiscal year already covers part of that date range for this organization. Years may "
+                    + "not overlap."),
+    FISCAL_PERIOD_NOT_FOUND("ACCOUNTING.FISCAL_PERIOD_NOT_FOUND", Problem.NOT_FOUND,
+            "No fiscal period exists with that id, or it is outside your scope."),
+    PERIOD_ALREADY_CLOSED("ACCOUNTING.PERIOD_ALREADY_CLOSED", Problem.CONFLICT,
+            "The fiscal period is already closed."),
+    PERIOD_ALREADY_OPEN("ACCOUNTING.PERIOD_ALREADY_OPEN", Problem.CONFLICT,
+            "The fiscal period is already open."),
+    PERIOD_HAS_UNPOSTED_DOCUMENTS("ACCOUNTING.PERIOD_HAS_UNPOSTED_DOCUMENTS", Problem.CONFLICT,
+            "The fiscal period still has unposted documents in it and cannot be closed. (The check "
+                    + "itself lands with purchasing/sales, which own the documents.)"),
+
+    NO_PERIOD_FOR_DATE("ACCOUNTING.NO_PERIOD_FOR_DATE", Problem.UNPROCESSABLE,
+            "No fiscal period covers that date for this organization. Create the fiscal year first."),
+    PERIOD_CLOSED("ACCOUNTING.PERIOD_CLOSED", Problem.UNPROCESSABLE,
+            "The fiscal period that date falls in is closed. Reopen it or post into an open period."),
+    ACCOUNT_NOT_POSTABLE("ACCOUNTING.ACCOUNT_NOT_POSTABLE", Problem.UNPROCESSABLE,
+            "A line names an account that is a heading or archived. Only postable, active accounts "
+                    + "receive journal lines."),
+    ACCOUNT_ORGANIZATION_MISMATCH("ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH", Problem.UNPROCESSABLE,
+            "A line names an account that does not belong to the entry's organization."),
+    JOURNAL_NOT_BALANCED("ACCOUNTING.JOURNAL_NOT_BALANCED", Problem.UNPROCESSABLE,
+            "The entry's debits and credits are not equal. Every journal entry must balance."),
+    JOURNAL_TOO_FEW_LINES("ACCOUNTING.JOURNAL_TOO_FEW_LINES", Problem.UNPROCESSABLE,
+            "A journal entry needs at least two lines."),
+    JOURNAL_LINE_DEBIT_XOR_CREDIT("ACCOUNTING.JOURNAL_LINE_DEBIT_XOR_CREDIT", Problem.VALIDATION,
+            "Each line carries a debit or a credit — not both, and not neither. Amounts are "
+                    + "non-negative."),
+    JOURNAL_LINE_PARTNER_AMBIGUOUS("ACCOUNTING.JOURNAL_LINE_PARTNER_AMBIGUOUS", Problem.VALIDATION,
+            "A line is tagged with both a customer and a supplier. A line is AR, or AP, or "
+                    + "neither."),
+    ENTRY_NOT_FOUND("ACCOUNTING.ENTRY_NOT_FOUND", Problem.NOT_FOUND,
+            "No journal entry exists with that id, or it is outside your scope."),
+    ALREADY_REVERSED("ACCOUNTING.ALREADY_REVERSED", Problem.CONFLICT,
+            "That journal entry has already been reversed. An entry can be reversed at most once."),
+    CANNOT_REVERSE_A_REVERSAL("ACCOUNTING.CANNOT_REVERSE_A_REVERSAL", Problem.CONFLICT,
+            "That journal entry is itself a reversal and cannot be reversed. Reverse the original "
+                    + "instead.");
+
+    private final String code;
+    private final Problem problem;
+    private final String description;
+
+    AccountingError(String code, Problem problem, String description) {
+        this.code = code;
+        this.problem = problem;
+        this.description = description;
+    }
+
+    @Override
+    public String code() {
+        return code;
+    }
+
+    @Override
+    public Problem problem() {
+        return problem;
+    }
+
+    @Override
+    public String description() {
+        return description;
+    }
+}

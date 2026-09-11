@@ -1,0 +1,68 @@
+package com.oakebase.accounting.internal.web;
+
+import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.internal.service.ManualJournalService;
+import com.oakebase.accounting.internal.web.request.CreateJournalEntryRequest;
+import com.oakebase.accounting.internal.web.request.ReverseJournalEntryRequest;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.web.IdempotencyKey;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.UUID;
+
+/**
+ * HTTP for manual journal entries — an accountant's adjusting entry and the opening-balance entry.
+ * Both mutating routes require {@code Idempotency-Key} (rule 13). There is no {@code PUT} and no
+ * {@code DELETE}: a posted entry never changes, and a mistake is fixed by {@code /reverse}.
+ */
+@RestController
+@RequestMapping("/api/v1/journal-entries")
+class JournalEntryController {
+
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
+
+    private final ManualJournalService journal;
+
+    JournalEntryController(ManualJournalService journal) {
+        this.journal = journal;
+    }
+
+    @PostMapping
+    ResponseEntity<JournalEntryView> post(
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody CreateJournalEntryRequest request) {
+
+        IdempotentResult<JournalEntryView> result = journal.post(
+                IdempotencyKey.require(idempotencyKey), request.toCommand());
+        return ResponseEntity
+                .status(result.status())
+                .location(UriComponentsBuilder.fromPath("/api/v1/journal-entries/{id}")
+                        .buildAndExpand(result.body().id()).toUri())
+                .body(result.body());
+    }
+
+    @GetMapping("/{id}")
+    JournalEntryView get(@PathVariable UUID id) {
+        return journal.getById(id);
+    }
+
+    @PostMapping("/{id}/reverse")
+    ResponseEntity<JournalEntryView> reverse(
+            @PathVariable UUID id,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody ReverseJournalEntryRequest request) {
+
+        IdempotentResult<JournalEntryView> result = journal.reverse(
+                IdempotencyKey.require(idempotencyKey), id, request.occurredAt());
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
+}

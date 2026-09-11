@@ -1,0 +1,265 @@
+-- Accounting — the general ledger. Plan: docs/plans/10-accounting.md
+--
+-- One append-only notebook: every money effect is one balanced entry (Σ debits = Σ credits).
+-- That structure records the whole life of a company — founder capital, in-kind contributions,
+-- a mid-life investor at a premium, an owner loan, CapEx, trading, drawings, year-end — as
+-- ordinary entries against a freely extensible chart of accounts. Robustness is a small strict
+-- core, not a feature per scenario.
+--
+-- No cross-module FK (rule 4 / spec §7.1): organization_id, branch_id, customer_id, supplier_id,
+-- project_id, cost_center_id are plain uuid, validated in the service where possible and trusted
+-- from the posting caller where not. FKs WITHIN this schema are kept — cheapest correctness.
+
+CREATE SCHEMA IF NOT EXISTS accounting;  -- declared in V1
+
+-- ---------------------------------------------------------------- account
+--
+-- The chart of accounts. `code` is an immutable business key, unique per organization. `parent_id`
+-- gives an N-level hierarchy for reporting roll-up, same-organization (checked in the service — a
+-- cross-org self-reference has no FK to catch it, same pattern as catalog.product). Only
+-- `is_postable` leaves receive journal lines; a parent is a heading.
+--
+-- `role` is a well-known hook an automated flow resolves ("the AR control account for this org").
+-- Nullable, unique per organization where set. Most accounts have no role — "Founder A — Capital",
+-- "Shareholder Loan — Mr X", "Delivery Van", "Rent" are plain accounts under the right parent.
+-- The CHECK list is only the hooks the code posts to automatically; a new automated flow that
+-- needs a new hook adds a value by migration.
+
+CREATE TABLE accounting.account
+(
+    id              uuid PRIMARY KEY     DEFAULT uuidv7(),
+    organization_id uuid         NOT NULL,
+    code            varchar(20)  NOT NULL,
+    name            varchar(200) NOT NULL,
+    account_type    varchar(20)  NOT NULL,
+    normal_balance  varchar(10)  NOT NULL,
+    parent_id       uuid         REFERENCES accounting.account (id),
+    is_postable     boolean      NOT NULL DEFAULT true,
+    role            varchar(40),
+    status          varchar(20)  NOT NULL DEFAULT 'ACTIVE',
+
+    created_at      timestamptz  NOT NULL DEFAULT now(),
+    created_by      uuid,
+    updated_at      timestamptz  NOT NULL DEFAULT now(),
+    updated_by      uuid,
+    version         bigint       NOT NULL DEFAULT 0,
+
+    CONSTRAINT account_code_unique UNIQUE (organization_id, code),
+    CONSTRAINT account_role_unique UNIQUE (organization_id, role),
+    CONSTRAINT account_type_valid CHECK (account_type IN
+        ('ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE')),
+    CONSTRAINT account_normal_balance_valid CHECK (normal_balance IN ('DEBIT', 'CREDIT')),
+    CONSTRAINT account_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+    CONSTRAINT account_role_valid CHECK (role IS NULL OR role IN (
+        -- operational hooks (purchasing / sales / inventory postings)
+        'AR_CONTROL', 'AP_CONTROL', 'INVENTORY', 'GRNI', 'COGS',
+        'SALES_REVENUE', 'VAT_INPUT', 'VAT_OUTPUT', 'BANK', 'CASH',
+        'INVENTORY_GAIN', 'INVENTORY_LOSS',
+        -- equity / owner hooks
+        'SHARE_CAPITAL', 'SHARE_PREMIUM', 'RETAINED_EARNINGS', 'CURRENT_YEAR_EARNINGS',
+        'DRAWINGS', 'SHAREHOLDER_LOAN', 'OPENING_BALANCE_EQUITY',
+        -- fixed-asset hooks (the future fixed-assets module's depreciation run posts here)
+        'FIXED_ASSETS', 'ACCUM_DEPRECIATION', 'DEPRECIATION_EXPENSE'))
+);
+
+CREATE INDEX account_org_status_idx ON accounting.account (organization_id, status);
+CREATE INDEX account_parent_idx ON accounting.account (parent_id) WHERE parent_id IS NOT NULL;
+
+COMMENT ON COLUMN accounting.account.role IS
+    'A well-known posting hook an automated flow resolves via LedgerQuery.accountFor. NULL for an '
+        'ordinary account. Per-founder capital accounts are ordinary — there are N of them.';
+
+-- ---------------------------------------------------------------- fiscal_year / fiscal_period
+--
+-- A year owns its periods. Years do not overlap within an organization (service check). Twelve
+-- periods, generated on creation, contiguous, covering the year exactly. A period is OPEN or
+-- CLOSED; CLOSED is not terminal — reopen is a permissioned, audited action (§9.4).
+
+CREATE TABLE accounting.fiscal_year
+(
+    id              uuid PRIMARY KEY     DEFAULT uuidv7(),
+    organization_id uuid        NOT NULL,
+    label           varchar(20) NOT NULL,          -- '2026-2027'
+    starts_on       date        NOT NULL,
+    ends_on         date        NOT NULL,
+    status          varchar(20) NOT NULL DEFAULT 'OPEN',
+
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    created_by      uuid,
+    updated_at      timestamptz NOT NULL DEFAULT now(),
+    updated_by      uuid,
+    version         bigint      NOT NULL DEFAULT 0,
+
+    CONSTRAINT fiscal_year_label_unique UNIQUE (organization_id, label),
+    CONSTRAINT fiscal_year_status_valid CHECK (status IN ('OPEN', 'CLOSED')),
+    CONSTRAINT fiscal_year_dates_ordered CHECK (ends_on > starts_on)
+);
+
+CREATE INDEX fiscal_year_org_idx ON accounting.fiscal_year (organization_id, starts_on);
+
+CREATE TABLE accounting.fiscal_period
+(
+    id             uuid PRIMARY KEY     DEFAULT uuidv7(),
+    fiscal_year_id uuid        NOT NULL REFERENCES accounting.fiscal_year (id),
+    period_no      smallint    NOT NULL,
+    starts_on      date        NOT NULL,
+    ends_on        date        NOT NULL,
+    status         varchar(20) NOT NULL DEFAULT 'OPEN',
+    closed_at      timestamptz,
+    closed_by      uuid,
+    version        bigint      NOT NULL DEFAULT 0,
+
+    CONSTRAINT fiscal_period_no_unique UNIQUE (fiscal_year_id, period_no),
+    CONSTRAINT fiscal_period_no_valid CHECK (period_no BETWEEN 1 AND 12),
+    CONSTRAINT fiscal_period_status_valid CHECK (status IN ('OPEN', 'CLOSED')),
+    CONSTRAINT fiscal_period_dates_ordered CHECK (ends_on >= starts_on)
+);
+
+CREATE INDEX fiscal_period_year_idx ON accounting.fiscal_period (fiscal_year_id, period_no);
+CREATE INDEX fiscal_period_date_idx ON accounting.fiscal_period (starts_on, ends_on);
+
+-- ---------------------------------------------------------------- journal_entry / journal_line
+--
+-- Append-only, the sole record of every posting (spec §9). occurred_at is the business posting
+-- date (rule 9); created_at is when it was keyed. entry_no is gapless per fiscal year via the
+-- platform SequenceService. source_doc_type says what caused it: 'GRN', 'SUPPLIER_INVOICE',
+-- 'SALES_INVOICE', 'PAYMENT' (purchasing/sales, later); 'MANUAL' (an accountant's adjusting
+-- entry); 'OPENING_BALANCE' (the one entry that loads a business's position on adoption);
+-- 'REVERSAL' (a mirror entry). reversal_of_id points at the entry a REVERSAL reverses; the
+-- original is never touched.
+
+CREATE TABLE accounting.journal_entry
+(
+    id               uuid PRIMARY KEY     DEFAULT uuidv7(),
+    entry_no         varchar(30)  NOT NULL,
+    organization_id  uuid         NOT NULL,
+    branch_id        uuid,
+    fiscal_period_id uuid         NOT NULL REFERENCES accounting.fiscal_period (id),
+    occurred_at      timestamptz  NOT NULL,
+    source_doc_type  varchar(50)  NOT NULL,
+    source_doc_id    uuid,
+    reversal_of_id   uuid         REFERENCES accounting.journal_entry (id),
+    memo             varchar(500),
+    created_at       timestamptz  NOT NULL DEFAULT now(),
+    created_by       uuid,
+
+    CONSTRAINT journal_entry_no_unique UNIQUE (organization_id, entry_no),
+    CONSTRAINT journal_entry_reversal_not_self CHECK (reversal_of_id IS NULL OR reversal_of_id <> id)
+);
+
+CREATE INDEX journal_entry_period_idx ON accounting.journal_entry (fiscal_period_id, occurred_at);
+CREATE INDEX journal_entry_org_occurred_idx ON accounting.journal_entry (organization_id, occurred_at);
+CREATE INDEX journal_entry_source_doc_idx ON accounting.journal_entry (source_doc_type, source_doc_id);
+-- an entry can be reversed at most once
+CREATE UNIQUE INDEX journal_entry_reversal_once_idx
+    ON accounting.journal_entry (reversal_of_id) WHERE reversal_of_id IS NOT NULL;
+
+CREATE TABLE accounting.journal_line
+(
+    id               uuid PRIMARY KEY      DEFAULT uuidv7(),
+    journal_entry_id uuid           NOT NULL REFERENCES accounting.journal_entry (id),
+    line_no          smallint       NOT NULL,
+    account_id       uuid           NOT NULL REFERENCES accounting.account (id),
+    debit            numeric(19, 4) NOT NULL DEFAULT 0,
+    credit           numeric(19, 4) NOT NULL DEFAULT 0,
+    currency_code    varchar(3)     NOT NULL DEFAULT 'BDT',
+    -- AR/AP subledger tags — at most one set (spec §9.5). A line against the AR control account
+    -- with a customer_id IS the receivable for that customer.
+    customer_id      uuid,
+    supplier_id      uuid,
+    -- Analysis dimensions, reserved. project_id / cost_center_id have no module yet. `dimensions`
+    -- is a free key/value bag the posting caller may pass through, so a new way to slice the P&L
+    -- never needs a ledger migration.
+    project_id       uuid,
+    cost_center_id   uuid,
+    dimensions       jsonb          NOT NULL DEFAULT '{}',
+    description      varchar(500),
+
+    CONSTRAINT journal_line_no_unique UNIQUE (journal_entry_id, line_no),
+    CONSTRAINT journal_line_amounts_not_negative CHECK (debit >= 0 AND credit >= 0),
+    -- exactly one side carries the amount, never both, never neither
+    CONSTRAINT journal_line_debit_xor_credit CHECK ((debit = 0) <> (credit = 0)),
+    -- a line is AR, or AP, or neither — never tagged with both a customer and a supplier
+    CONSTRAINT journal_line_one_partner CHECK (
+        NOT (customer_id IS NOT NULL AND supplier_id IS NOT NULL))
+);
+
+-- The AR/AP subledgers — the single most important pair of indexes in the module (spec §9.5):
+CREATE INDEX journal_line_ar_idx ON accounting.journal_line (account_id, customer_id)
+    WHERE customer_id IS NOT NULL;
+CREATE INDEX journal_line_ap_idx ON accounting.journal_line (account_id, supplier_id)
+    WHERE supplier_id IS NOT NULL;
+CREATE INDEX journal_line_entry_idx ON accounting.journal_line (journal_entry_id, line_no);
+CREATE INDEX journal_line_account_idx ON accounting.journal_line (account_id);
+
+-- Append-only guards (rule 3): the same trigger as audit_log and stock_movement.
+CREATE TRIGGER journal_entry_append_only BEFORE UPDATE OR DELETE ON accounting.journal_entry
+    FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();
+CREATE TRIGGER journal_line_append_only BEFORE UPDATE OR DELETE ON accounting.journal_line
+    FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();
+
+-- The balance invariant's database half (spec §9.3). A CHECK cannot sum across rows, so this is a
+-- CONSTRAINT TRIGGER, DEFERRABLE INITIALLY DEFERRED — it fires once at COMMIT, after all of an
+-- entry's lines are inserted, and raises if that entry's debits and credits differ or it has
+-- fewer than two lines. The aggregate rejects the same thing earlier with a clean domain error;
+-- this is the guarantee that a repair script or a future code path cannot bypass.
+CREATE OR REPLACE FUNCTION accounting.assert_entry_balanced() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+DECLARE
+    d numeric(19, 4);
+    c numeric(19, 4);
+    n integer;
+BEGIN
+    SELECT COALESCE(sum(debit), 0), COALESCE(sum(credit), 0), count(*)
+      INTO d, c, n
+      FROM accounting.journal_line WHERE journal_entry_id = NEW.journal_entry_id;
+    IF n < 2 THEN
+        RAISE EXCEPTION 'journal entry % has % line(s); at least 2 are required',
+            NEW.journal_entry_id, n USING ERRCODE = 'check_violation';
+    END IF;
+    IF d <> c THEN
+        RAISE EXCEPTION 'journal entry % is unbalanced: debits % <> credits %',
+            NEW.journal_entry_id, d, c USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+COMMENT ON FUNCTION accounting.assert_entry_balanced() IS
+    'Deferred constraint-trigger body: at COMMIT, every journal entry must have >= 2 lines and '
+        'balanced debits/credits. The JournalEntry aggregate enforces the same earlier with a '
+        'clean domain error; this is the bypass-proof twin (spec §9.3).';
+
+CREATE CONSTRAINT TRIGGER journal_line_entry_balanced
+    AFTER INSERT ON accounting.journal_line
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION accounting.assert_entry_balanced();
+
+-- ---------------------------------------------------------------- payment_allocation
+--
+-- Which payment settled which invoice, and for how much (spec §9.5). Partial payments and one
+-- payment across several invoices are not derivable from the ledger, so this earns its own
+-- append-only table. NO service or endpoint in this slice — its writers are purchasing's
+-- supplier-payment and sales' customer-receipt, which do not exist. The grain lands now so a
+-- later migration does not touch real ledger data.
+
+CREATE TABLE accounting.payment_allocation
+(
+    id                       uuid PRIMARY KEY      DEFAULT uuidv7(),
+    payment_journal_entry_id uuid           NOT NULL REFERENCES accounting.journal_entry (id),
+    invoice_journal_entry_id uuid           NOT NULL REFERENCES accounting.journal_entry (id),
+    amount                   numeric(19, 4) NOT NULL,
+    currency_code            varchar(3)     NOT NULL DEFAULT 'BDT',
+    allocated_at             timestamptz    NOT NULL DEFAULT now(),
+    allocated_by             uuid,
+
+    CONSTRAINT payment_allocation_amount_positive CHECK (amount > 0),
+    CONSTRAINT payment_allocation_distinct_entries
+        CHECK (payment_journal_entry_id <> invoice_journal_entry_id)
+);
+
+CREATE INDEX payment_allocation_payment_idx ON accounting.payment_allocation (payment_journal_entry_id);
+CREATE INDEX payment_allocation_invoice_idx ON accounting.payment_allocation (invoice_journal_entry_id);
+
+CREATE TRIGGER payment_allocation_append_only BEFORE UPDATE OR DELETE ON accounting.payment_allocation
+    FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();

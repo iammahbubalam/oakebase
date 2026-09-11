@@ -1,0 +1,172 @@
+package com.oakebase.accounting.internal.service;
+
+import com.oakebase.accounting.api.command.JournalCommand;
+import com.oakebase.accounting.api.command.JournalLineCommand;
+import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.api.view.JournalLineView;
+import com.oakebase.accounting.internal.domain.FiscalPeriod;
+import com.oakebase.accounting.internal.domain.JournalEntry;
+import com.oakebase.accounting.internal.domain.JournalLine;
+import com.oakebase.accounting.internal.domain.LedgerAccount;
+import com.oakebase.accounting.internal.domain.PostingLine;
+import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
+import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
+import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
+import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.sequence.SequenceRef;
+import com.oakebase.platform.api.sequence.SequenceService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ORGANIZATION_MISMATCH;
+import static com.oakebase.accounting.internal.error.AccountingError.ALREADY_REVERSED;
+import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_NOT_FOUND;
+import static com.oakebase.accounting.internal.error.AccountingError.NO_PERIOD_FOR_DATE;
+
+/**
+ * The engine behind {@link PostingService}. Resolves and locks the fiscal period {@code occurredAt}
+ * falls in, loads the accounts a line names, hands both to {@link JournalEntry#post} to validate
+ * and build, allocates a gapless {@code entry_no} per fiscal year via {@link SequenceService}, and
+ * writes the entry and its lines in one transaction.
+ *
+ * <p>No authorization check here — see the interface javadoc. {@link ManualJournalService} does
+ * the {@code ACCOUNTING.POST} check and owns {@code Idempotency-Key} for the HTTP path;
+ * {@code purchasing}/{@code sales} will have authorized their own document before calling.
+ */
+@Service
+@Transactional
+public class PostingServiceImpl implements PostingService {
+
+    private static final String ENTRY_NO_SERIES = "JOURNAL_ENTRY";
+
+    private final LedgerAccountRepository accounts;
+    private final FiscalPeriodRepository periods;
+    private final JournalEntryRepository entries;
+    private final SequenceService sequences;
+    private final OrganizationQuery organizations;
+    private final AuthorizationService authorization;
+
+    PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
+                       JournalEntryRepository entries, SequenceService sequences,
+                       OrganizationQuery organizations, AuthorizationService authorization) {
+        this.accounts = accounts;
+        this.periods = periods;
+        this.entries = entries;
+        this.sequences = sequences;
+        this.organizations = organizations;
+        this.authorization = authorization;
+    }
+
+    @Override
+    public JournalEntryView post(JournalCommand command) {
+        FiscalPeriod period = resolvePeriod(command.organizationId(), command.occurredAt());
+        List<PostingLine> lines = resolveLines(command.organizationId(), command.lines());
+
+        JournalEntry entry = JournalEntry.post(command.organizationId(), command.branchId(), period,
+                command.occurredAt(), command.sourceDocType(), command.sourceDocId(),
+                command.memo(), allocateEntryNo(period), currentActor(), lines);
+        return toView(entries.save(entry));
+    }
+
+    @Override
+    public JournalEntryView reverse(UUID entryId, Instant occurredAt) {
+        JournalEntry original = entries.findById(entryId)
+                .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
+        if (entries.existsByReversalOfId(entryId)) {
+            throw new DomainException(ALREADY_REVERSED,
+                    "entry " + original.getEntryNo() + " has already been reversed");
+        }
+        FiscalPeriod period = resolvePeriod(original.getOrganizationId(), occurredAt);
+        JournalEntry mirror = original.reverse(period, occurredAt, allocateEntryNo(period), currentActor());
+        return toView(entries.save(mirror));
+    }
+
+    private FiscalPeriod resolvePeriod(UUID organizationId, Instant occurredAt) {
+        LocalDate date = occurredAt.atZone(organizations.timezoneOf(organizationId)).toLocalDate();
+        return periods.lockForOrganizationAndDate(organizationId, date)
+                .orElseThrow(() -> new DomainException(NO_PERIOD_FOR_DATE,
+                        "no fiscal period covers " + date + " for organization " + organizationId));
+        // PERIOD_CLOSED is raised by JournalEntry.post / .reverse once it has the (locked) period.
+    }
+
+    private List<PostingLine> resolveLines(UUID organizationId, List<JournalLineCommand> lines) {
+        if (lines == null || lines.isEmpty()) {
+            // JournalEntry.post raises JOURNAL_TOO_FEW_LINES; keep the null-safe path here.
+            return List.of();
+        }
+        List<UUID> ids = lines.stream().map(JournalLineCommand::accountId).distinct().toList();
+        Map<UUID, LedgerAccount> byId = accounts.findAllById(ids).stream()
+                .collect(Collectors.toMap(LedgerAccount::getId, Function.identity()));
+        return lines.stream()
+                .map(line -> new PostingLine(
+                        requireAccount(byId, line.accountId(), organizationId),
+                        line.debit(), line.credit(), line.customerId(), line.supplierId(),
+                        line.projectId(), line.costCenterId(), line.dimensions(), line.description()))
+                .toList();
+    }
+
+    private static LedgerAccount requireAccount(Map<UUID, LedgerAccount> byId, UUID accountId,
+                                                UUID organizationId) {
+        LedgerAccount account = byId.get(accountId);
+        if (account == null) {
+            // A nonexistent id and a real account in another org are reported the same way.
+            throw new DomainException(ACCOUNT_ORGANIZATION_MISMATCH,
+                    "account " + accountId + " does not belong to organization " + organizationId);
+        }
+        return account;
+    }
+
+    private String allocateEntryNo(FiscalPeriod period) {
+        String label = period.getFiscalYear().getLabel();
+        UUID scopeId = period.getFiscalYear().getOrganizationId();
+        String prefix = "JE-" + period.getFiscalYear().getStartsOn().getYear() + "-";
+        return sequences.next(new SequenceRef(scopeId, ENTRY_NO_SERIES, label, prefix));
+    }
+
+    private UUID currentActor() {
+        return authorization.current().id();
+    }
+
+    static JournalEntryView toView(JournalEntry entry) {
+        return new JournalEntryView(
+                entry.getId(),
+                entry.getEntryNo(),
+                entry.getOrganizationId(),
+                entry.getBranchId(),
+                entry.getFiscalPeriodId(),
+                entry.getOccurredAt(),
+                entry.getSourceDocType(),
+                entry.getSourceDocId(),
+                entry.getReversalOfId(),
+                entry.getMemo(),
+                entry.getCreatedAt(),
+                entry.getLines().stream().map(PostingServiceImpl::toView).toList());
+    }
+
+    private static JournalLineView toView(JournalLine line) {
+        return new JournalLineView(
+                line.getId(),
+                line.getLineNo(),
+                line.getAccountId(),
+                line.getDebit(),
+                line.getCredit(),
+                line.getCurrencyCode(),
+                line.getCustomerId(),
+                line.getSupplierId(),
+                line.getProjectId(),
+                line.getCostCenterId(),
+                line.getDimensions(),
+                line.getDescription());
+    }
+}
