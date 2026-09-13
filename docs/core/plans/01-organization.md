@@ -6,7 +6,7 @@ Status: **DONE** · revision 2 · implemented 2026-08-27 · Phase 1
 > warehouse are siblings under an organization (plan 02 §1). The schema below is kept as the record
 > of what was planned; `V2__organization.sql` is the truth.
 >
-> Delivered. 85 tests green. Deviations from this plan are in the `docs/PROGRESS.md`
+> Delivered. 85 tests green. Deviations from this plan are in the `docs/core/PROGRESS.md`
 > decision log: JPA base classes moved to `platform.api`, and services flush before
 > returning a view so the ETag reflects the post-write version.
 
@@ -234,14 +234,14 @@ Small, and this slice is the first thing that would suffer from them.
 ## Files
 
 ```
-src/main/resources/db/migration/
+core/src/main/resources/db/migration/
 ├── V2__organization.sql
 └── V3__seed_organization.sql
 
-src/main/java/.../shared/
+core/src/main/java/.../shared/
 └── Address.java                                    ← new, @Embeddable record
 
-src/main/java/.../organization/
+core/src/main/java/.../organization/
 ├── api/
 │   ├── OrganizationQuery.java  BranchQuery.java  WarehouseQuery.java
 │   └── OrganizationView.java   BranchView.java   WarehouseView.java   WarehouseType.java
@@ -252,7 +252,7 @@ src/main/java/.../organization/
     └── web/          OrganizationController.java  BranchController.java  WarehouseController.java
                       + request / response records
 
-src/test/java/.../organization/
+core/src/test/java/.../organization/
 ├── OrganizationIT.java          vertical slice, Testcontainers
 ├── BranchIT.java
 ├── WarehouseIT.java

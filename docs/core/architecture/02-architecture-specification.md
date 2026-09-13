@@ -3,7 +3,7 @@
 Single-tenant, multi-branch ERP · Spring Boot 4.1.1 · Java 25 · PostgreSQL 18
 Status: draft for review · 2026-08-26 · No implementation code
 
-> Companion document: `docs/architecture/01-requirement-audit.md` (Phase 1 audit, 430 lines).
+> Companion document: `docs/core/architecture/01-requirement-audit.md` (Phase 1 audit, 430 lines).
 > That document was written before requirements were clarified and **three of its assumptions are now wrong**
 > (it assumes SaaS multi-tenancy, a 2–3 person team, and undecided currency). This specification supersedes it
 > wherever they conflict. Corrections are listed in §1.3.
@@ -96,7 +96,7 @@ These are the recurring ways ERP codebases rot. Each one is cheap to prevent str
 | Double-entry not enforced | Ledger built before first posting document; balance enforced by aggregate invariant *and* deferred DB constraint (§9.3) |
 | Soft delete declared, not enforced | Three explicit mutability classes, each with a mechanism (§7.5) |
 | Schema managed by Hibernate `ddl-auto` | Already fixed — `validate` in `application.yaml`. Flyway owns all schema. |
-| Cache infrastructure built before a bottleneck exists | Redis stays out of `pom.xml` until a profiled hotspot justifies it (§3.4) |
+| Cache infrastructure built before a bottleneck exists | Redis stays out of `core/pom.xml` until a profiled hotspot justifies it (§3.4) |
 | Hand-written DTO sprawl | Records for all DTOs, stated in §19 |
 | Duplicate exception types | One exception hierarchy, one error response shape (§13.3) |
 | Inconsistent module structure | One module shape, verified by test (§6) |

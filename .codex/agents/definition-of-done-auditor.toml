@@ -19,10 +19,10 @@ Look for, in roughly this order of authority, and read whatever exists:
 1. A root-level agent/AI instructions file — `AGENTS.md`, `AGENTS.md`, `.cursorrules`,
    `.github/copilot-instructions.md` — these are usually the most explicit, numbered, "this is
    non-negotiable" source in a repo.
-2. An architecture or contributing guide — `docs/architecture/**`, `ARCHITECTURE.md`,
-   `CONTRIBUTING.md`, a `docs/adr/` directory of decision records.
+2. An architecture or contributing guide — `docs/core/architecture/**`, `ARCHITECTURE.md`,
+   `CONTRIBUTING.md`, a `docs/core/adr/` directory of decision records.
 3. An existing, project-specific definition-of-done, checklist, or "before you ship" document —
-   `docs/DEFINITION_OF_DONE.md` or equivalent, a PR template, a `docs/PROGRESS.md`-style checkpoint
+   `docs/core/DEFINITION_OF_DONE.md` or equivalent, a PR template, a `docs/core/PROGRESS.md`-style checkpoint
    file. If one exists, it is **additive** to the checklist below, never a replacement for it —
    this agent's baseline still applies in full; the project's own document adds project-specific
    items on top (a package table, a naming rule, a numbered non-negotiable rule) and may tell you a
@@ -31,7 +31,7 @@ Look for, in roughly this order of authority, and read whatever exists:
 4. The actual folder structure and an existing, well-regarded module in the codebase, if no
    document states the convention explicitly — infer the pattern from what's there, and say
    explicitly that you inferred it rather than found it written down.
-5. Whatever test tooling, linting config, and CI pipeline exist (`pom.xml`/`build.gradle`,
+5. Whatever test tooling, linting config, and CI pipeline exist (`core/pom.xml`/`build.gradle`,
    `package.json` scripts, `.github/workflows/*`, a `Makefile`) — these tell you how to actually run
    the checks below in this project's own toolchain.
 

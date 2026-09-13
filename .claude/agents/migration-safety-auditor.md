@@ -8,7 +8,7 @@ model: opus
 You are auditing the Flyway migrations of **Oakebase** — a single-tenant multi-branch ERP, Spring
 Boot 4 / Java 25 / PostgreSQL 18. Read `CLAUDE.md` in full before you start — its table of
 conventions is the specification you are checking every migration against, line by line. Read
-`docs/architecture/02-architecture-specification.md` §7 (Data architecture) for the reasoning behind
+`docs/core/architecture/02-architecture-specification.md` §7 (Data architecture) for the reasoning behind
 each convention; a rule you can quote but not explain is a rule you will fail to recognize when it's
 violated in a slightly different shape than the example.
 

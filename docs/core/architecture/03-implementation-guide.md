@@ -212,9 +212,9 @@ code comment, a boundary test over a review note, a measured query count over an
 
 ## 4. Before you write any code
 
-1. **Read `docs/PROGRESS.md`.** It says what phase we are in and what is next.
-2. **Read the spec section for the area.** `docs/architecture/02-architecture-specification.md`.
-3. **Write a plan** to `docs/plans/NN-<name>.md` and **stop for approval.** No approved plan means
+1. **Read `docs/core/PROGRESS.md`.** It says what phase we are in and what is next.
+2. **Read the spec section for the area.** `docs/core/architecture/02-architecture-specification.md`.
+3. **Write a plan** to `docs/core/plans/NN-<name>.md` and **stop for approval.** No approved plan means
    the next action is to write one, not to start coding.
 4. **Decide the schema first.** Tables, columns, constraints, indexes — the DDL shape. Getting the
    grain wrong (batch, occurred_at, scope) is the one mistake a migration cannot cheaply fix.
@@ -227,7 +227,7 @@ code comment, a boundary test over a review note, a measured query count over an
 
 1. **Migration.** Constraints included, not "added later". A `CHECK` written now is free; one
    written after there is data is a data-cleaning exercise. Name it
-   `V<n>__<module>_<what>.sql` and run `ls src/main/resources/db/migration/` before choosing `n` —
+   `V<n>__<module>_<what>.sql` and run `ls core/src/main/resources/db/migration/` before choosing `n` —
    all modules share one version namespace, and Flyway fails on a duplicate. Gaps are fine: there is
    no `V4`, because that change was folded into `V2` before anything had run in production.
 2. **Aggregate**, with the rules as methods. No service yet.
@@ -280,7 +280,7 @@ outside `DispatcherServlet`, so it becomes a container 500. **Hand it to
 **`@DynamicPropertySource` outranks `@TestPropertySource`**, and a base class's runs before — and
 wins over — a subclass's. A test cannot lower a property its base class raised.
 
-**Never create `src/test/resources/application.yaml`** unless you mean to replace the main one
+**Never create `core/src/test/resources/application.yaml`** unless you mean to replace the main one
 entirely. The test classpath shadows it.
 
 ### 6.2 JPA
@@ -355,13 +355,13 @@ check that it does.**
       deleting it**
 - [ ] Query count measured on any path that runs per request
 - [ ] Concurrency considered for every read-check-write
-- [ ] Permissions declared, catalog bean registered, codes in `docs/api/permission-catalog.md`
-- [ ] Error codes in `docs/api/error-catalog.md`, each with a description written for a caller
+- [ ] Permissions declared, catalog bean registered, codes in `docs/core/api/permission-catalog.md`
+- [ ] Error codes in `docs/core/api/error-catalog.md`, each with a description written for a caller
 - [ ] No new `@Transactional` outside `internal/service`
-- [ ] `docs/PROGRESS.md` updated — slice checked off, decisions recorded
+- [ ] `docs/core/PROGRESS.md` updated — slice checked off, decisions recorded
 - [ ] Manual verification steps written down and actually run
 - [ ] **Both auditors run and their findings resolved** (§8) — this list is the quick-glance
-      version of `docs/DEFINITION_OF_DONE.md`, which the second auditor checks in full
+      version of `docs/core/DEFINITION_OF_DONE.md`, which the second auditor checks in full
 
 ---
 
@@ -390,7 +390,7 @@ If the first request says the agent is unknown, wait a moment and ask again.
   codebase) and carries its own full checklist inline — **scope completeness against the module's
   own plan and its fit against the module map/context diagram first**, then folder structure, DDD,
   code quality, concurrency, performance, reliability, security, observability, API readiness,
-  testing, docs. In this repo it additionally discovers and layers in `docs/DEFINITION_OF_DONE.md`
+  testing, docs. In this repo it additionally discovers and layers in `docs/core/DEFINITION_OF_DONE.md`
   (this project's own §1 table, numbered rules, and other specifics) on top of its baseline. Broader
   and more
   mechanical than the module-auditor: it reports which boxes are ticked, which are not, and which

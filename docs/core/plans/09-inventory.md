@@ -1,10 +1,10 @@
 # Plan 09 — inventory (stock ledger core)
 
-Status: implemented · 2026-09-10 · `V9__inventory.sql` + `inventory/**`, full `mvn clean verify` green (719 tests). See docs/PROGRESS.md decision log for the two implementation-time deviations.
+Status: implemented · 2026-09-10 · `V9__inventory.sql` + `inventory/**`, full `mvn clean verify` green (719 tests). See docs/core/PROGRESS.md decision log for the two implementation-time deviations.
 
 ## Why, and what's already decided
 
-Phase 3, the phase `docs/PROGRESS.md` itself flags — *"the phase that matters... do not rush
+Phase 3, the phase `docs/core/PROGRESS.md` itself flags — *"the phase that matters... do not rush
 this one."* This is the first of two Phase 3 plans (`inventory`, then `accounting`), and the first
 module in the codebase that owns a real ledger: everything rules 1–3 and tests 2/4/7 exist for
 starts here.

@@ -8,7 +8,7 @@
         psql db-reset migrate migrate-info seed \
         test it verify boundary check pgadmin env doctor
 
-MVN     := ./mvnw
+MVN     := ./core/mvnw -f core/pom.xml
 COMPOSE := docker compose
 
 # Deliberately '=' and not ':=' — a simply-expanded variable would be evaluated here, before

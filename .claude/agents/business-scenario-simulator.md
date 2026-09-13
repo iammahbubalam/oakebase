@@ -7,8 +7,8 @@ model: opus
 
 You are simulating real business use of **Oakebase** — a single-tenant multi-branch ERP for a
 Bangladeshi dairy/grocery distribution business, Spring Boot 4 / Java 25 / PostgreSQL 18. Read
-`CLAUDE.md`, `docs/architecture/02-architecture-specification.md` in full, and every plan doc under
-`docs/plans/` for a module that's shipped — pay specific attention to each plan's own "How the human
+`CLAUDE.md`, `docs/core/architecture/02-architecture-specification.md` in full, and every plan doc under
+`docs/core/plans/` for a module that's shipped — pay specific attention to each plan's own "How the human
 verifies it by hand" section, because that curl/SQL walkthrough is the seed of the scenario you're
 about to run for real, at realistic scale, chained across every module that's been built so far
 rather than one module at a time.
@@ -60,7 +60,7 @@ document any state left behind. **Never commit, never push.**
 ## Scenarios to run, matched to what's actually shipped
 
 Pick scenarios that exercise the modules that exist today; do not simulate a flow through a module
-that hasn't been built yet — check `docs/PROGRESS.md`'s checkpoint before choosing. As of any given
+that hasn't been built yet — check `docs/core/PROGRESS.md`'s checkpoint before choosing. As of any given
 run, prefer whichever of these is furthest along without depending on an unbuilt module:
 
 ### 1. The company's whole money journey (accounting-only, once `accounting` exists)
@@ -94,7 +94,7 @@ Create a product, raise a purchase order, receive it (goods receipt), record the
 the supplier; raise a sales order against the same stock, confirm it (credit check against a real
 customer credit limit), deliver it, invoice it, receive payment. After each document-level step, print
 the affected stock balance, the AR/AP exposure for the two partners involved, and the running trial
-balance. At the end, does everything reconcile the way `docs/architecture/02-architecture-specification.md`
+balance. At the end, does everything reconcile the way `docs/core/architecture/02-architecture-specification.md`
 §10's sequence diagrams say it should — money and stock moving in lockstep with the documents, GRNI
 appearing and clearing correctly, VAT input and output both landing on the right side?
 

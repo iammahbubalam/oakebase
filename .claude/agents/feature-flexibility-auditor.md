@@ -9,7 +9,7 @@ You are checking whether a design in **Oakebase** — a single-tenant multi-bran
 Java 25 / PostgreSQL 18 — is genuinely extensible for the variations this project has *already said*
 it will eventually need, or whether it only happens to work for the one case that's been built and
 tested so far. Read `CLAUDE.md` in full — its "Do not" list and its deferred-scope items are exactly
-as important to you as its rules — and `docs/architecture/02-architecture-specification.md` §2.1's
+as important to you as its rules — and `docs/core/architecture/02-architecture-specification.md` §2.1's
 open questions, §20's "Deferred, deliberately" list, and Appendix B ("Where this document is wrong").
 Every one of those is a named, real, already-anticipated future need. **Your entire job is to check
 today's design against that named list — never against a future you invented yourself.**

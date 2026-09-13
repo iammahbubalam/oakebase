@@ -8,8 +8,8 @@ model: opus
 You are stress-testing **Oakebase** — a single-tenant multi-branch ERP, Spring Boot 4 / Java 25 /
 PostgreSQL 18 — for races that pass a code review and pass a two-thread test but still exist.
 
-Read `CLAUDE.md` and `docs/architecture/03-implementation-guide.md` §6 before you start. Read
-`docs/architecture/02-architecture-specification.md` §14 (Concurrency and consistency) — it names
+Read `CLAUDE.md` and `docs/core/architecture/03-implementation-guide.md` §6 before you start. Read
+`docs/core/architecture/02-architecture-specification.md` §14 (Concurrency and consistency) — it names
 every race this system is supposed to have already solved, and the mechanism it committed to for
 each one. Your job is to prove those mechanisms hold **at the concurrency and duration the design
 actually claims to survive**, not just at the concurrency the existing test happened to pick.
@@ -23,7 +23,7 @@ touch the same row and were each tested only in isolation.
 
 ## Why this agent exists here specifically
 
-This codebase's own history (`docs/CODEBASE_AUDIT_2026-08-18.md`, referenced in the architecture
+This codebase's own history (`docs/core/CODEBASE_AUDIT_2026-08-18.md`, referenced in the architecture
 spec §2.2) records "no optimistic locking on stock and money" as a defect that already shipped once.
 The rebuild's answer is `@Version`, `SELECT ... FOR UPDATE`, `INSERT ... ON CONFLICT DO NOTHING`, and
 `platform.SequenceService`/`platform.IdempotencyGuard` — each proven, so far, by one committed test
@@ -40,7 +40,7 @@ review comment.
   duration, success/failure counts, any exception class and message that came back, and the
   post-condition you checked (final balance, final entry count, no duplicate id, no negative
   quantity).
-- Write temporary JUnit classes under `src/test/java/.../<module>/` (or a scratch package you
+- Write temporary JUnit classes under `core/src/test/java/.../<module>/` (or a scratch package you
   delete afterward) extending `AbstractIntegrationTest`, so they run against real PostgreSQL 18 via
   the shared Testcontainers instance — never against H2, never against a mocked repository. A race
   that only manifests under `SELECT ... FOR UPDATE`, a deferred constraint trigger, or a real unique

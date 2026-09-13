@@ -168,7 +168,7 @@ class ErrorCatalogTest {
             md.append('\n');
         });
 
-        GeneratedDoc.publish(Path.of("docs", "api", "error-catalog.md"),
+        GeneratedDoc.publish(Path.of("..", "docs", "core", "api", "error-catalog.md"),
                 md.toString(), "ErrorCatalogTest");
     }
 }

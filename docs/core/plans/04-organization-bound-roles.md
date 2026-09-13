@@ -73,7 +73,7 @@ across the change — this generalizes the mechanism, it does not weaken or remo
 > `V4__identity.sql` in a pre-launch schema consolidation (nothing was in production, so there
 > was no data to preserve a backfill for). The SQL below is preserved as the original record of
 > what was decided and why — it no longer exists as a separate file on disk. See
-> `docs/PROGRESS.md`'s decision log for the consolidation entry.
+> `docs/core/PROGRESS.md`'s decision log for the consolidation entry.
 
 ```sql
 ALTER TABLE identity.role ADD COLUMN organization_id uuid;

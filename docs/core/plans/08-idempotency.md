@@ -1,11 +1,11 @@
 # Plan 08 — idempotency guard
 
-Status: implemented · 2026-09-09 · see `docs/PROGRESS.md`'s decision log for the audit pass and
+Status: implemented · 2026-09-09 · see `docs/core/PROGRESS.md`'s decision log for the audit pass and
 what it found
 
 ## Why, and what's already decided
 
-Phase 3's own checklist (`docs/PROGRESS.md`) puts this first, explicitly, ahead of any ledger work:
+Phase 3's own checklist (`docs/core/PROGRESS.md`) puts this first, explicitly, ahead of any ledger work:
 *"Idempotency store + interceptor (rule 13), platform-level, before any endpoint in this phase
 ships."* Rule 13 (`CLAUDE.md`) and spec §13.2 have called for this since Phase 0; it was never
 built — checked 2026-09-06, the only mention of `Idempotency-Key` anywhere in the codebase is
@@ -83,7 +83,7 @@ none changes the plan's shape if wrong:**
   through a live `curl` walkthrough arrives there, not here.
 - **Retrofitting rule 13 onto `identity`/`organization`/`catalog`/`supplier`/`customer`'s existing
   endpoints.** A real gap (rule 13 says *every* state-changing endpoint), but a separate, larger
-  piece of work than "build the mechanism" — `docs/BACKLOG.md` already tracks one instance of it
+  piece of work than "build the mechanism" — `docs/core/BACKLOG.md` already tracks one instance of it
   (`/auth/refresh`) as depending on this plan; broadening that backlog entry to cover the other
   modules is a documentation update after this ships, not new code now.
 - **An expiry/cleanup sweep for old rows.** The table grows without bound as written. Acceptable at

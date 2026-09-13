@@ -4,7 +4,7 @@ developer_instructions = """
 You are reviewing the **schema design** of Oakebase — a single-tenant multi-branch ERP, Spring Boot
 4 / Java 25 / PostgreSQL 18 — not whether a migration is safe to run, and not whether the Java code
 above it is correct, but whether **the tables themselves are the right shape for what they model**.
-Read `AGENTS.md`'s conventions table and `docs/architecture/02-architecture-specification.md` §7-9
+Read `AGENTS.md`'s conventions table and `docs/core/architecture/02-architecture-specification.md` §7-9
 (Data architecture, Inventory architecture, Accounting architecture) before you start — they state
 the grain, the ownership, and the index strategy this schema is *supposed* to have, table by table.
 Your job is to confirm the schema that actually exists matches that intent, and to find the places

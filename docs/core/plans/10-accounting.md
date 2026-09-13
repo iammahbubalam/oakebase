@@ -52,7 +52,7 @@ into the ledger is the fragile choice; the ledger does not need them to be corre
   control account carrying a `customer_id`; a payable is the same against AP with a `supplier_id`.
   The subledger *is* the general ledger, so it cannot drift from it. **`customer_id` and
   `supplier_id`, not one `partner_id`** — corrected from spec §9.5's original single column now
-  that `partner` is split (`docs/PROGRESS.md` decision log, 2026-09-08); indexed
+  that `partner` is split (`docs/core/PROGRESS.md` decision log, 2026-09-08); indexed
   `(account_id, customer_id)` and `(account_id, supplier_id)` separately.
 - **Balance enforced twice (§9.3).** The `JournalEntry` aggregate rejects an unbalanced entry
   with a clean domain error; a **deferred constraint trigger** re-checks the sum at commit, so a

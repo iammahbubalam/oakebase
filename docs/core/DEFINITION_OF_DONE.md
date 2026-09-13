@@ -7,13 +7,13 @@ evidence (a test, a measurement, a grep) or it isn't checked. "Looks fine" is no
 Not everything here applies to every module. `catalog` is internal master-data CRUD with no
 concurrent-write hotspot and no public traffic; a future `sales` endpoint confirming an order
 against the last unit of stock is exactly the hotspot this list is written for. Where a section
-doesn't apply, say why in the module's `docs/plans/NN-*.md`, don't just skip it silently.
+doesn't apply, say why in the module's `docs/core/plans/NN-*.md`, don't just skip it silently.
 
 This list is itself covered by rule 5 in `CLAUDE.md`: a module that fails a box here is a
-deviation, and gets fixed or explicitly deferred with a reason recorded in `docs/PROGRESS.md` —
+deviation, and gets fixed or explicitly deferred with a reason recorded in `docs/core/PROGRESS.md` —
 never silently shipped short.
 
-**This is the detailed twin of `docs/architecture/03-implementation-guide.md` §7** ("Before you
+**This is the detailed twin of `docs/core/architecture/03-implementation-guide.md` §7** ("Before you
 call a module done"). §7 is the quick-glance list; this is what each line of it actually means and
 how to check it. Where the two ever disagree, the guide is authoritative — fix this file, not the
 guide.
@@ -22,10 +22,10 @@ guide.
 
 ## 0. Prerequisite
 
-- [ ] `docs/plans/NN-name.md` exists, approved, its "Open questions" section is empty.
+- [ ] `docs/core/plans/NN-name.md` exists, approved, its "Open questions" section is empty.
 - [ ] Shipped code matches the plan. Every place it doesn't is a recorded deviation, not a silent
       drift — check the plan's own text for a "corrected while implementing" note, and check
-      `docs/PROGRESS.md`'s decision log has an entry for it.
+      `docs/core/PROGRESS.md`'s decision log has an entry for it.
 
 ## 1. Architecture and module structure
 
@@ -70,7 +70,7 @@ is the whole contract:
       (like `catalog`'s `organization.api` import), it's justified in the plan, not just made to
       compile.
 - [ ] The module imports another module's `api/` and nothing else — never `internal/`, never a
-      table across a module boundary. `grep -rn "\.internal\." src/main/java/.../<other-module>`
+      table across a module boundary. `grep -rn "\.internal\." core/src/main/java/.../<other-module>`
       run from inside this module: zero hits outside the module's own `internal`.
 - [ ] `@Transactional` appears only in `internal/service` — controllers, repositories and
       aggregates carry none. One command = one service method = one transaction (rule 6); grep for
@@ -112,7 +112,7 @@ is the whole contract:
       actual work," that's fine; if it's "check A, and also parse this JSON, and also compute this
       unrelated report," it's doing two jobs.
 - [ ] No dead code: unused private methods, unused repository query methods, unused imports.
-      `grep -rn "methodName" src/` for anything suspicious before deleting; three of these were
+      `grep -rn "methodName" core/src/` for anything suspicious before deleting; three of these were
       found and removed in the `catalog` audit (`Objects_equals`, two unused `existsBy...` queries).
 - [ ] Naming says what a thing is, not how it's implemented (`requireReadable`, not
       `checkPermissionAndThrow404IfFails`). A reader should not need the method body to know what
@@ -161,7 +161,7 @@ and the write?** Then answer it with a mechanism, not a hope.
       isn't safe to run twice on the same event will eventually run twice.
 - [ ] `Idempotency-Key` handling exists wherever this module has a state-changing endpoint whose
       duplicate execution would be more than a duplicate-key `409` (rule 13) — see
-      `docs/PROGRESS.md`'s Phase 3 note on why this is deferred safely for `catalog` and not for
+      `docs/core/PROGRESS.md`'s Phase 3 note on why this is deferred safely for `catalog` and not for
       anything that posts to a ledger.
 - [ ] No lost-update window between a permission check and the write it guards — the check and the
       mutation are in the same transaction, not "check via one call, mutate via a later one" with a
@@ -263,7 +263,7 @@ and the write?** Then answer it with a mechanism, not a hope.
       (rule 11).
 - [ ] Every documented error code in the plan is actually reachable and actually tested — not just
       declared in the enum.
-- [ ] `docs/api/error-catalog.md` and `docs/api/permission-catalog.md` regenerated and checked in —
+- [ ] `docs/core/api/error-catalog.md` and `docs/core/api/permission-catalog.md` regenerated and checked in —
       zero drift between what the code declares and what's committed.
 - [ ] Every migration has been run against real Postgres via Testcontainers (not just "it compiles
       to valid SQL") — `ddl-auto: validate` catches an entity/schema mismatch, and only running it
@@ -290,13 +290,13 @@ and the write?** Then answer it with a mechanism, not a hope.
 
 ## 11. Documentation and process
 
-- [ ] `docs/PROGRESS.md` updated: phase checklist ticked, a decision-log entry for every real
+- [ ] `docs/core/PROGRESS.md` updated: phase checklist ticked, a decision-log entry for every real
       design call (not every trivial one — the ones a future reader would ask "why was it done this
       way" about).
 - [ ] Every known, deliberately-deferred gap is written down where the next person will see it
       before they need it (see the Phase 3 idempotency note) — never left as something only this
       session's memory holds.
 - [ ] No `TODO`/`FIXME`/`XXX` left in the module. A real follow-up item goes in
-      `docs/PROGRESS.md`'s roadmap, not a comment nobody greps for.
+      `docs/core/PROGRESS.md`'s roadmap, not a comment nobody greps for.
 - [ ] Nothing was committed without being asked, and no commit carries AI attribution — this is
       process, not code, but it's still part of "done" (rule 6).

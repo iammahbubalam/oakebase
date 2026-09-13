@@ -1,0 +1,31 @@
+# Stage 1: Build
+FROM eclipse-temurin:25-jdk AS builder
+WORKDIR /build
+
+# Copy maven wrapper and pom.xml to cache dependencies
+COPY mvnw pom.xml ./
+COPY .mvn .mvn/
+RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
+
+# Copy source and compile
+COPY src src/
+RUN ./mvnw clean package -Dmaven.test.skip=true -B
+
+# Stage 2: Production
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+
+# Run as non-root user for security (production grade standard)
+RUN groupadd -r spring && useradd -r -g spring spring
+USER spring:spring
+
+# Copy the built fat jar from the builder stage
+COPY --from=builder /build/target/*.jar app.jar
+
+# Explicitly set the timezone to UTC as required by Oakebase architecture
+ENV TZ=UTC
+ENV SPRING_PROFILES_ACTIVE=prod
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]

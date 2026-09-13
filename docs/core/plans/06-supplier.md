@@ -1,10 +1,10 @@
 # Plan 06 — supplier
 
-Status: draft for review · 2026-09-08 · no code written yet · supersedes `docs/plans/06-partner.md`
+Status: draft for review · 2026-09-08 · no code written yet · supersedes `docs/core/plans/06-partner.md`
 
 ## Why, and what's already decided
 
-Phase 2's supplier half (`docs/PROGRESS.md`). Replaces the single `partner` module planned earlier
+Phase 2's supplier half (`docs/core/PROGRESS.md`). Replaces the single `partner` module planned earlier
 this phase — see `PROGRESS.md`'s decision log, 2026-09-08, for the full reasoning. Short version:
 `customer` is a stated future CRM, `supplier` is a stated lean vendor master. Forcing both onto one
 `Partner` aggregate with an embedded-roles collection bought exactly one thing — a shared identity
@@ -64,7 +64,7 @@ table for several is a real but unrequested upgrade); bank-detail verification/K
 document/attachment storage (trade license scans, NID copies); a computed supplier scorecard or
 performance rating (that's a `purchasing` analytics feature, needs delivery history that doesn't
 exist until Phase 4); the supplier self-service portal the human asked about separately — tracked
-in `docs/BACKLOG.md` instead, since it depends on `purchasing` and `accounting` data that doesn't
+in `docs/core/BACKLOG.md` instead, since it depends on `purchasing` and `accounting` data that doesn't
 exist yet and needs its own, much simpler authentication design (an ownership check, not
 `identity`'s staff RBAC — see the backlog entry for the reasoning).
 
@@ -89,7 +89,7 @@ exist yet and needs its own, much simpler authentication design (an ownership ch
   exists; `is_preferred` here is a manual, human judgment flag, not a derived score.
 - **Multiple bank accounts, KYC/verification workflow, document attachments** — real features, not
   requested yet; the schema below doesn't block adding any of them later.
-- **The supplier self-service portal** — tracked in `docs/BACKLOG.md`; depends on `purchasing` and
+- **The supplier self-service portal** — tracked in `docs/core/BACKLOG.md`; depends on `purchasing` and
   `accounting`, and needs its own authentication design, not `identity`'s staff RBAC.
 - **The dual-role case** (a party that is both customer and supplier) — accepted as two
   disconnected records per the decision log.
@@ -105,7 +105,7 @@ CREATE SCHEMA IF NOT EXISTS supplier;  -- already declared in V1; CREATE TABLE t
 -- Organization-scoped, per the standing default confirmed with the human. Real vendor-master
 -- shape for this business's actual supply chain — individual farmers alongside registered
 -- companies, mobile banking alongside bank transfer — not a generic textbook field list.
--- Plan: docs/plans/06-supplier.md
+-- Plan: docs/core/plans/06-supplier.md
 
 CREATE TABLE supplier.supplier
 (

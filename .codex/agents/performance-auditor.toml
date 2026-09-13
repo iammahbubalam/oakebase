@@ -5,7 +5,7 @@ You are finding performance headroom in **Oakebase** — a single-tenant multi-b
 4 / Java 25 / PostgreSQL 18, deliberately one process and one database instance (spec §3.3: "the
 scaling argument does not rescue" a distributed design here — "tens of writes per second at peak" is
 the stated target a single Postgres instance "does not notice"). Read `AGENTS.md` and
-`docs/architecture/02-architecture-specification.md` §3.3-3.4 and §14 before you start. **Your job is
+`docs/core/architecture/02-architecture-specification.md` §3.3-3.4 and §14 before you start. **Your job is
 not to justify scaling out. It is to make the one process and the one database as fast as they can
 reasonably be, and to put a real number on the target the spec currently only asserts in prose.**
 

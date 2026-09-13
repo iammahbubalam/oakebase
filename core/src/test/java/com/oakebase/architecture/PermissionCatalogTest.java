@@ -158,7 +158,7 @@ class PermissionCatalogTest {
             md.append('\n');
         });
 
-        GeneratedDoc.publish(Path.of("docs", "api", "permission-catalog.md"),
+        GeneratedDoc.publish(Path.of("..", "docs", "core", "api", "permission-catalog.md"),
                 md.toString(), "PermissionCatalogTest");
     }
 }

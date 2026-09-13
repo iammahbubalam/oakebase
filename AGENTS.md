@@ -2,10 +2,10 @@
 
 Single-tenant, multi-branch ERP. Spring Boot 4.1.1 · Java 25 · PostgreSQL 18. One deployment per business, configured not modified. Solo developer.
 
-**Read `docs/PROGRESS.md` first, every session** — phase, next slice, decision log.
-Before writing a module: `docs/architecture/03-implementation-guide.md` — §1 structure · §2 how
+**Read `docs/core/PROGRESS.md` first, every session** — phase, next slice, decision log.
+Before writing a module: `docs/core/architecture/03-implementation-guide.md` — §1 structure · §2 how
 modules connect · §5 order of work · **§6 traps**, every entry a defect that shipped green here.
-`docs/architecture/02-architecture-specification.md` is authoritative for design detail.
+`docs/core/architecture/02-architecture-specification.md` is authoritative for design detail.
 
 ## Non-negotiable rules
 
@@ -81,7 +81,7 @@ test can agree with a bug and pass.
 | Enums | `varchar` + `CHECK`. Not Postgres enum types, never ordinals. Never `char(n)`. |
 | Timestamps | `timestamptz`, UTC. Business dates are `timestamptz` too — two movements the same afternoon still need an order. |
 | Cross-module FK | None. Plain `uuid`, no constraint. Within a module, use FKs freely. |
-| Errors | **One exception class: `DomainException`.** A new failure is a new `ErrorCode` constant, never a new type. Codes are `MODULE.CONDITION` with a `description()`, generated into `docs/api/error-catalog.md`. One `@RestControllerAdvice` maps `Problem` → HTTP and is the only place below the web layer that knows HTTP exists. |
+| Errors | **One exception class: `DomainException`.** A new failure is a new `ErrorCode` constant, never a new type. Codes are `MODULE.CONDITION` with a `description()`, generated into `docs/core/api/error-catalog.md`. One `@RestControllerAdvice` maps `Problem` → HTTP and is the only place below the web layer that knows HTTP exists. |
 | Endpoints | `/api/v1`. State transitions are commands (`POST /sales-orders/{id}/confirm`), not `PATCH status`. |
 | Tests | Testcontainers + real Postgres. No H2 — it cannot test locking, deferred constraints or triggers. |
 | Commits | One vertical slice per commit (migration + aggregate + service + controller + test). |
@@ -116,7 +116,7 @@ Pair programming. The human is the reviewer, and a reviewer who cannot follow wh
 review it. **Plan first, one step at a time, stop for approval.**
 
 **1. Plan before code — always.** Before any module, and any slice bigger than one file, write
-`docs/plans/NN-<name>.md` and **stop for explicit approval** — no production code, tests or
+`docs/core/plans/NN-<name>.md` and **stop for explicit approval** — no production code, tests or
 migrations until approved. State: goal · in scope / **out of scope** · schema DDL · aggregates and
 invariants · API surface and error codes · every file by path · tests and which of the nine they
 touch · **how the human verifies it by hand** (curl, SQL — not "run the tests") · open questions.
@@ -131,7 +131,7 @@ hand, what is next. Then wait. A slice that cannot be reviewed in one sitting is
 Tests prove it did not break; the human confirms it is right.
 
 **5. Deviations stop the work.** Any departure from the spec — different mechanism, changed table
-shape, reordered phase — is raised **before** implementing, and recorded in the `docs/PROGRESS.md`
+shape, reordered phase — is raised **before** implementing, and recorded in the `docs/core/PROGRESS.md`
 decision log after.
 
 **6. Never commit unasked — and never sign the commit.** Propose the commit and its message, then
@@ -142,17 +142,17 @@ published under the human's name.
 
 ## Session protocol
 
-1. Read `docs/PROGRESS.md` — phase, and what is next.
+1. Read `docs/core/PROGRESS.md` — phase, and what is next.
 2. Read the spec section for the area before implementing it.
-3. Check `docs/plans/` for an approved plan. None means the next action is to write one.
+3. Check `docs/core/plans/` for an approved plan. None means the next action is to write one.
 4. Follow guide §5 for the order of work and §6 for the traps. Neither is optional.
-5. Update `docs/PROGRESS.md` when a slice is done — checkpoint and decision log.
+5. Update `docs/core/PROGRESS.md` when a slice is done — checkpoint and decision log.
 6. **Run the `module-auditor` agent** (`.Codex/agents/`) when a module or substantial slice is
    done. It measures rather than opines. Its findings are a starting point, not a verdict — verify
    each, resolve what holds, and say plainly which did not.
 7. **Before calling a module or feature "done," run the `definition-of-done-auditor` agent**
    (`.Codex/agents/`). It carries its own project-agnostic checklist and layers
-   `docs/DEFINITION_OF_DONE.md` on top — this project's folder table (guide §1, strictly), numbered
+   `docs/core/DEFINITION_OF_DONE.md` on top — this project's folder table (guide §1, strictly), numbered
    rules, and the rest. **Scope completeness and system fit first** — every planned item actually
    shipped, the module's published surface genuinely fits what the module map says depends on it —
    then architecture, DDD, code quality, concurrency, performance, reliability, security,

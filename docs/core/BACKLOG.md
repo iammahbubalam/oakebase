@@ -3,7 +3,7 @@
 Small stuff. Corner cases, missing test coverage, rough edges, things that are genuinely fine to
 leave for later, and things that can't be fixed yet because they need a module that doesn't exist.
 
-**Not this file:** phase status, decisions made and why, what's done — that's `docs/PROGRESS.md`.
+**Not this file:** phase status, decisions made and why, what's done — that's `docs/core/PROGRESS.md`.
 This file is the opposite: things *not* done, deliberately left for later, with enough context to
 pick back up without re-deriving it. Nothing here is a safety or data-integrity risk — anything
 that was got fixed immediately (see `PROGRESS.md`'s decision log for the identity/organization

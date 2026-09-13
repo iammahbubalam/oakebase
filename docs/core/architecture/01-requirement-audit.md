@@ -53,7 +53,7 @@ tests                  0
 | Actuator exposure | `health,info` only | Correct. |
 | Error responses | `include-message: never`, `include-stacktrace: never` | Correct default, but means you MUST build a deliberate error model (§4.9) or clients get opaque 500s. |
 | Testcontainers | 1.20.6 | Behind current. Bump when adding the first integration test. |
-| Redis | in compose, no dependency in `pom.xml` | Correct restraint. A caching layer built before a profiler says where the cost is becomes dead weight. Leave it uncabled until a measured hotspot exists. |
+| Redis | in compose, no dependency in `core/pom.xml` | Correct restraint. A caching layer built before a profiler says where the cost is becomes dead weight. Leave it uncabled until a measured hotspot exists. |
 | `.env` | committed to working tree, ignored by git | Verify `.gitignore` covers it and that no secret ever reached history. |
 
 **Judgement:** the foundation is clean and the obvious past mistakes have already been corrected. Nothing here needs undoing. This is a good place to start from.

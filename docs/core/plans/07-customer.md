@@ -1,7 +1,7 @@
 # Plan 07 — customer
 
 Status: draft for review · 2026-09-08 · no code written yet · supersedes the customer half of
-`docs/plans/06-partner.md`
+`docs/core/plans/06-partner.md`
 
 ## Why, and what's already decided
 
@@ -106,7 +106,7 @@ CREATE SCHEMA IF NOT EXISTS customer;  -- already declared in V1; CREATE TABLE t
 
 -- Organization-scoped. The foundation of a future CRM, built for real now: a pipeline stage
 -- distinct from status, a source (including e-commerce, for the not-yet-built integration to land
--- in later without a schema change), an owner, and an activity log. Plan: docs/plans/07-customer.md
+-- in later without a schema change), an owner, and an activity log. Plan: docs/core/plans/07-customer.md
 
 CREATE TABLE customer.customer
 (

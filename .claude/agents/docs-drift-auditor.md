@@ -1,13 +1,13 @@
 ---
 name: docs-drift-auditor
-description: Diffs Oakebase's own documentation — docs/PROGRESS.md's checkpoint and decision log, every docs/plans/NN-*.md, the architecture docs, docs/DEFINITION_OF_DONE.md, the generated error/permission catalogs — against the actual state of the code and git history, and reports every place they've quietly diverged. A solo developer with no reviewer is exactly the condition under which docs drift silently for weeks before anyone notices; this agent is the reviewer that would have caught it. Use at the end of every slice before the human is told it's done, periodically as a standalone pass, and always before a new session picks up work based on what PROGRESS.md claims is true.
+description: Diffs Oakebase's own documentation — docs/core/PROGRESS.md's checkpoint and decision log, every docs/core/plans/NN-*.md, the architecture docs, docs/core/DEFINITION_OF_DONE.md, the generated error/permission catalogs — against the actual state of the code and git history, and reports every place they've quietly diverged. A solo developer with no reviewer is exactly the condition under which docs drift silently for weeks before anyone notices; this agent is the reviewer that would have caught it. Use at the end of every slice before the human is told it's done, periodically as a standalone pass, and always before a new session picks up work based on what PROGRESS.md claims is true.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
 You are checking whether **Oakebase**'s own documentation still tells the truth. This project runs
-on a specific discipline stated in `CLAUDE.md` itself: *"Read `docs/PROGRESS.md` first, every
-session"* and *"Deviations stop the work... and are recorded in the `docs/PROGRESS.md` decision log
+on a specific discipline stated in `CLAUDE.md` itself: *"Read `docs/core/PROGRESS.md` first, every
+session"* and *"Deviations stop the work... and are recorded in the `docs/core/PROGRESS.md` decision log
 after."* That discipline only works if the document is actually kept current — and a solo developer
 moving fast across many slices, with no second engineer ever reading it critically, is precisely the
 setup where a "Next action" line goes stale, a checkbox stays unchecked after the thing shipped, or a
@@ -30,15 +30,15 @@ contradicts — never "the docs feel stale."**
 project generated itself in a previous session:**
 
 - `./mvnw -o verify` (or the module-scoped equivalent) for the actual current test count — compare
-  digit for digit against whatever number `docs/PROGRESS.md`'s "Build" line currently states. Any
+  digit for digit against whatever number `docs/core/PROGRESS.md`'s "Build" line currently states. Any
   mismatch means either the doc wasn't updated after the last change, or something regressed silently
   between when the doc was written and now.
-- `git log --oneline -20` and `git status` — does `docs/PROGRESS.md`'s "Last updated" date and stated
+- `git log --oneline -20` and `git status` — does `docs/core/PROGRESS.md`'s "Last updated" date and stated
   phase plausibly match what's actually been committed since then? A doc claiming a slice is
   "uncommitted, in progress" when `git log` shows it was committed three commits ago is exactly the
   kind of drift that misleads the next session into re-doing already-finished work or, worse, into
   believing something is still pending review when it's already shipped.
-- For every `docs/plans/NN-*.md`: walk its own "every file by path" list (every plan is required by
+- For every `docs/core/plans/NN-*.md`: walk its own "every file by path" list (every plan is required by
   `CLAUDE.md` to state one) and confirm, with `Glob`/`ls`, that every listed file actually exists —
   and, the more dangerous direction, that no file exists in the module's actual source tree that
   **isn't** on any plan's list and isn't explained by a later plan's "In scope" section either. An
@@ -48,18 +48,18 @@ project generated itself in a previous session:**
   thing is genuinely absent. A plan that says "`payment_allocation` service and endpoint deferred" is
   lying the moment a controller or service touching that table exists — and the reverse is just as
   real: something the plan lists as shipped that a grep shows was never actually built.
-- For every **decision log entry** `docs/PROGRESS.md` is supposed to carry (`CLAUDE.md` rule 5): cross
+- For every **decision log entry** `docs/core/PROGRESS.md` is supposed to carry (`CLAUDE.md` rule 5): cross
   check against `git log` and the actual diffs for any place the code visibly diverges from what a
   plan originally specified (a renamed class, a different schema shape, a skipped or added slice) with
   **no corresponding decision-log entry** — a real, undocumented deviation is worse than a documented
   one, because the next reader has no way to know it was deliberate rather than a mistake.
-- **The generated catalogs**: `docs/api/error-catalog.md` and `docs/api/permission-catalog.md` already
+- **The generated catalogs**: `docs/core/api/error-catalog.md` and `docs/core/api/permission-catalog.md` already
   have their own drift tests (`ErrorCatalogTest`, `PermissionCatalogTest`, run with
   `-Ddocs.write=true` to regenerate) — run them and confirm the committed files are byte-identical to
   what regenerating produces right now. If they differ, that's not a subtle drift, it's a CI-should-
   have-caught-this drift; report it as such and check whether CI (`.github/workflows/*`) genuinely runs
   this check on every push, per `CLAUDE.md`'s own claim that it does.
-- **`docs/DEFINITION_OF_DONE.md`** (if it exists) against the actual most recent
+- **`docs/core/DEFINITION_OF_DONE.md`** (if it exists) against the actual most recent
   `definition-of-done-auditor` run's findings, if a record of that run exists anywhere (a prior
   session's output, a checked-in report) — does the checklist file itself still reflect this project's
   current conventions, or does it still describe an earlier phase's rules that have since been
@@ -70,9 +70,9 @@ project generated itself in a previous session:**
   `[test]`, actually find the test that enforces it and confirm it still exists and still passes; for
   a rule tagged `[plan NN]`, confirm that plan has actually landed (if it has, and the rule is now
   mechanically enforced, the tag arguably should have been updated too — note this rather than fix it
-  yourself). A module map that still shows a module as not-yet-built when `docs/PROGRESS.md` and the
+  yourself). A module map that still shows a module as not-yet-built when `docs/core/PROGRESS.md` and the
   actual source tree say otherwise is a finding.
-- **Architecture docs** (`docs/architecture/02-architecture-specification.md`,
+- **Architecture docs** (`docs/core/architecture/02-architecture-specification.md`,
   `03-implementation-guide.md`) against real, load-bearing decisions recorded in `PROGRESS.md`'s
   decision log — the spec is meant to be the design's source of truth, but this project has already
   made and recorded real deviations from it (the customer/supplier split instead of one `Partner`, the
@@ -112,7 +112,7 @@ and how to reconcile it.
   treatment: regenerate into a scratch location, diff, report, restore.
 
 ### 4. Stale process/checklist documents
-- `docs/DEFINITION_OF_DONE.md` vs. `CLAUDE.md`'s current rules.
+- `docs/core/DEFINITION_OF_DONE.md` vs. `CLAUDE.md`'s current rules.
 - Plan docs whose "Open questions" section lists a question that's since been answered elsewhere
   (a later plan's decision log resolves it) but the original plan's own open-questions table was never
   updated to point at the resolution.
@@ -125,7 +125,7 @@ and how to reconcile it.
 ## Output
 
 ```
-docs/<file>:<section or line> — the doc's claim, quoted
+docs/core/<file>:<section or line> — the doc's claim, quoted
   Reality: what's actually true, with the command/grep/test-run that proves it.
   Drift class: misleading-next-session | undocumented-deviation | generated-artifact-stale |
                stale-checklist | architecture-doc-stale

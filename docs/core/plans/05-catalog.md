@@ -1,10 +1,10 @@
 # Plan 05 — catalog
 
-Status: implemented · 2026-09-03 · see `docs/PROGRESS.md`'s "catalog implementation complete" entry
+Status: implemented · 2026-09-03 · see `docs/core/PROGRESS.md`'s "catalog implementation complete" entry
 
 ## Why, and what's already decided
 
-Phase 2 of the roadmap (`docs/PROGRESS.md`). `catalog` is master data — product, category, UoM,
+Phase 2 of the roadmap (`docs/core/PROGRESS.md`). `catalog` is master data — product, category, UoM,
 tax code, price — and per spec §4.1 it's a *supporting* context: the goal is to finish it quickly
 and correctly, not to design it forever. `organization` is still the reference implementation for
 shape; this plan follows it wherever nothing new is being decided.
@@ -62,7 +62,7 @@ on "price varies by quality": that needs no schema at all — grade-A and grade-
 different `product` rows with two different `code`s, which this design already supports without
 any special handling.
 
-**A correction to the roadmap, not a question:** `docs/PROGRESS.md`'s Phase 2 checklist lists
+**A correction to the roadmap, not a question:** `docs/core/PROGRESS.md`'s Phase 2 checklist lists
 "batch master (product, batch no, manufactured/expiry dates)" under this phase. The spec's own
 module-ownership table (§5.1) assigns `batch` to **`inventory`**, not `catalog` — it lives in the
 ledger's grain, arrives with `stock_movement` and `stock_balance` in Phase 3, and creating it now
@@ -409,7 +409,7 @@ organization.
 `PRODUCT_CODE_TAKEN`, `PRODUCT_SHELF_LIFE_REQUIRED`, `UOM_NOT_FOUND`, `UOM_CODE_TAKEN`,
 `TAX_CODE_NOT_FOUND`, `TAX_CODE_TAKEN`, `CONVERSION_NOT_FOUND`, `CONVERSION_EXISTS`,
 `CONVERSION_SAME_UNIT`, `PRICE_NOT_FOUND`. Same taxonomy shape as `IdentityError`/`OrganizationError`
-— `MODULE.CONDITION`, generated into `docs/api/error-catalog.md`.
+— `MODULE.CONDITION`, generated into `docs/core/api/error-catalog.md`.
 
 ## Permissions
 
