@@ -31,7 +31,7 @@ import java.util.UUID;
 @Table(name = "account", schema = "identity")
 public class Account extends AuditableEntity {
 
-    /** Immutable: it appears in audit entries, and changing it would rewrite who did what. */
+    /* Immutable: it appears in audit entries, and changing it would rewrite who did what. */
     /**
      * The organization this account belongs to. Immutable, like the username and for the same
      * reason: it is what past audit entries were attributable within, and moving the account would

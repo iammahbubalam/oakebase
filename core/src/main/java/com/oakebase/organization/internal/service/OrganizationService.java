@@ -117,7 +117,7 @@ public class OrganizationService implements OrganizationQuery {
     }
 
     @Transactional
-    /**
+    /*
      * @param expectedVersion the version the caller's {@code If-Match} named. Compared here, inside
      *                        the writing transaction, because a comparison made in an earlier
      *                        read-only transaction cannot see a change committed between the two —

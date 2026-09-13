@@ -11,7 +11,7 @@ public record StockMovementView(
         UUID id,
         UUID warehouseId,
         UUID productId,
-        /** {@code null} for an untracked product — the nil-uuid sentinel never leaves this module. */
+        /* {@code null} for an untracked product — the nil-uuid sentinel never leaves this module. */
         UUID batchId,
         BigDecimal quantity,
         BigDecimal unitCost,
@@ -23,6 +23,6 @@ public record StockMovementView(
         UUID sourceDocId,
         Instant occurredAt,
         Instant createdAt,
-        /** The principal who posted it, or {@code null} for a movement posted with no principal. */
+        /* The principal who posted it, or {@code null} for a movement posted with no principal. */
         UUID createdBy) {
 }

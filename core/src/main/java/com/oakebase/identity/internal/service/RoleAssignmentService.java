@@ -190,7 +190,7 @@ public class RoleAssignmentService {
         return assignments.findByAccountId(accountId);
     }
 
-    /**
+    /*
      * A grant over a scope that does not exist would sit in the table matching nothing — access
      * that looks granted and is not. Cross-module, so there is no foreign key to catch it (spec
      * §7.1); this check is what stands in for one.

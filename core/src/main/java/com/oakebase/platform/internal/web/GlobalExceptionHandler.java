@@ -106,7 +106,7 @@ public class GlobalExceptionHandler {
                 "the request could not be read", List.of());
     }
 
-    /**
+    /*
      * Thrown by an aggregate rejecting a value the web layer should have caught — a blank name, a
      * null reference. A 400 is right for the caller, but it also means validation is missing one
      * layer up, so it is logged at warn.

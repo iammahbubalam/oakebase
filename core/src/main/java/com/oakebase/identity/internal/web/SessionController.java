@@ -64,7 +64,7 @@ class SessionController {
         return ResponseEntity.noContent().build();
     }
 
-    /**
+    /*
      * Ends every session for another account — the lost-phone answer.
      *
      * <p>Permissioned and scoped like everything else. {@code scope} names where the caller claims

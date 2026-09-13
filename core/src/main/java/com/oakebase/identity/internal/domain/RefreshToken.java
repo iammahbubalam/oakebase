@@ -118,7 +118,7 @@ public class RefreshToken {
         this.expiresAt = slidingExpiry.isBefore(absoluteExpiry) ? slidingExpiry : absoluteExpiry;
     }
 
-    /** The first token of a new family — one login, one family. */
+    /* The first token of a new family — one login, one family. */
     /**
      * A brand-new session. The family starts now, so the absolute cap runs from this sign-in.
      */
@@ -129,7 +129,7 @@ public class RefreshToken {
                 deviceIdHash, deviceLabel, ip, ttl, maxFamilyLifetime);
     }
 
-    /**
+    /*
      * Builds the successor for this token: same family, same device, new value.
      *
      * <p>It does <strong>not</strong> spend the predecessor. That is done by a single conditional

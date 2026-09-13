@@ -85,7 +85,7 @@ public class TaxCodeService implements TaxCodeQuery {
     }
 
     @Transactional
-    /**
+    /*
      * @param expectedVersion the version the caller's {@code If-Match} named, compared inside the
      *                        writing transaction — see {@code WarehouseService.update}.
      */

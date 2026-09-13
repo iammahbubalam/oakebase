@@ -84,7 +84,7 @@ public class RoleService {
      * role that already exceeds their authority is not one they may extend by any amount.
      */
     @Transactional
-    /**
+    /*
      * @param expectedVersion the version the caller's {@code If-Match} named. Compared here, inside
      *                        the writing transaction, because a comparison made in an earlier
      *                        read-only transaction cannot see a change committed between the two —

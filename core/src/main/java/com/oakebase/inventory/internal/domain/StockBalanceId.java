@@ -11,6 +11,8 @@ import java.util.UUID;
  * second identity for the same fact.
  */
 public class StockBalanceId implements Serializable {
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
 
     private UUID warehouseId;
     private UUID productId;

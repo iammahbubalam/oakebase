@@ -16,7 +16,7 @@ public record CreateJournalEntryRequest(
         @NotNull UUID organizationId,
         UUID branchId,
         @NotNull Instant occurredAt,
-        /** {@code MANUAL} when omitted. */
+        /* {@code MANUAL} when omitted. */
         ManualJournalType sourceDocType,
         @Size(max = 500) String memo,
         @NotEmpty @Valid List<JournalLineRequest> lines) {
