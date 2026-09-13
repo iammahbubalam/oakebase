@@ -7,6 +7,6 @@ import java.util.UUID;
 
 public record CreateFiscalYearRequest(
         @NotNull UUID organizationId,
-        /** Omit to take the organization's fiscal-year start month for the current year. */
+        /* Omit to take the organization's fiscal-year start month for the current year. */
         LocalDate startsOn) {
 }

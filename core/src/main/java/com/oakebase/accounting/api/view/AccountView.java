@@ -15,10 +15,10 @@ public record AccountView(
         String name,
         AccountType accountType,
         NormalBalance normalBalance,
-        /** {@code null} for a top-level heading. */
+        /* {@code null} for a top-level heading. */
         UUID parentId,
         boolean postable,
-        /** {@code null} for an ordinary account. */
+        /* {@code null} for an ordinary account. */
         AccountRole role,
         LifecycleStatus status,
         long version) {

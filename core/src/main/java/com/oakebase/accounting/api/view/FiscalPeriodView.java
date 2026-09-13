@@ -14,9 +14,9 @@ public record FiscalPeriodView(
         LocalDate startsOn,
         LocalDate endsOn,
         FiscalStatus status,
-        /** {@code null} while the period is open. */
+        /* {@code null} while the period is open. */
         Instant closedAt,
-        /** {@code null} while the period is open. */
+        /* {@code null} while the period is open. */
         UUID closedBy,
         long version) {
 }

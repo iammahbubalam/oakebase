@@ -17,7 +17,7 @@ public record JournalEntryView(
         Instant occurredAt,
         String sourceDocType,
         UUID sourceDocId,
-        /** Set only on a {@code REVERSAL} entry — the entry it reverses. */
+        /* Set only on a {@code REVERSAL} entry — the entry it reverses. */
         UUID reversalOfId,
         String memo,
         Instant createdAt,

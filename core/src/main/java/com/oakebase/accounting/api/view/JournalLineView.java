@@ -12,9 +12,9 @@ public record JournalLineView(
         BigDecimal debit,
         BigDecimal credit,
         String currencyCode,
-        /** Set on a line against the AR control account — the receivable for this customer. */
+        /* Set on a line against the AR control account — the receivable for this customer. */
         UUID customerId,
-        /** Set on a line against the AP control account — the payable for this supplier. */
+        /* Set on a line against the AP control account — the payable for this supplier. */
         UUID supplierId,
         UUID projectId,
         UUID costCenterId,

@@ -34,7 +34,6 @@ public enum Problem {
     /** No caller at all: absent, malformed or expired credentials. */
     UNAUTHENTICATED,
 
-    /** Too many attempts, too quickly. The caller should back off and retry later. */
     /**
      * The request did not use this endpoint's HTTP contract: wrong method, a body in a media type
      * the endpoint does not read, or a demand for a representation it cannot produce.

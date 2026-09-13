@@ -15,13 +15,13 @@ public record CreateAccountRequest(
         @NotNull Code code,
         @NotBlank @Size(max = 200) String name,
         @NotNull AccountType accountType,
-        /** Omit to take the type's default side; set it for a contra account. */
+        /* Omit to take the type's default side; set it for a contra account. */
         NormalBalance normalBalance,
         UUID parentId,
         Boolean postable,
         AccountRole role) {
 
-    /** A leaf by default — most accounts are postable; a heading opts out. */
+        /* A leaf by default — most accounts are postable; a heading opts out. */
     public boolean postableOrDefault() {
         return postable == null || postable;
     }
