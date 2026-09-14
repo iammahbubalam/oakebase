@@ -14,6 +14,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
+import com.oakebase.shared.LifecycleStatus;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -160,15 +161,20 @@ public class AccountService {
         return toView(requireReadable(id));
     }
 
-    /** All-or-nothing by organization scope, same as {@code SupplierService.listFor}. */
+    /**
+     * All-or-nothing by organization scope, same as {@code SupplierService.listFor}.
+     *
+     * @param status {@code null} lists every account; otherwise only that status.
+     */
     @Transactional(readOnly = true)
-    public List<AccountView> listFor(UUID organizationId) {
+    public List<AccountView> listFor(UUID organizationId, LifecycleStatus status) {
         if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
             return List.of();
         }
-        return accounts.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
-                .map(AccountService::toView)
-                .toList();
+        List<LedgerAccount> found = status == null
+                ? accounts.findByOrganizationIdOrderByCodeAsc(organizationId)
+                : accounts.findByOrganizationIdAndStatusOrderByCodeAsc(organizationId, status);
+        return found.stream().map(AccountService::toView).toList();
     }
 
     // ---------------------------------------------------------------- helpers

@@ -7,6 +7,7 @@ import com.oakebase.accounting.internal.service.command.UpdateAccountCommand;
 import com.oakebase.accounting.internal.web.request.CreateAccountRequest;
 import com.oakebase.accounting.internal.web.request.UpdateAccountRequest;
 import com.oakebase.platform.api.web.ETag;
+import com.oakebase.shared.LifecycleStatus;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -28,8 +29,9 @@ class AccountController {
     }
 
     @GetMapping
-    List<AccountView> list(@RequestParam UUID organizationId) {
-        return accounts.listFor(organizationId);
+    List<AccountView> list(@RequestParam UUID organizationId,
+                          @RequestParam(required = false) LifecycleStatus status) {
+        return accounts.listFor(organizationId, status);
     }
 
     @GetMapping("/{id}")

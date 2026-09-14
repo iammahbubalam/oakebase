@@ -1,7 +1,9 @@
 # Plan 10 — accounting (the general ledger)
 
-Status: draft for review · 2026-09-10 (rev. after the "how does the industry model a company's
-whole money history" discussion) · slice 1 (`SequenceService`) written, uncommitted; nothing else
+Status: **shipped** — all 8 slices landed, `module-auditor` and `definition-of-done-auditor` both
+run and their findings fixed (2026-09-14, `docs/core/PROGRESS.md` decision log). Originally
+"draft for review · 2026-09-10 (rev. after the 'how does the industry model a company's whole
+money history' discussion)".
 
 ## Why, and what's already decided
 
@@ -544,8 +546,15 @@ public interface SupplierExposureQuery {
 - `ACCOUNT_NOT_FOUND` (404), `ACCOUNT_CODE_TAKEN` (409), `ACCOUNT_ROLE_TAKEN` (409),
   `ACCOUNT_NOT_POSTABLE` (422 — a line names a non-leaf/non-postable account),
   `ACCOUNT_ORGANIZATION_MISMATCH` (422 — a line's account or the entry's `branchId` belongs to a
-  different org than the entry), `ACCOUNT_PARENT_NOT_SAME_ORGANIZATION` (409),
-  `ACCOUNT_IN_USE` (409 — archive blocked; deferred guard).
+  different org than the entry), `ACCOUNT_PARENT_INVALID` (409 — shipped name for what this
+  section originally called `ACCOUNT_PARENT_NOT_SAME_ORGANIZATION`; covers both wrong-org and a
+  parent-cycle, not just the former), `ACCOUNT_ORGANIZATION_INACTIVE` (409 — added during
+  implementation, not originally listed here: the organization named on create/activate does not
+  exist or is archived), `ACCOUNT_IN_USE` (409 — archiving refused while any `journal_line`
+  references the account; shipped in the definition-of-done pass, 2026-09-14, once `journal_line`
+  existed to check against — see decision log), `PERIOD_LOCK_TIMEOUT` (409 — added 2026-09-14: the
+  fiscal-period `FOR UPDATE` wait on post now has a bounded `lock_timeout` instead of blocking a
+  stalled caller forever).
 - `FISCAL_YEAR_OVERLAPS` (409), `FISCAL_YEAR_NOT_FOUND` (404), `FISCAL_PERIOD_NOT_FOUND` (404),
   `PERIOD_CLOSED` (422 — post into a closed period), `PERIOD_ALREADY_CLOSED` (409),
   `PERIOD_ALREADY_OPEN` (409), `PERIOD_HAS_UNPOSTED_DOCUMENTS` (409 — deferred check),

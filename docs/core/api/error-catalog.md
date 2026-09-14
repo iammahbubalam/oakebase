@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 119 | 11 |
+| 120 | 11 |
 
 ## ACCOUNTING
 
@@ -46,6 +46,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.PERIOD_ALREADY_OPEN` | conflict | The fiscal period is already open. |
 | `ACCOUNTING.PERIOD_CLOSED` | unprocessable | The fiscal period that date falls in is closed. Reopen it or post into an open period. |
 | `ACCOUNTING.PERIOD_HAS_UNPOSTED_DOCUMENTS` | conflict | The fiscal period still has unposted documents in it and cannot be closed. (The check itself lands with purchasing/sales, which own the documents.) |
+| `ACCOUNTING.PERIOD_LOCK_TIMEOUT` | conflict | Another posting is holding this fiscal period locked. Retry shortly. |
 
 ## BRANCH
 

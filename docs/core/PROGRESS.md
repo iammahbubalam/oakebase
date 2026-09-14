@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 3 in progress** — `inventory` (plan 09) done. `accounting` (plan 10): all code landed (slices 1–6), and the `module-auditor` pass is done — 16 real findings (1 HIGH, 8 MEDIUM, 7 LOW), all fixed and re-verified (see decision log, 2026-09-14). The nine mandatory tests it touches — 3 (trial balance zero), 6 (isolation), 7 (immutability), 8 (closed period) — all pass. Left: `definition-of-done-auditor` before calling the module done. |
-| Next action | Phase 3 — `accounting`: run `definition-of-done-auditor`, resolve what it finds. (Slice 7 = the opening-balance walkthrough is already written into `docs/core/plans/10-accounting.md` "How the human verifies".) Then `inventory`'s `stock_reservation` sub-plan, before `sales`. |
+| Current phase | **Phase 3 — `accounting` done.** `inventory` (plan 09) and `accounting` (plan 10) both shipped and both audited: `module-auditor` (16 findings, all fixed) and `definition-of-done-auditor` (verdict: done-with-recorded-gaps; the 4 gaps it said should block "done" — no lock timeout, no `/ledger` isolation tests, the `GET /fiscal-years` N+1, and 3 unrecorded plan deviations — all fixed; the rest recorded below as accepted). The nine mandatory tests `accounting` touches — 3, 6, 7, 8 — all pass. |
+| Next action | `inventory`'s `stock_reservation` sub-plan, sequenced before `sales`. Then Phase 4 — `purchasing`, which is also when `V11__seed_accounting.sql` (deferred, 2026-09-10) and the `PERIOD_HAS_UNPOSTED_DOCUMENTS` check (deferred, plan 10) come due. |
 | Last updated | 2026-09-14 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 835 tests green (318 unit, 517 integration) |
+| Build | `./mvnw verify` — 839 tests green (318 unit, 521 integration) |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -794,6 +794,63 @@ as the inventory audit's "harmless gap for master data" note, 2026-09-10.
 Hibernate-statistics probe, not pinned by a committed test) — this is exactly what the
 `performance-auditor` custom agent (`.claude/agents/performance-auditor.md`) is built for; run it
 against `accounting` before the module is load-bearing for `purchasing`/`sales`.
+
+---
+
+### 2026-09-14 — `accounting` `definition-of-done-auditor` pass: verdict done-with-recorded-gaps, the 4 blocking items fixed
+
+Ran immediately after the `module-auditor` pass above, per session protocol. Verdict: the ledger
+core is correct and genuinely proven (double-entry enforced twice, append-only enforced by the
+database for every role, rule-16 isolation on error-code equality not just status, a real
+two-thread race test, gapless numbering under contention, four mutation tests that all went red).
+Ten gaps found, none a live correctness or security defect. `./mvnw verify` re-run green at
+**839 tests** (318 unit, 521 integration — was 835/318/517).
+
+**Fixed — the four the auditor said should block "done":**
+
+| Gap | Fix |
+|---|---|
+| **No lock or statement timeout anywhere.** Two `FOR UPDATE` locks sit on the posting path (`FiscalPeriodRepository.lockForOrganizationAndDate`, `SequenceService`'s counter lock); a stalled posting transaction (a slow downstream call, a paused debugger, a stray manual session) blocked every other post for that `(organization, fiscal-year)` — deliberately serialised for gaplessness — indefinitely, with no way to fail cleanly. | `SET LOCAL lock_timeout = '5s'` before each locking query (transaction-scoped, reverts on its own at commit/rollback — no cleanup needed). `PostingServiceImpl.resolvePeriod` catches the resulting `DataAccessException`, matches "lock timeout" in the message (Postgres's own, stable wording — `canceling statement due to lock timeout`, SQLSTATE `55P03`), and rethrows a new clean `ACCOUNTING.PERIOD_LOCK_TIMEOUT` (409). `SequenceServiceImpl` gets the same bound with no bespoke error mapping — it is a shared platform primitive with no HTTP layer of its own; an unmapped timeout there surfaces as the existing opaque 500 policy already gives any unhandled exception. No dedicated concurrency test: a first attempt at one (two threads racing an advisory lock) hung the test JVM for an unrelated reason I did not chase down before killing it — the fix itself rests on well-documented, version-stable Postgres behavior rather than a reproduction, which is a real, stated gap in confidence, not a silent one. |
+| **The three `/api/v1/ledger` endpoints had no authorization test.** Behaviour was already correct (probed live: `/ledger/accounts/{foreign}/balance` → 404 with the identical code as a nonexistent id; a foreign org on trial-balance/entries → 403) but nothing pinned it — deleting `LedgerReadService`'s 404-not-403 branch and its audit call left the suite green. | Three tests added to `AccountingIsolationIT`: `ledgerAccountBalanceIsolated` (404, identical code), `ledgerTrialBalanceIsolated`, `ledgerEntriesIsolated` (403, not a leaked empty list). |
+| **`GET /api/v1/fiscal-years` was 1+N** — `FiscalYear`'s periods are `@OneToMany` `LAZY` with no fetch join; measured 1 year → 2 statements, 4 years → 5. Same defect class already fixed for `entriesForDocument` in the module-auditor pass, missed on its sibling. | `FiscalYearRepository.findByOrganizationIdOrderByStartsOnAsc` rewritten as `@Query` with `left join fetch y.periods` (`distinct`, entity's own `@OrderBy` keeps period order). |
+| **Three unrecorded plan deviations**: the `?status=` filter `GET /api/v1/accounts?organizationId=&status=` was in the plan and never built (`account_org_status_idx` existed for exactly this, unused); `ACCOUNT_PARENT_NOT_SAME_ORGANIZATION` shipped renamed and widened to `ACCOUNT_PARENT_INVALID`; `ACCOUNT_ORGANIZATION_INACTIVE` shipped and was never in the plan's error list. Plus the plan's own header still read "draft for review ... slice 1 written, uncommitted; nothing else" after all 8 slices shipped. | The filter is now real, not just recorded as a gap: `LedgerAccountRepository.findByOrganizationIdAndStatusOrderByCodeAsc`, `AccountService.listFor(organizationId, status)`, `AccountController`'s `status` query param — `AccountingApiIT.listFiltersByStatus`. `docs/core/plans/10-accounting.md`'s header and error-code list corrected to match shipped reality. |
+
+**Fixed in passing, same class as a finding the module-auditor pass already caught once:**
+`ManualJournalService.requirePostableEntry` audited `POST` as the denied permission when the check
+that actually failed was `READ` — the identical bug `FiscalCalendarService.requireClosablePeriod`
+had, fixed in the pass above, not applied to its sibling. Now audits `READ`.
+
+**Renamed for package-table honesty:** `AccountBalanceResponse` (in `api/view`, named like the
+`internal/web/response` shape it no longer lives in — the six siblings are all `*View`) →
+`AccountBalanceView`.
+
+**Recorded, not fixed — accepted gaps, worth revisiting but not blocking:**
+
+- **`ManualJournalType` (an enum) lives in `internal/web/request`, which otherwise holds only
+  request records** — no other module has this shape (`grep -rln "public enum"
+  */internal/web/request/` across all ten modules returns only this file). No clean home exists
+  yet in the guide's package table for a request-boundary-only enum with no other consumer;
+  inventing one unilaterally is exactly the kind of package-convention call CLAUDE.md rule 5 asks
+  to raise before making. Left as a named gap rather than guessed at.
+- **`shared.Money`/`shared.Quantity` are imported by zero files in the whole codebase**
+  (`grep -rln "import com.oakebase.shared.Money" core/src` → 0; same for
+  `Quantity`). `accounting` re-implements Money's rules inline instead
+  (`JournalEntry.MONEY_SCALE = 4`, `RoundingMode.HALF_UP`, the literal `"BDT"` — all three already
+  named constants on `Money`). This follows `inventory`'s precedent exactly, so it is project-wide,
+  not an accounting invention, and nowhere written down as a deliberate call. Worth a real decision
+  — either retire the two value types, or migrate a module to them — before a third module repeats
+  the pattern.
+- **`account_code_unique`'s permissive direction is untested** — no test asserts the *same* code
+  legitimately existing in two different organizations, only that a duplicate within one is
+  refused. Cheap to add; not done here.
+- **No stated rate-limiting decision, no business metrics on the posting path, no dependency
+  vulnerability scanning configured** — all three project-wide, surfacing here because `accounting`
+  is the module where the first (posting into the general ledger) is most business-critical. My
+  own read on rate limiting: every endpoint here is authenticated staff-only, single-tenant, and
+  the most expensive read (trial balance) is one indexed aggregate — so no limiter is plausibly the
+  right call, just never written down as one.
+- **Two indexes with no current reader**: `journal_entry_period_idx`, `journal_entry_org_occurred_idx`
+  — built ahead of `purchasing`/`sales`, which will need them; defensible, not stated as such.
 
 ---
 

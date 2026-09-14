@@ -74,7 +74,9 @@ public enum AccountingError implements ErrorCode {
             "That journal entry has already been reversed. An entry can be reversed at most once."),
     CANNOT_REVERSE_A_REVERSAL("ACCOUNTING.CANNOT_REVERSE_A_REVERSAL", Problem.CONFLICT,
             "That journal entry is itself a reversal and cannot be reversed. Reverse the original "
-                    + "instead.");
+                    + "instead."),
+    PERIOD_LOCK_TIMEOUT("ACCOUNTING.PERIOD_LOCK_TIMEOUT", Problem.CONFLICT,
+            "Another posting is holding this fiscal period locked. Retry shortly.");
 
     private final String code;
     private final Problem problem;

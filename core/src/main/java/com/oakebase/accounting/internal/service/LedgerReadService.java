@@ -1,7 +1,7 @@
 package com.oakebase.accounting.internal.service;
 
 import com.oakebase.accounting.api.query.LedgerQuery;
-import com.oakebase.accounting.api.view.AccountBalanceResponse;
+import com.oakebase.accounting.api.view.AccountBalanceView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
@@ -47,7 +47,7 @@ public class LedgerReadService {
         return ledger.trialBalance(organizationId, fiscalYearId, asOf);
     }
 
-    public AccountBalanceResponse accountBalance(UUID accountId, Instant asOf) {
+    public AccountBalanceView accountBalance(UUID accountId, Instant asOf) {
         UUID organizationId = accounts.findOrganizationIdById(accountId)
                 .orElseThrow(() -> DomainException.notFound(ACCOUNT_NOT_FOUND, "account", accountId));
         if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
@@ -58,7 +58,7 @@ public class LedgerReadService {
                     "principal", authorization.current().id().toString()));
             throw DomainException.notFound(ACCOUNT_NOT_FOUND, "account", accountId);
         }
-        return new AccountBalanceResponse(accountId, asOf, ledger.accountBalance(accountId, asOf));
+        return new AccountBalanceView(accountId, asOf, ledger.accountBalance(accountId, asOf));
     }
 
     /** Traceability for one source document. Results are filtered to the caller's organization. */

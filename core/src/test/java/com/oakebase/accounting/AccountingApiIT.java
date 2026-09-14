@@ -249,6 +249,38 @@ class AccountingApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("?status= filters the account list")
+    void listFiltersByStatus() throws Exception {
+        JsonNode active = createAccount("""
+                {"organizationId":"%s","code":"6000","name":"Active Acc","accountType":"EXPENSE"}
+                """.formatted(organization));
+        JsonNode toArchive = createAccount("""
+                {"organizationId":"%s","code":"6001","name":"Will Archive","accountType":"EXPENSE"}
+                """.formatted(organization));
+        perform(post(ACCOUNTS + "/" + toArchive.get("id").stringValue() + "/archive")).andReturn();
+
+        String activeOnly = perform(get(ACCOUNTS)
+                        .param("organizationId", organization.toString())
+                        .param("status", "ACTIVE"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(json.readTree(activeOnly)).hasSize(1);
+        assertThat(json.readTree(activeOnly).get(0).get("id").stringValue())
+                .isEqualTo(active.get("id").stringValue());
+
+        String archivedOnly = perform(get(ACCOUNTS)
+                        .param("organizationId", organization.toString())
+                        .param("status", "ARCHIVED"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(json.readTree(archivedOnly)).hasSize(1);
+        assertThat(json.readTree(archivedOnly).get(0).get("id").stringValue())
+                .isEqualTo(toArchive.get("id").stringValue());
+
+        String all = perform(get(ACCOUNTS).param("organizationId", organization.toString()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(json.readTree(all)).hasSize(2);
+    }
+
+    @Test
     @DisplayName("archiving an account that has journal lines posted against it is 409 ACCOUNT_IN_USE")
     void archiveInUseIs409() throws Exception {
         JsonNode account = createAccount("""

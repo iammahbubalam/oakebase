@@ -47,6 +47,10 @@ class SequenceServiceImpl implements SequenceService {
         }
 
         jdbc.update(INSERT_IF_ABSENT, ref.scopeId(), ref.series(), ref.periodKey(), ref.prefix());
+        // Bounds the FOR UPDATE wait below — a stalled caller must not be able to block every
+        // other document number in this series indefinitely. SET LOCAL is transaction-scoped and
+        // reverts on its own at commit/rollback.
+        jdbc.execute("SET LOCAL lock_timeout = '5s'");
         Long current = jdbc.queryForObject(LOCK_AND_READ, Long.class,
                 ref.scopeId(), ref.series(), ref.periodKey());
         jdbc.update(ADVANCE, ref.scopeId(), ref.series(), ref.periodKey());

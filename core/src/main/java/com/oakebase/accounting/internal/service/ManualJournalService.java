@@ -82,7 +82,9 @@ public class ManualJournalService {
         UUID organizationId = entries.findOrganizationIdById(entryId)
                 .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
         if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
-            recordDenial(entryId, AccountingPermission.POST.code());
+            // READ is the check that just failed — record that, not POST (checked next, and only
+            // reached if this one passes). Same fix as FiscalCalendarService.requireClosablePeriod.
+            recordDenial(entryId, AccountingPermission.READ.code());
             throw DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId);
         }
         authorization.require(AccountingPermission.POST, ScopeRef.organization(organizationId));

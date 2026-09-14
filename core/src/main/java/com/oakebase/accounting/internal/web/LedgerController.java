@@ -1,6 +1,6 @@
 package com.oakebase.accounting.internal.web;
 
-import com.oakebase.accounting.api.view.AccountBalanceResponse;
+import com.oakebase.accounting.api.view.AccountBalanceView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.service.LedgerReadService;
@@ -35,7 +35,7 @@ class LedgerController {
     }
 
     @GetMapping("/accounts/{accountId}/balance")
-    AccountBalanceResponse accountBalance(
+    AccountBalanceView accountBalance(
             @PathVariable UUID accountId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant asOf) {
         return ledger.accountBalance(accountId, asOf);

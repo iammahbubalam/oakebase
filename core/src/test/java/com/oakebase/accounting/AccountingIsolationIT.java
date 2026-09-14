@@ -205,4 +205,35 @@ class AccountingIsolationIT extends AbstractIntegrationTest {
     void unauthenticated() throws Exception {
         mvc.perform(get("/api/v1/accounts/" + accountInB)).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("/ledger/accounts/{id}/balance for a foreign account is 404, the same code as a nonexistent id")
+    void ledgerAccountBalanceIsolated() throws Exception {
+        String foreign = asStaff(get("/api/v1/ledger/accounts/" + accountInB + "/balance"))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        String absent = asStaff(get("/api/v1/ledger/accounts/" + UUID.randomUUID() + "/balance"))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(foreign, "$.code")).isEqualTo(JsonPath.read(absent, "$.code"));
+    }
+
+    @Test
+    @DisplayName("/ledger/trial-balance for a foreign organization is 403, not a leaked empty result")
+    void ledgerTrialBalanceIsolated() throws Exception {
+        asStaff(get("/api/v1/ledger/trial-balance")
+                .param("organizationId", orgB.toString())
+                .param("fiscalYearId", yearInB.toString()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("/ledger/entries for a foreign organization is 403")
+    void ledgerEntriesIsolated() throws Exception {
+        asStaff(get("/api/v1/ledger/entries")
+                .param("organizationId", orgB.toString())
+                .param("sourceDocType", "MANUAL")
+                .param("sourceDocId", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden());
+    }
 }

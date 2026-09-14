@@ -19,7 +19,9 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,7 @@ import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ORG
 import static com.oakebase.accounting.internal.error.AccountingError.ALREADY_REVERSED;
 import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_NOT_FOUND;
 import static com.oakebase.accounting.internal.error.AccountingError.NO_PERIOD_FOR_DATE;
+import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_LOCK_TIMEOUT;
 
 /**
  * The engine behind {@link PostingService}. Resolves and locks the fiscal period {@code occurredAt}
@@ -59,11 +62,12 @@ public class PostingServiceImpl implements PostingService {
     private final OrganizationQuery organizations;
     private final BranchQuery branches;
     private final AuthorizationService authorization;
+    private final JdbcTemplate jdbc;
 
     PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
                        JournalEntryRepository entries, SequenceService sequences,
                        OrganizationQuery organizations, BranchQuery branches,
-                       AuthorizationService authorization) {
+                       AuthorizationService authorization, JdbcTemplate jdbc) {
         this.accounts = accounts;
         this.periods = periods;
         this.entries = entries;
@@ -71,6 +75,7 @@ public class PostingServiceImpl implements PostingService {
         this.organizations = organizations;
         this.branches = branches;
         this.authorization = authorization;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -133,10 +138,26 @@ public class PostingServiceImpl implements PostingService {
 
     private FiscalPeriod resolvePeriod(UUID organizationId, Instant occurredAt) {
         LocalDate date = occurredAt.atZone(organizations.timezoneOf(organizationId)).toLocalDate();
-        return periods.lockForOrganizationAndDate(organizationId, date)
-                .orElseThrow(() -> new DomainException(NO_PERIOD_FOR_DATE,
-                        "no fiscal period covers " + date + " for organization " + organizationId));
-        // PERIOD_CLOSED is raised by JournalEntry.post / .reverse once it has the (locked) period.
+        // Bound the FOR UPDATE wait below — without this, a stalled posting transaction (a slow
+        // downstream call, a paused debugger, a stray manual session) blocks every other post for
+        // this (organization, fiscal-year) indefinitely, since entry_no numbering is deliberately
+        // serialised for gaplessness. SET LOCAL is transaction-scoped and reverts at commit/
+        // rollback on its own, so nothing needs to reset it.
+        jdbc.execute("SET LOCAL lock_timeout = '5s'");
+        try {
+            return periods.lockForOrganizationAndDate(organizationId, date)
+                    .orElseThrow(() -> new DomainException(NO_PERIOD_FOR_DATE,
+                            "no fiscal period covers " + date + " for organization " + organizationId));
+            // PERIOD_CLOSED is raised by JournalEntry.post / .reverse once it has the (locked) period.
+        } catch (DataAccessException e) {
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && message.toLowerCase(java.util.Locale.ROOT).contains("lock timeout")) {
+                throw new DomainException(PERIOD_LOCK_TIMEOUT,
+                        "timed out waiting for the fiscal period covering " + date
+                                + " for organization " + organizationId);
+            }
+            throw e;
+        }
     }
 
     private List<PostingLine> resolveLines(UUID organizationId, List<JournalLineCommand> lines) {
