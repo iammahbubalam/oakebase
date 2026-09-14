@@ -91,6 +91,18 @@ public class Batch extends AuditableEntity {
         status = BatchStatus.ACTIVE;
     }
 
+    /**
+     * Called only by {@code BatchExpirySweeper} — no public HTTP or published-API path. A no-op on
+     * a batch that is not {@code ACTIVE}: a {@code BLOCKED} batch is deliberately left alone (plan
+     * 11 — auto-relabelling a recall as a shelf-life expiry would erase why it's unavailable), and
+     * an already-{@code EXPIRED} one is simply already where this was going.
+     */
+    public void expire() {
+        if (status == BatchStatus.ACTIVE) {
+            status = BatchStatus.EXPIRED;
+        }
+    }
+
     /** Whether an issue may be posted against this batch right now. */
     public void requireIssuable() {
         if (!status.isIssuable()) {

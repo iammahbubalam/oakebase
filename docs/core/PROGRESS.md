@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 3 — `accounting` done.** `inventory` (plan 09) and `accounting` (plan 10) both shipped and both audited: `module-auditor` (16 findings, all fixed) and `definition-of-done-auditor` (verdict: done-with-recorded-gaps; the 4 gaps it said should block "done" — no lock timeout, no `/ledger` isolation tests, the `GET /fiscal-years` N+1, and 3 unrecorded plan deviations — all fixed; the rest recorded below as accepted). The nine mandatory tests `accounting` touches — 3, 6, 7, 8 — all pass. |
-| Next action | `inventory`'s `stock_reservation` sub-plan, sequenced before `sales`. Then Phase 4 — `purchasing`, which is also when `V11__seed_accounting.sql` (deferred, 2026-09-10) and the `PERIOD_HAS_UNPOSTED_DOCUMENTS` check (deferred, plan 10) come due. |
-| Last updated | 2026-09-14 |
-| Blocked on | nothing |
-| Build | `./mvnw verify` — 839 tests green (318 unit, 521 integration) |
+| Current phase | **Phase 3 done — inventory, accounting, and inventory's stock_reservation sub-plan (11) all shipped.** `inventory` (plan 09), `accounting` (plan 10) and `stock_reservation` (plan 11) all audited/reviewed before or immediately after shipping. Plan 11 in particular went through a three-agent design review (business-scenario-simulator, business-rules-auditor, database-design-auditor) against the plan **before any code was written** — 18 real defects caught and fixed at the design stage, two left as owner policy questions. Tests 2 and 4 both have reservation-specific instances now, alongside the ones plan 09 already shipped. |
+| Next action | Phase 4 — `purchasing`. That's also when the deferred `V12__seed_accounting.sql` (renumbered — V11 is now `stock_reservation`'s, see below) and the `PERIOD_HAS_UNPOSTED_DOCUMENTS` check (deferred, plan 10) come due, and when open question 1/2 from plan 11 (shelf-life floor, adjustment-vs-reservation policy) get real-world signal from an actual caller. |
+| Last updated | 2026-09-15 |
+| Blocked on | Two owner decisions, non-blocking for further work: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired" (plan 11, open question 1)? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it (plan 11, open question 2)? |
+| Build | `./mvnw verify` — 875 tests green (318 unit, 557 integration) |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -851,6 +851,59 @@ had, fixed in the pass above, not applied to its sibling. Now audits `READ`.
   right call, just never written down as one.
 - **Two indexes with no current reader**: `journal_entry_period_idx`, `journal_entry_org_occurred_idx`
   — built ahead of `purchasing`/`sales`, which will need them; defensible, not stated as such.
+
+---
+
+### 2026-09-15 — `stock_reservation` (plan 11): reviewed by three agents before code existed, then built
+
+Different order from every prior slice: normally `module-auditor`/`definition-of-done-auditor` run
+*after* code ships. Here, `business-scenario-simulator`, `business-rules-auditor` and
+`database-design-auditor` were pointed at the **plan document itself**, before a single file of
+`stock_reservation` code existed — two of the three actually executed their findings (a throwaway
+Postgres 18 instance with the draft migration applied verbatim, a scratch harness running the
+plan's own described mechanism against the real, already-shipped `inventory` module). The point:
+catch defects in the design while fixing them is still a documentation edit, not a schema
+migration against live data.
+
+**It worked.** 18 real, independently-verifiable defects came back — several found by more than
+one agent through different methods, which is its own confirmation. Worst two, both proven live
+against real Postgres before a line of production code was written:
+
+| Finding | Proof | Fix |
+|---|---|---|
+| `stock_reservation.batch_id`'s planned FK against `inventory.batch(id)` cannot be satisfied by the nil-uuid sentinel every untracked product's reservation would use — no such row exists, none is seeded, and `stock_balance`/`stock_movement` (V9) both already carry the identical default with *no* FK for exactly that reason. | Live `23503` on every untracked-product insert, reproduced independently by two agents against the draft DDL. | FK dropped from the migration before it was ever written for real — matches the sibling tables. |
+| `stock_balance_reserved_not_exceeding_on_hand` (V9) — correct only while `quantity_reserved` was hard-wired to 0 — would refuse `consume()` itself (reserved must drop before or atomically with the on-hand decrease it accompanies), an ordinary wastage/damage adjustment on any product with an open order, and silently defeat a warehouse's `allow_negative_stock` policy the moment any reservation exists. | Live `23514` on all three, reproduced independently by all three agents. | Dropped by `V11`, re-enforced single-layer in `ReservationService.reserve()` and a rewritten `StockBalance.issue()` — see plan 11's schema section for the exact reasoning V9 already used for the negative-stock check, applied here. |
+
+Also fixed before code existed: no idempotency guard on `reserve()` (added `source_doc_line_id` +
+a partial unique index); `consume()`'s first-draft signature couldn't carry a delivery's business
+date or support partial fulfillment (both fixed in `ConsumeReservationCommand`); FEFO's lock order
+sorted by mutable `expires_on` (deadlock risk — now selects by `expires_on`, locks by immutable
+`batch_id`); FEFO had no shelf-life floor, so it could reserve a batch guaranteed to expire before
+its own delivery date, permanently sterilising that stock; the batch-expiry sweep stranded live
+reservations with no way to find them (`ReservationQuery.findActiveByBatch` added); `release()`
+failed on an already-expired reservation, which would have blocked ordinary order cancellation;
+`availableAcrossBatches` returned zero for every untracked product in the first draft; the one
+`GET` endpoint had optional scope (test 6's exact defect class) and no supporting index.
+
+**Two findings left as owner decisions, not architecture — see PROGRESS's checkpoint table above
+and plan 11's "Open questions":** whether any real customer needs a stricter minimum-shelf-life
+floor than "not already expired," and whether an adjustment that would drop on-hand below what's
+reserved should refuse (the shipped default), auto-shrink the reservation, or proceed. Both are
+one service-layer change away from a different answer — nothing about the schema or the published
+contract depends on which way either goes.
+
+**Built the same day, full `./mvnw clean verify`: 875 tests, 0 failures, 0 errors** (318 unit, 557
+integration — was 839/318/521 before this plan). Two implementation-time deviations from the
+reviewed plan, both making the design smaller rather than changing its intent — recorded in plan
+11's own "Implementation notes" rather than repeated here: a `quantity_consumed` column (partial
+consume without the `quantity > 0` `CHECK` colliding with a fully-drawn-down row), and *not*
+changing `StockLedger`'s published `PostMovementCommand` at all — the reservation-aware issue path
+turned out to fit entirely inside `inventory`, as a package-private method, with no change needed
+to the external contract plan 09 already shipped.
+
+**One thing worth naming for whoever reads this next:** `V11` is now `stock_reservation`'s
+migration, not the seed-accounting migration a 2026-09-10 entry above expected to claim that
+number — that one is `V12` whenever `purchasing` needs it.
 
 ---
 

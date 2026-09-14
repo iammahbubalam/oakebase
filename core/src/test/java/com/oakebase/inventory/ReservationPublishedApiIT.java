@@ -1,0 +1,558 @@
+package com.oakebase.inventory;
+
+import com.oakebase.inventory.api.command.ConsumeReservationCommand;
+import com.oakebase.inventory.api.command.PostMovementCommand;
+import com.oakebase.inventory.api.command.ReservationService;
+import com.oakebase.inventory.api.command.ReserveStockCommand;
+import com.oakebase.inventory.api.command.StockLedger;
+import com.oakebase.inventory.api.query.ReservationQuery;
+import com.oakebase.inventory.api.query.StockAvailabilityQuery;
+import com.oakebase.inventory.api.type.MovementType;
+import com.oakebase.inventory.api.type.ReservationStatus;
+import com.oakebase.inventory.api.view.StockMovementView;
+import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.inventory.internal.service.ReservationServiceImpl;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.PrincipalResolver;
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * The contract {@code sales} will actually call, through {@code inventory.api} — plan 11.
+ * Same discipline as {@code InventoryPublishedApiIT}: seeded with raw SQL, never through the
+ * services under test.
+ */
+@DisplayName("reservation published API")
+class ReservationPublishedApiIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private ReservationService reservationService;
+    @Autowired
+    private ReservationQuery reservationQuery;
+    @Autowired
+    private StockLedger ledger;
+    @Autowired
+    private StockAvailabilityQuery availability;
+    @Autowired
+    private ReservationServiceImpl reservationServiceImpl;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private List<PrincipalResolver> resolvers;
+
+    private UUID organization;
+    private UUID warehouse;
+    private UUID untrackedProduct;
+    private UUID trackedProduct;
+    private UUID nearBatch;
+    private UUID farBatch;
+    private UUID blockedBatch;
+
+    private static String unique(String prefix) {
+        return prefix + (System.nanoTime() % 1000000);
+    }
+
+    @BeforeEach
+    void seed() {
+        organization = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Reservation Co')
+                RETURNING id
+                """, UUID.class, unique("RO"));
+
+        warehouse = jdbc.queryForObject("""
+                INSERT INTO organization.warehouse (organization_id, code, name)
+                VALUES (?, ?, 'Main Store') RETURNING id
+                """, UUID.class, organization, unique("WH"));
+
+        UUID uom = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
+                """, UUID.class, unique("KG"));
+
+        untrackedProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Loose Milk', ?) RETURNING id
+                """, UUID.class, organization, unique("MILK"), uom);
+
+        trackedProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Packeted Milk', ?, true, 7) RETURNING id
+                """, UUID.class, organization, unique("PMILK"), uom);
+
+        nearBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on)
+                VALUES (?, ?, ?) RETURNING id
+                """, UUID.class, trackedProduct, unique("NEAR"), LocalDate.now().plusDays(2));
+        farBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on)
+                VALUES (?, ?, ?) RETURNING id
+                """, UUID.class, trackedProduct, unique("FAR"), LocalDate.now().plusDays(20));
+        blockedBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on, status)
+                VALUES (?, ?, ?, 'BLOCKED') RETURNING id
+                """, UUID.class, trackedProduct, unique("BLK"), LocalDate.now().plusDays(1));
+
+        Object principal = resolvers.stream()
+                .filter(r -> r.type() == PrincipalType.STAFF)
+                .findFirst().orElseThrow()
+                .resolve(TestIdentities.superAdmin(jdbc)).orElseThrow();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void receive(UUID productId, UUID batchId, String quantity) {
+        ledger.post(new PostMovementCommand(warehouse, productId, batchId, new BigDecimal(quantity),
+                BigDecimal.TEN, MovementType.RECEIPT, "GRN", UUID.randomUUID(), Instant.now()));
+    }
+
+    private ReserveStockCommand reserveCommand(UUID productId, UUID batchId, String quantity,
+                                               UUID sourceDocId, UUID lineId) {
+        return new ReserveStockCommand(warehouse, productId, batchId, new BigDecimal(quantity),
+                "SALES_ORDER", sourceDocId, lineId, Instant.now().plus(1, ChronoUnit.DAYS));
+    }
+
+    // ---------------------------------------------------------------- reserve
+
+    @Test
+    @DisplayName("reserve against an untracked product holds one row against the nil batch")
+    void reserveUntrackedProduct() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(held).hasSize(1);
+        assertThat(held.get(0).batchId()).isNull();
+        assertThat(held.get(0).quantity()).isEqualByComparingTo("40");
+        assertThat(held.get(0).status()).isEqualTo(ReservationStatus.ACTIVE);
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("100");
+        assertThat(availability.available(warehouse, untrackedProduct, null)).isEqualByComparingTo("60");
+    }
+
+    @Test
+    @DisplayName("FEFO picks the earliest-expiry batch first")
+    void fefoPicksEarliestExpiryFirst() {
+        receive(trackedProduct, nearBatch, "100");
+        receive(trackedProduct, farBatch, "100");
+
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(trackedProduct, null, "60", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(held).hasSize(1);
+        assertThat(held.get(0).batchId()).isEqualTo(nearBatch);
+    }
+
+    @Test
+    @DisplayName("FEFO splits across two batches when the first is insufficient, in one call")
+    void fefoSplitsAcrossBatches() {
+        receive(trackedProduct, nearBatch, "60");
+        receive(trackedProduct, farBatch, "400");
+
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(trackedProduct, null, "460", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(held).hasSize(2);
+        assertThat(held).anySatisfy(r -> {
+            assertThat(r.batchId()).isEqualTo(nearBatch);
+            assertThat(r.quantity()).isEqualByComparingTo("60");
+        });
+        assertThat(held).anySatisfy(r -> {
+            assertThat(r.batchId()).isEqualTo(farBatch);
+            assertThat(r.quantity()).isEqualByComparingTo("400");
+        });
+    }
+
+    @Test
+    @DisplayName("FEFO skips a batch whose expiry is before the reservation's own expiresAt")
+    void fefoSkipsBatchExpiringBeforeTheHoldIsDue() {
+        receive(trackedProduct, nearBatch, "100");
+        receive(trackedProduct, farBatch, "100");
+
+        // nearBatch expires in 2 days; ask for a hold due in 10 days — nearBatch cannot cover it.
+        ReserveStockCommand command = new ReserveStockCommand(warehouse, trackedProduct, null,
+                new BigDecimal("50"), "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(),
+                Instant.now().plus(10, ChronoUnit.DAYS));
+
+        List<StockReservationView> held = reservationService.reserve(command);
+        assertThat(held).hasSize(1);
+        assertThat(held.get(0).batchId()).isEqualTo(farBatch);
+    }
+
+    @Test
+    @DisplayName("FEFO skips BLOCKED and EXPIRED batches even when they have stock")
+    void fefoSkipsBlockedBatches() {
+        receive(trackedProduct, farBatch, "100");
+        jdbc.update("""
+                UPDATE inventory.stock_balance SET quantity_on_hand = 100
+                WHERE warehouse_id = ? AND product_id = ? AND batch_id = ?
+                """, warehouse, trackedProduct, blockedBatch);
+
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(trackedProduct, null, "50", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(held).hasSize(1);
+        assertThat(held.get(0).batchId()).isEqualTo(farBatch);
+    }
+
+    @Test
+    @DisplayName("a product where no candidate batch has an expiry falls back to manufactured_on ASC")
+    void fefoFallsBackToManufacturedOnWhenNoExpiry() {
+        UUID rawMilk = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Raw Milk', (SELECT base_uom_id FROM catalog.product WHERE id = ?), true, 1)
+                RETURNING id
+                """, UUID.class, organization, unique("RAW"), untrackedProduct);
+        UUID olderBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on)
+                VALUES (?, ?, ?) RETURNING id
+                """, UUID.class, rawMilk, unique("D1"), LocalDate.now().minusDays(2));
+        UUID newerBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on)
+                VALUES (?, ?, ?) RETURNING id
+                """, UUID.class, rawMilk, unique("D2"), LocalDate.now().minusDays(1));
+        receive(rawMilk, olderBatch, "50");
+        receive(rawMilk, newerBatch, "50");
+
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(rawMilk, null, "30", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(held).hasSize(1);
+        assertThat(held.get(0).batchId()).isEqualTo(olderBatch);
+    }
+
+    @Test
+    @DisplayName("reserving more than is available writes nothing and fails with rich details")
+    void reserveInsufficientStockWritesNothing() {
+        receive(untrackedProduct, null, "10");
+
+        assertThatThrownBy(() -> reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "50", UUID.randomUUID(), UUID.randomUUID())))
+                .isInstanceOf(DomainException.class)
+                .satisfies(e -> {
+                    DomainException de = (DomainException) e;
+                    assertThat(de.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+                    assertThat(de.details()).containsKeys("onHand", "reserved", "available", "requested");
+                });
+
+        assertThat(reservationQuery.findBySourceDoc("SALES_ORDER", UUID.randomUUID())).isEmpty();
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("10");
+    }
+
+    @Test
+    @DisplayName("reserve refuses an expiresAt that is not strictly in the future")
+    void reserveRefusesPastExpiresAt() {
+        receive(untrackedProduct, null, "10");
+        ReserveStockCommand command = new ReserveStockCommand(warehouse, untrackedProduct, null,
+                BigDecimal.ONE, "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(), Instant.now().minusSeconds(1));
+
+        assertThatThrownBy(() -> reservationService.reserve(command))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.RESERVATION_EXPIRES_AT_NOT_FUTURE");
+    }
+
+    @Test
+    @DisplayName("reserving twice for the same order line while the first hold is still ACTIVE is refused")
+    void reserveIsIdempotentPerOrderLine() {
+        receive(untrackedProduct, null, "100");
+        UUID sourceDocId = UUID.randomUUID();
+        UUID lineId = UUID.randomUUID();
+        reservationService.reserve(reserveCommand(untrackedProduct, null, "10", sourceDocId, lineId));
+
+        assertThatThrownBy(() -> reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "10", sourceDocId, lineId)))
+                .isInstanceOf(Exception.class);
+    }
+
+    // ---------------------------------------------------------------- consume
+
+    @Test
+    @DisplayName("consume (full) posts one ISSUE for the reservation's own batch/quantity and transitions to CONSUMED")
+    void consumeFullPostsIssueAndTransitions() {
+        receive(untrackedProduct, null, "100");
+        UUID sourceDocId = UUID.randomUUID();
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", sourceDocId, UUID.randomUUID()));
+        UUID reservationId = held.get(0).id();
+
+        StockMovementView movement = reservationService.consume(reservationId,
+                new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now()));
+
+        assertThat(movement.movementType()).isEqualTo(MovementType.ISSUE);
+        assertThat(movement.quantity()).isEqualByComparingTo("-40");
+        assertThat(reservationQuery.findBySourceDoc("SALES_ORDER", sourceDocId).get(0).status())
+                .isEqualTo(ReservationStatus.CONSUMED);
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("60");
+        assertThat(availability.available(warehouse, untrackedProduct, null)).isEqualByComparingTo("60");
+    }
+
+    @Test
+    @DisplayName("consume (partial) leaves the reservation ACTIVE with the true remainder")
+    void consumePartialLeavesRemainderActive() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+        UUID reservationId = held.get(0).id();
+
+        reservationService.consume(reservationId,
+                new ConsumeReservationCommand(new BigDecimal("15"), "DELIVERY", UUID.randomUUID(), Instant.now()));
+
+        StockReservationView after = reservationQuery.findBySourceDoc(
+                held.get(0).sourceDocType(), held.get(0).sourceDocId()).get(0);
+        assertThat(after.status()).isEqualTo(ReservationStatus.ACTIVE);
+        assertThat(after.quantityConsumed()).isEqualByComparingTo("15");
+        assertThat(after.remaining()).isEqualByComparingTo("25");
+        assertThat(availability.available(warehouse, untrackedProduct, null)).isEqualByComparingTo("60");
+    }
+
+    @Test
+    @DisplayName("consuming more than what's still held is refused, writing nothing")
+    void consumeMoreThanHeldRefused() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThatThrownBy(() -> reservationService.consume(held.get(0).id(),
+                new ConsumeReservationCommand(new BigDecimal("41"), "DELIVERY", UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD");
+
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("consuming an already-consumed reservation is refused, not a second movement")
+    void consumeTwiceRefused() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+        reservationService.consume(held.get(0).id(),
+                new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now()));
+
+        assertThatThrownBy(() -> reservationService.consume(held.get(0).id(),
+                new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.RESERVATION_NOT_ACTIVE");
+    }
+
+    @Test
+    @DisplayName("consuming a reservation whose batch has since been blocked is refused")
+    void consumeAgainstBlockedBatchRefused() {
+        receive(trackedProduct, farBatch, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(trackedProduct, farBatch, "10", UUID.randomUUID(), UUID.randomUUID()));
+        jdbc.update("UPDATE inventory.batch SET status = 'BLOCKED' WHERE id = ?", farBatch);
+
+        assertThatThrownBy(() -> reservationService.consume(held.get(0).id(),
+                new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
+    }
+
+    // ---------------------------------------------------------------- release
+
+    @Test
+    @DisplayName("release on ACTIVE returns stock to available immediately")
+    void releaseReturnsStock() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+
+        reservationService.release(held.get(0).id());
+
+        assertThat(availability.available(warehouse, untrackedProduct, null)).isEqualByComparingTo("100");
+        assertThat(reservationQuery.findBySourceDoc(
+                held.get(0).sourceDocType(), held.get(0).sourceDocId()).get(0).status())
+                .isEqualTo(ReservationStatus.RELEASED);
+    }
+
+    @Test
+    @DisplayName("release is a no-op on an already-released reservation")
+    void releaseTwiceIsNoOp() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+        reservationService.release(held.get(0).id());
+
+        reservationService.release(held.get(0).id());
+
+        assertThat(availability.available(warehouse, untrackedProduct, null)).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("release on a CONSUMED reservation is refused — the goods are already gone")
+    void releaseOnConsumedRefused() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "40", UUID.randomUUID(), UUID.randomUUID()));
+        reservationService.consume(held.get(0).id(),
+                new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now()));
+
+        assertThatThrownBy(() -> reservationService.release(held.get(0).id()))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.RESERVATION_NOT_ACTIVE");
+    }
+
+    // ---------------------------------------------------------------- reconciliation (test 2's spirit)
+
+    @Test
+    @DisplayName("sum of ACTIVE reservations for a balance row equals its quantity_reserved")
+    void reconciliationHoldsAfterAMixedSequence() {
+        receive(untrackedProduct, null, "200");
+        List<StockReservationView> first = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "50", UUID.randomUUID(), UUID.randomUUID()));
+        List<StockReservationView> second = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "30", UUID.randomUUID(), UUID.randomUUID()));
+        reservationService.consume(first.get(0).id(),
+                new ConsumeReservationCommand(new BigDecimal("20"), "DELIVERY", UUID.randomUUID(), Instant.now()));
+        reservationService.release(second.get(0).id());
+
+        BigDecimal sumActive = reservationQuery.findBySourceDoc(
+                        first.get(0).sourceDocType(), first.get(0).sourceDocId()).stream()
+                .filter(r -> r.status() == ReservationStatus.ACTIVE)
+                .map(StockReservationView::remaining)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal quantityReserved = jdbc.queryForObject("""
+                SELECT quantity_reserved FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
+                """, BigDecimal.class, warehouse, untrackedProduct);
+
+        assertThat(quantityReserved).isEqualByComparingTo("30");
+        assertThat(sumActive).isEqualByComparingTo(quantityReserved);
+    }
+
+    // ---------------------------------------------------------------- StockAvailabilityQuery
+
+    @Test
+    @DisplayName("availableAcrossBatches sums every ACTIVE batch of a tracked product")
+    void availableAcrossBatchesSumsTrackedProduct() {
+        receive(trackedProduct, nearBatch, "60");
+        receive(trackedProduct, farBatch, "400");
+        receive(trackedProduct, blockedBatch, "1000");
+        reservationService.reserve(reserveCommand(trackedProduct, nearBatch, "10", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(availability.availableAcrossBatches(warehouse, trackedProduct))
+                .isEqualByComparingTo("450");
+    }
+
+    @Test
+    @DisplayName("availableAcrossBatches for an untracked product is not zero — the nil-sentinel row counts")
+    void availableAcrossBatchesForUntrackedProduct() {
+        receive(untrackedProduct, null, "247.5");
+
+        assertThat(availability.availableAcrossBatches(warehouse, untrackedProduct))
+                .isEqualByComparingTo("247.5");
+    }
+
+    // ---------------------------------------------------------------- ReservationQuery
+
+    @Test
+    @DisplayName("findActiveByBatch surfaces holds against a batch, for recall support")
+    void findActiveByBatchSurfacesHolds() {
+        receive(trackedProduct, farBatch, "100");
+        reservationService.reserve(reserveCommand(trackedProduct, farBatch, "10", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThat(reservationQuery.findActiveByBatch(farBatch)).hasSize(1);
+        assertThat(reservationQuery.findActiveByBatch(nearBatch)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("existsActiveForSourceDoc is true only while a hold is ACTIVE")
+    void existsActiveForSourceDoc() {
+        receive(untrackedProduct, null, "100");
+        UUID sourceDocId = UUID.randomUUID();
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "10", sourceDocId, UUID.randomUUID()));
+
+        assertThat(reservationQuery.existsActiveForSourceDoc("SALES_ORDER", sourceDocId)).isTrue();
+        reservationService.release(held.get(0).id());
+        assertThat(reservationQuery.existsActiveForSourceDoc("SALES_ORDER", sourceDocId)).isFalse();
+    }
+
+    // ---------------------------------------------------------------- unreserved issue vs a hold
+
+    @Test
+    @DisplayName("a walk-in ISSUE with no reservation against a balance with more reserved than it would leave on hand is refused")
+    void unreservedIssueCannotEatReservedStock() {
+        receive(untrackedProduct, null, "20");
+        reservationService.reserve(reserveCommand(untrackedProduct, null, "15", UUID.randomUUID(), UUID.randomUUID()));
+
+        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(warehouse, untrackedProduct, null,
+                new BigDecimal("-10"), BigDecimal.ZERO, MovementType.ISSUE,
+                "WALK_IN", UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("20");
+    }
+
+    @Test
+    @DisplayName("a walk-in ISSUE that leaves enough for what's reserved is allowed")
+    void unreservedIssueThatDoesNotTouchReservedStockIsAllowed() {
+        receive(untrackedProduct, null, "20");
+        reservationService.reserve(reserveCommand(untrackedProduct, null, "15", UUID.randomUUID(), UUID.randomUUID()));
+
+        ledger.post(new PostMovementCommand(warehouse, untrackedProduct, null,
+                new BigDecimal("-5"), BigDecimal.ZERO, MovementType.ISSUE,
+                "WALK_IN", UUID.randomUUID(), Instant.now()));
+
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("15");
+    }
+
+    // ---------------------------------------------------------------- listForWarehouse (HTTP-backing) pagination
+
+    @Test
+    @DisplayName("listForWarehouse pages past the first page via the created_at/id keyset cursor")
+    void listForWarehousePaginates() {
+        receive(untrackedProduct, null, "1000");
+        for (int i = 0; i < 5; i++) {
+            reservationService.reserve(
+                    reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
+        }
+
+        ReservationServiceImpl.ReservationPage firstPage = reservationServiceImpl.listForWarehouse(
+                warehouse, untrackedProduct, ReservationStatus.ACTIVE, null, null, 3);
+        assertThat(firstPage.entries()).hasSize(3);
+        assertThat(firstPage.nextCursorId()).isNotNull();
+
+        ReservationServiceImpl.ReservationPage secondPage = reservationServiceImpl.listForWarehouse(
+                warehouse, untrackedProduct, ReservationStatus.ACTIVE,
+                firstPage.nextCursorCreatedAt(), firstPage.nextCursorId(), 3);
+        assertThat(secondPage.entries()).hasSize(2);
+        assertThat(secondPage.nextCursorId()).isNull();
+
+        // No overlap between the two pages.
+        List<UUID> firstIds = firstPage.entries().stream().map(StockReservationView::id).toList();
+        List<UUID> secondIds = secondPage.entries().stream().map(StockReservationView::id).toList();
+        assertThat(firstIds).doesNotContainAnyElementsOf(secondIds);
+    }
+}

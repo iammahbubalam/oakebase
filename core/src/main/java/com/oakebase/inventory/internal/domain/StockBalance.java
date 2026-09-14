@@ -12,6 +12,7 @@ import org.hibernate.generator.EventType;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.oakebase.inventory.internal.error.InventoryError.INSUFFICIENT_STOCK;
@@ -106,22 +107,80 @@ public class StockBalance {
     }
 
     /**
-     * Applies an issuing movement: decreases on-hand. {@code quantity} is negative — this is the
-     * raw movement quantity, added directly, exactly mirroring the ledger's own sign convention.
-     * {@code avgUnitCost} is left unchanged (spec §8.5 — only a receipt moves the average).
+     * Applies an <strong>unreserved</strong> issuing movement (a walk-in sale, a manual adjustment,
+     * a transfer-out) — one that is not drawing down a reservation someone already holds. Decreases
+     * on-hand. {@code quantity} is negative — this is the raw movement quantity, added directly,
+     * exactly mirroring the ledger's own sign convention. {@code avgUnitCost} is left unchanged
+     * (spec §8.5 — only a receipt moves the average).
+     *
+     * <p>Once anything is reserved on this row, {@code quantity_reserved} becomes an absolute floor
+     * that this method will not cross, <strong>regardless</strong> of {@code allowNegative}
+     * (plan 11, open question 2's chosen default — refuse rather than silently eat a confirmed
+     * order's hold; a policy decision, reversible here without a schema change if it turns out
+     * wrong). {@code allowNegative} keeps its original, narrower meaning for the one case nothing
+     * is reserved: whether on-hand may fall below zero at all. With no active reservation this
+     * method is byte-for-byte the original check — {@code quantityReserved} is always {@code 0} in
+     * that case, so the reservation floor and "below zero" coincide.
+     *
+     * <p>To draw down this row's own reservation instead — where dipping below the reserved amount
+     * is exactly the point — use {@link #consumeReservation}, not this method.
      *
      * @param allowNegative this warehouse's policy, read by the caller from {@code organization}
      * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
-     *                          below zero and the policy denies it
+     *                          below what's reserved, or (with nothing reserved) below zero while
+     *                          the policy denies it — either way, details carry
+     *                          onHand/reserved/available/requested
      */
     public void issue(BigDecimal quantity, boolean allowNegative) {
         BigDecimal newQty = quantityOnHand.add(quantity);
-        if (newQty.signum() < 0 && !allowNegative) {
+        boolean violatesReservation = quantityReserved.signum() > 0
+                && newQty.compareTo(quantityReserved) < 0;
+        boolean violatesNegativePolicy = quantityReserved.signum() == 0
+                && newQty.signum() < 0 && !allowNegative;
+        if (violatesReservation || violatesNegativePolicy) {
             throw new DomainException(INSUFFICIENT_STOCK,
-                    "on hand " + quantityOnHand + ", requested " + quantity.abs()
-                            + " — this warehouse does not permit negative stock");
+                    "on hand " + quantityOnHand + ", reserved " + quantityReserved + ", requested "
+                            + quantity.abs(),
+                    Map.of("onHand", quantityOnHand, "reserved", quantityReserved,
+                            "available", quantityOnHand.subtract(quantityReserved),
+                            "requested", quantity.abs()));
         }
         quantityOnHand = newQty;
+    }
+
+    /**
+     * Increases the hold on this row by {@code quantity} — {@link com.oakebase.inventory.internal.service.ReservationServiceImpl}
+     * has already computed this as no more than what's actually available (on-hand minus what's
+     * already reserved); this method trusts that and does not re-check it (plan 11: "reserved
+     * cannot exceed on-hand" is enforced single-layer, in the service, the same reasoning V9 already
+     * used for the negative-stock check itself — not a second guard here).
+     */
+    public void addReservation(BigDecimal quantity) {
+        quantityReserved = quantityReserved.add(quantity);
+    }
+
+    /**
+     * Gives back {@code quantity} of this row's hold with no other effect — a {@code release} or an
+     * {@code expire}, where the goods never left. On-hand is untouched; only what was earmarked is.
+     */
+    public void removeReservation(BigDecimal quantity) {
+        quantityReserved = quantityReserved.subtract(quantity);
+    }
+
+    /**
+     * Draws down {@code quantity} of this row's own reservation <strong>and</strong> issues the
+     * identical amount, together, as one change to this entity — the fix for the exact ordering bug
+     * plan 11's design review caught live: doing these as two separate steps (decrement reserved,
+     * then separately post an ISSUE) left an intermediate state where the now-dropped
+     * {@code stock_balance_reserved_not_exceeding_on_hand} CHECK could see reserved exceed on-hand
+     * and refuse the write, no matter which order the two steps ran in. As one field-level change
+     * persisted in one {@code UPDATE}, there is no intermediate state for anything to observe.
+     * Unlike {@link #issue}, this never checks {@code allowNegative} or the reservation floor —
+     * {@code quantity} was already set aside for exactly this by {@link #addReservation}.
+     */
+    public void consumeReservation(BigDecimal quantity) {
+        quantityReserved = quantityReserved.subtract(quantity);
+        quantityOnHand = quantityOnHand.subtract(quantity);
     }
 
     public UUID getWarehouseId() {

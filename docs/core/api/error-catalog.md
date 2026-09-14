@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 120 | 11 |
+| 124 | 11 |
 
 ## ACCOUNTING
 
@@ -138,9 +138,13 @@ The `message` is written for a human reading a log and may change at any time.
 | `INVENTORY.BATCH_NOT_FOUND` | not_found | No batch exists with that id, or it is outside your scope. |
 | `INVENTORY.BATCH_NO_TAKEN` | conflict | Another batch for this product already uses this batch number. |
 | `INVENTORY.BATCH_REQUIRED` | validation | This product is batch-tracked; every movement against it must name a real batch. |
-| `INVENTORY.INSUFFICIENT_STOCK` | conflict | This issue would take the warehouse below zero on hand, and it does not permit negative stock. |
+| `INVENTORY.INSUFFICIENT_STOCK` | conflict | There is not enough unreserved stock to cover this — either the warehouse genuinely does not have enough on hand, or enough of it is already held by other confirmed orders. See the onHand/reserved/available/requested details for the breakdown. |
 | `INVENTORY.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT` | validation | This endpoint does not accept that movement type. StockLedger.post is RECEIPT or ISSUE only; adjustments and transfers have their own endpoints. |
 | `INVENTORY.PRODUCT_INACTIVE` | conflict | The product does not exist or is archived. |
+| `INVENTORY.RESERVATION_EXPIRES_AT_NOT_FUTURE` | validation | expiresAt must be strictly in the future. |
+| `INVENTORY.RESERVATION_NOT_ACTIVE` | conflict | This reservation is no longer active and cannot be consumed or released. A release on an already-released or already-expired reservation is not this error — it is a no-op. |
+| `INVENTORY.RESERVATION_NOT_FOUND` | not_found | No reservation exists with that id, or it is outside your scope. |
+| `INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD` | validation | This would consume more than the reservation still holds. |
 | `INVENTORY.SAME_WAREHOUSE_TRANSFER` | validation | Source and destination warehouse must be different; a transfer to the same warehouse moves nothing. |
 | `INVENTORY.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist or is archived. |
 | `INVENTORY.WAREHOUSE_NOT_FOUND` | not_found | No warehouse exists with that id, or it is outside your scope. Both are reported the same way so the response cannot be used to probe for existence. |

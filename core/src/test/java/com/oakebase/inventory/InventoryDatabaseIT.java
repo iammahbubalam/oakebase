@@ -165,27 +165,42 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("stock_balance reserved may not exceed on-hand")
-    void reservedNotExceedingOnHand() {
-        assertThatThrownBy(() -> jdbc.update("""
+    @DisplayName("stock_balance no longer refuses reserved exceeding on-hand at the database — plan 11")
+    void reservedExceedingOnHandIsNoLongerADatabaseRefusal() {
+        // stock_balance_reserved_not_exceeding_on_hand (V9) was dropped by V11: the moment
+        // quantity_reserved is genuinely written, this CHECK refused consume() itself (reserved
+        // must drop before or atomically with the on-hand decrease it accompanies) and any ordinary
+        // wastage/damage adjustment on a product with an open order — proven live during plan 11's
+        // design review. "Reserved cannot exceed on-hand" is re-enforced single-layer now, in
+        // ReservationService.reserve() and StockBalance.issue()'s reserved-floor check, not here.
+        int inserted = jdbc.update("""
                 INSERT INTO inventory.stock_balance
                     (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 10, 20)
-                """, warehouse, product))
-                .hasMessageContaining("stock_balance_reserved_not_exceeding_on_hand");
+                """, warehouse, product);
+        assertThat(inserted).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("a negative on-hand with zero reserved is permitted — the constraint uses GREATEST(on_hand, 0)")
+    @DisplayName("a negative on-hand with zero reserved is permitted — the warehouse's own negative-stock policy")
     void negativeOnHandPermittedWhenNothingReserved() {
-        // The bug this guards: `quantity_reserved <= quantity_on_hand` would read `0 <= -5` and
-        // reject, making a warehouse's allow_negative_stock policy unusable.
         int inserted = jdbc.update("""
                 INSERT INTO inventory.stock_balance
                     (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, -5, 0)
                 """, warehouse, product);
         assertThat(inserted).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("stock_balance still refuses a negative quantity_reserved")
+    void reservedNotNegative() {
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, 10, -1)
+                """, warehouse, product))
+                .hasMessageContaining("stock_balance_reserved_not_negative");
     }
 
     @Test

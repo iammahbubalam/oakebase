@@ -255,6 +255,23 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   raw SQL, which is how the one test exercising it seeds the row. Either add the two endpoints or
   note in the plan why they're deliberately absent.
 
+## sales (does not exist yet)
+
+- [ ] **A non-blocking "soft demand estimate" concept, distinct from `stock_reservation`.** Raised
+  directly by the business (2026-09-15, plan 11 design discussion): day-to-day demand planning for
+  raw milk is soft — "tomorrow's demand looks like 200kg, we expect 180kg in stock" is a planning
+  number nobody should be blocked by, not a hold on real stock. The actual binding transaction is
+  the delivery entry itself, recorded when it happens (20kg to customer A, 10kg to customer B —
+  a plain `StockLedger.post(ISSUE)` per delivery, already supported since plan 09). `inventory`'s
+  `stock_reservation` (plan 11) is deliberately a *hard* lock and is the wrong mechanism for this —
+  it exists for when a confirmed order genuinely needs to take stock off the table for everyone
+  else (expected to matter once packaged/batch-tracked products like paneer/ghee/makhon/butter/
+  cheese exist, where a real, shelf-life-limited unit is actually being promised to one customer).
+  A soft estimate is closer to a planning artifact than an inventory concept — likely its own small
+  thing (a saved number, maybe per customer/route/day) that never touches `stock_balance` at all.
+  Design this when `sales` is actually planned, against a real caller, the same discipline plan 09
+  used for reservations themselves. Not urgent — the business runs this off-system today.
+
 ## Repo-wide (not any one module's fault)
 
 - [ ] No dependency-vulnerability scanning configured anywhere — no OWASP dependency-check plugin,

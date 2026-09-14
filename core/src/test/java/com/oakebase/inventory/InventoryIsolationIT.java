@@ -195,4 +195,29 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
                         .param("productId", product.toString()))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("reading reservations at another warehouse by direct id is 404, not an empty list")
+    void cannotReadAnotherWarehouseReservations() throws Exception {
+        jdbc.update("""
+                UPDATE inventory.stock_balance SET quantity_reserved = 10
+                WHERE warehouse_id = ? AND product_id = ?
+                """, warehouseB, product);
+        jdbc.update("""
+                INSERT INTO inventory.stock_reservation
+                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                     source_doc_line_id, expires_at)
+                VALUES (?, ?, 10, 'SALES_ORDER', ?, ?, now() + interval '1 day')
+                """, warehouseB, product, UUID.randomUUID(), UUID.randomUUID());
+
+        asStaff(get("/api/v1/inventory/reservations").param("warehouseId", warehouseB.toString()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("reading reservations at their own warehouse succeeds")
+    void readsOwnWarehouseReservations() throws Exception {
+        asStaff(get("/api/v1/inventory/reservations").param("warehouseId", warehouseA.toString()))
+                .andExpect(status().isOk());
+    }
 }

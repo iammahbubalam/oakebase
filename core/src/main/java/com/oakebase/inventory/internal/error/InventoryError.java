@@ -30,8 +30,10 @@ public enum InventoryError implements ErrorCode {
             "The product does not exist or is archived."),
 
     INSUFFICIENT_STOCK("INVENTORY.INSUFFICIENT_STOCK", Problem.CONFLICT,
-            "This issue would take the warehouse below zero on hand, and it does not permit "
-                    + "negative stock."),
+            "There is not enough unreserved stock to cover this — either the warehouse genuinely "
+                    + "does not have enough on hand, or enough of it is already held by other "
+                    + "confirmed orders. See the onHand/reserved/available/requested details for "
+                    + "the breakdown."),
     SAME_WAREHOUSE_TRANSFER("INVENTORY.SAME_WAREHOUSE_TRANSFER", Problem.VALIDATION,
             "Source and destination warehouse must be different; a transfer to the same warehouse "
                     + "moves nothing."),
@@ -51,7 +53,18 @@ public enum InventoryError implements ErrorCode {
     BATCH_EXPIRED("INVENTORY.BATCH_EXPIRED", Problem.CONFLICT,
             "This batch has expired. EXPIRED is terminal — it cannot be blocked or reactivated."),
     BATCH_ALREADY_ACTIVE("INVENTORY.BATCH_ALREADY_ACTIVE", Problem.CONFLICT,
-            "This batch is already active.");
+            "This batch is already active."),
+
+    RESERVATION_NOT_FOUND("INVENTORY.RESERVATION_NOT_FOUND", Problem.NOT_FOUND,
+            "No reservation exists with that id, or it is outside your scope."),
+    RESERVATION_NOT_ACTIVE("INVENTORY.RESERVATION_NOT_ACTIVE", Problem.CONFLICT,
+            "This reservation is no longer active and cannot be consumed or released. A release on "
+                    + "an already-released or already-expired reservation is not this error — it "
+                    + "is a no-op."),
+    RESERVATION_QUANTITY_EXCEEDS_HELD("INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD", Problem.VALIDATION,
+            "This would consume more than the reservation still holds."),
+    RESERVATION_EXPIRES_AT_NOT_FUTURE("INVENTORY.RESERVATION_EXPIRES_AT_NOT_FUTURE", Problem.VALIDATION,
+            "expiresAt must be strictly in the future.");
 
     private final String code;
     private final Problem problem;

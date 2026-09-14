@@ -1,0 +1,337 @@
+package com.oakebase.inventory.internal.service;
+
+import com.oakebase.catalog.api.query.ProductQuery;
+import com.oakebase.inventory.api.command.ConsumeReservationCommand;
+import com.oakebase.inventory.api.command.ReservationService;
+import com.oakebase.inventory.api.command.ReserveStockCommand;
+import com.oakebase.inventory.api.query.ReservationQuery;
+import com.oakebase.inventory.api.type.BatchStatus;
+import com.oakebase.inventory.api.type.ReservationStatus;
+import com.oakebase.inventory.api.view.StockMovementView;
+import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.inventory.internal.domain.Batch;
+import com.oakebase.inventory.internal.domain.Reservation;
+import com.oakebase.inventory.internal.domain.StockBalance;
+import com.oakebase.inventory.internal.persistence.BatchRepository;
+import com.oakebase.inventory.internal.persistence.ReservationRepository;
+import com.oakebase.inventory.internal.persistence.StockBalanceRepository;
+import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.platform.api.error.DomainException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NOT_FOUND;
+import static com.oakebase.inventory.internal.error.InventoryError.INSUFFICIENT_STOCK;
+import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_NOT_FOUND;
+
+/**
+ * The transaction boundary for reservations (plan 11). Separate from {@link InventoryService} —
+ * same reasoning {@link BatchService} already gives for being its own class — but reuses
+ * {@link InventoryService}'s warehouse/product validation and its balance-row locking rather than
+ * duplicating either: both are the exact invariants {@link com.oakebase.inventory.api.command.StockLedger#post}
+ * already enforces, and {@link InventoryService#postReservedIssue} is the one place allowed to
+ * bypass {@link StockBalance#issue}'s reserved-floor check, because it is drawing down a hold this
+ * class already accounted for.
+ *
+ * <p>No authorization in {@link #reserve}/{@link #consume}/{@link #release} — see
+ * {@link ReservationService}'s interface javadoc, same contract as {@code StockLedger.post}.
+ * {@link #listForWarehouse}, the one HTTP-reachable read, does authorize — via
+ * {@link InventoryService#requireWarehouseReadable}, the identical {@code INVENTORY.READ} at
+ * {@code WAREHOUSE} scope check {@link InventoryService#balancesFor}/{@link InventoryService#movements}
+ * already use, reused rather than duplicated.
+ */
+@Service
+@Transactional(readOnly = true)
+public class ReservationServiceImpl implements ReservationService, ReservationQuery {
+
+    private static final int RESERVATIONS_PAGE_LIMIT_DEFAULT = 50;
+    private static final int RESERVATIONS_PAGE_LIMIT_MAX = 200;
+
+    private final ReservationRepository reservations;
+    private final StockBalanceRepository balances;
+    private final BatchRepository batches;
+    private final ProductQuery products;
+    private final OrganizationQuery organizations;
+    private final InventoryService inventory;
+    private final JdbcTemplate jdbc;
+
+    ReservationServiceImpl(ReservationRepository reservations, StockBalanceRepository balances,
+                           BatchRepository batches, ProductQuery products,
+                           OrganizationQuery organizations, InventoryService inventory,
+                           JdbcTemplate jdbc) {
+        this.reservations = reservations;
+        this.balances = balances;
+        this.batches = batches;
+        this.products = products;
+        this.organizations = organizations;
+        this.inventory = inventory;
+        this.jdbc = jdbc;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Locks every candidate balance row up front, in immutable {@code batch_id} order (deadlock
+     * safety — {@code expires_on} is mutable master data, so locking in <em>that</em> order is
+     * exactly the bug plan 11's design review found in the first draft), then walks the same
+     * candidates a second time in FEFO order (earliest {@code expires_on} first, then earliest
+     * {@code manufactured_on} for a product with no expiry at all — raw milk's case) to decide how
+     * much to draw from each, using the freshly-locked figures rather than the unlocked read used
+     * only to build the candidate list. Nothing is written unless the full quantity is covered.
+     */
+    @Override
+    @Transactional
+    public List<StockReservationView> reserve(ReserveStockCommand command) {
+        UUID organizationId = inventory.requireActiveWarehouse(command.warehouseId());
+        inventory.requireProductInOrganization(command.productId(), organizationId);
+
+        Instant now = Instant.now();
+        List<UUID> fefoOrder = resolveCandidateBatchIds(command, organizationId, now);
+
+        Map<UUID, StockBalance> locked = new LinkedHashMap<>();
+        fefoOrder.stream().sorted().forEach(batchId -> locked.put(batchId,
+                inventory.lockOrCreateBalance(command.warehouseId(), command.productId(), batchId)));
+
+        BigDecimal remaining = command.quantity();
+        List<Reservation> created = new ArrayList<>();
+        for (UUID batchId : fefoOrder) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+            StockBalance balance = locked.get(batchId);
+            BigDecimal available = balance.getQuantityOnHand().subtract(balance.getQuantityReserved());
+            BigDecimal take = remaining.min(available).max(BigDecimal.ZERO);
+            if (take.signum() <= 0) {
+                continue;
+            }
+            balance.addReservation(take);
+            created.add(Reservation.hold(command.warehouseId(), command.productId(), batchId, take,
+                    command.sourceDocType(), command.sourceDocId(), command.sourceDocLineId(),
+                    command.expiresAt(), now));
+            remaining = remaining.subtract(take);
+        }
+
+        if (remaining.signum() > 0) {
+            BigDecimal onHand = locked.values().stream()
+                    .map(StockBalance::getQuantityOnHand).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal reserved = locked.values().stream()
+                    .map(StockBalance::getQuantityReserved).reduce(BigDecimal.ZERO, BigDecimal::add);
+            throw new DomainException(INSUFFICIENT_STOCK,
+                    "requested " + command.quantity() + " but only "
+                            + command.quantity().subtract(remaining) + " could be covered",
+                    Map.of("onHand", onHand, "reserved", reserved,
+                            "available", onHand.subtract(reserved), "requested", command.quantity()));
+        }
+
+        balances.saveAll(locked.values());
+        List<Reservation> saved = reservations.saveAll(created);
+        reservations.flush();
+        return saved.stream().map(ReservationServiceImpl::toView).toList();
+    }
+
+    /**
+     * @param command.batchId() non-null pins one batch and skips FEFO/the shelf-life floor entirely
+     *                          — the caller made an explicit choice. {@code null} triggers FEFO.
+     */
+    private List<UUID> resolveCandidateBatchIds(ReserveStockCommand command, UUID organizationId,
+                                                Instant now) {
+        if (!products.isBatchTracked(command.productId())) {
+            return List.of(StockBalance.NIL_BATCH);
+        }
+        if (command.batchId() != null) {
+            Batch batch = batches.findById(command.batchId())
+                    .filter(b -> b.getProductId().equals(command.productId()))
+                    .orElseThrow(() -> DomainException.notFound(BATCH_NOT_FOUND, "batch", command.batchId()));
+            batch.requireIssuable();
+            return List.of(command.batchId());
+        }
+
+        ZoneId zone = organizations.timezoneOf(organizationId);
+        LocalDate shelfLifeFloor = command.expiresAt().atZone(zone).toLocalDate();
+
+        return batches.findByProductIdAndStatusOrderByExpiresOnAsc(command.productId(), BatchStatus.ACTIVE)
+                .stream()
+                .filter(b -> b.getExpiresOn() == null || !b.getExpiresOn().isBefore(shelfLifeFloor))
+                .sorted(Comparator
+                        .comparing(Batch::getExpiresOn, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Batch::getManufacturedOn, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Batch::getId))
+                .map(Batch::getId)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public StockMovementView consume(UUID reservationId, ConsumeReservationCommand command) {
+        Reservation reservation = reservations.findById(reservationId)
+                .orElseThrow(() -> DomainException.notFound(RESERVATION_NOT_FOUND, "reservation", reservationId));
+        if (!StockBalance.NIL_BATCH.equals(reservation.getBatchId())) {
+            Batch batch = batches.findById(reservation.getBatchId())
+                    .orElseThrow(() -> DomainException.notFound(BATCH_NOT_FOUND, "batch", reservation.getBatchId()));
+            batch.requireIssuable();
+        }
+
+        BigDecimal amount = reservation.consume(command.quantity());
+        Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
+
+        StockMovementView view = inventory.postReservedIssue(reservation.getWarehouseId(),
+                reservation.getProductId(), reservation.getBatchId(), amount,
+                command.sourceDocType(), command.sourceDocId(), occurredAt);
+
+        reservations.save(reservation);
+        reservations.flush();
+        return view;
+    }
+
+    @Override
+    @Transactional
+    public void release(UUID reservationId) {
+        Reservation reservation = reservations.findById(reservationId)
+                .orElseThrow(() -> DomainException.notFound(RESERVATION_NOT_FOUND, "reservation", reservationId));
+        BigDecimal amount = reservation.release();
+        if (amount.signum() > 0) {
+            StockBalance balance = inventory.lockOrCreateBalance(reservation.getWarehouseId(),
+                    reservation.getProductId(), reservation.getBatchId());
+            balance.removeReservation(amount);
+            balances.save(balance);
+        }
+        reservations.save(reservation);
+        reservations.flush();
+    }
+
+    // ---------------------------------------------------------------- queries (no auth — published API)
+
+    @Override
+    public List<StockReservationView> findBySourceDoc(String sourceDocType, UUID sourceDocId) {
+        return reservations.findBySourceDocTypeAndSourceDocId(sourceDocType, sourceDocId).stream()
+                .map(ReservationServiceImpl::toView).toList();
+    }
+
+    @Override
+    public boolean existsActiveForSourceDoc(String sourceDocType, UUID sourceDocId) {
+        return reservations.existsBySourceDocTypeAndSourceDocIdAndStatus(
+                sourceDocType, sourceDocId, ReservationStatus.ACTIVE);
+    }
+
+    @Override
+    public List<StockReservationView> findActiveByBatch(UUID batchId) {
+        return reservations.findByBatchIdAndStatus(batchId, ReservationStatus.ACTIVE).stream()
+                .map(ReservationServiceImpl::toView).toList();
+    }
+
+    // ---------------------------------------------------------------- HTTP-facing read (authorized)
+
+    /**
+     * {@code warehouseId} is required, not optional — the first draft made it optional, which let
+     * an out-of-scope caller list the whole deployment's reservations (test 6's exact defect class,
+     * caught by the design review). Keyset-paginated on {@code (created_at, id)}, both descending,
+     * backed by {@code stock_reservation_warehouse_active_idx}. Defaults to {@code ACTIVE} when
+     * {@code status} is omitted — the ops-visibility question this endpoint exists for.
+     */
+    @Transactional(readOnly = true)
+    public ReservationPage listForWarehouse(UUID warehouseId, UUID productId, ReservationStatus status,
+                                            Instant cursorCreatedAt, UUID cursorId, int limit) {
+        inventory.requireWarehouseReadable(warehouseId);
+        int capped = Math.clamp(limit <= 0 ? RESERVATIONS_PAGE_LIMIT_DEFAULT : limit,
+                1, RESERVATIONS_PAGE_LIMIT_MAX);
+        ReservationStatus effectiveStatus = status == null ? ReservationStatus.ACTIVE : status;
+        Timestamp cursorTs = cursorCreatedAt == null ? null : Timestamp.from(cursorCreatedAt);
+
+        List<ReservationRow> fetched = jdbc.query(RESERVATIONS_PAGE_SQL, RESERVATION_ROW_MAPPER,
+                warehouseId, productId, productId, effectiveStatus.name(),
+                cursorTs, cursorTs, cursorId, capped + 1);
+
+        if (fetched.size() > capped) {
+            List<ReservationRow> page = fetched.subList(0, capped);
+            ReservationRow last = page.get(page.size() - 1);
+            return new ReservationPage(page.stream().map(ReservationRow::view).toList(),
+                    last.createdAt(), last.view().id());
+        }
+        return new ReservationPage(fetched.stream().map(ReservationRow::view).toList(), null, null);
+    }
+
+    /** A page of reservations. {@code nextCursorId} is {@code null} once exhausted. */
+    public record ReservationPage(List<StockReservationView> entries,
+                                  Instant nextCursorCreatedAt, UUID nextCursorId) {
+    }
+
+    private record ReservationRow(StockReservationView view, Instant createdAt) {
+    }
+
+    private static final String RESERVATIONS_PAGE_SQL = """
+            SELECT id, warehouse_id, product_id, batch_id, quantity, quantity_consumed,
+                   source_doc_type, source_doc_id, source_doc_line_id, status, expires_at,
+                   created_at, version
+            FROM inventory.stock_reservation
+            WHERE warehouse_id = ?
+              AND (CAST(? AS uuid) IS NULL OR product_id = CAST(? AS uuid))
+              AND status = ?
+              AND (CAST(? AS timestamptz) IS NULL
+                   OR (created_at, id) < (CAST(? AS timestamptz), CAST(? AS uuid)))
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """;
+
+    private static final RowMapper<ReservationRow> RESERVATION_ROW_MAPPER =
+            ReservationServiceImpl::mapReservationRow;
+
+    private static ReservationRow mapReservationRow(ResultSet rs, int rowNum) throws SQLException {
+        UUID rawBatch = rs.getObject("batch_id", UUID.class);
+        UUID batchId = rawBatch == null || StockBalance.NIL_BATCH.equals(rawBatch) ? null : rawBatch;
+        BigDecimal quantity = rs.getBigDecimal("quantity");
+        BigDecimal consumed = rs.getBigDecimal("quantity_consumed");
+        StockReservationView view = new StockReservationView(
+                rs.getObject("id", UUID.class),
+                rs.getObject("warehouse_id", UUID.class),
+                rs.getObject("product_id", UUID.class),
+                batchId,
+                quantity,
+                consumed,
+                quantity.subtract(consumed),
+                rs.getString("source_doc_type"),
+                rs.getObject("source_doc_id", UUID.class),
+                rs.getObject("source_doc_line_id", UUID.class),
+                ReservationStatus.valueOf(rs.getString("status")),
+                rs.getTimestamp("expires_at").toInstant(),
+                rs.getLong("version"));
+        return new ReservationRow(view, rs.getTimestamp("created_at").toInstant());
+    }
+
+    // ---------------------------------------------------------------- mapping
+
+    private static StockReservationView toView(Reservation r) {
+        UUID batchId = StockBalance.NIL_BATCH.equals(r.getBatchId()) ? null : r.getBatchId();
+        return new StockReservationView(
+                r.getId(),
+                r.getWarehouseId(),
+                r.getProductId(),
+                batchId,
+                r.getQuantity(),
+                r.getQuantityConsumed(),
+                r.remaining(),
+                r.getSourceDocType(),
+                r.getSourceDocId(),
+                r.getSourceDocLineId(),
+                r.getStatus(),
+                r.getExpiresAt(),
+                r.getVersion());
+    }
+}

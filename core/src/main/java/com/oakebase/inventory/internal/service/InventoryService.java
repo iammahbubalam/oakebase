@@ -5,6 +5,7 @@ import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.AdjustmentReason;
+import com.oakebase.inventory.api.type.BatchStatus;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.StockBalanceView;
 import com.oakebase.inventory.api.view.StockMovementView;
@@ -100,8 +101,10 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * 404, not 403 (rule 16) — an out-of-scope warehouse is reported identically to one that does
      * not exist. Audits the denial, the same defect class {@code WarehouseService.requireRead} and
      * {@code SupplierService.requireReadable} already found and fixed — see their javadoc.
+     * Package-visible for {@code ReservationServiceImpl.listForWarehouse}, the same shape as
+     * {@link #balancesFor}/{@link #movements}.
      */
-    private void requireWarehouseReadable(UUID warehouseId) {
+    void requireWarehouseReadable(UUID warehouseId) {
         if (!authorization.has(InventoryPermission.READ, ScopeRef.warehouse(warehouseId))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", warehouseId,
                     Map.of("permission", InventoryPermission.READ.code(),
@@ -280,13 +283,42 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     /**
+     * Posts the ISSUE side of a reservation draw-down. Package-visible — called only by
+     * {@code ReservationServiceImpl.consume}, never through {@link StockLedger#post}: this is
+     * deliberately <strong>not</strong> the public contract, because it must bypass the
+     * unreserved-issue reserved-floor check {@link StockBalance#issue} now enforces —
+     * {@code quantity} here was already set aside for exactly this by an earlier {@code reserve()}.
+     * Valued at the current moving average, the same rule every other issue follows.
+     */
+    StockMovementView postReservedIssue(UUID warehouseId, UUID productId, UUID batchId,
+                                        BigDecimal quantity, String sourceDocType, UUID sourceDocId,
+                                        Instant occurredAt) {
+        StockBalance balance = lockOrCreateBalance(warehouseId, productId, batchId);
+        BigDecimal effectiveUnitCost = balance.getAvgUnitCost();
+
+        StockMovement movement = StockMovement.post(warehouseId, productId, batchId,
+                quantity.negate(), effectiveUnitCost, MovementType.ISSUE, null, null,
+                sourceDocType, sourceDocId, occurredAt, authorization.current().id());
+
+        balance.consumeReservation(quantity);
+
+        movements.save(movement);
+        balances.save(balance);
+        movements.flush();
+
+        return toMovementView(movement);
+    }
+
+    /**
      * Locks the one row a movement is about to change, creating a zero row first if this is the
      * very first movement ever posted for this (warehouse, product, batch) triple. The create is
      * {@code INSERT ... ON CONFLICT DO NOTHING} — so two transactions racing to post the first-ever
      * movement for one triple both proceed: one inserts, the other's insert is a no-op, and both
-     * then lock the same row and serialise on it.
+     * then lock the same row and serialise on it. Package-visible for
+     * {@code ReservationServiceImpl}'s FEFO candidate locking — see
+     * {@link #requireActiveWarehouse}'s javadoc on why these are shared rather than duplicated.
      */
-    private StockBalance lockOrCreateBalance(UUID warehouseId, UUID productId, UUID batchId) {
+    StockBalance lockOrCreateBalance(UUID warehouseId, UUID productId, UUID batchId) {
         balances.insertIfAbsent(warehouseId, productId, batchId);
         return balances.findForUpdate(warehouseId, productId, batchId)
                 .orElseThrow(() -> new IllegalStateException(
@@ -376,14 +408,41 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
     @Override
     public BigDecimal available(UUID warehouseId, UUID productId, UUID batchId) {
-        // Reservations do not exist yet — see StockAvailabilityQuery's class javadoc.
-        return onHand(warehouseId, productId, batchId);
+        UUID resolved = batchId == null ? StockBalance.NIL_BATCH : batchId;
+        return balances.findByWarehouseIdAndProductIdAndBatchId(warehouseId, productId, resolved)
+                .map(b -> b.getQuantityOnHand().subtract(b.getQuantityReserved()))
+                .orElse(BigDecimal.ZERO);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Sums across every {@code ACTIVE} batch of a batch-tracked product, <strong>plus</strong>
+     * the single nil-sentinel balance row when the product is untracked — plan 11's design review
+     * caught this live: the naive "join to batch" version returned zero for every untracked SKU,
+     * which is most of a grocery/FMCG distributor's catalogue.
+     */
+    @Override
+    public BigDecimal availableAcrossBatches(UUID warehouseId, UUID productId) {
+        if (!products.isBatchTracked(productId)) {
+            return available(warehouseId, productId, StockBalance.NIL_BATCH);
+        }
+        return batches.findByProductIdAndStatusOrderByExpiresOnAsc(productId, BatchStatus.ACTIVE)
+                .stream()
+                .map(b -> available(warehouseId, productId, b.getId()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     // ---------------------------------------------------------------- helpers
 
-    /** @return the organization the warehouse belongs to. */
-    private UUID requireActiveWarehouse(UUID warehouseId) {
+    /**
+     * Package-visible (not {@code private}) so {@code ReservationServiceImpl} reuses it rather than
+     * duplicating it — the same warehouse-validity check {@link StockLedger#post} already enforces
+     * as its own invariant, plan 11's {@code reserve()} needs identically.
+     *
+     * @return the organization the warehouse belongs to.
+     */
+    UUID requireActiveWarehouse(UUID warehouseId) {
         return warehouses.organizationOf(warehouseId)
                 .filter(organizationId -> warehouses.existsAndActive(warehouseId))
                 .orElseThrow(() -> DomainException.conflict(WAREHOUSE_INACTIVE,
@@ -395,8 +454,9 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * The product must exist, be active, and belong to {@code organizationId} — the warehouse's
      * organization. All three failures report {@code PRODUCT_INACTIVE} identically, so a caller
      * cannot use the response to learn whether some other organization's product id is real.
+     * Package-visible for {@code ReservationServiceImpl} — see {@link #requireActiveWarehouse}.
      */
-    private void requireProductInOrganization(UUID productId, UUID organizationId) {
+    void requireProductInOrganization(UUID productId, UUID organizationId) {
         boolean ok = products.existsAndActive(productId)
                 && products.organizationOf(productId).map(organizationId::equals).orElse(false);
         if (!ok) {

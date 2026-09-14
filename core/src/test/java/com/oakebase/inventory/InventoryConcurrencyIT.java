@@ -1,5 +1,7 @@
 package com.oakebase.inventory;
 
+import com.oakebase.inventory.api.command.ReservationService;
+import com.oakebase.inventory.api.command.ReserveStockCommand;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.internal.service.InventoryService;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
@@ -49,6 +51,9 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
     @Autowired
     private InventoryService inventory;
+
+    @Autowired
+    private ReservationService reservationService;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -283,5 +288,140 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
                 WHERE warehouse_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         assertThat(onHand).as("both 10s landed").isEqualByComparingTo("20");
+    }
+
+    /** Plan 11's own instance of test 4: two concurrent reserve() calls for the last unit. */
+    private Object reserve(ReserveStockCommand command) {
+        return reservationService.reserve(command);
+    }
+
+    @Test
+    @DisplayName("two concurrent reserve() calls for the last unit: exactly one succeeds, reserved never exceeds on-hand")
+    void concurrentReservationsForTheLastUnit() throws Exception {
+        inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
+                BigDecimal.TEN, BigDecimal.ONE, AdjustmentReason.OPENING_BALANCE, null, null)));
+
+        CountDownLatch bothReady = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+
+        Callable<Object> attempt = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            try {
+                return inTransaction(() -> reserve(new ReserveStockCommand(warehouse, product, null,
+                        BigDecimal.TEN, "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(),
+                        java.time.Instant.now().plusSeconds(3600))));
+            } catch (DomainException e) {
+                return e;
+            }
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Object> first = pool.submit(attempt);
+            Future<Object> second = pool.submit(attempt);
+
+            assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+
+            Object a = first.get(10, TimeUnit.SECONDS);
+            Object b = second.get(10, TimeUnit.SECONDS);
+
+            List<Object> results = List.of(a, b);
+            long succeeded = results.stream().filter(r -> !(r instanceof DomainException)).count();
+            long failed = results.stream().filter(r -> r instanceof DomainException).count();
+
+            assertThat(succeeded).as("exactly one reservation succeeds").isEqualTo(1);
+            assertThat(failed).as("exactly one is refused").isEqualTo(1);
+            DomainException loser = (DomainException) results.stream()
+                    .filter(r -> r instanceof DomainException).findFirst().orElseThrow();
+            assertThat(loser.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+        } finally {
+            pool.shutdownNow();
+        }
+
+        BigDecimal onHand = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, product);
+        BigDecimal reserved = jdbc.queryForObject("""
+                SELECT quantity_reserved FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, product);
+        assertThat(reserved).as("reserved never exceeds on-hand").isLessThanOrEqualTo(onHand);
+        assertThat(reserved).isEqualByComparingTo("10");
+    }
+
+    @Test
+    @DisplayName("a concurrent reserve() and a manual ADJUSTMENT_OUT on the same balance serialise, and the adjustment is refused cleanly")
+    void reserveVersusAdjustmentSerialises() throws Exception {
+        inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
+                new BigDecimal("20"), BigDecimal.ONE, AdjustmentReason.OPENING_BALANCE, null, null)));
+
+        CountDownLatch bothReady = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+
+        Callable<Object> reserveAttempt = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            try {
+                return inTransaction(() -> reserve(new ReserveStockCommand(warehouse, product, null,
+                        new BigDecimal("15"), "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(),
+                        java.time.Instant.now().plusSeconds(3600))));
+            } catch (DomainException e) {
+                return e;
+            }
+        };
+        Callable<Object> adjustAttempt = () -> {
+            authenticateCurrentThread();
+            bothReady.countDown();
+            go.await();
+            try {
+                return inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
+                        new BigDecimal("-10"), BigDecimal.ZERO, AdjustmentReason.WASTAGE, null, null)));
+            } catch (DomainException e) {
+                return e;
+            }
+        };
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Object> reserveFuture = pool.submit(reserveAttempt);
+            Future<Object> adjustFuture = pool.submit(adjustAttempt);
+
+            assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+
+            Object reserveResult = reserveFuture.get(10, TimeUnit.SECONDS);
+            Object adjustResult = adjustFuture.get(10, TimeUnit.SECONDS);
+
+            // Both take the same stock_balance row lock (spec §14.2), so they serialise rather
+            // than interleave — but which one gets there first is not determined by this test.
+            // reserve-first: 15 reserved out of 20 on hand; the wastage entry (which would take
+            // on-hand to 10, below the 15 held) is refused. adjust-first: on-hand drops to 10 with
+            // nothing reserved yet, and the reservation (needs 15, only 10 available) is refused
+            // instead. Either way exactly one of the two is refused with INSUFFICIENT_STOCK — what
+            // must never happen is both succeeding, which would mean 15 reserved against 10 on hand.
+            List<Object> results = List.of(reserveResult, adjustResult);
+            long failed = results.stream().filter(r -> r instanceof DomainException).count();
+            assertThat(failed).as("exactly one of reserve/adjust is refused").isEqualTo(1);
+            DomainException loser = (DomainException) results.stream()
+                    .filter(r -> r instanceof DomainException).findFirst().orElseThrow();
+            assertThat(loser.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+        } finally {
+            pool.shutdownNow();
+        }
+
+        BigDecimal onHand = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, product);
+        BigDecimal reserved = jdbc.queryForObject("""
+                SELECT quantity_reserved FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, product);
+        assertThat(reserved).isLessThanOrEqualTo(onHand);
     }
 }
