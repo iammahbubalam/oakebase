@@ -1,9 +1,9 @@
 package com.oakebase.accounting.internal.web;
 
+import com.oakebase.accounting.api.view.AccountBalanceResponse;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.service.LedgerReadService;
-import com.oakebase.accounting.internal.web.response.AccountBalanceResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

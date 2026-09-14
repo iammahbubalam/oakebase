@@ -15,6 +15,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,11 +67,28 @@ public class FiscalCalendarService {
                 : defaultStart(organization);
         LocalDate endsOn = startsOn.plusYears(1).minusDays(1);
         if (years.existsOverlapping(command.organizationId(), startsOn, endsOn)) {
-            throw DomainException.conflict(FISCAL_YEAR_OVERLAPS,
-                    "a fiscal year already covers part of " + startsOn + " to " + endsOn,
-                    Map.of("startsOn", startsOn.toString(), "endsOn", endsOn.toString()));
+            throw domainOverlapError(startsOn, endsOn);
         }
-        return toView(years.save(FiscalYear.open(command.organizationId(), startsOn)));
+        try {
+            return toView(years.saveAndFlush(FiscalYear.open(command.organizationId(), startsOn)));
+        } catch (DataIntegrityViolationException e) {
+            // The check above is read-then-write with no lock; two concurrent creates can both
+            // pass it. fiscal_year_no_overlap (a GiST exclusion constraint) is the database twin —
+            // translate the loser's generic constraint violation into the same clean
+            // FISCAL_YEAR_OVERLAPS the proactive check gives the common case.
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null
+                    && (message.contains("fiscal_year_no_overlap") || message.contains("fiscal_year_label_unique"))) {
+                throw domainOverlapError(startsOn, endsOn);
+            }
+            throw e;
+        }
+    }
+
+    private static DomainException domainOverlapError(LocalDate startsOn, LocalDate endsOn) {
+        return DomainException.conflict(FISCAL_YEAR_OVERLAPS,
+                "a fiscal year already covers part of " + startsOn + " to " + endsOn,
+                Map.of("startsOn", startsOn.toString(), "endsOn", endsOn.toString()));
     }
 
     @Transactional
@@ -129,7 +147,10 @@ public class FiscalCalendarService {
                 .orElseThrow(() -> DomainException.notFound(
                         FISCAL_PERIOD_NOT_FOUND, "fiscal period", periodId));
         if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
-            recordDenial("FISCAL_PERIOD", periodId, AccountingPermission.CLOSE_PERIOD.code());
+            // READ is the check that just failed — record that, not CLOSE_PERIOD (checked next,
+            // and only reached if this one passes). Getting this wrong misleads whoever reads
+            // SECURITY.PERMISSION_DENIED later into investigating the wrong permission.
+            recordDenial("FISCAL_PERIOD", periodId, AccountingPermission.READ.code());
             throw DomainException.notFound(FISCAL_PERIOD_NOT_FOUND, "fiscal period", periodId);
         }
         authorization.require(AccountingPermission.CLOSE_PERIOD, ScopeRef.organization(organizationId));

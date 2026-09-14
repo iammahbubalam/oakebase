@@ -2,10 +2,16 @@ package com.oakebase.accounting;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.internal.error.AccountingError;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.CurrentUser;
+import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,13 +21,23 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -46,6 +62,10 @@ class AccountingPostingIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private PostingService posting;
+    @Autowired
+    private List<PrincipalResolver> resolvers;
 
     private String bearer;
     private UUID organization;
@@ -152,6 +172,44 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         assertThat(entry.get("lines")).hasSize(3);
         assertThat(entry.get("lines").get(0).get("lineNo").intValue()).isEqualTo(1);
         assertThat(entry.get("lines").get(0).get("currencyCode").stringValue()).isEqualTo("BDT");
+        assertThat(entry.get("createdAt").isNull()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a branch from another organization is 422, a branch of the entry's own organization is accepted")
+    void branchIsValidatedAgainstTheEntrysOrganization() throws Exception {
+        UUID otherOrg = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Other Co') RETURNING id
+                """, UUID.class, unique("OT"));
+        UUID foreignBranch = jdbc.queryForObject("""
+                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ') RETURNING id
+                """, UUID.class, otherOrg, unique("FB"));
+
+        MockHttpServletRequestBuilder foreign = post(ENTRIES)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"organizationId":"%s","branchId":"%s","occurredAt":"2026-09-10T10:00:00Z",
+                         "memo":"t","lines":%s}
+                        """.formatted(organization, foreignBranch, saleLines()));
+        MvcResult refused = perform(foreign).andReturn();
+        assertThat(refused.getResponse().getStatus()).isEqualTo(422);
+        assertThat(body(refused).get("code").stringValue()).isEqualTo("ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH");
+        assertThat(entryCount()).isZero();
+
+        UUID ownBranch = jdbc.queryForObject("""
+                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ') RETURNING id
+                """, UUID.class, organization, unique("MB"));
+        MockHttpServletRequestBuilder ok = post(ENTRIES)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"organizationId":"%s","branchId":"%s","occurredAt":"2026-09-10T10:00:00Z",
+                         "memo":"t","lines":%s}
+                        """.formatted(organization, ownBranch, saleLines()));
+        MvcResult accepted = perform(ok).andReturn();
+        assertThat(accepted.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(accepted).get("branchId").stringValue()).isEqualTo(ownBranch.toString());
     }
 
     @Test
@@ -164,6 +222,16 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(422);
         assertThat(body(result).get("code").stringValue()).isEqualTo("ACCOUNTING.JOURNAL_NOT_BALANCED");
         assertThat(entryCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("a line missing accountId is a 400 validation failure, not a 422 domain error")
+    void missingAccountIdIs400() throws Exception {
+        MvcResult result = postEntry(UUID.randomUUID().toString(), "2026-09-10T10:00:00Z", """
+                [{"debit":100,"credit":0},
+                 {"accountId":"%s","debit":0,"credit":100}]
+                """.formatted(revenue));
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
     }
 
     @Test
@@ -254,5 +322,63 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         assertThat(body(again).get("code").stringValue()).isEqualTo("ACCOUNTING.ALREADY_REVERSED");
 
         assertThat(perform(get(ENTRIES + "/" + id)).andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    /**
+     * Concurrency, not sequence: {@code entries.existsByReversalOfId} in
+     * {@code PostingServiceImpl.reverse} is read-then-write with no lock, so two callers can both
+     * pass it before either writes — {@code journal_entry_reversal_once_idx} is the database twin
+     * that must still leave exactly one reversal standing, and the loser must see
+     * {@code ALREADY_REVERSED}, not a generic constraint-violation conflict.
+     */
+    @Test
+    @DisplayName("two concurrent reverses of the same entry: exactly one succeeds, the loser gets ALREADY_REVERSED")
+    void concurrentReverseIsRacedNotSequenced() throws Exception {
+        JsonNode original = body(postEntry(UUID.randomUUID().toString(), "2026-09-10T10:00:00Z", saleLines()));
+        UUID entryId = UUID.fromString(original.get("id").stringValue());
+        CurrentUser currentUser = resolvers.stream()
+                .filter(r -> r.type() == PrincipalType.STAFF)
+                .findFirst().orElseThrow()
+                .resolve(TestIdentities.superAdmin(jdbc)).orElseThrow();
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<Object> reverseAttempt = () -> {
+                SecurityContextHolder.getContext().setAuthentication(
+                        new UsernamePasswordAuthenticationToken(currentUser, null, List.of()));
+                ready.countDown();
+                go.await();
+                try {
+                    return posting.reverse(entryId, Instant.parse("2026-09-10T11:00:00Z"));
+                } catch (DomainException e) {
+                    return e;
+                }
+            };
+            Future<Object> a = pool.submit(reverseAttempt);
+            Future<Object> b = pool.submit(reverseAttempt);
+            ready.await();
+            go.countDown();
+
+            List<Object> results = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            long successes = results.stream().filter(r -> !(r instanceof Exception)).count();
+            long alreadyReversed = results.stream()
+                    .filter(r -> r instanceof DomainException e && e.errorCode() == AccountingError.ALREADY_REVERSED)
+                    .count();
+
+            assertThat(successes).isEqualTo(1);
+            assertThat(alreadyReversed).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM accounting.journal_entry WHERE reversal_of_id = ?",
+                    Long.class, entryId)).isEqualTo(1L);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

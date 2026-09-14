@@ -1,11 +1,11 @@
 package com.oakebase.accounting.internal.service;
 
 import com.oakebase.accounting.api.query.LedgerQuery;
+import com.oakebase.accounting.api.view.AccountBalanceResponse;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
-import com.oakebase.accounting.internal.web.response.AccountBalanceResponse;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;

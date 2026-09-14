@@ -4,6 +4,7 @@ import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AccountView;
 import com.oakebase.accounting.internal.domain.LedgerAccount;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
+import com.oakebase.accounting.internal.persistence.JournalLineRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
 import com.oakebase.accounting.internal.service.command.CreateAccountCommand;
 import com.oakebase.accounting.internal.service.command.UpdateAccountCommand;
@@ -13,6 +14,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_CODE_TAKEN;
+import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_IN_USE;
 import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_NOT_FOUND;
 import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ORGANIZATION_INACTIVE;
 import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_PARENT_INVALID;
@@ -38,11 +41,14 @@ public class AccountService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final LedgerAccountRepository accounts;
+    private final JournalLineRepository journalLines;
     private final OrganizationQuery organizations;
 
-    AccountService(LedgerAccountRepository accounts, OrganizationQuery organizations,
-                   AuthorizationService authorization, AuditLog audit) {
+    AccountService(LedgerAccountRepository accounts, JournalLineRepository journalLines,
+                   OrganizationQuery organizations, AuthorizationService authorization,
+                   AuditLog audit) {
         this.accounts = accounts;
+        this.journalLines = journalLines;
         this.organizations = organizations;
         this.authorization = authorization;
         this.audit = audit;
@@ -89,7 +95,18 @@ public class AccountService {
         LedgerAccount account = LedgerAccount.create(command.organizationId(), command.code(), command.name(),
                 command.accountType(), command.normalBalance(), command.parentId(),
                 command.postable(), command.role());
-        return toView(accounts.save(account));
+        try {
+            return toView(accounts.saveAndFlush(account));
+        } catch (DataIntegrityViolationException e) {
+            // The proactive checks above are read-then-write with no lock; two concurrent creates
+            // can both pass them. account_code_unique/account_role_unique are the database twin —
+            // translate the loser's generic constraint violation into the same clean error the
+            // proactive check gives the common case, instead of letting it surface as
+            // COMMON.VALIDATION_FAILED (GlobalExceptionHandler's catch-all for a constraint the
+            // service did not check first).
+            throwIfKnownRace(e, command.code(), command.role());
+            throw e;
+        }
     }
 
     /**
@@ -117,12 +134,15 @@ public class AccountService {
     @Transactional
     public AccountView archive(UUID id) {
         LedgerAccount account = requireManageable(id);
+        if (journalLines.existsByAccountId(id)) {
+            throw DomainException.conflict(ACCOUNT_IN_USE,
+                    "account " + account.getCode() + " has journal lines posted against it and "
+                            + "cannot be archived",
+                    Map.of("accountId", id.toString()));
+        }
         account.archive();
         accounts.flush();
         return toView(account);
-        // Phase 4 must add: refuse while any journal_line references this account
-        // (ACCOUNTING.ACCOUNT_IN_USE). The check needs journal_line, which does not exist until
-        // slice 4; tracked here and in docs/plans/10-accounting.md.
     }
 
     @Transactional
@@ -213,6 +233,25 @@ public class AccountService {
                         Map.of("parentId", parentId.toString()));
             }
             walker = accounts.findParentIdById(walker).orElse(null);
+        }
+    }
+
+    /** Throws the clean domain error a recognized unique-constraint race maps to; returns
+     *  normally (letting the caller rethrow the original) for anything it does not recognize. */
+    private static void throwIfKnownRace(DataIntegrityViolationException e, Code code, AccountRole role) {
+        String message = e.getMostSpecificCause().getMessage();
+        if (message == null) {
+            return;
+        }
+        if (message.contains("account_code_unique")) {
+            throw DomainException.conflict(ACCOUNT_CODE_TAKEN,
+                    "account code " + code + " is already used in this organization",
+                    Map.of("code", code.value()));
+        }
+        if (role != null && message.contains("account_role_unique")) {
+            throw DomainException.conflict(ACCOUNT_ROLE_TAKEN,
+                    "role " + role + " is already mapped to another account in this organization",
+                    Map.of("role", role.name()));
         }
     }
 

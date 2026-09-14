@@ -195,4 +195,19 @@ class JournalEntryRulesTest {
                 .extracting(e -> ((DomainException) e).errorCode())
                 .isEqualTo(AccountingError.CANNOT_REVERSE_A_REVERSAL);
     }
+
+    @Test
+    @DisplayName("a reversal into a closed period is refused, exactly like an ordinary post")
+    void reverseIntoClosedPeriodRejected() {
+        JournalEntry original = post(List.of(
+                line(account("1000"), "100", null),
+                line(account("4000"), null, "100")));
+
+        FiscalPeriod closed = openPeriod();
+        closed.close(ACTOR);
+
+        assertThatThrownBy(() -> original.reverse(closed, WHEN, "JE-2", ACTOR))
+                .extracting(e -> ((DomainException) e).errorCode())
+                .isEqualTo(AccountingError.PERIOD_CLOSED);
+    }
 }

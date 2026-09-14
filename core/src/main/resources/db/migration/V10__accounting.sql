@@ -12,6 +12,11 @@
 
 CREATE SCHEMA IF NOT EXISTS accounting;  -- declared in V1
 
+-- Needed for the fiscal_year exclusion constraint below: a GiST index over a plain equality
+-- column (organization_id) plus a range overlap needs btree_gist's operator class support for
+-- equality inside a GiST index. Standard Postgres contrib extension, not third-party.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- ---------------------------------------------------------------- account
 --
 -- The chart of accounts. `code` is an immutable business key, unique per organization. `parent_id`
@@ -92,7 +97,18 @@ CREATE TABLE accounting.fiscal_year
 
     CONSTRAINT fiscal_year_label_unique UNIQUE (organization_id, label),
     CONSTRAINT fiscal_year_status_valid CHECK (status IN ('OPEN', 'CLOSED')),
-    CONSTRAINT fiscal_year_dates_ordered CHECK (ends_on > starts_on)
+    CONSTRAINT fiscal_year_dates_ordered CHECK (ends_on > starts_on),
+    -- FiscalCalendarService.createYear checks this in the application layer first (a clean
+    -- FISCAL_YEAR_OVERLAPS), but that check is read-then-write with no lock — two concurrent
+    -- creates can both pass it. Without this, two overlapping years can exist, and
+    -- FiscalPeriodRepository.lockForOrganizationAndDate then matches more than one row for any
+    -- date in the overlap, which Optional<FiscalPeriod> cannot represent — every post into that
+    -- range 500s. The exclusion constraint is the bypass-proof twin, the same role the deferred
+    -- balance trigger plays for journal_entry.
+    CONSTRAINT fiscal_year_no_overlap EXCLUDE USING gist (
+        organization_id WITH =,
+        daterange(starts_on, ends_on, '[]') WITH &&
+    )
 );
 
 CREATE INDEX fiscal_year_org_idx ON accounting.fiscal_year (organization_id, starts_on);
@@ -226,14 +242,42 @@ END;
 $$;
 
 COMMENT ON FUNCTION accounting.assert_entry_balanced() IS
-    'Deferred constraint-trigger body: at COMMIT, every journal entry must have >= 2 lines and '
-        'balanced debits/credits. The JournalEntry aggregate enforces the same earlier with a '
-        'clean domain error; this is the bypass-proof twin (spec §9.3).';
+    'Deferred constraint-trigger body fired per journal_line insert: at COMMIT, an entry that has '
+        'ANY lines must have >= 2 of them and balanced debits/credits. It cannot see an entry '
+        'with ZERO lines at all -- an AFTER INSERT ON journal_line trigger never fires for a '
+        'journal_entry row with no lines. assert_entry_has_lines() below is the twin that closes '
+        'that gap. Together they are the bypass-proof half of the balance invariant (spec §9.3); '
+        'the JournalEntry aggregate enforces the same earlier with a clean domain error.';
 
 CREATE CONSTRAINT TRIGGER journal_line_entry_balanced
     AFTER INSERT ON accounting.journal_line
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION accounting.assert_entry_balanced();
+
+-- The zero-line case assert_entry_balanced() structurally cannot catch (see its COMMENT above):
+-- a journal_entry header inserted with no lines at all never fires a journal_line trigger.
+CREATE OR REPLACE FUNCTION accounting.assert_entry_has_lines() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+DECLARE
+    n integer;
+BEGIN
+    SELECT count(*) INTO n FROM accounting.journal_line WHERE journal_entry_id = NEW.id;
+    IF n < 2 THEN
+        RAISE EXCEPTION 'journal entry % has % line(s); at least 2 are required',
+            NEW.id, n USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+COMMENT ON FUNCTION accounting.assert_entry_has_lines() IS
+    'Deferred constraint-trigger body fired per journal_entry insert: catches the entry that has '
+        'zero (or, redundantly with assert_entry_balanced(), one) line at COMMIT.';
+
+CREATE CONSTRAINT TRIGGER journal_entry_has_lines
+    AFTER INSERT ON accounting.journal_entry
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION accounting.assert_entry_has_lines();
 
 -- ---------------------------------------------------------------- payment_allocation
 --

@@ -13,11 +13,13 @@ import com.oakebase.accounting.internal.domain.PostingLine;
 import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
+import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,28 +57,32 @@ public class PostingServiceImpl implements PostingService {
     private final JournalEntryRepository entries;
     private final SequenceService sequences;
     private final OrganizationQuery organizations;
+    private final BranchQuery branches;
     private final AuthorizationService authorization;
 
     PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
                        JournalEntryRepository entries, SequenceService sequences,
-                       OrganizationQuery organizations, AuthorizationService authorization) {
+                       OrganizationQuery organizations, BranchQuery branches,
+                       AuthorizationService authorization) {
         this.accounts = accounts;
         this.periods = periods;
         this.entries = entries;
         this.sequences = sequences;
         this.organizations = organizations;
+        this.branches = branches;
         this.authorization = authorization;
     }
 
     @Override
     public JournalEntryView post(JournalCommand command) {
         FiscalPeriod period = resolvePeriod(command.organizationId(), command.occurredAt());
+        requireValidBranch(command.organizationId(), command.branchId());
         List<PostingLine> lines = resolveLines(command.organizationId(), command.lines());
 
         JournalEntry entry = JournalEntry.post(command.organizationId(), command.branchId(), period,
                 command.occurredAt(), command.sourceDocType(), command.sourceDocId(),
                 command.memo(), allocateEntryNo(period), currentActor(), lines);
-        return toView(entries.save(entry));
+        return toView(entries.saveAndFlush(entry));
     }
 
     @Override
@@ -84,12 +90,45 @@ public class PostingServiceImpl implements PostingService {
         JournalEntry original = entries.findById(entryId)
                 .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
         if (entries.existsByReversalOfId(entryId)) {
-            throw new DomainException(ALREADY_REVERSED,
-                    "entry " + original.getEntryNo() + " has already been reversed");
+            throw alreadyReversed(original);
         }
         FiscalPeriod period = resolvePeriod(original.getOrganizationId(), occurredAt);
         JournalEntry mirror = original.reverse(period, occurredAt, allocateEntryNo(period), currentActor());
-        return toView(entries.save(mirror));
+        try {
+            return toView(entries.saveAndFlush(mirror));
+        } catch (DataIntegrityViolationException e) {
+            // existsByReversalOfId above is read-then-write with no lock; two concurrent reverses
+            // of the same entry can both pass it. journal_entry_reversal_once_idx is the database
+            // twin — translate the loser's generic constraint violation into ALREADY_REVERSED
+            // instead of letting it surface as COMMON.VALIDATION_FAILED.
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && message.contains("journal_entry_reversal_once_idx")) {
+                throw alreadyReversed(original);
+            }
+            throw e;
+        }
+    }
+
+    private static DomainException alreadyReversed(JournalEntry original) {
+        return new DomainException(ALREADY_REVERSED,
+                "entry " + original.getEntryNo() + " has already been reversed");
+    }
+
+    /** {@code branchId} is a plain uuid (rule 4) — trusted from nowhere else; confirm it is an
+     *  active branch of the entry's own organization before it is stamped onto an append-only row. */
+    private void requireValidBranch(UUID organizationId, UUID branchId) {
+        if (branchId == null) {
+            return;
+        }
+        boolean sameOrgAndActive = branches.findById(branchId)
+                .filter(b -> organizationId.equals(b.organizationId()))
+                .filter(b -> branches.existsAndActive(branchId))
+                .isPresent();
+        if (!sameOrgAndActive) {
+            throw new DomainException(ACCOUNT_ORGANIZATION_MISMATCH,
+                    "branch " + branchId + " does not belong to organization " + organizationId
+                            + ", or is archived");
+        }
     }
 
     private FiscalPeriod resolvePeriod(UUID organizationId, Instant occurredAt) {

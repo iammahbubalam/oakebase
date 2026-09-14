@@ -90,7 +90,11 @@ class AccountRulesTest {
     @Test
     @DisplayName("code is immutable — no setter exposed")
     void codeImmutable() {
-        assertThat(LedgerAccount.class.getDeclaredMethods())
+        // getMethods() (public, includes inherited), not getDeclaredMethods() — code is declared
+        // on LifecycleEntity, not LedgerAccount itself; getDeclaredMethods() never reports
+        // inherited members, so it could never fail this assertion regardless of what
+        // LifecycleEntity does.
+        assertThat(LedgerAccount.class.getMethods())
                 .noneMatch(m -> m.getName().equalsIgnoreCase("setCode"));
     }
 }

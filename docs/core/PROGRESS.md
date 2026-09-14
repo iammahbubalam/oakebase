@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 3 in progress** — `inventory` (plan 09) done. `accounting` (plan 10): **all code landed** (slices 1–6). `SequenceService`, chart of accounts, fiscal calendar, journal + posting engine, and the published read surface (`LedgerQuery`, `CustomerExposureQuery`, `SupplierExposureQuery`) + `/api/v1/ledger` reporting endpoints. The nine mandatory tests it touches — 3 (trial balance zero), 6 (isolation), 7 (immutability), 8 (closed period) — all pass. Left: slice 7 is a plan-doc walkthrough only; then the two mandatory audit agents before calling the module done. |
-| Next action | Phase 3 — `accounting`: run `module-auditor` then `definition-of-done-auditor`, fix real findings, re-verify. (Slice 7 = the opening-balance walkthrough is already written into `docs/core/plans/10-accounting.md` "How the human verifies".) Then `inventory`'s `stock_reservation` sub-plan, before `sales`. |
-| Last updated | 2026-09-10 |
+| Current phase | **Phase 3 in progress** — `inventory` (plan 09) done. `accounting` (plan 10): all code landed (slices 1–6), and the `module-auditor` pass is done — 16 real findings (1 HIGH, 8 MEDIUM, 7 LOW), all fixed and re-verified (see decision log, 2026-09-14). The nine mandatory tests it touches — 3 (trial balance zero), 6 (isolation), 7 (immutability), 8 (closed period) — all pass. Left: `definition-of-done-auditor` before calling the module done. |
+| Next action | Phase 3 — `accounting`: run `definition-of-done-auditor`, resolve what it finds. (Slice 7 = the opening-balance walkthrough is already written into `docs/core/plans/10-accounting.md` "How the human verifies".) Then `inventory`'s `stock_reservation` sub-plan, before `sales`. |
+| Last updated | 2026-09-14 |
 | Blocked on | nothing |
-| Build | `./mvnw verify` — 823 tests green (317 unit, 506 integration) |
+| Build | `./mvnw verify` — 835 tests green (318 unit, 517 integration) |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -746,6 +746,54 @@ read-then-manage / 404-not-403 / audit-on-denial shape; `MANAGE_ACCOUNTS` create
 Not yet done for `accounting`: `journal_entry` / `journal_line` + posting engine + deferred
 balance trigger, `payment_allocation` note, the published `accounting.api`, opening-balance
 walkthrough, tests 3 / 7 / 8, and the two mandatory audit-agent passes.
+
+---
+
+### 2026-09-14 — `accounting` `module-auditor` pass: 16 real findings, all fixed
+
+Ran after slices 1–6 (all code) landed, per the standing session protocol. One `HIGH`, eight
+`MEDIUM`, seven `LOW`. Every one reproduced before fixing (a failing probe test, a captured SQL
+error, or a mutation that should have gone red and didn't); `./mvnw verify` re-run green at
+**835 tests** (318 unit, 517 integration — was 823/317/506; net +12 tests from the fixes below).
+
+| Severity | Defect | Fix |
+|---|---|---|
+| **HIGH** | **Overlapping fiscal years had no database guard.** `FiscalCalendarService.createYear`'s overlap check is read-then-write with no lock; two concurrent creates could both pass it. Once two overlapping years existed, `FiscalPeriodRepository.lockForOrganizationAndDate` matched more than one row for any date in the overlap — `Optional<FiscalPeriod>` can't represent that, so every post into that range 500'd, permanently, with no endpoint to delete or close a year. Reproduced: raw-SQL-inserted a second overlapping year (accepted, no error), then posted into the overlap through real HTTP → `500 COMMON.UNEXPECTED`. | `fiscal_year_no_overlap` — a GiST `EXCLUDE` constraint (`btree_gist` extension) on `(organization_id, daterange(starts_on, ends_on, '[]'))`, added to `V10`. `FiscalCalendarService.createYear` now also catches the loser's `DataIntegrityViolationException` and rethrows the clean `FISCAL_YEAR_OVERLAPS`, same shape as the proactive check. `AccountingDatabaseIT.fiscalYearNoOverlap`. |
+| Medium | **Concurrent reversal race gave the loser the wrong error.** `PostingServiceImpl.reverse`'s `existsByReversalOfId` check is read-then-write; `journal_entry_reversal_once_idx` kept the data correct (one reversal only) but the loser's exception surfaced as `409 COMMON.VALIDATION_FAILED` — indistinguishable from a malformed request. Reproduced with a real two-thread race (`CountDownLatch`-synchronised start, direct `PostingService.reverse` calls). | Catch `DataIntegrityViolationException` around the mirror's `saveAndFlush`, rethrow `ALREADY_REVERSED` when the constraint name matches; same pattern added to `AccountService.create` for `account_code_unique`/`account_role_unique`. `AccountingPostingIT.concurrentReverseIsRacedNotSequenced` — exactly one 201, one `ALREADY_REVERSED`, one reversal row, stable across 5 repeats. |
+| Medium | **`JournalEntry.reverse`'s closed-period guard existed but was asserted by no test.** Deleting it left the whole suite green. | `JournalEntryRulesTest.reverseIntoClosedPeriodRejected`. |
+| Medium | **`LedgerQuery.accountFor` could resolve to an archived or non-postable account.** Archiving never clears an account's `role` (`account_role_unique` blocks remapping it while the archived one still holds it), so a caller resolving "the AR control account" could get one back, then have `JournalEntry.post` reject the whole document at the last step with `ACCOUNT_NOT_POSTABLE`. Same spot: `AccountService.archive`'s own comment said the `ACCOUNT_IN_USE` guard was blocked on `journal_line` not existing "until slice 4" — slice 4 (this same module) had already shipped it; the code (and `ACCOUNTING.ACCOUNT_IN_USE`) had never actually been added despite the plan claiming it was. | `accountFor` filters to `status = ACTIVE AND is_postable`. New `JournalLineRepository.existsByAccountId`; `AccountService.archive` now refuses with `ACCOUNT_IN_USE` (new code) when the account has posted lines. `AccountingPublishedApiIT.accountForExcludesArchivedAndNonPostable`, `AccountingApiIT.archiveInUseIs409`. |
+| Medium | **`createdAt` was always `null` on a freshly posted or reversed entry.** `toView(entries.save(entry))` mapped the entity before the `@CreationTimestamp` insert actually populated it; a legitimate idempotent retry got the null back forever (serialised into `idempotency_key.response_body`). | `entries.saveAndFlush(...)` in both `post` and `reverse`. `AccountingPostingIT.postsABalancedEntry` now asserts it non-null. |
+| Medium | **`branchId` was written to the ledger with no validation, contradicting the plan.** Plan 10 explicitly says accounting validates a branch via `BranchQuery`; nothing did — any caller with `POST` on org A could stamp org B's branch id (or a nonexistent one) onto an append-only row. | `PostingServiceImpl` now injects `organization.api.query.BranchQuery` and rejects a `branchId` that isn't an active branch of the entry's own organization (`ACCOUNT_ORGANIZATION_MISMATCH`, description widened to cover branches too — matches what the plan always said this code meant). `AccountingPostingIT.branchIsValidatedAgainstTheEntrysOrganization` (foreign branch refused, own-org branch accepted). |
+| Medium | **`assert_entry_balanced()`'s `COMMENT` overclaimed, and the gap it hid was real.** It fires `AFTER INSERT ON journal_line` — an entry inserted with *zero* lines never fires it at all, so a header-only entry committed cleanly. Two existing tests were relying on exactly that gap (a header inserted alone, then a deliberately-bad line attempted separately). | New `assert_entry_has_lines()` + `journal_entry_has_lines` deferred constraint trigger, `AFTER INSERT ON journal_entry`, closes the zero-line case; comment on the original function corrected to say what it actually covers. The two affected tests (`debitXorCreditCheck`, `onePartnerCheck`) rewritten to wrap the header insert and the bad line insert in one explicit transaction, so the immediate CHECK violation aborts before the deferred trigger would ever see the header alone — which is also the realistic shape (a real caller does both in one `@Transactional` method). New `AccountingDatabaseIT.deferredTriggerRejectsZeroLines`. |
+| Medium | **`AccountRulesTest.codeImmutable` asserted nothing.** Checked `LedgerAccount.getDeclaredMethods()` for a `setCode` — but `code` is declared on `LifecycleEntity`, and `getDeclaredMethods()` never reports inherited members, so the assertion could not fail regardless of what `LifecycleEntity` did. Confirmed by adding a real `setCode` to `LifecycleEntity` and watching the test stay green. | Switched to `getMethods()` (public, includes inherited). |
+| Low | **`entriesForDocument` was 1+N.** `toView` touches `entry.getLines()` per entry after a plain `findBy...` load. Measured via Hibernate statistics: 1 entry → 2 statements, 5 entries → 6. This is published API `purchasing`/`sales` will call for document traceability. | `JournalEntryRepository`'s query rewritten as `@Query` with `left join fetch e.lines` (`distinct`, entity's own `@OrderBy` keeps line order). |
+| Low | **A missing `accountId` on a journal line was a 422 domain error ("account null does not belong to organization...") instead of a 400.** `JournalLineRequest.accountId` carried no `@NotNull`. | Added it. `AccountingPostingIT.missingAccountIdIs400`. |
+| Low | **AR/AP exposure wasn't organization-scoped.** `RECEIVABLE_SQL`/`PAYABLE_SQL` joined only on `role` + partner id — a customer trading with two organizations in one deployment got a combined figure. No caller exists yet (`purchasing`/`sales` unbuilt), so the published interface could still change for free. | `organizationId` added as a parameter to `CustomerExposureQuery.outstandingReceivable`/`SupplierExposureQuery.outstandingPayable` and the SQL. `AccountingPublishedApiIT.receivableExposureIsScopedPerOrganization`. |
+| Low | `AccountBalanceResponse` lived in `internal/web/response` — the guide's folder table only allows that shape when a module publishes no `api/view`; `accounting` publishes six. Moved to `api/view`, which also removes the one `internal/service → internal/web` dependency in the module (`ModuleBoundaryTest` doesn't check that direction; nothing else did either). | |
+| Low | Plan 10 claimed `AccountingDatabaseIT` covered `account_role_unique` and `fiscal_period_no_valid` by raw SQL; neither test existed. | `AccountingDatabaseIT.accountRoleUnique`, `.fiscalPeriodNoValid` written. |
+| Low | `FiscalCalendarService.requireClosablePeriod` audited `CLOSE_PERIOD` as the denied permission when the check that actually failed was `READ` — misleads anyone reading `SECURITY.PERMISSION_DENIED` later. | Audits `READ` — the permission actually checked at that point. |
+| Low | A non-null `asOf` on `trialBalance`/`accountBalance` was exercised by no test (the `CAST(? AS timestamptz) IS NULL` binding worked, just unverified). | `AccountingPublishedApiIT.accountBalanceAsOfCutoff`. |
+
+**Verified sound, not fixed:** the lock scope of `FiscalPeriodRepository.lockForOrganizationAndDate`
+(captured SQL confirms it locks only `fiscal_period`, not the joined `fiscal_year` — periods in one
+year don't serialise on each other); close-vs-post ordering (test 8); no lock re-entrancy from a
+`REQUIRES_NEW` transaction; `SequenceService` gaplessness under 20-thread contention; audit-on-denial
+surviving the rejecting transaction (`REQUIRES_NEW`); append-only + the original deferred balance
+trigger; trial balance netting to zero (test 3); no self-invocation of `@Transactional`; idempotency
+replay end to end; money precision and rounding.
+
+**Known, accepted gap — not fixed:** rule 13 (`Idempotency-Key`) is not honoured by the master-data
+CRUD endpoints (`/accounts`, `/accounts/{id}/archive|activate`, `PUT /accounts/{id}`,
+`/fiscal-years`, `/fiscal-periods/{id}/close|reopen`). This is project-wide, not specific to
+`accounting` — only the ledger-posting endpoints (`journal-entries`, `inventory`) carry the header
+anywhere in the codebase; master-data POSTs rely on a unique-constraint 409 on retry, same reasoning
+as the inventory audit's "harmless gap for master data" note, 2026-09-10.
+
+**Deferred to a later, dedicated pass:** a permanent query-count regression test for
+`entriesForDocument` (the fix is a straightforward fetch join, verified once by the auditor's
+Hibernate-statistics probe, not pinned by a committed test) — this is exactly what the
+`performance-auditor` custom agent (`.claude/agents/performance-auditor.md`) is built for; run it
+against `accounting` before the module is load-bearing for `purchasing`/`sales`.
 
 ---
 

@@ -247,4 +247,42 @@ class AccountingApiIT extends AbstractIntegrationTest {
         MvcResult activated = perform(post(ACCOUNTS + "/" + id + "/activate")).andReturn();
         assertThat(body(activated).get("status").stringValue()).isEqualTo("ACTIVE");
     }
+
+    @Test
+    @DisplayName("archiving an account that has journal lines posted against it is 409 ACCOUNT_IN_USE")
+    void archiveInUseIs409() throws Exception {
+        JsonNode account = createAccount("""
+                {"organizationId":"%s","code":"1000","name":"Bank","accountType":"ASSET"}
+                """.formatted(organization));
+        UUID accountId = UUID.fromString(account.get("id").stringValue());
+
+        UUID fiscalYear = jdbc.queryForObject("""
+                INSERT INTO accounting.fiscal_year (organization_id, label, starts_on, ends_on)
+                VALUES (?, '2026-2027', DATE '2026-07-01', DATE '2027-06-30') RETURNING id
+                """, UUID.class, organization);
+        UUID period = jdbc.queryForObject("""
+                INSERT INTO accounting.fiscal_period (fiscal_year_id, period_no, starts_on, ends_on)
+                VALUES (?, 1, DATE '2026-07-01', DATE '2027-06-30') RETURNING id
+                """, UUID.class, fiscalYear);
+        UUID otherAccount = jdbc.queryForObject("""
+                INSERT INTO accounting.account
+                    (organization_id, code, name, account_type, normal_balance, is_postable)
+                VALUES (?, '4000', 'Sales', 'INCOME', 'CREDIT', true) RETURNING id
+                """, UUID.class, organization);
+        jdbc.update("""
+                WITH e AS (
+                    INSERT INTO accounting.journal_entry
+                        (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
+                    VALUES ('X-IN-USE', ?, ?, now(), 'MANUAL') RETURNING id
+                )
+                INSERT INTO accounting.journal_line (journal_entry_id, line_no, account_id, debit, credit)
+                SELECT e.id, x.line_no, x.account_id, x.debit, x.credit
+                FROM e, (VALUES (1, ?::uuid, 100::numeric, 0::numeric), (2, ?::uuid, 0::numeric, 100::numeric))
+                         AS x(line_no, account_id, debit, credit)
+                """, organization, period, accountId, otherAccount);
+
+        MvcResult result = perform(post(ACCOUNTS + "/" + accountId + "/archive")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("ACCOUNTING.ACCOUNT_IN_USE");
+    }
 }

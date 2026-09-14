@@ -1,4 +1,4 @@
-package com.oakebase.accounting.internal.web.response;
+package com.oakebase.accounting.api.view;
 
 import java.math.BigDecimal;
 import java.time.Instant;

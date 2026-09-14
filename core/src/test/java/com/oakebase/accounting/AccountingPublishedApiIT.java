@@ -115,6 +115,16 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("accountFor never resolves to an archived or non-postable account")
+    void accountForExcludesArchivedAndNonPostable() {
+        jdbc.update("UPDATE accounting.account SET status = 'ARCHIVED' WHERE id = ?", ar);
+        assertThat(ledger.accountFor(organization, AccountRole.AR_CONTROL)).isEmpty();
+
+        jdbc.update("UPDATE accounting.account SET status = 'ACTIVE', is_postable = false WHERE id = ?", ar);
+        assertThat(ledger.accountFor(organization, AccountRole.AR_CONTROL)).isEmpty();
+    }
+
+    @Test
     @DisplayName("outstandingReceivable sums debit − credit on AR lines tagged with the customer")
     void receivableExposure() {
         post("JE-1", "SALES_INVOICE", UUID.randomUUID(), ar, customer, null, revenue, null, null, "115");
@@ -122,8 +132,53 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         // a receipt: Dr Bank / Cr AR(customer) 60 — reduces the exposure
         post("JE-3", "PAYMENT", UUID.randomUUID(), bank, null, null, ar, customer, null, "60");
 
-        assertThat(customerExposure.outstandingReceivable(customer)).isEqualByComparingTo("140");
-        assertThat(customerExposure.outstandingReceivable(UUID.randomUUID())).isEqualByComparingTo("0");
+        assertThat(customerExposure.outstandingReceivable(organization, customer)).isEqualByComparingTo("140");
+        assertThat(customerExposure.outstandingReceivable(organization, UUID.randomUUID()))
+                .isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("exposure is scoped per organization — a same-id customer in another org is not summed in")
+    void receivableExposureIsScopedPerOrganization() {
+        post("JE-1", "SALES_INVOICE", UUID.randomUUID(), ar, customer, null, revenue, null, null, "115");
+
+        UUID otherOrg = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Other Pub Co') RETURNING id
+                """, UUID.class, unique("OP"));
+        UUID otherAr = jdbc.queryForObject("""
+                INSERT INTO accounting.account
+                    (organization_id, code, name, account_type, normal_balance, role, is_postable)
+                VALUES (?, '1200', 'AR Control', 'ASSET', 'DEBIT', 'AR_CONTROL', true) RETURNING id
+                """, UUID.class, otherOrg);
+        UUID otherRevenue = jdbc.queryForObject("""
+                INSERT INTO accounting.account
+                    (organization_id, code, name, account_type, normal_balance, role, is_postable)
+                VALUES (?, '4000', 'Sales', 'INCOME', 'CREDIT', 'SALES_REVENUE', true) RETURNING id
+                """, UUID.class, otherOrg);
+        UUID otherPeriod = jdbc.queryForObject("""
+                WITH y AS (
+                    INSERT INTO accounting.fiscal_year (organization_id, label, starts_on, ends_on)
+                    VALUES (?, '2026-2027', DATE '2026-07-01', DATE '2027-06-30') RETURNING id
+                )
+                INSERT INTO accounting.fiscal_period (fiscal_year_id, period_no, starts_on, ends_on)
+                SELECT id, 1, DATE '2026-07-01', DATE '2027-06-30' FROM y RETURNING id
+                """, UUID.class, otherOrg);
+        jdbc.update("""
+                WITH e AS (
+                    INSERT INTO accounting.journal_entry
+                        (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
+                    VALUES ('OJE-1', ?, ?, now(), 'SALES_INVOICE') RETURNING id
+                )
+                INSERT INTO accounting.journal_line
+                    (journal_entry_id, line_no, account_id, debit, credit, customer_id)
+                SELECT e.id, x.line_no, x.account_id, x.debit, x.credit, ?
+                FROM e, (VALUES (1, ?::uuid, 999::numeric, 0::numeric), (2, ?::uuid, 0::numeric, 999::numeric))
+                    AS x(line_no, account_id, debit, credit)
+                """, otherOrg, otherPeriod, customer, otherAr, otherRevenue);
+
+        // the same customer id owes 115 in the first org and 999 in the second — never combined
+        assertThat(customerExposure.outstandingReceivable(organization, customer)).isEqualByComparingTo("115");
+        assertThat(customerExposure.outstandingReceivable(otherOrg, customer)).isEqualByComparingTo("999");
     }
 
     @Test
@@ -134,7 +189,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         // a payment: Dr AP(supplier) / Cr Bank 200 — reduces what we owe
         post("JE-5b", "PAYMENT", UUID.randomUUID(), ap, null, supplier, bank, null, null, "200");
 
-        assertThat(supplierExposure.outstandingPayable(supplier)).isEqualByComparingTo("600");
+        assertThat(supplierExposure.outstandingPayable(organization, supplier)).isEqualByComparingTo("600");
     }
 
     @Test
@@ -160,6 +215,19 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
         assertThat(ledger.accountBalance(ar, null)).isEqualByComparingTo("75");        // 115 dr − 40 cr
         assertThat(ledger.accountBalance(revenue, null)).isEqualByComparingTo("-115"); // credit-normal
+    }
+
+    @Test
+    @DisplayName("a non-null asOf cuts the balance off at that instant")
+    void accountBalanceAsOfCutoff() {
+        post("JE-13", "SALES_INVOICE", UUID.randomUUID(), ar, customer, null, revenue, null, null, "115");
+
+        assertThat(ledger.accountBalance(ar, java.time.Instant.now().plusSeconds(60)))
+                .isEqualByComparingTo("115");
+        assertThat(ledger.accountBalance(ar, java.time.Instant.parse("1970-01-01T00:00:00Z")))
+                .isEqualByComparingTo("0");
+        assertThat(ledger.trialBalance(organization, fiscalYear, java.time.Instant.parse("1970-01-01T00:00:00Z")))
+                .isEmpty();
     }
 
     @Test

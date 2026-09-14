@@ -17,17 +17,18 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 118 | 11 |
+| 119 | 11 |
 
 ## ACCOUNTING
 
 | Code | Kind | Meaning |
 |---|---|---|
 | `ACCOUNTING.ACCOUNT_CODE_TAKEN` | conflict | Another account in this organization already uses this code. Codes are unique per organization and cannot be changed once set. |
+| `ACCOUNTING.ACCOUNT_IN_USE` | conflict | The account has journal lines posted against it and cannot be archived. |
 | `ACCOUNTING.ACCOUNT_NOT_FOUND` | not_found | No account exists with that id, or it is outside your scope. |
 | `ACCOUNTING.ACCOUNT_NOT_POSTABLE` | unprocessable | A line names an account that is a heading or archived. Only postable, active accounts receive journal lines. |
 | `ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
-| `ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH` | unprocessable | A line names an account that does not belong to the entry's organization. |
+| `ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH` | unprocessable | A line names an account, or the entry names a branch, that does not belong to the entry's organization. |
 | `ACCOUNTING.ACCOUNT_PARENT_INVALID` | conflict | The parent must be another account in the same organization, and may not be this account or one of its descendants. |
 | `ACCOUNTING.ACCOUNT_ROLE_TAKEN` | conflict | Another account in this organization already carries this role. A role maps to exactly one account. |
 | `ACCOUNTING.ALREADY_REVERSED` | conflict | That journal entry has already been reversed. An entry can be reversed at most once. |

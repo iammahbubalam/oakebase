@@ -30,6 +30,8 @@ public enum AccountingError implements ErrorCode {
     ACCOUNT_ORGANIZATION_INACTIVE("ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE", Problem.CONFLICT,
             "The organization does not exist or is archived. Both are reported the same way so the "
                     + "response cannot be used to probe for existence."),
+    ACCOUNT_IN_USE("ACCOUNTING.ACCOUNT_IN_USE", Problem.CONFLICT,
+            "The account has journal lines posted against it and cannot be archived."),
 
     FISCAL_YEAR_NOT_FOUND("ACCOUNTING.FISCAL_YEAR_NOT_FOUND", Problem.NOT_FOUND,
             "No fiscal year exists with that id, or it is outside your scope."),
@@ -54,7 +56,8 @@ public enum AccountingError implements ErrorCode {
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),
     ACCOUNT_ORGANIZATION_MISMATCH("ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH", Problem.UNPROCESSABLE,
-            "A line names an account that does not belong to the entry's organization."),
+            "A line names an account, or the entry names a branch, that does not belong to the "
+                    + "entry's organization."),
     JOURNAL_NOT_BALANCED("ACCOUNTING.JOURNAL_NOT_BALANCED", Problem.UNPROCESSABLE,
             "The entry's debits and credits are not equal. Every journal entry must balance."),
     JOURNAL_TOO_FEW_LINES("ACCOUNTING.JOURNAL_TOO_FEW_LINES", Problem.UNPROCESSABLE,

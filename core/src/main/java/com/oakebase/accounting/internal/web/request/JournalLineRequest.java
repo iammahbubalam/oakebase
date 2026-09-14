@@ -1,6 +1,7 @@
 package com.oakebase.accounting.internal.web.request;
 
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -14,7 +15,7 @@ import java.util.UUID;
  * only rejects negatives and over-precise amounts.
  */
 public record JournalLineRequest(
-        UUID accountId,
+        @NotNull UUID accountId,
         @PositiveOrZero @Digits(integer = 15, fraction = 4) BigDecimal debit,
         @PositiveOrZero @Digits(integer = 15, fraction = 4) BigDecimal credit,
         UUID customerId,
