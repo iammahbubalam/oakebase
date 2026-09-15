@@ -118,21 +118,21 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
 - [x] `stock_balance` derived row with `@Version` — composite PK `(warehouse, product, batch)`,
   generated `total_value`, `quantity_reserved` column present but 0 until reservations land. Test 2
   (`InventoryLedgerReconciliationIT`) replays the ledger and asserts equality.
-- [ ] `stock_reservation` + expiry sweep job — **deferred to its own inventory plan**, sequenced
-  before `sales` (Phase 5) needs it, same split as `supplier` before `customer`. See plan 09's
-  "Why" and the decision log below, 2026-09-10.
+- [x] `stock_reservation` + expiry sweep job — shipped in plan 11 (2026-09-15), sequenced before
+  `sales` (Phase 5) as planned in plan 09's "Why", 2026-09-10. `Reservation` aggregate (hold/
+  consume/release/expire), FEFO batch selection, `ReservationExpirySweeper`. Test 4's own instance
+  in `InventoryConcurrencyIT`; reservation-vs-balance reconciliation in `ReservationPublishedApiIT`.
 - [x] Adjustments (structured `reason_code` + optional `reason_detail`, direction-checked),
   inter-warehouse transfers as a movement pair sharing one `source_doc_id`, locked in fixed
   warehouse-id order. Test 4 (`InventoryConcurrencyIT`) proves the last-unit race and the
   no-deadlock transfer pair.
 - [x] Moving weighted average valuation — `StockBalance.receive()`; issues valued at the current
   average and never at a caller-supplied cost. Worked numeric example in `InventoryRulesTest`.
-- [~] Batch/expiry on the ledger grain — `inventory.batch` (3-state `ACTIVE`/`EXPIRED`/`BLOCKED`),
+- [x] Batch/expiry on the ledger grain — `inventory.batch` (3-state `ACTIVE`/`EXPIRED`/`BLOCKED`),
   batch required on every movement of a batch-tracked product, issue refused against an
-  `EXPIRED`/`BLOCKED` batch. **The automatic `ACTIVE -> EXPIRED` transition and a FEFO picking
-  strategy are deferred** to the reservations plan — `BLOCKED` (manual hold) and the issue-time
-  guard ship now; the `EXPIRED`-terminal guard is proven via a raw-SQL-seeded row in
-  `InventoryApiIT` since nothing in this slice produces `EXPIRED` on its own.
+  `EXPIRED`/`BLOCKED` batch. The automatic `ACTIVE -> EXPIRED` transition (`Batch.expire()` +
+  `BatchExpirySweeper`, timezone-aware) and FEFO batch selection both shipped in plan 11
+  (2026-09-15); `BLOCKED` is deliberately never auto-expired by the sweep. `ReservationSweepIT`.
 - [x] `account`, `fiscal_year`, `fiscal_period` — **done.** `account` (slice 2): n-level chart of
   accounts as `LedgerAccount`; `account_type` / `normal_balance` fixed at creation, contra
   override; 23-value `role` in lockstep with a CHECK; per-org unique code and role; parent same-org
@@ -904,6 +904,64 @@ to the external contract plan 09 already shipped.
 **One thing worth naming for whoever reads this next:** `V11` is now `stock_reservation`'s
 migration, not the seed-accounting migration a 2026-09-10 entry above expected to claim that
 number — that one is `V12` whenever `purchasing` needs it.
+
+### 2026-09-16 — `module-auditor` run on the built `stock_reservation` slice; real findings fixed
+
+Session protocol step 6, on the code this time (step 7's DoD pass follows). Focused on what the
+pre-implementation design review couldn't catch, since it reviewed a plan document, not the real
+code. Two HIGH, seven MEDIUM, several LOW — all but one LOW fixed same day.
+
+| Finding | Fix |
+|---|---|
+| One reservation the sweeper can't process (e.g. a `stock_balance`/reservation drift) aborted the *entire* `ReservationExpirySweeper` run, and every run after it — the naive loop re-queries the same `expires_at`-ordered page 0 each time, so a permanently-bad row sat at the front forever, silently sterilising its stock and skipping the `audit_log` summary for whatever *did* expire that run. | Per-row `try/catch` around each `transactions.execute(...)` call (logged loudly, not swallowed — this is real drift, not routine); `audit.record` moved into a `finally` so partial progress before a later failure still gets reported. |
+| `ReservationQuery.findActiveByBatch`'s javadoc claimed two callers (`block()`, `BatchExpirySweeper`) that did not exist — plan 11's own "In scope" promised this and it was never wired. An open hold against a batch that just expired stayed invisible until its own, possibly month-later, `expires_at`. | Both wired for real: `BatchExpirySweeper` now expires each batch through `Batch.expire()` (one reservation-style per-row transaction, replacing a bulk `UPDATE` that also silently skipped `@Version`/`updated_at` and never called the aggregate method its own javadoc claimed) and writes a run summary naming how many `ACTIVE` reservations were left stranded; `BatchService.block()` does the identical thing for a manual recall. |
+| `reserve()` had no idempotency guard *before* writing — a replayed call surfaced only as a raw `stock_reservation_line_once_idx` constraint violation, mapped to a generic 409 `COMMON.VALIDATION_FAILED` a caller cannot branch on. | An explicit `existsBySourceDocTypeAndSourceDocIdAndSourceDocLineIdAndStatus(ACTIVE)` check first, raising a new named `INVENTORY.RESERVATION_ALREADY_HELD`; the unique index stays as the race backstop for two truly concurrent replays. |
+| Two concurrent `consume()`/`release()` calls on one reservation: the loser got `ObjectOptimisticLockingFailureException` — an internal Hibernate type — instead of a `DomainException`, over a contract with no HTTP layer to translate it. | Caught around both methods' final `save`/`flush`, translated to a new `INVENTORY.RESERVATION_CONCURRENTLY_MODIFIED` (409). |
+| `consume()` silently skipped the warehouse-active/product-in-organization checks `reserve()`/`release()`/`StockLedger.post` all enforce — a reservation could be fulfilled from a warehouse archived *after* the hold was taken. | Same two checks added, for consistency rather than a documented exemption — refusing and requiring a manual override is the safer default when what changed is "is this warehouse still real," not something worth a policy debate. |
+| `reserve()` locked (and thereby created) a `stock_balance` row for *every* FEFO-eligible batch, not just the ones actually drawn from — measured at 29 statements and 10 permanent zero-quantity rows created for a 10-batch product reserving from just one. Also the root cause of a real bug found while fixing it: an unlocked pre-read to decide which candidates to skip put entities in the persistence context, and a concurrent writer committing between that read and the later `FOR UPDATE` read threw `ObjectOptimisticLockingFailureException` — caught by `InventoryConcurrencyIT` immediately, not shipped. | Candidates with no existing balance row (contributing zero regardless) are skipped before locking, via a scalar `batch_id` projection query that never enters the persistence context — not the full-entity read that caused the regression. |
+| `availableAcrossBatches` — the method `sales` will call once per order line — called `available()` once per `ACTIVE` batch: 3 statements for 1 batch, 12 for 10. | One aggregate SQL query (`SUM(on_hand - reserved) ... JOIN batch ... WHERE status='ACTIVE'`), matching the shape `LedgerQueryImpl`'s trial-balance query already uses. |
+| Two javadoc claims were false the moment plan 11 shipped: `package-info.java` still said reservations "arrive in their own plan" (they had); `InventoryError`'s comment justifying the `INSUFFICIENT_STOCK`/`NEGATIVE_STOCK_DENIED` collapse still said "reservations... do not exist yet." | Both rewritten to state the reason that's true now — guide §6.5's exact defect class, caught before it could mislead the next reader. |
+| `fefoSkipsBlockedBatches` asserted nothing — its fixture never gave the blocked batch real stock, so it was skipped for having none, not for its status; deleting the status filter kept the suite green. | Fixture now posts real stock into both a `BLOCKED` and a new `EXPIRED` batch, asserted present before reserving — proven to catch the mutant. |
+
+**Recorded, not fixed:** `internal/service` now holds both application services and the two
+`@Scheduled` sweepers — guide §1 names `internal/job` for scheduled work, which no module uses.
+Matches `identity/internal/service/SessionPruner`'s existing precedent exactly, so this follows the
+repo rather than introducing the inconsistency; worth a deliberate repo-wide decision (move all
+three, or amend the guide) rather than a one-module fix. Also noted, correctly *not* fixed: a
+suggested "self-heal" floor on the sweeper's balance release (clamping instead of throwing on
+drift) was rejected — silently tolerating `quantity_reserved` drift is a worse trade than a loud,
+logged, retried-next-run failure for a stock ledger.
+
+**Full `./mvnw clean verify` after every fix: 878 tests, 0 failures, 0 errors** (318 unit, 560
+integration — was 875/318/557 immediately after plan 11 shipped; net +3 tests, several existing
+ones strengthened rather than just added to).
+
+### 2026-09-16 — `definition-of-done-auditor` run on `stock_reservation`; verdict done-with-recorded-gaps, real gaps fixed same day
+
+Session protocol step 7, immediately after the module-auditor pass above. Full checklist against
+the slice specifically, not a re-audit of plan 09's already-shipped, already-DoD'd core. Verdict:
+correctness and the concurrency proof are sound — the five load-bearing rules were each proven
+load-bearing by mutation (delete the rule, the matching test goes red, restore, green again) — but
+one real defect and several documentation/test gaps needed fixing before calling it done.
+
+| Finding | Fix |
+|---|---|
+| **`BatchExpirySweeper` never got the per-row resilience fix its sibling `ReservationExpirySweeper` already had** — proven live with an injected failure: one unprocessable batch aborted the *entire* sweep run, left every batch behind it `ACTIVE`, and lost the run's `audit_log` summary entirely. The only finding the auditor said should block calling this done. | Identical `try/catch` per row + `audit.record` moved into a `finally`, mirroring the fix already applied to `ReservationExpirySweeper` in the module-auditor pass. |
+| `stock_reservation_warehouse_active_idx`'s own migration comment claimed "index-only, single-digit buffers" — true only when `productId` is supplied. Measured at 20k rows with it omitted (the endpoint's default call shape): 663 buffers / 5000 rows read for a 51-row page. | Split into two partial indexes — `(warehouse_id, created_at DESC)` for the common no-`productId` case, `(warehouse_id, product_id, created_at DESC)` kept for the `productId`-supplied and reconciliation-query case. Both verified index-only at 20k rows. |
+| `consume()` is not idempotent (two identical calls post two `ISSUE` rows into an append-only ledger) and nothing said so — an inherited obligation `sales`'s plan would otherwise have to rediscover. | Documented explicitly in `ReservationService.consume`'s javadoc: same non-idempotent, caller-owns-dedup contract as `StockLedger.post`, stated as such rather than left implicit. |
+| A comment (and this decision log, 2026-09-16's own entry above) wrongly claimed `release()` enforces the same warehouse-active/product checks `consume()` does. It doesn't, and — checked directly — it shouldn't: cancelling a hold never needs to deliver anything. | Comment and `ReservationService.release`'s javadoc corrected to state the asymmetry as a decision, not an oversight. |
+| `findBySourceDoc`/`existsActiveForSourceDoc` had no raw-SQL-seeded test, against `CLAUDE.md`'s explicit mandate and `ReservationPublishedApiIT`'s own stated discipline ("seeded with raw SQL, never through the services under test") — both were only ever exercised through rows the service itself created. | One raw-seeded test each added. |
+| PROGRESS's own Phase 3 checklist (above) still had `stock_reservation` and the batch auto-expiry/FEFO items unticked, `[ ]`/`[~]`, after both shipped in plan 11. | Both ticked `[x]` with what actually shipped. |
+| Minor: `RESERVATION_ALREADY_HELD`'s catalog description said "line and batch" where the check is line-only; the concurrent-modification translator discarded the original exception with no server-side trace at all on a contract with no HTTP layer to log it. | Description corrected; the original exception now logged and chained as the cause. |
+| No stated rate-limiting decision for the one `GET` endpoint (DoD §7 requires the decision be written down, not just be defensible). | One sentence added to plan 11, same reasoning `accounting`'s trial-balance endpoint already gives for the identical shape. |
+
+**Recorded, not fixed, and already flagged as such rather than newly discovered:** the two owner
+policy questions in plan 11's "Open questions" (shelf-life floor, adjustment-vs-reservation) —
+DoD's own prerequisite wants that section empty, but both are explicitly non-blocking per PROGRESS's
+"Blocked on" row, and the auditor agreed this is a recorded gap, not a silent one.
+
+**Full `./mvnw clean verify` after every fix: 880 tests, 0 failures, 0 errors** (318 unit, 562
+integration).
 
 ---
 

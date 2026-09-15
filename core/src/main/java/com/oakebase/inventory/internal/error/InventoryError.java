@@ -9,12 +9,12 @@ import com.oakebase.platform.api.error.Problem;
  * see these codes.
  *
  * <p>Plan 09 listed {@code NEGATIVE_STOCK_DENIED} as a code distinct from
- * {@code INSUFFICIENT_STOCK}. Implementing it surfaced that the two have no distinct trigger in
- * this slice — reservations, the one thing that would give "available" a meaning different from
- * "on hand", do not exist yet — so a warehouse denying negative stock and a warehouse simply not
- * holding enough are the identical condition observed the same way. Collapsed to one code rather
- * than shipping two that always fire together; recorded in {@code docs/PROGRESS.md}'s decision log
- * rather than silently diverging from the plan.
+ * {@code INSUFFICIENT_STOCK} and this file collapsed the two, because at that point nothing wrote
+ * {@code quantity_reserved} and "available" could not differ from "on hand". Plan 11 made the two
+ * genuinely differ, and the pair stays collapsed deliberately: both conditions are still a caller
+ * asking for stock it cannot have, and {@code INSUFFICIENT_STOCK}'s details payload
+ * ({@code onHand}/{@code reserved}/{@code available}/{@code requested}) is what tells them apart —
+ * a detail key, not a second code. Recorded in {@code docs/core/PROGRESS.md}'s decision log.
  */
 public enum InventoryError implements ErrorCode {
 
@@ -64,7 +64,12 @@ public enum InventoryError implements ErrorCode {
     RESERVATION_QUANTITY_EXCEEDS_HELD("INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD", Problem.VALIDATION,
             "This would consume more than the reservation still holds."),
     RESERVATION_EXPIRES_AT_NOT_FUTURE("INVENTORY.RESERVATION_EXPIRES_AT_NOT_FUTURE", Problem.VALIDATION,
-            "expiresAt must be strictly in the future.");
+            "expiresAt must be strictly in the future."),
+    RESERVATION_ALREADY_HELD("INVENTORY.RESERVATION_ALREADY_HELD", Problem.CONFLICT,
+            "There is already an active hold for this order line — a replayed reserve() call, not "
+                    + "a new request."),
+    RESERVATION_CONCURRENTLY_MODIFIED("INVENTORY.RESERVATION_CONCURRENTLY_MODIFIED", Problem.CONFLICT,
+            "Another request changed this reservation at the same moment. Reload it and retry.");
 
     private final String code;
     private final Problem problem;

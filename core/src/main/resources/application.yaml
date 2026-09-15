@@ -59,6 +59,17 @@ spring:
     virtual:
       enabled: true
 
+  task:
+    scheduling:
+      pool:
+        # Default is 1 — every @Scheduled job (SessionPruner, BatchExpirySweeper,
+        # ReservationExpirySweeper) would share a single thread. ReservationExpirySweeper can run
+        # up to 50 pages x 200 rows of per-row transactions, each taking a stock_balance row lock a
+        # live reserve()/consume() may be holding; sharing a thread with SessionPruner — a security
+        # control — would starve it for however long that takes. One thread per current job, with
+        # headroom for one more before purchasing/sales add their own.
+        size: 4
+
 oakebase:
   security:
     # Attempts per minute per calling address on /api/v1/auth/**, before any password is hashed.

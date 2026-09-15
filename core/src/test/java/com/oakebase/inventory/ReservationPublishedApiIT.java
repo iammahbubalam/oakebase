@@ -55,6 +55,8 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     @Autowired
     private ReservationServiceImpl reservationServiceImpl;
     @Autowired
+    private com.oakebase.inventory.internal.service.BatchService batchService;
+    @Autowired
     private JdbcTemplate jdbc;
     @Autowired
     private List<PrincipalResolver> resolvers;
@@ -204,11 +206,21 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("FEFO skips BLOCKED and EXPIRED batches even when they have stock")
     void fefoSkipsBlockedBatches() {
+        // Both unusable batches must genuinely carry stock, and must expire sooner than farBatch,
+        // or FEFO would pass them over for having nothing to give rather than for their status —
+        // and the test would stay green with the status filter deleted outright.
+        UUID expiredBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on, status)
+                VALUES (?, ?, ?, 'EXPIRED') RETURNING id
+                """, UUID.class, trackedProduct, unique("EXP"), LocalDate.now().plusDays(3));
+        // Receive before flipping status: a receipt into a non-ACTIVE batch is a different rule.
+        receive(trackedProduct, blockedBatch, "100");
+        receive(trackedProduct, expiredBatch, "100");
         receive(trackedProduct, farBatch, "100");
-        jdbc.update("""
-                UPDATE inventory.stock_balance SET quantity_on_hand = 100
-                WHERE warehouse_id = ? AND product_id = ? AND batch_id = ?
-                """, warehouse, trackedProduct, blockedBatch);
+        assertThat(availability.onHand(warehouse, trackedProduct, blockedBatch))
+                .as("the blocked batch really does hold stock").isEqualByComparingTo("100");
+        assertThat(availability.onHand(warehouse, trackedProduct, expiredBatch))
+                .as("the expired batch really does hold stock").isEqualByComparingTo("100");
 
         List<StockReservationView> held = reservationService.reserve(
                 reserveCommand(trackedProduct, null, "50", UUID.randomUUID(), UUID.randomUUID()));
@@ -248,9 +260,10 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     @DisplayName("reserving more than is available writes nothing and fails with rich details")
     void reserveInsufficientStockWritesNothing() {
         receive(untrackedProduct, null, "10");
+        UUID sourceDocId = UUID.randomUUID();
 
         assertThatThrownBy(() -> reservationService.reserve(
-                reserveCommand(untrackedProduct, null, "50", UUID.randomUUID(), UUID.randomUUID())))
+                reserveCommand(untrackedProduct, null, "50", sourceDocId, UUID.randomUUID())))
                 .isInstanceOf(DomainException.class)
                 .satisfies(e -> {
                     DomainException de = (DomainException) e;
@@ -258,8 +271,15 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                     assertThat(de.details()).containsKeys("onHand", "reserved", "available", "requested");
                 });
 
-        assertThat(reservationQuery.findBySourceDoc("SALES_ORDER", UUID.randomUUID())).isEmpty();
+        assertThat(reservationQuery.findBySourceDoc("SALES_ORDER", sourceDocId))
+                .as("no reservation row from the refused call").isEmpty();
         assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("10");
+        assertThat(jdbc.queryForObject("""
+                SELECT quantity_reserved FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ?
+                  AND batch_id = '00000000-0000-0000-0000-000000000000'
+                """, BigDecimal.class, warehouse, untrackedProduct))
+                .as("quantity_reserved untouched by the refused call").isEqualByComparingTo("0");
     }
 
     @Test
@@ -285,7 +305,13 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
 
         assertThatThrownBy(() -> reservationService.reserve(
                 reserveCommand(untrackedProduct, null, "10", sourceDocId, lineId)))
-                .isInstanceOf(Exception.class);
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.RESERVATION_ALREADY_HELD");
+
+        // The replayed call wrote nothing — still exactly one ACTIVE row, ten reserved, not twenty.
+        assertThat(reservationQuery.findBySourceDoc("SALES_ORDER", sourceDocId)).hasSize(1);
+        assertThat(availability.available(warehouse, untrackedProduct, null)).isEqualByComparingTo("90");
     }
 
     // ---------------------------------------------------------------- consume
@@ -374,6 +400,21 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 .isInstanceOf(DomainException.class)
                 .extracting(e -> ((DomainException) e).errorCode().code())
                 .isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
+    }
+
+    @Test
+    @DisplayName("consuming a reservation whose warehouse has since been archived is refused, same as a fresh issue would be")
+    void consumeAgainstArchivedWarehouseRefused() {
+        receive(untrackedProduct, null, "100");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
+        jdbc.update("UPDATE organization.warehouse SET status = 'ARCHIVED' WHERE id = ?", warehouse);
+
+        assertThatThrownBy(() -> reservationService.consume(held.get(0).id(),
+                new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.WAREHOUSE_INACTIVE");
     }
 
     // ---------------------------------------------------------------- release
@@ -482,6 +523,79 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
 
         assertThat(reservationQuery.findActiveByBatch(farBatch)).hasSize(1);
         assertThat(reservationQuery.findActiveByBatch(nearBatch)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("findBySourceDoc reads rows seeded with raw SQL, not built by the code under test")
+    void findBySourceDocReadsRawSeededRows() {
+        UUID sourceDocId = UUID.randomUUID();
+        UUID lineA = UUID.randomUUID();
+        UUID lineB = UUID.randomUUID();
+        UUID rowA = jdbc.queryForObject("""
+                INSERT INTO inventory.stock_reservation
+                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                     source_doc_line_id, expires_at)
+                VALUES (?, ?, 12, 'SALES_ORDER', ?, ?, now() + interval '1 day') RETURNING id
+                """, UUID.class, warehouse, untrackedProduct, sourceDocId, lineA);
+        UUID rowB = jdbc.queryForObject("""
+                INSERT INTO inventory.stock_reservation
+                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                     source_doc_line_id, expires_at, status)
+                VALUES (?, ?, 8, 'SALES_ORDER', ?, ?, now() + interval '1 day', 'RELEASED') RETURNING id
+                """, UUID.class, warehouse, untrackedProduct, sourceDocId, lineB);
+
+        List<StockReservationView> found = reservationQuery.findBySourceDoc("SALES_ORDER", sourceDocId);
+
+        assertThat(found).extracting(StockReservationView::id).containsExactlyInAnyOrder(rowA, rowB);
+        assertThat(found).extracting(StockReservationView::sourceDocLineId)
+                .containsExactlyInAnyOrder(lineA, lineB);
+        // Unrelated document — proves the query filters, not just returns everything.
+        assertThat(reservationQuery.findBySourceDoc("SALES_ORDER", UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("existsActiveForSourceDoc reads a row seeded with raw SQL, not built by the code under test")
+    void existsActiveForSourceDocReadsRawSeededRow() {
+        UUID sourceDocId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO inventory.stock_reservation
+                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                     source_doc_line_id, expires_at, status)
+                VALUES (?, ?, 5, 'SALES_ORDER', ?, ?, now() + interval '1 day', 'EXPIRED')
+                """, warehouse, untrackedProduct, sourceDocId, UUID.randomUUID());
+
+        // An EXPIRED-only row for this document: not ACTIVE, so this must read false.
+        assertThat(reservationQuery.existsActiveForSourceDoc("SALES_ORDER", sourceDocId)).isFalse();
+
+        jdbc.update("""
+                INSERT INTO inventory.stock_reservation
+                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                     source_doc_line_id, expires_at)
+                VALUES (?, ?, 5, 'SALES_ORDER', ?, ?, now() + interval '1 day')
+                """, warehouse, untrackedProduct, sourceDocId, UUID.randomUUID());
+
+        assertThat(reservationQuery.existsActiveForSourceDoc("SALES_ORDER", sourceDocId)).isTrue();
+    }
+
+    @Test
+    @DisplayName("blocking a batch with an open reservation writes an audit entry naming the stranded hold")
+    void blockingBatchWithOpenReservationAudits() {
+        receive(trackedProduct, farBatch, "100");
+        reservationService.reserve(reserveCommand(trackedProduct, farBatch, "10", UUID.randomUUID(), UUID.randomUUID()));
+        int before = jdbc.queryForObject("""
+                SELECT count(*) FROM platform.audit_log
+                WHERE action = 'INVENTORY.BATCH_BLOCKED_WITH_OPEN_RESERVATIONS' AND entity_id = ?
+                """, Integer.class, farBatch);
+
+        batchService.block(farBatch);
+
+        int after = jdbc.queryForObject("""
+                SELECT count(*) FROM platform.audit_log
+                WHERE action = 'INVENTORY.BATCH_BLOCKED_WITH_OPEN_RESERVATIONS' AND entity_id = ?
+                """, Integer.class, farBatch);
+        assertThat(after).isEqualTo(before + 1);
+        // The reservation is left ACTIVE, not silently released — a human must re-allocate.
+        assertThat(reservationQuery.findActiveByBatch(farBatch)).hasSize(1);
     }
 
     @Test

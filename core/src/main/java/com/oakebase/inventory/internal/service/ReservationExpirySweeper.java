@@ -60,26 +60,42 @@ class ReservationExpirySweeper {
     @Scheduled(fixedDelayString = "PT15M", initialDelayString = "PT3M")
     public void sweep() {
         int expiredCount = 0;
-        for (int pass = 0; pass < MAX_PASSES_PER_RUN; pass++) {
-            List<UUID> due = transactions.execute(status -> reservations
-                    .findByStatusAndExpiresAtBefore(ReservationStatus.ACTIVE, Instant.now(),
-                            PageRequest.of(0, PAGE_SIZE))
-                    .stream().map(Reservation::getId).toList());
-            if (due == null || due.isEmpty()) {
-                break;
-            }
-            for (UUID id : due) {
-                if (Boolean.TRUE.equals(transactions.execute(status -> expireOne(id)))) {
-                    expiredCount++;
+        try {
+            for (int pass = 0; pass < MAX_PASSES_PER_RUN; pass++) {
+                List<UUID> due = transactions.execute(status -> reservations
+                        .findByStatusAndExpiresAtBefore(ReservationStatus.ACTIVE, Instant.now(),
+                                PageRequest.of(0, PAGE_SIZE))
+                        .stream().map(Reservation::getId).toList());
+                if (due == null || due.isEmpty()) {
+                    break;
+                }
+                for (UUID id : due) {
+                    // One row this sweeper cannot process (e.g. a stock_balance/reservation drift
+                    // that trips stock_balance_reserved_not_negative) must not abort the whole run:
+                    // the naive version let that exception propagate out of the loop entirely, so a
+                    // single permanently-bad row — always first in expires_at order — silently
+                    // stalled every reservation behind it, forever, since the next run re-queries
+                    // the same page 0 and hits it again first. Found by the plan 11 module-auditor
+                    // pass. Logged loudly rather than swallowed — this is real drift, not routine.
+                    try {
+                        if (Boolean.TRUE.equals(transactions.execute(status -> expireOne(id)))) {
+                            expiredCount++;
+                        }
+                    } catch (RuntimeException e) {
+                        log.error("could not expire reservation {} — skipped, will retry next run", id, e);
+                    }
+                }
+                if (due.size() < PAGE_SIZE) {
+                    break;
                 }
             }
-            if (due.size() < PAGE_SIZE) {
-                break;
+        } finally {
+            // In a finally, not after the loop: a page-fetch failure (not just a per-row one) must
+            // still report whatever this run actually expired before it hit trouble.
+            if (expiredCount > 0) {
+                audit.record("INVENTORY.RESERVATIONS_EXPIRED", "SWEEP", null, Map.of("count", expiredCount));
+                log.info("expired {} reservations past their expires_at", expiredCount);
             }
-        }
-        if (expiredCount > 0) {
-            audit.record("INVENTORY.RESERVATIONS_EXPIRED", "SWEEP", null, Map.of("count", expiredCount));
-            log.info("expired {} reservations past their expires_at", expiredCount);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.oakebase.inventory.internal.service;
 
+import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,8 @@ class ReservationSweepIT extends AbstractIntegrationTest {
     @Autowired
     private StockAvailabilityQuery availability;
     @Autowired
+    private ReservationQuery reservationQuery;
+    @Autowired
     private BatchExpirySweeper batchSweeper;
     @Autowired
     private ReservationExpirySweeper reservationSweeper;
@@ -38,6 +41,13 @@ class ReservationSweepIT extends AbstractIntegrationTest {
 
     private static String unique(String prefix) {
         return prefix + (System.nanoTime() % 1000000);
+    }
+
+    /** Before/after delta, not a raw count — audit_log is shared across the whole suite, and a
+     *  sweep writes at most one summary row per call regardless of how many rows it expired. */
+    private int auditRowCount(String action) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM platform.audit_log WHERE action = ?", Integer.class, action);
     }
 
     @BeforeEach
@@ -67,11 +77,13 @@ class ReservationSweepIT extends AbstractIntegrationTest {
                 VALUES (?, ?, ?) RETURNING id
                 """, UUID.class, product, unique("B"), LocalDate.now().minusDays(1));
 
+        int before = auditRowCount("INVENTORY.BATCHES_EXPIRED");
         batchSweeper.sweep();
 
         String status = jdbc.queryForObject(
                 "SELECT status FROM inventory.batch WHERE id = ?", String.class, batch);
         assertThat(status).isEqualTo("EXPIRED");
+        assertThat(auditRowCount("INVENTORY.BATCHES_EXPIRED")).isEqualTo(before + 1);
     }
 
     @Test
@@ -119,12 +131,14 @@ class ReservationSweepIT extends AbstractIntegrationTest {
                 """, UUID.class, warehouse, product, UUID.randomUUID(), UUID.randomUUID(),
                 Timestamp.from(Instant.now().minusSeconds(60)));
 
+        int before = auditRowCount("INVENTORY.RESERVATIONS_EXPIRED");
         reservationSweeper.sweep();
 
         String status = jdbc.queryForObject(
                 "SELECT status FROM inventory.stock_reservation WHERE id = ?", String.class, reservation);
         assertThat(status).isEqualTo("EXPIRED");
         assertThat(availability.available(warehouse, product, null)).isEqualByComparingTo("100");
+        assertThat(auditRowCount("INVENTORY.RESERVATIONS_EXPIRED")).isEqualTo(before + 1);
     }
 
     @Test
@@ -156,5 +170,38 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         batchSweeper.sweep();
         reservationSweeper.sweep();
         // Reaching here without throwing is the assertion.
+    }
+
+    @Test
+    @DisplayName("a batch expiring under an open reservation surfaces it via findActiveByBatch, not stranding it silently")
+    void batchExpirySweepSurfacesStrandedReservation() {
+        UUID batch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on)
+                VALUES (?, ?, ?) RETURNING id
+                """, UUID.class, product, unique("B"), LocalDate.now().minusDays(1));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, ?, 100, 10)
+                """, warehouse, product, batch);
+        jdbc.update("""
+                INSERT INTO inventory.stock_reservation
+                    (warehouse_id, product_id, batch_id, quantity, source_doc_type, source_doc_id,
+                     source_doc_line_id, expires_at)
+                VALUES (?, ?, ?, 10, 'SALES_ORDER', ?, ?, now() + interval '30 days')
+                """, warehouse, product, batch, UUID.randomUUID(), UUID.randomUUID());
+
+        int before = auditRowCount("INVENTORY.BATCHES_EXPIRED");
+        batchSweeper.sweep();
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM inventory.batch WHERE id = ?", String.class, batch))
+                .isEqualTo("EXPIRED");
+        assertThat(reservationQuery.findActiveByBatch(batch)).hasSize(1);
+        assertThat(before).isLessThan(auditRowCount("INVENTORY.BATCHES_EXPIRED"));
+        Integer stranded = jdbc.queryForObject("""
+                SELECT (after_state->>'strandedReservations')::int FROM platform.audit_log
+                WHERE action = 'INVENTORY.BATCHES_EXPIRED' ORDER BY occurred_at DESC LIMIT 1
+                """, Integer.class);
+        assertThat(stranded).isGreaterThanOrEqualTo(1);
     }
 }

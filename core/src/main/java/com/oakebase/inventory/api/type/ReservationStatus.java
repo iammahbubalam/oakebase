@@ -9,9 +9,5 @@ public enum ReservationStatus {
     ACTIVE,
     CONSUMED,
     RELEASED,
-    EXPIRED;
-
-    public boolean isTerminal() {
-        return this != ACTIVE;
-    }
+    EXPIRED
 }

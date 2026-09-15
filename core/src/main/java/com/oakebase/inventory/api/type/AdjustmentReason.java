@@ -4,7 +4,7 @@ package com.oakebase.inventory.api.type;
  * Why a stock adjustment happened — the vocabulary a report, and eventually accounting's posting,
  * groups by. Confirmed directly with the human: process loss, batch spoilage and damaged customer
  * returns all need to be summed by cause, not re-read as prose. See
- * {@code docs/plans/09-inventory.md}'s "Why" for the reasoning, including why {@link #CUSTOMER_RETURN}
+ * {@code docs/core/plans/09-inventory.md}'s "Why" for the reasoning, including why {@link #CUSTOMER_RETURN}
  * does not conflict with the deferred returns/credit-note feature (spec Q-6).
  *
  * <p>{@link #WASTAGE}, {@link #DAMAGE}, {@link #PROCESS_LOSS}, {@link #EXPIRY} and {@link #THEFT}

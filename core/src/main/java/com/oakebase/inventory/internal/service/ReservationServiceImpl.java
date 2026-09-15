@@ -17,8 +17,11 @@ import com.oakebase.inventory.internal.persistence.ReservationRepository;
 import com.oakebase.inventory.internal.persistence.StockBalanceRepository;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.DomainException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,10 +37,13 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NOT_FOUND;
 import static com.oakebase.inventory.internal.error.InventoryError.INSUFFICIENT_STOCK;
+import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_ALREADY_HELD;
+import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_CONCURRENTLY_MODIFIED;
 import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_NOT_FOUND;
 
 /**
@@ -60,6 +66,7 @@ import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_N
 @Transactional(readOnly = true)
 public class ReservationServiceImpl implements ReservationService, ReservationQuery {
 
+    private static final Logger log = LoggerFactory.getLogger(ReservationServiceImpl.class);
     private static final int RESERVATIONS_PAGE_LIMIT_DEFAULT = 50;
     private static final int RESERVATIONS_PAGE_LIMIT_MAX = 200;
 
@@ -102,17 +109,37 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
     public List<StockReservationView> reserve(ReserveStockCommand command) {
         UUID organizationId = inventory.requireActiveWarehouse(command.warehouseId());
         inventory.requireProductInOrganization(command.productId(), organizationId);
+        // A named refusal for a replayed reserve() call, not the raw constraint-violation 500 the
+        // unique index alone would give a caller — that index stays as the race backstop (two
+        // concurrent replays), not the primary defence. Found by the plan 11 module-auditor pass.
+        if (reservations.existsBySourceDocTypeAndSourceDocIdAndSourceDocLineIdAndStatus(
+                command.sourceDocType(), command.sourceDocId(), command.sourceDocLineId(),
+                ReservationStatus.ACTIVE)) {
+            throw new DomainException(RESERVATION_ALREADY_HELD,
+                    "an ACTIVE reservation already exists for " + command.sourceDocType() + " "
+                            + command.sourceDocId() + " line " + command.sourceDocLineId());
+        }
 
         Instant now = Instant.now();
         List<UUID> fefoOrder = resolveCandidateBatchIds(command, organizationId, now);
 
+        // Lock (and thereby create) a balance row only for a candidate that already has one — a
+        // batch nothing has ever received into contributes zero available either way, so skipping
+        // it is behaviour-preserving. Found by the plan 11 module-auditor pass: locking/creating a
+        // row for every ACTIVE batch of a product (even ones FEFO will never draw from) both holds
+        // exclusive locks for the rest of the caller's transaction and permanently litters
+        // stock_balance with zero-quantity rows for batches nobody has stock in.
+        Set<UUID> existingBalanceBatchIds = Set.copyOf(balances.findBatchIdsByWarehouseIdAndProductId(
+                command.warehouseId(), command.productId()));
+        List<UUID> lockableOrder = fefoOrder.stream().filter(existingBalanceBatchIds::contains).toList();
+
         Map<UUID, StockBalance> locked = new LinkedHashMap<>();
-        fefoOrder.stream().sorted().forEach(batchId -> locked.put(batchId,
+        lockableOrder.stream().sorted().forEach(batchId -> locked.put(batchId,
                 inventory.lockOrCreateBalance(command.warehouseId(), command.productId(), batchId)));
 
         BigDecimal remaining = command.quantity();
         List<Reservation> created = new ArrayList<>();
-        for (UUID batchId : fefoOrder) {
+        for (UUID batchId : lockableOrder) {
             if (remaining.signum() <= 0) {
                 break;
             }
@@ -183,6 +210,16 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
     public StockMovementView consume(UUID reservationId, ConsumeReservationCommand command) {
         Reservation reservation = reservations.findById(reservationId)
                 .orElseThrow(() -> DomainException.notFound(RESERVATION_NOT_FOUND, "reservation", reservationId));
+        // Same invariants StockLedger.post enforces for any other issue — reserve() already checks
+        // these; consume() had silently not, which meant a reservation could be fulfilled from a
+        // warehouse or against a product that had been archived after the hold was taken. release()
+        // deliberately does NOT get this check (see its own javadoc) — cancelling a hold never
+        // needs to deliver anything, so there is nothing an archived warehouse should block there.
+        // Found by the plan 11 module-auditor pass; the release() asymmetry misstated here until
+        // the definition-of-done pass caught it — this comment previously (and PROGRESS's decision
+        // log, wrongly) claimed release() already had this check too.
+        UUID organizationId = inventory.requireActiveWarehouse(reservation.getWarehouseId());
+        inventory.requireProductInOrganization(reservation.getProductId(), organizationId);
         if (!StockBalance.NIL_BATCH.equals(reservation.getBatchId())) {
             Batch batch = batches.findById(reservation.getBatchId())
                     .orElseThrow(() -> DomainException.notFound(BATCH_NOT_FOUND, "batch", reservation.getBatchId()));
@@ -196,8 +233,12 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
                 reservation.getProductId(), reservation.getBatchId(), amount,
                 command.sourceDocType(), command.sourceDocId(), occurredAt);
 
-        reservations.save(reservation);
-        reservations.flush();
+        try {
+            reservations.save(reservation);
+            reservations.flush();
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw concurrentModification(e);
+        }
         return view;
     }
 
@@ -213,8 +254,31 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
             balance.removeReservation(amount);
             balances.save(balance);
         }
-        reservations.save(reservation);
-        reservations.flush();
+        try {
+            reservations.save(reservation);
+            reservations.flush();
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw concurrentModification(e);
+        }
+    }
+
+    /**
+     * Translates the version conflict from two concurrent {@code consume}/{@code release} calls on
+     * one reservation into a named domain error instead of leaking
+     * {@link ObjectOptimisticLockingFailureException} — an internal persistence type — to a caller
+     * that has no way to classify it. Found by the plan 11 module-auditor pass: the data itself was
+     * always correct (the loser's write genuinely did not apply), only the exception type was wrong.
+     *
+     * <p>Logged, and the original exception chained as the cause — this is a real, if expected,
+     * race, and on a published contract with no HTTP layer to record it, this log line is the only
+     * server-side trace it leaves. Found missing entirely by the plan 11 definition-of-done pass.
+     */
+    private static DomainException concurrentModification(ObjectOptimisticLockingFailureException e) {
+        log.debug("reservation version conflict — a concurrent consume/release lost the race", e);
+        DomainException domainException = new DomainException(RESERVATION_CONCURRENTLY_MODIFIED,
+                "this reservation was changed by another request at the same moment", Map.of());
+        domainException.initCause(e);
+        return domainException;
     }
 
     // ---------------------------------------------------------------- queries (no auth — published API)

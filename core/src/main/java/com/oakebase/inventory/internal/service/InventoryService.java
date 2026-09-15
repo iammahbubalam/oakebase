@@ -5,7 +5,6 @@ import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.AdjustmentReason;
-import com.oakebase.inventory.api.type.BatchStatus;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.StockBalanceView;
 import com.oakebase.inventory.api.view.StockMovementView;
@@ -427,11 +426,20 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         if (!products.isBatchTracked(productId)) {
             return available(warehouseId, productId, StockBalance.NIL_BATCH);
         }
-        return batches.findByProductIdAndStatusOrderByExpiresOnAsc(productId, BatchStatus.ACTIVE)
-                .stream()
-                .map(b -> available(warehouseId, productId, b.getId()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // One aggregate query, not one available() call per ACTIVE batch — measured by the plan 11
+        // module-auditor pass as a real N+1 (3 statements for 1 batch, 12 for 10) on the method a
+        // sales availability check calls once per order line.
+        BigDecimal sum = jdbc.queryForObject(AVAILABLE_ACROSS_BATCHES_SQL, BigDecimal.class,
+                warehouseId, productId);
+        return sum == null ? BigDecimal.ZERO : sum;
     }
+
+    private static final String AVAILABLE_ACROSS_BATCHES_SQL = """
+            SELECT COALESCE(SUM(b.quantity_on_hand - b.quantity_reserved), 0)
+            FROM inventory.stock_balance b
+            JOIN inventory.batch bt ON bt.id = b.batch_id
+            WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
+            """;
 
     // ---------------------------------------------------------------- helpers
 

@@ -58,4 +58,19 @@ public interface StockBalanceRepository extends JpaRepository<StockBalance, Stoc
             UUID warehouseId, UUID productId, UUID batchId);
 
     List<StockBalance> findByWarehouseIdAndProductId(UUID warehouseId, UUID productId);
+
+    /**
+     * A projection, not {@code List<StockBalance>} — deliberately. {@code ReservationServiceImpl}
+     * uses this to decide which candidate batches are even worth locking, <strong>before</strong>
+     * {@link #findForUpdate}; loading full entities here first would put them in the persistence
+     * context unlocked, and if a concurrent writer committed a change to one between this read and
+     * the later {@code FOR UPDATE} read, Hibernate throws {@code ObjectOptimisticLockingFailureException}
+     * on the version mismatch instead of the lock simply doing its job — reproduced live fixing
+     * this exact bug during the plan 11 module-auditor pass. A scalar projection never enters the
+     * persistence context, so there is nothing to conflict with.
+     */
+    @Query("select b.batchId from StockBalance b "
+            + "where b.warehouseId = :warehouseId and b.productId = :productId")
+    List<UUID> findBatchIdsByWarehouseIdAndProductId(@Param("warehouseId") UUID warehouseId,
+                                                     @Param("productId") UUID productId);
 }

@@ -36,19 +36,35 @@ public interface ReservationService {
      * aside. {@code command.quantity()} may be less than what the reservation still holds; the
      * remainder stays {@code ACTIVE}.
      *
+     * <p><strong>Not idempotent — the same contract as {@link StockLedger#post}, and for the same
+     * reason.</strong> Two identical calls post two separate {@code ISSUE} movements into an
+     * append-only ledger (rule 3): there is no de-duplication here, because this is a
+     * module-to-module contract with no {@code Idempotency-Key} of its own. The calling module
+     * (eventually {@code sales}) owns request de-duplication at its own endpoint before calling
+     * this, exactly as {@code purchasing}/{@code sales} will for {@code StockLedger.post}.
+     *
      * @throws com.oakebase.platform.api.error.DomainException
      *         {@code INVENTORY.RESERVATION_NOT_FOUND}, {@code INVENTORY.RESERVATION_NOT_ACTIVE},
-     *         {@code INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD}
+     *         {@code INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD},
+     *         {@code INVENTORY.RESERVATION_CONCURRENTLY_MODIFIED} if another call changed this
+     *         same reservation at the same moment — safe to retry
      */
     StockMovementView consume(UUID reservationId, ConsumeReservationCommand command);
 
     /**
      * Gives the held quantity back. A no-op — not an error — on a reservation already
-     * {@code RELEASED} or {@code EXPIRED}, so an order-cancel command can call this unconditionally.
+     * {@code RELEASED} or {@code EXPIRED}, so an order-cancel command can call this unconditionally
+     * — which also makes {@code release} idempotent by construction, unlike {@link #consume}.
+     *
+     * <p>Deliberately does <strong>not</strong> check that the warehouse/product are still active,
+     * unlike {@link #consume} — cancelling a hold never needs to deliver anything, so there is
+     * nothing an archived warehouse or product should block here.
      *
      * @throws com.oakebase.platform.api.error.DomainException
      *         {@code INVENTORY.RESERVATION_NOT_FOUND}; {@code INVENTORY.RESERVATION_NOT_ACTIVE} only
-     *         for a {@code CONSUMED} reservation — the goods are already gone
+     *         for a {@code CONSUMED} reservation — the goods are already gone;
+     *         {@code INVENTORY.RESERVATION_CONCURRENTLY_MODIFIED} if another call changed this
+     *         same reservation at the same moment — safe to retry
      */
     void release(UUID reservationId);
 }

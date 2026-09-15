@@ -17,6 +17,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     boolean existsBySourceDocTypeAndSourceDocIdAndStatus(
             String sourceDocType, UUID sourceDocId, ReservationStatus status);
 
+    /** Line-granular — what {@code reserve()} checks before writing, so a replayed call is refused
+     *  with a named code instead of surfacing as a raw {@code stock_reservation_line_once_idx}
+     *  constraint violation (which the unique index still exists to catch under a genuine race). */
+    boolean existsBySourceDocTypeAndSourceDocIdAndSourceDocLineIdAndStatus(
+            String sourceDocType, UUID sourceDocId, UUID sourceDocLineId, ReservationStatus status);
+
     List<Reservation> findByBatchIdAndStatus(UUID batchId, ReservationStatus status);
 
     /**

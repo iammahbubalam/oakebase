@@ -375,6 +375,12 @@ GET /api/v1/inventory/reservations?warehouseId=<required>&productId=&status=&cur
        scope parameter means there is nothing to check). Keyset-paginated like GET /movements.
 ```
 
+**No rate limiting on this endpoint — a stated decision, not a silent gap** (raised by the
+definition-of-done pass, 2026-09-16). It is authenticated staff-only, every filter is either
+scope-checked or indexed (`stock_reservation_warehouse_active_idx`, `…_product_active_idx`), and
+the response is a bounded page — the same reasoning `accounting`'s trial-balance endpoint already
+gave for the identical call.
+
 `InventoryError` additions:
 
 - `RESERVATION_NOT_FOUND` (404) — no reservation with that id, or outside scope.

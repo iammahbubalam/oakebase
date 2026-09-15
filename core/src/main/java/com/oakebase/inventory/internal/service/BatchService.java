@@ -2,6 +2,7 @@ package com.oakebase.inventory.internal.service;
 
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.inventory.api.query.BatchQuery;
+import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.type.BatchStatus;
 import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.inventory.internal.domain.Batch;
@@ -40,13 +41,15 @@ public class BatchService implements BatchQuery {
     private final AuditLog audit;
     private final BatchRepository batches;
     private final ProductQuery products;
+    private final ReservationQuery reservations;
 
     BatchService(BatchRepository batches, ProductQuery products,
-                AuthorizationService authorization, AuditLog audit) {
+                AuthorizationService authorization, AuditLog audit, ReservationQuery reservations) {
         this.batches = batches;
         this.products = products;
         this.authorization = authorization;
         this.audit = audit;
+        this.reservations = reservations;
     }
 
     /**
@@ -101,7 +104,21 @@ public class BatchService implements BatchQuery {
         Batch batch = requireManageable(id);
         batch.block();
         batches.flush();
+        surfaceStrandedReservations(id);
         return toView(batch);
+    }
+
+    /**
+     * A recall's first question is which open orders it affects. This does not release anything —
+     * a human must re-allocate and tell the customer — it only makes the holds discoverable rather
+     * than invisible until each one's own, possibly much-later, {@code expires_at} (plan 11).
+     */
+    private void surfaceStrandedReservations(UUID batchId) {
+        int stranded = reservations.findActiveByBatch(batchId).size();
+        if (stranded > 0) {
+            audit.record("INVENTORY.BATCH_BLOCKED_WITH_OPEN_RESERVATIONS", "BATCH", batchId,
+                    Map.of("strandedReservations", stranded));
+        }
     }
 
     @Transactional

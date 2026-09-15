@@ -82,10 +82,21 @@ CREATE INDEX stock_reservation_source_doc_idx
 CREATE INDEX stock_reservation_status_expires_idx
     ON inventory.stock_reservation (expires_at) WHERE status = 'ACTIVE';
 
--- Backs GET /inventory/reservations?warehouseId=&productId=&status=ACTIVE and the
--- reservation-vs-balance reconciliation test. Measured during plan 11's design review: without this
--- index both queries scan every ACTIVE row system-wide and discard most of it at the heap — a cost
--- that grows with live order volume for an endpoint meant to return one page. With it: index-only,
--- single-digit buffers.
+-- Two indexes, not one, because GET /inventory/reservations?warehouseId=&productId=&status=ACTIVE
+-- has productId OPTIONAL — a single (warehouse_id, product_id, created_at DESC) index (the first
+-- draft's choice) serves the productId-supplied call and the reconciliation query well, but with
+-- product_id absent from the WHERE clause, Postgres cannot use it as a leading equality column and
+-- falls back to scanning every ACTIVE row in the warehouse and sorting them at the heap — measured
+-- by the plan 11 definition-of-done pass at 20k rows: 663 buffers / 5000 rows read for a 51-row
+-- page with productId omitted, versus 53 buffers with it supplied. The migration comment that used
+-- to claim "index-only, single-digit buffers" unconditionally was true only for the latter case.
+
+-- The common case: GET /inventory/reservations with no productId, and any query that just wants
+-- "what's ACTIVE at this warehouse." Index-only, single-digit buffers regardless of productId.
 CREATE INDEX stock_reservation_warehouse_active_idx ON inventory.stock_reservation
+    (warehouse_id, created_at DESC) WHERE status = 'ACTIVE';
+
+-- The productId-supplied case, and the reservation-vs-balance reconciliation query, which always
+-- has both.
+CREATE INDEX stock_reservation_warehouse_product_active_idx ON inventory.stock_reservation
     (warehouse_id, product_id, created_at DESC) WHERE status = 'ACTIVE';

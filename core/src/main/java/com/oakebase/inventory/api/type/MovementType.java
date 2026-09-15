@@ -5,7 +5,7 @@ package com.oakebase.inventory.api.type;
  * {@code StockMovementView} needs to know what it is looking at.
  *
  * <p>A fixed V1 list, not the fully open one spec §8.1 describes in the abstract — see
- * {@code docs/plans/09-inventory.md}'s "Why". Widening it later is a migration adding a value to a
+ * {@code docs/core/plans/09-inventory.md}'s "Why". Widening it later is a migration adding a value to a
  * {@code CHECK}, not a redesign; returns, wastage, spoilage and shrinkage are {@link #ADJUSTMENT_IN}
  * / {@link #ADJUSTMENT_OUT} with a reason, not new types.
  */
