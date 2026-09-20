@@ -79,6 +79,9 @@ public enum CatalogError implements ErrorCode {
             "A conversion must be between two different units."),
     CONVERSION_FACTOR_NOT_POSITIVE("PRODUCT.CONVERSION_FACTOR_NOT_POSITIVE", Problem.VALIDATION,
             "A conversion factor must be greater than zero."),
+    CONVERSION_NOT_DEFINED("PRODUCT.CONVERSION_NOT_DEFINED", Problem.VALIDATION,
+            "No unit-of-measure conversion (in either direction) exists for this product between "
+                    + "the two units requested."),
 
     PRICE_NOT_FOUND("PRODUCT.PRICE_NOT_FOUND", Problem.NOT_FOUND,
             "This product has no price set for this organization yet.");

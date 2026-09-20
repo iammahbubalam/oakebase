@@ -1,10 +1,12 @@
 package com.oakebase.inventory;
 
+import com.oakebase.inventory.api.command.BatchCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.BatchQuery;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.MovementType;
+import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.PrincipalResolver;
@@ -22,6 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,6 +48,9 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
 
     @Autowired
     private BatchQuery batchQuery;
+
+    @Autowired
+    private BatchCommand batchCommand;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -233,5 +239,71 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
         assertThat(batchQuery.findById(batch)).isPresent()
                 .get().extracting(view -> view.productId()).isEqualTo(trackedProduct);
         assertThat(batchQuery.findById(UUID.randomUUID())).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- BatchCommand
+
+    @Test
+    @DisplayName("createIfAbsent derives expiresOn from the product's own shelf life when omitted")
+    void createIfAbsentDerivesExpiryFromShelfLife() {
+        LocalDate manufacturedOn = LocalDate.of(2026, 1, 1);
+        BatchView created = batchCommand.createIfAbsent(trackedProduct, unique("DAYLOT"),
+                manufacturedOn, null);
+
+        assertThat(created.manufacturedOn()).isEqualTo(manufacturedOn);
+        // trackedProduct was seeded with shelf_life_days = 7.
+        assertThat(created.expiresOn()).isEqualTo(manufacturedOn.plusDays(7));
+    }
+
+    @Test
+    @DisplayName("createIfAbsent honours an explicit expiresOn rather than deriving one")
+    void createIfAbsentHonoursExplicitExpiry() {
+        LocalDate manufacturedOn = LocalDate.of(2026, 1, 1);
+        LocalDate expiresOn = LocalDate.of(2026, 6, 1);
+        BatchView created = batchCommand.createIfAbsent(trackedProduct, unique("EXP"),
+                manufacturedOn, expiresOn);
+
+        assertThat(created.expiresOn()).isEqualTo(expiresOn);
+    }
+
+    @Test
+    @DisplayName("createIfAbsent leaves expiresOn null when manufacturedOn is also absent — nothing to derive from")
+    void createIfAbsentNoManufacturedDateMeansNoExpiry() {
+        BatchView created = batchCommand.createIfAbsent(trackedProduct, unique("NODATE"), null, null);
+
+        assertThat(created.manufacturedOn()).isNull();
+        assertThat(created.expiresOn()).isNull();
+    }
+
+    @Test
+    @DisplayName("createIfAbsent is idempotent on (productId, batchNo) — a second call with the same "
+            + "attributes returns the same row, creates nothing new")
+    void createIfAbsentIsIdempotent() {
+        String batchNo = unique("IDEM");
+        LocalDate manufacturedOn = LocalDate.of(2026, 2, 1);
+        LocalDate expiresOn = LocalDate.of(2026, 3, 1);
+
+        BatchView first = batchCommand.createIfAbsent(trackedProduct, batchNo, manufacturedOn, expiresOn);
+        BatchView second = batchCommand.createIfAbsent(trackedProduct, batchNo, manufacturedOn, expiresOn);
+
+        assertThat(second.id()).isEqualTo(first.id());
+        Integer count = jdbc.queryForObject(
+                "select count(*) from inventory.batch where product_id = ? and batch_no = ?",
+                Integer.class, trackedProduct, batchNo);
+        assertThat(count).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("createIfAbsent refuses a second caller's different expiry rather than silently discarding it")
+    void createIfAbsentRefusesAttributeMismatch() {
+        String batchNo = unique("MISMATCH");
+        batchCommand.createIfAbsent(trackedProduct, batchNo, LocalDate.of(2026, 2, 1),
+                LocalDate.of(2026, 3, 1));
+
+        assertThatThrownBy(() -> batchCommand.createIfAbsent(trackedProduct, batchNo,
+                LocalDate.of(2026, 2, 1), LocalDate.of(2026, 4, 1)))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.BATCH_ATTRIBUTES_MISMATCH");
     }
 }

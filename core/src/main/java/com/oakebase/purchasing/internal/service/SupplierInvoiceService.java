@@ -1,0 +1,277 @@
+package com.oakebase.purchasing.internal.service;
+
+import com.oakebase.accounting.api.command.JournalCommand;
+import com.oakebase.accounting.api.command.JournalLineCommand;
+import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.catalog.api.query.TaxCodeQuery;
+import com.oakebase.catalog.api.view.TaxCodeView;
+import com.oakebase.platform.api.audit.AuditLog;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.sequence.SequenceRef;
+import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.purchasing.internal.domain.GoodsReceiptLine;
+import com.oakebase.purchasing.internal.domain.SupplierInvoice;
+import com.oakebase.purchasing.internal.domain.SupplierInvoice.SupplierInvoiceLineSpec;
+import com.oakebase.purchasing.internal.domain.SupplierInvoiceLine;
+import com.oakebase.purchasing.internal.permission.PurchasingPermission;
+import com.oakebase.purchasing.internal.persistence.GoodsReceiptLineRepository;
+import com.oakebase.purchasing.internal.persistence.GoodsReceiptRepository;
+import com.oakebase.purchasing.internal.persistence.SupplierInvoiceLineRepository;
+import com.oakebase.purchasing.internal.persistence.SupplierInvoiceRepository;
+import com.oakebase.purchasing.internal.service.command.RecordSupplierInvoiceCommand;
+import com.oakebase.purchasing.internal.service.command.SupplierInvoiceLineCommand;
+import com.oakebase.purchasing.internal.web.response.SupplierInvoiceLineResponse;
+import com.oakebase.purchasing.internal.web.response.SupplierInvoiceResponse;
+import com.oakebase.supplier.api.query.SupplierQuery;
+import com.oakebase.supplier.api.view.SupplierView;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static com.oakebase.purchasing.internal.error.PurchasingError.DUE_DATE_UNRESOLVABLE;
+import static com.oakebase.purchasing.internal.error.PurchasingError.DUPLICATE_SUPPLIER_INVOICE_NO;
+import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_LINE_NOT_FOUND;
+import static com.oakebase.purchasing.internal.error.PurchasingError.INVOICE_LINE_WRONG_SUPPLIER;
+import static com.oakebase.purchasing.internal.error.PurchasingError.SUPPLIER_INVOICE_NOT_FOUND;
+import static com.oakebase.purchasing.internal.error.PurchasingError.TAX_CODE_INACTIVE;
+import static com.oakebase.purchasing.internal.error.PurchasingError.VAT_REQUIRES_SUPPLIER_BIN;
+
+/**
+ * The transaction boundary for {@link SupplierInvoice} — locks every referenced
+ * {@code GoodsReceiptLine} (the same lock {@code GoodsReceiptLineRepository.findForUpdate}'s own
+ * javadoc names as closing the double-billing race proven live in plan 12's design review), builds
+ * the aggregate (which validates cost-match and remaining-quantity itself), then posts
+ * {@code Dr GRNI, Dr VAT Input / Cr AP_CONTROL} (spec §9.6).
+ *
+ * <p>VAT is gated on the supplier holding a BIN (Bangladesh input-VAT recoverability, spec §9.7's
+ * "Why"): a line naming a tax code for an unregistered supplier is refused outright rather than
+ * silently posted with no VAT, which the design review judged more dangerous — a silently dropped
+ * tax line looks identical to a correctly-VAT-exempt one until someone reconciles it by hand.
+ */
+@Service
+@Transactional(readOnly = true)
+public class SupplierInvoiceService {
+
+    private static final int MONEY_SCALE = 4;
+
+    private final SupplierInvoiceRepository invoices;
+    private final SupplierInvoiceLineRepository invoiceLines;
+    private final GoodsReceiptRepository goodsReceipts;
+    private final GoodsReceiptLineRepository goodsReceiptLines;
+    private final SupplierQuery suppliers;
+    private final TaxCodeQuery taxCodes;
+    private final PurchasingValidation validation;
+    private final RequiredAccounts requiredAccounts;
+    private final PostingService posting;
+    private final SequenceService sequences;
+    private final AuthorizationService authorization;
+    private final AuditLog audit;
+    private final IdempotencyGuard idempotency;
+
+    SupplierInvoiceService(SupplierInvoiceRepository invoices, SupplierInvoiceLineRepository invoiceLines,
+                          GoodsReceiptRepository goodsReceipts, GoodsReceiptLineRepository goodsReceiptLines,
+                          SupplierQuery suppliers, TaxCodeQuery taxCodes, PurchasingValidation validation,
+                          RequiredAccounts requiredAccounts, PostingService posting,
+                          SequenceService sequences, AuthorizationService authorization, AuditLog audit,
+                          IdempotencyGuard idempotency) {
+        this.invoices = invoices;
+        this.invoiceLines = invoiceLines;
+        this.goodsReceipts = goodsReceipts;
+        this.goodsReceiptLines = goodsReceiptLines;
+        this.suppliers = suppliers;
+        this.taxCodes = taxCodes;
+        this.validation = validation;
+        this.requiredAccounts = requiredAccounts;
+        this.posting = posting;
+        this.sequences = sequences;
+        this.authorization = authorization;
+        this.audit = audit;
+        this.idempotency = idempotency;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    @Transactional
+    public IdempotentResult<SupplierInvoiceResponse> record(String idempotencyKey,
+                                                            RecordSupplierInvoiceCommand command) {
+        return idempotency.execute("purchasing.supplierInvoice.record", scopedKey(idempotencyKey),
+                command, 201, SupplierInvoiceResponse.class, () -> doRecord(command));
+    }
+
+    private SupplierInvoiceResponse doRecord(RecordSupplierInvoiceCommand command) {
+        authorization.require(PurchasingPermission.INVOICE, ScopeRef.organization(command.organizationId()));
+        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
+        validation.requireActiveSupplierInOrg(command.supplierId(), command.organizationId());
+        SupplierView supplier = suppliers.findById(command.supplierId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "supplier " + command.supplierId() + " vanished between validate and load"));
+
+        LocalDate dueDate = resolveDueDate(command, supplier);
+        boolean vatEligible = supplier.bin() != null && !supplier.bin().isBlank();
+
+        List<SupplierInvoiceLineSpec> specs = new ArrayList<>();
+        for (SupplierInvoiceLineCommand line : command.lines()) {
+            GoodsReceiptLine grnLine = goodsReceiptLines.findForUpdate(line.goodsReceiptLineId())
+                    .orElseThrow(() -> DomainException.notFound(GRN_LINE_NOT_FOUND, "goods receipt line",
+                            line.goodsReceiptLineId()));
+            UUID grnSupplierId = goodsReceipts.findSupplierIdById(grnLine.getGoodsReceiptId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "goods receipt line " + grnLine.getId() + " has no parent receipt"));
+            if (!grnSupplierId.equals(command.supplierId())) {
+                throw new DomainException(INVOICE_LINE_WRONG_SUPPLIER,
+                        "goods receipt line " + grnLine.getId() + " belongs to a receipt from a "
+                                + "different supplier", Map.of("goodsReceiptLineId", grnLine.getId()));
+            }
+            BigDecimal alreadyBilled = invoiceLines.sumQuantityByGoodsReceiptLineId(grnLine.getId());
+
+            UUID taxCodeId = line.taxCodeId();
+            BigDecimal taxRate = BigDecimal.ZERO;
+            boolean priceInclusive = false;
+            if (taxCodeId != null) {
+                if (!vatEligible) {
+                    throw new DomainException(VAT_REQUIRES_SUPPLIER_BIN,
+                            "supplier " + command.supplierId() + " has no BIN on file");
+                }
+                if (!taxCodes.existsAndActive(taxCodeId)) {
+                    throw DomainException.conflict(TAX_CODE_INACTIVE,
+                            "tax code " + taxCodeId + " does not exist or is archived",
+                            Map.of("taxCodeId", taxCodeId.toString()));
+                }
+                TaxCodeView taxCode = taxCodes.findById(taxCodeId)
+                        .orElseThrow(() -> new IllegalStateException(
+                                "tax code " + taxCodeId + " vanished after existsAndActive check"));
+                taxRate = taxCode.rate();
+                priceInclusive = taxCode.priceInclusive();
+            }
+
+            specs.add(new SupplierInvoiceLineSpec(grnLine.getId(), line.quantity(), line.unitCost(),
+                    taxCodeId, taxRate, priceInclusive, grnLine.getQuantity(), grnLine.getUnitCost(),
+                    alreadyBilled));
+        }
+
+        String invoiceNo = sequences.next(SequenceRef.of(command.organizationId(), "SUPPLIER_INVOICE", "INV-"));
+        SupplierInvoice invoice = SupplierInvoice.record(command.organizationId(), command.branchId(),
+                command.supplierId(), invoiceNo, command.supplierInvoiceNo(), command.invoiceDate(),
+                dueDate, command.occurredAt(), command.memo(), authorization.current().id(), specs);
+
+        SupplierInvoice saved;
+        try {
+            saved = invoices.saveAndFlush(invoice);
+        } catch (DataIntegrityViolationException e) {
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && message.contains("supplier_invoice_supplier_no_unique")) {
+                throw DomainException.conflict(DUPLICATE_SUPPLIER_INVOICE_NO,
+                        "supplier " + command.supplierId() + " already has an invoice numbered "
+                                + command.supplierInvoiceNo(),
+                        Map.of("supplierInvoiceNo", command.supplierInvoiceNo()));
+            }
+            throw e;
+        }
+
+        postSupplierInvoiceJournalEntry(saved);
+        return toResponse(saved);
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    public SupplierInvoiceResponse getById(UUID id) {
+        return toResponse(requireReadable(id));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private LocalDate resolveDueDate(RecordSupplierInvoiceCommand command, SupplierView supplier) {
+        if (command.dueDate() != null) {
+            return command.dueDate();
+        }
+        if (supplier.paymentTermsDays() == null) {
+            throw DomainException.conflict(DUE_DATE_UNRESOLVABLE,
+                    "no due date given and supplier " + supplier.id() + " has no payment terms configured");
+        }
+        return command.invoiceDate().plusDays(supplier.paymentTermsDays());
+    }
+
+    /** Dr GRNI (clears exactly what this invoice matches), Dr VAT Input per distinct account a
+     *  line's tax code maps to (rarely more than one, but never assumed to be exactly one — a
+     *  reduced-rate and a standard-rate tax code are free to route to different accounts) / Cr AP
+     *  Control, tagged with the supplier (spec §9.5/§9.6). */
+    private void postSupplierInvoiceJournalEntry(SupplierInvoice invoice) {
+        UUID grniAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.GRNI);
+        UUID apAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AP_CONTROL);
+
+        Map<UUID, BigDecimal> vatByInputAccount = new LinkedHashMap<>();
+        for (SupplierInvoiceLine line : invoice.getLines()) {
+            if (line.getTaxCodeId() == null || line.getTaxAmount().signum() == 0) {
+                continue;
+            }
+            TaxCodeView taxCode = taxCodes.findById(line.getTaxCodeId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "tax code " + line.getTaxCodeId() + " vanished after being snapshotted"));
+            vatByInputAccount.merge(taxCode.inputAccountId(), line.getTaxAmount(), BigDecimal::add);
+        }
+
+        BigDecimal netTotal = invoice.netTotal().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal taxTotal = invoice.taxTotal().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal grossTotal = netTotal.add(taxTotal);
+
+        List<JournalLineCommand> lines = new ArrayList<>();
+        lines.add(new JournalLineCommand(grniAccount, netTotal, BigDecimal.ZERO, null, null, null,
+                null, null, "Supplier invoice " + invoice.getInvoiceNo()));
+        for (Map.Entry<UUID, BigDecimal> entry : vatByInputAccount.entrySet()) {
+            lines.add(new JournalLineCommand(entry.getKey(), entry.getValue(), BigDecimal.ZERO, null,
+                    null, null, null, null, "VAT input — supplier invoice " + invoice.getInvoiceNo()));
+        }
+        lines.add(new JournalLineCommand(apAccount, BigDecimal.ZERO, grossTotal, null,
+                invoice.getSupplierId(), null, null, null, "Supplier invoice " + invoice.getInvoiceNo()));
+
+        posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getBranchId(),
+                invoice.getOccurredAt(), "SUPPLIER_INVOICE", invoice.getId(),
+                "Supplier invoice " + invoice.getInvoiceNo(), lines));
+    }
+
+    private SupplierInvoice requireReadable(UUID id) {
+        SupplierInvoice invoice = invoices.findById(id)
+                .orElseThrow(() -> DomainException.notFound(SUPPLIER_INVOICE_NOT_FOUND, "supplier invoice", id));
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(invoice.getOrganizationId()))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
+                    Map.of("permission", PurchasingPermission.READ.code(),
+                            "scopeType", "ORGANIZATION",
+                            "principal", authorization.current().id().toString()));
+            throw DomainException.notFound(SUPPLIER_INVOICE_NOT_FOUND, "supplier invoice", id);
+        }
+        return invoice;
+    }
+
+    private String scopedKey(String idempotencyKey) {
+        return authorization.current().id() + ":" + idempotencyKey;
+    }
+
+    private static SupplierInvoiceResponse toResponse(SupplierInvoice invoice) {
+        List<SupplierInvoiceLineResponse> lines = invoice.getLines().stream()
+                .map(SupplierInvoiceService::toResponse).toList();
+        return new SupplierInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
+                invoice.getBranchId(), invoice.getSupplierId(), invoice.getInvoiceNo(),
+                invoice.getSupplierInvoiceNo(), invoice.getInvoiceDate(), invoice.getDueDate(),
+                invoice.getOccurredAt(), invoice.getMemo(), invoice.getCreatedAt(), lines);
+    }
+
+    private static SupplierInvoiceLineResponse toResponse(SupplierInvoiceLine line) {
+        return new SupplierInvoiceLineResponse(line.getId(), line.getGoodsReceiptLineId(),
+                line.getLineNo(), line.getQuantity(), line.getUnitCost(), line.getTaxCodeId(),
+                line.getTaxRate(), line.isPriceInclusive(), line.getTaxAmount());
+    }
+}

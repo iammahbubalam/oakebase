@@ -4,7 +4,9 @@ import com.oakebase.catalog.api.query.PriceQuery;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.view.ConvertedLine;
 import com.oakebase.catalog.api.view.ProductView;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.catalog.api.view.TaxCodeView;
 import com.oakebase.catalog.api.view.UomView;
 import com.oakebase.support.AbstractIntegrationTest;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -47,6 +50,7 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     private UUID organization;
     private UUID activeUom;
     private UUID archivedUom;
+    private UUID caseUom;
     private UUID activeTaxCode;
     private UUID activeProduct;
     private UUID archivedProduct;
@@ -94,6 +98,17 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
                 INSERT INTO catalog.price_list (organization_id, product_id, price)
                 VALUES (?, ?, 45.5000)
                 """, organization, activeProduct);
+
+        caseUom = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Case of 12') RETURNING id
+                """, UUID.class, unique("CS"));
+
+        // Only one direction is seeded — convert must derive the inverse itself (UomService's own
+        // "Why", proven necessary by the design review's UoM cost-conversion finding).
+        jdbc.update("""
+                INSERT INTO catalog.uom_conversion (product_id, from_uom_id, to_uom_id, factor)
+                VALUES (?, ?, ?, 12)
+                """, activeProduct, caseUom, activeUom);
     }
 
     // ---------------------------------------------------------------- UomConverter
@@ -183,6 +198,57 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
         ProductView view = products.findById(activeProduct).orElseThrow();
         assertThat(view.name()).isEqualTo("Milk 1L");
         assertThat(view.attributes()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("shelfLifeDaysOf is present for a batch-tracked product, empty otherwise")
+    void productShelfLifeDaysOf() {
+        assertThat(products.shelfLifeDaysOf(batchTrackedProduct)).contains(14);
+        assertThat(products.shelfLifeDaysOf(activeProduct)).isEmpty();
+        assertThat(products.shelfLifeDaysOf(UUID.randomUUID())).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- UomConverter.convert
+
+    @Test
+    @DisplayName("convert is a no-op when the two units are the same")
+    void convertSameUnitIsNoOp() {
+        ConvertedLine converted = uoms.convert(activeProduct, new BigDecimal("2"),
+                new BigDecimal("10.0000"), activeUom, activeUom);
+
+        assertThat(converted.quantity()).isEqualByComparingTo("2");
+        assertThat(converted.unitCost()).isEqualByComparingTo("10.0000");
+    }
+
+    @Test
+    @DisplayName("convert scales quantity up and cost down on the seeded direction — the exact bug "
+            + "class the design review found: cost must move opposite quantity, never travel unscaled")
+    void convertAppliesStoredFactor() {
+        ConvertedLine converted = uoms.convert(activeProduct, new BigDecimal("2"),
+                new BigDecimal("120.0000"), caseUom, activeUom);
+
+        assertThat(converted.quantity()).isEqualByComparingTo("24");
+        assertThat(converted.unitCost()).isEqualByComparingTo("10.0000");
+    }
+
+    @Test
+    @DisplayName("convert derives the inverse direction from the one row seeded, factor inverted")
+    void convertDerivesInverseDirection() {
+        ConvertedLine converted = uoms.convert(activeProduct, new BigDecimal("24"),
+                new BigDecimal("10.0000"), activeUom, caseUom);
+
+        assertThat(converted.quantity()).isEqualByComparingTo("2");
+        assertThat(converted.unitCost()).isEqualByComparingTo("120.0000");
+    }
+
+    @Test
+    @DisplayName("convert refuses a pair with no conversion row in either direction")
+    void convertRejectsUndefinedPair() {
+        assertThatThrownBy(() -> uoms.convert(activeProduct, BigDecimal.ONE, BigDecimal.TEN,
+                archivedUom, activeUom))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("PRODUCT.CONVERSION_NOT_DEFINED");
     }
 
     // ---------------------------------------------------------------- PriceQuery

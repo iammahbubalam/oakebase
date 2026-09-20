@@ -45,4 +45,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @Query("select p.batchTracked from Product p where p.id = :id")
     Optional<Boolean> findBatchTrackedById(UUID id);
+
+    @Query("select p.shelfLifeDays from Product p where p.id = :id")
+    Optional<Integer> findShelfLifeDaysById(UUID id);
 }

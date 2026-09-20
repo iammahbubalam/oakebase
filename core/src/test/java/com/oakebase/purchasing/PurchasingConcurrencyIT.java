@@ -1,0 +1,303 @@
+package com.oakebase.purchasing;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.security.TokenIssuer;
+import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * The two races plan 12's design review proved live before the fixes in
+ * {@code PurchaseOrderRepository.findForUpdate} and {@code GoodsReceiptLineRepository.findForUpdate}
+ * existed: two concurrent {@code GoodsReceipt}s racing the same {@code PurchaseOrderLine}'s
+ * remaining capacity, and two concurrent {@code SupplierInvoice}s racing the same
+ * {@code GoodsReceiptLine}'s unbilled remainder. Both are read-then-write invariants with no unique
+ * index to fall back on (unlike {@code goods_receipt_reversal_once_idx}'s check-then-act race in
+ * {@code PurchasingApiIT.goodsReceiptReversal}) — the row lock is the <em>only</em> thing standing
+ * between this and silent over-receipt / double-billing, so this test exercises it under real
+ * concurrent load rather than trusting the code review that added it.
+ *
+ * <p>Driven through {@code MockMvc} from two threads, not by calling the (package-private)
+ * application services directly — this module publishes no {@code api/} surface for another test
+ * package to reach, and HTTP is exactly the boundary a real concurrent caller would race across.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+@DisplayName("purchasing concurrency")
+class PurchasingConcurrencyIT extends AbstractIntegrationTest {
+
+    private static final String PURCHASE_ORDERS = "/api/v1/purchase-orders";
+    private static final String GOODS_RECEIPTS = "/api/v1/goods-receipts";
+    private static final String SUPPLIER_INVOICES = "/api/v1/supplier-invoices";
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private TokenIssuer tokens;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private ObjectMapper json;
+
+    private String bearer;
+    private UUID organization;
+    private UUID branch;
+    private UUID warehouse;
+    private UUID baseUom;
+    private UUID caseUom;
+    private UUID product;
+    private UUID supplier;
+
+    private static String unique(String prefix) {
+        return prefix + (System.nanoTime() % 1000000);
+    }
+
+    @BeforeEach
+    void seed() {
+        organization = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Race Co') RETURNING id
+                """, UUID.class, unique("RC"));
+        bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
+
+        branch = jdbc.queryForObject("""
+                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
+                RETURNING id
+                """, UUID.class, organization, unique("BR"));
+
+        warehouse = jdbc.queryForObject("""
+                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
+                RETURNING id
+                """, UUID.class, organization, unique("WH"));
+
+        baseUom = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
+                """, UUID.class, unique("PC"));
+
+        caseUom = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Case of 12') RETURNING id
+                """, UUID.class, unique("CS"));
+
+        product = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Ghee 1kg', ?) RETURNING id
+                """, UUID.class, organization, unique("GHE"), baseUom);
+
+        jdbc.update("""
+                INSERT INTO catalog.uom_conversion (product_id, from_uom_id, to_uom_id, factor)
+                VALUES (?, ?, ?, 12)
+                """, product, caseUom, baseUom);
+
+        supplier = jdbc.queryForObject("""
+                INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'Dairy Supplier')
+                RETURNING id
+                """, UUID.class, organization, unique("SUP"));
+
+        account("1300", "Inventory", "ASSET", "DEBIT", "INVENTORY");
+        account("2050", "GRNI", "LIABILITY", "CREDIT", "GRNI");
+        account("2000", "Accounts Payable", "LIABILITY", "CREDIT", "AP_CONTROL");
+
+        UUID fiscalYear = jdbc.queryForObject("""
+                INSERT INTO accounting.fiscal_year (organization_id, label, starts_on, ends_on)
+                VALUES (?, '2026-2027', DATE '2026-07-01', DATE '2027-06-30') RETURNING id
+                """, UUID.class, organization);
+        jdbc.update("""
+                INSERT INTO accounting.fiscal_period (fiscal_year_id, period_no, starts_on, ends_on)
+                VALUES (?, 1, DATE '2026-07-01', DATE '2027-06-30')
+                """, fiscalYear);
+    }
+
+    private void account(String code, String name, String type, String normal, String role) {
+        jdbc.update("""
+                INSERT INTO accounting.account
+                    (organization_id, code, name, account_type, normal_balance, role)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, organization, code, name, type, normal, role);
+    }
+
+    private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer));
+    }
+
+    private JsonNode body(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    private MvcResult postJson(String path, String key, String contentJson) throws Exception {
+        return perform(post(path).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(contentJson))
+                .andReturn();
+    }
+
+    /** Every concurrent attempt needs its own Idempotency-Key — this test is proving the row lock
+     *  closes the race, not re-testing idempotency replay (that's {@code PurchasingApiIT}'s job). */
+    private String key() {
+        return UUID.randomUUID().toString();
+    }
+
+    @Test
+    @DisplayName("two concurrent receipts each requesting a PO line's full remaining capacity: "
+            + "exactly one succeeds, the loser gets OVER_RECEIPT, received quantity never exceeds ordered")
+    void concurrentOverReceiptIsRacedNotDoubleApplied() throws Exception {
+        // Ordered 1.25 cases (15 base units) so the winner's 1-case receipt leaves the PO
+        // PARTIALLY_RECEIVED, not fully RECEIVED — the loser must be refused for exceeding the
+        // line's *remaining* capacity (OVER_RECEIPT), not because the order stopped being
+        // receivable at all (which a 1-for-1 race on an exactly-matching order would instead prove).
+        MvcResult orderResult = postJson(PURCHASE_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1.25,"unitCost":120.0000}]}
+                """.formatted(organization, branch, supplier, product, caseUom));
+        assertThat(orderResult.getResponse().getStatus()).isEqualTo(201);
+        JsonNode order = body(orderResult);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        assertThat(perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve")
+                        .header("Idempotency-Key", key())).andReturn().getResponse().getStatus())
+                .isEqualTo(200);
+
+        String receiveBody = """
+                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                 "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
+                """.formatted(orderId, warehouse, lineId, caseUom);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> attempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(GOODS_RECEIPTS, key(), receiveBody);
+            };
+            Future<MvcResult> a = pool.submit(attempt);
+            Future<MvcResult> b = pool.submit(attempt);
+            ready.await();
+            go.countDown();
+
+            List<MvcResult> results = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            long successes = results.stream().filter(r -> r.getResponse().getStatus() == 201).count();
+            long overReceipts = results.stream().filter(r -> r.getResponse().getStatus() == 409).count();
+
+            assertThat(successes).isEqualTo(1);
+            assertThat(overReceipts).isEqualTo(1);
+            for (MvcResult result : results) {
+                if (result.getResponse().getStatus() == 409) {
+                    assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.OVER_RECEIPT");
+                }
+            }
+
+            assertThat(jdbc.queryForObject(
+                    "select received_quantity from purchasing.purchase_order_line where id = ?",
+                    BigDecimal.class, lineId)).isEqualByComparingTo("12");
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from purchasing.goods_receipt where purchase_order_id = ?",
+                    Integer.class, orderId)).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("two concurrent invoices each billing a GRN line's full quantity: exactly one "
+            + "succeeds, the loser gets INVOICE_EXCEEDS_RECEIPT, billed quantity never exceeds received")
+    void concurrentInvoiceDoubleBillingIsRacedNotDoubleApplied() throws Exception {
+        MvcResult orderResult = postJson(PURCHASE_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitCost":120.0000}]}
+                """.formatted(organization, branch, supplier, product, caseUom));
+        JsonNode order = body(orderResult);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve").header("Idempotency-Key", key()));
+
+        MvcResult receiptResult = postJson(GOODS_RECEIPTS, key(), """
+                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                 "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":2,"unitCost":120.0000}]}
+                """.formatted(orderId, warehouse, lineId, caseUom));
+        assertThat(receiptResult.getResponse().getStatus()).isEqualTo(201);
+        UUID grnLineId = UUID.fromString(body(receiptResult).get("lines").get(0).get("id").stringValue());
+
+        String invoiceBody = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                 "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
+                 "lines":[{"goodsReceiptLineId":"%s","quantity":24,"unitCost":10.0000}]}
+                """.formatted(organization, branch, supplier, unique("BILL"), grnLineId);
+        // Two distinct supplierInvoiceNo values — the point is the GRN-line lock, not the
+        // unrelated (supplier_id, supplier_invoice_no) unique constraint.
+        String invoiceBodyA = invoiceBody;
+        String invoiceBodyB = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                 "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
+                 "lines":[{"goodsReceiptLineId":"%s","quantity":24,"unitCost":10.0000}]}
+                """.formatted(organization, branch, supplier, unique("BILL"), grnLineId);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> attemptA = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(SUPPLIER_INVOICES, key(), invoiceBodyA);
+            };
+            Callable<MvcResult> attemptB = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(SUPPLIER_INVOICES, key(), invoiceBodyB);
+            };
+            Future<MvcResult> a = pool.submit(attemptA);
+            Future<MvcResult> b = pool.submit(attemptB);
+            ready.await();
+            go.countDown();
+
+            List<MvcResult> results = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            long successes = results.stream().filter(r -> r.getResponse().getStatus() == 201).count();
+            long exceedsReceipt = results.stream().filter(r -> r.getResponse().getStatus() == 409).count();
+
+            assertThat(successes).isEqualTo(1);
+            assertThat(exceedsReceipt).isEqualTo(1);
+            for (MvcResult result : results) {
+                if (result.getResponse().getStatus() == 409) {
+                    assertThat(body(result).get("code").stringValue())
+                            .isEqualTo("PURCHASING.INVOICE_EXCEEDS_RECEIPT");
+                }
+            }
+
+            assertThat(jdbc.queryForObject(
+                    "select coalesce(sum(quantity), 0) from purchasing.supplier_invoice_line "
+                            + "where goods_receipt_line_id = ?",
+                    BigDecimal.class, grnLineId)).isEqualByComparingTo("24");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+}

@@ -231,6 +231,11 @@ public class ProductService implements ProductQuery {
         return products.findBatchTrackedById(productId).orElse(true);
     }
 
+    @Override
+    public Optional<Integer> shelfLifeDaysOf(UUID productId) {
+        return products.findShelfLifeDaysById(productId);
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private void requireActiveOrganization(UUID organizationId) {

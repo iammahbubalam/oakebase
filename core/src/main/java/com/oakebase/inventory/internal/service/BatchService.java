@@ -1,6 +1,7 @@
 package com.oakebase.inventory.internal.service;
 
 import com.oakebase.catalog.api.query.ProductQuery;
+import com.oakebase.inventory.api.command.BatchCommand;
 import com.oakebase.inventory.api.query.BatchQuery;
 import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.type.BatchStatus;
@@ -16,11 +17,14 @@ import com.oakebase.platform.api.security.ScopeRef;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.oakebase.inventory.internal.error.InventoryError.BATCH_ATTRIBUTES_MISMATCH;
 import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NOT_FOUND;
 import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NO_TAKEN;
 import static com.oakebase.inventory.internal.error.InventoryError.PRODUCT_INACTIVE;
@@ -32,10 +36,16 @@ import static com.oakebase.inventory.internal.error.InventoryError.PRODUCT_INACT
  * uses. Plan 09's "Permissions": {@code INVENTORY.ADJUST} covers batch create/block/activate too,
  * the same "managing a sub-resource falls under the one permission that manages its parent"
  * reasoning {@code catalog}/{@code supplier}/{@code customer} already use.
+ *
+ * <p>Also implements {@link BatchCommand} (plan 12) — {@link #createIfAbsent} is the one method on
+ * this class that does <strong>not</strong> go through {@link #requireManageable}: it is a
+ * published module-to-module contract, not an HTTP-facing command, and the caller (purchasing) has
+ * already authorized its own action. See {@link BatchCommand}'s own javadoc for why delegating to
+ * {@link #create} here would be wrong.
  */
 @Service
 @Transactional(readOnly = true)
-public class BatchService implements BatchQuery {
+public class BatchService implements BatchQuery, BatchCommand {
 
     private final AuthorizationService authorization;
     private final AuditLog audit;
@@ -97,6 +107,31 @@ public class BatchService implements BatchQuery {
         Batch batch = Batch.create(command.productId(), command.batchNo(),
                 command.manufacturedOn(), command.expiresOn());
         return toView(batches.save(batch));
+    }
+
+    @Override
+    @Transactional
+    public BatchView createIfAbsent(UUID productId, String batchNo, LocalDate manufacturedOn,
+                                    LocalDate expiresOn) {
+        LocalDate effectiveExpiresOn = expiresOn != null ? expiresOn
+                : manufacturedOn == null ? null
+                : products.shelfLifeDaysOf(productId).map(manufacturedOn::plusDays).orElse(null);
+
+        batches.insertIfAbsent(productId, batchNo, manufacturedOn, effectiveExpiresOn);
+        Batch existing = batches.findByProductIdAndBatchNo(productId, batchNo)
+                .orElseThrow(() -> new IllegalStateException(
+                        "batch vanished between insert and read: " + productId + "/" + batchNo));
+
+        if (!Objects.equals(existing.getManufacturedOn(), manufacturedOn)
+                || !Objects.equals(existing.getExpiresOn(), effectiveExpiresOn)) {
+            throw new DomainException(BATCH_ATTRIBUTES_MISMATCH,
+                    "batch " + batchNo + " for product " + productId + " already exists with "
+                            + "manufacturedOn=" + existing.getManufacturedOn() + ", expiresOn="
+                            + existing.getExpiresOn() + " — requested manufacturedOn="
+                            + manufacturedOn + ", expiresOn=" + effectiveExpiresOn,
+                    Map.of("batchNo", batchNo));
+        }
+        return toView(existing);
     }
 
     @Transactional

@@ -1,9 +1,12 @@
 package com.oakebase.catalog.internal.service;
 
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.view.ConvertedLine;
 import com.oakebase.catalog.api.view.UomView;
 import com.oakebase.catalog.internal.domain.Uom;
+import com.oakebase.catalog.internal.domain.UomConversion;
 import com.oakebase.catalog.internal.permission.CatalogPermission;
+import com.oakebase.catalog.internal.persistence.UomConversionRepository;
 import com.oakebase.catalog.internal.persistence.UomRepository;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
@@ -17,11 +20,14 @@ import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.oakebase.catalog.internal.error.CatalogError.CONVERSION_NOT_DEFINED;
 import static com.oakebase.catalog.internal.error.CatalogError.UOM_CODE_TAKEN;
 import static com.oakebase.catalog.internal.error.CatalogError.UOM_NOT_FOUND;
 
@@ -39,14 +45,20 @@ import static com.oakebase.catalog.internal.error.CatalogError.UOM_NOT_FOUND;
 @Transactional(readOnly = true)
 public class UomService implements UomConverter {
 
+    private static final int QUANTITY_SCALE = 6;
+    private static final int COST_SCALE = 4;
+
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final UomRepository uoms;
+    private final UomConversionRepository conversions;
 
-    UomService(UomRepository uoms, AuthorizationService authorization, AuditLog audit) {
+    UomService(UomRepository uoms, UomConversionRepository conversions,
+              AuthorizationService authorization, AuditLog audit) {
         this.authorization = authorization;
         this.audit = audit;
         this.uoms = uoms;
+        this.conversions = conversions;
     }
 
     /**
@@ -116,6 +128,41 @@ public class UomService implements UomConverter {
     @Override
     public List<UomView> findAll() {
         return uoms.findAllByOrderByCodeAsc().stream().map(UomService::toView).toList();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>No authorization check — module-to-module contract, same as every other method here. Not
+     * {@code @Transactional} beyond the class-level {@code readOnly = true}: a pure read, no write.
+     */
+    @Override
+    public ConvertedLine convert(UUID productId, BigDecimal quantity, BigDecimal unitCost,
+                                 UUID fromUomId, UUID toUomId) {
+        if (fromUomId.equals(toUomId)) {
+            return new ConvertedLine(quantity, unitCost);
+        }
+        Optional<UomConversion> direct = conversions
+                .findByProductIdAndFromUomIdAndToUomId(productId, fromUomId, toUomId);
+        if (direct.isPresent()) {
+            BigDecimal factor = direct.get().getFactor();
+            return new ConvertedLine(
+                    quantity.multiply(factor).setScale(QUANTITY_SCALE, RoundingMode.HALF_UP),
+                    unitCost.divide(factor, COST_SCALE, RoundingMode.HALF_UP));
+        }
+        // Only one direction needs to be seeded per pair — the inverse is derived, factor inverted,
+        // rather than requiring both rows to exist for every conversion anyone will ever ask for.
+        Optional<UomConversion> inverse = conversions
+                .findByProductIdAndFromUomIdAndToUomId(productId, toUomId, fromUomId);
+        if (inverse.isPresent()) {
+            BigDecimal factor = inverse.get().getFactor();
+            return new ConvertedLine(
+                    quantity.divide(factor, QUANTITY_SCALE, RoundingMode.HALF_UP),
+                    unitCost.multiply(factor).setScale(COST_SCALE, RoundingMode.HALF_UP));
+        }
+        throw new DomainException(CONVERSION_NOT_DEFINED,
+                "no conversion exists for product " + productId + " between " + fromUomId
+                        + " and " + toUomId);
     }
 
     public UomView getById(UUID id) {

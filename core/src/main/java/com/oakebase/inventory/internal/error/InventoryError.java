@@ -69,7 +69,10 @@ public enum InventoryError implements ErrorCode {
             "There is already an active hold for this order line — a replayed reserve() call, not "
                     + "a new request."),
     RESERVATION_CONCURRENTLY_MODIFIED("INVENTORY.RESERVATION_CONCURRENTLY_MODIFIED", Problem.CONFLICT,
-            "Another request changed this reservation at the same moment. Reload it and retry.");
+            "Another request changed this reservation at the same moment. Reload it and retry."),
+    BATCH_ATTRIBUTES_MISMATCH("INVENTORY.BATCH_ATTRIBUTES_MISMATCH", Problem.CONFLICT,
+            "A batch with this number already exists for this product, with a different "
+                    + "manufactured/expiry date than the one just supplied.");
 
     private final String code;
     private final Problem problem;

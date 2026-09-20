@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 33 | 7 |
+| 40 | 8 |
 
 ## ACCOUNTING
 
@@ -72,6 +72,18 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | `ORGANIZATION.READ` | View organizations — their name, currency, timezone and status. |
 | `ORGANIZATION.WAREHOUSE_MANAGE` | Create, rename and archive warehouses, and set whether one permits negative stock. |
 | `ORGANIZATION.WAREHOUSE_READ` | View warehouses within an organization. |
+
+## PURCHASING
+
+| Code | Allows |
+|---|---|
+| `PURCHASING.APPROVE` | Approve a DRAFT purchase order, committing the business to buy. |
+| `PURCHASING.DIRECT_PURCHASE` | Record an informal, immediately-settled purchase with no purchase order — receiving and paying in one act. Checked at the receiving warehouse. |
+| `PURCHASING.INVOICE` | Record a supplier's invoice against goods already received. |
+| `PURCHASING.MANAGE` | Create, cancel or close a purchase order while it is still in a DRAFT/PARTIALLY_RECEIVED state. |
+| `PURCHASING.PAY` | Record a payment to a supplier. |
+| `PURCHASING.READ` | View purchase orders, goods receipts, supplier invoices, payments and direct purchases. |
+| `PURCHASING.RECEIVE` | Record a goods receipt against an approved purchase order, or reverse one. Checked at the receiving warehouse, not the whole organization. |
 
 ## SUPPLIER
 
