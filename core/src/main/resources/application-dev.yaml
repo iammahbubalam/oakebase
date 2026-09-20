@@ -16,6 +16,15 @@ spring:
       # behind twenty spare ones until it reaches production.
       maximum-pool-size: 5
       leak-detection-threshold: 5000
+      # Postgres's own default is 0 — wait forever. purchasing/inventory/accounting all take
+      # SELECT ... FOR UPDATE for the duration of a cross-module write (a GoodsReceipt holds the
+      # PurchaseOrder row lock through calls into inventory and accounting); with no lock_timeout,
+      # one stuck transaction blocks every other writer against that same row indefinitely, with
+      # nothing to page anyone or time out a caller. statement_timeout is the identical guard
+      # against a runaway query rather than a stuck lock wait. Both generous enough not to trip
+      # under legitimate cross-module contention, tight enough that "stuck" surfaces in seconds,
+      # not never.
+      connection-init-sql: "SET lock_timeout = '10s'; SET statement_timeout = '30s'"
 
   jpa:
     properties:

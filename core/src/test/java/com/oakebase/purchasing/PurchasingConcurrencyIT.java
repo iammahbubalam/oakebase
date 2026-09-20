@@ -300,4 +300,79 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
     }
+
+    @Test
+    @DisplayName("a cancel racing a receipt on the same PO: exactly one wins, and the final state is "
+            + "never a contradiction — a cancelled order with stock received, or a received order "
+            + "that's also cancelled. Both go through PurchaseOrderRepository.findForUpdate's single "
+            + "row lock, so whichever commits first determines the other's outcome.")
+    void concurrentCancelRacingReceiptNeverLeavesAContradiction() throws Exception {
+        MvcResult orderResult = postJson(PURCHASE_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
+                """.formatted(organization, branch, supplier, product, caseUom));
+        JsonNode order = body(orderResult);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve").header("Idempotency-Key", key()));
+
+        String receiveBody = """
+                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                 "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
+                """.formatted(orderId, warehouse, lineId, caseUom);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> cancelAttempt = () -> {
+                ready.countDown();
+                go.await();
+                return perform(post(PURCHASE_ORDERS + "/" + orderId + "/cancel")
+                                .header("Idempotency-Key", key()))
+                        .andReturn();
+            };
+            Callable<MvcResult> receiveAttempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(GOODS_RECEIPTS, key(), receiveBody);
+            };
+            Future<MvcResult> cancel = pool.submit(cancelAttempt);
+            Future<MvcResult> receive = pool.submit(receiveAttempt);
+            ready.await();
+            go.countDown();
+
+            MvcResult cancelResult = cancel.get(10, TimeUnit.SECONDS);
+            MvcResult receiveResult = receive.get(10, TimeUnit.SECONDS);
+
+            boolean cancelSucceeded = cancelResult.getResponse().getStatus() == 200;
+            boolean receiveSucceeded = receiveResult.getResponse().getStatus() == 201;
+            // Never both, and never neither — the lock serializes them, it doesn't let both fail.
+            assertThat(cancelSucceeded ^ receiveSucceeded)
+                    .as("cancel=%s receive=%s", cancelResult.getResponse().getStatus(),
+                            receiveResult.getResponse().getStatus())
+                    .isTrue();
+
+            String finalStatus = jdbc.queryForObject(
+                    "select status from purchasing.purchase_order where id = ?", String.class, orderId);
+            BigDecimal receivedQuantity = jdbc.queryForObject(
+                    "select received_quantity from purchasing.purchase_order_line where id = ?",
+                    BigDecimal.class, lineId);
+
+            if (cancelSucceeded) {
+                assertThat(finalStatus).isEqualTo("CANCELLED");
+                assertThat(receivedQuantity).isEqualByComparingTo("0");
+                assertThat(body(receiveResult).get("code").stringValue())
+                        .isEqualTo("PURCHASING.PURCHASE_ORDER_NOT_APPROVED");
+            } else {
+                assertThat(finalStatus).isNotEqualTo("CANCELLED");
+                assertThat(receivedQuantity).isEqualByComparingTo("12");
+                assertThat(body(cancelResult).get("code").stringValue())
+                        .isEqualTo("PURCHASING.CANNOT_CANCEL_PARTIALLY_RECEIVED");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }

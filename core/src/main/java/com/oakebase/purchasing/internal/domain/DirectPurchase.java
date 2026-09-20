@@ -108,10 +108,6 @@ public class DirectPurchase {
         return purchase;
     }
 
-    public BigDecimal total() {
-        return lines.stream().map(DirectPurchaseLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
     public UUID getId() {
         return id;
     }

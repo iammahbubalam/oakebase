@@ -45,7 +45,7 @@ import java.util.UUID;
 import static com.oakebase.purchasing.internal.error.PurchasingError.DUE_DATE_UNRESOLVABLE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.DUPLICATE_SUPPLIER_INVOICE_NO;
 import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_LINE_NOT_FOUND;
-import static com.oakebase.purchasing.internal.error.PurchasingError.INVOICE_LINE_WRONG_SUPPLIER;
+import static com.oakebase.purchasing.internal.error.PurchasingError.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED;
 import static com.oakebase.purchasing.internal.error.PurchasingError.SUPPLIER_INVOICE_NOT_FOUND;
 import static com.oakebase.purchasing.internal.error.PurchasingError.TAX_CODE_INACTIVE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.VAT_REQUIRES_SUPPLIER_BIN;
@@ -81,13 +81,14 @@ public class SupplierInvoiceService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final PurchasingMetrics metrics;
 
     SupplierInvoiceService(SupplierInvoiceRepository invoices, SupplierInvoiceLineRepository invoiceLines,
                           GoodsReceiptRepository goodsReceipts, GoodsReceiptLineRepository goodsReceiptLines,
                           SupplierQuery suppliers, TaxCodeQuery taxCodes, PurchasingValidation validation,
                           RequiredAccounts requiredAccounts, PostingService posting,
                           SequenceService sequences, AuthorizationService authorization, AuditLog audit,
-                          IdempotencyGuard idempotency) {
+                          IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.invoices = invoices;
         this.invoiceLines = invoiceLines;
         this.goodsReceipts = goodsReceipts;
@@ -101,6 +102,7 @@ public class SupplierInvoiceService {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.metrics = metrics;
     }
 
     // ---------------------------------------------------------------- commands
@@ -123,20 +125,41 @@ public class SupplierInvoiceService {
         LocalDate dueDate = resolveDueDate(command, supplier);
         boolean vatEligible = supplier.bin() != null && !supplier.bin().isBlank();
 
-        List<SupplierInvoiceLineSpec> specs = new ArrayList<>();
-        for (SupplierInvoiceLineCommand line : command.lines()) {
-            GoodsReceiptLine grnLine = goodsReceiptLines.findForUpdate(line.goodsReceiptLineId())
+        // Every referenced GRN line is locked exactly once, in id order — sorted so two concurrent
+        // invoices naming the same two lines in opposite orders cannot deadlock (proven live: an
+        // unsorted lock loop deadlocks under real concurrent load, aborting one side with an opaque
+        // 500 instead of a domain error). A caller-supplied order would also let two lines in the
+        // SAME request both name the same GRN line and each see a stale, pre-request "alreadyBilled"
+        // total — proven live to double-bill a single receipt inside one HTTP call, the identical
+        // bypass class PurchaseOrder.recordReceipt already closes on the receiving side. billedSoFar
+        // tracks what THIS request has already committed to each GRN line, on top of what previous
+        // requests billed, so a second line targeting an already-claimed line in the same invoice
+        // sees the true remaining balance.
+        List<UUID> distinctLineIds = command.lines().stream()
+                .map(SupplierInvoiceLineCommand::goodsReceiptLineId).distinct().sorted().toList();
+        Map<UUID, GoodsReceiptLine> lockedLines = new LinkedHashMap<>();
+        for (UUID grnLineId : distinctLineIds) {
+            GoodsReceiptLine grnLine = goodsReceiptLines.findForUpdate(grnLineId)
                     .orElseThrow(() -> DomainException.notFound(GRN_LINE_NOT_FOUND, "goods receipt line",
-                            line.goodsReceiptLineId()));
+                            grnLineId));
             UUID grnSupplierId = goodsReceipts.findSupplierIdById(grnLine.getGoodsReceiptId())
                     .orElseThrow(() -> new IllegalStateException(
                             "goods receipt line " + grnLine.getId() + " has no parent receipt"));
             if (!grnSupplierId.equals(command.supplierId())) {
-                throw new DomainException(INVOICE_LINE_WRONG_SUPPLIER,
-                        "goods receipt line " + grnLine.getId() + " belongs to a receipt from a "
-                                + "different supplier", Map.of("goodsReceiptLineId", grnLine.getId()));
+                // Same code a genuinely nonexistent id gets (rule 16) — a real GRN line belonging to
+                // a receipt from a different supplier must not be distinguishable from one that
+                // simply isn't there.
+                throw DomainException.notFound(GRN_LINE_NOT_FOUND, "goods receipt line", grnLineId);
             }
-            BigDecimal alreadyBilled = invoiceLines.sumQuantityByGoodsReceiptLineId(grnLine.getId());
+            lockedLines.put(grnLineId, grnLine);
+        }
+
+        Map<UUID, BigDecimal> billedSoFar = new LinkedHashMap<>();
+        List<SupplierInvoiceLineSpec> specs = new ArrayList<>();
+        for (SupplierInvoiceLineCommand line : command.lines()) {
+            GoodsReceiptLine grnLine = lockedLines.get(line.goodsReceiptLineId());
+            BigDecimal alreadyBilled = invoiceLines.sumQuantityByGoodsReceiptLineId(grnLine.getId())
+                    .add(billedSoFar.getOrDefault(grnLine.getId(), BigDecimal.ZERO));
 
             UUID taxCodeId = line.taxCodeId();
             BigDecimal taxRate = BigDecimal.ZERO;
@@ -154,6 +177,18 @@ public class SupplierInvoiceService {
                 TaxCodeView taxCode = taxCodes.findById(taxCodeId)
                         .orElseThrow(() -> new IllegalStateException(
                                 "tax code " + taxCodeId + " vanished after existsAndActive check"));
+                if (taxCode.priceInclusive()) {
+                    // SupplierInvoice.record always computes tax as netAmount * rate / 100 — correct
+                    // only when unitCost is already net of VAT. A price-inclusive tax code's unit
+                    // cost has VAT folded in, so that arithmetic would post the full gross amount to
+                    // GRNI *and* add VAT on top of it, over-stating GRNI/AP and VAT input by the tax
+                    // amount every time. Refused rather than silently mis-posted.
+                    throw DomainException.conflict(PRICE_INCLUSIVE_TAX_NOT_SUPPORTED,
+                            "tax code " + taxCodeId + " is price-inclusive, which this module cannot "
+                                    + "post correctly yet — use an exclusive tax code, or omit the "
+                                    + "tax code and record the VAT via a manual adjusting entry",
+                            Map.of("taxCodeId", taxCodeId.toString()));
+                }
                 taxRate = taxCode.rate();
                 priceInclusive = taxCode.priceInclusive();
             }
@@ -161,6 +196,7 @@ public class SupplierInvoiceService {
             specs.add(new SupplierInvoiceLineSpec(grnLine.getId(), line.quantity(), line.unitCost(),
                     taxCodeId, taxRate, priceInclusive, grnLine.getQuantity(), grnLine.getUnitCost(),
                     alreadyBilled));
+            billedSoFar.merge(grnLine.getId(), line.quantity(), BigDecimal::add);
         }
 
         String invoiceNo = sequences.next(SequenceRef.of(command.organizationId(), "SUPPLIER_INVOICE", "INV-"));
@@ -183,6 +219,7 @@ public class SupplierInvoiceService {
         }
 
         postSupplierInvoiceJournalEntry(saved);
+        metrics.documentPosted("supplier_invoice");
         return toResponse(saved);
     }
 

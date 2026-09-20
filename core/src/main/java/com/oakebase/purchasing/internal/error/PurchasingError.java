@@ -35,6 +35,10 @@ public enum PurchasingError implements ErrorCode {
             "This goods receipt has already been reversed."),
     CANNOT_REVERSE_A_REVERSAL("PURCHASING.CANNOT_REVERSE_A_REVERSAL", Problem.CONFLICT,
             "This goods receipt is itself a reversal and cannot be reversed."),
+    GOODS_RECEIPT_ALREADY_INVOICED("PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED", Problem.CONFLICT,
+            "At least one line of this goods receipt has already been billed on a supplier invoice — "
+                    + "reversing it now would leave GRNI and accounts payable dangling for goods that "
+                    + "no longer exist. Correct the invoice first, or use a manual adjusting entry."),
     SUPPLIER_INVOICE_NOT_FOUND("PURCHASING.SUPPLIER_INVOICE_NOT_FOUND", Problem.NOT_FOUND,
             "No supplier invoice exists with that id, or it is outside your scope."),
     INVOICE_EXCEEDS_RECEIPT("PURCHASING.INVOICE_EXCEEDS_RECEIPT", Problem.CONFLICT,
@@ -43,8 +47,6 @@ public enum PurchasingError implements ErrorCode {
             "This invoice line's unit cost does not match its goods receipt line's own unit cost — "
                     + "GRNI can only clear if the two agree. A genuine price change is a new "
                     + "document (a goods receipt reversal, or a manual adjusting entry), not this."),
-    INVOICE_LINE_WRONG_SUPPLIER("PURCHASING.INVOICE_LINE_WRONG_SUPPLIER", Problem.CONFLICT,
-            "This invoice line's goods receipt line belongs to a different supplier's receipt."),
     DUPLICATE_SUPPLIER_INVOICE_NO("PURCHASING.DUPLICATE_SUPPLIER_INVOICE_NO", Problem.CONFLICT,
             "This supplier already has an invoice recorded under that supplier invoice number."),
     DUE_DATE_UNRESOLVABLE("PURCHASING.DUE_DATE_UNRESOLVABLE", Problem.VALIDATION,
@@ -56,6 +58,9 @@ public enum PurchasingError implements ErrorCode {
             "This supplier has no BIN on file — its purchases are not VAT-registered, so input VAT "
                     + "cannot be claimed on this invoice. Record the line with no tax code, or add "
                     + "the supplier's BIN first if this was an oversight."),
+    PRICE_INCLUSIVE_TAX_NOT_SUPPORTED("PURCHASING.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED", Problem.CONFLICT,
+            "A price-inclusive tax code cannot be posted correctly on a supplier invoice yet — use "
+                    + "an exclusive tax code, or record VAT via a manual adjusting entry."),
     SUPPLIER_PAYMENT_NOT_FOUND("PURCHASING.SUPPLIER_PAYMENT_NOT_FOUND", Problem.NOT_FOUND,
             "No supplier payment exists with that id, or it is outside your scope."),
     DIRECT_PURCHASE_NOT_FOUND("PURCHASING.DIRECT_PURCHASE_NOT_FOUND", Problem.NOT_FOUND,

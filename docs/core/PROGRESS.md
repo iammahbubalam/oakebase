@@ -193,13 +193,27 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
 
 ## Phase 4 — Purchasing
 
-- [ ] PO (draft → approved), partial receipt, over-receipt rejected beyond tolerance
-- [ ] GRN → stock movements + `Dr Inventory / Cr GRNI`
-- [ ] Supplier invoice → `Dr GRNI, Dr VAT Input / Cr AP[partner]`
-- [ ] Payment → `Dr AP[partner] / Cr Bank` + allocation
-- [ ] Document numbering under `SELECT FOR UPDATE`
+- [x] PO (draft → approved → partially received → received/closed/cancelled), partial receipt,
+      over-receipt rejected (zero-tolerance, not "beyond a configurable tolerance" — plan 12's own
+      open question 1 leaves the tolerance's real shape unresolved; zero is what shipped)
+- [x] GRN → stock movements + `Dr Inventory / Cr GRNI`, reversal via a mirrored opposing GRN
+- [x] Supplier invoice → `Dr GRNI, Dr VAT Input / Cr AP[partner]`, gated on the supplier holding a
+      BIN, cost validated against the GRN line it bills
+- [x] Payment → `Dr AP[partner] / Cr Bank`. **Not done:** `payment_allocation`'s write side (which
+      payment settled which invoice) — deliberately deferred, plan 12's open question 2. AP exposure
+      is correct without it; only "which invoice does this payment cover" is unanswerable.
+- [x] Direct purchase (informal/cash flow, no PO) — not originally planned as a Phase 4 item; added
+      after the design review found the formal PO→GRN→invoice→payment chain has no shape for a
+      same-day cash purchase from an unregistered supplier (see plan 12's "Why").
+- [x] Document numbering under `SELECT FOR UPDATE` (`SequenceService`, already built in an earlier
+      phase, reused as-is)
 
-**Exit criterion:** full purchase cycle, trial balance zero.
+**Exit criterion met:** full purchase cycle (PO → approve → receive → invoice → pay, and the
+DirectPurchase shortcut) exercised end to end in `PurchasingApiIT`'s golden path, trial balance
+asserted zero. 47 tests total across API, concurrency, isolation, database-immutability and
+aggregate-unit-test files; two independent post-build audits (`module-auditor`,
+`definition-of-done-auditor`) run and all four real findings fixed — see plan 12's "Implementation
+notes." `./mvnw verify` green project-wide.
 
 ---
 
@@ -962,6 +976,45 @@ DoD's own prerequisite wants that section empty, but both are explicitly non-blo
 
 **Full `./mvnw clean verify` after every fix: 880 tests, 0 failures, 0 errors** (318 unit, 562
 integration).
+
+### 2026-09-21 — `purchasing` (plan 12) implemented; `module-auditor` and `definition-of-done-auditor` run separately, converged on the same four defects, all fixed same day
+
+Phase 4. Plan 12 itself was hardened by a three-agent design review before any code existed (see
+the plan's own header) — this entry is the *post-build* pass, session protocol steps 6–7, run as two
+separate agents rather than one combined pass. Both independently found and proved (live, against
+real Postgres) the same four real defects; a fifth item (`priceInclusive` ignored) was found by only
+one of the two but confirmed by reading the arithmetic directly. Full detail, including the exact
+measured numbers each agent proved live, is in plan 12's own "Implementation notes" — not
+duplicated here.
+
+| Finding | Fix |
+|---|---|
+| **A supplier invoice could bill one GRN line twice inside a single request** — `SupplierInvoice.record` validated each line against the database's running total, but two lines in the *same* request naming the same GRN line each saw the pre-request total. Measured live: 24 billed against a 12-unit receipt, GRNI stuck at 120.0000 instead of 0. The identical bypass class `PurchaseOrder.recordReceipt` was already hardened against on the receiving side — not carried across to invoicing. | Lock every referenced GRN line once, sorted by id, before building any line spec; track what the current request has already claimed on top of the database total. The sort also closed a live deadlock (two invoices naming the same two lines in opposite order) the `GoodsReceiptLineRepository` javadoc already claimed existed but the code never implemented. |
+| **A fully-invoiced goods receipt could still be reversed** — measured live: GRNI correctly at 0.0000 after invoicing, back to 120.0000 after reversing, with a 120.00 AP liability surviving for goods that no longer exist in stock and no longer count against the PO. | `doReverse` now sums billed quantity across the receipt's own lines and refuses (`PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED`) if any line has been billed. |
+| **`DirectPurchaseService` validated cross-references before authorizing** — measured live: an authenticated caller holding no grant in organization B could distinguish a real branch of B from a fake/foreign one, by which of `WAREHOUSE_INACTIVE`/`BRANCH_INACTIVE` came back. The exact ordering defect this plan already fixed in `GoodsReceiptService.doReceive`; missed on the direct-purchase path. | Authorize on the caller's own warehouse first, before any cross-referencing validation runs. |
+| A price-inclusive tax code would post VAT on top of a gross amount — `priceInclusive` is snapshotted and never read by the tax arithmetic. | Refused outright on a purchase invoice (`PURCHASING.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED`) rather than implementing the inclusive-tax split now; silently mis-posting was judged worse than refusing. |
+| `docs/core/api/error-catalog.md` was missing every `PURCHASING.*` code — the module shipped with `./mvnw verify` red, the integration phase never running in CI. | Regenerated (`-Dtest=ErrorCatalogTest -Ddocs.write=true`), twice more as fixes above added/removed codes. |
+| `GET /purchase-orders` was unbounded and N+1 (measured: 5 statements for 1 order, 14 for 10). | Keyset-paginated on `(occurred_at, id)` — the same shape `InventoryService.movements` already uses — fetch-joining `lines` in a *second* query rather than combining a collection fetch join with `LIMIT` (a documented Hibernate pitfall: the limit applies to joined rows, not distinct root entities). Proven fixed by asserting the statement count is identical for 1 row and 10, not just under a threshold. |
+| `GoodsReceipt.reverse` always used `Instant.now()` instead of a caller-supplied business timestamp — rule 9: a receipt mis-keyed last week and corrected today should be able to carry last week's date. | `POST /goods-receipts/{id}/reverse` now takes `{"occurredAt": ...}`, same contract as `ReverseJournalEntryRequest`. |
+| ~13 dead repository/domain methods (`existsBy*No` guards the database's own unique constraints already enforce, `findOrganizationIdById`/`findWarehouseIdById` variants nothing outside the module calls, `isPartiallyReceived()`, `DirectPurchase.total()`), plus a javadoc referencing a class (`PurchasingLedgerAccounts`) that was renamed to `RequiredAccounts` before it shipped. | Deleted / corrected. |
+| Missing tests the plan itself named: a `cancel`-racing-`recordReceipt` concurrency race, replay tests on 7 of the module's 8 state-changing endpoints (only PO-create had one), a no-database aggregate-rules test file (every other module has one; this was the only one shipped without), and a database-immutability test proving all seven `forbid_mutation()` triggers actually fire (written, never proven). | All four added — `PurchasingConcurrencyIT` (+1 test), `PurchasingApiIT` (+8 replay tests), `PurchasingRulesTest` (new, 20 tests), `PurchasingDatabaseIT` (new, 7 tests). |
+| No metrics on any of the module's five write paths — the first `MeterRegistry` use anywhere in this codebase; `micrometer-tracing-bridge-otel` has been on the classpath since Phase 0 with nothing using it. | `PurchasingMetrics` (one counter, `purchasing.document.posted`, tagged by document type), called from inside each service's `doXxx` method so a replay never double-counts. Proven with a test asserting the counter moves once per genuine command and not again on replay. |
+| No `lock_timeout`/`statement_timeout` anywhere — Postgres's own default is 0 (wait forever), and this module is where locks held across cross-module calls (a `GoodsReceipt` holds the `PurchaseOrder` row through calls into `inventory` and `accounting`) first became load-bearing project-wide, not purchasing-specific in cause. | `connection-init-sql: "SET lock_timeout = '10s'; SET statement_timeout = '30s'"` added to both `application-dev.yaml` and `application-prod.yaml`'s Hikari config. Not exercised by the test suite — tests inject the Testcontainers datasource directly, bypassing both profiles by design (`application.yaml`'s own stated reason for having no datasource block). |
+
+**Recorded, not fixed:** the pagination cursor's index support is the existing `(organization_id,
+occurred_at DESC, id DESC)` index, not a new one added for the `id` tiebreak specifically — correct
+at today's volume, worth revisiting if `EXPLAIN ANALYZE` ever shows it isn't. Plan 12's own "Open
+questions" (over-receipt tolerance's real shape, `payment_allocation`'s write side, the five
+Bangladesh VAT/withholding questions, per-farmer running tabs, cheque clearing) remain open —
+genuinely external (an accountant's answer, or time observing real business behavior), not
+implementation gaps, and none block calling this module done.
+
+**Full `./mvnw clean verify` after every fix: 982 tests, 0 failures, 0 errors** (331 unit, 651
+integration — was ~880/318/562 before this module; net +102, the bulk of it `purchasing`'s own new
+suite: 47 integration tests across `PurchasingApiIT`/`PurchasingConcurrencyIT`/`PurchasingIsolationIT`/
+`PurchasingDatabaseIT`, plus `PurchasingRulesTest`'s 20 unit tests, plus a handful of published-API
+tests added to `CatalogPublishedApiIT`/`InventoryPublishedApiIT` for the three cross-module methods
+this module introduced callers for).
 
 ---
 

@@ -74,13 +74,14 @@ public class DirectPurchaseService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final PurchasingMetrics metrics;
 
     DirectPurchaseService(DirectPurchaseRepository purchases, PurchasingValidation validation,
                          ProductQuery products, UomConverter uomConverter, BatchCommand batches,
                          OrganizationQuery organizations, StockLedger stockLedger,
                          PostingService posting, RequiredAccounts requiredAccounts,
                          SequenceService sequences, AuthorizationService authorization,
-                         AuditLog audit, IdempotencyGuard idempotency) {
+                         AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.purchases = purchases;
         this.validation = validation;
         this.products = products;
@@ -94,6 +95,7 @@ public class DirectPurchaseService {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.metrics = metrics;
     }
 
     // ---------------------------------------------------------------- commands
@@ -107,10 +109,18 @@ public class DirectPurchaseService {
 
     private DirectPurchaseResponse doRecord(RecordDirectPurchaseCommand command) {
         UUID organizationId = command.organizationId();
-        validation.requireActiveBranchInOrg(command.branchId(), organizationId);
-        validation.requireActiveWarehouseInOrg(command.warehouseId(), organizationId);
-        validation.requireActiveSupplierInOrg(command.supplierId(), organizationId);
+        // Authorize on the caller-supplied warehouseId FIRST, before any cross-referencing check
+        // reveals whether other caller-supplied ids (branchId, organizationId itself) are real —
+        // otherwise an authenticated caller holding DIRECT_PURCHASE nowhere near this organization
+        // could learn, from which of WAREHOUSE_INACTIVE/BRANCH_INACTIVE/BRANCH_INACTIVE comes back,
+        // that a given branch genuinely belongs to a foreign organization. Once this passes, the
+        // caller has proven real authority over warehouseId, and requireActiveWarehouseInOrg below
+        // only ever tells them something about their own warehouse's real organization, not a
+        // foreign one — closing the same oracle GoodsReceiptService.doReceive was fixed for.
         requireWarehouseForDirectPurchase(command.warehouseId());
+        validation.requireActiveWarehouseInOrg(command.warehouseId(), organizationId);
+        validation.requireActiveBranchInOrg(command.branchId(), organizationId);
+        validation.requireActiveSupplierInOrg(command.supplierId(), organizationId);
 
         ZoneId zone = organizations.timezoneOf(organizationId);
         LocalDate occurredOn = command.occurredAt().atZone(zone).toLocalDate();
@@ -151,6 +161,7 @@ public class DirectPurchaseService {
         }
 
         postDirectPurchaseJournalEntry(purchase);
+        metrics.documentPosted("direct_purchase");
         return toResponse(purchase);
     }
 

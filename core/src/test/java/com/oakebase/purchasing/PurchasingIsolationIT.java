@@ -451,6 +451,48 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("claiming a foreign organization while using the caller's own real warehouse is refused "
+            + "before any foreign branch id is checked — a real branch in that organization and a fake "
+            + "one must return the identical code, closing the same ordering oracle "
+            + "GoodsReceiptService.doReceive was fixed for")
+    void directPurchaseCannotProbeForeignOrganizationViaOwnWarehouse() throws Exception {
+        UUID foreignBranch = jdbc.queryForObject("""
+                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
+                RETURNING id
+                """, UUID.class, organizationB, unique("FBR7"));
+
+        MvcResult withRealForeignBranch = asStaff(post(DIRECT_PURCHASES)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
+                                """.formatted(organizationB, foreignBranch, warehouseA, supplierA,
+                                product, baseUom)))
+                .andReturn();
+        MvcResult withFakeBranch = asStaff(post(DIRECT_PURCHASES)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
+                                """.formatted(organizationB, UUID.randomUUID(), warehouseA, supplierA,
+                                product, baseUom)))
+                .andReturn();
+
+        assertThat(withRealForeignBranch.getResponse().getStatus()).isEqualTo(409);
+        assertThat(withFakeBranch.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(withRealForeignBranch.getResponse().getContentAsString(), "$.code"))
+                .as("a real branch in a foreign organization must return the identical code a fake one "
+                        + "does — the caller's own warehouse-organization mismatch is caught before "
+                        + "branch is ever validated")
+                .isEqualTo(JsonPath.read(withFakeBranch.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("PURCHASING.WAREHOUSE_INACTIVE");
+    }
+
+    @Test
     @DisplayName("sanity: the staff account CAN operate within its own organization and warehouse")
     void staffCanOperateWithinItsOwnScope() throws Exception {
         UUID orderId = createAndApproveOrder(organizationA, branchA, supplierA);

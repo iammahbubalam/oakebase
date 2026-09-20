@@ -7,6 +7,9 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -23,6 +26,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,6 +68,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     private ObjectMapper json;
     @Autowired
     private LedgerQuery ledger;
+    @Autowired
+    private io.micrometer.core.instrument.MeterRegistry meterRegistry;
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     private String bearer;
     private UUID organization;
@@ -187,6 +197,12 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         return UUID.randomUUID().toString();
     }
 
+    private Statistics statistics() {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        return statistics;
+    }
+
     // ---------------------------------------------------------------- fixtures: PO → approved
 
     private JsonNode createPurchaseOrder(UUID supplierId, BigDecimal caseQuantity, BigDecimal unitCostPerCase,
@@ -219,6 +235,16 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 unitCostPerCase));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         return body(result);
+    }
+
+    private MvcResult reverseRequest(UUID receiptId, String idempotencyKey) throws Exception {
+        return perform(post(GOODS_RECEIPTS + "/" + receiptId + "/reverse")
+                        .header("Idempotency-Key", idempotencyKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-20T12:00:00Z"}
+                                """))
+                .andReturn();
     }
 
     // ---------------------------------------------------------------- golden path
@@ -389,7 +415,8 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("invoicing a GRN line against a different supplier than its own receipt is refused")
+        @DisplayName("invoicing a GRN line against a different supplier than its own receipt is 404, "
+                + "not 403/409 — indistinguishable from a nonexistent line (rule 16)")
         void wrongSupplierInvoiceLineRejected() throws Exception {
             JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("120.0000"), null);
             UUID orderId = UUID.fromString(order.get("id").stringValue());
@@ -403,8 +430,52 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
                     """.formatted(organization, branch, noBinSupplier, unique("BILL"), grnLineId));
-            assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.INVOICE_LINE_WRONG_SUPPLIER");
+            assertThat(result.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.GRN_LINE_NOT_FOUND");
+        }
+
+        @Test
+        @DisplayName("two lines in one invoice both billing the same GRN line cannot together exceed "
+                + "its unbilled remainder — closes the same bypass PurchaseOrder.recordReceipt already "
+                + "closes on the receiving side")
+        void selfCollidingLinesWithinOneInvoiceRejected() throws Exception {
+            JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("120.0000"), null);
+            UUID orderId = UUID.fromString(order.get("id").stringValue());
+            UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+            approve(orderId);
+            JsonNode receipt = receive(orderId, lineId, BigDecimal.ONE, new BigDecimal("120.0000"));
+            UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
+
+            // GRN line holds 12 base units. Two lines of 6 each, same GRN line, sum to exactly 12 —
+            // must succeed. A prior bug computed "already billed" per line independently and let this
+            // double the real remainder; assert first that the legitimate split-billing case still
+            // works before proving the over-limit case below is refused.
+            MvcResult exact = postJson(SUPPLIER_INVOICES, key(), """
+                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                     "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
+                     "lines":[{"goodsReceiptLineId":"%s","quantity":6,"unitCost":10.0000},
+                              {"goodsReceiptLineId":"%s","quantity":6,"unitCost":10.0000}]}
+                    """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId, grnLineId));
+            assertThat(exact.getResponse().getStatus()).isEqualTo(201);
+            assertThat(jdbc.queryForObject(
+                    "select coalesce(sum(quantity), 0) from purchasing.supplier_invoice_line "
+                            + "where goods_receipt_line_id = ?",
+                    BigDecimal.class, grnLineId)).isEqualByComparingTo("12");
+
+            // A second invoice with two lines that individually fit but together exceed what's left
+            // (0 remaining) must be refused entirely — nothing partially applied.
+            MvcResult exceeds = postJson(SUPPLIER_INVOICES, key(), """
+                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                     "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
+                     "lines":[{"goodsReceiptLineId":"%s","quantity":1,"unitCost":10.0000},
+                              {"goodsReceiptLineId":"%s","quantity":1,"unitCost":10.0000}]}
+                    """.formatted(organization, branch, vatSupplier, unique("BILL2"), grnLineId, grnLineId));
+            assertThat(exceeds.getResponse().getStatus()).isEqualTo(409);
+            assertThat(body(exceeds).get("code").stringValue()).isEqualTo("PURCHASING.INVOICE_EXCEEDS_RECEIPT");
+            assertThat(jdbc.queryForObject(
+                    "select coalesce(sum(quantity), 0) from purchasing.supplier_invoice_line "
+                            + "where goods_receipt_line_id = ?",
+                    BigDecimal.class, grnLineId)).isEqualByComparingTo("12");
         }
 
         @Test
@@ -468,6 +539,166 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("replaying the same key on approve returns the stored result, does not re-run the transition")
+    void approveReplayCreatesNothing() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        String idempotencyKey = key();
+
+        MvcResult first = perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve")
+                        .header("Idempotency-Key", idempotencyKey)).andReturn();
+        MvcResult replay = perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve")
+                        .header("Idempotency-Key", idempotencyKey)).andReturn();
+
+        assertThat(first.getResponse().getStatus()).isEqualTo(200);
+        assertThat(replay.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(replay).get("version").longValue()).isEqualTo(body(first).get("version").longValue());
+        assertThat(jdbc.queryForObject("select version from purchasing.purchase_order where id = ?",
+                Long.class, orderId)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("replaying the same key on cancel does not re-run the transition")
+    void cancelReplayCreatesNothing() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        String idempotencyKey = key();
+
+        perform(post(PURCHASE_ORDERS + "/" + orderId + "/cancel").header("Idempotency-Key", idempotencyKey));
+        MvcResult replay = perform(post(PURCHASE_ORDERS + "/" + orderId + "/cancel")
+                        .header("Idempotency-Key", idempotencyKey)).andReturn();
+
+        assertThat(replay.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(replay).get("status").stringValue()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    @DisplayName("replaying the same key on close does not re-run the transition")
+    void closeReplayCreatesNothing() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        approve(orderId);
+        receive(orderId, lineId, new BigDecimal("0.5"), new BigDecimal("100.0000"));
+        String idempotencyKey = key();
+
+        perform(post(PURCHASE_ORDERS + "/" + orderId + "/close").header("Idempotency-Key", idempotencyKey));
+        MvcResult replay = perform(post(PURCHASE_ORDERS + "/" + orderId + "/close")
+                        .header("Idempotency-Key", idempotencyKey)).andReturn();
+
+        assertThat(replay.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(replay).get("status").stringValue()).isEqualTo("CLOSED");
+    }
+
+    @Test
+    @DisplayName("replaying the same key on receive returns the stored receipt, creates no second row")
+    void receiveReplayCreatesNothing() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        approve(orderId);
+        String idempotencyKey = key();
+        String receiveBody = """
+                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                 "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
+                """.formatted(orderId, warehouse, lineId, caseUom);
+
+        String firstId = body(postJson(GOODS_RECEIPTS, idempotencyKey, receiveBody)).get("id").stringValue();
+        MvcResult replay = postJson(GOODS_RECEIPTS, idempotencyKey, receiveBody);
+
+        assertThat(replay.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(replay).get("id").stringValue()).isEqualTo(firstId);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from purchasing.goods_receipt where purchase_order_id = ?",
+                Integer.class, orderId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("replaying the same key on reverse returns the stored mirror, creates no second row")
+    void reverseReplayCreatesNothing() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        approve(orderId);
+        JsonNode receipt = receive(orderId, lineId, BigDecimal.ONE, new BigDecimal("100.0000"));
+        UUID receiptId = UUID.fromString(receipt.get("id").stringValue());
+        String idempotencyKey = key();
+
+        MvcResult first = reverseRequest(receiptId, idempotencyKey);
+        MvcResult replay = reverseRequest(receiptId, idempotencyKey);
+
+        assertThat(first.getResponse().getStatus()).isEqualTo(201);
+        assertThat(replay.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(replay).get("id").stringValue()).isEqualTo(body(first).get("id").stringValue());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from purchasing.goods_receipt where reversal_of_id = ?",
+                Integer.class, receiptId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("replaying the same key on a supplier invoice returns the stored invoice, creates no second row")
+    void invoiceReplayCreatesNothing() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("120.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        approve(orderId);
+        JsonNode receipt = receive(orderId, lineId, BigDecimal.ONE, new BigDecimal("120.0000"));
+        UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
+        String idempotencyKey = key();
+        String invoiceBody = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                 "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
+                 "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
+                """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId);
+
+        String firstId = body(postJson(SUPPLIER_INVOICES, idempotencyKey, invoiceBody)).get("id").stringValue();
+        MvcResult replay = postJson(SUPPLIER_INVOICES, idempotencyKey, invoiceBody);
+
+        assertThat(replay.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(replay).get("id").stringValue()).isEqualTo(firstId);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from purchasing.supplier_invoice where id = ?",
+                Integer.class, UUID.fromString(firstId))).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("replaying the same key on a supplier payment creates no second row")
+    void paymentReplayCreatesNothing() throws Exception {
+        String idempotencyKey = key();
+        String paymentBody = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":100.0000,
+                 "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z"}
+                """.formatted(organization, branch, vatSupplier);
+
+        String firstId = body(postJson(SUPPLIER_PAYMENTS, idempotencyKey, paymentBody)).get("id").stringValue();
+        MvcResult replay = postJson(SUPPLIER_PAYMENTS, idempotencyKey, paymentBody);
+
+        assertThat(replay.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(replay).get("id").stringValue()).isEqualTo(firstId);
+        assertThat(jdbc.queryForObject("select count(*) from purchasing.supplier_payment where supplier_id = ?",
+                Integer.class, vatSupplier)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("replaying the same key on a direct purchase creates no second row")
+    void directPurchaseReplayCreatesNothing() throws Exception {
+        String idempotencyKey = key();
+        String purchaseBody = """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom);
+
+        String firstId = body(postJson(DIRECT_PURCHASES, idempotencyKey, purchaseBody)).get("id").stringValue();
+        MvcResult replay = postJson(DIRECT_PURCHASES, idempotencyKey, purchaseBody);
+
+        assertThat(replay.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(replay).get("id").stringValue()).isEqualTo(firstId);
+        assertThat(jdbc.queryForObject("select count(*) from purchasing.direct_purchase where supplier_id = ?",
+                Integer.class, noBinSupplier)).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("reversing a GRN gives PO capacity back, reverses stock, posts the mirror journal entry; "
             + "a second reverse is refused")
     void goodsReceiptReversal() throws Exception {
@@ -484,9 +715,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ? and batch_id = ?",
                 BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("120");
 
-        MvcResult reversed = perform(post(GOODS_RECEIPTS + "/" + receiptId + "/reverse")
-                        .header("Idempotency-Key", key()))
-                .andReturn();
+        MvcResult reversed = reverseRequest(receiptId, key());
         assertThat(reversed.getResponse().getStatus()).isEqualTo(201);
         JsonNode mirror = body(reversed);
         assertThat(mirror.get("reversalOfId").stringValue()).isEqualTo(receiptId.toString());
@@ -502,12 +731,43 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 .isEqualByComparingTo("0");
         assertThat(orderAfterReversal.get("status").stringValue()).isEqualTo("APPROVED");
 
-        MvcResult secondReverse = perform(post(GOODS_RECEIPTS + "/" + receiptId + "/reverse")
-                        .header("Idempotency-Key", key()))
-                .andReturn();
+        MvcResult secondReverse = reverseRequest(receiptId, key());
         assertThat(secondReverse.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(secondReverse).get("code").stringValue())
                 .isEqualTo("PURCHASING.GOODS_RECEIPT_ALREADY_REVERSED");
+    }
+
+    @Test
+    @DisplayName("a goods receipt with a line already billed on a supplier invoice cannot be reversed — "
+            + "would otherwise leave GRNI and AP dangling for goods that no longer exist")
+    void cannotReverseAnInvoicedGoodsReceipt() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("120.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        approve(orderId);
+        JsonNode receipt = receive(orderId, lineId, BigDecimal.ONE, new BigDecimal("120.0000"));
+        UUID receiptId = UUID.fromString(receipt.get("id").stringValue());
+        UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
+
+        MvcResult invoiceResult = postJson(SUPPLIER_INVOICES, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                 "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
+                 "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
+                """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId));
+        assertThat(invoiceResult.getResponse().getStatus()).isEqualTo(201);
+        assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
+
+        MvcResult reverseResult = reverseRequest(receiptId, key());
+        assertThat(reverseResult.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(reverseResult).get("code").stringValue())
+                .isEqualTo("PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED");
+
+        // Nothing moved: GRNI stays cleared, AP stays owed, the PO's received quantity is untouched.
+        assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
+        assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("-120.0000");
+        assertThat(jdbc.queryForObject(
+                "select received_quantity from purchasing.purchase_order_line where id = ?",
+                BigDecimal.class, lineId)).isEqualByComparingTo("12");
     }
 
     @Test
@@ -538,5 +798,98 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 "select count(*) from inventory.stock_movement where source_doc_type = 'GRN' and source_doc_id in "
                         + "(select id from purchasing.goods_receipt where purchase_order_id = ?)",
                 Integer.class, orderId)).isZero();
+    }
+
+    @Test
+    @DisplayName("GET /purchase-orders does not issue one extra statement per order — "
+            + "PurchaseOrderRepository fetch-joins lines instead of lazy-loading them per row")
+    void listDoesNotIssueOneQueryPerOrder() throws Exception {
+        createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        Statistics stats = statistics();
+        stats.clear();
+        MvcResult resultForOne = perform(get(PURCHASE_ORDERS).param("organizationId", organization.toString()))
+                .andReturn();
+        long statementsForOne = stats.getPrepareStatementCount();
+        assertThat(resultForOne.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(resultForOne).get("entries")).hasSize(1);
+
+        for (int i = 0; i < 9; i++) {
+            createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+        }
+        stats.clear();
+        MvcResult resultForTen = perform(get(PURCHASE_ORDERS).param("organizationId", organization.toString()))
+                .andReturn();
+        long statementsForTen = stats.getPrepareStatementCount();
+        assertThat(resultForTen.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(resultForTen).get("entries")).hasSize(10);
+        assertThat(body(resultForTen).get("nextCursorId").isNull()).isTrue();
+
+        // The proof that matters: statement count is a fixed cost (the id page, then one fetch-joined
+        // rows query) that does not scale with row count. An N+1 measured 5 statements for 1 order
+        // and 14 for 10 before this fix — the exact defect this asserts is gone, not an arbitrary
+        // threshold that would coincidentally pass either way.
+        assertThat(statementsForTen).isEqualTo(statementsForOne);
+    }
+
+    @Test
+    @DisplayName("the list endpoint keyset-paginates: a page-sized limit returns a cursor, and paging "
+            + "through it visits every order exactly once, newest first")
+    void listPaginatesWithACursor() throws Exception {
+        List<UUID> createdIds = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            JsonNode order = createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
+            createdIds.add(UUID.fromString(order.get("id").stringValue()));
+        }
+
+        List<UUID> seen = new ArrayList<>();
+        String cursorOccurredAt = null;
+        String cursorId = null;
+        for (int page = 0; page < 10 && (page == 0 || cursorId != null); page++) {
+            MockHttpServletRequestBuilder request = get(PURCHASE_ORDERS)
+                    .param("organizationId", organization.toString())
+                    .param("limit", "2");
+            if (cursorId != null) {
+                request = request.param("cursorOccurredAt", cursorOccurredAt).param("cursorId", cursorId);
+            }
+            JsonNode pageBody = body(perform(request).andReturn());
+            pageBody.get("entries").forEach(entry -> seen.add(UUID.fromString(entry.get("id").stringValue())));
+
+            JsonNode nextId = pageBody.get("nextCursorId");
+            if (nextId == null || nextId.isNull()) {
+                cursorId = null;
+            } else {
+                cursorId = nextId.stringValue();
+                cursorOccurredAt = pageBody.get("nextCursorOccurredAt").stringValue();
+            }
+        }
+
+        // Newest first, and every created order visited exactly once — no gap, no duplicate.
+        List<UUID> expectedNewestFirst = new ArrayList<>(createdIds);
+        Collections.reverse(expectedNewestFirst);
+        assertThat(seen).containsExactlyElementsOf(expectedNewestFirst);
+    }
+
+    @Test
+    @DisplayName("each document type increments its own purchasing.document.posted counter exactly "
+            + "once per genuine command, never on a replay")
+    void writesIncrementDocumentPostedMetric() throws Exception {
+        double before = meterRegistry.counter("purchasing.document.posted", "type", "purchase_order")
+                .count();
+
+        String idempotencyKey = key();
+        String body = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
+                """.formatted(organization, branch, vatSupplier, product, caseUom);
+
+        postJson(PURCHASE_ORDERS, idempotencyKey, body);
+        assertThat(meterRegistry.counter("purchasing.document.posted", "type", "purchase_order").count())
+                .isEqualTo(before + 1);
+
+        // A replay of the same key never re-runs doCreate, so the counter must not move again.
+        postJson(PURCHASE_ORDERS, idempotencyKey, body);
+        assertThat(meterRegistry.counter("purchasing.document.posted", "type", "purchase_order").count())
+                .isEqualTo(before + 1);
     }
 }

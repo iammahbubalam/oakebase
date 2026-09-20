@@ -29,6 +29,7 @@ import com.oakebase.purchasing.internal.domain.PurchaseOrder;
 import com.oakebase.purchasing.internal.domain.PurchaseOrderLine;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.GoodsReceiptRepository;
+import com.oakebase.purchasing.internal.persistence.SupplierInvoiceLineRepository;
 import com.oakebase.purchasing.internal.service.command.GoodsReceiptLineCommand;
 import com.oakebase.purchasing.internal.service.command.ReceiveGoodsCommand;
 import com.oakebase.purchasing.internal.web.response.GoodsReceiptLineResponse;
@@ -48,6 +49,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.oakebase.purchasing.internal.error.PurchasingError.GOODS_RECEIPT_ALREADY_INVOICED;
 import static com.oakebase.purchasing.internal.error.PurchasingError.GOODS_RECEIPT_ALREADY_REVERSED;
 import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_NOT_FOUND;
 import static com.oakebase.purchasing.internal.error.PurchasingError.PO_LINE_NOT_FOUND;
@@ -84,18 +86,21 @@ public class GoodsReceiptService {
     private final PostingService posting;
     private final LedgerQuery ledger;
     private final RequiredAccounts requiredAccounts;
+    private final SupplierInvoiceLineRepository invoiceLines;
     private final SequenceService sequences;
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final PurchasingMetrics metrics;
 
     GoodsReceiptService(GoodsReceiptRepository goodsReceipts, PurchaseOrderService purchaseOrders,
                        PurchasingValidation validation, ProductQuery products,
                        UomConverter uomConverter, BatchCommand batches,
                        OrganizationQuery organizations, StockLedger stockLedger,
                        PostingService posting, LedgerQuery ledger, RequiredAccounts requiredAccounts,
-                       SequenceService sequences, AuthorizationService authorization, AuditLog audit,
-                       IdempotencyGuard idempotency) {
+                       SupplierInvoiceLineRepository invoiceLines, SequenceService sequences,
+                       AuthorizationService authorization, AuditLog audit,
+                       IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.goodsReceipts = goodsReceipts;
         this.purchaseOrders = purchaseOrders;
         this.validation = validation;
@@ -107,10 +112,12 @@ public class GoodsReceiptService {
         this.posting = posting;
         this.ledger = ledger;
         this.requiredAccounts = requiredAccounts;
+        this.invoiceLines = invoiceLines;
         this.sequences = sequences;
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.metrics = metrics;
     }
 
     // ---------------------------------------------------------------- commands
@@ -191,20 +198,33 @@ public class GoodsReceiptService {
         }
 
         postGrnJournalEntry(receipt);
+        metrics.documentPosted("goods_receipt");
         return toResponse(receipt);
     }
 
     @Transactional
-    public IdempotentResult<GoodsReceiptResponse> reverse(String idempotencyKey, UUID id) {
+    public IdempotentResult<GoodsReceiptResponse> reverse(String idempotencyKey, UUID id, Instant occurredAt) {
         return idempotency.execute("purchasing.goodsReceipt.reverse", scopedKey(idempotencyKey),
-                id, 201, GoodsReceiptResponse.class, () -> doReverse(id));
+                Map.of("id", id.toString(), "occurredAt", occurredAt.toString()),
+                201, GoodsReceiptResponse.class, () -> doReverse(id, occurredAt));
     }
 
-    private GoodsReceiptResponse doReverse(UUID id) {
+    private GoodsReceiptResponse doReverse(UUID id, Instant occurredAt) {
         GoodsReceipt original = requireReadableGrn(id);
         authorization.require(PurchasingPermission.RECEIVE, ScopeRef.warehouse(original.getWarehouseId()));
         if (goodsReceipts.existsByReversalOfId(id)) {
             throw alreadyReversed(original);
+        }
+        // A line already billed on a supplier invoice must not be reversible — doing so would issue
+        // the stock back out and give the PO its capacity back while the invoice's own Dr GRNI / Cr AP
+        // entry keeps standing, leaving GRNI and accounts payable permanently non-zero for goods that
+        // no longer exist. Correcting an invoiced receipt is a manual adjusting entry, not this.
+        boolean anyLineInvoiced = original.getLines().stream()
+                .anyMatch(line -> invoiceLines.sumQuantityByGoodsReceiptLineId(line.getId()).signum() > 0);
+        if (anyLineInvoiced) {
+            throw new DomainException(GOODS_RECEIPT_ALREADY_INVOICED,
+                    "goods receipt " + original.getGrnNo() + " has at least one line already billed "
+                            + "on a supplier invoice");
         }
 
         PurchaseOrder order = purchaseOrders.lockForReceipt(original.getPurchaseOrderId());
@@ -215,7 +235,6 @@ public class GoodsReceiptService {
         purchaseOrders.save(order);
 
         String grnNo = sequences.next(SequenceRef.of(original.getOrganizationId(), "GOODS_RECEIPT", "GRN-"));
-        Instant occurredAt = Instant.now();
         GoodsReceipt mirror = original.reverse(grnNo, occurredAt,
                 "Reversal of " + original.getGrnNo(), authorization.current().id());
 
@@ -246,6 +265,7 @@ public class GoodsReceiptService {
                         "goods receipt " + original.getGrnNo() + " has no journal entry to reverse"));
         posting.reverse(originalEntry.id(), occurredAt);
 
+        metrics.documentPosted("goods_receipt_reversal");
         return toResponse(saved);
     }
 

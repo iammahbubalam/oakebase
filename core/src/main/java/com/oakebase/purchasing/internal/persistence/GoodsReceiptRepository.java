@@ -10,15 +10,7 @@ import java.util.UUID;
 /** Module-private. */
 public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID> {
 
-    boolean existsByOrganizationIdAndGrnNo(UUID organizationId, String grnNo);
-
     boolean existsByReversalOfId(UUID reversalOfId);
-
-    @Query("select r.organizationId from GoodsReceipt r where r.id = :id")
-    Optional<UUID> findOrganizationIdById(UUID id);
-
-    @Query("select r.warehouseId from GoodsReceipt r where r.id = :id")
-    Optional<UUID> findWarehouseIdById(UUID id);
 
     /** {@code SupplierInvoiceService} confirms a GRN line it's about to bill belongs to a receipt
      *  from the same supplier as the invoice — since a supplier row is itself organization-scoped

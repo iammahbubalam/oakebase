@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 126 | 11 |
+| 158 | 12 |
 
 ## ACCOUNTING
 
@@ -133,6 +133,7 @@ The `message` is written for a human reading a log and may change at any time.
 |---|---|---|
 | `INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION` | validation | This reason code does not belong to the direction the quantity's sign implies — for example WASTAGE on a positive quantity, or OPENING_BALANCE on a negative one. |
 | `INVENTORY.BATCH_ALREADY_ACTIVE` | conflict | This batch is already active. |
+| `INVENTORY.BATCH_ATTRIBUTES_MISMATCH` | conflict | A batch with this number already exists for this product, with a different manufactured/expiry date than the one just supplied. |
 | `INVENTORY.BATCH_EXPIRED` | conflict | This batch has expired. EXPIRED is terminal — it cannot be blocked or reactivated. |
 | `INVENTORY.BATCH_NOT_ACTIVE` | conflict | This batch is expired or blocked and cannot be issued from. |
 | `INVENTORY.BATCH_NOT_FOUND` | not_found | No batch exists with that id, or it is outside your scope. |
@@ -170,6 +171,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `PRODUCT.CODE_TAKEN` | conflict | Another product in this organization already uses this code. |
 | `PRODUCT.CONVERSION_EXISTS` | conflict | This product already has a conversion between these two units. |
 | `PRODUCT.CONVERSION_FACTOR_NOT_POSITIVE` | validation | A conversion factor must be greater than zero. |
+| `PRODUCT.CONVERSION_NOT_DEFINED` | validation | No unit-of-measure conversion (in either direction) exists for this product between the two units requested. |
 | `PRODUCT.CONVERSION_NOT_FOUND` | not_found | No unit-of-measure conversion exists with that id for this product. |
 | `PRODUCT.CONVERSION_SAME_UNIT` | validation | A conversion must be between two different units. |
 | `PRODUCT.NOT_FOUND` | not_found | No product exists with that id. |
@@ -180,6 +182,41 @@ The `message` is written for a human reading a log and may change at any time.
 | `PRODUCT.SHELF_LIFE_REQUIRED` | validation | A batch-tracked product must declare a shelf life in days. |
 | `PRODUCT.TAX_CODE_NOT_FOUND` | validation | No active tax code with that id. |
 | `PRODUCT.UOM_NOT_FOUND` | validation | No active unit of measure with that id. |
+
+## PURCHASING
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `PURCHASING.BRANCH_INACTIVE` | conflict | The branch does not exist, is archived, or belongs to another organization. |
+| `PURCHASING.CANNOT_CANCEL_PARTIALLY_RECEIVED` | conflict | This purchase order already has receipts against it and cannot be cancelled — close it instead if no more is expected, or correct a receipt with a reversal. |
+| `PURCHASING.CANNOT_CLOSE_NOTHING_RECEIVED` | conflict | This purchase order has no receipts against it yet — cancel it instead. |
+| `PURCHASING.CANNOT_REVERSE_A_REVERSAL` | conflict | This goods receipt is itself a reversal and cannot be reversed. |
+| `PURCHASING.DIRECT_PURCHASE_NOT_FOUND` | not_found | No direct purchase exists with that id, or it is outside your scope. |
+| `PURCHASING.DUE_DATE_UNRESOLVABLE` | validation | No due date was given and this supplier has no payment terms configured to derive one from — supply a due date explicitly. |
+| `PURCHASING.DUPLICATE_SUPPLIER_INVOICE_NO` | conflict | This supplier already has an invoice recorded under that supplier invoice number. |
+| `PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED` | conflict | At least one line of this goods receipt has already been billed on a supplier invoice — reversing it now would leave GRNI and accounts payable dangling for goods that no longer exist. Correct the invoice first, or use a manual adjusting entry. |
+| `PURCHASING.GOODS_RECEIPT_ALREADY_REVERSED` | conflict | This goods receipt has already been reversed. |
+| `PURCHASING.GRN_LINE_NOT_FOUND` | not_found | No line with that id exists on this goods receipt. |
+| `PURCHASING.GRN_NOT_FOUND` | not_found | No goods receipt exists with that id, or it is outside your scope. |
+| `PURCHASING.INVOICE_COST_MISMATCH` | conflict | This invoice line's unit cost does not match its goods receipt line's own unit cost — GRNI can only clear if the two agree. A genuine price change is a new document (a goods receipt reversal, or a manual adjusting entry), not this. |
+| `PURCHASING.INVOICE_EXCEEDS_RECEIPT` | conflict | This invoice line bills more than its goods receipt line still has unbilled. |
+| `PURCHASING.OVER_RECEIPT` | conflict | This receipt would take a line's total received quantity above what was ordered. |
+| `PURCHASING.PO_LINE_NOT_FOUND` | not_found | No line with that id exists on this purchase order. |
+| `PURCHASING.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED` | conflict | A price-inclusive tax code cannot be posted correctly on a supplier invoice yet — use an exclusive tax code, or record VAT via a manual adjusting entry. |
+| `PURCHASING.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
+| `PURCHASING.PURCHASE_ORDER_ALREADY_CANCELLED` | conflict | This purchase order is already cancelled. |
+| `PURCHASING.PURCHASE_ORDER_ALREADY_CLOSED` | conflict | This purchase order is already closed. |
+| `PURCHASING.PURCHASE_ORDER_NOT_APPROVED` | conflict | This purchase order is not in a receivable state (APPROVED or PARTIALLY_RECEIVED). |
+| `PURCHASING.PURCHASE_ORDER_NOT_DRAFT` | conflict | This purchase order is no longer DRAFT. |
+| `PURCHASING.PURCHASE_ORDER_NOT_FOUND` | not_found | No purchase order exists with that id, or it is outside your scope. |
+| `PURCHASING.REQUIRED_ACCOUNT_NOT_CONFIGURED` | conflict | This organization's chart of accounts has no active account mapped to a role this posting needs. Configure it before posting purchasing documents. |
+| `PURCHASING.SUPPLIER_INACTIVE` | conflict | The supplier does not exist, is archived, or belongs to another organization. |
+| `PURCHASING.SUPPLIER_INVOICE_NOT_FOUND` | not_found | No supplier invoice exists with that id, or it is outside your scope. |
+| `PURCHASING.SUPPLIER_PAYMENT_NOT_FOUND` | not_found | No supplier payment exists with that id, or it is outside your scope. |
+| `PURCHASING.TAX_CODE_INACTIVE` | conflict | The tax code does not exist or is archived. |
+| `PURCHASING.VAT_REQUIRES_SUPPLIER_BIN` | conflict | This supplier has no BIN on file — its purchases are not VAT-registered, so input VAT cannot be claimed on this invoice. Record the line with no tax code, or add the supplier's BIN first if this was an oversight. |
+| `PURCHASING.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
+| `PURCHASING.WAREHOUSE_NOT_FOUND` | not_found | No warehouse with that id is visible to you. |
 
 ## SUPPLIER
 

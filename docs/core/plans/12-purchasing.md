@@ -1,6 +1,12 @@
 # Plan 12 — purchasing (PO → GRN → supplier invoice → payment, plus direct purchase)
 
-Status: draft for review · 2026-09-19, revised 2026-09-20 after a three-agent design review
+Status: **implemented, 2026-09-20/21** — approved, built, and independently audited twice
+(`module-auditor` and `definition-of-done-auditor`, run separately, converging on the same four
+real defects). All four fixed and regression-tested; see "Implementation notes" below for the
+deviations found while building, and "Open questions" for what's left, all genuinely external
+(Bangladesh tax law, real business rhythm) rather than implementation gaps.
+
+Before that: drafted 2026-09-19, revised 2026-09-20 after a three-agent design review
 (`business-rules-auditor`, `business-scenario-simulator`, `database-design-auditor`) run against
 the first draft, before any code existed — the same discipline plan 11 used. All three executed or
 empirically verified their findings against the real, shipped `inventory`/`accounting`/`supplier`
@@ -713,7 +719,70 @@ SELECT SUM(jl.credit - jl.debit) FROM accounting.journal_line jl
 JOIN accounting.account a ON a.id = jl.account_id WHERE a.role = 'GRNI' AND a.organization_id = '<org>';
 ```
 
+## Implementation notes
+
+Deviations from this plan found while building, and while fixing what the two post-build audits
+(`module-auditor`, `definition-of-done-auditor` — run separately, converging independently on the
+same four defects) found. Recorded per rule 5: every departure raised before or as soon as found,
+not silently absorbed.
+
+**Four real defects, found and fixed:**
+
+1. **A supplier invoice could bill one GRN line twice inside a single request.** `SupplierInvoice.record`
+   validated each line against the database's running total, but two lines in the *same* request
+   naming the same GRN line each saw the pre-request total — the identical bypass class
+   `PurchaseOrder.recordReceipt` was already hardened against on the receiving side, not carried
+   across to invoicing. Fixed by locking every referenced GRN line once, sorted by id (which also
+   closed a live deadlock — two invoices naming the same two lines in opposite order — the sort the
+   `GoodsReceiptLineRepository` javadoc already claimed but the code never did), and tracking what
+   the current request has already claimed on top of the database total.
+2. **A fully-invoiced goods receipt could still be reversed**, restoring PO capacity and issuing
+   stock back out while leaving the invoice's own `Dr GRNI / Cr AP` entry standing — a permanent
+   GRNI/AP residual for goods that no longer exist. `doReverse` now refuses if any line has been
+   billed (`PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED`).
+3. **`DirectPurchaseService` validated cross-references before authorizing**, letting an
+   authenticated caller with no grant on a target organization learn whether a given branch id was
+   real there from which of two error codes came back — the exact ordering defect this plan already
+   fixed in `GoodsReceiptService.doReceive`, missed on the direct-purchase path. Fixed by
+   authorizing on the caller's own warehouse first.
+4. **A price-inclusive tax code would have posted VAT on top of a gross amount** — `SupplierInvoice`
+   snapshots `priceInclusive` but the tax arithmetic never branched on it. Rather than implement the
+   inclusive-tax split now, a price-inclusive tax code is refused outright on a purchase invoice
+   (`PURCHASING.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED`) — silently mis-posting was judged worse than
+   refusing.
+
+**Also closed from the same two audits:** `docs/core/api/error-catalog.md` was missing every
+`PURCHASING.*` code (the module shipped with `./mvnw verify` red); the `GET /purchase-orders` list
+was unbounded and N+1 (now keyset-paginated on `(occurred_at, id)`, the same shape
+`InventoryService.movements` already uses, and fetch-joins `lines` in a separate query rather than
+combining a fetch join with `LIMIT` — a documented Hibernate pitfall); `GoodsReceipt.reverse` always
+used `Instant.now()` instead of a caller-supplied business timestamp (rule 9) — `/reverse` now takes
+`{"occurredAt": ...}`; ~13 dead repository/domain methods removed; a `cancel`-racing-`recordReceipt`
+concurrency test, replay tests on the remaining 7 of 8 state-changing endpoints, an aggregate-level
+`PurchasingRulesTest` (no database), and a `PurchasingDatabaseIT` proving all seven append-only
+tables' triggers actually fire were all added — the plan's own test list named them; they were not
+written until the audits pointed at the gap. A `purchasing.document.posted` counter (tagged by
+document type) was added to all five write paths — the first `MeterRegistry` use anywhere in this
+codebase; nothing else in the project has one yet.
+
+**Smaller, deliberate departures from the plan text, not defects:**
+
+- The module publishes `purchasing/api/type/` (`PurchaseOrderStatus`, `PaymentMethod`) despite the
+  plan saying no published `purchasing.api` in this slice — needed as the type of a request/response
+  field; harmless, nothing outside the module imports it yet.
+- VAT-on-an-unregistered-supplier is a hard refusal (`VAT_REQUIRES_SUPPLIER_BIN`), not the plan's
+  original silent capitalize-with-no-VAT-line. Judged safer: a silently dropped tax line is
+  indistinguishable from a correctly-exempt one until someone reconciles it by hand.
+- Day-lot batch numbers are prefixed `LOT-`, not the plan's `AUTO-`.
+- `UomConverter.convert` takes an explicit `toUomId` rather than deriving the product's base unit
+  internally — the plan's version could be pointed at the wrong unit by a caller; this one can't.
+- The error surface grew from the plan's ~16 named codes to 30 — expected growth, not scope creep.
+
 ## Open questions
+
+Genuinely external — an accountant's answer, or time observing how the business actually pays
+suppliers — not implementation gaps. None block calling this module done.
+
 
 1. **Over-receipt tolerance's real shape** — unchanged from the first draft.
 2. **Whether `payment_allocation`'s write side is needed sooner than "later"** — sharpened by the

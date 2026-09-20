@@ -21,10 +21,13 @@ import com.oakebase.purchasing.internal.service.command.CreatePurchaseOrderComma
 import com.oakebase.purchasing.internal.service.command.PurchaseOrderLineCommand;
 import com.oakebase.purchasing.internal.web.response.PurchaseOrderLineResponse;
 import com.oakebase.purchasing.internal.web.response.PurchaseOrderResponse;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,11 +53,12 @@ public class PurchaseOrderService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final PurchasingMetrics metrics;
 
     PurchaseOrderService(PurchaseOrderRepository orders, PurchasingValidation validation,
                         ProductQuery products, UomConverter uomConverter,
                         SequenceService sequences, AuthorizationService authorization,
-                        AuditLog audit, IdempotencyGuard idempotency) {
+                        AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -63,6 +67,7 @@ public class PurchaseOrderService {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.metrics = metrics;
     }
 
     // ---------------------------------------------------------------- commands
@@ -94,7 +99,9 @@ public class PurchaseOrderService {
         String poNo = sequences.next(SequenceRef.of(command.organizationId(), "PURCHASE_ORDER", "PO-"));
         PurchaseOrder order = PurchaseOrder.create(command.organizationId(), command.branchId(),
                 command.supplierId(), poNo, command.occurredAt(), command.memo(), specs);
-        return toResponse(orders.saveAndFlush(order));
+        PurchaseOrderResponse response = toResponse(orders.saveAndFlush(order));
+        metrics.documentPosted("purchase_order");
+        return response;
     }
 
     @Transactional
@@ -136,16 +143,62 @@ public class PurchaseOrderService {
         return toResponse(requireReadable(id));
     }
 
-    /** All-or-nothing by organization scope, same shape as {@code AccountService.listFor}. */
+    /** Beyond any representable Postgres {@code timestamptz} value that a real {@code occurred_at}
+     *  could ever be — the "from the start" sentinel {@link #listFor} substitutes for a {@code null}
+     *  cursor, so the paging query never has to check {@code is null} (see the repository's own
+     *  javadoc for why that alone breaks Postgres's parameter type inference). */
+    private static final Instant NO_CURSOR_OCCURRED_AT = Instant.parse("9999-12-31T23:59:59.999999Z");
+    private static final UUID NO_CURSOR_ID = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
+
+    /**
+     * All-or-nothing by organization scope (an unauthorized caller gets an empty page, never a 403 —
+     * same reasoning as {@code AccountService.listFor}), keyset-paginated on {@code (occurred_at, id)}
+     * the same way {@code InventoryService.movements} already is — a growing document table (guide
+     * §7.4) with no bound on rows per organization must never be returned in one unbounded list.
+     */
     @Transactional(readOnly = true)
-    public List<PurchaseOrderResponse> listFor(UUID organizationId, PurchaseOrderStatus status) {
+    public PurchaseOrderPage listFor(UUID organizationId, PurchaseOrderStatus status,
+                                     Instant cursorOccurredAt, UUID cursorId, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return new PurchaseOrderPage(List.of(), null, null);
         }
-        List<PurchaseOrder> found = status == null
-                ? orders.findByOrganizationIdOrderByOccurredAtDesc(organizationId)
-                : orders.findByOrganizationIdAndStatusOrderByOccurredAtDesc(organizationId, status);
-        return found.stream().map(PurchaseOrderService::toResponse).toList();
+        int capped = Math.clamp(limit, 1, 200);
+        Limit fetchLimit = Limit.of(capped + 1);
+        Instant effectiveCursorOccurredAt = cursorOccurredAt != null ? cursorOccurredAt : NO_CURSOR_OCCURRED_AT;
+        UUID effectiveCursorId = cursorId != null ? cursorId : NO_CURSOR_ID;
+        List<Object[]> idPage = status == null
+                ? orders.findIdPageByOrganizationId(organizationId, effectiveCursorOccurredAt,
+                        effectiveCursorId, fetchLimit)
+                : orders.findIdPageByOrganizationIdAndStatus(organizationId, status,
+                        effectiveCursorOccurredAt, effectiveCursorId, fetchLimit);
+
+        boolean hasMore = idPage.size() > capped;
+        List<Object[]> page = hasMore ? idPage.subList(0, capped) : idPage;
+        if (page.isEmpty()) {
+            return new PurchaseOrderPage(List.of(), null, null);
+        }
+
+        // id lookup does not preserve order — re-sort the fetch-joined rows against the id page's
+        // own (occurred_at, id) ordering, which is the ordering that actually matters to the caller.
+        List<UUID> orderedIds = page.stream().map(row -> (UUID) row[0]).toList();
+        Map<UUID, PurchaseOrder> byId = new LinkedHashMap<>();
+        orders.findAllWithLinesByIdIn(orderedIds).forEach(o -> byId.put(o.getId(), o));
+        List<PurchaseOrderResponse> entries = orderedIds.stream()
+                .map(byId::get)
+                .map(PurchaseOrderService::toResponse)
+                .toList();
+
+        if (!hasMore) {
+            return new PurchaseOrderPage(entries, null, null);
+        }
+        Object[] lastRow = page.get(page.size() - 1);
+        return new PurchaseOrderPage(entries, (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1));
+    }
+
+    /** A page of purchase orders, plus the two-part cursor for the next one ({@code null} when
+     *  exhausted) — same shape as {@code InventoryService.MovementPage}. */
+    public record PurchaseOrderPage(List<PurchaseOrderResponse> entries,
+                                    Instant nextCursorOccurredAt, UUID nextCursorId) {
     }
 
     // ---------------------------------------------------------------- helpers

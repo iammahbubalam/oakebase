@@ -46,11 +46,12 @@ public class SupplierPaymentService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final PurchasingMetrics metrics;
 
     SupplierPaymentService(SupplierPaymentRepository payments, PurchasingValidation validation,
                           RequiredAccounts requiredAccounts, PostingService posting,
                           SequenceService sequences, AuthorizationService authorization,
-                          AuditLog audit, IdempotencyGuard idempotency) {
+                          AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.payments = payments;
         this.validation = validation;
         this.requiredAccounts = requiredAccounts;
@@ -59,6 +60,7 @@ public class SupplierPaymentService {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.metrics = metrics;
     }
 
     // ---------------------------------------------------------------- commands
@@ -82,6 +84,7 @@ public class SupplierPaymentService {
         payment = payments.saveAndFlush(payment);
 
         postSupplierPaymentJournalEntry(payment);
+        metrics.documentPosted("supplier_payment");
         return toResponse(payment);
     }
 

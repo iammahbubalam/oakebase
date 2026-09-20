@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -89,11 +89,17 @@ class PurchaseOrderController {
         return orders.getById(id);
     }
 
-    /** All-or-nothing by organization scope — an unauthorized caller gets an empty list, never a
-     *  403, matching {@code PurchaseOrderService.listFor}'s own contract. */
+    /** All-or-nothing by organization scope — an unauthorized caller gets an empty page, never a
+     *  403, matching {@code PurchaseOrderService.listFor}'s own contract. Keyset-paginated the same
+     *  way {@code GET /api/v1/inventory/movements} already is; {@code cursorOccurredAt}/{@code cursorId}
+     *  both {@code null} means "from the start". */
     @GetMapping
-    List<PurchaseOrderResponse> list(@RequestParam UUID organizationId,
-                                    @RequestParam(required = false) PurchaseOrderStatus status) {
-        return orders.listFor(organizationId, status);
+    PurchaseOrderService.PurchaseOrderPage list(
+            @RequestParam UUID organizationId,
+            @RequestParam(required = false) PurchaseOrderStatus status,
+            @RequestParam(required = false) Instant cursorOccurredAt,
+            @RequestParam(required = false) UUID cursorId,
+            @RequestParam(defaultValue = "50") int limit) {
+        return orders.listFor(organizationId, status, cursorOccurredAt, cursorId, limit);
     }
 }

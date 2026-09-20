@@ -105,10 +105,6 @@ public class PurchaseOrderLine {
         return receivedQuantity.compareTo(orderedQuantity) == 0;
     }
 
-    boolean isPartiallyReceived() {
-        return receivedQuantity.signum() > 0 && !isFullyReceived();
-    }
-
     public UUID getId() {
         return id;
     }

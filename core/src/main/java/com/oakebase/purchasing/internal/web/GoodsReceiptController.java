@@ -4,6 +4,7 @@ import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.purchasing.internal.service.GoodsReceiptService;
 import com.oakebase.purchasing.internal.web.request.ReceiveGoodsRequest;
+import com.oakebase.purchasing.internal.web.request.ReverseGoodsReceiptRequest;
 import com.oakebase.purchasing.internal.web.response.GoodsReceiptResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -57,10 +58,11 @@ class GoodsReceiptController {
     @PostMapping("/{id}/reverse")
     ResponseEntity<GoodsReceiptResponse> reverse(
             @PathVariable UUID id,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody ReverseGoodsReceiptRequest request) {
 
         IdempotentResult<GoodsReceiptResponse> result = receipts.reverse(
-                IdempotencyKey.require(idempotencyKey), id);
+                IdempotencyKey.require(idempotencyKey), id, request.occurredAt());
         return ResponseEntity
                 .status(result.status())
                 .location(UriComponentsBuilder.fromPath("/api/v1/goods-receipts/{id}")
