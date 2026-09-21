@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 158 | 12 |
+| 161 | 12 |
 
 ## ACCOUNTING
 
@@ -31,8 +31,10 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH` | unprocessable | A line names an account, or the entry names a branch, that does not belong to the entry's organization. |
 | `ACCOUNTING.ACCOUNT_PARENT_INVALID` | conflict | The parent must be another account in the same organization, and may not be this account or one of its descendants. |
 | `ACCOUNTING.ACCOUNT_ROLE_TAKEN` | conflict | Another account in this organization already carries this role. A role maps to exactly one account. |
+| `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE` | conflict | This payment is larger than what the targeted invoice still owes. |
 | `ACCOUNTING.ALREADY_REVERSED` | conflict | That journal entry has already been reversed. An entry can be reversed at most once. |
 | `ACCOUNTING.CANNOT_REVERSE_A_REVERSAL` | conflict | That journal entry is itself a reversal and cannot be reversed. Reverse the original instead. |
+| `ACCOUNTING.ENTRY_HAS_ALLOCATIONS` | conflict | This entry has at least one payment allocated against it — as the invoice being paid, or as the payment itself — and cannot be reversed. Correct it with a manual adjusting entry instead. |
 | `ACCOUNTING.ENTRY_NOT_FOUND` | not_found | No journal entry exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_PERIOD_NOT_FOUND` | not_found | No fiscal period exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_YEAR_NOT_FOUND` | not_found | No fiscal year exists with that id, or it is outside your scope. |
@@ -201,6 +203,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `PURCHASING.INVOICE_COST_MISMATCH` | conflict | This invoice line's unit cost does not match its goods receipt line's own unit cost — GRNI can only clear if the two agree. A genuine price change is a new document (a goods receipt reversal, or a manual adjusting entry), not this. |
 | `PURCHASING.INVOICE_EXCEEDS_RECEIPT` | conflict | This invoice line bills more than its goods receipt line still has unbilled. |
 | `PURCHASING.OVER_RECEIPT` | conflict | This receipt would take a line's total received quantity above what was ordered. |
+| `PURCHASING.PAID_DOCUMENT_NOT_FOUND` | not_found | No payable document of that type exists with that id for this supplier, or it is outside your scope. |
 | `PURCHASING.PO_LINE_NOT_FOUND` | not_found | No line with that id exists on this purchase order. |
 | `PURCHASING.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED` | conflict | A price-inclusive tax code cannot be posted correctly on a supplier invoice yet — use an exclusive tax code, or record VAT via a manual adjusting entry. |
 | `PURCHASING.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |

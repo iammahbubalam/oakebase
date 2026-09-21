@@ -21,11 +21,13 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.internal.domain.DirectPurchase;
 import com.oakebase.purchasing.internal.domain.DirectPurchase.DirectPurchaseLineSpec;
 import com.oakebase.purchasing.internal.domain.DirectPurchaseLine;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.DirectPurchaseRepository;
+import com.oakebase.purchasing.internal.service.PaymentStatusReader.PaymentSummary;
 import com.oakebase.purchasing.internal.service.command.DirectPurchaseLineCommand;
 import com.oakebase.purchasing.internal.service.command.RecordDirectPurchaseCommand;
 import com.oakebase.purchasing.internal.web.response.DirectPurchaseLineResponse;
@@ -70,6 +72,7 @@ public class DirectPurchaseService {
     private final StockLedger stockLedger;
     private final PostingService posting;
     private final RequiredAccounts requiredAccounts;
+    private final PaymentStatusReader paymentStatusReader;
     private final SequenceService sequences;
     private final AuthorizationService authorization;
     private final AuditLog audit;
@@ -80,8 +83,9 @@ public class DirectPurchaseService {
                          ProductQuery products, UomConverter uomConverter, BatchCommand batches,
                          OrganizationQuery organizations, StockLedger stockLedger,
                          PostingService posting, RequiredAccounts requiredAccounts,
-                         SequenceService sequences, AuthorizationService authorization,
-                         AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics) {
+                         PaymentStatusReader paymentStatusReader, SequenceService sequences,
+                         AuthorizationService authorization, AuditLog audit,
+                         IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.purchases = purchases;
         this.validation = validation;
         this.products = products;
@@ -91,6 +95,7 @@ public class DirectPurchaseService {
         this.stockLedger = stockLedger;
         this.posting = posting;
         this.requiredAccounts = requiredAccounts;
+        this.paymentStatusReader = paymentStatusReader;
         this.sequences = sequences;
         this.authorization = authorization;
         this.audit = audit;
@@ -150,7 +155,7 @@ public class DirectPurchaseService {
 
         String referenceNo = sequences.next(SequenceRef.of(organizationId, "DIRECT_PURCHASE", "DP-"));
         DirectPurchase purchase = DirectPurchase.record(organizationId, command.branchId(),
-                command.warehouseId(), command.supplierId(), referenceNo, command.paymentMethod(),
+                command.warehouseId(), command.supplierId(), referenceNo,
                 command.occurredAt(), command.memo(), authorization.current().id(), specs);
         purchase = purchases.saveAndFlush(purchase);
 
@@ -173,20 +178,18 @@ public class DirectPurchaseService {
 
     // ---------------------------------------------------------------- helpers
 
+    /** Plan 13: always {@code Dr Inventory / Cr AP_CONTROL[supplier]} for the full amount — a
+     *  {@code DirectPurchase} never settles at creation any more; see the aggregate's own javadoc. */
     private void postDirectPurchaseJournalEntry(DirectPurchase purchase) {
         UUID inventoryAccount = requiredAccounts.require(purchase.getOrganizationId(), AccountRole.INVENTORY);
-        UUID settlementAccount = requiredAccounts.requireSettlementAccount(purchase.getOrganizationId(),
-                purchase.getPaymentMethod());
+        UUID apAccount = requiredAccounts.require(purchase.getOrganizationId(), AccountRole.AP_CONTROL);
 
-        BigDecimal total = purchase.getLines().stream()
-                .map(line -> line.getQuantity().multiply(line.getUnitCost())
-                        .setScale(MONEY_SCALE, RoundingMode.HALF_UP))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal total = purchase.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(inventoryAccount, total, BigDecimal.ZERO, null, null, null,
                         null, null, "Direct purchase " + purchase.getReferenceNo()),
-                new JournalLineCommand(settlementAccount, BigDecimal.ZERO, total, null,
+                new JournalLineCommand(apAccount, BigDecimal.ZERO, total, null,
                         purchase.getSupplierId(), null, null, null,
                         "Direct purchase " + purchase.getReferenceNo()));
 
@@ -230,13 +233,16 @@ public class DirectPurchaseService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private static DirectPurchaseResponse toResponse(DirectPurchase purchase) {
+    private DirectPurchaseResponse toResponse(DirectPurchase purchase) {
         List<DirectPurchaseLineResponse> lines = purchase.getLines().stream()
                 .map(DirectPurchaseService::toResponse).toList();
+        PaymentSummary summary = paymentStatusReader.summarize(purchase.getOrganizationId(),
+                PaidDocumentType.DIRECT_PURCHASE, purchase.getId(), purchase.getSupplierId(),
+                purchase.total());
         return new DirectPurchaseResponse(purchase.getId(), purchase.getOrganizationId(),
                 purchase.getBranchId(), purchase.getWarehouseId(), purchase.getSupplierId(),
-                purchase.getReferenceNo(), purchase.getPaymentMethod(), purchase.getOccurredAt(),
-                purchase.getMemo(), purchase.getCreatedAt(), lines);
+                purchase.getReferenceNo(), purchase.getOccurredAt(), purchase.getMemo(),
+                purchase.getCreatedAt(), summary.status(), summary.amountOutstanding(), lines);
     }
 
     private static DirectPurchaseLineResponse toResponse(DirectPurchaseLine line) {

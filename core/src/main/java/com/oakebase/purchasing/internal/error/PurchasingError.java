@@ -65,6 +65,9 @@ public enum PurchasingError implements ErrorCode {
             "No supplier payment exists with that id, or it is outside your scope."),
     DIRECT_PURCHASE_NOT_FOUND("PURCHASING.DIRECT_PURCHASE_NOT_FOUND", Problem.NOT_FOUND,
             "No direct purchase exists with that id, or it is outside your scope."),
+    PAID_DOCUMENT_NOT_FOUND("PURCHASING.PAID_DOCUMENT_NOT_FOUND", Problem.NOT_FOUND,
+            "No payable document of that type exists with that id for this supplier, or it is "
+                    + "outside your scope."),
     WAREHOUSE_INACTIVE("PURCHASING.WAREHOUSE_INACTIVE", Problem.CONFLICT,
             "The warehouse does not exist, is archived, or belongs to another organization."),
     WAREHOUSE_NOT_FOUND("PURCHASING.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,

@@ -1,6 +1,5 @@
 package com.oakebase.purchasing.internal.web.request;
 
-import com.oakebase.purchasing.api.type.PaymentMethod;
 import com.oakebase.purchasing.internal.service.command.DirectPurchaseLineCommand;
 import com.oakebase.purchasing.internal.service.command.RecordDirectPurchaseCommand;
 import jakarta.validation.Valid;
@@ -17,7 +16,6 @@ public record RecordDirectPurchaseRequest(
         @NotNull UUID branchId,
         @NotNull UUID warehouseId,
         @NotNull UUID supplierId,
-        @NotNull PaymentMethod paymentMethod,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
         @NotEmpty @Valid List<DirectPurchaseLineItemRequest> lines) {
@@ -29,6 +27,6 @@ public record RecordDirectPurchaseRequest(
                         line.expiresOn()))
                 .toList();
         return new RecordDirectPurchaseCommand(organizationId, branchId, warehouseId, supplierId,
-                paymentMethod, occurredAt, memo, lineCommands);
+                occurredAt, memo, lineCommands);
     }
 }

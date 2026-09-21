@@ -272,9 +272,8 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     void cannotReadAnotherOrganizationsDirectPurchase() throws Exception {
         UUID foreignPurchase = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase
-                    (organization_id, branch_id, warehouse_id, supplier_id, reference_no,
-                     payment_method, occurred_at)
-                VALUES (?, ?, ?, ?, ?, 'CASH', now()) RETURNING id
+                    (organization_id, branch_id, warehouse_id, supplier_id, reference_no, occurred_at)
+                VALUES (?, ?, ?, ?, ?, now()) RETURNING id
                 """, UUID.class, organizationB,
                 jdbc.queryForObject("""
                         INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
@@ -413,7 +412,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
-                                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                                 "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
                                 """.formatted(organizationA, branchA, warehouseAOther, supplierA,
                                 product, baseUom)))
@@ -440,7 +439,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
-                                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                                 "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
                                 """.formatted(organizationA, branchA, warehouseAOther, supplierA,
                                 product, baseUom)))
@@ -466,7 +465,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
-                                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                                 "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
                                 """.formatted(organizationB, foreignBranch, warehouseA, supplierA,
                                 product, baseUom)))
@@ -476,7 +475,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
-                                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                                 "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
                                 """.formatted(organizationB, UUID.randomUUID(), warehouseA, supplierA,
                                 product, baseUom)))

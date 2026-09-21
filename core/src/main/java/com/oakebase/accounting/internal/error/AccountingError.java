@@ -76,7 +76,14 @@ public enum AccountingError implements ErrorCode {
             "That journal entry is itself a reversal and cannot be reversed. Reverse the original "
                     + "instead."),
     PERIOD_LOCK_TIMEOUT("ACCOUNTING.PERIOD_LOCK_TIMEOUT", Problem.CONFLICT,
-            "Another posting is holding this fiscal period locked. Retry shortly.");
+            "Another posting is holding this fiscal period locked. Retry shortly."),
+    ENTRY_HAS_ALLOCATIONS("ACCOUNTING.ENTRY_HAS_ALLOCATIONS", Problem.CONFLICT,
+            "This entry has at least one payment allocated against it — as the invoice being paid, "
+                    + "or as the payment itself — and cannot be reversed. Correct it with a manual "
+                    + "adjusting entry instead."),
+    ALLOCATION_EXCEEDS_REMAINING_BALANCE("ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE",
+            Problem.CONFLICT,
+            "This payment is larger than what the targeted invoice still owes.");
 
     private final String code;
     private final Problem problem;

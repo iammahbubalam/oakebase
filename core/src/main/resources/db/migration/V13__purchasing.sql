@@ -251,11 +251,17 @@ CREATE TRIGGER supplier_payment_append_only BEFORE UPDATE OR DELETE ON purchasin
 
 -- ---------------------------------------------------------------- direct_purchase
 --
--- The informal/cash flow: goods received and fully settled in the same act, no order, no GRNI, no
--- AP, no VAT (the target supplier population — unregistered individual farmers — is exactly the
--- case where no input VAT is claimable in the first place). Structurally separate from
--- purchase_order on purpose: there is no order to receive against, and none should be invented to
--- make one fit.
+-- The informal flow: goods received from a supplier with no formal paperwork (typically an
+-- unregistered individual farmer), no order, no GRNI, no VAT (exactly the population with no input
+-- VAT to claim in the first place). Structurally separate from purchase_order on purpose: there is
+-- no order to receive against, and none should be invented to make one fit.
+--
+-- Plan 13: a DirectPurchase never settles at creation — it always posts the full amount to
+-- AP_CONTROL, tagged to the supplier, exactly like a SupplierInvoice does. Settlement is always a
+-- separate, later SupplierPayment naming this document as what it pays (plan 13's "Why": every
+-- purchase, formal or informal, becomes a payable invoice; a payment is always its own explicit
+-- act). payment_method is therefore not this table's concern any more — it belongs to whichever
+-- SupplierPayment eventually settles the debt.
 
 CREATE TABLE purchasing.direct_purchase
 (
@@ -265,16 +271,13 @@ CREATE TABLE purchasing.direct_purchase
     warehouse_id    uuid        NOT NULL,
     supplier_id     uuid        NOT NULL,
     reference_no    varchar(30) NOT NULL,
-    payment_method  varchar(20) NOT NULL,
     occurred_at     timestamptz NOT NULL,
     memo            varchar(500),
 
     created_at      timestamptz NOT NULL DEFAULT now(),
     created_by      uuid,
 
-    CONSTRAINT direct_purchase_no_unique UNIQUE (organization_id, reference_no),
-    CONSTRAINT direct_purchase_method_valid
-        CHECK (payment_method IN ('CASH', 'BANK_TRANSFER', 'MOBILE_BANKING', 'CHEQUE'))
+    CONSTRAINT direct_purchase_no_unique UNIQUE (organization_id, reference_no)
 );
 
 CREATE TRIGGER direct_purchase_append_only BEFORE UPDATE OR DELETE ON purchasing.direct_purchase

@@ -56,6 +56,8 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
     private static final String PURCHASE_ORDERS = "/api/v1/purchase-orders";
     private static final String GOODS_RECEIPTS = "/api/v1/goods-receipts";
     private static final String SUPPLIER_INVOICES = "/api/v1/supplier-invoices";
+    private static final String SUPPLIER_PAYMENTS = "/api/v1/supplier-payments";
+    private static final String DIRECT_PURCHASES = "/api/v1/direct-purchases";
 
     @Autowired
     private MockMvc mvc;
@@ -122,6 +124,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         account("1300", "Inventory", "ASSET", "DEBIT", "INVENTORY");
         account("2050", "GRNI", "LIABILITY", "CREDIT", "GRNI");
         account("2000", "Accounts Payable", "LIABILITY", "CREDIT", "AP_CONTROL");
+        account("1010", "Cash", "ASSET", "DEBIT", "CASH");
 
         UUID fiscalYear = jdbc.queryForObject("""
                 INSERT INTO accounting.fiscal_year (organization_id, label, starts_on, ends_on)
@@ -371,6 +374,67 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                 assertThat(body(cancelResult).get("code").stringValue())
                         .isEqualTo("PURCHASING.CANNOT_CANCEL_PARTIALLY_RECEIVED");
             }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("plan 13: two concurrent supplier payments each individually within a DirectPurchase's "
+            + "remaining balance, but together exceeding it — exactly one succeeds, the loser gets "
+            + "ALLOCATION_EXCEEDS_REMAINING_BALANCE, the invoice entry's single row lock in "
+            + "AllocationServiceImpl serializes the race rather than letting both allocations through")
+    void concurrentPaymentsAgainstTheSameInvoiceAreRacedNotDoubleAllocated() throws Exception {
+        MvcResult purchaseResult = postJson(DIRECT_PURCHASES, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":1000.0000}]}
+                """.formatted(organization, branch, warehouse, supplier, product, baseUom));
+        assertThat(purchaseResult.getResponse().getStatus()).isEqualTo(201);
+        UUID purchaseId = UUID.fromString(body(purchaseResult).get("id").stringValue());
+
+        // 1000 owed; two payments of 700 each individually fit, but together would be 1400.
+        String paymentBody = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":700.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-21T09:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, supplier, purchaseId);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> attempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(SUPPLIER_PAYMENTS, key(), paymentBody);
+            };
+            Future<MvcResult> a = pool.submit(attempt);
+            Future<MvcResult> b = pool.submit(attempt);
+            ready.await();
+            go.countDown();
+
+            List<MvcResult> results = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            long successes = results.stream().filter(r -> r.getResponse().getStatus() == 201).count();
+            long rejected = results.stream().filter(r -> r.getResponse().getStatus() == 409).count();
+
+            assertThat(successes).isEqualTo(1);
+            assertThat(rejected).isEqualTo(1);
+            for (MvcResult result : results) {
+                if (result.getResponse().getStatus() == 409) {
+                    assertThat(body(result).get("code").stringValue())
+                            .isEqualTo("ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE");
+                }
+            }
+
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from purchasing.supplier_payment where supplier_id = ?",
+                    Integer.class, supplier)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from accounting.payment_allocation pa "
+                            + "join accounting.journal_entry je on je.id = pa.invoice_journal_entry_id "
+                            + "where je.source_doc_id = ?",
+                    Integer.class, purchaseId)).isEqualTo(1);
         } finally {
             pool.shutdownNow();
         }

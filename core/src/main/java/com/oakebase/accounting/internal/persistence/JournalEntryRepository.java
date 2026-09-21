@@ -1,7 +1,9 @@
 package com.oakebase.accounting.internal.persistence;
 
 import com.oakebase.accounting.internal.domain.JournalEntry;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
@@ -13,6 +15,17 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID
 
     /** The {@code journal_entry_reversal_once_idx} unique index is the database twin of this check. */
     boolean existsByReversalOfId(UUID reversalOfId);
+
+    /**
+     * {@code SELECT ... FOR UPDATE} on the entry a payment is about to settle — plan 13's
+     * concurrency guard. A payment only ever targets one invoice/purchase, so there is only ever
+     * one row to lock here, unlike {@code purchasing}'s own multi-row locking cases. Two concurrent
+     * payments against the same entry serialize: the second blocks until the first commits, then
+     * re-reads the now-lower remaining balance and correctly accepts or rejects against it.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from JournalEntry e where e.id = :id")
+    Optional<JournalEntry> findForUpdate(UUID id);
 
     /**
      * Fetch-joins {@code lines} so {@code toView} does not trigger one extra select per entry —

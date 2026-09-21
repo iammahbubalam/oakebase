@@ -1,6 +1,7 @@
 package com.oakebase.accounting.api.query;
 
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 
@@ -40,4 +41,14 @@ public interface LedgerQuery {
      * that role.
      */
     Optional<UUID> accountFor(UUID organizationId, AccountRole role);
+
+    /** Every payment allocated against this invoice entry, oldest first — plan 13's traceability
+     *  surface. Empty means nothing has been paid toward it yet. */
+    List<AllocationView> allocationsFor(UUID invoiceJournalEntryId);
+
+    /** The one invoice/purchase entry a payment's own journal entry settled, if any — the reverse
+     *  of {@link #entriesForDocument}, for a payment's own read to show what it paid without the
+     *  caller walking {@code payment_allocation} directly. Empty if this entry settled nothing
+     *  (not itself a payment, or a payment recorded before plan 13). */
+    Optional<JournalEntryView> entryForPayment(UUID paymentJournalEntryId);
 }

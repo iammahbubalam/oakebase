@@ -292,15 +292,23 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
         assertThat(ledger.accountBalance(vatInputAccount, null)).isEqualByComparingTo("1800.0000");
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("-13800.0000");
+        assertThat(invoice.get("paymentStatus").stringValue()).isEqualTo("UNPAID");
+        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("13800.0000");
 
+        UUID invoiceId = UUID.fromString(invoice.get("id").stringValue());
         MvcResult paymentResult = postJson(SUPPLIER_PAYMENTS, key(), """
                 {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":13800.0000,
-                 "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z","memo":"t"}
-                """.formatted(organization, branch, vatSupplier));
+                 "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z","memo":"t",
+                 "paidDocumentType":"SUPPLIER_INVOICE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, vatSupplier, invoiceId));
         assertThat(paymentResult.getResponse().getStatus()).isEqualTo(201);
 
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
         assertThat(ledger.accountBalance(bankAccount, null)).isEqualByComparingTo("-13800.0000");
+
+        JsonNode invoiceAfterPayment = body(perform(get(SUPPLIER_INVOICES + "/" + invoiceId)).andReturn());
+        assertThat(invoiceAfterPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
+        assertThat(invoiceAfterPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
 
         assertThat(ledger.trialBalance(organization, null, null).stream()
                         .map(row -> row.net()).reduce(BigDecimal.ZERO, BigDecimal::add))
@@ -308,28 +316,92 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("direct purchase posts Dr Inventory / Cr Cash — no GRNI, no AP, no VAT")
+    @DisplayName("direct purchase always posts Dr Inventory / Cr AP_CONTROL[supplier] for the full "
+            + "amount (plan 13) — it never settles at creation; a later payment against it settles "
+            + "in one or more installments until it reaches PAID")
     void directPurchaseGoldenPath() throws Exception {
         BigDecimal inventoryBefore = ledger.accountBalance(inventoryAccount, null);
+        BigDecimal apBefore = ledger.accountBalance(apControlAccount, null);
         BigDecimal cashBefore = ledger.accountBalance(cashAccount, null);
 
         MvcResult result = postJson(DIRECT_PURCHASES, key(), """
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
-                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z","memo":"t",
+                 "occurredAt":"2026-09-20T10:00:00Z","memo":"t",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":24,"unitCost":50.0000}]}
                 """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode purchase = body(result);
         assertThat(purchase.get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("24");
+        assertThat(purchase.get("paymentStatus").stringValue()).isEqualTo("UNPAID");
+        assertThat(purchase.get("amountOutstanding").decimalValue()).isEqualByComparingTo("1200.0000");
 
         assertThat(ledger.accountBalance(inventoryAccount, null))
                 .isEqualByComparingTo(inventoryBefore.add(new BigDecimal("1200.0000")));
+        assertThat(ledger.accountBalance(apControlAccount, null))
+                .isEqualByComparingTo(apBefore.subtract(new BigDecimal("1200.0000")));
+        // No GRNI, no VAT ever touched by this document type.
+        assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
+        assertThat(ledger.accountBalance(vatInputAccount, null)).isEqualByComparingTo("0.0000");
+
+        UUID purchaseId = UUID.fromString(purchase.get("id").stringValue());
+
+        // Day 1: pay 700 of the 1200 owed — partial.
+        MvcResult firstPayment = postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":700.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T18:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchaseId));
+        assertThat(firstPayment.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode afterFirstPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
+        assertThat(afterFirstPayment.get("paymentStatus").stringValue()).isEqualTo("PARTIALLY_PAID");
+        assertThat(afterFirstPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("500.0000");
+
+        // Paying more than what's left is refused outright, nothing written.
+        MvcResult overpay = postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":500.0001,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-21T09:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchaseId));
+        assertThat(overpay.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(overpay).get("code").stringValue())
+                .isEqualTo("ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE");
+
+        // Day 2: pay the remaining 500 exactly — fully settled.
+        MvcResult secondPayment = postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":500.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-21T09:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchaseId));
+        assertThat(secondPayment.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode afterSecondPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
+        assertThat(afterSecondPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
+        assertThat(afterSecondPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+
+        assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo(apBefore);
         assertThat(ledger.accountBalance(cashAccount, null))
                 .isEqualByComparingTo(cashBefore.subtract(new BigDecimal("1200.0000")));
-        // No GRNI, no AP, no VAT ever touched by this document type.
-        assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
-        assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
-        assertThat(ledger.accountBalance(vatInputAccount, null)).isEqualByComparingTo("0.0000");
+
+        // Reversing the direct purchase's own entry, or either payment's, is refused once a
+        // payment_allocation row references it (plan 13's ENTRY_HAS_ALLOCATIONS guard).
+        UUID directPurchaseEntryId = ledger.entriesForDocument("DIRECT_PURCHASE", purchaseId)
+                .get(0).id();
+        MvcResult reverseAttempt = perform(post("/api/v1/journal-entries/" + directPurchaseEntryId
+                        + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-21T10:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reverseAttempt.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(reverseAttempt).get("code").stringValue())
+                .isEqualTo("ACCOUNTING.ENTRY_HAS_ALLOCATIONS");
+
+        assertThat(ledger.trialBalance(organization, null, null).stream()
+                        .map(row -> row.net()).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo("0");
     }
 
     // ---------------------------------------------------------------- rejections
@@ -662,13 +734,23 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("replaying the same key on a supplier payment creates no second row")
+    @DisplayName("replaying the same key on a supplier payment creates no second row, and no second "
+            + "payment_allocation row")
     void paymentReplayCreatesNothing() throws Exception {
+        String purchaseBody = """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom);
+        UUID purchaseId = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), purchaseBody))
+                .get("id").stringValue());
+
         String idempotencyKey = key();
         String paymentBody = """
                 {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":100.0000,
-                 "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z"}
-                """.formatted(organization, branch, vatSupplier);
+                 "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchaseId);
 
         String firstId = body(postJson(SUPPLIER_PAYMENTS, idempotencyKey, paymentBody)).get("id").stringValue();
         MvcResult replay = postJson(SUPPLIER_PAYMENTS, idempotencyKey, paymentBody);
@@ -676,7 +758,11 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(replay.getResponse().getStatus()).isEqualTo(201);
         assertThat(body(replay).get("id").stringValue()).isEqualTo(firstId);
         assertThat(jdbc.queryForObject("select count(*) from purchasing.supplier_payment where supplier_id = ?",
-                Integer.class, vatSupplier)).isEqualTo(1);
+                Integer.class, noBinSupplier)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from accounting.payment_allocation where payment_journal_entry_id in "
+                        + "(select id from accounting.journal_entry where source_doc_id = ?)",
+                Integer.class, UUID.fromString(firstId))).isEqualTo(1);
     }
 
     @Test
@@ -685,7 +771,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         String idempotencyKey = key();
         String purchaseBody = """
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
-                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                 "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
                 """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom);
 
@@ -891,5 +977,55 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         postJson(PURCHASE_ORDERS, idempotencyKey, body);
         assertThat(meterRegistry.counter("purchasing.document.posted", "type", "purchase_order").count())
                 .isEqualTo(before + 1);
+    }
+
+    @Test
+    @DisplayName("plan 13's supplier statement lists every purchase and every payment, chronological, "
+            + "with which purchase each payment settled")
+    void supplierStatementShowsEveryPurchaseAndPayment() throws Exception {
+        UUID purchase1 = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":20,"unitCost":50.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom)))
+                .get("id").stringValue());
+
+        postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":700.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T18:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchase1));
+
+        UUID purchase2 = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-21T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":6,"unitCost":50.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom)))
+                .get("id").stringValue());
+        postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":300.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-21T09:30:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchase2));
+
+        JsonNode statement = body(perform(get("/api/v1/suppliers/" + noBinSupplier + "/statement")
+                        .param("organizationId", organization.toString()))
+                .andReturn());
+
+        assertThat(statement).hasSize(4);
+        assertThat(statement.get(0).get("documentType").stringValue()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(statement.get(0).get("documentId").stringValue()).isEqualTo(purchase1.toString());
+        assertThat(statement.get(0).get("amount").decimalValue()).isEqualByComparingTo("1000.0000");
+        assertThat(statement.get(0).get("amountOutstanding").decimalValue()).isEqualByComparingTo("300.0000");
+        assertThat(statement.get(1).get("documentType").stringValue()).isEqualTo("PAYMENT");
+        assertThat(statement.get(1).get("amount").decimalValue()).isEqualByComparingTo("700.0000");
+        assertThat(statement.get(1).get("settledDocumentType").stringValue()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(statement.get(1).get("settledDocumentId").stringValue()).isEqualTo(purchase1.toString());
+        assertThat(statement.get(2).get("documentType").stringValue()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(statement.get(2).get("documentId").stringValue()).isEqualTo(purchase2.toString());
+        assertThat(statement.get(2).get("amount").decimalValue()).isEqualByComparingTo("300.0000");
+        assertThat(statement.get(2).get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(statement.get(3).get("documentType").stringValue()).isEqualTo("PAYMENT");
+        assertThat(statement.get(3).get("settledDocumentId").stringValue()).isEqualTo(purchase2.toString());
     }
 }

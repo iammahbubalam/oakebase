@@ -13,6 +13,7 @@ import com.oakebase.accounting.internal.domain.PostingLine;
 import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
+import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
 import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.DomainException;
@@ -35,6 +36,7 @@ import java.util.stream.Collectors;
 
 import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ORGANIZATION_MISMATCH;
 import static com.oakebase.accounting.internal.error.AccountingError.ALREADY_REVERSED;
+import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_HAS_ALLOCATIONS;
 import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_NOT_FOUND;
 import static com.oakebase.accounting.internal.error.AccountingError.NO_PERIOD_FOR_DATE;
 import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_LOCK_TIMEOUT;
@@ -63,11 +65,13 @@ public class PostingServiceImpl implements PostingService {
     private final BranchQuery branches;
     private final AuthorizationService authorization;
     private final JdbcTemplate jdbc;
+    private final PaymentAllocationRepository allocations;
 
     PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
                        JournalEntryRepository entries, SequenceService sequences,
                        OrganizationQuery organizations, BranchQuery branches,
-                       AuthorizationService authorization, JdbcTemplate jdbc) {
+                       AuthorizationService authorization, JdbcTemplate jdbc,
+                       PaymentAllocationRepository allocations) {
         this.accounts = accounts;
         this.periods = periods;
         this.entries = entries;
@@ -76,6 +80,7 @@ public class PostingServiceImpl implements PostingService {
         this.branches = branches;
         this.authorization = authorization;
         this.jdbc = jdbc;
+        this.allocations = allocations;
     }
 
     @Override
@@ -94,6 +99,16 @@ public class PostingServiceImpl implements PostingService {
     public JournalEntryView reverse(UUID entryId, Instant occurredAt) {
         JournalEntry original = entries.findById(entryId)
                 .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
+        // Plan 13: once a payment_allocation row references this entry — as the invoice being paid,
+        // or as the payment itself — reversing it is refused outright. A partially/fully paid
+        // invoice reversed out from under its own payment (or vice versa) is a real inconsistency
+        // this generic, document-agnostic endpoint has no way to unwind correctly; the fix is a
+        // manual adjusting entry, the same shape purchasing already uses for GOODS_RECEIPT_ALREADY_INVOICED.
+        if (allocations.existsByPaymentJournalEntryIdOrInvoiceJournalEntryId(entryId, entryId)) {
+            throw new DomainException(ENTRY_HAS_ALLOCATIONS,
+                    "entry " + original.getEntryNo() + " has a payment allocated against it and "
+                            + "cannot be reversed");
+        }
         if (entries.existsByReversalOfId(entryId)) {
             throw alreadyReversed(original);
         }

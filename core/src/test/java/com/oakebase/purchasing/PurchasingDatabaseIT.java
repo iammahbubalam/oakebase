@@ -107,8 +107,8 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
 
         directPurchaseId = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase
-                    (organization_id, branch_id, warehouse_id, supplier_id, reference_no, payment_method, occurred_at)
-                VALUES (?, ?, ?, ?, ?, 'CASH', now()) RETURNING id
+                    (organization_id, branch_id, warehouse_id, supplier_id, reference_no, occurred_at)
+                VALUES (?, ?, ?, ?, ?, now()) RETURNING id
                 """, UUID.class, organization, branch, warehouse, supplier, unique("DP"));
         directPurchaseLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase_line

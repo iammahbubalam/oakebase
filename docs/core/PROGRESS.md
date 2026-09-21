@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 3 done — inventory, accounting, and inventory's stock_reservation sub-plan (11) all shipped.** `inventory` (plan 09), `accounting` (plan 10) and `stock_reservation` (plan 11) all audited/reviewed before or immediately after shipping. Plan 11 in particular went through a three-agent design review (business-scenario-simulator, business-rules-auditor, database-design-auditor) against the plan **before any code was written** — 18 real defects caught and fixed at the design stage, two left as owner policy questions. Tests 2 and 4 both have reservation-specific instances now, alongside the ones plan 09 already shipped. |
-| Next action | Phase 4 — `purchasing`. That's also when the deferred `V12__seed_accounting.sql` (renumbered — V11 is now `stock_reservation`'s, see below) and the `PERIOD_HAS_UNPOSTED_DOCUMENTS` check (deferred, plan 10) come due, and when open question 1/2 from plan 11 (shelf-life floor, adjustment-vs-reservation policy) get real-world signal from an actual caller. |
-| Last updated | 2026-09-15 |
-| Blocked on | Two owner decisions, non-blocking for further work: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired" (plan 11, open question 1)? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it (plan 11, open question 2)? |
-| Build | `./mvnw verify` — 875 tests green (318 unit, 557 integration) |
+| Current phase | **Phase 4 done — `purchasing` shipped (plan 12), then plan 13 closed its one deliberately-deferred piece the same phase.** Plan 12's own open question 2 — `payment_allocation`'s write side — was deferred, not abandoned; the human came back mid-Phase-4 wanting a real answer once actual running-tab supplier behavior (partial payments, informal farmer purchases) came into focus. Plan 13: every purchase (formal `SupplierInvoice` or informal `DirectPurchase`) always creates a payable, never settles at creation; a `SupplierPayment` always names exactly which document it's paying and settles it by amount, partially or fully, one invoice at a time; a new supplier statement (`GET /suppliers/{id}/statement`) shows every purchase and payment chronologically. No automatic FIFO rollover — an early design for that was proposed, then explicitly rejected by the human in favor of caller-directed settlement (see decision log). |
+| Next action | Phase 5 — `sales`. Bangladesh VAT's real rules (plan 13's own open item — not charging VAT yet, but the mechanism must be dynamic and admin-toggleable, not hardcoded off) still need an accountant's answer before it's built, not before it's designed. |
+| Last updated | 2026-09-21 |
+| Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
+| Build | `./mvnw verify` — 960 tests green (338 unit, 622 integration) |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -199,9 +199,19 @@ Do not rush this one. Everything downstream assumes both ledgers are correct.
 - [x] GRN → stock movements + `Dr Inventory / Cr GRNI`, reversal via a mirrored opposing GRN
 - [x] Supplier invoice → `Dr GRNI, Dr VAT Input / Cr AP[partner]`, gated on the supplier holding a
       BIN, cost validated against the GRN line it bills
-- [x] Payment → `Dr AP[partner] / Cr Bank`. **Not done:** `payment_allocation`'s write side (which
-      payment settled which invoice) — deliberately deferred, plan 12's open question 2. AP exposure
-      is correct without it; only "which invoice does this payment cover" is unanswerable.
+- [x] Payment → `Dr AP[partner] / Cr Bank`, always naming exactly which document it settles
+      (`paidDocumentType`/`paidDocumentId`) and by how much — plan 13 closed plan 12's open question
+      2 (`payment_allocation`'s write side) mid-phase, once real running-tab supplier behavior made
+      "which invoice does this payment cover" a real, not hypothetical, question.
+- [x] Plan 13 — every purchase (`SupplierInvoice` or `DirectPurchase`) always creates a payable and
+      never settles at creation; a `SupplierPayment` settles exactly one named document, partially or
+      fully, one or more installments over time; overpaying the remaining balance is refused
+      (`ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE`); reversing an entry a payment has already
+      settled is refused (`ACCOUNTING.ENTRY_HAS_ALLOCATIONS`); new supplier statement
+      (`GET /suppliers/{id}/statement`) shows every purchase and payment chronologically, built
+      entirely from `journal_entry`/`journal_line`/`payment_allocation` — no new purchasing-side
+      storage. `DirectPurchase.paymentMethod` removed entirely (it always posts to `AP_CONTROL` now;
+      settlement is a separate, later act).
 - [x] Direct purchase (informal/cash flow, no PO) — not originally planned as a Phase 4 item; added
       after the design review found the formal PO→GRN→invoice→payment chain has no shape for a
       same-day cash purchase from an unregistered supplier (see plan 12's "Why").
@@ -214,6 +224,12 @@ asserted zero. 47 tests total across API, concurrency, isolation, database-immut
 aggregate-unit-test files; two independent post-build audits (`module-auditor`,
 `definition-of-done-auditor`) run and all four real findings fixed — see plan 12's "Implementation
 notes." `./mvnw verify` green project-wide.
+
+Plan 13 (same phase, closing plan 12's open question 2) added: a concurrency test proving two
+payments racing the same invoice's remaining balance serialize correctly on `findForUpdate`'s single
+row lock (exactly one succeeds); a `payment_allocation` immutability test; the human's own
+partial-then-full-payment scenario end to end with trial balance re-asserted zero; a supplier
+statement test. `./mvnw verify` — 960 tests green (338 unit, 622 integration), 0 failures.
 
 ---
 
@@ -1015,6 +1031,51 @@ suite: 47 integration tests across `PurchasingApiIT`/`PurchasingConcurrencyIT`/`
 `PurchasingDatabaseIT`, plus `PurchasingRulesTest`'s 20 unit tests, plus a handful of published-API
 tests added to `CatalogPublishedApiIT`/`InventoryPublishedApiIT` for the three cross-module methods
 this module introduced callers for).
+
+### 2026-09-21 — plan 13: payment allocation, closing plan 12's deferred open question, after a
+rejected first design
+
+The human came back wanting a real answer to "which invoice did this payment settle" — driven by how
+running tabs actually work with informal dairy suppliers (a farmer delivers milk daily, gets paid in
+uneven, unrelated amounts on an unrelated schedule). The **first draft proposed automatic FIFO
+rollover** — a partial payment's remainder would auto-apply to the next-oldest open invoice. The
+human rejected it explicitly: no automatic distribution, ever. The real requirement is stricter and
+simpler — every purchase, formal (`SupplierInvoice`) or informal (`DirectPurchase`), always creates a
+payable first; a payment is always a separate, explicit act naming exactly one document it settles,
+by amount, possibly across several installments over time; overpaying that one document is refused,
+not converted to a credit or spread elsewhere.
+
+| Decision | Why |
+|---|---|
+| **No automatic allocation, ever — one payment names exactly one document.** | Rejected design would have hidden which purchase a payment actually closed behind an algorithm the human could not see or override — the opposite of "I have to have a clear report about which date how much is purchased and which date how much is paid," the human's own words after rejecting the first draft. |
+| **`DirectPurchase` never settles at creation any more; `payment_method` removed from it entirely.** | Plan 12's `DirectPurchase` posted `Dr Inventory / Cr Cash-or-Bank` immediately — correct only if every informal purchase happens to be paid in full, on the spot, which running-tab behavior proved false. It now posts `Dr Inventory / Cr AP_CONTROL[supplier]` for the full amount, identically to how `SupplierInvoice` already worked, and is settled later by an ordinary `SupplierPayment` like any other payable. |
+| **`accounting.payment_allocation` (built speculatively in `V10__accounting.sql`, unused since) is the write target — no new purchasing-side column.** | Which document a payment settles needs to be durable and queryable from the accounting side (for the new supplier statement) regardless of which module wrote the payment; `purchasing.supplier_payment` gains no new column, resolved instead via the pre-existing `LedgerQuery.entriesForDocument` bridge — the same reasoning plan 12 already used to avoid a redundant `journal_entry_id` column anywhere in this module. |
+| **Allocation takes one row lock, not a sorted multi-lock scan.** | The rejected FIFO design needed to lock every open invoice it might distribute across; once a payment targets exactly one caller-named invoice, there is only ever one row to lock (`JournalEntryRepository.findForUpdate` on the invoice's own entry) — proven correct under real concurrent load in `PurchasingConcurrencyIT`. |
+| **Reversing an entry that `payment_allocation` already references is refused (`ACCOUNTING.ENTRY_HAS_ALLOCATIONS`).** | The generic, document-agnostic reverse endpoint has no way to unwind a partially/fully paid invoice's own reversal correctly; the fix is a manual adjusting entry, the same shape `GOODS_RECEIPT_ALREADY_INVOICED` already uses for the identical class of problem. |
+| **A dedicated supplier statement (`GET /suppliers/{id}/statement`) is in scope now, not deferred.** | Confirmed directly with the human as the actual report they need day to day — every purchase and every payment for one supplier, chronological, with which purchase each payment closed. Built entirely from `journal_entry`/`journal_line`/`payment_allocation`; no new storage. |
+| **Bangladesh VAT stays unbuilt, but the mechanism must be dynamic and admin-toggleable, not hardcoded off — recorded, not designed this round.** | Explicit human instruction: "we are not giving any VAT now but the functionality must must be properly implemented... I will just control it from the admin dashboard." `PurchasingError.VAT_REQUIRES_SUPPLIER_BIN`/tax-code gating already exist from plan 12; the admin-toggle piece is a `sales`-adjacent or organization-settings concern, deliberately not scoped into plan 13. |
+
+Implementation: `accounting.internal.domain.PaymentAllocation` (new, append-only entity over the
+existing table), `accounting.api.command.PaymentAllocationService`/`AllocationServiceImpl`,
+`LedgerQuery.allocationsFor`/`entryForPayment` (new), `SupplierExposureQuery.statementFor` (new, one
+`UNION ALL` query), `PostingServiceImpl.reverse`'s new first check. `purchasing`:
+`PaymentStatusReader` (computes `paymentStatus`/`amountOutstanding` live on every read, never
+stored — rule 1), `SupplierStatementService`/`SupplierStatementController` (new), `PaidDocumentType`/
+`PaymentStatus` enums (new), `DirectPurchase`/`DirectPurchaseService`/`SupplierPaymentService` and
+their request/command/response DTOs updated. `V13__purchasing.sql` edited in place (this project's
+own pre-launch convention) to drop `direct_purchase.payment_method` and its CHECK.
+
+New tests: a concurrency test (two payments racing one `DirectPurchase`'s remaining balance — exactly
+one succeeds, the other gets `ALLOCATION_EXCEEDS_REMAINING_BALANCE`, `AllocationServiceImpl`'s single
+row lock serializes rather than double-allocating); a `payment_allocation` immutability test
+(`AccountingDatabaseIT`); the human's own scenario end to end in `PurchasingApiIT`
+(`directPurchaseGoldenPath`) — 1200 owed, 700 paid same day (`PARTIALLY_PAID`, 500 outstanding), an
+overpay attempt one paisa over refused, the remaining 500 paid the next day (`PAID`), reversal blocked once
+allocated, trial balance re-asserted zero; a supplier statement test asserting chronological order
+and which purchase each payment settled.
+
+**Full `./mvnw clean verify` after this slice: 960 tests, 0 failures, 0 errors** (338 unit, 622
+integration).
 
 ---
 

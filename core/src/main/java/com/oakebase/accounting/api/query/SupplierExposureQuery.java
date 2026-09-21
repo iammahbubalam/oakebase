@@ -1,6 +1,10 @@
 package com.oakebase.accounting.api.query;
 
+import com.oakebase.accounting.api.view.SupplierStatementLine;
+
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -17,4 +21,14 @@ import java.util.UUID;
 public interface SupplierExposureQuery {
 
     BigDecimal outstandingPayable(UUID organizationId, UUID supplierId);
+
+    /**
+     * Every purchase (a `SUPPLIER_INVOICE` or `DIRECT_PURCHASE` entry crediting AP_CONTROL for this
+     * supplier) and every payment (an entry debiting it) between {@code from} and {@code to}
+     * (either or both {@code null} for unbounded), oldest first — plan 13's supplier statement: what
+     * was bought on which date, what was paid on which date, and which purchase each payment
+     * settled.
+     */
+    List<SupplierStatementLine> statementFor(UUID organizationId, UUID supplierId,
+                                             Instant from, Instant to);
 }

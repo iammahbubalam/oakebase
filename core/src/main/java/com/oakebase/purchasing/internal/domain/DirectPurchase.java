@@ -1,11 +1,8 @@
 package com.oakebase.purchasing.internal.domain;
 
-import com.oakebase.purchasing.api.type.PaymentMethod;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
@@ -21,12 +18,17 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * The informal/cash flow (plan 12's "Why") — goods received and fully settled in the same act.
- * Append-only, no draft state, structurally separate from {@link PurchaseOrder}: there is no order
- * to receive against, and none should be invented to make one fit. Posts exactly one balanced
- * entry, {@code Dr Inventory / Cr Cash-or-Bank} — no {@code GRNI}, no {@code AP_CONTROL}, no VAT
+ * The informal flow — goods received from a supplier with no formal paperwork (typically an
+ * unregistered individual farmer). Append-only, no draft state, structurally separate from
+ * {@link PurchaseOrder}: there is no order to receive against, and none should be invented to make
+ * one fit.
+ *
+ * <p>Plan 13: never settles at creation. Always posts exactly one balanced entry,
+ * {@code Dr Inventory / Cr AP_CONTROL[supplier]}, for the full amount — no {@code GRNI}, no VAT
  * line, ever (the target supplier population — unregistered individual farmers — is exactly the
- * case where no input VAT is claimable in the first place).
+ * case where no input VAT is claimable in the first place). Settlement is always a separate,
+ * later {@code SupplierPayment} naming this document as what it pays — "every purchase, formal or
+ * informal, becomes a payable invoice; a payment is always its own explicit act."
  */
 @Entity
 @Table(name = "direct_purchase", schema = "purchasing")
@@ -52,10 +54,6 @@ public class DirectPurchase {
     @Column(name = "reference_no", nullable = false, length = 30, updatable = false)
     private String referenceNo;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "payment_method", nullable = false, length = 20, updatable = false)
-    private PaymentMethod paymentMethod;
-
     @Column(name = "occurred_at", nullable = false, updatable = false)
     private Instant occurredAt;
 
@@ -77,35 +75,39 @@ public class DirectPurchase {
     }
 
     private DirectPurchase(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
-                           String referenceNo, PaymentMethod paymentMethod, Instant occurredAt,
-                           String memo, UUID createdBy) {
+                           String referenceNo, Instant occurredAt, String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.branchId = Objects.requireNonNull(branchId, "branchId");
         this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
         this.supplierId = Objects.requireNonNull(supplierId, "supplierId");
         this.referenceNo = Objects.requireNonNull(referenceNo, "referenceNo");
-        this.paymentMethod = Objects.requireNonNull(paymentMethod, "paymentMethod");
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         this.memo = memo;
         this.createdBy = createdBy;
     }
 
     public static DirectPurchase record(UUID organizationId, UUID branchId, UUID warehouseId,
-                                        UUID supplierId, String referenceNo,
-                                        PaymentMethod paymentMethod, Instant occurredAt, String memo,
-                                        UUID createdBy, List<DirectPurchaseLineSpec> lineSpecs) {
+                                        UUID supplierId, String referenceNo, Instant occurredAt,
+                                        String memo, UUID createdBy,
+                                        List<DirectPurchaseLineSpec> lineSpecs) {
         Objects.requireNonNull(lineSpecs, "lineSpecs");
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a direct purchase needs at least one line");
         }
         DirectPurchase purchase = new DirectPurchase(organizationId, branchId, warehouseId,
-                supplierId, referenceNo, paymentMethod, occurredAt, memo, createdBy);
+                supplierId, referenceNo, occurredAt, memo, createdBy);
         int lineNo = 1;
         for (DirectPurchaseLineSpec spec : lineSpecs) {
             purchase.lines.add(new DirectPurchaseLine(purchase, lineNo++, spec.productId(),
                     spec.uomId(), spec.batchId(), spec.quantity(), spec.unitCost()));
         }
         return purchase;
+    }
+
+    /** The full amount this purchase owes the supplier — always 100% payable at creation now
+     *  (plan 13); there is no partial settlement at this point any more. */
+    public BigDecimal total() {
+        return lines.stream().map(DirectPurchaseLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public UUID getId() {
@@ -130,10 +132,6 @@ public class DirectPurchase {
 
     public String getReferenceNo() {
         return referenceNo;
-    }
-
-    public PaymentMethod getPaymentMethod() {
-        return paymentMethod;
     }
 
     public Instant getOccurredAt() {

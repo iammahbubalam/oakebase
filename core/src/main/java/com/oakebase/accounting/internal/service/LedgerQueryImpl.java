@@ -6,10 +6,14 @@ import com.oakebase.accounting.api.query.SupplierExposureQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.AccountType;
 import com.oakebase.accounting.api.type.NormalBalance;
+import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
+import com.oakebase.accounting.internal.domain.PaymentAllocation;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
+import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -71,6 +75,61 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ?
             """;
 
+    /**
+     * Plan 13's supplier statement: purchase rows (AP_CONTROL credits — a SupplierInvoice or
+     * DirectPurchase creating debt) union payment rows (AP_CONTROL debits — a SupplierPayment),
+     * for one supplier, oldest first. {@code CAST(NULL AS ...)} on the columns each branch doesn't
+     * have keeps both sides of the UNION the same shape, the same idiom {@code MOVEMENTS_PAGE_SQL}
+     * already uses for its optional-filter casts.
+     */
+    private static final String SUPPLIER_STATEMENT_SQL = """
+            SELECT je.occurred_at, je.source_doc_type AS document_type, je.source_doc_id AS document_id,
+                   je.entry_no AS reference, jl.credit AS amount,
+                   jl.credit - COALESCE(alloc.paid, 0) AS amount_outstanding,
+                   CAST(NULL AS varchar) AS settled_document_type,
+                   CAST(NULL AS uuid) AS settled_document_id
+            FROM accounting.journal_line jl
+            JOIN accounting.journal_entry je ON je.id = jl.journal_entry_id
+            JOIN accounting.account a        ON a.id = jl.account_id
+            LEFT JOIN (
+                SELECT invoice_journal_entry_id, SUM(amount) AS paid
+                FROM accounting.payment_allocation
+                GROUP BY invoice_journal_entry_id
+            ) alloc ON alloc.invoice_journal_entry_id = je.id
+            WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.credit > 0
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
+
+            UNION ALL
+
+            SELECT je.occurred_at, 'PAYMENT' AS document_type, je.source_doc_id AS document_id,
+                   je.entry_no AS reference, jl.debit AS amount,
+                   CAST(NULL AS numeric) AS amount_outstanding,
+                   invoice_entry.source_doc_type AS settled_document_type,
+                   invoice_entry.source_doc_id AS settled_document_id
+            FROM accounting.journal_line jl
+            JOIN accounting.journal_entry je                  ON je.id = jl.journal_entry_id
+            JOIN accounting.account a                         ON a.id = jl.account_id
+            LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
+            LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
+            WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.debit > 0
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
+
+            ORDER BY occurred_at ASC
+            """;
+
+    private static final RowMapper<SupplierStatementLine> SUPPLIER_STATEMENT_ROW = (rs, n) ->
+            new SupplierStatementLine(
+                    rs.getTimestamp("occurred_at").toInstant(),
+                    rs.getString("document_type"),
+                    rs.getObject("document_id", UUID.class),
+                    rs.getString("reference"),
+                    rs.getBigDecimal("amount"),
+                    rs.getBigDecimal("amount_outstanding"),
+                    rs.getString("settled_document_type"),
+                    rs.getObject("settled_document_id", UUID.class));
+
     private static final RowMapper<TrialBalanceRow> TRIAL_BALANCE_ROW = (rs, n) -> {
         BigDecimal debit = rs.getBigDecimal("debit_total");
         BigDecimal credit = rs.getBigDecimal("credit_total");
@@ -86,12 +145,14 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     private final JdbcTemplate jdbc;
     private final LedgerAccountRepository accounts;
     private final JournalEntryRepository entries;
+    private final PaymentAllocationRepository allocations;
 
     LedgerQueryImpl(JdbcTemplate jdbc, LedgerAccountRepository accounts,
-                    JournalEntryRepository entries) {
+                    JournalEntryRepository entries, PaymentAllocationRepository allocations) {
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.entries = entries;
+        this.allocations = allocations;
     }
 
     @Override
@@ -135,5 +196,34 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     @Override
     public BigDecimal outstandingPayable(UUID organizationId, UUID supplierId) {
         return jdbc.queryForObject(PAYABLE_SQL, BigDecimal.class, organizationId, supplierId);
+    }
+
+    @Override
+    public List<SupplierStatementLine> statementFor(UUID organizationId, UUID supplierId,
+                                                     Instant from, Instant to) {
+        Timestamp fromTs = from == null ? null : Timestamp.from(from);
+        Timestamp toTs = to == null ? null : Timestamp.from(to);
+        return jdbc.query(SUPPLIER_STATEMENT_SQL, SUPPLIER_STATEMENT_ROW,
+                organizationId, supplierId, fromTs, fromTs, toTs, toTs,
+                organizationId, supplierId, fromTs, fromTs, toTs, toTs);
+    }
+
+    @Override
+    public List<AllocationView> allocationsFor(UUID invoiceJournalEntryId) {
+        return allocations.findByInvoiceJournalEntryIdOrderByAllocatedAtAsc(invoiceJournalEntryId).stream()
+                .map(LedgerQueryImpl::toView)
+                .toList();
+    }
+
+    @Override
+    public Optional<JournalEntryView> entryForPayment(UUID paymentJournalEntryId) {
+        return allocations.findByPaymentJournalEntryId(paymentJournalEntryId)
+                .flatMap(a -> entries.findById(a.getInvoiceJournalEntryId()))
+                .map(PostingServiceImpl::toView);
+    }
+
+    private static AllocationView toView(PaymentAllocation allocation) {
+        return new AllocationView(allocation.getId(), allocation.getPaymentJournalEntryId(),
+                allocation.getInvoiceJournalEntryId(), allocation.getAmount(), allocation.getAllocatedAt());
     }
 }

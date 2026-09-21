@@ -14,6 +14,7 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.internal.domain.GoodsReceiptLine;
 import com.oakebase.purchasing.internal.domain.SupplierInvoice;
 import com.oakebase.purchasing.internal.domain.SupplierInvoice.SupplierInvoiceLineSpec;
@@ -23,6 +24,7 @@ import com.oakebase.purchasing.internal.persistence.GoodsReceiptLineRepository;
 import com.oakebase.purchasing.internal.persistence.GoodsReceiptRepository;
 import com.oakebase.purchasing.internal.persistence.SupplierInvoiceLineRepository;
 import com.oakebase.purchasing.internal.persistence.SupplierInvoiceRepository;
+import com.oakebase.purchasing.internal.service.PaymentStatusReader.PaymentSummary;
 import com.oakebase.purchasing.internal.service.command.RecordSupplierInvoiceCommand;
 import com.oakebase.purchasing.internal.service.command.SupplierInvoiceLineCommand;
 import com.oakebase.purchasing.internal.web.response.SupplierInvoiceLineResponse;
@@ -76,6 +78,7 @@ public class SupplierInvoiceService {
     private final TaxCodeQuery taxCodes;
     private final PurchasingValidation validation;
     private final RequiredAccounts requiredAccounts;
+    private final PaymentStatusReader paymentStatusReader;
     private final PostingService posting;
     private final SequenceService sequences;
     private final AuthorizationService authorization;
@@ -86,8 +89,9 @@ public class SupplierInvoiceService {
     SupplierInvoiceService(SupplierInvoiceRepository invoices, SupplierInvoiceLineRepository invoiceLines,
                           GoodsReceiptRepository goodsReceipts, GoodsReceiptLineRepository goodsReceiptLines,
                           SupplierQuery suppliers, TaxCodeQuery taxCodes, PurchasingValidation validation,
-                          RequiredAccounts requiredAccounts, PostingService posting,
-                          SequenceService sequences, AuthorizationService authorization, AuditLog audit,
+                          RequiredAccounts requiredAccounts, PaymentStatusReader paymentStatusReader,
+                          PostingService posting, SequenceService sequences,
+                          AuthorizationService authorization, AuditLog audit,
                           IdempotencyGuard idempotency, PurchasingMetrics metrics) {
         this.invoices = invoices;
         this.invoiceLines = invoiceLines;
@@ -97,6 +101,7 @@ public class SupplierInvoiceService {
         this.taxCodes = taxCodes;
         this.validation = validation;
         this.requiredAccounts = requiredAccounts;
+        this.paymentStatusReader = paymentStatusReader;
         this.posting = posting;
         this.sequences = sequences;
         this.authorization = authorization;
@@ -297,13 +302,18 @@ public class SupplierInvoiceService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private static SupplierInvoiceResponse toResponse(SupplierInvoice invoice) {
+    private SupplierInvoiceResponse toResponse(SupplierInvoice invoice) {
         List<SupplierInvoiceLineResponse> lines = invoice.getLines().stream()
                 .map(SupplierInvoiceService::toResponse).toList();
+        BigDecimal grossTotal = invoice.netTotal().add(invoice.taxTotal())
+                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        PaymentSummary summary = paymentStatusReader.summarize(invoice.getOrganizationId(),
+                PaidDocumentType.SUPPLIER_INVOICE, invoice.getId(), invoice.getSupplierId(), grossTotal);
         return new SupplierInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
                 invoice.getBranchId(), invoice.getSupplierId(), invoice.getInvoiceNo(),
                 invoice.getSupplierInvoiceNo(), invoice.getInvoiceDate(), invoice.getDueDate(),
-                invoice.getOccurredAt(), invoice.getMemo(), invoice.getCreatedAt(), lines);
+                invoice.getOccurredAt(), invoice.getMemo(), invoice.getCreatedAt(),
+                summary.status(), summary.amountOutstanding(), lines);
     }
 
     private static SupplierInvoiceLineResponse toResponse(SupplierInvoiceLine line) {

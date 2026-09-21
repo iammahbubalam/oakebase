@@ -244,6 +244,29 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("plan 13 — payment_allocation rejects UPDATE and DELETE")
+    void paymentAllocationIsAppendOnly() {
+        UUID paymentEntry = insertBalancedEntry("X-8P");
+        UUID invoiceEntry = insertBalancedEntry("X-8I");
+        UUID allocationId = jdbc.queryForObject("""
+                INSERT INTO accounting.payment_allocation
+                    (payment_journal_entry_id, invoice_journal_entry_id, amount, currency_code)
+                VALUES (?, ?, 100, 'BDT') RETURNING id
+                """, UUID.class, paymentEntry, invoiceEntry);
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE accounting.payment_allocation SET amount = 1 WHERE id = ?", allocationId))
+                .hasMessageContaining("append-only");
+        assertThatThrownBy(() -> jdbc.update(
+                "DELETE FROM accounting.payment_allocation WHERE id = ?", allocationId))
+                .hasMessageContaining("append-only");
+
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM accounting.payment_allocation WHERE id = ?", Long.class, allocationId))
+                .isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("the deferred trigger fails at COMMIT when an entry has zero lines at all")
     void deferredTriggerRejectsZeroLines() {
         // assert_entry_balanced() fires per journal_line insert and structurally cannot see this
