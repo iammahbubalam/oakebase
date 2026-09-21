@@ -307,7 +307,7 @@ public class SupplierInvoiceService {
                 .map(SupplierInvoiceService::toResponse).toList();
         BigDecimal grossTotal = invoice.netTotal().add(invoice.taxTotal())
                 .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-        PaymentSummary summary = paymentStatusReader.summarize(invoice.getOrganizationId(),
+        PaymentSummary summary = paymentStatusReader.summarize(
                 PaidDocumentType.SUPPLIER_INVOICE, invoice.getId(), invoice.getSupplierId(), grossTotal);
         return new SupplierInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
                 invoice.getBranchId(), invoice.getSupplierId(), invoice.getInvoiceNo(),

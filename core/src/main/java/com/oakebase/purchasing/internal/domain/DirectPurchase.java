@@ -11,6 +11,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -104,10 +105,17 @@ public class DirectPurchase {
         return purchase;
     }
 
+    private static final int MONEY_SCALE = 4;
+
     /** The full amount this purchase owes the supplier — always 100% payable at creation now
-     *  (plan 13); there is no partial settlement at this point any more. */
+     *  (plan 13); there is no partial settlement at this point any more. Rounded to money scale
+     *  here, once, so the amount posted to AP_CONTROL and the amount every later read compares
+     *  payments against can never diverge (module-auditor: a line's raw {@code quantity(19,6) *
+     *  unitCost(19,4)} product can carry up to 10 decimals, which no payment could ever exactly
+     *  exhaust, permanently stranding the document at {@code PARTIALLY_PAID}). */
     public BigDecimal total() {
-        return lines.stream().map(DirectPurchaseLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return lines.stream().map(DirectPurchaseLine::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     public UUID getId() {

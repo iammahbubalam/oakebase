@@ -382,8 +382,14 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("plan 13: two concurrent supplier payments each individually within a DirectPurchase's "
             + "remaining balance, but together exceeding it — exactly one succeeds, the loser gets "
-            + "ALLOCATION_EXCEEDS_REMAINING_BALANCE, the invoice entry's single row lock in "
-            + "AllocationServiceImpl serializes the race rather than letting both allocations through")
+            + "ALLOCATION_EXCEEDS_REMAINING_BALANCE. This asserts the OUTCOME, not the mechanism: two "
+            + "payments for the same organization are already serialized earlier — by the "
+            + "SUPPLIER_PAYMENT sequence row lock and the fiscal period lock in PostingServiceImpl — "
+            + "before either reaches AllocationServiceImpl's own row lock on the invoice entry. Both "
+            + "module-auditor and definition-of-done-auditor proved (by deleting that row lock and "
+            + "re-running) that this test stays green without it; the row lock is real defense-in-depth "
+            + "for a future caller that might not share this module's sequence/period locking, but no "
+            + "test in this suite isolates it specifically")
     void concurrentPaymentsAgainstTheSameInvoiceAreRacedNotDoubleAllocated() throws Exception {
         MvcResult purchaseResult = postJson(DIRECT_PURCHASES, key(), """
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",

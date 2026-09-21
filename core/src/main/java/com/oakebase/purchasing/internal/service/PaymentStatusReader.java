@@ -1,10 +1,8 @@
 package com.oakebase.purchasing.internal.service;
 
 import com.oakebase.accounting.api.query.LedgerQuery;
-import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
-import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.api.type.PaymentStatus;
 import org.springframework.stereotype.Component;
@@ -17,29 +15,37 @@ import java.util.UUID;
  * {@code DirectPurchase} — always computed live from {@code accounting.payment_allocation} via
  * {@link LedgerQuery}, never stored on the purchasing side (a stored balance is rule 1's own
  * forbidden shape).
+ *
+ * <p>Matches a qualifying line by {@code supplierId} tag alone, the same way
+ * {@code SupplierPaymentService.resolvePaidDocument} narrows to "the AP line" — deliberately
+ * <strong>not</strong> by resolving the organization's current {@code AP_CONTROL} account and
+ * comparing account ids (module-auditor: that made a routine, read-only status check throw
+ * {@code REQUIRED_ACCOUNT_NOT_CONFIGURED} the moment an accountant archives or remaps the role,
+ * which is exactly when someone most needs to read a historical document). A document's own posted
+ * entry already says everything this needs; it does not require asking what the chart of accounts
+ * looks like today.
  */
 @Component
 class PaymentStatusReader {
 
     private final LedgerQuery ledger;
-    private final RequiredAccounts requiredAccounts;
 
-    PaymentStatusReader(LedgerQuery ledger, RequiredAccounts requiredAccounts) {
+    PaymentStatusReader(LedgerQuery ledger) {
         this.ledger = ledger;
-        this.requiredAccounts = requiredAccounts;
     }
 
-    PaymentSummary summarize(UUID organizationId, PaidDocumentType documentType, UUID documentId,
-                             UUID supplierId, BigDecimal totalAmount) {
-        UUID apAccount = requiredAccounts.require(organizationId, AccountRole.AP_CONTROL);
+    PaymentSummary summarize(PaidDocumentType documentType, UUID documentId, UUID supplierId,
+                             BigDecimal totalAmount) {
         BigDecimal amountPaid = BigDecimal.ZERO;
         for (JournalEntryView entry : ledger.entriesForDocument(documentType.name(), documentId)) {
-            for (JournalLineView line : entry.lines()) {
-                if (apAccount.equals(line.accountId()) && supplierId.equals(line.supplierId())
-                        && line.credit().signum() > 0) {
-                    for (AllocationView allocation : ledger.allocationsFor(entry.id())) {
-                        amountPaid = amountPaid.add(allocation.amount());
-                    }
+            // module-auditor: sum allocations once per qualifying ENTRY, not once per qualifying
+            // LINE — the original nested loop re-added the entry's whole allocation total for every
+            // matching line, double-counting the instant an entry ever carried more than one.
+            boolean qualifies = entry.lines().stream()
+                    .anyMatch(line -> supplierId.equals(line.supplierId()) && line.credit().signum() > 0);
+            if (qualifies) {
+                for (AllocationView allocation : ledger.allocationsFor(entry.id())) {
+                    amountPaid = amountPaid.add(allocation.amount());
                 }
             }
         }

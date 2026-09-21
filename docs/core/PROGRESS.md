@@ -8,7 +8,7 @@
 | Next action | Phase 5 — `sales`. Bangladesh VAT's real rules (plan 13's own open item — not charging VAT yet, but the mechanism must be dynamic and admin-toggleable, not hardcoded off) still need an accountant's answer before it's built, not before it's designed. |
 | Last updated | 2026-09-21 |
 | Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw verify` — 960 tests green (338 unit, 622 integration) |
+| Build | `./mvnw verify` — 973 tests green (341 unit, 632 integration) |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -226,10 +226,14 @@ aggregate-unit-test files; two independent post-build audits (`module-auditor`,
 notes." `./mvnw verify` green project-wide.
 
 Plan 13 (same phase, closing plan 12's open question 2) added: a concurrency test proving two
-payments racing the same invoice's remaining balance serialize correctly on `findForUpdate`'s single
-row lock (exactly one succeeds); a `payment_allocation` immutability test; the human's own
-partial-then-full-payment scenario end to end with trial balance re-asserted zero; a supplier
-statement test. `./mvnw verify` — 960 tests green (338 unit, 622 integration), 0 failures.
+payments racing the same invoice's remaining balance always resolve to exactly one success (the
+mechanism serializing that outcome today is the `SUPPLIER_PAYMENT` sequence/fiscal-period locks, not
+`findForUpdate`'s own row lock — corrected in the 2026-09-21 audit-fixes entry below); a
+`payment_allocation` immutability test; the human's own partial-then-full-payment scenario end to end
+with trial balance re-asserted zero; a supplier statement test. Two independent post-build audits
+(`module-auditor`, `definition-of-done-auditor`) then found one CRITICAL and several real MEDIUM/LOW
+defects — see the dedicated entry immediately below. `./mvnw verify` — 973 tests green (341 unit,
+632 integration) after those fixes, 0 failures.
 
 ---
 
@@ -1050,7 +1054,7 @@ not converted to a credit or spread elsewhere.
 | **No automatic allocation, ever — one payment names exactly one document.** | Rejected design would have hidden which purchase a payment actually closed behind an algorithm the human could not see or override — the opposite of "I have to have a clear report about which date how much is purchased and which date how much is paid," the human's own words after rejecting the first draft. |
 | **`DirectPurchase` never settles at creation any more; `payment_method` removed from it entirely.** | Plan 12's `DirectPurchase` posted `Dr Inventory / Cr Cash-or-Bank` immediately — correct only if every informal purchase happens to be paid in full, on the spot, which running-tab behavior proved false. It now posts `Dr Inventory / Cr AP_CONTROL[supplier]` for the full amount, identically to how `SupplierInvoice` already worked, and is settled later by an ordinary `SupplierPayment` like any other payable. |
 | **`accounting.payment_allocation` (built speculatively in `V10__accounting.sql`, unused since) is the write target — no new purchasing-side column.** | Which document a payment settles needs to be durable and queryable from the accounting side (for the new supplier statement) regardless of which module wrote the payment; `purchasing.supplier_payment` gains no new column, resolved instead via the pre-existing `LedgerQuery.entriesForDocument` bridge — the same reasoning plan 12 already used to avoid a redundant `journal_entry_id` column anywhere in this module. |
-| **Allocation takes one row lock, not a sorted multi-lock scan.** | The rejected FIFO design needed to lock every open invoice it might distribute across; once a payment targets exactly one caller-named invoice, there is only ever one row to lock (`JournalEntryRepository.findForUpdate` on the invoice's own entry) — proven correct under real concurrent load in `PurchasingConcurrencyIT`. |
+| **Allocation takes one row lock, not a sorted multi-lock scan.** | The rejected FIFO design needed to lock every open invoice it might distribute across; once a payment targets exactly one caller-named invoice, there is only ever one row to lock (`JournalEntryRepository.findForUpdate` on the invoice's own entry). `PurchasingConcurrencyIT`'s test proves the *outcome* under real concurrent load (exactly one of two racing payments succeeds); both post-build audits (2026-09-21, below) showed the outcome is actually guaranteed today by the `SUPPLIER_PAYMENT` sequence lock and the fiscal-period lock, which serialize before either payment reaches this row lock — the row lock itself is real defense-in-depth, not yet isolated by a dedicated test. |
 | **Reversing an entry that `payment_allocation` already references is refused (`ACCOUNTING.ENTRY_HAS_ALLOCATIONS`).** | The generic, document-agnostic reverse endpoint has no way to unwind a partially/fully paid invoice's own reversal correctly; the fix is a manual adjusting entry, the same shape `GOODS_RECEIPT_ALREADY_INVOICED` already uses for the identical class of problem. |
 | **A dedicated supplier statement (`GET /suppliers/{id}/statement`) is in scope now, not deferred.** | Confirmed directly with the human as the actual report they need day to day — every purchase and every payment for one supplier, chronological, with which purchase each payment closed. Built entirely from `journal_entry`/`journal_line`/`payment_allocation`; no new storage. |
 | **Bangladesh VAT stays unbuilt, but the mechanism must be dynamic and admin-toggleable, not hardcoded off — recorded, not designed this round.** | Explicit human instruction: "we are not giving any VAT now but the functionality must must be properly implemented... I will just control it from the admin dashboard." `PurchasingError.VAT_REQUIRES_SUPPLIER_BIN`/tax-code gating already exist from plan 12; the admin-toggle piece is a `sales`-adjacent or organization-settings concern, deliberately not scoped into plan 13. |
@@ -1066,8 +1070,10 @@ their request/command/response DTOs updated. `V13__purchasing.sql` edited in pla
 own pre-launch convention) to drop `direct_purchase.payment_method` and its CHECK.
 
 New tests: a concurrency test (two payments racing one `DirectPurchase`'s remaining balance — exactly
-one succeeds, the other gets `ALLOCATION_EXCEEDS_REMAINING_BALANCE`, `AllocationServiceImpl`'s single
-row lock serializes rather than double-allocating); a `payment_allocation` immutability test
+one succeeds, the other gets `ALLOCATION_EXCEEDS_REMAINING_BALANCE`; the *mechanism* proving this
+today is the `SUPPLIER_PAYMENT` sequence lock and the fiscal-period lock, not yet
+`AllocationServiceImpl`'s own row lock specifically — see the corrected wording above and the
+2026-09-21 audit-fixes entry below); a `payment_allocation` immutability test
 (`AccountingDatabaseIT`); the human's own scenario end to end in `PurchasingApiIT`
 (`directPurchaseGoldenPath`) — 1200 owed, 700 paid same day (`PARTIALLY_PAID`, 500 outstanding), an
 overpay attempt one paisa over refused, the remaining 500 paid the next day (`PAID`), reversal blocked once
@@ -1076,6 +1082,29 @@ and which purchase each payment settled.
 
 **Full `./mvnw clean verify` after this slice: 960 tests, 0 failures, 0 errors** (338 unit, 622
 integration).
+
+### 2026-09-21 — `module-auditor` and `definition-of-done-auditor` run against plan 13, one CRITICAL and several real MEDIUM/LOW findings fixed same day
+
+Both agents run in parallel per session protocol steps 6–7, independently, against the just-shipped
+commit. Both converged on the same core problem from different angles — a real, provable defect in
+how a reversal interacts with settlement — plus each caught things the other did not.
+
+| Finding | Fix |
+|---|---|
+| **CRITICAL (module-auditor) — a `DirectPurchase`/`SupplierInvoice` whose journal entry has been reversed was still fully payable.** `AllocationServiceImpl` computed the remaining balance from the entry's original AP credit with no check that the entry had since been reversed — measured live: reverse a 1000 purchase (allowed, since nothing had paid it yet), then pay it anyway; AP_CONTROL ends up at a 1000 *debit* balance, meaning 1000 of real cash left the bank against a payable that no longer existed. | `AllocationServiceImpl.allocate` now refuses (`ACCOUNTING.ALREADY_REVERSED`) an invoice entry that `existsByReversalOfId`, checked under the same row lock. `PostingServiceImpl.reverse` now takes that identical lock (`findForUpdate`, not `findById`) *before* its own allocation check, closing the race where a reverse and an allocate interleave and each pass the other's check before either commits. |
+| **HIGH (both agents, independently) — the supplier statement labelled a reversed purchase as a fake `PAYMENT`.** `SUPPLIER_STATEMENT_SQL`'s payment branch matched any AP-debit line tagged with the supplier and hardcoded `'PAYMENT'` with no `source_doc_type` filter; a reversal mirror copies the original's supplier tag onto its own (now debit) line, so it matched. Reproduced live: reversing an unpaid purchase produced a phantom payment row in the one report plan 13 exists to provide. | Both branches of the `UNION ALL` now filter on `je.source_doc_type` explicitly (`IN ('SUPPLIER_INVOICE','DIRECT_PURCHASE')` for purchases, `= 'PAYMENT'` for payments) instead of inferring the label from which branch matched. |
+| MEDIUM (module-auditor) — a `DirectPurchase` total with more than 4 decimals (`quantity(19,6) * unitCost(19,4)` can carry up to 10) could never reach `PAID`: the amount posted to AP_CONTROL was rounded, the amount reads compared payments against was not. | `DirectPurchase.total()` now rounds once, at the source, so posting and every later read use the identical figure. |
+| MEDIUM (module-auditor) — `PaymentStatusReader` re-resolved the organization's *current* `AP_CONTROL` account on every read; archiving or remapping that role made every historical purchase/invoice document throw `409 REQUIRED_ACCOUNT_NOT_CONFIGURED` on a plain `GET`. Same method also summed an entry's allocations once per matching *line* inside a loop over lines, double-counting the instant an entry ever carried more than one supplier-tagged line. | Rewritten to match a qualifying line by `supplierId` tag alone (the entry a document itself posted already says everything needed) and to sum allocations once per qualifying *entry*, not per line. `RequiredAccounts` dependency removed from this class entirely. |
+| MEDIUM (module-auditor) — `AllocationServiceImpl` summed AP credit over *every* line tagged with any supplier, not the specific supplier being paid — an entry naming two suppliers' lines would let a payment for one consume the other's balance. Nothing enforced "one supplier tag per entry." | `PaymentAllocationService.allocate` gained a required `supplierId` parameter; the credit sum now filters to that supplier's own line. |
+| LOW — `payment_allocation.payment_journal_entry_id` had a plain index, not the `UNIQUE` the repository's own javadoc claimed ("a payment only ever targets one, so this is never more than a single row"). Two rows would throw `IncorrectResultSizeDataAccessException` and duplicate a row in the statement's `LEFT JOIN`. Caught immediately: adding the constraint broke a test that (incorrectly) allocated the same payment entry twice. | `V10__accounting.sql` edited in place (pre-launch convention) to make it `CREATE UNIQUE INDEX`; the test fixed to use a separate payment entry per allocation, matching how `SupplierPaymentService` actually calls it. |
+| LOW — two stale/false comments: `DirectPurchaseService`'s class javadoc still described `Cr Cash-or-Bank`; `PurchasingPermission.DIRECT_PURCHASE`'s description still said "immediately-settled ... paying in one act," and that text is generated verbatim into the committed `permission-catalog.md`. | Both corrected; catalog regenerated. |
+| LOW — `LedgerQuery.entryForPayment`'s javadoc described an empty result as legitimately including "a payment recorded before plan 13" — a case that cannot exist (every payment writes its allocation in the same transaction as its posting), while the one caller turns that same empty case into an opaque 500. | Javadoc corrected to state the empty case is a data-integrity bug, not an expected input. |
+| Both agents independently proved the same test-honesty problem — **`PurchasingConcurrencyIT`'s plan-13 test, and this file's own prior wording, claimed the row lock in `AllocationServiceImpl` is what serializes two racing payments.** Deleting that lock and re-running left the test green: two payments for the same organization are already serialized earlier by the `SUPPLIER_PAYMENT` sequence lock and the fiscal-period lock. | Test `@DisplayName` and this file's own wording (above) corrected to say what is actually proven; the row lock is documented as real defense-in-depth for a future caller, not claimed as verified by a test that doesn't isolate it. |
+| Missing tests against `AccountingPublishedApiIT`'s own stated purpose and CLAUDE.md's explicit rule ("every `api/query`/`api/command` method gets a test seeded with raw SQL") — `allocate`, `allocationsFor`, `entryForPayment`, `statementFor` had zero coverage there; `PURCHASING.PAID_DOCUMENT_NOT_FOUND` (the rule-16 carrier for the whole feature) had none anywhere; the supplier statement endpoint had no isolation test; `PaymentAllocation`'s own invariants (self-settlement, non-positive amount) had no unit test. | Five raw-SQL-seeded tests added to `AccountingPublishedApiIT` (including one proving the CRITICAL fix and one proving the HIGH fix directly against the published contract); three regression tests added to `PurchasingApiIT` (rule-16 three-way check, reversed-purchase-cannot-be-paid, many-decimal total reaches `PAID`); two isolation tests added to `PurchasingIsolationIT`; a new `PaymentAllocationRulesTest` (3 tests). |
+
+**Full `./mvnw clean verify` after these fixes: 973 tests, 0 failures, 0 errors** (341 unit, 632
+integration — net +13 over plan 13's own shipped count, entirely new regression coverage for what
+was found).
 
 ---
 

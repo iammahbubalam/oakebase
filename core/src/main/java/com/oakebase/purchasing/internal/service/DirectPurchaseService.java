@@ -36,7 +36,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -49,10 +48,11 @@ import static com.oakebase.purchasing.internal.error.PurchasingError.DIRECT_PURC
 import static com.oakebase.purchasing.internal.error.PurchasingError.WAREHOUSE_NOT_FOUND;
 
 /**
- * The transaction boundary for {@link DirectPurchase} — the informal/cash flow (plan 12's "Why").
- * One command, one transaction: convert every line to the product's base unit, resolve batches
- * exactly as {@code GoodsReceiptService} does, post the stock movements, then one journal entry —
- * {@code Dr Inventory / Cr Cash-or-Bank}, no {@code GRNI}, no {@code AP_CONTROL}, no VAT, ever.
+ * The transaction boundary for {@link DirectPurchase} — the informal flow (plan 12's "Why"). One
+ * command, one transaction: convert every line to the product's base unit, resolve batches exactly
+ * as {@code GoodsReceiptService} does, post the stock movements, then one journal entry —
+ * {@code Dr Inventory / Cr AP_CONTROL[supplier]}, no {@code GRNI}, no VAT, ever (plan 13: it never
+ * settles at creation any more — see {@link DirectPurchase}'s own javadoc).
  *
  * <p>{@code DIRECT_PURCHASE} is checked at the receiving warehouse, same reasoning as
  * {@code PURCHASING.RECEIVE} — a storekeeper buying milk off a farmer's cart is not an accountant.
@@ -60,8 +60,6 @@ import static com.oakebase.purchasing.internal.error.PurchasingError.WAREHOUSE_N
 @Service
 @Transactional(readOnly = true)
 public class DirectPurchaseService {
-
-    private static final int MONEY_SCALE = 4;
 
     private final DirectPurchaseRepository purchases;
     private final PurchasingValidation validation;
@@ -184,7 +182,7 @@ public class DirectPurchaseService {
         UUID inventoryAccount = requiredAccounts.require(purchase.getOrganizationId(), AccountRole.INVENTORY);
         UUID apAccount = requiredAccounts.require(purchase.getOrganizationId(), AccountRole.AP_CONTROL);
 
-        BigDecimal total = purchase.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal total = purchase.total();
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(inventoryAccount, total, BigDecimal.ZERO, null, null, null,
@@ -236,7 +234,7 @@ public class DirectPurchaseService {
     private DirectPurchaseResponse toResponse(DirectPurchase purchase) {
         List<DirectPurchaseLineResponse> lines = purchase.getLines().stream()
                 .map(DirectPurchaseService::toResponse).toList();
-        PaymentSummary summary = paymentStatusReader.summarize(purchase.getOrganizationId(),
+        PaymentSummary summary = paymentStatusReader.summarize(
                 PaidDocumentType.DIRECT_PURCHASE, purchase.getId(), purchase.getSupplierId(),
                 purchase.total());
         return new DirectPurchaseResponse(purchase.getId(), purchase.getOrganizationId(),

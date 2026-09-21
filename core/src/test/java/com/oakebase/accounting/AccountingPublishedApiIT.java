@@ -1,11 +1,15 @@
 package com.oakebase.accounting;
 
+import com.oakebase.accounting.api.command.PaymentAllocationService;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.query.SupplierExposureQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,9 +19,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The published read surface — {@code LedgerQuery}, {@code CustomerExposureQuery},
@@ -35,6 +41,8 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     private CustomerExposureQuery customerExposure;
     @Autowired
     private SupplierExposureQuery supplierExposure;
+    @Autowired
+    private PaymentAllocationService allocationService;
 
     private UUID organization;
     private UUID fiscalYear;
@@ -241,5 +249,146 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         List<JournalEntryView> found = ledger.entriesForDocument("GRN", doc);
         assertThat(found).hasSize(2);
         assertThat(found).allSatisfy(e -> assertThat(e.sourceDocType()).isEqualTo("GRN"));
+    }
+
+    // ---------------------------------------------------------------- plan 13: payment allocation
+
+    /** A reversal mirror of {@code originalEntryId} — debit/credit swapped, partner tags copied
+     *  verbatim, exactly as {@code JournalEntry.reverse()} builds one. Raw SQL, not the aggregate,
+     *  so these tests exercise the published read surface against a fixture it did not build. */
+    private UUID reverseEntry(String entryNo, UUID originalEntryId,
+                              UUID dr, UUID drSupplier, UUID cr, UUID crSupplier, String amount) {
+        return jdbc.queryForObject("""
+                WITH e AS (
+                    INSERT INTO accounting.journal_entry
+                        (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type, reversal_of_id)
+                    VALUES (?, ?, ?, now(), 'REVERSAL', ?) RETURNING id
+                ), l AS (
+                    INSERT INTO accounting.journal_line
+                        (journal_entry_id, line_no, account_id, debit, credit, supplier_id)
+                    SELECT e.id, x.line_no, x.account_id, x.debit, x.credit, x.supplier_id
+                    FROM e, (VALUES
+                        (1, ?::uuid, ?::numeric, 0::numeric, ?::uuid),
+                        (2, ?::uuid, 0::numeric, ?::numeric, ?::uuid)
+                    ) AS x(line_no, account_id, debit, credit, supplier_id)
+                    RETURNING 1
+                )
+                SELECT id FROM e
+                """, UUID.class, entryNo, organization, period, originalEntryId,
+                dr, amount, drSupplier, cr, amount, crSupplier);
+    }
+
+    @Test
+    @DisplayName("allocate settles part of an invoice, tracks the remaining balance, and refuses "
+            + "an amount larger than what remains — nothing written on refusal")
+    void allocatePartiallySettlesAndTracksRemainingBalance() {
+        UUID invoiceEntry = post("JE-A1", "DIRECT_PURCHASE", UUID.randomUUID(),
+                bank, null, null, ap, null, supplier, "1000");
+        // Each payment is its own journal entry — one payment settles exactly one invoice, but an
+        // invoice can be settled by several different payments over time (plan 13's own model), so
+        // the second and third calls below use fresh payment entries, not the first one again.
+        UUID firstPayment = post("JE-A2", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "400");
+
+        AllocationView first = allocationService.allocate(firstPayment, invoiceEntry, supplier,
+                new BigDecimal("400"), UUID.randomUUID());
+        assertThat(first.paymentJournalEntryId()).isEqualTo(firstPayment);
+        assertThat(first.invoiceJournalEntryId()).isEqualTo(invoiceEntry);
+        assertThat(first.amount()).isEqualByComparingTo("400");
+        assertThat(ledger.allocationsFor(invoiceEntry)).hasSize(1);
+
+        UUID overpayAttempt = post("JE-A2X", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "700");
+        assertThatThrownBy(() -> allocationService.allocate(overpayAttempt, invoiceEntry, supplier,
+                new BigDecimal("700"), UUID.randomUUID()))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE");
+        assertThat(ledger.allocationsFor(invoiceEntry)).hasSize(1); // the refused attempt wrote nothing
+
+        UUID secondPayment = post("JE-A2B", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "600");
+        allocationService.allocate(secondPayment, invoiceEntry, supplier,
+                new BigDecimal("600"), UUID.randomUUID());
+        assertThat(ledger.allocationsFor(invoiceEntry)).hasSize(2);
+        assertThat(ledger.allocationsFor(invoiceEntry).stream().map(AllocationView::amount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo("1000");
+    }
+
+    @Test
+    @DisplayName("allocate refuses to settle an invoice entry that has itself been reversed")
+    void allocateRefusesAReversedInvoiceEntry() {
+        UUID invoiceEntry = post("JE-A3", "DIRECT_PURCHASE", UUID.randomUUID(),
+                bank, null, null, ap, null, supplier, "1000");
+        reverseEntry("JE-A3R", invoiceEntry, ap, supplier, bank, null, "1000");
+        UUID paymentEntry = post("JE-A4", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "1000");
+
+        assertThatThrownBy(() -> allocationService.allocate(paymentEntry, invoiceEntry, supplier,
+                new BigDecimal("1000"), UUID.randomUUID()))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("ACCOUNTING.ALREADY_REVERSED");
+        assertThat(ledger.allocationsFor(invoiceEntry)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("entryForPayment resolves the one invoice a payment settled, and is empty for an "
+            + "entry that never paid anything")
+    void entryForPaymentResolvesTheSettledDocument() {
+        UUID invoiceEntry = post("JE-A5", "SUPPLIER_INVOICE", UUID.randomUUID(),
+                bank, null, null, ap, null, supplier, "500");
+        UUID paymentEntry = post("JE-A6", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "500");
+        allocationService.allocate(paymentEntry, invoiceEntry, supplier, new BigDecimal("500"),
+                UUID.randomUUID());
+
+        Optional<JournalEntryView> settled = ledger.entryForPayment(paymentEntry);
+        assertThat(settled).isPresent();
+        assertThat(settled.get().id()).isEqualTo(invoiceEntry);
+        assertThat(settled.get().sourceDocType()).isEqualTo("SUPPLIER_INVOICE");
+
+        assertThat(ledger.entryForPayment(invoiceEntry)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("statementFor lists a purchase and the payment that settled it, chronological, with "
+            + "the correct running outstanding balance")
+    void statementForOrdersPurchasesAndPayments() {
+        UUID directPurchase = UUID.randomUUID();
+        UUID invoiceEntry = post("JE-A7", "DIRECT_PURCHASE", directPurchase,
+                bank, null, null, ap, null, supplier, "1000");
+        UUID paymentEntry = post("JE-A8", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "600");
+        allocationService.allocate(paymentEntry, invoiceEntry, supplier, new BigDecimal("600"),
+                UUID.randomUUID());
+
+        List<SupplierStatementLine> lines = supplierExposure.statementFor(organization, supplier, null, null);
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0).documentType()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(lines.get(0).documentId()).isEqualTo(directPurchase);
+        assertThat(lines.get(0).amount()).isEqualByComparingTo("1000");
+        assertThat(lines.get(0).amountOutstanding()).isEqualByComparingTo("400");
+        assertThat(lines.get(1).documentType()).isEqualTo("PAYMENT");
+        assertThat(lines.get(1).amount()).isEqualByComparingTo("600");
+        assertThat(lines.get(1).settledDocumentType()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(lines.get(1).settledDocumentId()).isEqualTo(directPurchase);
+    }
+
+    @Test
+    @DisplayName("statementFor never reports a reversal as a PAYMENT — module-auditor CRITICAL: a "
+            + "reversal mirrors the original's supplier tag on an AP debit line, which the payment "
+            + "branch matched with no source_doc_type filter before this fix")
+    void statementForDoesNotLabelAReversalAsAPayment() {
+        UUID directPurchase = UUID.randomUUID();
+        UUID invoiceEntry = post("JE-A9", "DIRECT_PURCHASE", directPurchase,
+                bank, null, null, ap, null, supplier, "1000");
+        reverseEntry("JE-A9R", invoiceEntry, ap, supplier, bank, null, "1000");
+
+        List<SupplierStatementLine> lines = supplierExposure.statementFor(organization, supplier, null, null);
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0).documentType()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(lines).noneMatch(line -> "PAYMENT".equals(line.documentType()));
     }
 }

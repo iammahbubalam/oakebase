@@ -78,7 +78,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | Code | Allows |
 |---|---|
 | `PURCHASING.APPROVE` | Approve a DRAFT purchase order, committing the business to buy. |
-| `PURCHASING.DIRECT_PURCHASE` | Record an informal, immediately-settled purchase with no purchase order — receiving and paying in one act. Checked at the receiving warehouse. |
+| `PURCHASING.DIRECT_PURCHASE` | Record an informal purchase with no purchase order, from a supplier the receiver deals with directly — a storekeeper buying milk off a farmer's cart. Creates a payable like any other purchase (plan 13); settling it is a separate PURCHASING.PAY act. Checked at the receiving warehouse. |
 | `PURCHASING.INVOICE` | Record a supplier's invoice against goods already received. |
 | `PURCHASING.MANAGE` | Create, cancel or close a purchase order while it is still in a DRAFT/PARTIALLY_RECEIVED state. |
 | `PURCHASING.PAY` | Record a payment to a supplier. |

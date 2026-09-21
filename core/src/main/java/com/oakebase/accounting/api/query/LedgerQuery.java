@@ -48,7 +48,9 @@ public interface LedgerQuery {
 
     /** The one invoice/purchase entry a payment's own journal entry settled, if any — the reverse
      *  of {@link #entriesForDocument}, for a payment's own read to show what it paid without the
-     *  caller walking {@code payment_allocation} directly. Empty if this entry settled nothing
-     *  (not itself a payment, or a payment recorded before plan 13). */
+     *  caller walking {@code payment_allocation} directly. Empty only if this entry is not itself a
+     *  payment — every {@code SupplierPayment} writes its allocation in the same transaction as its
+     *  posting (rule 6), so a real payment with no allocation row is a data-integrity bug, not a
+     *  legitimate case a caller should expect to handle. */
     Optional<JournalEntryView> entryForPayment(UUID paymentJournalEntryId);
 }

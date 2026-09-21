@@ -33,8 +33,10 @@ public enum PurchasingPermission implements Permission {
     PAY("PURCHASING.PAY",
             "Record a payment to a supplier."),
     DIRECT_PURCHASE("PURCHASING.DIRECT_PURCHASE",
-            "Record an informal, immediately-settled purchase with no purchase order — receiving "
-                    + "and paying in one act. Checked at the receiving warehouse.");
+            "Record an informal purchase with no purchase order, from a supplier the receiver deals "
+                    + "with directly — a storekeeper buying milk off a farmer's cart. Creates a "
+                    + "payable like any other purchase (plan 13); settling it is a separate "
+                    + "PURCHASING.PAY act. Checked at the receiving warehouse.");
 
     private final String code;
     private final String description;

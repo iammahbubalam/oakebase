@@ -97,6 +97,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                 GROUP BY invoice_journal_entry_id
             ) alloc ON alloc.invoice_journal_entry_id = je.id
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.credit > 0
+              AND je.source_doc_type IN ('SUPPLIER_INVOICE', 'DIRECT_PURCHASE')
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
@@ -113,10 +114,11 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
             LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.debit > 0
+              AND je.source_doc_type = 'PAYMENT'
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
-            ORDER BY occurred_at ASC
+            ORDER BY occurred_at ASC, reference ASC
             """;
 
     private static final RowMapper<SupplierStatementLine> SUPPLIER_STATEMENT_ROW = (rs, n) ->

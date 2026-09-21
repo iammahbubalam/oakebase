@@ -1028,4 +1028,109 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(statement.get(3).get("documentType").stringValue()).isEqualTo("PAYMENT");
         assertThat(statement.get(3).get("settledDocumentId").stringValue()).isEqualTo(purchase2.toString());
     }
+
+    @Test
+    @DisplayName("PAID_DOCUMENT_NOT_FOUND is identical whether the id is fake, belongs to another "
+            + "supplier, or names a document of the wrong type — rule 16")
+    void paidDocumentNotFoundIsIndistinguishableAcrossCauses() throws Exception {
+        UUID realPurchase = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom)))
+                .get("id").stringValue());
+
+        String payFake = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, UUID.randomUUID());
+        String payWrongSupplier = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, vatSupplier, realPurchase);
+        String payWrongType = """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                 "paidDocumentType":"SUPPLIER_INVOICE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, realPurchase);
+
+        MvcResult fake = postJson(SUPPLIER_PAYMENTS, key(), payFake);
+        MvcResult wrongSupplier = postJson(SUPPLIER_PAYMENTS, key(), payWrongSupplier);
+        MvcResult wrongType = postJson(SUPPLIER_PAYMENTS, key(), payWrongType);
+
+        for (MvcResult result : List.of(fake, wrongSupplier, wrongType)) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.PAID_DOCUMENT_NOT_FOUND");
+        }
+        assertThat(jdbc.queryForObject(
+                "select count(*) from purchasing.supplier_payment where supplier_id in (?, ?)",
+                Integer.class, noBinSupplier, vatSupplier)).isZero();
+    }
+
+    @Test
+    @DisplayName("a DirectPurchase whose reversal has already voided its AP debt cannot still be "
+            + "paid — module-auditor CRITICAL: before this fix, the original entry's AP credit was "
+            + "still fully outstanding to any caller resolving it, letting cash leave the bank "
+            + "against a cancelled payable")
+    void cannotPayADirectPurchaseThatHasBeenReversed() throws Exception {
+        MvcResult created = postJson(DIRECT_PURCHASES, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":20,"unitCost":50.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
+        UUID purchaseId = UUID.fromString(body(created).get("id").stringValue());
+        UUID entryId = ledger.entriesForDocument("DIRECT_PURCHASE", purchaseId).get(0).id();
+
+        MvcResult reversed = perform(post("/api/v1/journal-entries/" + entryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-20T11:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversed.getResponse().getStatus()).isEqualTo(201);
+        assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
+
+        MvcResult payment = postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":1000.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T12:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchaseId));
+
+        assertThat(payment.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(payment).get("code").stringValue()).isEqualTo("ACCOUNTING.ALREADY_REVERSED");
+        // The AP account must stay net zero — no cash left the bank against a voided payable.
+        assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
+        assertThat(jdbc.queryForObject("select count(*) from purchasing.supplier_payment where supplier_id = ?",
+                Integer.class, noBinSupplier)).isZero();
+    }
+
+    @Test
+    @DisplayName("a DirectPurchase total carrying more than 4 decimal places still reaches PAID — "
+            + "module-auditor MEDIUM: quantity(19,6) * unitCost(19,4) can produce up to 10 decimals, "
+            + "which no payment could ever exactly exhaust before total() rounded once at the source")
+    void directPurchaseWithManyDecimalPlacesStillReachesPaid() throws Exception {
+        MvcResult created = postJson(DIRECT_PURCHASES, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                 "occurredAt":"2026-09-20T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1.000001,"unitCost":1.0000}]}
+                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
+        JsonNode purchase = body(created);
+        UUID purchaseId = UUID.fromString(purchase.get("id").stringValue());
+        // Rounded once at the source: 1.000001 -> 1.0000, not left as a 10-decimal figure.
+        assertThat(purchase.get("amountOutstanding").decimalValue()).isEqualByComparingTo("1.0000");
+
+        MvcResult payment = postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":1.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
+                 "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, noBinSupplier, purchaseId));
+        assertThat(payment.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode afterPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
+        assertThat(afterPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
+        assertThat(afterPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+    }
 }

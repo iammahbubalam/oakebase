@@ -99,7 +99,7 @@ public class SupplierPaymentService {
         payment = payments.saveAndFlush(payment);
 
         JournalEntryView paymentEntry = postSupplierPaymentJournalEntry(payment);
-        allocations.allocate(paymentEntry.id(), invoiceEntryId, payment.getAmount(),
+        allocations.allocate(paymentEntry.id(), invoiceEntryId, command.supplierId(), payment.getAmount(),
                 authorization.current().id());
         metrics.documentPosted("supplier_payment");
         return toResponse(payment, command.paidDocumentType(), command.paidDocumentId());

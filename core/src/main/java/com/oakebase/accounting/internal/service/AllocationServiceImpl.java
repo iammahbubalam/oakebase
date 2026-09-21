@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 import static com.oakebase.accounting.internal.error.AccountingError.ALLOCATION_EXCEEDS_REMAINING_BALANCE;
+import static com.oakebase.accounting.internal.error.AccountingError.ALREADY_REVERSED;
 
 /** The engine behind {@link PaymentAllocationService}. */
 @Service
@@ -30,18 +31,30 @@ class AllocationServiceImpl implements PaymentAllocationService {
     }
 
     @Override
-    public AllocationView allocate(UUID paymentJournalEntryId, UUID invoiceJournalEntryId,
+    public AllocationView allocate(UUID paymentJournalEntryId, UUID invoiceJournalEntryId, UUID supplierId,
                                    BigDecimal amount, UUID allocatedBy) {
         JournalEntry invoiceEntry = entries.findForUpdate(invoiceJournalEntryId)
                 .orElseThrow(() -> new IllegalStateException(
                         "invoice journal entry " + invoiceJournalEntryId + " vanished between "
                                 + "resolution and allocation"));
 
-        // Only the AP_CONTROL line of a document carries a supplierId tag (JournalLineCommand's own
-        // contract: at most one of customerId/supplierId, and only the control-account line ever
-        // gets one) — isolating it this way needs no join to accounting.account for its role.
+        // module-auditor CRITICAL, plan 13: a reversed entry's AP credit is void, but nothing before
+        // this said so — a payment could still be recorded against a cancelled purchase, driving
+        // AP_CONTROL to a debit balance for money that left the bank with no real payable behind it.
+        // Locked under the same findForUpdate above, so this also closes the race against
+        // PostingServiceImpl.reverse() once that method takes the same row lock before its own check.
+        if (entries.existsByReversalOfId(invoiceJournalEntryId)) {
+            throw new DomainException(ALREADY_REVERSED,
+                    "invoice entry " + invoiceJournalEntryId + " has already been reversed and "
+                            + "cannot be paid");
+        }
+
+        // Filtered to the line tagged with THIS supplier, not "any supplier-tagged line the entry
+        // has" — module-auditor: nothing enforces that a document names only one supplier's line on
+        // one entry, so the looser filter would let a payment for supplier A consume the balance a
+        // line for supplier B carried on the same entry.
         BigDecimal originalCredit = invoiceEntry.getLines().stream()
-                .filter(line -> line.getSupplierId() != null)
+                .filter(line -> supplierId.equals(line.getSupplierId()))
                 .map(JournalLine::getCredit)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal alreadyAllocated = allocations.sumAllocatedTo(invoiceJournalEntryId);

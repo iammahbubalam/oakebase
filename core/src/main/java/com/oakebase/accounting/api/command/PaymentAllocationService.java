@@ -18,13 +18,17 @@ import java.util.UUID;
 public interface PaymentAllocationService {
 
     /**
-     * Locks {@code invoiceJournalEntryId}, computes what it still owes (its own original AP-credit
-     * amount minus everything already allocated against it), and settles {@code amount} of it.
+     * Locks {@code invoiceJournalEntryId}, computes what it still owes (the original AP-credit
+     * amount on the line tagged with {@code supplierId} — not every supplier-tagged line the entry
+     * happens to carry, since nothing before this stopped a document from naming more than one
+     * supplier's line on the same entry — minus everything already allocated against it), and
+     * settles {@code amount} of it.
      *
      * @throws com.oakebase.platform.api.error.DomainException
      *         {@code ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE} if {@code amount} is more
-     *         than the invoice still owes — nothing is written in that case
+     *         than the invoice still owes — nothing is written in that case;
+     *         {@code ACCOUNTING.ALREADY_REVERSED} if the invoice entry has itself been reversed
      */
-    AllocationView allocate(UUID paymentJournalEntryId, UUID invoiceJournalEntryId,
+    AllocationView allocate(UUID paymentJournalEntryId, UUID invoiceJournalEntryId, UUID supplierId,
                             BigDecimal amount, UUID allocatedBy);
 }

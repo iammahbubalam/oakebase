@@ -512,4 +512,39 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                 .andReturn();
         assertThat(receipt.getResponse().getStatus()).isEqualTo(201);
     }
+
+    @Test
+    @DisplayName("plan 13: the supplier statement is scoped to the caller's own organization — a "
+            + "staff account with no grant in the foreign organization is refused")
+    void cannotReadAnotherOrganizationsSupplierStatement() throws Exception {
+        MvcResult result = asStaff(get("/api/v1/suppliers/" + supplierA + "/statement")
+                        .param("organizationId", organizationB.toString()))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("plan 13: a nonexistent supplier id and a real supplier from another organization "
+            + "return the identical statement error, under the caller's own organization")
+    void supplierStatementForNonexistentAndForeignSupplierIsIndistinguishable() throws Exception {
+        UUID foreignSupplier = jdbc.queryForObject("""
+                INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
+                RETURNING id
+                """, UUID.class, organizationB, unique("FSUP8"));
+
+        MvcResult withForeignSupplier = asStaff(get("/api/v1/suppliers/" + foreignSupplier + "/statement")
+                        .param("organizationId", organizationA.toString()))
+                .andReturn();
+        MvcResult withFakeSupplier = asStaff(get("/api/v1/suppliers/" + UUID.randomUUID() + "/statement")
+                        .param("organizationId", organizationA.toString()))
+                .andReturn();
+
+        assertThat(withForeignSupplier.getResponse().getStatus()).isEqualTo(409);
+        assertThat(withFakeSupplier.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(withForeignSupplier.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo(JsonPath.read(withFakeSupplier.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("PURCHASING.SUPPLIER_INACTIVE");
+    }
 }

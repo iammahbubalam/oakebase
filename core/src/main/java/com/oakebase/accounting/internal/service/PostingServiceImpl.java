@@ -97,7 +97,12 @@ public class PostingServiceImpl implements PostingService {
 
     @Override
     public JournalEntryView reverse(UUID entryId, Instant occurredAt) {
-        JournalEntry original = entries.findById(entryId)
+        // module-auditor HIGH, plan 13: findForUpdate, not findById — this entry is the exact row
+        // AllocationServiceImpl.allocate() locks before deciding whether a payment can settle it.
+        // Without the same lock here, a reverse and an allocate racing this entry could each pass
+        // the other's existence check before either commits, leaving an entry both reversed and
+        // allocated — the precise state ENTRY_HAS_ALLOCATIONS/ALREADY_REVERSED each exist to forbid.
+        JournalEntry original = entries.findForUpdate(entryId)
                 .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
         // Plan 13: once a payment_allocation row references this entry — as the invoice being paid,
         // or as the payment itself — reversing it is refused outright. A partially/fully paid

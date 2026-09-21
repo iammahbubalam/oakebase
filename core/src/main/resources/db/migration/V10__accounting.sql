@@ -302,7 +302,10 @@ CREATE TABLE accounting.payment_allocation
         CHECK (payment_journal_entry_id <> invoice_journal_entry_id)
 );
 
-CREATE INDEX payment_allocation_payment_idx ON accounting.payment_allocation (payment_journal_entry_id);
+-- UNIQUE, not a plain index: plan 13 shipped its writer on the rule "one payment settles exactly
+-- one invoice, never split" — PaymentAllocationRepository.findByPaymentJournalEntryId returns a
+-- single Optional on that assumption; this is its database twin, not merely its supporting index.
+CREATE UNIQUE INDEX payment_allocation_payment_unique ON accounting.payment_allocation (payment_journal_entry_id);
 CREATE INDEX payment_allocation_invoice_idx ON accounting.payment_allocation (invoice_journal_entry_id);
 
 CREATE TRIGGER payment_allocation_append_only BEFORE UPDATE OR DELETE ON accounting.payment_allocation
