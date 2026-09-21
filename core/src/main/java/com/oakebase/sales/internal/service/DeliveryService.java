@@ -3,10 +3,15 @@ package com.oakebase.sales.internal.service;
 import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
+import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.ReservationService;
+import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.ReservationQuery;
+import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.inventory.api.view.StockReservationView;
@@ -24,21 +29,26 @@ import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.DeliveryRepository;
+import com.oakebase.sales.internal.persistence.SalesInvoiceLineRepository;
 import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
 import com.oakebase.sales.internal.service.command.RecordDeliveryCommand;
 import com.oakebase.sales.internal.web.response.DeliveryLineResponse;
 import com.oakebase.sales.internal.web.response.DeliveryResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.oakebase.sales.internal.error.SalesError.DELIVERY_ALREADY_INVOICED;
+import static com.oakebase.sales.internal.error.SalesError.DELIVERY_ALREADY_REVERSED;
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_LINE_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_NOT_FOUND;
@@ -63,8 +73,11 @@ public class DeliveryService {
     private final SalesOrderService salesOrders;
     private final ReservationQuery reservationQuery;
     private final ReservationService reservationService;
+    private final StockLedger stockLedger;
     private final PostingService posting;
+    private final LedgerQuery ledger;
     private final SalesRequiredAccounts requiredAccounts;
+    private final SalesInvoiceLineRepository invoiceLines;
     private final SequenceService sequences;
     private final AuthorizationService authorization;
     private final AuditLog audit;
@@ -73,15 +86,19 @@ public class DeliveryService {
 
     DeliveryService(DeliveryRepository deliveries, SalesOrderService salesOrders,
                     ReservationQuery reservationQuery, ReservationService reservationService,
-                    PostingService posting, SalesRequiredAccounts requiredAccounts,
+                    StockLedger stockLedger, PostingService posting, LedgerQuery ledger,
+                    SalesRequiredAccounts requiredAccounts, SalesInvoiceLineRepository invoiceLines,
                     SequenceService sequences, AuthorizationService authorization, AuditLog audit,
                     IdempotencyGuard idempotency, SalesMetrics metrics) {
         this.deliveries = deliveries;
         this.salesOrders = salesOrders;
         this.reservationQuery = reservationQuery;
         this.reservationService = reservationService;
+        this.stockLedger = stockLedger;
         this.posting = posting;
+        this.ledger = ledger;
         this.requiredAccounts = requiredAccounts;
+        this.invoiceLines = invoiceLines;
         this.sequences = sequences;
         this.authorization = authorization;
         this.audit = audit;
@@ -141,6 +158,80 @@ public class DeliveryService {
         }
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(order.getWarehouseId()));
         return toResponse(doDeliver(order, command));
+    }
+
+    @Transactional
+    public IdempotentResult<DeliveryResponse> reverse(String idempotencyKey, UUID id, Instant occurredAt) {
+        return idempotency.execute("sales.delivery.reverse", scopedKey(idempotencyKey),
+                Map.of("id", id.toString(), "occurredAt", occurredAt.toString()),
+                201, DeliveryResponse.class, () -> doReverse(id, occurredAt));
+    }
+
+    private DeliveryResponse doReverse(UUID id, Instant occurredAt) {
+        Delivery original = requireReadable(id);
+        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(original.getWarehouseId()));
+        if (deliveries.existsByReversalOfId(id)) {
+            throw alreadyReversed(original);
+        }
+        // A line already billed on a sales invoice must not be reversible — doing so would receive
+        // the stock back in and give the SalesOrder its capacity back while the invoice's own
+        // Dr AR / Cr Sales Revenue entry keeps standing, leaving AR and revenue permanently
+        // overstated for goods that no longer left the warehouse. Correcting an invoiced delivery is
+        // a manual adjusting entry, not this — mirrors GoodsReceiptService.doReverse's identical
+        // guard, learning from that history rather than shipping without it this time.
+        boolean anyLineInvoiced = original.getLines().stream()
+                .anyMatch(line -> invoiceLines.sumQuantityByDeliveryLineId(line.getId()).signum() > 0);
+        if (anyLineInvoiced) {
+            throw new DomainException(DELIVERY_ALREADY_INVOICED,
+                    "delivery " + original.getDeliveryNo() + " has at least one line already billed "
+                            + "on a sales invoice");
+        }
+
+        SalesOrder order = salesOrders.lockForDelivery(original.getSalesOrderId());
+        List<SalesOrder.DeliveryLine> reversedLines = original.getLines().stream()
+                .map(l -> new SalesOrder.DeliveryLine(l.getSalesOrderLineId(), l.getQuantity()))
+                .toList();
+        order.recordReversal(reversedLines);
+        salesOrders.save(order);
+
+        String deliveryNo = sequences.next(SequenceRef.of(original.getOrganizationId(), "DELIVERY", "DLV-"));
+        Delivery mirror = original.reverse(deliveryNo, occurredAt,
+                "Reversal of " + original.getDeliveryNo(), authorization.current().id());
+
+        Delivery saved;
+        try {
+            saved = deliveries.saveAndFlush(mirror);
+        } catch (DataIntegrityViolationException e) {
+            // existsByReversalOfId above is read-then-write with no lock; two concurrent reverses of
+            // the same delivery can both pass it. delivery_reversal_once_idx is the database twin —
+            // translate the loser's generic constraint violation into DELIVERY_ALREADY_REVERSED,
+            // mirroring GoodsReceiptService.doReverse's identical race.
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && message.contains("delivery_reversal_once_idx")) {
+                throw alreadyReversed(original);
+            }
+            throw e;
+        }
+
+        for (DeliveryLine line : saved.getLines()) {
+            stockLedger.post(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
+                    resolvedBatchId(line), line.getQuantity(), line.getUnitCost(), MovementType.RECEIPT,
+                    "DELIVERY", saved.getId(), saved.getOccurredAt()));
+        }
+
+        JournalEntryView originalEntry = ledger.entriesForDocument("DELIVERY", original.getId()).stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "delivery " + original.getDeliveryNo() + " has no journal entry to reverse"));
+        posting.reverse(originalEntry.id(), occurredAt);
+
+        metrics.documentPosted("delivery_reversal");
+        return toResponse(saved);
+    }
+
+    private static DomainException alreadyReversed(Delivery original) {
+        return new DomainException(DELIVERY_ALREADY_REVERSED,
+                "delivery " + original.getDeliveryNo() + " has already been reversed");
     }
 
     /**

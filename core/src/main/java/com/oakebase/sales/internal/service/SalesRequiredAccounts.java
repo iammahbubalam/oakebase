@@ -3,6 +3,7 @@ package com.oakebase.sales.internal.service;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.sales.api.type.PaymentMethod;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -18,10 +19,6 @@ import static com.oakebase.sales.internal.error.SalesError.REQUIRED_ACCOUNT_NOT_
  * {@code purchasing} twin uses — both are package-private {@code @Component}s in the same
  * application context, and Spring's default bean name is the simple class name; identical names
  * in different packages still collide there ({@code ConflictingBeanDefinitionException}).
- *
- * <p>{@code requireSettlementAccount} (a {@code sales.api.type.PaymentMethod} → {@code BANK}/
- * {@code CASH} lookup, mirroring {@code purchasing.RequiredAccounts}'s own) is added with the
- * {@code CustomerReceipt} slice, once that enum exists — nothing here needs it yet.
  */
 @Component
 class SalesRequiredAccounts {
@@ -37,5 +34,14 @@ class SalesRequiredAccounts {
                 .orElseThrow(() -> new DomainException(REQUIRED_ACCOUNT_NOT_CONFIGURED,
                         "organization " + organizationId + " has no active account mapped to role "
                                 + role, Map.of("role", role.name())));
+    }
+
+    /** {@link PaymentMethod#BANK_TRANSFER}, {@link PaymentMethod#MOBILE_BANKING} and
+     *  {@link PaymentMethod#CHEQUE} all resolve to {@link AccountRole#BANK} in V1 — a stated
+     *  simplification (one pooled ledger account per role), mirrors
+     *  {@code purchasing.RequiredAccounts.requireSettlementAccount}'s own. */
+    UUID requireSettlementAccount(UUID organizationId, PaymentMethod method) {
+        AccountRole role = method == PaymentMethod.CASH ? AccountRole.CASH : AccountRole.BANK;
+        return require(organizationId, role);
     }
 }

@@ -1,0 +1,227 @@
+package com.oakebase.sales.internal.service;
+
+import com.oakebase.accounting.api.command.JournalCommand;
+import com.oakebase.accounting.api.command.JournalLineCommand;
+import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.platform.api.audit.AuditLog;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.sequence.SequenceRef;
+import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.sales.internal.domain.DeliveryLine;
+import com.oakebase.sales.internal.domain.SalesInvoice;
+import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
+import com.oakebase.sales.internal.domain.SalesInvoiceLine;
+import com.oakebase.sales.internal.permission.SalesPermission;
+import com.oakebase.sales.internal.persistence.DeliveryLineRepository;
+import com.oakebase.sales.internal.persistence.DeliveryRepository;
+import com.oakebase.sales.internal.persistence.SalesInvoiceLineRepository;
+import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
+import com.oakebase.sales.internal.service.SalesPaymentStatusReader.PaymentSummary;
+import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
+import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
+import com.oakebase.sales.internal.web.response.SalesInvoiceLineResponse;
+import com.oakebase.sales.internal.web.response.SalesInvoiceResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static com.oakebase.sales.internal.error.SalesError.DELIVERY_LINE_NOT_FOUND;
+import static com.oakebase.sales.internal.error.SalesError.SALES_INVOICE_NOT_FOUND;
+
+/**
+ * The transaction boundary for {@link SalesInvoice} — locks every referenced {@code DeliveryLine}
+ * (mirrors {@code GoodsReceiptLineRepository.findForUpdate}'s own double-billing-race reasoning),
+ * builds the aggregate (which validates remaining-quantity itself), then posts
+ * {@code Dr AR_CONTROL[customer] / Cr SALES_REVENUE} — no VAT line, ever, in V1 (plan 14's "Why").
+ *
+ * <p>{@code SALES.SELL} is warehouse-scoped ({@link SalesPermission}'s own javadoc), but one invoice
+ * can consolidate deliveries across more than one order — and so, potentially, more than one
+ * warehouse — for one customer. This checks {@code SELL} at every distinct warehouse the referenced
+ * delivery lines actually came from, not just one, so an invoice cannot smuggle in a line from a
+ * warehouse the caller has no selling permission at.
+ */
+@Service
+@Transactional(readOnly = true)
+public class SalesInvoiceService {
+
+    private static final int MONEY_SCALE = 4;
+    private static final String SOURCE_DOC_TYPE = "SALES_INVOICE";
+
+    private final SalesInvoiceRepository invoices;
+    private final SalesInvoiceLineRepository invoiceLines;
+    private final DeliveryRepository deliveries;
+    private final DeliveryLineRepository deliveryLines;
+    private final SalesValidation validation;
+    private final SalesRequiredAccounts requiredAccounts;
+    private final SalesPaymentStatusReader paymentStatusReader;
+    private final PostingService posting;
+    private final SequenceService sequences;
+    private final AuthorizationService authorization;
+    private final AuditLog audit;
+    private final IdempotencyGuard idempotency;
+    private final SalesMetrics metrics;
+
+    SalesInvoiceService(SalesInvoiceRepository invoices, SalesInvoiceLineRepository invoiceLines,
+                       DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
+                       SalesValidation validation, SalesRequiredAccounts requiredAccounts,
+                       SalesPaymentStatusReader paymentStatusReader, PostingService posting,
+                       SequenceService sequences, AuthorizationService authorization, AuditLog audit,
+                       IdempotencyGuard idempotency, SalesMetrics metrics) {
+        this.invoices = invoices;
+        this.invoiceLines = invoiceLines;
+        this.deliveries = deliveries;
+        this.deliveryLines = deliveryLines;
+        this.validation = validation;
+        this.requiredAccounts = requiredAccounts;
+        this.paymentStatusReader = paymentStatusReader;
+        this.posting = posting;
+        this.sequences = sequences;
+        this.authorization = authorization;
+        this.audit = audit;
+        this.idempotency = idempotency;
+        this.metrics = metrics;
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    @Transactional
+    public IdempotentResult<SalesInvoiceResponse> record(String idempotencyKey,
+                                                          RecordSalesInvoiceCommand command) {
+        return idempotency.execute("sales.salesInvoice.record", scopedKey(idempotencyKey),
+                command, 201, SalesInvoiceResponse.class, () -> doRecord(command));
+    }
+
+    private SalesInvoiceResponse doRecord(RecordSalesInvoiceCommand command) {
+        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
+        validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
+
+        // Every referenced delivery line is locked exactly once, in id order — sorted so two
+        // concurrent invoices naming the same two lines in opposite orders cannot deadlock, and so a
+        // caller-supplied order in a single request cannot let two lines in the SAME request both
+        // name the same delivery line and each see a stale "alreadyBilled" total. billedSoFar tracks
+        // what THIS request has already committed to each delivery line, on top of what previous
+        // requests billed. Mirrors SupplierInvoiceService.doRecord exactly.
+        List<UUID> distinctLineIds = command.lines().stream()
+                .map(SalesInvoiceLineCommand::deliveryLineId).distinct().sorted().toList();
+        Map<UUID, DeliveryLine> lockedLines = new LinkedHashMap<>();
+        Set<UUID> touchedWarehouseIds = new LinkedHashSet<>();
+        for (UUID deliveryLineId : distinctLineIds) {
+            DeliveryLine line = deliveryLines.findForUpdate(deliveryLineId)
+                    .orElseThrow(() -> DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line",
+                            deliveryLineId));
+            UUID deliveryCustomerId = deliveries.findCustomerIdById(line.getDeliveryId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "delivery line " + line.getId() + " has no parent delivery"));
+            if (!deliveryCustomerId.equals(command.customerId())) {
+                // Same code a genuinely nonexistent id gets (rule 16) — a real delivery line
+                // belonging to a delivery for a different customer must not be distinguishable from
+                // one that simply isn't there.
+                throw DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line", deliveryLineId);
+            }
+            UUID warehouseId = deliveries.findWarehouseIdById(line.getDeliveryId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "delivery line " + line.getId() + " has no parent delivery"));
+            touchedWarehouseIds.add(warehouseId);
+            lockedLines.put(deliveryLineId, line);
+        }
+        for (UUID warehouseId : touchedWarehouseIds) {
+            authorization.require(SalesPermission.SELL, ScopeRef.warehouse(warehouseId));
+        }
+
+        Map<UUID, BigDecimal> billedSoFar = new LinkedHashMap<>();
+        List<SalesInvoiceLineSpec> specs = new ArrayList<>();
+        for (SalesInvoiceLineCommand line : command.lines()) {
+            DeliveryLine deliveryLine = lockedLines.get(line.deliveryLineId());
+            BigDecimal alreadyBilled = invoiceLines.sumQuantityByDeliveryLineId(deliveryLine.getId())
+                    .add(billedSoFar.getOrDefault(deliveryLine.getId(), BigDecimal.ZERO));
+            specs.add(new SalesInvoiceLineSpec(deliveryLine.getId(), line.quantity(), line.unitPrice(),
+                    deliveryLine.getQuantity(), alreadyBilled));
+            billedSoFar.merge(deliveryLine.getId(), line.quantity(), BigDecimal::add);
+        }
+
+        String invoiceNo = sequences.next(SequenceRef.of(command.organizationId(), "SALES_INVOICE", "SINV-"));
+        SalesInvoice invoice = SalesInvoice.record(command.organizationId(), command.branchId(),
+                command.customerId(), invoiceNo, command.occurredAt(), command.memo(),
+                authorization.current().id(), specs);
+        SalesInvoice saved = invoices.saveAndFlush(invoice);
+
+        postSalesInvoiceJournalEntry(saved);
+        metrics.documentPosted("sales_invoice");
+        return toResponse(saved);
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    public SalesInvoiceResponse getById(UUID id) {
+        return toResponse(requireReadable(id));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** Dr AR_CONTROL[customer] / Cr SALES_REVENUE, one entry per invoice, for the full billed
+     *  amount — net only, no VAT line (plan 14's "Why"). */
+    private void postSalesInvoiceJournalEntry(SalesInvoice invoice) {
+        UUID arAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AR_CONTROL);
+        UUID revenueAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.SALES_REVENUE);
+
+        BigDecimal total = invoice.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+
+        List<JournalLineCommand> lines = List.of(
+                new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
+                        null, null, null, null, "Sales invoice " + invoice.getInvoiceNo()),
+                new JournalLineCommand(revenueAccount, BigDecimal.ZERO, total, null, null, null,
+                        null, null, "Sales invoice " + invoice.getInvoiceNo()));
+
+        posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getBranchId(),
+                invoice.getOccurredAt(), SOURCE_DOC_TYPE, invoice.getId(),
+                "Sales invoice " + invoice.getInvoiceNo(), lines));
+    }
+
+    private SalesInvoice requireReadable(UUID id) {
+        SalesInvoice invoice = invoices.findById(id)
+                .orElseThrow(() -> DomainException.notFound(SALES_INVOICE_NOT_FOUND, "sales invoice", id));
+        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(invoice.getOrganizationId()))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
+                    Map.of("permission", SalesPermission.READ.code(),
+                            "scopeType", "ORGANIZATION",
+                            "principal", authorization.current().id().toString()));
+            throw DomainException.notFound(SALES_INVOICE_NOT_FOUND, "sales invoice", id);
+        }
+        return invoice;
+    }
+
+    private String scopedKey(String idempotencyKey) {
+        return authorization.current().id() + ":" + idempotencyKey;
+    }
+
+    private SalesInvoiceResponse toResponse(SalesInvoice invoice) {
+        List<SalesInvoiceLineResponse> lines = invoice.getLines().stream()
+                .map(SalesInvoiceService::toResponse).toList();
+        BigDecimal total = invoice.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        PaymentSummary summary = paymentStatusReader.summarize(SOURCE_DOC_TYPE, invoice.getId(),
+                invoice.getCustomerId(), total);
+        return new SalesInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
+                invoice.getBranchId(), invoice.getCustomerId(), invoice.getInvoiceNo(),
+                invoice.getOccurredAt(), invoice.getMemo(), invoice.getCreatedAt(), summary.status(),
+                summary.amountOutstanding(), lines);
+    }
+
+    private static SalesInvoiceLineResponse toResponse(SalesInvoiceLine line) {
+        return new SalesInvoiceLineResponse(line.getId(), line.getDeliveryLineId(), line.getLineNo(),
+                line.getQuantity(), line.getUnitPrice());
+    }
+}

@@ -4,6 +4,7 @@ import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.DeliveryService;
 import com.oakebase.sales.internal.web.request.RecordDeliveryRequest;
+import com.oakebase.sales.internal.web.request.ReverseDeliveryRequest;
 import com.oakebase.sales.internal.web.response.DeliveryResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -21,10 +22,11 @@ import java.util.UUID;
 /**
  * HTTP for {@code Delivery} — a physical delivering event against a confirmed
  * {@link com.oakebase.sales.internal.domain.SalesOrder}. Append-only: there is no
- * update and no delete; {@code /reverse} arrives with the {@code SalesInvoice} slice (its
- * {@code DELIVERY_ALREADY_INVOICED} guard needs invoice lines to exist to check against — mirrors
- * {@code GoodsReceipt}'s own invoiced-guard history). {@code SALES.SELL} is checked at the order's
- * own warehouse inside {@link DeliveryService}, never here (rule 12).
+ * update and no delete; a mis-keyed delivery is corrected with {@code /reverse}, which posts a new,
+ * opposing delivery and never touches the original (rule 3), and is refused once any of its lines
+ * has been billed on a {@code SalesInvoice} — mirrors {@code GoodsReceipt}'s own invoiced-guard
+ * history. {@code SALES.SELL} is checked at the order's own warehouse inside
+ * {@link DeliveryService}, never here (rule 12).
  */
 @RestController
 @RequestMapping("/api/v1/deliveries")
@@ -45,6 +47,25 @@ class DeliveryController {
 
         IdempotentResult<DeliveryResponse> result = deliveries.deliver(
                 IdempotencyKey.require(idempotencyKey), request.toCommand());
+        return ResponseEntity
+                .status(result.status())
+                .location(UriComponentsBuilder.fromPath("/api/v1/deliveries/{id}")
+                        .buildAndExpand(result.body().id()).toUri())
+                .body(result.body());
+    }
+
+    /** Creates a new, opposing delivery — the response body's {@code id} is the reversal's own, not
+     *  the original's, so {@code Location} points at the new row exactly as {@code /deliveries}
+     *  does. Refused once any line has been billed on a sales invoice ({@code SALES.
+     *  DELIVERY_ALREADY_INVOICED}) — see {@link DeliveryService#reverse}'s own javadoc. */
+    @PostMapping("/{id}/reverse")
+    ResponseEntity<DeliveryResponse> reverse(
+            @PathVariable UUID id,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody ReverseDeliveryRequest request) {
+
+        IdempotentResult<DeliveryResponse> result = deliveries.reverse(
+                IdempotencyKey.require(idempotencyKey), id, request.occurredAt());
         return ResponseEntity
                 .status(result.status())
                 .location(UriComponentsBuilder.fromPath("/api/v1/deliveries/{id}")
