@@ -330,7 +330,9 @@ public class DeliveryService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private static DeliveryResponse toResponse(Delivery delivery) {
+    /** Package-visible for {@code QuickSaleService} — same reasoning as
+     *  {@code SalesOrderService.toResponse}. */
+    static DeliveryResponse toResponse(Delivery delivery) {
         List<DeliveryLineResponse> lines = delivery.getLines().stream()
                 .map(DeliveryService::toResponse).toList();
         return new DeliveryResponse(delivery.getId(), delivery.getOrganizationId(),

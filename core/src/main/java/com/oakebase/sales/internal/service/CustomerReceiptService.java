@@ -92,7 +92,10 @@ public class CustomerReceiptService {
                 command, 201, CustomerReceiptResponse.class, () -> doRecord(command));
     }
 
-    private CustomerReceiptResponse doRecord(RecordCustomerReceiptCommand command) {
+    /** Package-visible for {@code QuickSaleService} — called directly (not through the
+     *  {@code IdempotencyGuard}-wrapped public {@link #record}) against the invoice just created
+     *  moments earlier in the same transaction, when {@code amountPaidNow} is given. */
+    CustomerReceiptResponse doRecord(RecordCustomerReceiptCommand command) {
         authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());

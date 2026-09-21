@@ -6,6 +6,7 @@ import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.query.SupplierExposureQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AllocationView;
+import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
@@ -278,6 +279,30 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
                 dr, amount, drSupplier, cr, amount, crSupplier);
     }
 
+    /** Customer-tagged twin of {@link #reverseEntry} — tags {@code customer_id}, not
+     *  {@code supplier_id}, on both lines. */
+    private UUID reverseEntryCustomer(String entryNo, UUID originalEntryId,
+                                      UUID dr, UUID drCustomer, UUID cr, UUID crCustomer, String amount) {
+        return jdbc.queryForObject("""
+                WITH e AS (
+                    INSERT INTO accounting.journal_entry
+                        (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type, reversal_of_id)
+                    VALUES (?, ?, ?, now(), 'REVERSAL', ?) RETURNING id
+                ), l AS (
+                    INSERT INTO accounting.journal_line
+                        (journal_entry_id, line_no, account_id, debit, credit, customer_id)
+                    SELECT e.id, x.line_no, x.account_id, x.debit, x.credit, x.customer_id
+                    FROM e, (VALUES
+                        (1, ?::uuid, ?::numeric, 0::numeric, ?::uuid),
+                        (2, ?::uuid, 0::numeric, ?::numeric, ?::uuid)
+                    ) AS x(line_no, account_id, debit, credit, customer_id)
+                    RETURNING 1
+                )
+                SELECT id FROM e
+                """, UUID.class, entryNo, organization, period, originalEntryId,
+                dr, amount, drCustomer, cr, amount, crCustomer);
+    }
+
     @Test
     @DisplayName("allocate settles part of an invoice, tracks the remaining balance, and refuses "
             + "an amount larger than what remains — nothing written on refusal")
@@ -390,5 +415,46 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         assertThat(lines).hasSize(1);
         assertThat(lines.get(0).documentType()).isEqualTo("DIRECT_PURCHASE");
         assertThat(lines).noneMatch(line -> "PAYMENT".equals(line.documentType()));
+    }
+
+    @Test
+    @DisplayName("customerStatementFor lists a sale and the receipt that settled it, chronological, "
+            + "with the correct running outstanding balance — plan 14, mirrors statementFor's own "
+            + "supplier-side coverage")
+    void customerStatementForOrdersSalesAndReceipts() {
+        UUID salesInvoice = UUID.randomUUID();
+        UUID invoiceEntry = post("JE-B1", "SALES_INVOICE", salesInvoice,
+                ar, customer, null, revenue, null, null, "1000");
+        UUID receiptEntry = post("JE-B2", "RECEIPT", UUID.randomUUID(),
+                bank, null, null, ar, customer, null, "600");
+        allocationService.allocate(receiptEntry, invoiceEntry, customer, null, new BigDecimal("600"),
+                UUID.randomUUID());
+
+        List<CustomerStatementLine> lines = customerExposure.customerStatementFor(organization, customer, null, null);
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0).documentType()).isEqualTo("SALES_INVOICE");
+        assertThat(lines.get(0).documentId()).isEqualTo(salesInvoice);
+        assertThat(lines.get(0).amount()).isEqualByComparingTo("1000");
+        assertThat(lines.get(0).amountOutstanding()).isEqualByComparingTo("400");
+        assertThat(lines.get(1).documentType()).isEqualTo("RECEIPT");
+        assertThat(lines.get(1).amount()).isEqualByComparingTo("600");
+        assertThat(lines.get(1).settledDocumentType()).isEqualTo("SALES_INVOICE");
+        assertThat(lines.get(1).settledDocumentId()).isEqualTo(salesInvoice);
+    }
+
+    @Test
+    @DisplayName("customerStatementFor never reports a reversal as a RECEIPT — the same class of bug "
+            + "module-auditor found on the supplier side (statementForDoesNotLabelAReversalAsAPayment), "
+            + "not repeated here")
+    void customerStatementForDoesNotLabelAReversalAsAReceipt() {
+        UUID salesInvoice = UUID.randomUUID();
+        UUID invoiceEntry = post("JE-B3", "SALES_INVOICE", salesInvoice,
+                ar, customer, null, revenue, null, null, "1000");
+        reverseEntryCustomer("JE-B3R", invoiceEntry, revenue, null, ar, customer, "1000");
+
+        List<CustomerStatementLine> lines = customerExposure.customerStatementFor(organization, customer, null, null);
+        assertThat(lines).hasSize(1);
+        assertThat(lines.get(0).documentType()).isEqualTo("SALES_INVOICE");
+        assertThat(lines).noneMatch(line -> "RECEIPT".equals(line.documentType()));
     }
 }

@@ -102,10 +102,17 @@ public class SalesInvoiceService {
     public IdempotentResult<SalesInvoiceResponse> record(String idempotencyKey,
                                                           RecordSalesInvoiceCommand command) {
         return idempotency.execute("sales.salesInvoice.record", scopedKey(idempotencyKey),
-                command, 201, SalesInvoiceResponse.class, () -> doRecord(command));
+                command, 201, SalesInvoiceResponse.class, () -> toResponse(doRecord(command)));
     }
 
-    private SalesInvoiceResponse doRecord(RecordSalesInvoiceCommand command) {
+    /** Package-visible for {@code QuickSaleService} — called directly (not through the
+     *  {@code IdempotencyGuard}-wrapped public {@link #record}) against the delivery lines just
+     *  created moments earlier in the same transaction. Returns the entity, not the response DTO:
+     *  {@code QuickSaleService} still has a {@code CustomerReceipt} left to post against this same
+     *  invoice, and {@link #toResponse} computes {@code paymentStatus} live — called too early, the
+     *  response it builds would show {@code UNPAID} for an invoice the caller's own request just
+     *  paid in full moments later in the same transaction. */
+    SalesInvoice doRecord(RecordSalesInvoiceCommand command) {
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
 
@@ -161,7 +168,7 @@ public class SalesInvoiceService {
 
         postSalesInvoiceJournalEntry(saved);
         metrics.documentPosted("sales_invoice");
-        return toResponse(saved);
+        return saved;
     }
 
     // ---------------------------------------------------------------- queries
@@ -208,7 +215,9 @@ public class SalesInvoiceService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private SalesInvoiceResponse toResponse(SalesInvoice invoice) {
+    /** Package-visible for {@code QuickSaleService} — called a second time, after a
+     *  {@code CustomerReceipt} has posted, so the response it builds reflects that payment. */
+    SalesInvoiceResponse toResponse(SalesInvoice invoice) {
         List<SalesInvoiceLineResponse> lines = invoice.getLines().stream()
                 .map(SalesInvoiceService::toResponse).toList();
         BigDecimal total = invoice.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);

@@ -320,7 +320,10 @@ public class SalesOrderService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private static SalesOrderResponse toResponse(SalesOrder order) {
+    /** Package-visible for {@code QuickSaleService} — builds the response DTO for the order it just
+     *  created/confirmed, without a separate authorized read (it already holds {@code SELL} on this
+     *  order's own warehouse, established at {@link #doCreate}). */
+    static SalesOrderResponse toResponse(SalesOrder order) {
         List<SalesOrderLineResponse> lines = order.getLines().stream()
                 .map(SalesOrderService::toResponse).toList();
         return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),

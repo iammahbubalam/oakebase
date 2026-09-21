@@ -7,6 +7,7 @@ import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.AccountType;
 import com.oakebase.accounting.api.type.NormalBalance;
 import com.oakebase.accounting.api.view.AllocationView;
+import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
@@ -132,6 +133,64 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                     rs.getString("settled_document_type"),
                     rs.getObject("settled_document_id", UUID.class));
 
+    /**
+     * Plan 14's customer statement — the mirror image of {@link #SUPPLIER_STATEMENT_SQL}: sale rows
+     * (AR_CONTROL debits — a SalesInvoice creating receivable) union receipt rows (AR_CONTROL
+     * credits — a CustomerReceipt), for one customer, oldest first. {@code source_doc_type =
+     * 'RECEIPT'}, not {@code 'PAYMENT'} — {@code sales.CustomerReceipt} posts under that name
+     * deliberately, to stay unambiguous from {@code purchasing.SupplierPayment}'s identical-shaped
+     * posting inside this one shared table (plan 14's own choice).
+     */
+    private static final String CUSTOMER_STATEMENT_SQL = """
+            SELECT je.occurred_at, je.source_doc_type AS document_type, je.source_doc_id AS document_id,
+                   je.entry_no AS reference, jl.debit AS amount,
+                   jl.debit - COALESCE(alloc.paid, 0) AS amount_outstanding,
+                   CAST(NULL AS varchar) AS settled_document_type,
+                   CAST(NULL AS uuid) AS settled_document_id
+            FROM accounting.journal_line jl
+            JOIN accounting.journal_entry je ON je.id = jl.journal_entry_id
+            JOIN accounting.account a        ON a.id = jl.account_id
+            LEFT JOIN (
+                SELECT invoice_journal_entry_id, SUM(amount) AS paid
+                FROM accounting.payment_allocation
+                GROUP BY invoice_journal_entry_id
+            ) alloc ON alloc.invoice_journal_entry_id = je.id
+            WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.debit > 0
+              AND je.source_doc_type = 'SALES_INVOICE'
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
+
+            UNION ALL
+
+            SELECT je.occurred_at, 'RECEIPT' AS document_type, je.source_doc_id AS document_id,
+                   je.entry_no AS reference, jl.credit AS amount,
+                   CAST(NULL AS numeric) AS amount_outstanding,
+                   invoice_entry.source_doc_type AS settled_document_type,
+                   invoice_entry.source_doc_id AS settled_document_id
+            FROM accounting.journal_line jl
+            JOIN accounting.journal_entry je                  ON je.id = jl.journal_entry_id
+            JOIN accounting.account a                         ON a.id = jl.account_id
+            LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
+            LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
+            WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.credit > 0
+              AND je.source_doc_type = 'RECEIPT'
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
+              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
+
+            ORDER BY occurred_at ASC, reference ASC
+            """;
+
+    private static final RowMapper<CustomerStatementLine> CUSTOMER_STATEMENT_ROW = (rs, n) ->
+            new CustomerStatementLine(
+                    rs.getTimestamp("occurred_at").toInstant(),
+                    rs.getString("document_type"),
+                    rs.getObject("document_id", UUID.class),
+                    rs.getString("reference"),
+                    rs.getBigDecimal("amount"),
+                    rs.getBigDecimal("amount_outstanding"),
+                    rs.getString("settled_document_type"),
+                    rs.getObject("settled_document_id", UUID.class));
+
     private static final RowMapper<TrialBalanceRow> TRIAL_BALANCE_ROW = (rs, n) -> {
         BigDecimal debit = rs.getBigDecimal("debit_total");
         BigDecimal credit = rs.getBigDecimal("credit_total");
@@ -193,6 +252,16 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     @Override
     public BigDecimal outstandingReceivable(UUID organizationId, UUID customerId) {
         return jdbc.queryForObject(RECEIVABLE_SQL, BigDecimal.class, organizationId, customerId);
+    }
+
+    @Override
+    public List<CustomerStatementLine> customerStatementFor(UUID organizationId, UUID customerId,
+                                                             Instant from, Instant to) {
+        Timestamp fromTs = from == null ? null : Timestamp.from(from);
+        Timestamp toTs = to == null ? null : Timestamp.from(to);
+        return jdbc.query(CUSTOMER_STATEMENT_SQL, CUSTOMER_STATEMENT_ROW,
+                organizationId, customerId, fromTs, fromTs, toTs, toTs,
+                organizationId, customerId, fromTs, fromTs, toTs, toTs);
     }
 
     @Override

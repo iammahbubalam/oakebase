@@ -1106,6 +1106,92 @@ how a reversal interacts with settlement — plus each caught things the other d
 integration — net +13 over plan 13's own shipped count, entirely new regression coverage for what
 was found).
 
+### 2026-09-21 → 2026-09-22 — plan 14: `sales`, one universal order-to-cash system, in slices
+
+Phase 5. First round proposed cutting the module down to "instant sale only" — **rejected directly
+by the human**: one universal system, not parallel document types for staged vs. instant vs.
+recurring. Resolved by researching how mature ERPs actually reconcile this (Odoo's
+`sale.order` → `stock.picking` → `account.move`, optionally auto-validated together) and landing on:
+the same four aggregates always (`SalesOrder`/`Delivery`/`SalesInvoice`/`CustomerReceipt`); only
+*timing* differs between a staged sale and an instant one. Full reasoning in
+`docs/core/plans/14-sales.md`. VAT stays out — already resolved 2026-09-21, see Q-1.
+
+Shipped so far, one reviewable slice at a time, each with its own `*ApiIT` suite:
+
+1. **`SalesOrder`** — `DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED`/`CLOSED`/`CANCELLED`,
+   direct mirror of `PurchaseOrder`. `confirm()` is the one synchronous checkpoint (rule 2): credit
+   check against `CreditPolicyQuery`/`CustomerExposureQuery` (no limit set → unlimited, confirmed
+   with the human), then `inventory.ReservationService.reserve` per line. Resolves Q-3.
+2. **`Delivery`** — two-phase construction (`open()` → flush for a real UUIDv7 id → `addLine()`
+   per reservation actually consumed) to solve a problem `GoodsReceipt` never had: a line's
+   cost/batch isn't known until `ReservationService.consume` returns, and that call itself needs
+   this delivery's own persisted id. Greedily drains `ACTIVE` reservations oldest-first per line,
+   so one requested quantity can yield more than one `DeliveryLine` when FEFO split the hold across
+   batches at confirm time — proven by a dedicated two-batch test, not just asserted. Posts
+   `Dr COGS / Cr Inventory` at the reserved cost.
+3. **`SalesInvoice` + `Delivery.reverse()`**, bundled — the `DELIVERY_ALREADY_INVOICED` guard needs
+   invoice lines to check against, so it was built with the invoice from the start rather than
+   retrofitted later the way `GOODS_RECEIPT_ALREADY_INVOICED` was on the purchasing side. No
+   cost-match check (unlike `SupplierInvoice`): `unitPrice` is the sale price, unrelated to the
+   delivery line's own COGS `unitCost`. `SALES.SELL` is warehouse-scoped, but one invoice can
+   consolidate deliveries across more than one warehouse for one customer — `SalesInvoiceService`
+   authorizes `SELL` at every distinct warehouse the referenced lines actually came from, not just
+   one. `Delivery.reverse()` keeps `DeliveryLine.quantity` positive in the mirror row (unlike
+   `GoodsReceipt.reverse()`, which negates it) — the service gives stock back via an explicit
+   `MovementType.RECEIPT` post at that same magnitude instead.
+4. **`CustomerReceipt`** — mirrors `SupplierPayment`, first real exercise of plan 13's
+   `PaymentAllocationService.allocate`'s customer side (`customerId` non-null, `supplierId` null).
+   Posts under `sourceDocType = "RECEIPT"`, not `"PAYMENT"` — deliberate, to stay unambiguous from
+   `purchasing.SupplierPayment`'s identically-shaped posting inside the one shared `journal_entry`
+   table.
+5. **`CustomerExposureQuery.customerStatementFor`** + `GET /customers/{id}/statement` — mirrors
+   `SupplierExposureQuery.statementFor`'s `UNION ALL` shape exactly, AR's debit-normal side standing
+   in for AP's credit-normal one. **Named differently from its supplier twin, forced by the
+   compiler**: `LedgerQueryImpl` implements both `CustomerExposureQuery` and `SupplierExposureQuery`,
+   and Java refuses two methods with the same name and parameter types that differ only by generic
+   return type (erasure makes them identical) — `statementFor` was already taken by the supplier
+   side. Both of `statementFor`'s own known bug classes (module-auditor's reversal-mislabeled-as-a-
+   payment CRITICAL from the 2026-09-21 purchasing audit) were re-proven closed on the customer side
+   from day one via a dedicated raw-SQL regression test, not discovered later.
+
+Bean-name collisions hit twice, both from the same cause and both fixed the same way: this module's
+`RequiredAccounts`/`PaymentStatusReader` are package-private `@Component`s with the exact simple
+class names `purchasing`'s own already use, and Spring's default bean name is the simple class name
+— identical names in different packages still collide in one application context
+(`ConflictingBeanDefinitionException`, caught by the test suite immediately both times, not shipped).
+Renamed to `SalesRequiredAccounts`/`SalesPaymentStatusReader`.
+
+Rule-16 gap self-caught before any test ran: `SalesOrderService.lockForDelivery`'s own javadoc says
+the caller must confirm visibility first, but the first draft of `DeliveryService.doDeliver` skipped
+that and went straight to the warehouse-scoped `SELL` check — an out-of-scope order id would have
+leaked via a plain 403 instead of the required 404. Fixed to the same READ-then-404-then-action shape
+`GoodsReceiptService.doReceive` already proves out, before it became a shipped defect.
+
+**Full `./mvnw clean verify` after slice 5: 654 tests, 0 failures, 0 errors.**
+
+6. **`QuickSaleService`** — the instant-sale orchestration: one call, one transaction, driving
+   `SalesOrderService`/`DeliveryService`/`SalesInvoiceService` (and `CustomerReceiptService`, if
+   `amountPaidNow` is given) through their package-visible `doXxx` methods, never the
+   `IdempotencyGuard`-wrapped public ones — this class owns the one idempotency key for the whole
+   chain. No new document type; every row it writes is the same `SalesOrder`/`Delivery`/
+   `SalesInvoice`/`CustomerReceipt` a staged sale produces. `POST /api/v1/sales-orders/quick-sale`.
+   **Self-caught bug before any test ran green:** the invoice DTO in the response was built
+   *before* the optional receipt posted, so a fully-paid quick sale's own response showed
+   `paymentStatus: "UNPAID"` even though the database ended up `PAID` moments later in the same
+   transaction — `SalesInvoiceService.doRecord`'s `paymentStatus` is computed live from the ledger,
+   so calling it before the receipt exists reads stale. Fixed by having `doRecord` return the
+   `SalesInvoice` entity (not the response DTO), and calling the now-package-visible `toResponse`
+   a second time, after the receipt, so the figure reflects reality. Caught by
+   `QuickSaleApiIT.quickSaleFullyPaidGoldenPath`'s own assertion, not by inspection.
+
+**Full `./mvnw clean verify` after slice 6: 657 tests, 0 failures, 0 errors.**
+
+Remaining, per the plan's own order: `RecurringOrderTemplate` (manual-prefill master data, no
+scheduler — a human reads it back and feeds its fields into a `quick-sale` or staged order call by
+hand). Full test suite pass (concurrency, isolation, database, rules) and
+`module-auditor`/`definition-of-done-auditor` still to run once the module is substantially
+complete, per session protocol.
+
 ---
 
 ## Open questions
@@ -1116,7 +1202,7 @@ Tracked in spec §2.3. Blocking status here.
 |---|---|---|---|
 | Q-1 | Bangladesh VAT — Mushak 6.3 fields, gapless numbering required? | ~~Phase 4 invoicing~~ **deferred to v2/backlog, confirmed by owner 2026-09-21** | Not being built now — this business isn't charging VAT and isn't adding it in V1. Deep research on both international ERP tax architecture and Bangladesh VAT law is done and recorded (`docs/core/research/vat-tax-architecture.md`): no separate module needed, `catalog.tax_code` gets redesigned (dated rate versioning, exempt/zero-rated/out-of-scope classification) when this is actually picked up. Several legal figures (registration threshold, Turnover Tax rate, processed-dairy treatment) are still unconfirmed and need an accountant before any of it is built — do not build from memory of this research alone when the time comes; re-read the doc's own ⚠️ flags first. |
 | Q-2 | POS / offline in scope? | Nothing in V1 | UUIDv7 keys keep the door open |
-| Q-3 | Credit-limit enforcement point | Phase 5 | Default: at SO confirmation |
+| Q-3 | Credit-limit enforcement point | ~~Phase 5~~ **resolved 2026-09-21** | At `SalesOrder.confirm()`, exactly as defaulted — no limit set means unlimited credit, confirmed with the human. |
 | Q-4 | Negative stock permitted? | ~~Phase 3~~ **resolved 2026-09-10** | Denied by default; per-warehouse `allow_negative_stock` flag, read from `organization` and enforced in `StockBalance.issue()`. A deny-negative issue past on-hand is `INVENTORY.INSUFFICIENT_STOCK`. |
 | Q-5 | Landed cost on purchases | Deferred | Movement carries `unit_cost`, addable later |
 
