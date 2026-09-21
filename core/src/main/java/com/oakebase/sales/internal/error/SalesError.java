@@ -1,0 +1,91 @@
+package com.oakebase.sales.internal.error;
+
+import com.oakebase.platform.api.error.ErrorCode;
+import com.oakebase.platform.api.error.Problem;
+
+/** Everything this module can refuse, in one file. */
+public enum SalesError implements ErrorCode {
+
+    SALES_ORDER_NOT_FOUND("SALES.SALES_ORDER_NOT_FOUND", Problem.NOT_FOUND,
+            "No sales order exists with that id, or it is outside your scope."),
+    CUSTOMER_INACTIVE("SALES.CUSTOMER_INACTIVE", Problem.CONFLICT,
+            "The customer does not exist, is archived, or belongs to another organization."),
+    SALES_ORDER_NOT_DRAFT("SALES.SALES_ORDER_NOT_DRAFT", Problem.CONFLICT,
+            "This sales order is no longer DRAFT."),
+    SALES_ORDER_NOT_CONFIRMED("SALES.SALES_ORDER_NOT_CONFIRMED", Problem.CONFLICT,
+            "This sales order is not in a deliverable state (CONFIRMED or PARTIALLY_DELIVERED)."),
+    SALES_ORDER_ALREADY_CANCELLED("SALES.SALES_ORDER_ALREADY_CANCELLED", Problem.CONFLICT,
+            "This sales order is already cancelled."),
+    SALES_ORDER_ALREADY_CLOSED("SALES.SALES_ORDER_ALREADY_CLOSED", Problem.CONFLICT,
+            "This sales order is already closed."),
+    CANNOT_CANCEL_PARTIALLY_DELIVERED("SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED", Problem.CONFLICT,
+            "This sales order already has deliveries against it and cannot be cancelled — close "
+                    + "it instead if no more is expected, or correct a delivery with a reversal."),
+    CANNOT_CLOSE_NOTHING_DELIVERED("SALES.CANNOT_CLOSE_NOTHING_DELIVERED", Problem.CONFLICT,
+            "This sales order has no deliveries against it yet — cancel it instead."),
+    CREDIT_LIMIT_EXCEEDED("SALES.CREDIT_LIMIT_EXCEEDED", Problem.CONFLICT,
+            "Confirming this order would take the customer's outstanding receivable past their "
+                    + "configured credit limit."),
+    OVER_DELIVERY("SALES.OVER_DELIVERY", Problem.CONFLICT,
+            "This delivery would take a line's total delivered quantity above what was ordered."),
+    SALES_ORDER_LINE_NOT_FOUND("SALES.SALES_ORDER_LINE_NOT_FOUND", Problem.NOT_FOUND,
+            "No line with that id exists on this sales order."),
+    DELIVERY_NOT_FOUND("SALES.DELIVERY_NOT_FOUND", Problem.NOT_FOUND,
+            "No delivery exists with that id, or it is outside your scope."),
+    DELIVERY_LINE_NOT_FOUND("SALES.DELIVERY_LINE_NOT_FOUND", Problem.NOT_FOUND,
+            "No line with that id exists on this delivery."),
+    DELIVERY_ALREADY_REVERSED("SALES.DELIVERY_ALREADY_REVERSED", Problem.CONFLICT,
+            "This delivery has already been reversed."),
+    CANNOT_REVERSE_A_REVERSAL("SALES.CANNOT_REVERSE_A_REVERSAL", Problem.CONFLICT,
+            "This delivery is itself a reversal and cannot be reversed."),
+    DELIVERY_ALREADY_INVOICED("SALES.DELIVERY_ALREADY_INVOICED", Problem.CONFLICT,
+            "At least one line of this delivery has already been billed on a sales invoice — "
+                    + "reversing it now would leave COGS and accounts receivable dangling for goods "
+                    + "that no longer exist. Correct the invoice first, or use a manual adjusting entry."),
+    SALES_INVOICE_NOT_FOUND("SALES.SALES_INVOICE_NOT_FOUND", Problem.NOT_FOUND,
+            "No sales invoice exists with that id, or it is outside your scope."),
+    INVOICE_EXCEEDS_DELIVERY("SALES.INVOICE_EXCEEDS_DELIVERY", Problem.CONFLICT,
+            "This invoice line bills more than its delivery line still has unbilled."),
+    CUSTOMER_RECEIPT_NOT_FOUND("SALES.CUSTOMER_RECEIPT_NOT_FOUND", Problem.NOT_FOUND,
+            "No customer receipt exists with that id, or it is outside your scope."),
+    PAID_DOCUMENT_NOT_FOUND("SALES.PAID_DOCUMENT_NOT_FOUND", Problem.NOT_FOUND,
+            "No sales invoice exists with that id for this customer, or it is outside your scope."),
+    RECURRING_ORDER_TEMPLATE_NOT_FOUND("SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND", Problem.NOT_FOUND,
+            "No recurring order template exists with that id, or it is outside your scope."),
+    WAREHOUSE_INACTIVE("SALES.WAREHOUSE_INACTIVE", Problem.CONFLICT,
+            "The warehouse does not exist, is archived, or belongs to another organization."),
+    WAREHOUSE_NOT_FOUND("SALES.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
+            "No warehouse with that id is visible to you."),
+    BRANCH_INACTIVE("SALES.BRANCH_INACTIVE", Problem.CONFLICT,
+            "The branch does not exist, is archived, or belongs to another organization."),
+    PRODUCT_INACTIVE("SALES.PRODUCT_INACTIVE", Problem.CONFLICT,
+            "The product does not exist, is archived, or belongs to another organization."),
+    REQUIRED_ACCOUNT_NOT_CONFIGURED("SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED", Problem.CONFLICT,
+            "This organization's chart of accounts has no active account mapped to a role this "
+                    + "posting needs. Configure it before posting sales documents.");
+
+    private final String code;
+    private final Problem problem;
+    private final String description;
+
+    SalesError(String code, Problem problem, String description) {
+        this.code = code;
+        this.problem = problem;
+        this.description = description;
+    }
+
+    @Override
+    public String code() {
+        return code;
+    }
+
+    @Override
+    public Problem problem() {
+        return problem;
+    }
+
+    @Override
+    public String description() {
+        return description;
+    }
+}

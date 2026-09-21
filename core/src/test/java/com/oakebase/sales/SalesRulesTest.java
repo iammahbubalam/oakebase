@@ -1,0 +1,233 @@
+package com.oakebase.sales;
+
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.sales.api.type.SalesOrderStatus;
+import com.oakebase.sales.internal.domain.SalesOrder;
+import com.oakebase.sales.internal.domain.SalesOrder.DeliveryLine;
+import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
+import com.oakebase.sales.internal.error.SalesError;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Aggregate invariants for {@code SalesOrder}, no database, no Spring — same shape as
+ * {@code PurchasingRulesTest}. The integration test classes prove these rules hold end to end
+ * through HTTP and real Postgres; this file proves they hold in the aggregate itself, so a rule
+ * deleted here fails fast without a container.
+ */
+@DisplayName("sales aggregates")
+class SalesRulesTest {
+
+    private static final UUID ORG = UUID.randomUUID();
+    private static final UUID BRANCH = UUID.randomUUID();
+    private static final UUID WAREHOUSE = UUID.randomUUID();
+    private static final UUID CUSTOMER = UUID.randomUUID();
+    private static final UUID PRODUCT = UUID.randomUUID();
+    private static final UUID UOM = UUID.randomUUID();
+    private static final Instant WHEN = Instant.parse("2026-09-22T10:00:00Z");
+
+    private static SalesOrderLineSpec lineSpec(String quantity, String unitPrice) {
+        return new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal(quantity), new BigDecimal(unitPrice));
+    }
+
+    /** {@code SalesOrderLine.id} is {@code @UuidGenerator} — populated only when Hibernate actually
+     *  persists the row, which never happens in this no-database test file. Every operation this
+     *  file exercises (recordDelivery, recordReversal) takes a real line id as part of its own
+     *  public contract, exactly as {@code DeliveryService} passes one in from a locked, already
+     *  persisted row — so a fixed test id is assigned here once, the same way a real caller's row
+     *  would already have one. */
+    private static SalesOrder newOrder(String quantity, String unitPrice) {
+        SalesOrder order = SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null, "SO-1", WHEN,
+                "memo", List.of(lineSpec(quantity, unitPrice)));
+        ReflectionTestUtils.setField(order.getLines().get(0), "id", UUID.randomUUID());
+        return order;
+    }
+
+    private static SalesOrder confirmedOrder(String quantity, String unitPrice) {
+        SalesOrder order = newOrder(quantity, unitPrice);
+        order.confirm();
+        return order;
+    }
+
+    @Nested
+    @DisplayName("SalesOrder lifecycle")
+    class SalesOrderLifecycle {
+
+        @Test
+        @DisplayName("record starts DRAFT, lines numbered from 1")
+        void recordStartsDraft() {
+            SalesOrder order = newOrder("10", "70.0000");
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.DRAFT);
+            assertThat(order.getLines()).hasSize(1);
+            assertThat(order.getLines().get(0).getLineNo()).isEqualTo((short) 1);
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("0");
+        }
+
+        @Test
+        @DisplayName("record with no lines is rejected")
+        void recordWithNoLinesRejected() {
+            assertThatThrownBy(() -> SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null,
+                    "SO-1", WHEN, null, List.of()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("total() sums quantity * unitPrice across every line")
+        void totalSumsLines() {
+            SalesOrder order = SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null, "SO-1", WHEN,
+                    null, List.of(lineSpec("10", "70.0000"), lineSpec("5", "100.0000")));
+            assertThat(order.total()).isEqualByComparingTo("1200.0000");
+        }
+
+        @Test
+        @DisplayName("confirm moves DRAFT to CONFIRMED; confirming twice is refused")
+        void confirmThenRejectSecond() {
+            SalesOrder order = newOrder("10", "70.0000");
+            order.confirm();
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CONFIRMED);
+
+            assertThatThrownBy(order::confirm)
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.SALES_ORDER_NOT_DRAFT);
+        }
+
+        @Test
+        @DisplayName("cancel works from DRAFT or CONFIRMED; cancelling twice is refused")
+        void cancelFromDraftOrConfirmed() {
+            SalesOrder draft = newOrder("10", "70.0000");
+            draft.cancel();
+            assertThat(draft.getStatus()).isEqualTo(SalesOrderStatus.CANCELLED);
+
+            assertThatThrownBy(draft::cancel)
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.SALES_ORDER_ALREADY_CANCELLED);
+        }
+
+        @Test
+        @DisplayName("cancel is refused once anything has been delivered")
+        void cannotCancelPartiallyDelivered() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            order.recordDelivery(List.of(new DeliveryLine(order.getLines().get(0).getId(), new BigDecimal("1"))));
+
+            assertThatThrownBy(order::cancel)
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.CANNOT_CANCEL_PARTIALLY_DELIVERED);
+        }
+
+        @Test
+        @DisplayName("close only applies to a partially delivered order")
+        void closeOnlyFromPartiallyDelivered() {
+            SalesOrder confirmed = confirmedOrder("10", "70.0000");
+            assertThatThrownBy(confirmed::close)
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.CANNOT_CLOSE_NOTHING_DELIVERED);
+
+            SalesOrder partial = confirmedOrder("10", "70.0000");
+            partial.recordDelivery(List.of(new DeliveryLine(partial.getLines().get(0).getId(), new BigDecimal("1"))));
+            partial.close();
+            assertThat(partial.getStatus()).isEqualTo(SalesOrderStatus.CLOSED);
+
+            assertThatThrownBy(partial::close)
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.SALES_ORDER_ALREADY_CLOSED);
+        }
+
+        @Test
+        @DisplayName("recordDelivery requires CONFIRMED or PARTIALLY_DELIVERED, never DRAFT")
+        void recordDeliveryRequiresConfirmed() {
+            SalesOrder order = newOrder("10", "70.0000");
+            assertThatThrownBy(() -> order.recordDelivery(
+                    List.of(new DeliveryLine(order.getLines().get(0).getId(), new BigDecimal("1")))))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.SALES_ORDER_NOT_CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("recordDelivery against an unknown line id is refused")
+        void recordDeliveryUnknownLineRejected() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            assertThatThrownBy(() -> order.recordDelivery(
+                    List.of(new DeliveryLine(UUID.randomUUID(), new BigDecimal("1")))))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.SALES_ORDER_LINE_NOT_FOUND);
+        }
+
+        @Test
+        @DisplayName("recordDelivery sums every incoming line for the same order line before "
+                + "validating — two lines each individually under the remaining quantity but "
+                + "together over it are both refused, and neither is applied")
+        void recordDeliverySumsBeforeValidating() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+
+            assertThatThrownBy(() -> order.recordDelivery(List.of(
+                    new DeliveryLine(lineId, new BigDecimal("6")),
+                    new DeliveryLine(lineId, new BigDecimal("6")))))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode())
+                    .isEqualTo(SalesError.OVER_DELIVERY);
+
+            // Nothing applied — the whole delivery was rejected, not half of it.
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("0");
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("recordDelivery drives status CONFIRMED -> PARTIALLY_DELIVERED -> DELIVERED")
+        void recordDeliveryDrivesStatus() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+
+            order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("4"))));
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.PARTIALLY_DELIVERED);
+
+            order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("6"))));
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.DELIVERED);
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("10");
+        }
+
+        @Test
+        @DisplayName("recordReversal gives back exactly what a real prior delivery took, reopening status")
+        void recordReversalGivesBackCapacity() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+            order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("10"))));
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.DELIVERED);
+
+            order.recordReversal(List.of(new DeliveryLine(lineId, new BigDecimal("10"))));
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("0");
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("CLOSED and CANCELLED are terminal — recomputeStatus never auto-transitions out")
+        void terminalStatusesNeverAutoTransition() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+            order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("5"))));
+            order.close();
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CLOSED);
+
+            // A reversal still applies to the line (it's not blocked by close), but status stays CLOSED.
+            order.recordReversal(List.of(new DeliveryLine(lineId, new BigDecimal("5"))));
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CLOSED);
+        }
+    }
+}

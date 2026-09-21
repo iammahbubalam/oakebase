@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 161 | 12 |
+| 187 | 13 |
 
 ## ACCOUNTING
 
@@ -220,6 +220,37 @@ The `message` is written for a human reading a log and may change at any time.
 | `PURCHASING.VAT_REQUIRES_SUPPLIER_BIN` | conflict | This supplier has no BIN on file — its purchases are not VAT-registered, so input VAT cannot be claimed on this invoice. Record the line with no tax code, or add the supplier's BIN first if this was an oversight. |
 | `PURCHASING.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
 | `PURCHASING.WAREHOUSE_NOT_FOUND` | not_found | No warehouse with that id is visible to you. |
+
+## SALES
+
+| Code | Kind | Meaning |
+|---|---|---|
+| `SALES.BRANCH_INACTIVE` | conflict | The branch does not exist, is archived, or belongs to another organization. |
+| `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED` | conflict | This sales order already has deliveries against it and cannot be cancelled — close it instead if no more is expected, or correct a delivery with a reversal. |
+| `SALES.CANNOT_CLOSE_NOTHING_DELIVERED` | conflict | This sales order has no deliveries against it yet — cancel it instead. |
+| `SALES.CANNOT_REVERSE_A_REVERSAL` | conflict | This delivery is itself a reversal and cannot be reversed. |
+| `SALES.CREDIT_LIMIT_EXCEEDED` | conflict | Confirming this order would take the customer's outstanding receivable past their configured credit limit. |
+| `SALES.CUSTOMER_INACTIVE` | conflict | The customer does not exist, is archived, or belongs to another organization. |
+| `SALES.CUSTOMER_RECEIPT_NOT_FOUND` | not_found | No customer receipt exists with that id, or it is outside your scope. |
+| `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. Correct the invoice first, or use a manual adjusting entry. |
+| `SALES.DELIVERY_ALREADY_REVERSED` | conflict | This delivery has already been reversed. |
+| `SALES.DELIVERY_LINE_NOT_FOUND` | not_found | No line with that id exists on this delivery. |
+| `SALES.DELIVERY_NOT_FOUND` | not_found | No delivery exists with that id, or it is outside your scope. |
+| `SALES.INVOICE_EXCEEDS_DELIVERY` | conflict | This invoice line bills more than its delivery line still has unbilled. |
+| `SALES.OVER_DELIVERY` | conflict | This delivery would take a line's total delivered quantity above what was ordered. |
+| `SALES.PAID_DOCUMENT_NOT_FOUND` | not_found | No sales invoice exists with that id for this customer, or it is outside your scope. |
+| `SALES.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
+| `SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND` | not_found | No recurring order template exists with that id, or it is outside your scope. |
+| `SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED` | conflict | This organization's chart of accounts has no active account mapped to a role this posting needs. Configure it before posting sales documents. |
+| `SALES.SALES_INVOICE_NOT_FOUND` | not_found | No sales invoice exists with that id, or it is outside your scope. |
+| `SALES.SALES_ORDER_ALREADY_CANCELLED` | conflict | This sales order is already cancelled. |
+| `SALES.SALES_ORDER_ALREADY_CLOSED` | conflict | This sales order is already closed. |
+| `SALES.SALES_ORDER_LINE_NOT_FOUND` | not_found | No line with that id exists on this sales order. |
+| `SALES.SALES_ORDER_NOT_CONFIRMED` | conflict | This sales order is not in a deliverable state (CONFIRMED or PARTIALLY_DELIVERED). |
+| `SALES.SALES_ORDER_NOT_DRAFT` | conflict | This sales order is no longer DRAFT. |
+| `SALES.SALES_ORDER_NOT_FOUND` | not_found | No sales order exists with that id, or it is outside your scope. |
+| `SALES.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
+| `SALES.WAREHOUSE_NOT_FOUND` | not_found | No warehouse with that id is visible to you. |
 
 ## SUPPLIER
 

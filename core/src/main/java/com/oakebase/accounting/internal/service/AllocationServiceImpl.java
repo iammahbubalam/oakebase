@@ -31,8 +31,13 @@ class AllocationServiceImpl implements PaymentAllocationService {
     }
 
     @Override
-    public AllocationView allocate(UUID paymentJournalEntryId, UUID invoiceJournalEntryId, UUID supplierId,
-                                   BigDecimal amount, UUID allocatedBy) {
+    public AllocationView allocate(UUID paymentJournalEntryId, UUID invoiceJournalEntryId,
+                                   UUID customerId, UUID supplierId, BigDecimal amount, UUID allocatedBy) {
+        if ((customerId == null) == (supplierId == null)) {
+            throw new IllegalArgumentException(
+                    "exactly one of customerId/supplierId must be given, not " + customerId
+                            + "/" + supplierId);
+        }
         JournalEntry invoiceEntry = entries.findForUpdate(invoiceJournalEntryId)
                 .orElseThrow(() -> new IllegalStateException(
                         "invoice journal entry " + invoiceJournalEntryId + " vanished between "
@@ -49,16 +54,23 @@ class AllocationServiceImpl implements PaymentAllocationService {
                             + "cannot be paid");
         }
 
-        // Filtered to the line tagged with THIS supplier, not "any supplier-tagged line the entry
-        // has" — module-auditor: nothing enforces that a document names only one supplier's line on
-        // one entry, so the looser filter would let a payment for supplier A consume the balance a
-        // line for supplier B carried on the same entry.
-        BigDecimal originalCredit = invoiceEntry.getLines().stream()
-                .filter(line -> supplierId.equals(line.getSupplierId()))
-                .map(JournalLine::getCredit)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Filtered to the line tagged with THIS partner, not "any partner-tagged line the entry
+        // has" — module-auditor: nothing enforces that a document names only one partner's line on
+        // one entry, so the looser filter would let a payment for one partner consume the balance a
+        // line for a different partner carried on the same entry. AR_CONTROL is debit-normal (a
+        // sales invoice debits it), AP_CONTROL is credit-normal (a purchase invoice credits it) —
+        // plan 14 generalizes this from the AP-only original by summing whichever side matches.
+        BigDecimal originalAmount = customerId != null
+                ? invoiceEntry.getLines().stream()
+                        .filter(line -> customerId.equals(line.getCustomerId()))
+                        .map(JournalLine::getDebit)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                : invoiceEntry.getLines().stream()
+                        .filter(line -> supplierId.equals(line.getSupplierId()))
+                        .map(JournalLine::getCredit)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal alreadyAllocated = allocations.sumAllocatedTo(invoiceJournalEntryId);
-        BigDecimal remaining = originalCredit.subtract(alreadyAllocated);
+        BigDecimal remaining = originalAmount.subtract(alreadyAllocated);
 
         if (amount.compareTo(remaining) > 0) {
             throw DomainException.conflict(ALLOCATION_EXCEEDS_REMAINING_BALANCE,

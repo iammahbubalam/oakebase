@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 40 | 8 |
+| 45 | 9 |
 
 ## ACCOUNTING
 
@@ -84,6 +84,16 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | `PURCHASING.PAY` | Record a payment to a supplier. |
 | `PURCHASING.READ` | View purchase orders, goods receipts, supplier invoices, payments and direct purchases. |
 | `PURCHASING.RECEIVE` | Record a goods receipt against an approved purchase order, or reverse one. Checked at the receiving warehouse, not the whole organization. |
+
+## SALES
+
+| Code | Allows |
+|---|---|
+| `SALES.MANAGE` | Cancel or close a sales order — an administrative correction after the fact, distinct from the selling action itself. |
+| `SALES.MANAGE_TEMPLATES` | Create, update, pause or archive a recurring order template. |
+| `SALES.READ` | View sales orders, deliveries, sales invoices, customer receipts and recurring order templates. |
+| `SALES.RECEIVE` | Record a payment received from a customer. |
+| `SALES.SELL` | The whole sale-making capability: record a sales order, confirm it, record a delivery or a sales invoice against it, or run a quick (instant) sale that does all of those in one call. Checked at the selling warehouse, not the whole organization — a route driver or storekeeper recording a sale is not an accountant. |
 
 ## SUPPLIER
 

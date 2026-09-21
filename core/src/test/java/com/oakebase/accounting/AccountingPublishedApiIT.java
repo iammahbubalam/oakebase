@@ -290,7 +290,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         UUID firstPayment = post("JE-A2", "PAYMENT", UUID.randomUUID(),
                 ap, null, supplier, bank, null, null, "400");
 
-        AllocationView first = allocationService.allocate(firstPayment, invoiceEntry, supplier,
+        AllocationView first = allocationService.allocate(firstPayment, invoiceEntry, null, supplier,
                 new BigDecimal("400"), UUID.randomUUID());
         assertThat(first.paymentJournalEntryId()).isEqualTo(firstPayment);
         assertThat(first.invoiceJournalEntryId()).isEqualTo(invoiceEntry);
@@ -299,7 +299,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
         UUID overpayAttempt = post("JE-A2X", "PAYMENT", UUID.randomUUID(),
                 ap, null, supplier, bank, null, null, "700");
-        assertThatThrownBy(() -> allocationService.allocate(overpayAttempt, invoiceEntry, supplier,
+        assertThatThrownBy(() -> allocationService.allocate(overpayAttempt, invoiceEntry, null, supplier,
                 new BigDecimal("700"), UUID.randomUUID()))
                 .isInstanceOf(DomainException.class)
                 .extracting(e -> ((DomainException) e).errorCode().code())
@@ -308,7 +308,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
         UUID secondPayment = post("JE-A2B", "PAYMENT", UUID.randomUUID(),
                 ap, null, supplier, bank, null, null, "600");
-        allocationService.allocate(secondPayment, invoiceEntry, supplier,
+        allocationService.allocate(secondPayment, invoiceEntry, null, supplier,
                 new BigDecimal("600"), UUID.randomUUID());
         assertThat(ledger.allocationsFor(invoiceEntry)).hasSize(2);
         assertThat(ledger.allocationsFor(invoiceEntry).stream().map(AllocationView::amount)
@@ -325,7 +325,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         UUID paymentEntry = post("JE-A4", "PAYMENT", UUID.randomUUID(),
                 ap, null, supplier, bank, null, null, "1000");
 
-        assertThatThrownBy(() -> allocationService.allocate(paymentEntry, invoiceEntry, supplier,
+        assertThatThrownBy(() -> allocationService.allocate(paymentEntry, invoiceEntry, null, supplier,
                 new BigDecimal("1000"), UUID.randomUUID()))
                 .isInstanceOf(DomainException.class)
                 .extracting(e -> ((DomainException) e).errorCode().code())
@@ -341,7 +341,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
                 bank, null, null, ap, null, supplier, "500");
         UUID paymentEntry = post("JE-A6", "PAYMENT", UUID.randomUUID(),
                 ap, null, supplier, bank, null, null, "500");
-        allocationService.allocate(paymentEntry, invoiceEntry, supplier, new BigDecimal("500"),
+        allocationService.allocate(paymentEntry, invoiceEntry, null, supplier, new BigDecimal("500"),
                 UUID.randomUUID());
 
         Optional<JournalEntryView> settled = ledger.entryForPayment(paymentEntry);
@@ -361,7 +361,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
                 bank, null, null, ap, null, supplier, "1000");
         UUID paymentEntry = post("JE-A8", "PAYMENT", UUID.randomUUID(),
                 ap, null, supplier, bank, null, null, "600");
-        allocationService.allocate(paymentEntry, invoiceEntry, supplier, new BigDecimal("600"),
+        allocationService.allocate(paymentEntry, invoiceEntry, null, supplier, new BigDecimal("600"),
                 UUID.randomUUID());
 
         List<SupplierStatementLine> lines = supplierExposure.statementFor(organization, supplier, null, null);
