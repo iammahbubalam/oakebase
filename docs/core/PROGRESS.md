@@ -1114,7 +1114,7 @@ Tracked in spec §2.3. Blocking status here.
 
 | # | Question | Blocks | Status |
 |---|---|---|---|
-| Q-1 | Bangladesh VAT — Mushak 6.3 fields, gapless numbering required? | Phase 4 invoicing | **Ask an accountant.** Design supports either answer. |
+| Q-1 | Bangladesh VAT — Mushak 6.3 fields, gapless numbering required? | ~~Phase 4 invoicing~~ **deferred to v2/backlog, confirmed by owner 2026-09-21** | Not being built now — this business isn't charging VAT and isn't adding it in V1. Deep research on both international ERP tax architecture and Bangladesh VAT law is done and recorded (`docs/core/research/vat-tax-architecture.md`): no separate module needed, `catalog.tax_code` gets redesigned (dated rate versioning, exempt/zero-rated/out-of-scope classification) when this is actually picked up. Several legal figures (registration threshold, Turnover Tax rate, processed-dairy treatment) are still unconfirmed and need an accountant before any of it is built — do not build from memory of this research alone when the time comes; re-read the doc's own ⚠️ flags first. |
 | Q-2 | POS / offline in scope? | Nothing in V1 | UUIDv7 keys keep the door open |
 | Q-3 | Credit-limit enforcement point | Phase 5 | Default: at SO confirmation |
 | Q-4 | Negative stock permitted? | ~~Phase 3~~ **resolved 2026-09-10** | Denied by default; per-warehouse `allow_negative_stock` flag, read from `organization` and enforced in `StockBalance.issue()`. A deny-negative issue past on-hand is `INVENTORY.INSUFFICIENT_STOCK`. |
