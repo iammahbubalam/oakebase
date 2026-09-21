@@ -52,6 +52,16 @@ public enum SalesError implements ErrorCode {
             "No sales invoice exists with that id for this customer, or it is outside your scope."),
     RECURRING_ORDER_TEMPLATE_NOT_FOUND("SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND", Problem.NOT_FOUND,
             "No recurring order template exists with that id, or it is outside your scope."),
+    RECURRING_ORDER_TEMPLATE_ARCHIVED("SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED", Problem.CONFLICT,
+            "This recurring order template is archived and can no longer be edited or reused — "
+                    + "create a new one instead."),
+    RECURRING_ORDER_TEMPLATE_NOT_ACTIVE("SALES.RECURRING_ORDER_TEMPLATE_NOT_ACTIVE", Problem.CONFLICT,
+            "This recurring order template is not ACTIVE, so it cannot be paused."),
+    RECURRING_ORDER_TEMPLATE_NOT_PAUSED("SALES.RECURRING_ORDER_TEMPLATE_NOT_PAUSED", Problem.CONFLICT,
+            "This recurring order template is not PAUSED, so it cannot be resumed."),
+    RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY(
+            "SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY", Problem.VALIDATION,
+            "WEEKLY requires a day of week (1-7); DAILY must not specify one."),
     WAREHOUSE_INACTIVE("SALES.WAREHOUSE_INACTIVE", Problem.CONFLICT,
             "The warehouse does not exist, is archived, or belongs to another organization."),
     WAREHOUSE_NOT_FOUND("SALES.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
