@@ -130,14 +130,18 @@ CREATE TABLE sales.delivery_line
     -- Never NULL — the nil-uuid sentinel, matching every other batch_id column in the codebase.
     batch_id            uuid           NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     -- Already in the product's base unit here — converted once, by the service. uom_id above is
-    -- display-only, never compared against sales_order_line's base-unit quantities.
+    -- display-only, never compared against sales_order_line's base-unit quantities. Always positive
+    -- — unlike goods_receipt_line (which stores a reversal as a negated quantity fed straight into
+    -- PostMovementCommand), a delivery's reversal is a separate, explicit MovementType.RECEIPT call
+    -- with this same positive magnitude, not a sign flip on the stored row — there is no shared
+    -- code path here to keep a sign convention consistent across.
     quantity            numeric(19, 6) NOT NULL,
     -- The moving-weighted-average cost the stock ledger itself returned for this issue — never a
     -- caller input (unlike a purchase's unit_cost, which the supplier negotiates). This is what
     -- drives the Dr COGS / Cr Inventory posting; it has nothing to do with unit_price below.
     unit_cost           numeric(19, 4) NOT NULL,
 
-    CONSTRAINT delivery_line_quantity_not_zero CHECK (quantity <> 0),
+    CONSTRAINT delivery_line_quantity_positive CHECK (quantity > 0),
     CONSTRAINT delivery_line_unit_cost_not_negative CHECK (unit_cost >= 0),
     -- Closes the single-request bypass: one delivery with two lines against the same order line and
     -- batch, each individually under the remaining quantity, together over it.
