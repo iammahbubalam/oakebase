@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +43,24 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
 
     @Query("select distinct o from SalesOrder o left join fetch o.lines where o.id in :ids")
     List<SalesOrder> findAllWithLinesByIdIn(List<UUID> ids);
+
+    /**
+     * The undelivered value of every other {@code CONFIRMED}/{@code PARTIALLY_DELIVERED} order this
+     * customer already holds — closes the credit-limit split bypass a module-auditor pass found live
+     * (two 700 orders both confirm against a 1000 limit, since {@link
+     * com.oakebase.accounting.api.query.CustomerExposureQuery#outstandingReceivable}
+     * only ever sees <em>posted</em> AR, never a confirmed order that has not been invoiced yet).
+     * {@code excludeOrderId} is the order currently being confirmed — its own commitment is added
+     * separately, by the caller, from {@code order.total()}.
+     */
+    @Query("""
+            select coalesce(sum((l.orderedQuantity - l.deliveredQuantity) * l.unitPrice), 0)
+            from SalesOrder o join o.lines l
+            where o.customerId = :customerId and o.id <> :excludeOrderId
+              and o.status in :statuses
+            """)
+    BigDecimal sumUndeliveredValueForOtherActiveOrders(UUID customerId, UUID excludeOrderId,
+                                                       List<SalesOrderStatus> statuses);
 
     /**
      * {@code SELECT ... FOR UPDATE} on the order row itself — {@code PurchaseOrderRepository}'s own

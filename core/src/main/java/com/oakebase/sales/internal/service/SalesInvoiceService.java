@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_LINE_NOT_FOUND;
+import static com.oakebase.sales.internal.error.SalesError.DELIVERY_LINE_NOT_INVOICEABLE;
 import static com.oakebase.sales.internal.error.SalesError.SALES_INVOICE_NOT_FOUND;
 
 /**
@@ -138,6 +139,19 @@ public class SalesInvoiceService {
                 // belonging to a delivery for a different customer must not be distinguishable from
                 // one that simply isn't there.
                 throw DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line", deliveryLineId);
+            }
+            // CRITICAL (module-auditor, live): neither half of a reversal pair may ever be billed.
+            // A delivery that has been reversed no longer represents goods that left the warehouse —
+            // reversing gives stock back and restores the order's own capacity, but nothing before
+            // this checked whether the line being invoiced belonged to the delivery that was
+            // reversed, so AR and revenue posted for stock physically back on the shelf. The mirror
+            // (reversal) delivery's own lines are equally unbillable — they represent goods coming
+            // back, not going out, even though DeliveryLine.quantity is stored positive for both.
+            if (deliveries.existsByReversalOfId(line.getDeliveryId())
+                    || deliveries.findReversalOfIdById(line.getDeliveryId()).isPresent()) {
+                throw new DomainException(DELIVERY_LINE_NOT_INVOICEABLE,
+                        "delivery line " + deliveryLineId + "'s delivery has been reversed, or is "
+                                + "itself a reversal, and cannot be billed");
             }
             UUID warehouseId = deliveries.findWarehouseIdById(line.getDeliveryId())
                     .orElseThrow(() -> new IllegalStateException(

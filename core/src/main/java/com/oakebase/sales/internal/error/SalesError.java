@@ -42,10 +42,16 @@ public enum SalesError implements ErrorCode {
             "At least one line of this delivery has already been billed on a sales invoice — "
                     + "reversing it now would leave COGS and accounts receivable dangling for goods "
                     + "that no longer exist. Correct the invoice first, or use a manual adjusting entry."),
+    DELIVERY_RESERVATION_INSUFFICIENT("SALES.DELIVERY_RESERVATION_INSUFFICIENT", Problem.CONFLICT,
+            "This order line does not have enough actively reserved stock to cover the requested "
+                    + "delivery quantity."),
     SALES_INVOICE_NOT_FOUND("SALES.SALES_INVOICE_NOT_FOUND", Problem.NOT_FOUND,
             "No sales invoice exists with that id, or it is outside your scope."),
     INVOICE_EXCEEDS_DELIVERY("SALES.INVOICE_EXCEEDS_DELIVERY", Problem.CONFLICT,
             "This invoice line bills more than its delivery line still has unbilled."),
+    DELIVERY_LINE_NOT_INVOICEABLE("SALES.DELIVERY_LINE_NOT_INVOICEABLE", Problem.CONFLICT,
+            "This delivery line cannot be billed — its delivery has been reversed, or is itself a "
+                    + "reversal, so the goods it represents either came back or never actually left."),
     CUSTOMER_RECEIPT_NOT_FOUND("SALES.CUSTOMER_RECEIPT_NOT_FOUND", Problem.NOT_FOUND,
             "No customer receipt exists with that id, or it is outside your scope."),
     PAID_DOCUMENT_NOT_FOUND("SALES.PAID_DOCUMENT_NOT_FOUND", Problem.NOT_FOUND,
@@ -62,10 +68,10 @@ public enum SalesError implements ErrorCode {
     RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY(
             "SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY", Problem.VALIDATION,
             "WEEKLY requires a day of week (1-7); DAILY must not specify one."),
+    QUICK_SALE_PAYMENT_METHOD_REQUIRED("SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED", Problem.VALIDATION,
+            "paymentMethod is required when amountPaidNow is given and positive."),
     WAREHOUSE_INACTIVE("SALES.WAREHOUSE_INACTIVE", Problem.CONFLICT,
             "The warehouse does not exist, is archived, or belongs to another organization."),
-    WAREHOUSE_NOT_FOUND("SALES.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
-            "No warehouse with that id is visible to you."),
     BRANCH_INACTIVE("SALES.BRANCH_INACTIVE", Problem.CONFLICT,
             "The branch does not exist, is archived, or belongs to another organization."),
     PRODUCT_INACTIVE("SALES.PRODUCT_INACTIVE", Problem.CONFLICT,

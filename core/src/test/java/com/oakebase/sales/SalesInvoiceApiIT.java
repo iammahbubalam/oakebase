@@ -311,4 +311,77 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
                 "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ?",
                 BigDecimal.class, warehouse, product)).isEqualByComparingTo("990");
     }
+
+    @Test
+    @DisplayName("redelivering after a reversal succeeds — the reversal re-reserves what it gave back, "
+            + "instead of the next delivery 500ing on an uncovered reservation")
+    void redeliverAfterReversalSucceeds() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        JsonNode firstDelivery = deliver(orderId, lineId, "10");
+        UUID firstDeliveryId = UUID.fromString(firstDelivery.get("id").stringValue());
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + firstDeliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+        assertThat(jdbc.queryForObject(
+                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
+                BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
+
+        JsonNode secondDelivery = deliver(orderId, lineId, "10");
+        assertThat(secondDelivery.get("lines").get(0).get("quantity").decimalValue())
+                .isEqualByComparingTo("10");
+
+        JsonNode afterRedelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(afterRedelivery.get("status").stringValue()).isEqualTo("DELIVERED");
+    }
+
+    @Test
+    @DisplayName("CRITICAL: a delivery line whose delivery was reversed can no longer be invoiced — "
+            + "AR and revenue must never post for goods that came back")
+    void reversedDeliveryCannotBeInvoiced() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "10");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+        UUID deliveryLineId = UUID.fromString(delivery.get("lines").get(0).get("id").stringValue());
+        UUID reversalMirrorLineId;
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+        reversalMirrorLineId = UUID.fromString(body(reversal).get("lines").get(0).get("id").stringValue());
+        assertThat(jdbc.queryForObject(
+                "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ?",
+                BigDecimal.class, warehouse, product)).isEqualByComparingTo("1000");
+
+        MvcResult invoiceOriginal = invoice(deliveryLineId, "10", "70.0000");
+        assertThat(invoiceOriginal.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(invoiceOriginal).get("code").stringValue())
+                .isEqualTo("SALES.DELIVERY_LINE_NOT_INVOICEABLE");
+
+        MvcResult invoiceMirror = invoice(reversalMirrorLineId, "10", "70.0000");
+        assertThat(invoiceMirror.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(invoiceMirror).get("code").stringValue())
+                .isEqualTo("SALES.DELIVERY_LINE_NOT_INVOICEABLE");
+
+        assertThat(jdbc.queryForObject("select count(*) from sales.sales_invoice where organization_id = ?",
+                Integer.class, organization)).isEqualTo(0);
+        assertThat(ledger.accountBalance(arAccount, null)).isEqualByComparingTo("0.0000");
+        assertThat(ledger.accountBalance(revenueAccount, null)).isEqualByComparingTo("0.0000");
+    }
 }

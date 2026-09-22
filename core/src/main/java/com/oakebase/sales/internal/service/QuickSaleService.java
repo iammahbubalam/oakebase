@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.service;
 
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
@@ -11,7 +12,6 @@ import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.service.command.CreateSalesOrderCommand;
 import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
 import com.oakebase.sales.internal.service.command.QuickSaleCommand;
-import com.oakebase.sales.internal.service.command.QuickSaleLineCommand;
 import com.oakebase.sales.internal.service.command.RecordCustomerReceiptCommand;
 import com.oakebase.sales.internal.service.command.RecordDeliveryCommand;
 import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_METHOD_REQUIRED;
 
 /**
  * The instant-sale orchestration (plan 14's own "Why") — one call, one transaction, driving
@@ -77,6 +79,16 @@ public class QuickSaleService {
     }
 
     private QuickSaleResponse doSell(QuickSaleCommand command) {
+        // Guarded here, not left to CustomerReceipt.record's own Objects.requireNonNull — a caller
+        // mistake (amountPaidNow without paymentMethod) was surfacing as an NPE -> COMMON.UNEXPECTED
+        // 500 instead of a clean validation error (module-auditor, live; guide §6.3: guard a public
+        // method's inputs in that method, not several calls downstream).
+        if (command.amountPaidNow() != null && command.amountPaidNow().signum() > 0
+                && command.paymentMethod() == null) {
+            throw new DomainException(QUICK_SALE_PAYMENT_METHOD_REQUIRED,
+                    "amountPaidNow is " + command.amountPaidNow() + " but no paymentMethod was given");
+        }
+
         List<SalesOrderLineCommand> orderLines = command.lines().stream()
                 .map(line -> new SalesOrderLineCommand(line.productId(), line.uomId(),
                         line.quantity(), line.unitPrice()))

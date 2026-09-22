@@ -1186,11 +1186,81 @@ leaked via a plain 403 instead of the required 404. Fixed to the same READ-then-
 
 **Full `./mvnw clean verify` after slice 6: 657 tests, 0 failures, 0 errors.**
 
-Remaining, per the plan's own order: `RecurringOrderTemplate` (manual-prefill master data, no
-scheduler — a human reads it back and feeds its fields into a `quick-sale` or staged order call by
-hand). Full test suite pass (concurrency, isolation, database, rules) and
-`module-auditor`/`definition-of-done-auditor` still to run once the module is substantially
-complete, per session protocol.
+7. **`RecurringOrderTemplate`** — the last piece. Plain mutable master data, not a ledger: a saved
+   prefill ("5kg every Monday") a human reads back and feeds into a `quick-sale` or staged order
+   call, by hand — no scheduler, no cron, ever (`CLAUDE.md`'s own "Do not" list). **Deviation from
+   the plan's own literal API text**, raised and resolved during implementation, not before: the
+   plan's API-surface line said `PATCH .../{id}`, but `CLAUDE.md`'s own endpoint convention is
+   explicit — "state transitions are commands... not `PATCH status`" — and the two already-shipped
+   precedents for this exact shape of aggregate (`organization.Warehouse`, `customer.Customer`) both
+   use `PUT` for a full field-replace plus separate `POST .../archive`-style command endpoints for
+   status, never `PATCH`. Built to match those two, not the plan's shorthand: `PUT` replaces every
+   editable field (quantity/unitPrice/frequency/dayOfWeek/memo) under `ETag`/`If-Match` (no
+   `Idempotency-Key` — same convention those two aggregates already use, since a network retry of a
+   full-replace `PUT` is naturally idempotent by construction, unlike a ledger-posting command);
+   `POST .../pause`, `.../resume`, `.../archive` are separate command endpoints. `ARCHIVED` is
+   terminal — no un-archive, a new template is created instead. `frequency`/`dayOfWeek` pairing
+   (`WEEKLY` requires a day 1-7, `DAILY` forbids one) is enforced in the aggregate as a stricter
+   business rule than the migration's own `CHECK` (which only forbids a day for `DAILY`, but never
+   *requires* one for `WEEKLY`) — the DB constraint is a floor, not a ceiling.
+
+**Full `./mvnw clean verify` after slice 7 — every planned piece of plan 14 now shipped: 664 tests,
+0 failures, 0 errors.**
+
+Next: `module-auditor` and `definition-of-done-auditor`, per session protocol, before this module is
+called done. Full concurrency/isolation/database test files (`SalesConcurrencyIT`,
+`SalesIsolationIT`, `SalesDatabaseIT`, mirroring `purchasing`'s own three) are still outstanding —
+each individual `*ApiIT` above covers its own document's golden path and rejections, but the
+project's own nine-test list (concurrency races, cross-org isolation with a non-superadmin token,
+`forbid_mutation()` proof) has not been exercised as a dedicated pass yet, the same order
+`purchasing` followed in plan 12.
+
+### 2026-09-22 — `module-auditor` and `definition-of-done-auditor` run against plan 14, one CRITICAL
+and five real HIGH/MEDIUM findings fixed same day; `definition-of-done-auditor` returned NO-GO first pass
+
+Both agents run per session protocol steps 6–7, independently, against the just-shipped 7-slice
+module. Both converged on the same CRITICAL and two of the same HIGH findings from different
+angles; `definition-of-done-auditor` additionally ran the full checklist and returned **NO-GO** on
+the first pass — the first time this project's own audit has returned that verdict rather than
+"done with recorded gaps." All findings below were verified independently (grep/read against the
+actual shipped code) before being accepted, not taken on the agents' word alone, and every fix
+below has its own new regression test proving it, not just the fix itself.
+
+| Finding | Fix |
+|---|---|
+| **CRITICAL (both agents, live) — a delivery line whose delivery was reversed, or the reversal's own lines, could still be invoiced.** Measured: deliver 10 → reverse (stock correctly returns to 1000) → invoice the same line anyway → 201, `Dr AR 700 / Cr Sales Revenue 700` posted for stock physically back in the warehouse. `SalesInvoiceService.doRecord` never checked reversal state on either half of the pair. | `DeliveryRepository.findReversalOfIdById` (new) plus the existing `existsByReversalOfId` both checked per line before locking it; new code `SALES.DELIVERY_LINE_NOT_INVOICEABLE` refuses billing a delivery line whose delivery has been reversed, or that is itself a reversal mirror. `SalesInvoiceApiIT.reversedDeliveryCannotBeInvoiced` proves both halves refused, AR/revenue stay zero. |
+| **HIGH (both agents, live) — cancelling or closing a `SalesOrder` never released its stock reservation.** A cancelled `CONFIRMED` order's hold survived the full 7-day window, blocking other buyers from stock nobody would ever collect. | `SalesOrderService.releaseActiveReservations` (new) — walks every still-`ACTIVE` reservation for the order and calls `ReservationService.release`, which is a no-op on anything already consumed/released (safe to call unconditionally for both `cancel`'s nothing-reserved-yet case and `close`'s partially-consumed-remainder case). `SalesOrderApiIT.cancelReleasesReservation` proves `quantity_reserved` returns to zero. |
+| **HIGH (both agents, live) — reversing a delivery never re-reserved the capacity it gave back, so the documented correction path (reverse, then redeliver) 500'd** with an `IllegalStateException` the next delivery attempt hit. | `DeliveryService.reReserveGivenBackCapacity` (new) — re-reserves each reversed line's quantity, best-effort (skips a line that already has a leftover `ACTIVE` hold, since `ReservationService.reserve` refuses a second one on the same line; swallows a rejection from a pinned batch that became unissuable between the original delivery and the reversal, so the reversal itself — the correctness-critical half — never rolls back over a convenience feature). The residual-shortfall case that used to be an `IllegalStateException` → 500 is now a named `SALES.DELIVERY_RESERVATION_INSUFFICIENT` → 409. `SalesInvoiceApiIT.redeliverAfterReversalSucceeds` proves the full correction path now works end to end. |
+| **MEDIUM (module-auditor, live) — the credit limit was bypassable by splitting one order into two.** `requireWithinCreditLimit` compared posted AR only; two 700 orders both confirmed against a 1000 limit, since a confirmed-but-uninvoiced order contributed nothing to the figure. | New `SalesOrderRepository.sumUndeliveredValueForOtherActiveOrders` sums the undelivered value of the customer's other `CONFIRMED`/`PARTIALLY_DELIVERED` orders; added into the same comparison. Known, accepted, documented gap not fixed here: the check is still an unlocked read-then-write, so two *concurrent* confirms for the same customer can still both pass — closing that needs a customer-level lock this slice does not add. `SalesOrderApiIT.creditLimitCountsOtherConfirmedOrders` proves the split is now refused. |
+| **MEDIUM (module-auditor, live) — `amountPaidNow` without `paymentMethod` on a quick sale was an `Objects.requireNonNull` NPE → `COMMON.UNEXPECTED` 500**, not the validation error the request record's own javadoc claimed. | Guarded explicitly at the top of `QuickSaleService.doSell`, before anything is created — new code `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED`, 400. `QuickSaleApiIT.amountPaidNowWithoutPaymentMethodRejected` proves the clean refusal and that nothing is written. |
+| **MEDIUM (module-auditor, live) — one delivery request naming the same `salesOrderLineId` twice failed on the raw `delivery_line_once_per_batch` constraint** (`COMMON.VALIDATION_FAILED`) instead of a service check, even though `SalesOrder.recordDelivery`'s own summing already treats it as one legal request. | `DeliveryService.doDeliver` now merges `command.lines()` by `salesOrderLineId` before calling `consumeAgainstReservations`, so a split request (4 + 3) is treated as one call for 7, matching what the aggregate already validated. `DeliveryApiIT.sameOrderLineTwiceInOneDeliveryIsMerged` proves one merged `DeliveryLine` of 7, not a constraint violation. |
+| LOW (module-auditor) — two false javadocs claimed a rule-16 visibility check happened in `SalesOrderService.lockForDelivery`/`DeliveryService`'s class doc; it never did — the real check is in `DeliveryService.doDeliver`. | Both reworded to state what's actually true: `lockForDelivery` is deliberately unguarded, the caller checks visibility. |
+| LOW — dead `SALES.WAREHOUSE_NOT_FOUND` error code, published in the catalog, thrown nowhere. | Removed; catalog regenerated. |
+| LOW — `RecurringOrderTemplateService.getById` loaded the template twice (`requireRead` then `require`, discarding the first result). | `requireRead` now returns the loaded entity; `getById` uses it directly. |
+| LOW — `CustomerStatementApiIT`'s cross-organization test's own `@DisplayName` claimed a comparison ("refused the same way a fake one is") the test body never actually asserted — only the foreign-customer call was checked, never a fake id. | Added the fake-id assertion alongside the existing foreign-customer one, both asserting the identical `SALES.CUSTOMER_INACTIVE`. |
+| LOW — two unused imports (`DeliveryService`'s `ArrayList`, `QuickSaleService`'s `QuickSaleLineCommand`). | Removed. |
+| LOW — a committed `docs/core/CODE_AUDIT_LOG.md` entry (AUD-01, P0) asserted the exact erasure-collision compile error the `customerStatementFor` rename (plan 14, slice 5) was specifically designed to avoid from the start — the build has been green throughout; the entry described a risk that was designed around, not a shipped-then-fixed defect. | Corrected in place (kept, not deleted — "append, don't rewrite history"), marked resolved with the actual reasoning, its fix recommendation marked not-applicable. |
+
+`ZzAuditProbeIT.java` — a five-probe reproduction file both agents independently ran against the
+code to produce the live evidence above, left in the working tree deliberately as the reproducer —
+deleted once every probe was promoted into a real, correctly-asserting regression test in the
+relevant `*ApiIT` file (`SalesOrderApiIT` ×2, `SalesInvoiceApiIT` ×2, `DeliveryApiIT` ×1,
+`QuickSaleApiIT` ×1).
+
+**Still open, not fixed this pass** (both agents flagged, neither blocks the fixes above): the
+module's own stated exit criterion — an end-to-end purchase→sale test across one organization
+(`PROGRESS.md`'s own Phase 5 "Exit criterion: Test 9 passes") — does not exist; every sales
+integration test still authenticates as `SUPER_ADMIN`, so the module's entire authorization surface
+(every `has(READ, …)`/`require(SELL, …)` branch) is read-verified but not run-verified by any test;
+`SalesConcurrencyIT`/`SalesIsolationIT`/`SalesDatabaseIT` (mirroring `purchasing`'s own three) are
+still outstanding, as already recorded above; the Phase 5 checklist below and the header's stale
+build figure need updating; `internal/service` holding four non-service utility `@Component`s
+alongside six real services (identical shape to `purchasing`, never stated as an accepted
+deviation) is unresolved either way, project-wide, not sales-specific.
+
+**Full `./mvnw clean verify` after these fixes: 670 tests, 0 failures, 0 errors** (net +6 over the
+664 slice-7 count — six new regression tests, one per fix, plus the two added assertions in the
+`CustomerStatementApiIT` fix).
 
 ---
 

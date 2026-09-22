@@ -24,4 +24,13 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      *  (plan 14). */
     @Query("select d.warehouseId from Delivery d where d.id = :id")
     Optional<UUID> findWarehouseIdById(UUID id);
+
+    /**
+     * {@code SalesInvoiceService} confirms a delivery line it's about to bill isn't itself a
+     * reversal mirror — {@code null} means it's a genuine delivery, non-null names the original it
+     * reverses. Empty only if {@code id} doesn't exist (the caller already confirmed it does, via
+     * {@code findForUpdate} on the line).
+     */
+    @Query("select d.reversalOfId from Delivery d where d.id = :id")
+    Optional<UUID> findReversalOfIdById(UUID id);
 }

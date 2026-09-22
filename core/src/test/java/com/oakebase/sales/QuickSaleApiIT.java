@@ -214,6 +214,24 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("amountPaidNow without paymentMethod is a clean validation error, not an NPE-driven 500")
+    void amountPaidNowWithoutPaymentMethodRejected() throws Exception {
+        MvcResult result = postJson(QUICK_SALE, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}],
+                 "amountPaidNow":375.0000}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(result).get("code").stringValue())
+                .isEqualTo("SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED");
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sales.sales_order where organization_id = ? and customer_id = ?",
+                Integer.class, organization, customer)).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("replaying the same key creates nothing again — order, delivery, invoice and "
             + "receipt all stay at one row each")
     void replayCreatesNothing() throws Exception {

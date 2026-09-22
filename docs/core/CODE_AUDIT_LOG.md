@@ -11,7 +11,7 @@
 
 | ID | Finding Title | Severity | Location | Systemic or Isolated? |
 |---|---|:---:|---|:---:|
-| **AUD-01** | Java Method Erasure Return Type Collision in `LedgerQueryImpl` | **P0 (Blocker)** | `accounting/.../LedgerQueryImpl.java:36` | Isolated to `accounting` |
+| **AUD-01** | ~~Java Method Erasure Return Type Collision in `LedgerQueryImpl`~~ **RESOLVED — never actually shipped this way, see entry** | ~~P0 (Blocker)~~ | `accounting/.../LedgerQueryImpl.java:258` (`customerStatementFor`) | Not applicable |
 | **AUD-02** | Cross-Schema SQL Join Violation in `BatchExpirySweeper` | **P1 (High)** | `inventory/.../BatchExpirySweeper.java:55` | Isolated to `inventory` |
 | **AUD-03** | Unimplemented Invariant Check on Fiscal Period Close | **P1 (High)** | `accounting/.../FiscalCalendarService.java:97` | Isolated to `accounting` |
 | **AUD-04** | Stranded Outbox Events (Missing Poller & Event Dispatcher) | **P1 (High)** | `platform` schema (`V1__baseline.sql:84`) | System-wide impact |
@@ -27,6 +27,17 @@
 ---
 
 ### AUD-01: Java Method Erasure Return Type Collision in `LedgerQueryImpl`
+
+> **RESOLVED — this entry describes a defect that does not exist in the shipped code, and the
+> build is green.** Flagged by a `module-auditor` pass (2026-09-22) during the plan 14 audit: the
+> collision below never compiled this way — `CustomerExposureQuery`'s new method was named
+> `customerStatementFor` from the start, specifically to avoid it (recorded in `docs/core/PROGRESS.md`'s
+> plan 14 section, and in that method's own javadoc). `./mvnw clean verify` passes at HEAD. This
+> entry is kept, not deleted (append, don't rewrite history — the same convention `PROGRESS.md`'s
+> own decision log uses), as a record that the described risk was correctly designed around before
+> it ever shipped, not that it shipped and was later fixed. **The recommendation in §3 below (extract
+> a separate `CustomerExposureQueryImpl` bean) was not applied and is not needed** — the rename
+> alone resolves the erasure clash on one shared class.
 
 #### 1. The Exact Problem Found Here
 - **File**: `core/src/main/java/com/oakebase/accounting/internal/service/LedgerQueryImpl.java`

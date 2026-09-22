@@ -102,8 +102,7 @@ public class RecurringOrderTemplateService {
     // ---------------------------------------------------------------- queries
 
     public RecurringOrderTemplateResponse getById(UUID id) {
-        requireRead(id);
-        return toResponse(require(id));
+        return toResponse(requireRead(id));
     }
 
     public List<RecurringOrderTemplateResponse> listFor(UUID organizationId, UUID customerId) {
@@ -132,7 +131,7 @@ public class RecurringOrderTemplateService {
         return template;
     }
 
-    private void requireRead(UUID id) {
+    private RecurringOrderTemplate requireRead(UUID id) {
         RecurringOrderTemplate template = require(id);
         if (!authorization.has(SalesPermission.READ, ScopeRef.organization(template.getOrganizationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
@@ -141,6 +140,7 @@ public class RecurringOrderTemplateService {
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(RECURRING_ORDER_TEMPLATE_NOT_FOUND, "recurring order template", id);
         }
+        return template;
     }
 
     private RecurringOrderTemplate require(UUID id) {

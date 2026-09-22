@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 187 | 13 |
+| 193 | 13 |
 
 ## ACCOUNTING
 
@@ -235,12 +235,19 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. Correct the invoice first, or use a manual adjusting entry. |
 | `SALES.DELIVERY_ALREADY_REVERSED` | conflict | This delivery has already been reversed. |
 | `SALES.DELIVERY_LINE_NOT_FOUND` | not_found | No line with that id exists on this delivery. |
+| `SALES.DELIVERY_LINE_NOT_INVOICEABLE` | conflict | This delivery line cannot be billed — its delivery has been reversed, or is itself a reversal, so the goods it represents either came back or never actually left. |
 | `SALES.DELIVERY_NOT_FOUND` | not_found | No delivery exists with that id, or it is outside your scope. |
+| `SALES.DELIVERY_RESERVATION_INSUFFICIENT` | conflict | This order line does not have enough actively reserved stock to cover the requested delivery quantity. |
 | `SALES.INVOICE_EXCEEDS_DELIVERY` | conflict | This invoice line bills more than its delivery line still has unbilled. |
 | `SALES.OVER_DELIVERY` | conflict | This delivery would take a line's total delivered quantity above what was ordered. |
 | `SALES.PAID_DOCUMENT_NOT_FOUND` | not_found | No sales invoice exists with that id for this customer, or it is outside your scope. |
 | `SALES.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
+| `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED` | validation | paymentMethod is required when amountPaidNow is given and positive. |
+| `SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED` | conflict | This recurring order template is archived and can no longer be edited or reused — create a new one instead. |
+| `SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY` | validation | WEEKLY requires a day of week (1-7); DAILY must not specify one. |
+| `SALES.RECURRING_ORDER_TEMPLATE_NOT_ACTIVE` | conflict | This recurring order template is not ACTIVE, so it cannot be paused. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND` | not_found | No recurring order template exists with that id, or it is outside your scope. |
+| `SALES.RECURRING_ORDER_TEMPLATE_NOT_PAUSED` | conflict | This recurring order template is not PAUSED, so it cannot be resumed. |
 | `SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED` | conflict | This organization's chart of accounts has no active account mapped to a role this posting needs. Configure it before posting sales documents. |
 | `SALES.SALES_INVOICE_NOT_FOUND` | not_found | No sales invoice exists with that id, or it is outside your scope. |
 | `SALES.SALES_ORDER_ALREADY_CANCELLED` | conflict | This sales order is already cancelled. |
@@ -250,7 +257,6 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.SALES_ORDER_NOT_DRAFT` | conflict | This sales order is no longer DRAFT. |
 | `SALES.SALES_ORDER_NOT_FOUND` | not_found | No sales order exists with that id, or it is outside your scope. |
 | `SALES.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
-| `SALES.WAREHOUSE_NOT_FOUND` | not_found | No warehouse with that id is visible to you. |
 
 ## SUPPLIER
 

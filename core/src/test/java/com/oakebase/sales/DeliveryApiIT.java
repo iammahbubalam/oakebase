@@ -243,6 +243,28 @@ class DeliveryApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("one delivery naming the same order line twice is merged, not raced against itself "
+            + "into a raw database constraint violation")
+    void sameOrderLineTwiceInOneDeliveryIsMerged() throws Exception {
+        JsonNode order = createAndConfirmOrder(customer, product, "10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        MvcResult result = postJson(DELIVERIES, key(), """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":4},{"salesOrderLineId":"%s","quantity":3}]}
+                """.formatted(orderId, lineId, lineId));
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        JsonNode delivery = body(result);
+        assertThat(delivery.get("lines")).hasSize(1);
+        assertThat(delivery.get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("7");
+
+        JsonNode afterDelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(afterDelivery.get("lines").get(0).get("deliveredQuantity").decimalValue())
+                .isEqualByComparingTo("7");
+    }
+
+    @Test
     @DisplayName("a FEFO reservation split across two batches at confirm() is walked back into two "
             + "delivery lines for one requested order line, each at its own batch's cost")
     void fefoSplitProducesMultipleDeliveryLines() throws Exception {

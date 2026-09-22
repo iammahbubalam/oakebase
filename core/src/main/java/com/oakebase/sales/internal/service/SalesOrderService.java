@@ -7,6 +7,9 @@ import com.oakebase.catalog.api.view.ConvertedLine;
 import com.oakebase.customer.api.query.CreditPolicyQuery;
 import com.oakebase.inventory.api.command.ReservationService;
 import com.oakebase.inventory.api.command.ReserveStockCommand;
+import com.oakebase.inventory.api.query.ReservationQuery;
+import com.oakebase.inventory.api.type.ReservationStatus;
+import com.oakebase.inventory.api.view.StockReservationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -65,6 +68,7 @@ public class SalesOrderService {
     private final CreditPolicyQuery creditPolicy;
     private final CustomerExposureQuery customerExposure;
     private final ReservationService reservations;
+    private final ReservationQuery reservationQuery;
     private final SequenceService sequences;
     private final AuthorizationService authorization;
     private final AuditLog audit;
@@ -74,7 +78,8 @@ public class SalesOrderService {
     SalesOrderService(SalesOrderRepository orders, SalesValidation validation, ProductQuery products,
                       UomConverter uomConverter, CreditPolicyQuery creditPolicy,
                       CustomerExposureQuery customerExposure, ReservationService reservations,
-                      SequenceService sequences, AuthorizationService authorization, AuditLog audit,
+                      ReservationQuery reservationQuery, SequenceService sequences,
+                      AuthorizationService authorization, AuditLog audit,
                       IdempotencyGuard idempotency, SalesMetrics metrics) {
         this.orders = orders;
         this.validation = validation;
@@ -83,6 +88,7 @@ public class SalesOrderService {
         this.creditPolicy = creditPolicy;
         this.customerExposure = customerExposure;
         this.reservations = reservations;
+        this.reservationQuery = reservationQuery;
         this.sequences = sequences;
         this.authorization = authorization;
         this.audit = audit;
@@ -162,6 +168,23 @@ public class SalesOrderService {
         return order;
     }
 
+    /**
+     * Compares the customer's credit limit against posted AR <strong>plus</strong> the undelivered
+     * value of every other order of theirs already {@code CONFIRMED}/{@code PARTIALLY_DELIVERED} —
+     * not posted AR alone. {@code outstandingReceivable} only ever sees invoiced amounts; a
+     * confirmed-but-not-yet-delivered order has already committed real stock and real intent to
+     * bill, so leaving it out let a customer split one over-limit order into several under-limit
+     * ones, each individually passing (module-auditor, live: two 700 orders both confirmed against
+     * a 1000 limit).
+     *
+     * <p><strong>Known, accepted gap, not fixed here:</strong> this check reads live with no lock
+     * across the customer's other orders (only the one order being confirmed is row-locked), so two
+     * concurrent {@code confirm} calls for the same customer can both read the same pre-write
+     * exposure and both pass — the identical class of race plan 13's own payment allocation was
+     * eventually proven to be serialized by a different lock already in the call path, not by a
+     * dedicated one. No such incidental serialization exists here; closing it for real needs a
+     * customer-level lock this slice does not add.
+     */
     private void requireWithinCreditLimit(SalesOrder order) {
         Optional<BigDecimal> limit = creditPolicy.creditLimitOf(order.getCustomerId());
         if (limit.isEmpty()) {
@@ -169,14 +192,17 @@ public class SalesOrderService {
         }
         BigDecimal outstanding = customerExposure.outstandingReceivable(order.getOrganizationId(),
                 order.getCustomerId());
-        BigDecimal projected = outstanding.add(order.total());
+        BigDecimal committedElsewhere = orders.sumUndeliveredValueForOtherActiveOrders(
+                order.getCustomerId(), order.getId(),
+                List.of(SalesOrderStatus.CONFIRMED, SalesOrderStatus.PARTIALLY_DELIVERED));
+        BigDecimal projected = outstanding.add(committedElsewhere).add(order.total());
         if (projected.compareTo(limit.get()) > 0) {
             throw DomainException.conflict(CREDIT_LIMIT_EXCEEDED,
                     "confirming order " + order.getOrderNo() + " would take customer "
                             + order.getCustomerId() + "'s outstanding receivable to " + projected
                             + ", past their credit limit of " + limit.get(),
-                    Map.of("outstanding", outstanding, "orderTotal", order.total(),
-                            "creditLimit", limit.get()));
+                    Map.of("outstanding", outstanding, "committedElsewhere", committedElsewhere,
+                            "orderTotal", order.total(), "creditLimit", limit.get()));
         }
     }
 
@@ -186,6 +212,7 @@ public class SalesOrderService {
                 id, 200, SalesOrderResponse.class, () -> {
                     SalesOrder order = requireLockedForOrgAction(id, SalesPermission.MANAGE);
                     order.cancel();
+                    releaseActiveReservations(order.getId());
                     orders.flush();
                     return toResponse(order);
                 });
@@ -197,9 +224,28 @@ public class SalesOrderService {
                 id, 200, SalesOrderResponse.class, () -> {
                     SalesOrder order = requireLockedForOrgAction(id, SalesPermission.MANAGE);
                     order.close();
+                    releaseActiveReservations(order.getId());
                     orders.flush();
                     return toResponse(order);
                 });
+    }
+
+    /**
+     * Gives back every still-{@code ACTIVE} reservation this order holds — module-auditor, live: a
+     * cancelled {@code CONFIRMED} order's hold otherwise survives untouched for the full 7-day
+     * {@link #RESERVATION_HOLD} window, making stock nobody will ever collect unsellable to anyone
+     * else in the meantime. {@link ReservationService#release} is a no-op on a reservation already
+     * {@code CONSUMED}/{@code RELEASED}/{@code EXPIRED} (its own javadoc — "so an order-cancel
+     * command can call this unconditionally"), so this needs no branch for {@code cancel}'s
+     * nothing-reserved-yet case (a {@code DRAFT} order) versus {@code close}'s
+     * partially-consumed-remainder case: both just release whatever is still {@code ACTIVE}.
+     */
+    private void releaseActiveReservations(UUID orderId) {
+        for (StockReservationView reservation : reservationQuery.findBySourceDoc("SALES_ORDER", orderId)) {
+            if (reservation.status() == ReservationStatus.ACTIVE) {
+                reservations.release(reservation.id());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- queries
@@ -254,8 +300,10 @@ public class SalesOrderService {
 
     // ---------------------------------------------------------------- helpers
 
-    /** For {@code DeliveryService} — locks and returns the order, having already confirmed it
-     *  belongs to the caller's own organization. */
+    /** For {@code DeliveryService} — locks and returns the order. Deliberately unguarded: no
+     *  visibility check happens here, so the caller must confirm READ itself before revealing
+     *  anything this returns (rule 16) — module-auditor: an earlier version of this javadoc claimed
+     *  the opposite, that the check already happened here, which it never did. */
     SalesOrder lockForDelivery(UUID id) {
         return orders.findForUpdate(id)
                 .orElseThrow(() -> DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id));

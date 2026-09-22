@@ -215,6 +215,53 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("cancelling a CONFIRMED order releases its stock reservation")
+    void cancelReleasesReservation() throws Exception {
+        JsonNode order = createOrder(customer, "10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()));
+        assertThat(jdbc.queryForObject(
+                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
+                BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
+
+        MvcResult cancelled = perform(post(SALES_ORDERS + "/" + orderId + "/cancel")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(cancelled.getResponse().getStatus()).isEqualTo(200);
+
+        assertThat(jdbc.queryForObject(
+                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
+                BigDecimal.class, warehouse, product)).isEqualByComparingTo("0");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from inventory.stock_reservation where source_doc_id = ? and status = 'ACTIVE'",
+                Integer.class, orderId)).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("the credit limit counts other CONFIRMED orders' undelivered value, not just posted AR "
+            + "— splitting one over-limit order into two under-limit ones is refused")
+    void creditLimitCountsOtherConfirmedOrders() throws Exception {
+        jdbc.update("update customer.customer set credit_limit = 1000 where id = ?", customer);
+        JsonNode first = createOrder(customer, "10", "70.0000"); // 700
+        UUID firstId = UUID.fromString(first.get("id").stringValue());
+        MvcResult firstConfirm = perform(post(SALES_ORDERS + "/" + firstId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(firstConfirm.getResponse().getStatus()).isEqualTo(200);
+
+        JsonNode second = createOrder(customer, "10", "70.0000"); // another 700; 1400 total > 1000
+        UUID secondId = UUID.fromString(second.get("id").stringValue());
+        MvcResult secondConfirm = perform(post(SALES_ORDERS + "/" + secondId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(secondConfirm.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(secondConfirm).get("code").stringValue()).isEqualTo("SALES.CREDIT_LIMIT_EXCEEDED");
+
+        JsonNode secondReread = body(perform(get(SALES_ORDERS + "/" + secondId)).andReturn());
+        assertThat(secondReread.get("status").stringValue()).isEqualTo("DRAFT");
+    }
+
+    @Test
     @DisplayName("replaying the same key on create returns the stored order, creates nothing")
     void replayCreatesNothing() throws Exception {
         String idempotencyKey = key();
