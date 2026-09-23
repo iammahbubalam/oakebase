@@ -52,6 +52,7 @@ class SalesIsolationIT extends AbstractIntegrationTest {
     private static final String SALES_INVOICES = "/api/v1/sales-invoices";
     private static final String CUSTOMER_RECEIPTS = "/api/v1/customer-receipts";
     private static final String RECURRING_ORDER_TEMPLATES = "/api/v1/recurring-order-templates";
+    private static final String QUICK_SALE = "/api/v1/sales-orders/quick-sale";
 
     @Autowired
     private MockMvc mvc;
@@ -521,6 +522,141 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("a caller holding SELL but not MANAGE_TEMPLATES cannot create a recurring order "
+            + "template — module-auditor, second pass: this permission gate was never exercised")
+    void sellDoesNotImplyManageTemplates() throws Exception {
+        UUID sellOnlyAccount = TestIdentities.account(jdbc, "sellonly2", organizationA);
+        UUID sellOnlyRole = TestIdentities.role(jdbc, "SALS2", "Sell Only 2", organizationA,
+                "SALES.READ", "SALES.SELL");
+        TestIdentities.assign(jdbc, sellOnlyAccount, sellOnlyRole, "ORGANIZATION", organizationA);
+        String sellOnlyBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, sellOnlyAccount);
+
+        MvcResult result = mvc.perform(post(RECURRING_ORDER_TEMPLATES)
+                        .header(HttpHeaders.AUTHORIZATION, sellOnlyBearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                                 "productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000,
+                                 "frequency":"WEEKLY","dayOfWeek":1}
+                                """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom)))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("a caller holding READ but not MANAGE cannot cancel or close a sales order — "
+            + "module-auditor, second pass: this permission gate was never exercised")
+    void readDoesNotImplyManageForCancelOrClose() throws Exception {
+        UUID orderId = createAndConfirmOrder(organizationA, branchA, warehouseA, customerA);
+
+        UUID readOnlyAccount = TestIdentities.account(jdbc, "readonly", organizationA);
+        UUID readOnlyRole = TestIdentities.role(jdbc, "SALR", "Read Only", organizationA, "SALES.READ");
+        TestIdentities.assign(jdbc, readOnlyAccount, readOnlyRole, "ORGANIZATION", organizationA);
+        String readOnlyBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, readOnlyAccount);
+
+        MvcResult cancelResult = mvc.perform(post(SALES_ORDERS + "/" + orderId + "/cancel")
+                        .header(HttpHeaders.AUTHORIZATION, readOnlyBearer)
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(cancelResult.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(cancelResult.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("COMMON.FORBIDDEN");
+
+        MvcResult closeResult = mvc.perform(post(SALES_ORDERS + "/" + orderId + "/close")
+                        .header(HttpHeaders.AUTHORIZATION, readOnlyBearer)
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(closeResult.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(closeResult.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("a caller who can see the delivery (org READ) but holds no SELL at its own "
+            + "warehouse cannot reverse it — module-auditor, second pass: this permission gate was "
+            + "never exercised")
+    void cannotReverseWithoutSellAtTheDeliverysWarehouse() throws Exception {
+        UUID orderId = createAndConfirmOrder(organizationA, branchA, warehouseA, customerA);
+        String orderJson = asStaff(get(SALES_ORDERS + "/" + orderId)).andReturn()
+                .getResponse().getContentAsString();
+        UUID lineId = UUID.fromString(JsonPath.read(orderJson, "$.lines[0].id"));
+
+        MvcResult delivery = asStaff(post(DELIVERIES)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                                 "lines":[{"salesOrderLineId":"%s","quantity":5}]}
+                                """.formatted(orderId, lineId)))
+                .andReturn();
+        assertThat(delivery.getResponse().getStatus()).isEqualTo(201);
+        UUID deliveryId = UUID.fromString(JsonPath.read(
+                delivery.getResponse().getContentAsString(), "$.id"));
+
+        // Org-level READ (the delivery is genuinely visible) but SELL only at the OTHER warehouse.
+        UUID otherWarehouseSeller = TestIdentities.account(jdbc, "otherseller", organizationA);
+        UUID readRole = TestIdentities.role(jdbc, "SALOR", "Read Org", organizationA, "SALES.READ");
+        TestIdentities.assign(jdbc, otherWarehouseSeller, readRole, "ORGANIZATION", organizationA);
+        UUID otherWarehouseRole = TestIdentities.role(jdbc, "SALOW", "Sell At Other Warehouse",
+                organizationA, "SALES.SELL");
+        TestIdentities.assign(jdbc, otherWarehouseSeller, otherWarehouseRole, "WAREHOUSE", warehouseAOther);
+        String otherWarehouseBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, otherWarehouseSeller);
+
+        MvcResult reversal = mvc.perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header(HttpHeaders.AUTHORIZATION, otherWarehouseBearer)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(reversal.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("quick-sale: SELL alone is enough to sell with no payment; RECEIVE is separately "
+            + "required the moment amountPaidNow is given — module-auditor, second pass: this "
+            + "segregation was never exercised through the quick-sale path specifically")
+    void quickSaleRequiresReceiveOnlyWhenPayingNow() throws Exception {
+        UUID sellOnlyAccount = TestIdentities.account(jdbc, "quicksell", organizationA);
+        UUID sellOnlyRole = TestIdentities.role(jdbc, "SALQ", "Quick Sell Only", organizationA,
+                "SALES.READ", "SALES.SELL");
+        TestIdentities.assign(jdbc, sellOnlyAccount, sellOnlyRole, "ORGANIZATION", organizationA);
+        String sellOnlyBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, sellOnlyAccount);
+
+        MvcResult unpaid = mvc.perform(post(QUICK_SALE)
+                        .header(HttpHeaders.AUTHORIZATION, sellOnlyBearer)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                                 "occurredAt":"2026-09-22T14:00:00Z",
+                                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]}
+                                """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom)))
+                .andReturn();
+        assertThat(unpaid.getResponse().getStatus()).isEqualTo(201);
+
+        MvcResult paid = mvc.perform(post(QUICK_SALE)
+                        .header(HttpHeaders.AUTHORIZATION, sellOnlyBearer)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                                 "occurredAt":"2026-09-22T14:00:00Z",
+                                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}],
+                                 "amountPaidNow":150.0000,"paymentMethod":"CASH"}
+                                """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom)))
+                .andReturn();
+        assertThat(paid.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(paid.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("COMMON.FORBIDDEN");
     }
 

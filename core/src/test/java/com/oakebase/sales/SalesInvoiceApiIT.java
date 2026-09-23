@@ -536,6 +536,14 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
                 select count(*) from inventory.stock_reservation
                 where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
                 """, Integer.class, lineId)).isEqualTo(0);
+
+        MvcResult secondDeliveryAttempt = postJson(DELIVERIES, key(), """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T17:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":6}]}
+                """.formatted(orderId, lineId));
+        assertThat(secondDeliveryAttempt.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(secondDeliveryAttempt).get("code").stringValue())
+                .isEqualTo("SALES.DELIVERY_RESERVATION_INSUFFICIENT");
     }
 
     @Test
@@ -642,5 +650,68 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
                 Integer.class, organization)).isEqualTo(0);
         assertThat(ledger.accountBalance(arAccount, null)).isEqualByComparingTo("0.0000");
         assertThat(ledger.accountBalance(revenueAccount, null)).isEqualByComparingTo("0.0000");
+    }
+
+    @Test
+    @DisplayName("invoicing against a delivery line id that doesn't exist is refused")
+    void invoiceAgainstUnknownDeliveryLineRejected() throws Exception {
+        MvcResult result = invoice(UUID.randomUUID(), "5", "70.0000");
+        assertThat(result.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.DELIVERY_LINE_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("cancelling a partially delivered order is refused — correct it with a reversal instead")
+    void cancelPartiallyDeliveredOrderRejected() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        deliver(orderId, lineId, "4");
+
+        MvcResult result = perform(post(SALES_ORDERS + "/" + orderId + "/cancel")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(result).get("code").stringValue())
+                .isEqualTo("SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED");
+
+        JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(reread.get("status").stringValue()).isEqualTo("PARTIALLY_DELIVERED");
+    }
+
+    @Test
+    @DisplayName("closing an order with nothing delivered yet is refused — cancel it instead")
+    void closeOrderWithNothingDeliveredRejected() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+
+        MvcResult result = perform(post(SALES_ORDERS + "/" + orderId + "/close")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(result).get("code").stringValue())
+                .isEqualTo("SALES.CANNOT_CLOSE_NOTHING_DELIVERED");
+    }
+
+    @Test
+    @DisplayName("closing an already-closed order is refused")
+    void closeAlreadyClosedOrderRejected() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        deliver(orderId, lineId, "4");
+
+        MvcResult firstClose = perform(post(SALES_ORDERS + "/" + orderId + "/close")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(firstClose.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(firstClose).get("status").stringValue()).isEqualTo("CLOSED");
+
+        MvcResult secondClose = perform(post(SALES_ORDERS + "/" + orderId + "/close")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(secondClose.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(secondClose).get("code").stringValue())
+                .isEqualTo("SALES.SALES_ORDER_ALREADY_CLOSED");
     }
 }

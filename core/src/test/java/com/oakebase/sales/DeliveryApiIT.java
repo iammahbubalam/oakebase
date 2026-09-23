@@ -326,4 +326,37 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         JsonNode afterDelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(afterDelivery.get("status").stringValue()).isEqualTo("DELIVERED");
     }
+
+    @Test
+    @DisplayName("delivering against an order still in DRAFT (never confirmed) is refused")
+    void deliverAgainstUnconfirmedOrderRejected() throws Exception {
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        JsonNode order = body(created);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        MvcResult result = deliver(orderId, lineId, "5");
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.SALES_ORDER_NOT_CONFIRMED");
+        assertThat(jdbc.queryForObject("select count(*) from sales.delivery where sales_order_id = ?",
+                Integer.class, orderId)).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("delivering against a line id that doesn't belong to the order is refused")
+    void deliverAgainstUnknownLineRejected() throws Exception {
+        JsonNode order = createAndConfirmOrder(customer, product, "10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+
+        MvcResult result = deliver(orderId, UUID.randomUUID(), "5");
+        assertThat(result.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.SALES_ORDER_LINE_NOT_FOUND");
+        assertThat(jdbc.queryForObject("select count(*) from sales.delivery where sales_order_id = ?",
+                Integer.class, orderId)).isEqualTo(0);
+    }
 }

@@ -6,6 +6,9 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +24,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,10 +34,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * HTTP vertical slice for {@code SalesOrder}'s own lifecycle — create, confirm (credit check +
- * reservation), cancel. {@code Delivery}/{@code SalesInvoice}/{@code CustomerReceipt} land in later
- * slices; this file only proves the piece that exists so far. Fixtures are raw SQL, never built
- * through a service, same reasoning every other {@code *ApiIT} in this codebase already gives.
+ * HTTP vertical slice for {@code SalesOrder}'s own lifecycle — create (including the validation
+ * every posting site in this module shares: active branch/warehouse/product), confirm (credit
+ * check + reservation), cancel, and the keyset-paginated list endpoint. {@code
+ * cancel}/{@code close}'s downstream interaction with a real {@code Delivery} lives in {@code
+ * SalesInvoiceApiIT} instead, which already has delivery/accounting fixtures set up. Fixtures are
+ * raw SQL, never built through a service, same reasoning every other {@code *ApiIT} in this
+ * codebase already gives.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -48,6 +57,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     private String bearer;
     private UUID organization;
@@ -123,6 +134,12 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
 
     private String key() {
         return UUID.randomUUID().toString();
+    }
+
+    private Statistics statistics() {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        return statistics;
     }
 
     private JsonNode createOrder(UUID customerId, String quantity, String unitPrice) throws Exception {
@@ -290,5 +307,151 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
                 """.formatted(organization, branch, warehouse, customer, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(428);
+    }
+
+    @Test
+    @DisplayName("confirming an already-CONFIRMED order a second time (outside idempotency replay) is refused")
+    void confirmAlreadyConfirmedOrderRejected() throws Exception {
+        JsonNode order = createOrder(customer, "10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()));
+
+        MvcResult second = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(second.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(second).get("code").stringValue()).isEqualTo("SALES.SALES_ORDER_NOT_DRAFT");
+    }
+
+    @Test
+    @DisplayName("creating an order against an archived branch, warehouse, or product is refused")
+    void createAgainstInactiveReferencesRejected() throws Exception {
+        UUID archivedBranch = jdbc.queryForObject("""
+                INSERT INTO organization.branch (organization_id, code, name, status)
+                VALUES (?, ?, 'Closed Branch', 'ARCHIVED') RETURNING id
+                """, UUID.class, organization, unique("ABR"));
+        UUID archivedWarehouse = jdbc.queryForObject("""
+                INSERT INTO organization.warehouse (organization_id, code, name, status)
+                VALUES (?, ?, 'Closed Store', 'ARCHIVED') RETURNING id
+                """, UUID.class, organization, unique("AWH"));
+        UUID archivedProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id, status)
+                VALUES (?, ?, 'Discontinued', ?, 'ARCHIVED') RETURNING id
+                """, UUID.class, organization, unique("APRD"), baseUom);
+
+        MvcResult branchResult = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
+                """.formatted(organization, archivedBranch, warehouse, customer, product, baseUom));
+        assertThat(branchResult.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(branchResult).get("code").stringValue()).isEqualTo("SALES.BRANCH_INACTIVE");
+
+        MvcResult warehouseResult = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, archivedWarehouse, customer, product, baseUom));
+        assertThat(warehouseResult.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(warehouseResult).get("code").stringValue()).isEqualTo("SALES.WAREHOUSE_INACTIVE");
+
+        MvcResult productResult = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, archivedProduct, baseUom));
+        assertThat(productResult.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(productResult).get("code").stringValue()).isEqualTo("SALES.PRODUCT_INACTIVE");
+    }
+
+    @Test
+    @DisplayName("GET /sales-orders does not issue one extra statement per order — "
+            + "SalesOrderRepository fetch-joins lines instead of lazy-loading them per row")
+    void listDoesNotIssueOneQueryPerOrder() throws Exception {
+        createOrder(customer, "1", "100.0000");
+        Statistics stats = statistics();
+        stats.clear();
+        MvcResult resultForOne = perform(get(SALES_ORDERS).param("organizationId", organization.toString()))
+                .andReturn();
+        long statementsForOne = stats.getPrepareStatementCount();
+        assertThat(resultForOne.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(resultForOne).get("entries")).hasSize(1);
+
+        for (int i = 0; i < 9; i++) {
+            createOrder(customer, "1", "100.0000");
+        }
+        stats.clear();
+        MvcResult resultForTen = perform(get(SALES_ORDERS).param("organizationId", organization.toString()))
+                .andReturn();
+        long statementsForTen = stats.getPrepareStatementCount();
+        assertThat(resultForTen.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(resultForTen).get("entries")).hasSize(10);
+        assertThat(body(resultForTen).get("nextCursorId").isNull()).isTrue();
+
+        // Fixed cost (the id page, then one fetch-joined rows query) that does not scale with row
+        // count — mirrors purchasing.PurchasingApiIT.listDoesNotIssueOneQueryPerOrder exactly.
+        assertThat(statementsForTen).isEqualTo(statementsForOne);
+    }
+
+    @Test
+    @DisplayName("the list endpoint keyset-paginates: a page-sized limit returns a cursor, and paging "
+            + "through it visits every order exactly once, newest first")
+    void listPaginatesWithACursor() throws Exception {
+        List<UUID> createdIds = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            JsonNode order = createOrder(customer, "1", "100.0000");
+            createdIds.add(UUID.fromString(order.get("id").stringValue()));
+        }
+
+        List<UUID> seen = new ArrayList<>();
+        String cursorOccurredAt = null;
+        String cursorId = null;
+        for (int page = 0; page < 10 && (page == 0 || cursorId != null); page++) {
+            MockHttpServletRequestBuilder request = get(SALES_ORDERS)
+                    .param("organizationId", organization.toString())
+                    .param("limit", "2");
+            if (cursorId != null) {
+                request = request.param("cursorOccurredAt", cursorOccurredAt).param("cursorId", cursorId);
+            }
+            JsonNode pageBody = body(perform(request).andReturn());
+            pageBody.get("entries").forEach(entry -> seen.add(UUID.fromString(entry.get("id").stringValue())));
+
+            JsonNode nextId = pageBody.get("nextCursorId");
+            if (nextId == null || nextId.isNull()) {
+                cursorId = null;
+            } else {
+                cursorId = nextId.stringValue();
+                cursorOccurredAt = pageBody.get("nextCursorOccurredAt").stringValue();
+            }
+        }
+
+        List<UUID> expectedNewestFirst = new ArrayList<>(createdIds);
+        Collections.reverse(expectedNewestFirst);
+        assertThat(seen).containsExactlyElementsOf(expectedNewestFirst);
+    }
+
+    @Test
+    @DisplayName("the list endpoint filters by status when asked")
+    void listFiltersByStatus() throws Exception {
+        JsonNode draftOrder = createOrder(customer, "1", "100.0000");
+        JsonNode confirmedOrder = createOrder(customer, "1", "100.0000");
+        UUID confirmedId = UUID.fromString(confirmedOrder.get("id").stringValue());
+        perform(post(SALES_ORDERS + "/" + confirmedId + "/confirm").header("Idempotency-Key", key()));
+
+        JsonNode confirmedOnly = body(perform(get(SALES_ORDERS)
+                        .param("organizationId", organization.toString())
+                        .param("status", "CONFIRMED"))
+                .andReturn());
+        List<UUID> confirmedIds = new ArrayList<>();
+        confirmedOnly.get("entries").forEach(e -> confirmedIds.add(UUID.fromString(e.get("id").stringValue())));
+        assertThat(confirmedIds).containsExactly(confirmedId);
+
+        JsonNode draftOnly = body(perform(get(SALES_ORDERS)
+                        .param("organizationId", organization.toString())
+                        .param("status", "DRAFT"))
+                .andReturn());
+        List<UUID> draftIds = new ArrayList<>();
+        draftOnly.get("entries").forEach(e -> draftIds.add(UUID.fromString(e.get("id").stringValue())));
+        assertThat(draftIds).containsExactly(UUID.fromString(draftOrder.get("id").stringValue()));
     }
 }

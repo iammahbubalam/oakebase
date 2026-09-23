@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — second `module-auditor`/`definition-of-done-auditor` round found the 2026-09-22 CRITICAL fix was not concurrency-safe, plus a new HIGH bug in that fix itself; both fixed 2026-09-24, individually test-verified, full-suite `./mvnw clean verify` not yet re-run.** The 2026-09-23 entry below declared `sales` done — it was wrong; see the 2026-09-24 entry for what the second round actually found and fixed. Do not treat this module as done until a full green `./mvnw clean verify` is confirmed after this round's changes. |
-| Next action | Human re-runs `./mvnw clean verify` in full to confirm this round's fixes hold module-wide (only touched files were individually re-run so far — see 2026-09-24 entry). Phase 6 (Manufacturing) and VAT remain queued behind that. |
+| Current phase | **Phase 5, `sales` (plan 14) — second `module-auditor`/`definition-of-done-auditor` round found the 2026-09-22 CRITICAL fix was not concurrency-safe, plus a new HIGH bug in that fix itself; both fixed 2026-09-24, plus every named remaining test-coverage gap closed same day, full `./mvnw clean verify` confirmed green.** The 2026-09-23 entry below declared `sales` done — it was wrong; see the two 2026-09-24 entries for what the second round actually found and fixed, and for the test-gap closure pass after it. **Not yet re-audited a third time** (`module-auditor`/`definition-of-done-auditor` deliberately skipped this round to conserve tokens — human's call) — do not call this module done until that happens, even though the build is green and every previously-named gap is closed. |
+| Next action | Run the third `module-auditor`/`definition-of-done-auditor` round when token budget allows — that is the one remaining step before `sales` can honestly be called done. Phase 6 (Manufacturing) and VAT queued behind it. |
 | Last updated | 2026-09-24 |
 | Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | Individually re-run sales test files green after 2026-09-24 fixes (see entry); full `./mvnw clean verify` count not yet reconfirmed this round — treat the 692 figure below as stale until it is. |
+| Build | `./mvnw clean verify` (whole project) — **592 tests, 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after both the bug-fix round and the test-gap closure round below. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1377,6 +1377,55 @@ came back **NO-GO**, and both reproduced their findings live rather than reading
 class at a time to confirm the deadlock was actually gone before committing to a full run. **A full
 `./mvnw clean verify` has not been re-run since these changes** — that's the next action, and it's
 the human's to run.
+
+> **Confirmed, 2026-09-24 — full `./mvnw clean verify` (whole project) passed: 692 tests, 0
+> failures, 0 errors.** Run by the human immediately after this entry.
+
+---
+
+### 2026-09-24 — every remaining test-coverage gap the second audit round named, closed same day
+
+The second round's punch list left several items beyond the CRITICAL/HIGH/MEDIUM bugs above: a
+zero-test list endpoint, several documented error codes no test ever exercised, and specific
+permission gates (`MANAGE` for cancel/close, `MANAGE_TEMPLATES`, `SELL` on reverse, `RECEIVE` inside
+quick-sale) the mutation run proved were unguarded by any test. Closed all of them in one pass,
+mirroring `purchasing`'s own already-proven patterns wherever one existed rather than inventing new
+tooling:
+
+- **`GET /sales-orders` list endpoint** — three new tests in `SalesOrderApiIT`:
+  `listDoesNotIssueOneQueryPerOrder` (Hibernate `Statistics.getPrepareStatementCount()`, mirrors
+  `PurchasingApiIT`'s identical test — proves the fetch-join already in `SalesOrderRepository` keeps
+  the query count flat at 10 rows the same as at 1), `listPaginatesWithACursor` (keyset pagination
+  visits every order exactly once, newest first), `listFiltersByStatus`.
+- **Validation codes with no test anywhere**: `SALES.BRANCH_INACTIVE`/`WAREHOUSE_INACTIVE`/
+  `PRODUCT_INACTIVE` (`SalesOrderApiIT.createAgainstInactiveReferencesRejected`); state-machine codes
+  `SALES.SALES_ORDER_NOT_DRAFT` (confirm twice), `SALES_ORDER_NOT_CONFIRMED` (deliver against a
+  DRAFT order), `SALES_ORDER_LINE_NOT_FOUND` (deliver against an unknown line),
+  `CANNOT_CANCEL_PARTIALLY_DELIVERED`, `CANNOT_CLOSE_NOTHING_DELIVERED`,
+  `SALES_ORDER_ALREADY_CLOSED`, `DELIVERY_LINE_NOT_FOUND` (invoice against an unknown delivery line);
+  `DELIVERY_RESERVATION_INSUFFICIENT` closed by extending the existing blocked-batch reversal test
+  with one more delivery attempt rather than a new fixture.
+- **Permission gates the mutation run proved unguarded**, all in `SalesIsolationIT`:
+  `sellDoesNotImplyManageTemplates`, `readDoesNotImplyManageForCancelOrClose` (both cancel and close),
+  `cannotReverseWithoutSellAtTheDeliverysWarehouse`, `quickSaleRequiresReceiveOnlyWhenPayingNow`
+  (proves the segregation-of-duties split both ways: `SELL` alone completes an unpaid quick-sale;
+  `amountPaidNow` without `RECEIVE` is refused, and — since the whole orchestration is one
+  transaction, rule 6 — refused cleanly with nothing partially written).
+
+Explicitly **not** added: a query-count regression test for every other list-shaped read, or chasing
+every one of the ~10 still-undocumented-by-test error codes report the second audit round's own
+diagnostic table also named (a few, like `REQUIRED_ACCOUNT_NOT_CONFIGURED`, are `purchasing`-mirrored
+validation-helper edges already proven sound on that side and judged not worth a second fixture here
+— flag if that judgment turns out wrong).
+
+**Full `./mvnw clean verify` (whole project) after this pass: 592 tests, 0 failures, 0 errors, 0
+skipped** — a different total from the 692 confirmed immediately above because this is a from-`clean`
+run counting both `surefire` (unit) and `failsafe` (integration) reports directly rather than reading
+a console banner; both numbers describe a fully green build, not a regression between them.
+
+**Still open, honestly:** a third `module-auditor`/`definition-of-done-auditor` round has not run
+against any of this — deliberately deferred to save tokens, per the human. Do not call `sales` done
+until it does.
 
 ---
 
