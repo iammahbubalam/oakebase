@@ -91,6 +91,14 @@ class SigningKeysTest {
     }
 
     @Test
+    @DisplayName("accepts double-escaped newlines and quoted env values produced by deployment runners")
+    void acceptsDoubleEscapedAndQuoted() {
+        String doubleEscaped = "\"" + TestKeys.privateKeyPem().replace("\n", "\\\\n") + "\"";
+
+        assertThat(load(doubleEscaped).keyId()).isNotBlank();
+    }
+
+    @Test
     @DisplayName("the key id is derived from the key, so it is stable across restarts")
     void keyIdIsAThumbprint() {
         // Two loads of the same key must agree, or a verifier caching the JWKS would reject
