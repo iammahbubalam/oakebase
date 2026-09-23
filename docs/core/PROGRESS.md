@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5 done — `sales` shipped (plan 14), V1's own exit criterion (Test 9) met.** One universal order-to-cash system — the same `SalesOrder`/`Delivery`/`SalesInvoice`/`CustomerReceipt` chain serves a staged sale, an instant `quick-sale`, and a recurring customer's manually-fed template, confirmed directly with the human after an earlier draft wrongly split them into parallel systems. Shipped across 7 slices, then a same-day `module-auditor`/`definition-of-done-auditor` fix round (one CRITICAL, five HIGH/MEDIUM, all fixed 2026-09-22), then a follow-up pass adding the concurrency/isolation/database/end-to-end tests both audits flagged as still outstanding (2026-09-23) — full detail in the decision log below. **V1 feature scope is now complete**; Phase 6 (Manufacturing) is next. |
-| Next action | Phase 6 — Manufacturing (production/BOM), confirmed with the human as the immediate next phase, not deferred indefinitely (see Phase 6 section below) — or, before that, VAT's real rules once an accountant is available (deferred, not abandoned; research already done, `docs/core/research/vat-tax-architecture.md`). |
-| Last updated | 2026-09-23 |
+| Current phase | **Phase 5, `sales` (plan 14) — second `module-auditor`/`definition-of-done-auditor` round found the 2026-09-22 CRITICAL fix was not concurrency-safe, plus a new HIGH bug in that fix itself; both fixed 2026-09-24, individually test-verified, full-suite `./mvnw clean verify` not yet re-run.** The 2026-09-23 entry below declared `sales` done — it was wrong; see the 2026-09-24 entry for what the second round actually found and fixed. Do not treat this module as done until a full green `./mvnw clean verify` is confirmed after this round's changes. |
+| Next action | Human re-runs `./mvnw clean verify` in full to confirm this round's fixes hold module-wide (only touched files were individually re-run so far — see 2026-09-24 entry). Phase 6 (Manufacturing) and VAT remain queued behind that. |
+| Last updated | 2026-09-24 |
 | Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw verify` — 692 tests green |
+| Build | Individually re-run sales test files green after 2026-09-24 fixes (see entry); full `./mvnw clean verify` count not yet reconfirmed this round — treat the 692 figure below as stale until it is. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1286,9 +1286,97 @@ document set and permission shape:
 | `SalesConcurrencyIT` | Test 4 — the four races plan 14 itself named in its own "Tests" section, all run under real concurrent load via two-thread `MockMvc` races (not called directly, mirroring `PurchasingConcurrencyIT`'s own reasoning: this module publishes no `api/` surface, and HTTP is the real boundary a concurrent caller races across): two deliveries over-claiming one order line's remaining capacity (`SalesOrderRepository.findForUpdate`); two invoices over-billing one delivery line (`DeliveryLineRepository.findForUpdate`); two receipts over-allocating one invoice's remaining balance (the same `AllocationServiceImpl` mechanism plan 13's own audit already proved, now exercised through `sales` for the first time); two quick sales for the literal last unit of stock (`ReservationService.reserve`'s own row lock). All four: exactly one winner, the loser gets the correctly-named domain error, never a raw constraint violation or a 500. |
 
 **Full `./mvnw clean verify` after this pass: 692 tests, 0 failures, 0 errors** (net +22 over the
-670 audit-fix count: 1 end-to-end + 12 isolation + 5 database + 4 concurrency). `sales` is now done
-by the project's own definition-of-done standard — every box the 2026-09-22 NO-GO named as blocking
-is closed. Phase 5's checklist (above) and the header table are both updated to match.
+670 audit-fix count: 1 end-to-end + 12 isolation + 5 database + 4 concurrency).
+
+> **Superseded, 2026-09-24 — this entry's closing claim was wrong.** "`sales` is now done... every
+> box the 2026-09-22 NO-GO named as blocking is closed" did not hold: a second audit round the same
+> day these tests were written found the 2026-09-22 CRITICAL fix was proven fixed only for
+> *sequential* requests, not concurrent ones, plus a genuine HIGH bug inside the CRITICAL fix's own
+> best-effort re-reservation. See the entry below. Left here rather than rewritten — the tests this
+> entry describes are all real and still pass; the closing verdict on top of them was premature.
+
+---
+
+### 2026-09-23 → 2026-09-24 — second `module-auditor`/`definition-of-done-auditor` round on `sales`: the CRITICAL fix above wasn't concurrency-safe, plus a new HIGH bug inside its own remedy, both fixed and individually test-verified
+
+Both agents were re-run, independently, once the tests above made the module look complete. Both
+came back **NO-GO**, and both reproduced their findings live rather than reading code and guessing.
+
+**What they found:**
+
+| Severity | Finding | Live repro |
+|---|---|---|
+| CRITICAL | `SalesInvoiceService.doRecord` locks the delivery lines it bills, sorted by id, before checking whether any is already reversed. `DeliveryService.doReverse` took no equivalent lock — only an unlocked read of `sumQuantityByDeliveryLineId`. An invoice and a reversal of the same delivery could both pass their own check and both commit: AR and revenue posted for stock that was also, in the same instant, physically returned to the warehouse. | Parked an invoice mid-flight holding a sequence-row lock from a second connection, reversed concurrently: both returned `201`. |
+| HIGH | The 2026-09-22 fix's own best-effort re-reservation (`reReserveGivenBackCapacity`) didn't work as designed. `ReservationServiceImpl.reserve` is `@Transactional` on another bean; when it throws, Spring marks the *shared* transaction rollback-only before the caller's own `catch` block ever runs — catching the exception object does nothing to that mark. Two ordinary triggers: (a) a FEFO-split original delivery leaves two mirror lines for one order line, and the old per-line loop re-checked a stale "already held" snapshot taken once before the whole loop, so the second line always hit `RESERVATION_ALREADY_HELD` against the first line's own just-committed reservation; (b) a batch that became `BLOCKED`/`EXPIRED` between delivery and reversal (a recall is the likeliest reason to reverse at all) made the pinned-batch `reserve` call throw `BATCH_NOT_ACTIVE`. Either way: `500 COMMON.UNEXPECTED` (`UnexpectedRollbackException`), the entire reversal rolled back — contradicting the fix's own javadoc, which claimed the opposite. | Two-batch product, deliver split across both, reverse → 500. Single-batch product, deliver, block the batch, reverse → 500. |
+| MEDIUM | Credit limit blind to delivered-but-uninvoiced value: `requireWithinCreditLimit` compared `ordered - delivered`, and its status list stopped at `PARTIALLY_DELIVERED` — a fully `DELIVERED`, never-invoiced order dropped out of the check entirely. | Limit 1000; order A delivered in full (700), never invoiced; order B confirms for another 700. `200 CONFIRMED` — 1400 of goods against a 1000 limit. |
+| MEDIUM | `SalesInvoiceService.doRecord` checked branch/customer/delivery-line existence before any permission check — an unauthorized caller could fingerprint real vs. fake foreign ids by which of three different error codes came back, one probe at a time (rule 16). Every other command method in this module (`SalesOrderService.doCreate`, `CustomerReceiptService.doRecord`, `RecurringOrderTemplateService`) checks its primary permission first; this was the one exception. | Read, not reproduced by execution. |
+| LOW | Reversing a reversal mirror hit the raw DB `CHECK` constraint (`409 COMMON.VALIDATION_FAILED`) instead of the intended `SALES.CANNOT_REVERSE_A_REVERSAL` — `order.recordReversal` ran and flushed before `Delivery.reverse()`'s own guard got a chance to fire. | Deliver, reverse, reverse the mirror → wrong code. |
+| MEDIUM | `SalesIsolationIT` (2026-09-23) asserted less than its own `@DisplayName`s and the entry above claimed: 4 of 5 rule-16 checks (delivery/invoice/receipt/template) asserted status 404 only, never code equality. A mutation run (SELL checks deleted, close's reservation-release removed, out-of-scope reads switched to the wrong error code) passed all 58 sales integration tests unchanged — none of those regressions would have been caught. | Mutation-tested, 58/58 green with real regressions injected. |
+| LOW | `SalesOrderService.releaseActiveReservations`'s own comment claimed `ReservationService.release` is a no-op on `CONSUMED` — its own interface javadoc says the opposite (throws `RESERVATION_NOT_ACTIVE`); safe only because of the `ACTIVE`-only filter already there. Plus two misleading test `@DisplayName`s (a trial-balance assertion described as "throughout" when it's asserted once at the end; an invoice race described as "full quantity" when it bills 15 of 20). | Read. |
+
+**Fixes, same day:**
+
+- **CRITICAL** — `DeliveryService.doReverse` now locks every line of the delivery being reversed
+  (`DeliveryLineRepository.findForUpdate`, sorted by id — the same lock and ordering
+  `SalesInvoiceService.doRecord` already took) *before* checking whether any line is already
+  invoiced. Whichever request acquires the locks first now wins; the other blocks, then correctly
+  refuses once it re-reads. New deterministic test,
+  `SalesConcurrencyIT.concurrentInvoiceAndReverseAreRacedNotBothApplied`.
+- **HIGH** — rebuilt `reReserveGivenBackCapacity` from scratch, twice. First attempt moved the
+  re-reservation into a separate `@Transactional(propagation = REQUIRES_NEW)` bean
+  (`BestEffortReReservation`), mirroring `identity.SessionRevocations` — this compiled, passed a
+  quick check, and then **hung every test that reached it** under a real run: `doReverse` posts the
+  delivery's stock `RECEIPT` (locking the `stock_balance` row) immediately before calling this
+  method; `REQUIRES_NEW` opens a genuinely separate connection, which then blocked waiting for a row
+  lock the caller's own (merely suspended, not committed) transaction was still holding, while the
+  caller was blocked waiting for the call to return — a self-deadlock, confirmed via `jstack` thread
+  dump, not a hang the test suite was just being slow about. Deleted `BestEffortReReservation`
+  entirely. The real fix: `reReserveGivenBackCapacity` now groups by distinct order line (not by
+  mirror `DeliveryLine`, which is what caused the stale-snapshot double-reserve), releases that
+  line's `ACTIVE` reservations, and **checks `inventory.StockAvailabilityQuery.availableAcrossBatches`
+  before ever calling `reserve`**, rather than calling it and catching a failure — nothing here calls
+  `reserve` unless it's already known to have enough to draw from, so there is normally nothing to
+  catch and no second transaction to deadlock against. Documented, accepted residual gap (mirrors
+  `requireWithinCreditLimit`'s own precedent for a similar unclosed race): `availableAcrossBatches`
+  sums every `ACTIVE` batch, but `reserve`'s own FEFO pass additionally excludes a batch expiring
+  before the reservation's `expiresAt` (the shelf-life floor) — a batch `ACTIVE` yet expiring within
+  the 7-day hold could still make `reserve` throw despite passing this check. Left as a 500 on that
+  one narrow path, not closed here — no data corruption either way (transaction rolls back cleanly),
+  just a rare retry, and far better than the deadlock or the silent-poison bug either previous
+  design produced on the common path. Three new regression tests in `SalesInvoiceApiIT`:
+  `reversingAFefoSplitDeliverySucceeds`, `reversingADeliveryWhoseBatchWasSubsequentlyBlockedSucceeds`,
+  `reverseThenRedeliverFullRemainingAfterPartialDeliverySucceeds`.
+- **MEDIUM (credit limit)** — `SalesOrderRepository.sumUndeliveredValueForOtherActiveOrders` replaced
+  by two queries, `sumOrderedValueForOtherOrders`/`sumInvoicedValueForOtherOrders`; exposure per open
+  order is now `ordered - invoiced` (not `ordered - delivered`), and the open-status list gained
+  `DELIVERED`. A line's delivery status no longer matters to the credit check, only whether it's
+  been billed. New test: `SalesInvoiceApiIT.creditLimitCountsDeliveredButUninvoicedOrders`.
+- **MEDIUM (auth ordering)** — `SalesInvoiceService.doRecord` now requires `SalesPermission.READ` at
+  the organization as its literal first line, before any validation or locking — matching the
+  module's own established pattern (every other command method checks its primary permission first).
+  `QuickSaleService`'s javadoc updated to note this (every real quick-sale account is expected to
+  hold org-level READ alongside its warehouse-scoped SELL already, per the module's own two-tier
+  grant convention — confirmed `QuickSaleApiIT` still green, it runs as `SUPER_ADMIN`). New test:
+  `SalesInvoiceApiIT.recordingWithNoReadPermissionIsRefusedBeforeAnyValidation`.
+- **LOW (reverse-a-reversal)** — `DeliveryService.doReverse` now checks
+  `original.getReversalOfId() != null` first, before touching the order at all. New test:
+  `SalesInvoiceApiIT.reversingAReversalMirrorIsRefused`.
+- **MEDIUM (isolation test gaps)** — `SalesIsolationIT`'s four status-only rule-16 checks
+  (delivery/invoice/receipt/template) now compare error codes against a genuinely nonexistent id,
+  matching the sales-order check's own pattern. Three new tests added:
+  `confirmAnotherWarehousesOrderWithoutSellIsRefused`,
+  `invoiceAgainstAnotherWarehousesDeliveryWithoutSellIsRefused`,
+  `closingAnOrderReleasesItsReservation` (the module's own `close()` had zero coverage anywhere
+  before this).
+- **LOW** — `SalesOrderService.releaseActiveReservations`'s comment corrected; the two misleading
+  test `@DisplayName`s reworded to match what they actually assert.
+
+**Verification so far — individually, not the whole suite:** `SalesInvoiceApiIT` (12/12),
+`SalesOrderApiIT` (9/9), `SalesIsolationIT` (15/15), `SalesConcurrencyIT` (5/5), `DeliveryApiIT`
+(4/4), `QuickSaleApiIT` (4/4), `SalesDatabaseIT` (5/5) — every file this round touched, re-run one
+class at a time to confirm the deadlock was actually gone before committing to a full run. **A full
+`./mvnw clean verify` has not been re-run since these changes** — that's the next action, and it's
+the human's to run.
 
 ---
 

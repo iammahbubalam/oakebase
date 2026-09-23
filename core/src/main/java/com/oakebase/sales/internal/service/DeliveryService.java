@@ -12,6 +12,7 @@ import com.oakebase.inventory.api.command.ReservationService;
 import com.oakebase.inventory.api.command.ReserveStockCommand;
 import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.ReservationQuery;
+import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockMovementView;
@@ -83,7 +84,7 @@ public class DeliveryService {
     private final SalesOrderService salesOrders;
     private final ReservationQuery reservationQuery;
     private final ReservationService reservationService;
-    private final BestEffortReReservation reReservation;
+    private final StockAvailabilityQuery availability;
     private final StockLedger stockLedger;
     private final PostingService posting;
     private final LedgerQuery ledger;
@@ -97,7 +98,7 @@ public class DeliveryService {
 
     DeliveryService(DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
                     SalesOrderService salesOrders, ReservationQuery reservationQuery,
-                    ReservationService reservationService, BestEffortReReservation reReservation,
+                    ReservationService reservationService, StockAvailabilityQuery availability,
                     StockLedger stockLedger, PostingService posting, LedgerQuery ledger,
                     SalesRequiredAccounts requiredAccounts, SalesInvoiceLineRepository invoiceLines,
                     SequenceService sequences, AuthorizationService authorization, AuditLog audit,
@@ -107,7 +108,7 @@ public class DeliveryService {
         this.salesOrders = salesOrders;
         this.reservationQuery = reservationQuery;
         this.reservationService = reservationService;
-        this.reReservation = reReservation;
+        this.availability = availability;
         this.stockLedger = stockLedger;
         this.posting = posting;
         this.ledger = ledger;
@@ -292,26 +293,46 @@ public class DeliveryService {
 
     /**
      * Re-reserves the capacity a reversal just gave back, one call per distinct order line touched
-     * (never per mirror {@code DeliveryLine} — see {@link BestEffortReReservation}'s own javadoc for
-     * why that used to double-reserve a FEFO-split line), so a later delivery attempt against it can
-     * actually draw from it — module-auditor, live: without this, the documented correction path
-     * ("reverse a mis-keyed delivery, then deliver correctly") 500'd, because {@code
-     * order.recordReversal} restores the aggregate's own {@code remaining()} capacity but nothing
-     * ever restored the reservation {@link #consumeAgainstReservations} needs to actually fulfil it.
+     * (never per mirror {@code DeliveryLine} — a FEFO-split original delivery leaves two mirror
+     * lines for one order line, and re-checking a snapshot taken once before the whole loop used to
+     * try reserving that same order line twice, the second call always hitting {@code
+     * RESERVATION_ALREADY_HELD} against the first call's own just-committed reservation), so a later
+     * delivery attempt against it can actually draw from it — module-auditor, live: without this at
+     * all, the documented correction path ("reverse a mis-keyed delivery, then deliver correctly")
+     * 500'd, because {@code order.recordReversal} restores the aggregate's own {@code remaining()}
+     * capacity but nothing ever restored the reservation {@link #consumeAgainstReservations} needs
+     * to actually fulfil it.
      *
-     * <p>Best-effort by design: the reversal itself (the stock physically posted back, the capacity
-     * restored on the order) is the correctness-critical half and must always succeed; re-reserving
-     * is a convenience that lets the very next delivery attempt go through smoothly. {@link
-     * BestEffortReReservation#reReserve} runs in its own {@code REQUIRES_NEW} transaction precisely
-     * so a failure there (the only batch that held this stock is now blocked, or on-hand somehow
-     * doesn't cover the full {@code remaining()}) rolls back only that isolated attempt, not this
-     * reversal — caught here, logged, and left as the same uncovered-shortfall {@code
-     * DELIVERY_RESERVATION_INSUFFICIENT} 409 the caller would see on their next delivery attempt
-     * regardless. A plain {@code try/catch} around a direct call to {@code ReservationService.reserve}
-     * used to sit here instead and did not work: {@code reserve} is {@code @Transactional} on
-     * another bean, so throwing from it marked the shared transaction rollback-only before this
-     * method's own {@code catch} ever ran, turning every one of these failures into a full 500 that
-     * undid the reversal itself (module-auditor, live — two reproduced cases).
+     * <p><strong>Pre-checks {@link StockAvailabilityQuery#availableAcrossBatches} before ever
+     * calling {@code reserve}, rather than calling it and catching a failure.</strong> Two other
+     * designs were tried and both failed, live, for reasons neither could be talked out of:
+     * <ul>
+     * <li>A plain {@code try/catch} around a direct call to {@code ReservationService.reserve} did
+     * not work: {@code reserve} is {@code @Transactional} on another bean, so throwing from it marks
+     * the shared transaction rollback-only the instant the exception leaves {@code reserve}'s own
+     * proxy — before this method's {@code catch} ever runs. Catching the exception object does not
+     * undo that mark; the whole reversal died with {@code UnexpectedRollbackException} at commit.
+     * <li>Moving the call into a separate {@code REQUIRES_NEW} bean (mirrors {@code
+     * identity.SessionRevocations}, which really does need exactly that) did not work either, for a
+     * different reason: {@code doReverse} posts this delivery's stock {@code RECEIPT} — locking the
+     * same {@code stock_balance} row this re-reservation needs — immediately before calling this
+     * method. {@code REQUIRES_NEW} opens a genuinely separate connection/transaction; that connection
+     * then blocks waiting for a row lock the caller's own (merely suspended, not committed)
+     * transaction is still holding, while the caller is blocked waiting for the call to return.
+     * Self-deadlock, reproduced live on every reversal that reached this method (thread dump: parked
+     * inside {@code reserve}'s row lock wait, caller parked on the method call one frame up) —
+     * {@code SessionRevocations} never hits this because its rows were never locked by its own caller.
+     * </ul>
+     * Checking availability first sidesteps both: nothing here ever calls {@code reserve} unless it
+     * is already known to have enough to draw from, so there is normally nothing to catch and no
+     * second transaction to deadlock against. <strong>Known, accepted gap:</strong> {@code
+     * availableAcrossBatches} sums every {@code ACTIVE} batch, but {@code reserve}'s own FEFO pass
+     * additionally excludes a batch expiring before the reservation's own {@code expiresAt} (the
+     * shelf-life floor) — a batch {@code ACTIVE} yet expiring within the 7-day hold below could pass
+     * this check and still make {@code reserve} throw. Left as a 500 on that one, narrow path rather
+     * than closed here, the same tradeoff {@link SalesOrderService#requireWithinCreditLimit} already
+     * documents for its own residual race — far better than the guaranteed deadlock or the
+     * guaranteed rollback either previous design produced on the common path.
      */
     private void reReserveGivenBackCapacity(SalesOrder order, Delivery mirror) {
         Instant expiresAt = Instant.now().plus(RESERVATION_HOLD);
@@ -322,15 +343,30 @@ public class DeliveryService {
         for (UUID orderLineId : touchedByOrderLine.keySet()) {
             SalesOrderLine orderLine = requireLine(order, orderLineId);
             BigDecimal remaining = orderLine.getOrderedQuantity().subtract(orderLine.getDeliveredQuantity());
-            try {
-                reReservation.reReserve(mirror.getWarehouseId(), orderLine.getProductId(), order.getId(),
-                        orderLineId, remaining, expiresAt);
-            } catch (DomainException e) {
-                log.warn("could not re-reserve {} of product {} for sales order line {} after "
-                                + "reversing delivery {} — the next delivery attempt against this "
-                                + "line may fall short and report DELIVERY_RESERVATION_INSUFFICIENT",
-                        remaining, orderLine.getProductId(), orderLineId, mirror.getReversalOfId(), e);
+            if (remaining.signum() <= 0) {
+                continue;
             }
+            for (StockReservationView reservation
+                    : reservationQuery.findBySourceDoc("SALES_ORDER", order.getId())) {
+                if (orderLineId.equals(reservation.sourceDocLineId())
+                        && reservation.status() == ReservationStatus.ACTIVE) {
+                    reservationService.release(reservation.id());
+                }
+            }
+            BigDecimal available = availability.availableAcrossBatches(mirror.getWarehouseId(),
+                    orderLine.getProductId());
+            if (available.compareTo(remaining) < 0) {
+                log.warn("could not re-reserve {} of product {} for sales order line {} after "
+                                + "reversing delivery {} — only {} available across active batches; "
+                                + "the next delivery attempt against this line may fall short and "
+                                + "report DELIVERY_RESERVATION_INSUFFICIENT",
+                        remaining, orderLine.getProductId(), orderLineId, mirror.getReversalOfId(),
+                        available);
+                continue;
+            }
+            reservationService.reserve(new ReserveStockCommand(mirror.getWarehouseId(),
+                    orderLine.getProductId(), null, remaining, "SALES_ORDER", order.getId(),
+                    orderLineId, expiresAt));
         }
     }
 
