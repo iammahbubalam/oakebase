@@ -93,8 +93,10 @@ public class SigningKeys {
 
     private static RSAPrivateCrtKey readPrivateKey(String pem) throws Exception {
         String base64 = pem
-                // `make jwt-keygen` emits literal backslash-n so the PEM fits one .env line.
-                .replace("\\n", "\n")
+                .replace("\\n", "")
+                .replace("\\", "")
+                .replace("\"", "")
+                .replace("'", "")
                 .replaceAll("-----(BEGIN|END) PRIVATE KEY-----", "")
                 .replaceAll("\\s", "");
 
