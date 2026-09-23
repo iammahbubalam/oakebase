@@ -251,15 +251,33 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
         assertThat(replay.getResponse().getStatus()).isEqualTo(201);
         assertThat(body(replay).get("order").get("id").stringValue()).isEqualTo(orderId.toString());
 
-        assertThat(jdbc.queryForObject("select count(*) from sales.sales_order where id = ?",
-                Integer.class, orderId)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from sales.delivery where sales_order_id = ?",
-                Integer.class, orderId)).isEqualTo(1);
+        // Filtered by organization/customer, not by the first response's own orderId — a replay bug
+        // that created a *second*, different order under the same key would leave the original row
+        // untouched, so counting only that one id could never catch it (definition-of-done-auditor,
+        // third pass: the original version of this test did exactly that for order and delivery,
+        // making those two assertions structurally unable to fail regardless of what a replay did).
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sales.sales_order where organization_id = ? and customer_id = ?",
+                Integer.class, organization, customer)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sales.delivery where organization_id = ? and customer_id = ?",
+                Integer.class, organization, customer)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
                 "select count(*) from sales.sales_invoice where organization_id = ? and customer_id = ?",
                 Integer.class, organization, customer)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
                 "select count(*) from sales.customer_receipt where organization_id = ? and customer_id = ?",
                 Integer.class, organization, customer)).isEqualTo(1);
+        // payment_allocation is what plan 14 itself names as part of what a quick-sale replay must
+        // not duplicate — the receipt count above proves the document wasn't duplicated, not that
+        // its allocation to the invoice wasn't.
+        assertThat(jdbc.queryForObject("""
+                select count(*) from accounting.payment_allocation pa
+                join sales.customer_receipt r on r.organization_id = ? and r.customer_id = ?
+                where pa.payment_journal_entry_id in (
+                    select je.id from accounting.journal_entry je
+                    where je.source_doc_type = 'RECEIPT' and je.source_doc_id = r.id
+                )
+                """, Integer.class, organization, customer)).isEqualTo(1);
     }
 }

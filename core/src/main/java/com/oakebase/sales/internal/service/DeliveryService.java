@@ -159,7 +159,17 @@ public class DeliveryService {
         for (DeliveryLineCommand line : command.lines()) {
             mergedLines.merge(line.salesOrderLineId(), line.quantity(), BigDecimal::add);
         }
-        for (Map.Entry<UUID, BigDecimal> entry : mergedLines.entrySet()) {
+        // Sorted by product id, not request order — module-auditor, third pass, live: reserve()
+        // sorts its own batch-row locks within one call, but nothing sorted the sequence of
+        // consume() calls across a delivery's own lines, so two deliveries (or a delivery and a
+        // confirm) naming the same two products in opposite order could lock the underlying
+        // stock_balance rows in opposite order and deadlock. A single deterministic order, applied
+        // everywhere this module acquires more than one stock lock per command, closes it — mirrors
+        // the identical fix in SalesOrderService.doConfirm.
+        List<Map.Entry<UUID, BigDecimal>> sortedEntries = mergedLines.entrySet().stream()
+                .sorted(Comparator.comparing(entry -> requireLine(order, entry.getKey()).getProductId()))
+                .toList();
+        for (Map.Entry<UUID, BigDecimal> entry : sortedEntries) {
             SalesOrderLine orderLine = requireLine(order, entry.getKey());
             consumeAgainstReservations(delivery, order, orderLine, entry.getValue());
         }
@@ -219,9 +229,22 @@ public class DeliveryService {
         // not anything doReverse touched — module-auditor, live: an invoice and a reversal of the
         // same delivery both returned 201, AR and revenue posted for stock physically back on the
         // shelf. Whichever side acquires these locks first now wins; the other blocks until it
-        // commits, then re-reads and correctly refuses.
+        // commits, then re-reads and correctly refuses. The same lock also serializes two concurrent
+        // reversals of this same delivery against each other.
         original.getLines().stream().map(DeliveryLine::getId).sorted()
                 .forEach(deliveryLines::findForUpdate);
+
+        // Re-checked now that the lines are locked — module-auditor, third pass, live: the early
+        // check above is read-then-write with nothing serializing it, so two concurrent reverses of
+        // the same delivery could both pass it and both block on the line lock above instead. The
+        // loser, once unblocked, used to sail past this point, call order.recordReversal on
+        // quantities already reversed once, and hit the raw sales_order_line_delivered_not_negative
+        // CHECK constraint — a 409 COMMON.VALIDATION_FAILED instead of the correct
+        // DELIVERY_ALREADY_REVERSED. With the lines now locked, this read is authoritative: the
+        // winner's mirror is already committed and visible by the time the loser reaches here.
+        if (deliveries.existsByReversalOfId(id)) {
+            throw alreadyReversed(original);
+        }
 
         // A line already billed on a sales invoice must not be reversible — doing so would receive
         // the stock back in and give the SalesOrder its capacity back while the invoice's own
@@ -287,9 +310,9 @@ public class DeliveryService {
     }
 
     /** How long a re-reservation raised by a reversal survives — same window and reasoning as
-     *  {@code SalesOrderService.RESERVATION_HOLD}, duplicated rather than exposed across services
-     *  for one constant. */
-    private static final java.time.Duration RESERVATION_HOLD = java.time.Duration.ofDays(7);
+     *  {@code SalesOrderService.RESERVATION_HOLD} (three days, not the original seven — see that
+     *  constant's own javadoc), duplicated rather than exposed across services for one constant. */
+    private static final java.time.Duration RESERVATION_HOLD = java.time.Duration.ofDays(3);
 
     /**
      * Re-reserves the capacity a reversal just gave back, one call per distinct order line touched
@@ -303,9 +326,15 @@ public class DeliveryService {
      * capacity but nothing ever restored the reservation {@link #consumeAgainstReservations} needs
      * to actually fulfil it.
      *
-     * <p><strong>Pre-checks {@link StockAvailabilityQuery#availableAcrossBatches} before ever
-     * calling {@code reserve}, rather than calling it and catching a failure.</strong> Two other
-     * designs were tried and both failed, live, for reasons neither could be talked out of:
+     * <p>Skips a line entirely once {@link SalesOrder#canAcceptReservation} says no — module-auditor,
+     * third pass, live: {@code recomputeStatus} never moves a {@code CLOSED} order back out of that
+     * status, so reversing a delivery on one restored {@code remaining()} capacity that this method
+     * used to re-reserve anyway, blocking real stock for the full hold window with nothing that could
+     * ever deliver against it again.
+     *
+     * <p><strong>Pre-checks {@link StockAvailabilityQuery#availableAcrossBatchesNotExpiringBefore}
+     * before ever calling {@code reserve}, rather than calling it and catching a failure.</strong>
+     * Two other designs were tried and both failed, live, for reasons neither could be talked out of:
      * <ul>
      * <li>A plain {@code try/catch} around a direct call to {@code ReservationService.reserve} did
      * not work: {@code reserve} is {@code @Transactional} on another bean, so throwing from it marks
@@ -325,14 +354,16 @@ public class DeliveryService {
      * </ul>
      * Checking availability first sidesteps both: nothing here ever calls {@code reserve} unless it
      * is already known to have enough to draw from, so there is normally nothing to catch and no
-     * second transaction to deadlock against. <strong>Known, accepted gap:</strong> {@code
-     * availableAcrossBatches} sums every {@code ACTIVE} batch, but {@code reserve}'s own FEFO pass
-     * additionally excludes a batch expiring before the reservation's own {@code expiresAt} (the
-     * shelf-life floor) — a batch {@code ACTIVE} yet expiring within the 7-day hold below could pass
-     * this check and still make {@code reserve} throw. Left as a 500 on that one, narrow path rather
-     * than closed here, the same tradeoff {@link SalesOrderService#requireWithinCreditLimit} already
-     * documents for its own residual race — far better than the guaranteed deadlock or the
-     * guaranteed rollback either previous design produced on the common path.
+     * second transaction to deadlock against. The first version of this pre-check called
+     * {@code availableAcrossBatches}, which does not apply {@code reserve}'s own shelf-life floor —
+     * it counted a batch expiring tomorrow the same as one expiring next year — so a routine reversal
+     * of ordinary, not-even-close-to-expiry stock could still pass the pre-check and then watch
+     * {@code reserve} throw {@code INSUFFICIENT_STOCK} anyway, refusing the whole reversal with a
+     * 409 that made no sense on an operation that was, if anything, adding stock back
+     * (module-auditor/definition-of-done-auditor, third pass, live — not a narrow edge case, routine
+     * for any product reversed within its last few days of shelf life).
+     * {@code availableAcrossBatchesNotExpiringBefore} applies the identical floor {@code reserve}
+     * itself will, so this pre-check and the call it gates now agree.
      */
     private void reReserveGivenBackCapacity(SalesOrder order, Delivery mirror) {
         Instant expiresAt = Instant.now().plus(RESERVATION_HOLD);
@@ -340,8 +371,21 @@ public class DeliveryService {
         for (DeliveryLine line : mirror.getLines()) {
             touchedByOrderLine.putIfAbsent(line.getSalesOrderLineId(), null);
         }
-        for (UUID orderLineId : touchedByOrderLine.keySet()) {
+        // Sorted by product id — same cross-command lock-ordering reasoning as doDeliver's own sort;
+        // this method also releases and re-reserves stock_balance-backed rows.
+        List<UUID> sortedOrderLineIds = touchedByOrderLine.keySet().stream()
+                .sorted(Comparator.comparing(lineId -> requireLine(order, lineId).getProductId()))
+                .toList();
+        for (UUID orderLineId : sortedOrderLineIds) {
             SalesOrderLine orderLine = requireLine(order, orderLineId);
+            if (!order.canAcceptReservation()) {
+                log.warn("not re-reserving {} of product {} for sales order line {} after reversing "
+                                + "delivery {} — order {} is {} and can no longer be delivered against",
+                        orderLine.getOrderedQuantity().subtract(orderLine.getDeliveredQuantity()),
+                        orderLine.getProductId(), orderLineId, mirror.getReversalOfId(),
+                        order.getOrderNo(), order.getStatus());
+                continue;
+            }
             BigDecimal remaining = orderLine.getOrderedQuantity().subtract(orderLine.getDeliveredQuantity());
             if (remaining.signum() <= 0) {
                 continue;
@@ -353,13 +397,13 @@ public class DeliveryService {
                     reservationService.release(reservation.id());
                 }
             }
-            BigDecimal available = availability.availableAcrossBatches(mirror.getWarehouseId(),
-                    orderLine.getProductId());
+            BigDecimal available = availability.availableAcrossBatchesNotExpiringBefore(
+                    mirror.getWarehouseId(), orderLine.getProductId(), expiresAt);
             if (available.compareTo(remaining) < 0) {
                 log.warn("could not re-reserve {} of product {} for sales order line {} after "
-                                + "reversing delivery {} — only {} available across active batches; "
-                                + "the next delivery attempt against this line may fall short and "
-                                + "report DELIVERY_RESERVATION_INSUFFICIENT",
+                                + "reversing delivery {} — only {} available across active batches not "
+                                + "expiring before the hold ends; the next delivery attempt against "
+                                + "this line may fall short and report DELIVERY_RESERVATION_INSUFFICIENT",
                         remaining, orderLine.getProductId(), orderLineId, mirror.getReversalOfId(),
                         available);
                 continue;
@@ -404,11 +448,11 @@ public class DeliveryService {
         if (remaining.signum() > 0) {
             // order.recordDelivery already validated requestedQuantity against the order line's own
             // remaining capacity, so this is always a reservation shortfall, not a bad request —
-            // reachable today (module-auditor, live) when a delivery was reversed and only partially
-            // re-reserved: doReverse re-reserves a line only when nothing else on it is ACTIVE,
-            // so a line with a genuine partial leftover hold can still fall short here on a later
-            // delivery. A named 409, never the raw 500 an IllegalStateException used to surface —
-            // this is a business state, not a defect.
+            // reachable today when a prior reversal's own re-reservation fell short (either the
+            // pre-check in reReserveGivenBackCapacity found less available than the line needed, or
+            // the order could no longer accept a reservation at all — see that method's own javadoc)
+            // and left this line under-covered. A named 409, never the raw 500 an
+            // IllegalStateException used to surface — this is a business state, not a defect.
             throw new DomainException(DELIVERY_RESERVATION_INSUFFICIENT,
                     "sales order line " + orderLine.getId() + " has insufficient active reservation "
                             + "to cover a delivery of " + requestedQuantity + " (" + remaining

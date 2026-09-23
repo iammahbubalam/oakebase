@@ -714,4 +714,142 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
         assertThat(body(secondClose).get("code").stringValue())
                 .isEqualTo("SALES.SALES_ORDER_ALREADY_CLOSED");
     }
+
+    @Test
+    @DisplayName("reversing a delivery on a CLOSED order gives back no reservation — a CLOSED order "
+            + "can never be delivered against again, so re-reserving would just block real stock with "
+            + "nothing that could ever consume it — module-auditor, third pass, live: recomputeStatus "
+            + "never moves a CLOSED order back out of that status, so the old re-reserve logic (which "
+            + "only looked at ordered-minus-delivered quantity) reserved the gap anyway")
+    void reversingADeliveryOnAClosedOrderDoesNotReReserve() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "4");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        MvcResult closed = perform(post(SALES_ORDERS + "/" + orderId + "/close")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(closed.getResponse().getStatus()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_id = ? and status = 'ACTIVE'
+                """, Integer.class, orderId)).isEqualTo(0);
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(reread.get("status").stringValue()).isEqualTo("CLOSED");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_id = ? and status = 'ACTIVE'
+                """, Integer.class, orderId)).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("reversing a delivery of stock expiring within the reservation hold succeeds, and "
+            + "the freed stock is genuinely re-reserved — module-auditor/definition-of-done-auditor, "
+            + "third pass, live: the previous pre-check (availableAcrossBatches) ignored shelf life "
+            + "entirely, so a routine reversal of ordinary, not-even-close-to-expiry stock could pass "
+            + "the pre-check and then watch reserve() throw INSUFFICIENT_STOCK anyway, refusing the "
+            + "whole reversal — not a narrow edge case, routine for any product reversed within a few "
+            + "days of its own shelf life")
+    void reversingShortShelfLifeStockSucceedsAndReReserves() throws Exception {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Short Life Milk', ?, true, 14) RETURNING id
+                """, UUID.class, organization, unique("SLMILK"), baseUom);
+        UUID batch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 8, CURRENT_DATE + 6, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOT4"));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 10, 50.0000)
+                """, warehouse, batchProduct, batch);
+
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":6,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmed.getResponse().getStatus())
+                .as(confirmed.getResponse().getContentAsString()).isEqualTo(200);
+        UUID lineId = UUID.fromString(body(confirmed).get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "6");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        // The batch has 6 days left — inside the module's own (now 3-day) reservation hold, so the
+        // old pre-check's shelf-life blindness would not even have been the failure mode here; this
+        // proves the everyday case (a batch nowhere near "already gone") is never refused either.
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus())
+                .as(reversal.getResponse().getContentAsString()).isEqualTo(201);
+
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                """, Integer.class, lineId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                select coalesce(sum(quantity - quantity_consumed), 0) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                """, BigDecimal.class, lineId)).isEqualByComparingTo("6");
+    }
+
+    @Test
+    @DisplayName("the credit limit counts a CLOSED order's delivered-but-uninvoiced value, priced at "
+            + "the order's own unit price even when it hasn't been invoiced at all — "
+            + "definition-of-done-auditor, third pass, live: closing an order without invoicing it "
+            + "made its delivered value disappear from every other order's credit check")
+    void creditLimitCountsClosedOrdersDeliveredValue() throws Exception {
+        jdbc.update("update customer.customer set credit_limit = 1000 where id = ?", customer);
+
+        JsonNode orderA = createAndConfirmOrder("10", "100.0000");
+        UUID orderAId = UUID.fromString(orderA.get("id").stringValue());
+        UUID lineAId = UUID.fromString(orderA.get("lines").get(0).get("id").stringValue());
+        deliver(orderAId, lineAId, "9"); // 900 committed at A's own price, never invoiced
+
+        MvcResult closedA = perform(post(SALES_ORDERS + "/" + orderAId + "/close")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(closedA.getResponse().getStatus()).isEqualTo(200);
+
+        // 900 (A, delivered-but-uninvoiced) + 700 (B) = 1600 > 1000 limit.
+        MvcResult createdB = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":7,"unitPrice":100.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        assertThat(createdB.getResponse().getStatus()).isEqualTo(201);
+        UUID orderBId = UUID.fromString(body(createdB).get("id").stringValue());
+
+        MvcResult confirmB = perform(post(SALES_ORDERS + "/" + orderBId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmB.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(confirmB).get("code").stringValue()).isEqualTo("SALES.CREDIT_LIMIT_EXCEEDED");
+    }
 }

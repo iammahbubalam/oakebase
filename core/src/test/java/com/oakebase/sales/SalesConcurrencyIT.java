@@ -482,4 +482,126 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
     }
+
+    @Test
+    @DisplayName("two orders listing the same two products in opposite order, confirmed at once, do "
+            + "not deadlock — module-auditor, third pass, live: reserve() sorts its own batch-row "
+            + "locks within one call, but nothing sorted the sequence of reserve() calls across an "
+            + "order's own lines, so two confirms could lock the same two stock_balance rows in "
+            + "opposite order; reproduced 30/30 runs as a genuine Postgres deadlock before the fix")
+    void concurrentMultiLineConfirmsDoNotDeadlock() throws Exception {
+        UUID productB = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Butter', ?) RETURNING id
+                """, UUID.class, organization, unique("BUTTER"), baseUom);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, 1000, 50.0000)
+                """, warehouse, productB);
+
+        MvcResult createdA = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000},
+                           {"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom,
+                productB, baseUom));
+        assertThat(createdA.getResponse().getStatus()).isEqualTo(201);
+        UUID orderAId = UUID.fromString(body(createdA).get("id").stringValue());
+
+        MvcResult createdB = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000},
+                           {"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, productB, baseUom,
+                product, baseUom));
+        assertThat(createdB.getResponse().getStatus()).isEqualTo(201);
+        UUID orderBId = UUID.fromString(body(createdB).get("id").stringValue());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> confirmA = () -> {
+                ready.countDown();
+                go.await();
+                return perform(post(SALES_ORDERS + "/" + orderAId + "/confirm")
+                                .header("Idempotency-Key", key()))
+                        .andReturn();
+            };
+            Callable<MvcResult> confirmB = () -> {
+                ready.countDown();
+                go.await();
+                return perform(post(SALES_ORDERS + "/" + orderBId + "/confirm")
+                                .header("Idempotency-Key", key()))
+                        .andReturn();
+            };
+            Future<MvcResult> a = pool.submit(confirmA);
+            Future<MvcResult> b = pool.submit(confirmB);
+            ready.await();
+            go.countDown();
+
+            MvcResult resultA = a.get(15, TimeUnit.SECONDS);
+            MvcResult resultB = b.get(15, TimeUnit.SECONDS);
+
+            assertThat(resultA.getResponse().getStatus())
+                    .as("order A confirm: " + resultA.getResponse().getContentAsString()).isEqualTo(200);
+            assertThat(resultB.getResponse().getStatus())
+                    .as("order B confirm: " + resultB.getResponse().getContentAsString()).isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("two concurrent reversals of the same delivery: exactly one succeeds, the loser gets "
+            + "DELIVERY_ALREADY_REVERSED, never a raw constraint violation — module-auditor, third "
+            + "pass, live: the existsByReversalOfId check ran before the delivery-line lock, so the "
+            + "loser reached order.recordReversal a second time and hit the raw "
+            + "sales_order_line_delivered_not_negative CHECK constraint instead")
+    void concurrentDoubleReversalGetsTheCorrectErrorCode() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        MvcResult deliveryResult = postJson(DELIVERIES, key(), """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":10}]}
+                """.formatted(orderId, lineId));
+        assertThat(deliveryResult.getResponse().getStatus()).isEqualTo(201);
+        UUID deliveryId = UUID.fromString(body(deliveryResult).get("id").stringValue());
+
+        String reverseBody = """
+                {"occurredAt":"2026-09-23T10:00:00Z"}
+                """;
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> attempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(DELIVERIES + "/" + deliveryId + "/reverse", key(), reverseBody);
+            };
+            Future<MvcResult> a = pool.submit(attempt);
+            Future<MvcResult> b = pool.submit(attempt);
+            ready.await();
+            go.countDown();
+
+            List<MvcResult> results = List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            long successes = results.stream().filter(r -> r.getResponse().getStatus() == 201).count();
+            assertThat(successes).isEqualTo(1);
+            for (MvcResult result : results) {
+                if (result.getResponse().getStatus() != 201) {
+                    assertThat(result.getResponse().getStatus()).isEqualTo(409);
+                    assertThat(body(result).get("code").stringValue())
+                            .isEqualTo("SALES.DELIVERY_ALREADY_REVERSED");
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 }

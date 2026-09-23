@@ -206,10 +206,24 @@ public class SalesOrder extends AuditableEntity {
     }
 
     private void requireDeliverable() {
-        if (status != SalesOrderStatus.CONFIRMED && status != SalesOrderStatus.PARTIALLY_DELIVERED) {
+        if (!canAcceptReservation()) {
             throw new DomainException(SALES_ORDER_NOT_CONFIRMED,
                     "sales order " + orderNo + " is " + status + ", not deliverable");
         }
+    }
+
+    /**
+     * Whether this order can still be delivered against, and so whether it makes sense to hold a
+     * stock reservation for it at all — the exact two statuses {@link #requireDeliverable} itself
+     * allows. {@code DeliveryService} calls this before re-reserving capacity a reversal gives back:
+     * {@link #recomputeStatus} deliberately never moves a {@code CLOSED}/{@code CANCELLED} order out
+     * of that terminal status, so reversing a delivery on a {@code CLOSED} order restores {@code
+     * remaining()} capacity that can never actually be delivered against again — without this check,
+     * that capacity got re-reserved anyway, blocking real stock for the full reservation hold with
+     * nothing that could ever consume it (module-auditor, third pass, live).
+     */
+    public boolean canAcceptReservation() {
+        return status == SalesOrderStatus.CONFIRMED || status == SalesOrderStatus.PARTIALLY_DELIVERED;
     }
 
     private static Map<UUID, BigDecimal> sumByLine(List<DeliveryLine> deliveryLines) {

@@ -454,4 +454,30 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         draftOnly.get("entries").forEach(e -> draftIds.add(UUID.fromString(e.get("id").stringValue())));
         assertThat(draftIds).containsExactly(UUID.fromString(draftOrder.get("id").stringValue()));
     }
+
+    @Test
+    @DisplayName("confirming a draft order for a customer archived after it was created is refused, "
+            + "not silently given unlimited credit — definition-of-done-auditor, third pass, live: "
+            + "CreditPolicyQuery.creditLimitOf returns empty for an archived customer exactly like it "
+            + "does for one with no limit configured, and the credit check used to read both the "
+            + "same way, letting an archived customer's draft confirm and deliver in full")
+    void confirmForArchivedCustomerRejected() throws Exception {
+        jdbc.update("update customer.customer set credit_limit = 1000 where id = ?", customer);
+        JsonNode order = createOrder(customer, "50", "100.0000"); // 5000, well past the 1000 limit
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+
+        jdbc.update("update customer.customer set status = 'ARCHIVED' where id = ?", customer);
+
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmed.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(confirmed).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
+
+        assertThat(jdbc.queryForObject(
+                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
+                BigDecimal.class, warehouse, product)).isEqualByComparingTo("0");
+        JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(reread.get("status").stringValue()).isEqualTo("DRAFT");
+    }
 }

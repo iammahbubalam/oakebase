@@ -6,7 +6,10 @@ import com.oakebase.platform.api.error.ErrorCode;
 import com.oakebase.platform.api.error.Problem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -173,6 +176,26 @@ public class GlobalExceptionHandler {
                 e.getMostSpecificCause().getMessage());
         return respond(HttpStatus.CONFLICT, CommonError.VALIDATION_FAILED,
                 "the request conflicts with existing data", List.of());
+    }
+
+    /**
+     * A statement waited past {@code lock_timeout} for a row another transaction held, or Postgres
+     * broke a genuine deadlock by cancelling this transaction. Neither means the request itself was
+     * wrong — the same request usually succeeds once the contention clears, unlike every other
+     * exception in this file. Without this handler both fell through to the catch-all below as a
+     * bare 500, indistinguishable from a real defect (module-auditor/definition-of-done-auditor,
+     * third pass, live: a genuine Postgres deadlock between two concurrent multi-line {@code
+     * SalesOrder} confirms, each locking two products' stock rows in the opposite order, surfaced
+     * this way before the lock-ordering fix in {@code SalesOrderService.doConfirm} — this handler is
+     * defense in depth for whatever contention shape that fix did not anticipate, not a replacement
+     * for fixing lock ordering at the source). 503, not 409: the resource itself is not in conflict,
+     * the database was just too busy to grant the lock in time.
+     */
+    @ExceptionHandler({CannotAcquireLockException.class, DeadlockLoserDataAccessException.class})
+    public ResponseEntity<ErrorResponse> handleLockContention(DataAccessException e) {
+        log.warn("lock contention or deadlock, retryable: {}", e.getMostSpecificCause().getMessage());
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, CommonError.CONCURRENT_CONTENTION,
+                "another operation was using the same data; retry the request", List.of());
     }
 
     // ---------------------------------------------------------------- protocol

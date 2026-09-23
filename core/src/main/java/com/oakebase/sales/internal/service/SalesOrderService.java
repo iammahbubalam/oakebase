@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -142,24 +143,55 @@ public class SalesOrderService {
                 () -> toResponse(doConfirm(requireLockedForWarehouseAction(id, SalesPermission.SELL))));
     }
 
-    /** How long a confirmed order's stock hold survives before {@code ReservationExpirySweeper}
-     *  reclaims it. Relative to real time, not {@code order.occurredAt()} — a reservation is a
-     *  physical, operational hold starting the moment it's actually taken, not a historical ledger
-     *  fact; a backdated {@code occurredAt} (a staged order entered a day late) would otherwise put
-     *  {@code expiresAt} in the past immediately, failing every confirm with
-     *  {@code RESERVATION_EXPIRES_AT_NOT_FUTURE}. Seven days covers this module's real staged-order
-     *  case (institutional orders delivered progressively over the following days per plan 14's own
-     *  "Why") without being unbounded; a quick sale delivers within the same transaction regardless,
-     *  so this window is never actually exercised on that path. */
-    private static final java.time.Duration RESERVATION_HOLD = java.time.Duration.ofDays(7);
+    /**
+     * How long a confirmed order's stock hold survives before {@code ReservationExpirySweeper}
+     * reclaims it. Relative to real time, not {@code order.occurredAt()} — a reservation is a
+     * physical, operational hold starting the moment it's actually taken, not a historical ledger
+     * fact; a backdated {@code occurredAt} (a staged order entered a day late) would otherwise put
+     * {@code expiresAt} in the past immediately, failing every confirm with
+     * {@code RESERVATION_EXPIRES_AT_NOT_FUTURE}.
+     *
+     * <p><strong>Three days, not the original seven</strong> (definition-of-done-auditor, third
+     * pass, live, for a dairy distributor specifically): {@code ReservationServiceImpl}'s own FEFO
+     * pass excludes any batch expiring before {@code expiresAt} — this constant, in effect, sets the
+     * shortest remaining shelf life this system will sell at all, on every path: a staged confirm, a
+     * quick sale (the previous javadoc's claim that this window is "never actually exercised" on
+     * that path was false — quick-sale reserves through this exact same code), and a delivery
+     * reversal's own re-reservation. At seven days, any batch inside a normal shelf life could not
+     * be sold a few days before it expired even though it was still genuinely good stock — the exact
+     * opposite of what a perishable-goods business needs. Three days keeps a real multi-day staged
+     * order (plan 14's own "Why") deliverable without also blocking the sale of everything in its
+     * last week of life. This is a business policy choice, not a technical constant — confirmed with
+     * the human; revisit per-product if a real customer contract ever needs something more precise
+     * than one flat number for the whole catalog.
+     */
+    private static final java.time.Duration RESERVATION_HOLD = java.time.Duration.ofDays(3);
 
     /** Package-visible for {@code QuickSaleService} — takes the already-locked order (created and
      *  flushed moments earlier in the same transaction) directly, skipping a redundant re-lock. */
     SalesOrder doConfirm(SalesOrder order) {
+        // Re-checked here, not just at doCreate — the customer could have been archived any time
+        // between a DRAFT order sitting around and this confirm (definition-of-done-auditor, third
+        // pass, live: an archived customer's creditLimitOf comes back empty, which
+        // requireWithinCreditLimit reads as "no limit configured" — CreditPolicyQuery's own contract
+        // deliberately conflates "archived" and "genuinely unlimited" into the same empty answer, so
+        // an archived customer got unlimited credit instead of being refused outright). This throws
+        // CUSTOMER_INACTIVE before the credit check ever runs, closing the gap without needing to
+        // change that published contract.
+        validation.requireActiveCustomerInOrg(order.getCustomerId(), order.getOrganizationId());
         requireWithinCreditLimit(order);
         order.confirm();
         Instant expiresAt = Instant.now().plus(RESERVATION_HOLD);
-        for (SalesOrderLine line : order.getLines()) {
+        // Sorted by product id — module-auditor, third pass, live: two orders each listing the same
+        // two products in opposite order, confirmed at once, deadlocked 30/30 runs. reserve() sorts
+        // its own batch-row locks within one call, but nothing sorted the *sequence* of reserve()
+        // calls across an order's own lines, so two confirms could lock the same two stock_balance
+        // rows in opposite order across calls. A single deterministic order, applied by every caller,
+        // closes it — this mirrors the exact reasoning reserve() itself already uses internally.
+        List<SalesOrderLine> sortedLines = order.getLines().stream()
+                .sorted(Comparator.comparing(SalesOrderLine::getProductId))
+                .toList();
+        for (SalesOrderLine line : sortedLines) {
             reservations.reserve(new ReserveStockCommand(order.getWarehouseId(), line.getProductId(),
                     null, line.getOrderedQuantity(), "SALES_ORDER", order.getId(), line.getId(),
                     expiresAt));
@@ -168,26 +200,34 @@ public class SalesOrderService {
         return order;
     }
 
-    /** Every status a customer's other orders can be in and still represent real, uninvoiced
-     *  commitment — {@code DRAFT} has reserved nothing yet; {@code CLOSED}/{@code CANCELLED} have
-     *  no remaining commitment (whatever was actually invoiced already moved to posted AR). */
+    /** Every status a customer's other orders can be in and still represent real commitment —
+     *  {@code DRAFT} has reserved nothing yet; {@code CANCELLED} has none. {@code CLOSED} is
+     *  included deliberately: it means "no more delivery is expected," not "nothing is owed" — a
+     *  closed order can still hold delivered, unbilled value (module-auditor, third pass, live: an
+     *  order delivered 810 of 900, closed without ever being invoiced, made that 810 invisible to
+     *  every other order's credit check). */
     private static final List<SalesOrderStatus> OPEN_STATUSES = List.of(
-            SalesOrderStatus.CONFIRMED, SalesOrderStatus.PARTIALLY_DELIVERED, SalesOrderStatus.DELIVERED);
+            SalesOrderStatus.CONFIRMED, SalesOrderStatus.PARTIALLY_DELIVERED,
+            SalesOrderStatus.DELIVERED, SalesOrderStatus.CLOSED);
 
     /**
      * Compares the customer's credit limit against posted AR <strong>plus</strong> the uninvoiced
-     * value of every other order of theirs still open ({@code CONFIRMED}/{@code PARTIALLY_DELIVERED}/
-     * {@code DELIVERED}) — not posted AR alone. {@code outstandingReceivable} only ever sees invoiced
-     * amounts; a confirmed order has already committed real stock and real intent to bill regardless
-     * of how much of it has been delivered or invoiced yet, so leaving any of that out let a customer
-     * split one over-limit order into several under-limit ones (module-auditor, live: two 700 orders
-     * both confirmed against a 1000 limit), or run up an unbounded delivered-but-unbilled balance on
-     * a single order once it left the {@code CONFIRMED}/{@code PARTIALLY_DELIVERED} status list
-     * entirely by being fully delivered (module-auditor, second pass, live: one order fully delivered
-     * and left uninvoiced, a second 700 order confirmed on top, both against a 1000 limit). Basing
-     * the per-order figure on {@code ordered - invoiced} rather than {@code ordered - delivered}
-     * closes both at once — a line's delivery status no longer matters, only whether it has been
-     * billed.
+     * commitment of every other order of theirs still {@link #OPEN_STATUSES open}. {@code
+     * outstandingReceivable} only ever sees invoiced amounts; a confirmed order has already
+     * committed real stock and real intent to bill regardless of how much of it has been delivered,
+     * closed or invoiced yet.
+     *
+     * <p>Computed per line, in quantities, at the order's own {@code unitPrice} — not as two
+     * dollar-value sums subtracted from each other. An earlier version summed {@code ordered value}
+     * and {@code invoiced value} separately, each at whatever price its own rows happened to carry,
+     * and subtracted the totals; invoicing a line above its order price then made the subtraction go
+     * negative and quietly lower the customer's computed exposure (module-auditor, third pass, live:
+     * an order invoiced above its own price cancelled out real posted AR in this very check). A
+     * line's committed quantity is {@code delivered} once the order is {@code CLOSED} (nothing more
+     * will ever be delivered against it) or {@code ordered} otherwise; subtracting the line's own
+     * {@code invoiced} quantity and flooring at zero, then pricing the remainder at the order's own
+     * {@code unitPrice}, keeps every figure in this check priced the way the order itself commits to
+     * charging, never the way any one invoice happened to bill it.
      *
      * <p><strong>Known, accepted gap, not fixed here:</strong> this check reads live with no lock
      * across the customer's other orders (only the one order being confirmed is row-locked), so two
@@ -204,11 +244,20 @@ public class SalesOrderService {
         }
         BigDecimal outstanding = customerExposure.outstandingReceivable(order.getOrganizationId(),
                 order.getCustomerId());
-        BigDecimal orderedElsewhere = orders.sumOrderedValueForOtherOrders(
-                order.getCustomerId(), order.getId(), OPEN_STATUSES);
-        BigDecimal invoicedElsewhere = orders.sumInvoicedValueForOtherOrders(
-                order.getCustomerId(), order.getId(), OPEN_STATUSES);
-        BigDecimal committedElsewhere = orderedElsewhere.subtract(invoicedElsewhere);
+        BigDecimal committedElsewhere = orders
+                .findLineExposureRowsForOtherOrders(order.getCustomerId(), order.getId(), OPEN_STATUSES)
+                .stream()
+                .map(row -> {
+                    SalesOrderStatus status = (SalesOrderStatus) row[0];
+                    BigDecimal ordered = (BigDecimal) row[1];
+                    BigDecimal delivered = (BigDecimal) row[2];
+                    BigDecimal unitPrice = (BigDecimal) row[3];
+                    BigDecimal invoicedQty = (BigDecimal) row[4];
+                    BigDecimal committedQty = status == SalesOrderStatus.CLOSED ? delivered : ordered;
+                    BigDecimal uninvoicedQty = committedQty.subtract(invoicedQty).max(BigDecimal.ZERO);
+                    return uninvoicedQty.multiply(unitPrice);
+                })
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal projected = outstanding.add(committedElsewhere).add(order.total());
         if (projected.compareTo(limit.get()) > 0) {
             throw DomainException.conflict(CREDIT_LIMIT_EXCEEDED,

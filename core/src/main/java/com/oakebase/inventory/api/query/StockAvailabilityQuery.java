@@ -1,6 +1,7 @@
 package com.oakebase.inventory.api.query;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -27,4 +28,19 @@ public interface StockAvailabilityQuery {
      * mean something other than "on hand").
      */
     BigDecimal availableAcrossBatches(UUID warehouseId, UUID productId);
+
+    /**
+     * Like {@link #availableAcrossBatches}, but additionally excludes any batch expiring before
+     * {@code notExpiringBefore}, in the warehouse's own organization's timezone — the identical
+     * shelf-life floor {@code ReservationService#reserve}'s own FEFO pass applies. What a caller
+     * doing a best-effort re-reservation should check instead of {@link #availableAcrossBatches}
+     * alone: {@code availableAcrossBatches} counts a batch expiring tomorrow the same as one
+     * expiring next year, so a caller that pre-checks with it and then calls {@code reserve} can
+     * still watch {@code reserve} throw {@code INSUFFICIENT_STOCK} on stock this method just said
+     * was there (module-auditor/definition-of-done-auditor, third pass, live — a short-shelf-life
+     * batch reversal refused outright with a misleading message, since the reversal was, if
+     * anything, adding stock back).
+     */
+    BigDecimal availableAcrossBatchesNotExpiringBefore(UUID warehouseId, UUID productId,
+                                                        Instant notExpiringBefore);
 }

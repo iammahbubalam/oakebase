@@ -140,14 +140,20 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
 - [ ] An `ARCHIVED` customer still accepts new addresses, contacts and interactions — same gap as
   `supplier`'s children, and `CustomerRulesTest.archivedIsReadOnly` asserts "archived is read-only"
   by name while the code only enforces it for the parent's own fields.
-- [ ] `CreditPolicyQuery.creditLimitOf`'s `Optional.empty()` means three different things (unknown
-  id, archived customer, active customer with no limit configured), and the interface's own javadoc
-  ("the safe, closed answer for a credit check") and the schema's comment ("NULL means no limit has
-  been set, not zero" — i.e. *allow*) read as contradictory. No consumer exists yet (`sales` is
-  unbuilt), which is exactly why this is cheap to fix now and expensive to leave: whoever writes the
-  Phase 5 credit check will pick one reading, and the other one either blocks every customer with no
-  configured limit or lets an archived/nonexistent customer through unbounded. Split the contract or
-  pick and document one meaning before `sales` is planned.
+- [x] **Resolved 2026-09-24, the hard way — this item was left open when `sales` was planned, and
+  the exact failure it predicted happened.** `CreditPolicyQuery.creditLimitOf`'s `Optional.empty()`
+  still means three different things, and `SalesOrderService.requireWithinCreditLimit` picked the
+  "active customer, no limit configured -> unlimited" reading without ever closing off the other
+  two — so an archived customer's `empty()` (meant, per the interface's own javadoc, as "the safe,
+  closed answer") was read as unlimited credit instead (definition-of-done-auditor, third pass,
+  live: archive a customer with a 5000 draft sitting against a 1000 limit, confirm it anyway,
+  deliver it — the goods went out). The contract itself was left exactly as ambiguous as this entry
+  originally found it; the fix was in the consumer, not the interface: `SalesOrderService.doConfirm`
+  now calls `SalesValidation.requireActiveCustomerInOrg` again at confirm time (not just at order
+  creation), so an archived customer is refused with `CUSTOMER_INACTIVE` before the credit check —
+  reading `creditLimitOf`'s `empty()` as "unlimited" is now only ever reached for a customer already
+  known to be genuinely active. Flagged here for whoever next calls `creditLimitOf` from a new
+  consumer: the ambiguity in the published contract is still there, only worked around once.
 - [ ] `GET /api/v1/customers?organizationId=` and `GET /customers/{id}/interactions` are unbounded —
   measured, 250 seeded rows returned in one response with no cap. Unlike `supplier`/`catalog`'s
   equivalent items, this table is *designed* to grow without staff involvement (plan 07: e-commerce
@@ -255,7 +261,7 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   raw SQL, which is how the one test exercising it seeds the row. Either add the two endpoints or
   note in the plan why they're deliberately absent.
 
-## sales (does not exist yet)
+## sales
 
 - [ ] **A non-blocking "soft demand estimate" concept, distinct from `stock_reservation`.** Raised
   directly by the business (2026-09-15, plan 11 design discussion): day-to-day demand planning for
@@ -269,8 +275,35 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   cheese exist, where a real, shelf-life-limited unit is actually being promised to one customer).
   A soft estimate is closer to a planning artifact than an inventory concept — likely its own small
   thing (a saved number, maybe per customer/route/day) that never touches `stock_balance` at all.
-  Design this when `sales` is actually planned, against a real caller, the same discipline plan 09
-  used for reservations themselves. Not urgent — the business runs this off-system today.
+  Design this against a real caller, the same discipline plan 09 used for reservations themselves.
+  Not urgent — the business runs this off-system today.
+- [ ] `SalesOrderService.requireWithinCreditLimit` reads a customer's other-order exposure with no
+  lock across those other orders — two concurrent `confirm` calls for the same customer can both
+  read the same pre-write exposure and both pass, together taking the customer past their limit.
+  Documented in the method's own javadoc as a known, accepted gap (the identical race plan 13's
+  payment allocation was eventually proven to be serialized by a different lock already in the call
+  path, not a dedicated one — no such incidental serialization exists here). Closing it for real
+  needs a customer-level lock this module does not currently take anywhere. Confirmed still open by
+  the definition-of-done-auditor's third pass (read, not re-proven — it was proven live in the
+  2026-09-22 round that first found it).
+- [ ] `GET /customers/{customerId}/statement` (`accounting.LedgerQueryImpl`, exposed via `sales`) is
+  unbounded when `from`/`to` are omitted — a customer's entire history returns in one response, same
+  shape as the already-tracked `supplier` statement item above. Flagged by the definition-of-done-
+  auditor's third pass by reading the query, not measured against a populated table.
+- [ ] `POST /api/v1/recurring-order-templates` accepts an `Idempotency-Key` header per the plan's own
+  manual-verification curl example, but `RecurringOrderTemplateController` ignores it deliberately —
+  matching `Customer`/`Warehouse`'s own master-data convention (`ETag`/`If-Match` instead). A retried
+  create makes a duplicate template. Not a bug in the code; the plan's own verification step is
+  written as though the endpoint were idempotent when it isn't — correct the doc, or decide this one
+  master-data endpoint should actually honor the header (inconsistent with the rest of the module's
+  master data if so).
+- [x] **Resolved 2026-09-24, same day it was found.** `QuickSaleApiIT.replayCreatesNothing` asserted
+  less than its name claimed: it counted orders and deliveries by the *original* response's own id,
+  so a replay that created a second row under a different id would not have been caught by those two
+  assertions — only the invoice and receipt counts actually exercised the replay. Fixed by counting
+  order/delivery rows by organization+customer instead (matching how the invoice/receipt counts
+  already worked), and adding a `payment_allocation` count — plan 14 itself names that table as part
+  of what a quick-sale replay must not duplicate, and nothing asserted it before.
 
 ## Repo-wide (not any one module's fault)
 

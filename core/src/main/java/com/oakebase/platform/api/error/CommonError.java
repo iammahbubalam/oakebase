@@ -60,6 +60,11 @@ public enum CommonError implements ErrorCode {
     RATE_LIMITED("COMMON.RATE_LIMITED", Problem.RATE_LIMITED,
             "Too many attempts from this address. Wait and try again; the limit exists so that guessing passwords is slow and so that one caller cannot exhaust the server."),
 
+    CONCURRENT_CONTENTION("COMMON.CONCURRENT_CONTENTION", Problem.CONCURRENCY,
+            "The database could not complete this within its lock wait budget, because another "
+                    + "operation was using the same rows, or a deadlock was detected and this "
+                    + "transaction was cancelled to resolve it. Retry the request."),
+
     UNEXPECTED("COMMON.UNEXPECTED", Problem.INTERNAL,
             "An unexpected failure. Quote the correlationId when reporting it.");
 

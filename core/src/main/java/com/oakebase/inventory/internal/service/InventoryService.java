@@ -18,6 +18,7 @@ import com.oakebase.inventory.internal.persistence.StockBalanceRepository;
 import com.oakebase.inventory.internal.persistence.StockMovementRepository;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.internal.service.command.TransferStockCommand;
+import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
@@ -35,6 +36,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -76,17 +79,20 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private final StockMovementRepository movements;
     private final BatchRepository batches;
     private final WarehouseQuery warehouses;
+    private final OrganizationQuery organizations;
     private final ProductQuery products;
     private final JdbcTemplate jdbc;
 
     InventoryService(StockBalanceRepository balances, StockMovementRepository movements,
-                     BatchRepository batches, WarehouseQuery warehouses, ProductQuery products,
+                     BatchRepository batches, WarehouseQuery warehouses,
+                     OrganizationQuery organizations, ProductQuery products,
                      AuthorizationService authorization, AuditLog audit,
                      IdempotencyGuard idempotency, JdbcTemplate jdbc) {
         this.balances = balances;
         this.movements = movements;
         this.batches = batches;
         this.warehouses = warehouses;
+        this.organizations = organizations;
         this.products = products;
         this.authorization = authorization;
         this.audit = audit;
@@ -439,6 +445,28 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             FROM inventory.stock_balance b
             JOIN inventory.batch bt ON bt.id = b.batch_id
             WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
+            """;
+
+    @Override
+    public BigDecimal availableAcrossBatchesNotExpiringBefore(UUID warehouseId, UUID productId,
+                                                               Instant notExpiringBefore) {
+        if (!products.isBatchTracked(productId)) {
+            return available(warehouseId, productId, StockBalance.NIL_BATCH);
+        }
+        UUID organizationId = requireActiveWarehouse(warehouseId);
+        ZoneId zone = organizations.timezoneOf(organizationId);
+        LocalDate shelfLifeFloor = notExpiringBefore.atZone(zone).toLocalDate();
+        BigDecimal sum = jdbc.queryForObject(AVAILABLE_ACROSS_BATCHES_NOT_EXPIRING_BEFORE_SQL,
+                BigDecimal.class, warehouseId, productId, shelfLifeFloor);
+        return sum == null ? BigDecimal.ZERO : sum;
+    }
+
+    private static final String AVAILABLE_ACROSS_BATCHES_NOT_EXPIRING_BEFORE_SQL = """
+            SELECT COALESCE(SUM(b.quantity_on_hand - b.quantity_reserved), 0)
+            FROM inventory.stock_balance b
+            JOIN inventory.batch bt ON bt.id = b.batch_id
+            WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
+              AND (bt.expires_on IS NULL OR bt.expires_on >= ?)
             """;
 
     // ---------------------------------------------------------------- helpers

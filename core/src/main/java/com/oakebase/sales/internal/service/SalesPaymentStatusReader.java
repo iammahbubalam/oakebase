@@ -18,9 +18,11 @@ import java.util.UUID;
  * its {@code purchasing} twin uses — same bean-name-collision reasoning as
  * {@code SalesRequiredAccounts}.
  *
- * <p>Takes a raw {@code sourceDocType} string rather than an enum — unlike {@code purchasing}, this
- * module has only one payable document type so far ({@code SalesInvoice}); a {@code PaidDocumentType}
- * enum arrives with {@code CustomerReceipt}, once there is more than one value to name.
+ * <p>Takes a raw {@code sourceDocType} string rather than {@code PaidDocumentType} — this class only
+ * ever summarizes one document type per call site ({@code "SALES_INVOICE"}), so there is nothing
+ * for the enum to disambiguate here even though it exists (module-auditor, third pass: this javadoc
+ * previously claimed the enum didn't exist yet; {@code sales.api.type.PaidDocumentType} does, used
+ * by {@code CustomerReceiptService} to say which kind of document a receipt pays).
  */
 @Component
 class SalesPaymentStatusReader {

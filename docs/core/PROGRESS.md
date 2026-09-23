@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — second `module-auditor`/`definition-of-done-auditor` round found the 2026-09-22 CRITICAL fix was not concurrency-safe, plus a new HIGH bug in that fix itself; both fixed 2026-09-24, plus every named remaining test-coverage gap closed same day, full `./mvnw clean verify` confirmed green.** The 2026-09-23 entry below declared `sales` done — it was wrong; see the two 2026-09-24 entries for what the second round actually found and fixed, and for the test-gap closure pass after it. **Not yet re-audited a third time** (`module-auditor`/`definition-of-done-auditor` deliberately skipped this round to conserve tokens — human's call) — do not call this module done until that happens, even though the build is green and every previously-named gap is closed. |
-| Next action | Run the third `module-auditor`/`definition-of-done-auditor` round when token budget allows — that is the one remaining step before `sales` can honestly be called done. Phase 6 (Manufacturing) and VAT queued behind it. |
+| Current phase | **Phase 5, `sales` (plan 14) — third `module-auditor`/`definition-of-done-auditor` round found a genuine Postgres deadlock, a platform-wide lock-timeout bug, and six more real bugs (two of them inside the second round's own fixes); all fixed 2026-09-24, full `./mvnw clean verify` confirmed green.** Two earlier entries below each declared `sales` done or close to it — both were wrong; see the 2026-09-24 "third round" entry for what actually happened. **Not yet re-audited a fourth time.** Given the pattern across all three rounds (every round found real bugs, including inside the previous round's own fixes), do not treat silence from here as proof there is nothing left — the honest status is "every round of auditing so far found something, budget for another one before trusting this is actually done." |
+| Next action | A fourth audit round, when the human judges the token cost worth it — same reasoning as the third. Phase 6 (Manufacturing) and VAT queued behind it. |
 | Last updated | 2026-09-24 |
 | Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project) — **592 tests, 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after both the bug-fix round and the test-gap closure round below. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **598 tests (124 unit + 474 integration), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after the third audit round's fixes. Earlier figures in this file (592, 692, 1054) came from partial or differently-scoped runs — this one is a full `clean verify`, counted directly from the `surefire`/`failsafe` report files, not a console banner. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1426,6 +1426,160 @@ a console banner; both numbers describe a fully green build, not a regression be
 **Still open, honestly:** a third `module-auditor`/`definition-of-done-auditor` round has not run
 against any of this — deliberately deferred to save tokens, per the human. Do not call `sales` done
 until it does.
+
+---
+
+### 2026-09-24 — third `module-auditor`/`definition-of-done-auditor` round: a genuine Postgres deadlock, a platform-wide bug, and six more real findings — two of them inside the second round's own fixes — all fixed and individually + full-suite verified same day
+
+The human asked for the third round explicitly, after weighing the token cost against wanting the
+module "very very complete... rock solid... production grade." Both agents were told to verify
+everything independently rather than trust this file's own account, and both did — every finding
+below carries a live reproduction, not a read-only guess. **`definition-of-done-auditor`'s verdict
+was NO-GO.**
+
+**What they found, most severe first:**
+
+1. **HIGH — a genuine Postgres deadlock**, not a business-rule bug: two orders each listing the same
+   two products in opposite order, confirmed at once, deadlocked 30/30 runs. `reserve()` sorts its
+   own batch-row locks *within* one call, but nothing sorted the *sequence* of `reserve()` calls
+   across an order's own lines, so two confirms could lock the same two `stock_balance` rows in
+   opposite order. No test had ever exercised a multi-line concurrent confirm.
+2. **HIGH, platform-wide, not sales-specific — confirmed by reading the code directly.**
+   `SequenceServiceImpl` executed `SET LOCAL lock_timeout = '5s'` with a comment claiming it only
+   bounded the very next statement. Postgres actually holds a `SET LOCAL` value until the transaction
+   commits — so every command in this codebase that grabs a document number and *then* waits on any
+   other lock (which is most of them) inherited a 5-second ceiling for the rest of that transaction.
+   Live: a delivery contending for a row a second connection held died at ~5s with a raw `500
+   COMMON.UNEXPECTED`, while a plain confirm on the same row waited the full 8s and succeeded — the
+   asymmetry made finding 1's own deadlock look like an unrelated internal error, since nothing
+   mapped a deadlock/lock-timeout exception to anything but the generic catch-all either.
+3. **Policy gap, not a bug — the human's call, made this round.** `RESERVATION_HOLD` (7 days) is the
+   shelf-life floor `ReservationService.reserve`'s own FEFO pass applies on *every* reservation path
+   — a staged confirm, a quick sale (a previous javadoc's claim that quick-sale never exercises this
+   window was false), and a reversal's re-reservation. At 7 days, any batch inside a completely normal
+   shelf life could not be sold at all in its last week of life — the opposite of what a perishable-
+   goods distributor needs. **Human chose: shorten the default to 3 days**, over the alternative of
+   computing the hold from each batch's own remaining shelf life. Documented tradeoff: a real
+   multi-day staged order still has room to be delivered, but the near-expiry-sale gap is narrowed,
+   not eliminated, and shortening the window also shrinks (without eliminating) the margin before a
+   `ReservationExpirySweeper`-reclaimed hold could strand a slow staged order — not proven to happen
+   in practice, not treated as this round's problem to chase.
+4. **HIGH-ish (both agents), reproduced live — an "accepted gap" from round 2 was much worse than
+   documented.** `availableAcrossBatches` (round 2's pre-check before calling `reserve`) does not
+   apply the shelf-life floor at all — it counts a batch expiring tomorrow the same as one expiring
+   next year. A routine reversal of ordinary, nowhere-near-expiry stock could pass that pre-check and
+   then watch `reserve` throw `INSUFFICIENT_STOCK` anyway, refusing the *entire reversal* with a 409
+   that made no sense on an operation that was, if anything, adding stock back. Round 2's own javadoc
+   called this "a rare 500" — it was neither rare (routine for any product reversed within its last
+   few days of shelf life) nor a 500 (a 409, confirmed by both agents independently).
+5. **MEDIUM, live — a reservation leak via a different door than the one round 1 closed.**
+   `recomputeStatus` deliberately never moves a `CLOSED` order back out of that terminal status, so
+   reversing a delivery on a `CLOSED` order restored `remaining()` capacity that
+   `reReserveGivenBackCapacity` then re-reserved anyway — blocking real stock for the full hold window
+   against an order that can never be delivered against again.
+6. **MEDIUM, live — the credit limit was still blind on `CLOSED` orders.** `close()` is reachable from
+   `PARTIALLY_DELIVERED` with nothing invoiced, and `OPEN_STATUSES` stopped at `DELIVERED` — a closed
+   order's delivered-but-unbilled value disappeared from every other order's credit check. Same class
+   of bug round 2 fixed for `DELIVERED`; closing never got the same treatment.
+7. **MEDIUM, live — round 2's own credit-limit rewrite priced two sides of one subtraction at two
+   different prices.** It summed `ordered value` and `invoiced value` as two separate dollar totals,
+   each at whatever price its own rows happened to carry, then subtracted them — invoicing a line
+   *above* its order price made the subtraction go negative and quietly cancelled real posted AR out
+   of the check.
+8. **MEDIUM, live — an archived customer got unlimited credit.** `CreditPolicyQuery.creditLimitOf`
+   returns `Optional.empty()` for both "archived/nonexistent" and "active, no limit configured" —
+   `requireWithinCreditLimit` only ever read the second meaning. `BACKLOG.md` had flagged exactly this
+   ambiguity as needing resolution *before* `sales` was planned; it wasn't, and the predicted failure
+   happened (archive a customer holding a 5000 draft against a 1000 limit, confirm it anyway, deliver
+   it — the goods went out).
+9. **MEDIUM, live — a double-reversal race got the wrong error code.** `existsByReversalOfId`'s early
+   check runs before the delivery-line lock; two concurrent reversals of one delivery could both pass
+   it and both block on the lock, and the loser then hit the raw
+   `sales_order_line_delivered_not_negative` CHECK constraint (`409 COMMON.VALIDATION_FAILED`) instead
+   of the intended `DELIVERY_ALREADY_REVERSED`.
+10. **MEDIUM (performance), measured at 100k rows — `EXPLAIN ANALYZE` showed a sequential scan of the
+    whole `delivery_line` table** inside the credit check's own locked transaction. Round 2's query
+    joined through `delivery_line.sales_order_id`, which carries no index; fixing finding 7's price-
+    mismatch bug (a per-line rewrite joining through the already-indexed `sales_order_line_id` path
+    instead) closed this as a side effect, with no new migration needed.
+11. **LOW, several — false comments and a weak test**, all found by reading: `RESERVATION_HOLD`'s own
+    javadoc claiming quick-sale never exercises it; `reReserveGivenBackCapacity`'s javadoc saying "500"
+    for what is actually a 409; `consumeAgainstReservations`'s stale "only re-reserves when nothing
+    else is ACTIVE" comment, describing round 2's design after round 2's own rewrite had already
+    changed it; `SalesPaymentStatusReader`'s comment claiming `PaidDocumentType` "arrives with
+    CustomerReceipt" when it already exists; `QuickSaleApiIT.replayCreatesNothing` counting order and
+    delivery rows by the *original* response's own id, structurally unable to catch a replay that
+    created a *second*, different row, and never asserting `payment_allocation` at all despite plan 14
+    naming it explicitly.
+
+**Fixes, same day, all individually test-verified then confirmed with a full `./mvnw clean verify`:**
+
+- **Deadlock (1)** — `SalesOrderService.doConfirm`'s reserve loop, `DeliveryService.doDeliver`'s merge
+  loop, and `DeliveryService.reReserveGivenBackCapacity`'s loop all now sort by product id before
+  acquiring any stock lock — one deterministic order, applied everywhere this module takes more than
+  one stock lock per command. New test: `SalesConcurrencyIT.concurrentMultiLineConfirmsDoNotDeadlock`.
+- **Lock-timeout leak (2)** — `SequenceServiceImpl` now captures `current_setting('lock_timeout')`
+  before narrowing it, and restores that exact value via `set_config(..., true)` immediately after the
+  counter row is locked, instead of leaving the narrowed value in effect for the rest of the
+  transaction. (Caught its own bug during this fix: the restore first used `jdbc.update(...)` on a
+  `SELECT set_config(...)` call, which JDBC forbids for a statement that returns a result set — "A
+  result was returned when none was expected," breaking `doConfirm` for every test in the suite until
+  switched to `queryForObject`.) `GlobalExceptionHandler` gained a handler for
+  `CannotAcquireLockException`/`DeadlockLoserDataAccessException` → new code
+  `COMMON.CONCURRENT_CONTENTION`, `503`, "retry the request" — defense in depth for whatever
+  contention shape the lock-ordering fix above didn't anticipate, not a replacement for it.
+- **Reservation hold (3)** — `RESERVATION_HOLD` shortened from 7 to 3 days in both
+  `SalesOrderService` and `DeliveryService` (duplicated constant, kept in sync).
+- **Shelf-life-blind pre-check (4)** — new `inventory.StockAvailabilityQuery
+  .availableAcrossBatchesNotExpiringBefore(warehouseId, productId, notExpiringBefore)`, applying the
+  identical shelf-life floor `ReservationServiceImpl`'s own FEFO pass uses (same organization-timezone
+  resolution, same `expires_on >= floor` predicate). `reReserveGivenBackCapacity` now pre-checks this
+  instead of the floor-blind `availableAcrossBatches`, so the pre-check and the `reserve` call it gates
+  finally agree. New test: `SalesInvoiceApiIT.reversingShortShelfLifeStockSucceedsAndReReserves`.
+- **CLOSED-order reservation leak (5)** — new aggregate method `SalesOrder.canAcceptReservation()`
+  (rule 17 — the rule lives on the aggregate, not a service-level status check); `DeliveryService
+  .reReserveGivenBackCapacity` skips re-reservation entirely once it says no. New test:
+  `SalesInvoiceApiIT.reversingADeliveryOnAClosedOrderDoesNotReReserve`.
+- **Credit limit, CLOSED status + price mismatch (6, 7, 10 together)** — `SalesOrderRepository
+  .sumOrderedValueForOtherOrders`/`sumInvoicedValueForOtherOrders` replaced by one query,
+  `findLineExposureRowsForOtherOrders`, returning one row per line (`status`, `orderedQuantity`,
+  `deliveredQuantity`, `unitPrice`, `invoicedQty`); `SalesOrderService.requireWithinCreditLimit` now
+  computes `max(0, committedQty - invoicedQty) * line.unitPrice` per line in Java, where `committedQty`
+  is `delivered` for a `CLOSED` order and `ordered` otherwise. `OPEN_STATUSES` gained `CLOSED`. New
+  test: `SalesInvoiceApiIT.creditLimitCountsClosedOrdersDeliveredValue`.
+- **Archived-customer credit bypass (8)** — `SalesOrderService.doConfirm` now calls `SalesValidation
+  .requireActiveCustomerInOrg` again at confirm time, not just at order creation — throws
+  `CUSTOMER_INACTIVE` before the credit check ever runs. The published `CreditPolicyQuery` contract
+  itself was left exactly as ambiguous as `BACKLOG.md` already found it; `BACKLOG.md`'s own entry
+  updated to say so, flagged for whoever next writes a *new* consumer of `creditLimitOf`. New test:
+  `SalesOrderApiIT.confirmForArchivedCustomerRejected`.
+- **Double-reversal race (9)** — `DeliveryService.doReverse` re-checks `existsByReversalOfId` again
+  immediately after the delivery-line lock, in addition to the early cheap check — the lock already
+  serializes two concurrent reversals of the same delivery against each other, so the re-check, once
+  locked, is authoritative. New test: `SalesConcurrencyIT.concurrentDoubleReversalGetsTheCorrectErrorCode`.
+- **False comments and the weak test (11)** — all four comments corrected; `QuickSaleApiIT
+  .replayCreatesNothing` now counts order/delivery rows by organization+customer (matching how the
+  invoice/receipt counts already worked) and asserts `payment_allocation` too.
+- **Docs** — `docs/core/BACKLOG.md`'s stale `## sales (does not exist yet)` header corrected to
+  `## sales`; its credit-limit-ambiguity entry marked resolved with the actual outcome; new entries
+  added for the concurrent-same-customer-credit race (already documented in code, now also tracked
+  centrally), the unbounded customer-statement query (flagged, not measured, by the
+  definition-of-done-auditor), and the `RecurringOrderTemplate` idempotency-key doc mismatch (the
+  plan's own curl example implies the endpoint honors the header; it deliberately doesn't, matching
+  `Customer`/`Warehouse`'s own master-data convention).
+
+**Verification:** every touched sales test file re-run individually (`SalesOrderApiIT` 15/15,
+`DeliveryApiIT` 6/6, `SalesInvoiceApiIT` 19/19, `SalesIsolationIT` 19/19, `SalesConcurrencyIT` 7/7,
+`QuickSaleApiIT` 4/4, `SalesDatabaseIT` 5/5, `CustomerStatementApiIT` 2/2,
+`PurchaseToSaleEndToEndIT` 1/1, `RecurringOrderTemplateApiIT` 7/7 — 85 tests, all green), then all of
+`purchasing`/`inventory`/`platform` (191 tests, all green, confirming the shared `SequenceServiceImpl`/
+`InventoryService`/`GlobalExceptionHandler` changes broke nothing else), then a full `./mvnw clean
+verify`: **598 tests (124 unit + 474 integration), 0 failures, 0 errors, 0 skipped.**
+
+**Still open, honestly:** a fourth audit round has not run. Every one of the first three found real
+bugs the previous round's own fixes had introduced or missed — there is no basis yet for assuming a
+fourth would come back clean. Deferred to the human's judgment on token budget, not treated as
+"probably fine now."
 
 ---
 

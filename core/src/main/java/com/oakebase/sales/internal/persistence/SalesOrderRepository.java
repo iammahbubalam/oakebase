@@ -47,42 +47,34 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
     List<SalesOrder> findAllWithLinesByIdIn(List<UUID> ids);
 
     /**
-     * The ordered value of every other {@code CONFIRMED}/{@code PARTIALLY_DELIVERED}/
-     * {@code DELIVERED} order this customer already holds — paired with {@link
-     * #sumInvoicedValueForOtherOrders}, {@code ordered - invoiced} is what that order still commits
-     * this customer to that has not yet reached posted AR. Closes two module-auditor findings, live:
-     * first, two 700 orders both confirming against a 1000 limit, since {@link
-     * com.oakebase.accounting.api.query.CustomerExposureQuery#outstandingReceivable}
-     * only ever sees <em>posted</em> AR, never a confirmed-but-unbilled order; second, an order fully
-     * delivered but not yet invoiced was invisible to the original version of this query (it only
-     * ever compared against {@code deliveredQuantity}, and {@code DELIVERED} was not in the status
-     * list at all) — a customer could hold unlimited delivered-but-unbilled goods against any limit.
-     * {@code excludeOrderId} is the order currently being confirmed — its own commitment is added
-     * separately, by the caller, from {@code order.total()}.
+     * One row per line of this customer's other open orders — {@code SalesOrderService
+     * #requireWithinCreditLimit} turns this into a dollar figure itself, per line, at that line's
+     * own {@code unitPrice}, rather than this query summing two dollar totals (each potentially at a
+     * <em>different</em> price) and subtracting them. An earlier version did exactly that — summed
+     * {@code ordered value} and {@code invoiced value} as two separate totals, at whatever price each
+     * side's own rows carried — and invoicing a line above its order price made the subtraction go
+     * negative, quietly cancelling real posted AR out of the check (module-auditor, third pass,
+     * live). Row shape: {@code [status, orderedQuantity, deliveredQuantity, unitPrice, invoicedQty]}.
+     *
+     * <p>The correlated subquery joins {@code SalesInvoiceLine.deliveryLineId -> DeliveryLine.id ->
+     * DeliveryLine.salesOrderLineId -> SalesOrderLine.id} — both {@code delivery_line.sales_order_line_id}
+     * and {@code sales_invoice_line.delivery_line_id} carry a real btree index (V14), unlike the
+     * earlier version's join through {@code delivery_line.sales_order_id}, which carried none and
+     * forced a sequential scan of the whole table under real data volume (definition-of-done-auditor,
+     * third pass, live: {@code EXPLAIN ANALYZE} at 100k rows). {@code excludeOrderId} is the order
+     * currently being confirmed — its own commitment is added separately, by the caller, from
+     * {@code order.total()}.
      */
     @Query("""
-            select coalesce(sum(l.orderedQuantity * l.unitPrice), 0)
+            select o.status, l.orderedQuantity, l.deliveredQuantity, l.unitPrice,
+                   coalesce((select sum(il.quantity) from SalesInvoiceLine il, DeliveryLine dl
+                             where il.deliveryLineId = dl.id and dl.salesOrderLineId = l.id), 0)
             from SalesOrder o join o.lines l
             where o.customerId = :customerId and o.id <> :excludeOrderId
               and o.status in :statuses
             """)
-    BigDecimal sumOrderedValueForOtherOrders(UUID customerId, UUID excludeOrderId,
-                                             List<SalesOrderStatus> statuses);
-
-    /** The other half of {@link #sumOrderedValueForOtherOrders} — what has actually been billed
-     *  against those same orders so far, via each order's delivery lines' invoice lines. {@code
-     *  SalesInvoiceLine.deliveryLineId} and {@code DeliveryLine.salesOrderId} are both plain
-     *  {@code uuid} columns, not JPA associations (within-module, so this is an ordinary equality
-     *  join rather than a cross-module FK), so this JPQL joins the three entities by id equality. */
-    @Query("""
-            select coalesce(sum(il.quantity * il.unitPrice), 0)
-            from SalesInvoiceLine il, DeliveryLine dl, SalesOrder o
-            where il.deliveryLineId = dl.id and dl.salesOrderId = o.id
-              and o.customerId = :customerId and o.id <> :excludeOrderId
-              and o.status in :statuses
-            """)
-    BigDecimal sumInvoicedValueForOtherOrders(UUID customerId, UUID excludeOrderId,
-                                              List<SalesOrderStatus> statuses);
+    List<Object[]> findLineExposureRowsForOtherOrders(UUID customerId, UUID excludeOrderId,
+                                                       List<SalesOrderStatus> statuses);
 
     /**
      * {@code SELECT ... FOR UPDATE} on the order row itself — {@code PurchaseOrderRepository}'s own
