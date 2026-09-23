@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 4 done — `purchasing` shipped (plan 12), then plan 13 closed its one deliberately-deferred piece the same phase.** Plan 12's own open question 2 — `payment_allocation`'s write side — was deferred, not abandoned; the human came back mid-Phase-4 wanting a real answer once actual running-tab supplier behavior (partial payments, informal farmer purchases) came into focus. Plan 13: every purchase (formal `SupplierInvoice` or informal `DirectPurchase`) always creates a payable, never settles at creation; a `SupplierPayment` always names exactly which document it's paying and settles it by amount, partially or fully, one invoice at a time; a new supplier statement (`GET /suppliers/{id}/statement`) shows every purchase and payment chronologically. No automatic FIFO rollover — an early design for that was proposed, then explicitly rejected by the human in favor of caller-directed settlement (see decision log). |
-| Next action | Phase 5 — `sales`. Bangladesh VAT's real rules (plan 13's own open item — not charging VAT yet, but the mechanism must be dynamic and admin-toggleable, not hardcoded off) still need an accountant's answer before it's built, not before it's designed. |
-| Last updated | 2026-09-21 |
+| Current phase | **Phase 5 done — `sales` shipped (plan 14), V1's own exit criterion (Test 9) met.** One universal order-to-cash system — the same `SalesOrder`/`Delivery`/`SalesInvoice`/`CustomerReceipt` chain serves a staged sale, an instant `quick-sale`, and a recurring customer's manually-fed template, confirmed directly with the human after an earlier draft wrongly split them into parallel systems. Shipped across 7 slices, then a same-day `module-auditor`/`definition-of-done-auditor` fix round (one CRITICAL, five HIGH/MEDIUM, all fixed 2026-09-22), then a follow-up pass adding the concurrency/isolation/database/end-to-end tests both audits flagged as still outstanding (2026-09-23) — full detail in the decision log below. **V1 feature scope is now complete**; Phase 6 (Manufacturing) is next. |
+| Next action | Phase 6 — Manufacturing (production/BOM), confirmed with the human as the immediate next phase, not deferred indefinitely (see Phase 6 section below) — or, before that, VAT's real rules once an accountant is available (deferred, not abandoned; research already done, `docs/core/research/vat-tax-architecture.md`). |
+| Last updated | 2026-09-23 |
 | Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw verify` — 973 tests green (341 unit, 632 integration) |
+| Build | `./mvnw verify` — 692 tests green |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -239,13 +239,22 @@ defects — see the dedicated entry immediately below. `./mvnw verify` — 973 t
 
 ## Phase 5 — Sales
 
-- [ ] SO confirm → availability check + credit exposure + reservation, all synchronous
-- [ ] Delivery → consume reservation, issue movements, `Dr COGS / Cr Inventory`
-- [ ] Invoice → `Dr AR[partner] / Cr Revenue, Cr VAT Output`
-- [ ] Receipt → `Dr Bank / Cr AR[partner]` + allocation
-- [ ] **Test 9** end-to-end
+- [x] SO confirm → availability check + credit exposure + reservation, all synchronous
+- [x] Delivery → consume reservation, issue movements, `Dr COGS / Cr Inventory`
+- [x] Invoice → `Dr AR[partner] / Cr Revenue` (no `Cr VAT Output` — VAT deferred to v2/backlog,
+      confirmed with the owner 2026-09-21, `docs/core/research/vat-tax-architecture.md`; every
+      sales invoice posts net-only in V1)
+- [x] Receipt → `Dr Bank / Cr AR[partner]` + allocation
+- [x] **Test 9** end-to-end — `PurchaseToSaleEndToEndIT.fullPurchaseToSaleCycle`, 2026-09-23
 
-**Exit criterion:** Test 9 passes. This is V1.
+**Exit criterion: Test 9 passes. This is V1. ✅ Met 2026-09-23** — full purchase→sale cycle in one
+organization, stock in via `purchasing`, stock out via `sales`, AP and AR both fully settled, trial
+balance zero throughout, all asserted in one test. Plan 14 (`sales`) shipped across 7 slices plus a
+same-day `module-auditor`/`definition-of-done-auditor` fix round (2026-09-22) and a follow-up pass
+adding the concurrency/isolation/database/end-to-end tests both audits flagged as outstanding
+(2026-09-23) — full detail in the decision log below. `sales.RecurringOrderTemplate` (master data,
+manual prefill, no scheduler) also shipped as part of plan 14, beyond this checklist's own four
+document-chain items.
 
 ---
 
@@ -1261,6 +1270,25 @@ deviation) is unresolved either way, project-wide, not sales-specific.
 **Full `./mvnw clean verify` after these fixes: 670 tests, 0 failures, 0 errors** (net +6 over the
 664 slice-7 count — six new regression tests, one per fix, plus the two added assertions in the
 `CustomerStatementApiIT` fix).
+
+### 2026-09-23 — the four test files both audits flagged as outstanding, plus Test 9, all built and green
+
+Closes every item the 2026-09-22 audit round's "still open, not fixed this pass" list named except
+the `internal/service` cohesion question (a project-wide, not sales-specific, unresolved call).
+Each file mirrors its `purchasing` twin's exact structure and reasoning, adapted for `sales`' own
+document set and permission shape:
+
+| File | What it proves |
+|---|---|
+| `PurchaseToSaleEndToEndIT` | Test 9, the module's own stated V1 exit criterion. One test, one organization: PO → approve → receive → supplier invoice → supplier payment (stock in, AP settled) immediately followed by SO → confirm → deliver → sales invoice → customer receipt (stock out, AR settled) against the *same* product and warehouse. Asserts stock (100 in, 60 out, 40 on hand), `GRNI`/`AP_CONTROL`/`AR_CONTROL` all net to zero, `COGS`/`Inventory` reflect the 40 units still on hand at the moving-average cost purchasing itself set, and the organization's whole trial balance nets to zero. Passed first run. |
+| `SalesIsolationIT` | Test 6. 12 tests, mirroring `PurchasingIsolationIT`'s exact structure: rule-16 404s (identical code, real-foreign-org vs. fake id) for all five sales documents (order, delivery, invoice, receipt, template); the warehouse-scoped `SELL`/org-scoped `MANAGE` split (a caller with org READ but no `SELL` at a specific warehouse gets an ordinary 403, not a 404 — the warehouse *is* visible); a warehouse-only-scoped caller with no organization grant at all cannot distinguish a real order in that org from a nonexistent one (404, same code); `SELL` and `RECEIVE` are genuinely separate (segregation of duties, `SalesPermission`'s own stated reason); a positive sanity case proving the properly-scoped staff account can still do its job. All 12 passed first run — the entire authorization surface both audits flagged as "read-verified, never run-verified" is now run-verified, and holds. |
+| `SalesDatabaseIT` | Test 7. Five tests, `platform.forbid_mutation()` proven to actually fire (not just declared in the migration) on `delivery`/`delivery_line`/`sales_invoice`/`sales_invoice_line`/`customer_receipt` — `sales_order`/`sales_order_line` (the one mutable, versioned aggregate) and `recurring_order_template` (plain mutable master data) deliberately excluded, mirroring `purchase_order`'s own exclusion in `PurchasingDatabaseIT`. |
+| `SalesConcurrencyIT` | Test 4 — the four races plan 14 itself named in its own "Tests" section, all run under real concurrent load via two-thread `MockMvc` races (not called directly, mirroring `PurchasingConcurrencyIT`'s own reasoning: this module publishes no `api/` surface, and HTTP is the real boundary a concurrent caller races across): two deliveries over-claiming one order line's remaining capacity (`SalesOrderRepository.findForUpdate`); two invoices over-billing one delivery line (`DeliveryLineRepository.findForUpdate`); two receipts over-allocating one invoice's remaining balance (the same `AllocationServiceImpl` mechanism plan 13's own audit already proved, now exercised through `sales` for the first time); two quick sales for the literal last unit of stock (`ReservationService.reserve`'s own row lock). All four: exactly one winner, the loser gets the correctly-named domain error, never a raw constraint violation or a 500. |
+
+**Full `./mvnw clean verify` after this pass: 692 tests, 0 failures, 0 errors** (net +22 over the
+670 audit-fix count: 1 end-to-end + 12 isolation + 5 database + 4 concurrency). `sales` is now done
+by the project's own definition-of-done standard — every box the 2026-09-22 NO-GO named as blocking
+is closed. Phase 5's checklist (above) and the header table are both updated to match.
 
 ---
 

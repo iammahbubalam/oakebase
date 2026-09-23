@@ -49,11 +49,13 @@ import static com.oakebase.sales.internal.error.SalesError.SALES_INVOICE_NOT_FOU
  * builds the aggregate (which validates remaining-quantity itself), then posts
  * {@code Dr AR_CONTROL[customer] / Cr SALES_REVENUE} — no VAT line, ever, in V1 (plan 14's "Why").
  *
- * <p>{@code SALES.SELL} is warehouse-scoped ({@link SalesPermission}'s own javadoc), but one invoice
- * can consolidate deliveries across more than one order — and so, potentially, more than one
- * warehouse — for one customer. This checks {@code SELL} at every distinct warehouse the referenced
- * delivery lines actually came from, not just one, so an invoice cannot smuggle in a line from a
- * warehouse the caller has no selling permission at.
+ * <p>Requires {@code SALES.READ} at the organization first, before any caller-supplied id is
+ * validated or locked (rule 16 — module-auditor found this ordering violated live). {@code
+ * SALES.SELL} is warehouse-scoped ({@link SalesPermission}'s own javadoc), but one invoice can
+ * consolidate deliveries across more than one order — and so, potentially, more than one warehouse
+ * — for one customer, so it cannot be checked until the referenced delivery lines are resolved;
+ * this checks {@code SELL} at every distinct warehouse they actually came from, not just one, so an
+ * invoice cannot smuggle in a line from a warehouse the caller has no selling permission at.
  */
 @Service
 @Transactional(readOnly = true)
@@ -114,6 +116,18 @@ public class SalesInvoiceService {
      *  response it builds would show {@code UNPAID} for an invoice the caller's own request just
      *  paid in full moments later in the same transaction. */
     SalesInvoice doRecord(RecordSalesInvoiceCommand command) {
+        // Checked first, before any id the caller supplied is validated or locked — module-auditor,
+        // live: branch/customer/delivery-line validation used to run first, so a caller with no
+        // sales permission at all in this organization could still fingerprint which foreign ids
+        // were real by which of three different error codes came back, one probe at a time. Every
+        // other command method in this module checks its own primary permission first (SELL for
+        // SalesOrderService.doCreate, RECEIVE for CustomerReceiptService.doRecord, MANAGE_TEMPLATES
+        // for RecurringOrderTemplateService) — this was the one exception. READ, not SELL: SELL is
+        // warehouse-scoped and unknown until the referenced delivery lines are resolved below (this
+        // class's own javadoc), so READ at the organization is the earliest gate available, and
+        // matches the module's own two-tier grant convention (every legitimate account holds
+        // organization-level READ alongside its narrower, warehouse-scoped SELL).
+        authorization.require(SalesPermission.READ, ScopeRef.organization(command.organizationId()));
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
 

@@ -168,14 +168,26 @@ public class SalesOrderService {
         return order;
     }
 
+    /** Every status a customer's other orders can be in and still represent real, uninvoiced
+     *  commitment — {@code DRAFT} has reserved nothing yet; {@code CLOSED}/{@code CANCELLED} have
+     *  no remaining commitment (whatever was actually invoiced already moved to posted AR). */
+    private static final List<SalesOrderStatus> OPEN_STATUSES = List.of(
+            SalesOrderStatus.CONFIRMED, SalesOrderStatus.PARTIALLY_DELIVERED, SalesOrderStatus.DELIVERED);
+
     /**
-     * Compares the customer's credit limit against posted AR <strong>plus</strong> the undelivered
-     * value of every other order of theirs already {@code CONFIRMED}/{@code PARTIALLY_DELIVERED} —
-     * not posted AR alone. {@code outstandingReceivable} only ever sees invoiced amounts; a
-     * confirmed-but-not-yet-delivered order has already committed real stock and real intent to
-     * bill, so leaving it out let a customer split one over-limit order into several under-limit
-     * ones, each individually passing (module-auditor, live: two 700 orders both confirmed against
-     * a 1000 limit).
+     * Compares the customer's credit limit against posted AR <strong>plus</strong> the uninvoiced
+     * value of every other order of theirs still open ({@code CONFIRMED}/{@code PARTIALLY_DELIVERED}/
+     * {@code DELIVERED}) — not posted AR alone. {@code outstandingReceivable} only ever sees invoiced
+     * amounts; a confirmed order has already committed real stock and real intent to bill regardless
+     * of how much of it has been delivered or invoiced yet, so leaving any of that out let a customer
+     * split one over-limit order into several under-limit ones (module-auditor, live: two 700 orders
+     * both confirmed against a 1000 limit), or run up an unbounded delivered-but-unbilled balance on
+     * a single order once it left the {@code CONFIRMED}/{@code PARTIALLY_DELIVERED} status list
+     * entirely by being fully delivered (module-auditor, second pass, live: one order fully delivered
+     * and left uninvoiced, a second 700 order confirmed on top, both against a 1000 limit). Basing
+     * the per-order figure on {@code ordered - invoiced} rather than {@code ordered - delivered}
+     * closes both at once — a line's delivery status no longer matters, only whether it has been
+     * billed.
      *
      * <p><strong>Known, accepted gap, not fixed here:</strong> this check reads live with no lock
      * across the customer's other orders (only the one order being confirmed is row-locked), so two
@@ -192,9 +204,11 @@ public class SalesOrderService {
         }
         BigDecimal outstanding = customerExposure.outstandingReceivable(order.getOrganizationId(),
                 order.getCustomerId());
-        BigDecimal committedElsewhere = orders.sumUndeliveredValueForOtherActiveOrders(
-                order.getCustomerId(), order.getId(),
-                List.of(SalesOrderStatus.CONFIRMED, SalesOrderStatus.PARTIALLY_DELIVERED));
+        BigDecimal orderedElsewhere = orders.sumOrderedValueForOtherOrders(
+                order.getCustomerId(), order.getId(), OPEN_STATUSES);
+        BigDecimal invoicedElsewhere = orders.sumInvoicedValueForOtherOrders(
+                order.getCustomerId(), order.getId(), OPEN_STATUSES);
+        BigDecimal committedElsewhere = orderedElsewhere.subtract(invoicedElsewhere);
         BigDecimal projected = outstanding.add(committedElsewhere).add(order.total());
         if (projected.compareTo(limit.get()) > 0) {
             throw DomainException.conflict(CREDIT_LIMIT_EXCEEDED,
@@ -234,11 +248,13 @@ public class SalesOrderService {
      * Gives back every still-{@code ACTIVE} reservation this order holds — module-auditor, live: a
      * cancelled {@code CONFIRMED} order's hold otherwise survives untouched for the full 7-day
      * {@link #RESERVATION_HOLD} window, making stock nobody will ever collect unsellable to anyone
-     * else in the meantime. {@link ReservationService#release} is a no-op on a reservation already
-     * {@code CONSUMED}/{@code RELEASED}/{@code EXPIRED} (its own javadoc — "so an order-cancel
-     * command can call this unconditionally"), so this needs no branch for {@code cancel}'s
-     * nothing-reserved-yet case (a {@code DRAFT} order) versus {@code close}'s
-     * partially-consumed-remainder case: both just release whatever is still {@code ACTIVE}.
+     * else in the meantime. {@link ReservationService#release} is a no-op only on a reservation
+     * already {@code RELEASED}/{@code EXPIRED} — a {@code CONSUMED} one throws {@code
+     * RESERVATION_NOT_ACTIVE} (its own javadoc; module-auditor found this comment previously claimed
+     * otherwise). Safe here only because of the {@code status() == ACTIVE} filter below — this never
+     * calls {@code release} on anything {@code CONSUMED} in the first place, so {@code cancel}'s
+     * nothing-reserved-yet case (a {@code DRAFT} order) and {@code close}'s partially-consumed-
+     * remainder case both just release whatever is still {@code ACTIVE}, with no branch needed.
      */
     private void releaseActiveReservations(UUID orderId) {
         for (StockReservationView reservation : reservationQuery.findBySourceDoc("SALES_ORDER", orderId)) {

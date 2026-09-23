@@ -41,11 +41,16 @@ import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_ME
  * produces, just driven through immediately instead of over several calls across several days.
  *
  * <p>No authorization check of its own — {@link SalesOrderService#doCreate} already requires
- * {@code SALES.SELL} at {@code command.warehouseId()} before anything is written, which is the one
- * permission this whole chain needs (every document created here shares that same order/warehouse);
- * {@link CustomerReceiptService#doRecord} separately requires {@code SALES.RECEIVE} if a receipt is
- * requested — the deliberate segregation-of-duties split {@link SalesPermission}'s own javadoc
- * describes, enforced here for free by simply calling the same method a staged receipt would.
+ * {@code SALES.SELL} at {@code command.warehouseId()} before anything is written, which is the
+ * first permission this chain needs (every document created here shares that same order/warehouse);
+ * {@link SalesInvoiceService#doRecord} separately requires {@code SALES.READ} at the organization
+ * (added after module-auditor found that check missing on the staged path — every real account this
+ * flow is meant for is expected to hold organization-level READ alongside its warehouse-scoped SELL,
+ * the module's own established two-tier grant convention, so this is not expected to change who a
+ * legitimate quick-sale caller is); {@link CustomerReceiptService#doRecord} separately requires
+ * {@code SALES.RECEIVE} if a receipt is requested — the deliberate segregation-of-duties split
+ * {@link SalesPermission}'s own javadoc describes, enforced here for free by simply calling the same
+ * method a staged receipt would.
  */
 @Service
 @Transactional(readOnly = true)

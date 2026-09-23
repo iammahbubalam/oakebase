@@ -29,6 +29,7 @@ import com.oakebase.sales.internal.domain.DeliveryLine;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
+import com.oakebase.sales.internal.persistence.DeliveryLineRepository;
 import com.oakebase.sales.internal.persistence.DeliveryRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceLineRepository;
 import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
@@ -50,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.oakebase.sales.internal.error.SalesError.CANNOT_REVERSE_A_REVERSAL;
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_ALREADY_INVOICED;
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_ALREADY_REVERSED;
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_NOT_FOUND;
@@ -77,9 +79,11 @@ public class DeliveryService {
     private static final int MONEY_SCALE = 4;
 
     private final DeliveryRepository deliveries;
+    private final DeliveryLineRepository deliveryLines;
     private final SalesOrderService salesOrders;
     private final ReservationQuery reservationQuery;
     private final ReservationService reservationService;
+    private final BestEffortReReservation reReservation;
     private final StockLedger stockLedger;
     private final PostingService posting;
     private final LedgerQuery ledger;
@@ -91,16 +95,19 @@ public class DeliveryService {
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
 
-    DeliveryService(DeliveryRepository deliveries, SalesOrderService salesOrders,
-                    ReservationQuery reservationQuery, ReservationService reservationService,
+    DeliveryService(DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
+                    SalesOrderService salesOrders, ReservationQuery reservationQuery,
+                    ReservationService reservationService, BestEffortReReservation reReservation,
                     StockLedger stockLedger, PostingService posting, LedgerQuery ledger,
                     SalesRequiredAccounts requiredAccounts, SalesInvoiceLineRepository invoiceLines,
                     SequenceService sequences, AuthorizationService authorization, AuditLog audit,
                     IdempotencyGuard idempotency, SalesMetrics metrics) {
         this.deliveries = deliveries;
+        this.deliveryLines = deliveryLines;
         this.salesOrders = salesOrders;
         this.reservationQuery = reservationQuery;
         this.reservationService = reservationService;
+        this.reReservation = reReservation;
         this.stockLedger = stockLedger;
         this.posting = posting;
         this.ledger = ledger;
@@ -190,9 +197,31 @@ public class DeliveryService {
     private DeliveryResponse doReverse(UUID id, Instant occurredAt) {
         Delivery original = requireReadable(id);
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(original.getWarehouseId()));
+        // A reversal mirror carries its own reversalOfId; reversing it a second time would call
+        // order.recordReversal on quantities already reversed once, driving deliveredQuantity
+        // negative and hitting the raw DB CHECK constraint before Delivery.reverse()'s own guard
+        // ever runs (module-auditor, live: 409 COMMON.VALIDATION_FAILED instead of the intended
+        // SALES.CANNOT_REVERSE_A_REVERSAL). Checked here, first, before anything is touched.
+        if (original.getReversalOfId() != null) {
+            throw new DomainException(CANNOT_REVERSE_A_REVERSAL,
+                    "delivery " + original.getDeliveryNo() + " is itself a reversal and cannot be "
+                            + "reversed");
+        }
         if (deliveries.existsByReversalOfId(id)) {
             throw alreadyReversed(original);
         }
+
+        // Locks every line of this delivery, sorted by id — the same lock and ordering
+        // SalesInvoiceService.doRecord takes before its own already-reversed check, so the two can
+        // never both pass concurrently. Without this, doReverse's only guard was an unlocked read of
+        // invoiceLines.sumQuantityByDeliveryLineId, and doRecord's own lock is on the delivery line,
+        // not anything doReverse touched — module-auditor, live: an invoice and a reversal of the
+        // same delivery both returned 201, AR and revenue posted for stock physically back on the
+        // shelf. Whichever side acquires these locks first now wins; the other blocks until it
+        // commits, then re-reads and correctly refuses.
+        original.getLines().stream().map(DeliveryLine::getId).sorted()
+                .forEach(deliveryLines::findForUpdate);
+
         // A line already billed on a sales invoice must not be reversible — doing so would receive
         // the stock back in and give the SalesOrder its capacity back while the invoice's own
         // Dr AR / Cr Sales Revenue entry keeps standing, leaving AR and revenue permanently
@@ -262,49 +291,45 @@ public class DeliveryService {
     private static final java.time.Duration RESERVATION_HOLD = java.time.Duration.ofDays(7);
 
     /**
-     * Re-reserves the quantity a reversal just gave back, per line, so a later delivery attempt
-     * against this order line can actually draw from it — module-auditor, live: without this, the
-     * documented correction path ("reverse a mis-keyed delivery, then deliver correctly") 500'd,
-     * because {@code order.recordReversal} restores the aggregate's own {@code remaining()}
-     * capacity but nothing ever restored the reservation {@link #consumeAgainstReservations} needs
-     * to actually fulfil it.
+     * Re-reserves the capacity a reversal just gave back, one call per distinct order line touched
+     * (never per mirror {@code DeliveryLine} — see {@link BestEffortReReservation}'s own javadoc for
+     * why that used to double-reserve a FEFO-split line), so a later delivery attempt against it can
+     * actually draw from it — module-auditor, live: without this, the documented correction path
+     * ("reverse a mis-keyed delivery, then deliver correctly") 500'd, because {@code
+     * order.recordReversal} restores the aggregate's own {@code remaining()} capacity but nothing
+     * ever restored the reservation {@link #consumeAgainstReservations} needs to actually fulfil it.
      *
-     * <p>Skips a line that already has an {@code ACTIVE} reservation on it — {@link ReservationService
-     * #reserve} refuses a second one for the same {@code (sourceDocType, sourceDocId,
-     * sourceDocLineId)} triple ({@code INVENTORY.RESERVATION_ALREADY_HELD}), and that only happens
-     * when the delivery being reversed was partial, leaving a genuine, still-untouched leftover
-     * hold on the line. That leftover already covers part of the line's own remaining capacity;
-     * any further shortfall surfaces as {@code DELIVERY_RESERVATION_INSUFFICIENT} — a clean 409 —
-     * on the next delivery attempt, not silently under-covered here.
-     *
-     * <p>Best-effort by design: the reversal itself (the stock physically posted back, the
-     * capacity restored on the order) is the correctness-critical half and must always succeed;
-     * re-reserving is a convenience that lets the very next delivery attempt go through smoothly.
-     * If reserving a pinned batch fails for a reason only inventory can raise (the batch expired or
-     * was blocked between the original delivery and this reversal, or on-hand somehow doesn't cover
-     * it), that failure is swallowed here rather than rolling back an otherwise-correct reversal —
-     * the same uncovered-shortfall 409 above is what the caller sees on their next delivery attempt.
+     * <p>Best-effort by design: the reversal itself (the stock physically posted back, the capacity
+     * restored on the order) is the correctness-critical half and must always succeed; re-reserving
+     * is a convenience that lets the very next delivery attempt go through smoothly. {@link
+     * BestEffortReReservation#reReserve} runs in its own {@code REQUIRES_NEW} transaction precisely
+     * so a failure there (the only batch that held this stock is now blocked, or on-hand somehow
+     * doesn't cover the full {@code remaining()}) rolls back only that isolated attempt, not this
+     * reversal — caught here, logged, and left as the same uncovered-shortfall {@code
+     * DELIVERY_RESERVATION_INSUFFICIENT} 409 the caller would see on their next delivery attempt
+     * regardless. A plain {@code try/catch} around a direct call to {@code ReservationService.reserve}
+     * used to sit here instead and did not work: {@code reserve} is {@code @Transactional} on
+     * another bean, so throwing from it marked the shared transaction rollback-only before this
+     * method's own {@code catch} ever ran, turning every one of these failures into a full 500 that
+     * undid the reversal itself (module-auditor, live — two reproduced cases).
      */
     private void reReserveGivenBackCapacity(SalesOrder order, Delivery mirror) {
-        List<StockReservationView> existing = reservationQuery.findBySourceDoc("SALES_ORDER", order.getId());
         Instant expiresAt = Instant.now().plus(RESERVATION_HOLD);
+        Map<UUID, BigDecimal> touchedByOrderLine = new LinkedHashMap<>();
         for (DeliveryLine line : mirror.getLines()) {
-            boolean alreadyHeld = existing.stream()
-                    .anyMatch(r -> line.getSalesOrderLineId().equals(r.sourceDocLineId())
-                            && r.status() == ReservationStatus.ACTIVE);
-            if (alreadyHeld) {
-                continue;
-            }
+            touchedByOrderLine.putIfAbsent(line.getSalesOrderLineId(), null);
+        }
+        for (UUID orderLineId : touchedByOrderLine.keySet()) {
+            SalesOrderLine orderLine = requireLine(order, orderLineId);
+            BigDecimal remaining = orderLine.getOrderedQuantity().subtract(orderLine.getDeliveredQuantity());
             try {
-                reservationService.reserve(new ReserveStockCommand(mirror.getWarehouseId(),
-                        line.getProductId(), resolvedBatchId(line), line.getQuantity(), "SALES_ORDER",
-                        order.getId(), line.getSalesOrderLineId(), expiresAt));
+                reReservation.reReserve(mirror.getWarehouseId(), orderLine.getProductId(), order.getId(),
+                        orderLineId, remaining, expiresAt);
             } catch (DomainException e) {
                 log.warn("could not re-reserve {} of product {} for sales order line {} after "
                                 + "reversing delivery {} — the next delivery attempt against this "
                                 + "line may fall short and report DELIVERY_RESERVATION_INSUFFICIENT",
-                        line.getQuantity(), line.getProductId(), line.getSalesOrderLineId(),
-                        mirror.getReversalOfId(), e);
+                        remaining, orderLine.getProductId(), orderLineId, mirror.getReversalOfId(), e);
             }
         }
     }

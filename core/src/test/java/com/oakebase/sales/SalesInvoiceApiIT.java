@@ -344,6 +344,265 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("reversing a partial delivery, then redelivering the order line's full remaining "
+            + "quantity in one request, succeeds — module-auditor, second pass, live: the previous "
+            + "skip-if-already-ACTIVE logic left a genuine partial leftover hold untouched instead of "
+            + "recomputing the line's full remaining capacity, so the line could never be completed "
+            + "by any path")
+    void reverseThenRedeliverFullRemainingAfterPartialDeliverySucceeds() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        JsonNode firstDelivery = deliver(orderId, lineId, "4");
+        UUID firstDeliveryId = UUID.fromString(firstDelivery.get("id").stringValue());
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + firstDeliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode secondDelivery = deliver(orderId, lineId, "10");
+        assertThat(secondDelivery.get("lines").get(0).get("quantity").decimalValue())
+                .isEqualByComparingTo("10");
+
+        JsonNode afterRedelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(afterRedelivery.get("status").stringValue()).isEqualTo("DELIVERED");
+    }
+
+    @Test
+    @DisplayName("reversing a delivery that is itself a reversal mirror is refused with "
+            + "CANNOT_REVERSE_A_REVERSAL, not a raw constraint violation — module-auditor, second "
+            + "pass, live: order.recordReversal used to run before Delivery.reverse()'s own guard, "
+            + "hitting sales_order_line_delivered_not_negative first and surfacing as "
+            + "COMMON.VALIDATION_FAILED")
+    void reversingAReversalMirrorIsRefused() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "10");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+        UUID mirrorId = UUID.fromString(body(reversal).get("id").stringValue());
+
+        MvcResult secondReversal = perform(post(DELIVERIES + "/" + mirrorId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T17:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(secondReversal.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(secondReversal).get("code").stringValue())
+                .isEqualTo("SALES.CANNOT_REVERSE_A_REVERSAL");
+    }
+
+    @Test
+    @DisplayName("reversing a delivery whose original FEFO reservation split across two batches "
+            + "succeeds — module-auditor, second pass, live: the previous per-mirror-line loop "
+            + "re-checked a stale snapshot and tried to reserve the same order line twice, and the "
+            + "second call always hit RESERVATION_ALREADY_HELD against the first call's own "
+            + "just-committed reservation, which (unprotected by REQUIRES_NEW) turned into a 500 "
+            + "that undid the whole reversal")
+    void reversingAFefoSplitDeliverySucceeds() throws Exception {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Batch Milk', ?, true, 90) RETURNING id
+                """, UUID.class, organization, unique("BMILK"), baseUom);
+        UUID batch1 = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 5, CURRENT_DATE + 10, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOT1"));
+        UUID batch2 = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 1, CURRENT_DATE + 30, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOT2"));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 5, 50.0000)
+                """, warehouse, batchProduct, batch1);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 20, 50.0000)
+                """, warehouse, batchProduct, batch2);
+
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":8,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmed.getResponse().getStatus()).isEqualTo(200);
+        UUID lineId = UUID.fromString(body(confirmed).get("lines").get(0).get("id").stringValue());
+
+        // FEFO draws batch1's 5 (earlier expiry) first, then 3 from batch2 — two mirror lines on reversal.
+        JsonNode delivery = deliver(orderId, lineId, "8");
+        assertThat(delivery.get("lines").size()).isEqualTo(2);
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+
+        BigDecimal totalReserved = jdbc.queryForObject("""
+                select coalesce(sum(quantity_reserved), 0) from inventory.stock_balance
+                where warehouse_id = ? and product_id = ?
+                """, BigDecimal.class, warehouse, batchProduct);
+        assertThat(totalReserved).isEqualByComparingTo("8");
+    }
+
+    @Test
+    @DisplayName("reversing a delivery whose only batch has since been blocked still succeeds — the "
+            + "reversal itself must never fail just because re-reserving can't be — module-auditor, "
+            + "second pass, live: reserve() throwing BATCH_NOT_ACTIVE inside the old unprotected "
+            + "try/catch marked the shared transaction rollback-only, turning a legitimate reversal "
+            + "into a 500 that undid it entirely")
+    void reversingADeliveryWhoseBatchWasSubsequentlyBlockedSucceeds() throws Exception {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Recalled Milk', ?, true, 90) RETURNING id
+                """, UUID.class, organization, unique("RMILK"), baseUom);
+        UUID batch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 5, CURRENT_DATE + 10, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOT3"));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 10, 50.0000)
+                """, warehouse, batchProduct, batch);
+
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":6,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmed.getResponse().getStatus()).isEqualTo(200);
+        UUID lineId = UUID.fromString(body(confirmed).get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "6");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        jdbc.update("update inventory.batch set status = 'BLOCKED' where id = ?", batch);
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
+
+        assertThat(jdbc.queryForObject("""
+                select quantity_on_hand from inventory.stock_balance
+                where warehouse_id = ? and product_id = ? and batch_id = ?
+                """, BigDecimal.class, warehouse, batchProduct, batch)).isEqualByComparingTo("10");
+        // The only batch that ever held this stock is now blocked — re-reservation legitimately
+        // cannot succeed. No ACTIVE reservation exists for the line; the next delivery attempt
+        // against it gets a clean DELIVERY_RESERVATION_INSUFFICIENT 409, not a silent false cover.
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                """, Integer.class, lineId)).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("the credit limit counts a fully delivered but not yet invoiced order at its full "
+            + "value — module-auditor, second pass, live: the previous ordered-minus-delivered "
+            + "formula, and a status list that stopped at PARTIALLY_DELIVERED, both went to zero "
+            + "the moment an order finished delivering, so a customer could hold unlimited "
+            + "delivered-but-unbilled goods against any credit limit")
+    void creditLimitCountsDeliveredButUninvoicedOrders() throws Exception {
+        jdbc.update("update customer.customer set credit_limit = 1000 where id = ?", customer);
+
+        JsonNode first = createAndConfirmOrder("10", "70.0000"); // 700
+        UUID firstOrderId = UUID.fromString(first.get("id").stringValue());
+        UUID firstLineId = UUID.fromString(first.get("lines").get(0).get("id").stringValue());
+        deliver(firstOrderId, firstLineId, "10"); // fully delivered, never invoiced — still 700 owed
+
+        JsonNode firstReread = body(perform(get(SALES_ORDERS + "/" + firstOrderId)).andReturn());
+        assertThat(firstReread.get("status").stringValue()).isEqualTo("DELIVERED");
+
+        MvcResult secondCreated = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        assertThat(secondCreated.getResponse().getStatus()).isEqualTo(201);
+        UUID secondOrderId = UUID.fromString(body(secondCreated).get("id").stringValue());
+
+        // 700 (first, delivered-but-uninvoiced) + 700 (this order) = 1400 > 1000 limit.
+        MvcResult secondConfirm = perform(post(SALES_ORDERS + "/" + secondOrderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(secondConfirm.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(secondConfirm).get("code").stringValue()).isEqualTo("SALES.CREDIT_LIMIT_EXCEEDED");
+    }
+
+    @Test
+    @DisplayName("a caller with no SALES.READ grant in this organization is refused before any "
+            + "branch, customer or delivery line id it supplied is validated or revealed — "
+            + "module-auditor: the previous ordering let an unauthorized caller fingerprint real "
+            + "ids in another organization via which of three different error codes came back")
+    void recordingWithNoReadPermissionIsRefusedBeforeAnyValidation() throws Exception {
+        UUID otherOrganization = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Other Co') RETURNING id
+                """, UUID.class, unique("OTH"));
+        UUID outsiderAccount = TestIdentities.account(jdbc, "outsider", otherOrganization);
+        UUID outsiderRole = TestIdentities.role(jdbc, "OUT", "Outsider", otherOrganization, "SALES.SELL");
+        TestIdentities.assign(jdbc, outsiderAccount, outsiderRole, "ORGANIZATION", otherOrganization);
+        String outsiderBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, outsiderAccount);
+
+        // Every id below is fake — a caller with real SALES.READ would get a clean 404 on the
+        // branch or customer; this caller must be refused before any of that is even checked.
+        MvcResult result = mvc.perform(post(SALES_INVOICES)
+                        .header(HttpHeaders.AUTHORIZATION, outsiderBearer)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                                 "occurredAt":"2026-09-23T09:00:00Z",
+                                 "lines":[{"deliveryLineId":"%s","quantity":5,"unitPrice":70.0000}]}
+                                """.formatted(organization, UUID.randomUUID(), UUID.randomUUID(),
+                                UUID.randomUUID())))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
     @DisplayName("CRITICAL: a delivery line whose delivery was reversed can no longer be invoiced — "
             + "AR and revenue must never post for goods that came back")
     void reversedDeliveryCannotBeInvoiced() throws Exception {
