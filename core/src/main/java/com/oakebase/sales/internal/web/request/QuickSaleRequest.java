@@ -15,14 +15,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** @param amountPaidNow omit, or send zero, to leave the sale unpaid — settled later by an ordinary
+/** @param customerId    the buyer, by id — or omit it and send {@code newCustomer} (plan 16)
+ *  @param newCustomer   a buyer named at the counter: used if the phone number is already a
+ *                        customer's, otherwise registered with the sale. Exactly one of the two.
+ *  @param amountPaidNow omit, or send zero, to leave the sale unpaid — settled later by an ordinary
  *                        {@code CustomerReceipt}. {@code paymentMethod} is required when this is
  *                        given and positive. */
 public record QuickSaleRequest(
         @NotNull UUID organizationId,
         @NotNull UUID branchId,
         @NotNull UUID warehouseId,
-        @NotNull UUID customerId,
+        UUID customerId,
+        @Valid NewCustomerRequest newCustomer,
         UUID sourceTemplateId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
@@ -37,7 +41,7 @@ public record QuickSaleRequest(
                         line.unitPrice()))
                 .toList();
         return new QuickSaleCommand(organizationId, branchId, warehouseId, customerId,
-                sourceTemplateId, occurredAt, memo, lineCommands, amountPaidNow, paymentMethod,
+                newCustomer == null ? null : newCustomer.toCommand(), sourceTemplateId, occurredAt, memo, lineCommands, amountPaidNow, paymentMethod,
                 reference);
     }
 }

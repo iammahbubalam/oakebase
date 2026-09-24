@@ -16,9 +16,11 @@ import java.util.UUID;
  * @param amountPaidNow {@code null} or non-positive means the sale is left unpaid, settled later by
  *                       an ordinary {@code CustomerReceipt} — same as any staged sale.
  * @param paymentMethod  required only when {@code amountPaidNow} is given.
+ * @param newCustomer    set instead of {@code customerId} for a buyer named at the counter (plan 16).
  */
 public record QuickSaleCommand(
-        UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId, UUID sourceTemplateId,
+        UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
+        NewCustomerCommand newCustomer, UUID sourceTemplateId,
         Instant occurredAt, String memo, List<QuickSaleLineCommand> lines,
         BigDecimal amountPaidNow, PaymentMethod paymentMethod, String reference) {
 }

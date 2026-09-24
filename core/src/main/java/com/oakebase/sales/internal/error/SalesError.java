@@ -81,6 +81,8 @@ public enum SalesError implements ErrorCode {
             "No price was given for a line, and neither the customer nor the catalog has one to fill in."),
     QUANTITY_BELOW_BASE_UNIT_PRECISION("SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION", Problem.VALIDATION,
             "The quantity rounds to zero when converted into the product's base unit."),
+    QUICK_SALE_CUSTOMER_REQUIRED("SALES.QUICK_SALE_CUSTOMER_REQUIRED", Problem.VALIDATION,
+            "A quick sale names its buyer by customerId or by newCustomer — exactly one of the two."),
     QUICK_SALE_NOTHING_TO_PAY("SALES.QUICK_SALE_NOTHING_TO_PAY", Problem.VALIDATION,
             "amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay."),
     WAREHOUSE_INACTIVE("SALES.WAREHOUSE_INACTIVE", Problem.CONFLICT,

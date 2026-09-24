@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 203 | 13 |
+| 204 | 13 |
 
 ## ACCOUNTING
 
@@ -250,6 +250,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.PRICE_REQUIRED` | validation | No price was given for a line, and neither the customer nor the catalog has one to fill in. |
 | `SALES.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
 | `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION` | validation | The quantity rounds to zero when converted into the product's base unit. |
+| `SALES.QUICK_SALE_CUSTOMER_REQUIRED` | validation | A quick sale names its buyer by customerId or by newCustomer — exactly one of the two. |
 | `SALES.QUICK_SALE_NOTHING_TO_PAY` | validation | amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay. |
 | `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED` | validation | paymentMethod is required when amountPaidNow is given and positive. |
 | `SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED` | conflict | This recurring order template is archived and can no longer be edited or reused — create a new one instead. |
