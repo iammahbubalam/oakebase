@@ -40,6 +40,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -157,7 +158,17 @@ public class DirectPurchaseService {
                 command.occurredAt(), command.memo(), authorization.current().id(), specs);
         purchase = purchases.saveAndFlush(purchase);
 
-        for (DirectPurchaseLine line : purchase.getLines()) {
+        // Sorted by (productId, batchId), not request/line order — module-auditor/
+        // definition-of-done-auditor, sixth pass, live: posting in request order deadlocked
+        // against a concurrent sales confirm/delivery locking stock_balance rows in (productId,
+        // batchId) order, the convention sales settled on over rounds 3-5. Same fix, same reasoning
+        // as DeliveryService.doReverse's own receipt-posting loop.
+        List<DirectPurchaseLine> lockOrdered = purchase.getLines().stream()
+                .sorted(Comparator.comparing(DirectPurchaseLine::getProductId)
+                        .thenComparing(DirectPurchaseService::resolvedBatchId,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        for (DirectPurchaseLine line : lockOrdered) {
             stockLedger.post(new PostMovementCommand(purchase.getWarehouseId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(),
                     MovementType.RECEIPT, "DIRECT_PURCHASE", purchase.getId(), purchase.getOccurredAt()));

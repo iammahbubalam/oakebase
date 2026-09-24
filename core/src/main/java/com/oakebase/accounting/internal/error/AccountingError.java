@@ -85,10 +85,12 @@ public enum AccountingError implements ErrorCode {
             Problem.CONFLICT,
             "This payment is larger than what the targeted invoice still owes."),
     ENTRY_OWNED_BY_DOCUMENT("ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT", Problem.CONFLICT,
-            "This entry belongs to a document in another module (a delivery, invoice, receipt, "
-                    + "goods receipt, or payment) and cannot be reversed through this generic "
-                    + "endpoint. Reverse the document itself instead, through its own module — that "
-                    + "path knows how to unwind the document's own state, not just the ledger.");
+            "This entry belongs to a delivery, goods receipt, sales invoice, supplier invoice or "
+                    + "direct purchase, and cannot be reversed through this generic endpoint — doing "
+                    + "so would leave stock, reservations or billed-quantity state out of sync with "
+                    + "what the ledger now shows. A delivery or goods receipt has its own /reverse "
+                    + "route that unwinds both; the other three currently have no correction path at "
+                    + "all — a genuine mistake needs a manual adjustment recorded outside this API.");
 
     private final String code;
     private final Problem problem;

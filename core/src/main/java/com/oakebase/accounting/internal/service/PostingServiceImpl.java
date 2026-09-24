@@ -97,6 +97,32 @@ public class PostingServiceImpl implements PostingService {
 
     @Override
     public JournalEntryView reverse(UUID entryId, Instant occurredAt) {
+        // Period locked BEFORE the entry row — module-auditor/definition-of-done-auditor, sixth
+        // pass, live (deterministic blocker-connection reproduction): CustomerReceiptService's own
+        // path to AllocationServiceImpl.allocate() locks the period first (via posting.post for the
+        // receipt itself) and the invoice entry row second; this method used to do the reverse
+        // (entry first, period second). Two racing callers on the same entry/period pair could
+        // acquire in opposite orders and deadlock — correctly mapped to a retryable 503 by the
+        // platform's own handler, but a routine race that should never have contended at all.
+        // Resolved with an unlocked read first (this is the same organizationId findForUpdate below
+        // would return; no lock needed to know which period to resolve), matching every other
+        // period-then-entry caller in the codebase.
+        //
+        // The reversal's own entry_no is also allocated here, before the entry lock, rather than
+        // where it naturally falls (as an argument to original.reverse(...) below) — not because a
+        // live deadlock was found this way (it wasn't: period is the first lock on both this path
+        // and the receipt path, and Postgres holds a lock for the life of the transaction, so
+        // whichever side wins the period lock necessarily finishes — commits or throws — before the
+        // loser can proceed to want anything else that side holds; a shared first lock, held to
+        // commit, rules out a cycle between exactly these two callers regardless of what either does
+        // afterward). Kept anyway as defense-in-depth against a THIRD caller that doesn't share
+        // period as its own first lock — moving this earlier costs nothing: if anything after this
+        // throws, the whole transaction rolls back, undoing the sequence advance too, so gaplessness
+        // never depended on doing this last.
+        UUID organizationId = entries.findOrganizationIdById(entryId)
+                .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
+        FiscalPeriod period = resolvePeriod(organizationId, occurredAt);
+        String reversalEntryNo = allocateEntryNo(period);
         // module-auditor HIGH, plan 13: findForUpdate, not findById — this entry is the exact row
         // AllocationServiceImpl.allocate() locks before deciding whether a payment can settle it.
         // Without the same lock here, a reverse and an allocate racing this entry could each pass
@@ -117,8 +143,7 @@ public class PostingServiceImpl implements PostingService {
         if (entries.existsByReversalOfId(entryId)) {
             throw alreadyReversed(original);
         }
-        FiscalPeriod period = resolvePeriod(original.getOrganizationId(), occurredAt);
-        JournalEntry mirror = original.reverse(period, occurredAt, allocateEntryNo(period), currentActor());
+        JournalEntry mirror = original.reverse(period, occurredAt, reversalEntryNo, currentActor());
         try {
             return toView(entries.saveAndFlush(mirror));
         } catch (DataIntegrityViolationException e) {

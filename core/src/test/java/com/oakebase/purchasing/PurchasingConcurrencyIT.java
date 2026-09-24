@@ -20,7 +20,10 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -67,6 +70,8 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private DataSource dataSource;
 
     private String bearer;
     private UUID organization;
@@ -444,5 +449,98 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // ---------------------------------------------------------------- cross-module deadlock
+
+    private int lockWaiters() {
+        return jdbc.queryForObject("""
+                select count(*) from pg_stat_activity
+                where wait_event_type = 'Lock' and datname = current_database()
+                  and cardinality(pg_blocking_pids(pid)) > 0
+                """, Integer.class);
+    }
+
+    /** Deterministic, not timing-based: waits until Postgres itself reports {@code n} sessions
+     *  genuinely blocked on a lock, rather than racing two threads and hoping they overlap. */
+    private void awaitWaiters(int n) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (lockWaiters() < n) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("never saw " + n + " lock waiters");
+            }
+            Thread.sleep(20);
+        }
+    }
+
+    @Test
+    @DisplayName("a direct purchase with unsorted lines does not deadlock against a concurrent "
+            + "sales-order confirm on the same two products — module-auditor/definition-of-done-"
+            + "auditor, sixth pass, live (deterministic blocker-connection reproduction): "
+            + "DirectPurchaseService posted stock in request order while SalesOrderService.confirm "
+            + "locks in (productId, batchId) order; a purchase listing [hi, lo] racing a confirm of "
+            + "[lo, hi] deadlocked before the fix in StockLedger.post's ordering convention")
+    void directPurchaseWithUnsortedLinesDoesNotDeadlockAgainstSalesConfirm() throws Exception {
+        UUID other = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Butter 500g', ?) RETURNING id
+                """, UUID.class, organization, unique("BUT"), baseUom);
+        UUID lo = product.compareTo(other) < 0 ? product : other;
+        UUID hi = product.compareTo(other) < 0 ? other : product;
+
+        UUID customer = jdbc.queryForObject("""
+                INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop')
+                RETURNING id
+                """, UUID.class, organization, unique("CU"));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, 1000, 50.0000)
+                """, warehouse, lo);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, 1000, 50.0000)
+                """, warehouse, hi);
+
+        MvcResult orderResult = postJson("/api/v1/sales-orders", key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000},
+                          {"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, lo, baseUom, hi, baseUom));
+        assertThat(orderResult.getResponse().getStatus()).isEqualTo(201);
+        UUID orderId = UUID.fromString(body(orderResult).get("id").stringValue());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try (Connection blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            try (PreparedStatement ps = blocker.prepareStatement(
+                    "select 1 from inventory.stock_balance where warehouse_id = ? and product_id = ? for update")) {
+                ps.setObject(1, warehouse);
+                ps.setObject(2, lo);
+                ps.executeQuery();
+            }
+            Future<MvcResult> confirm = pool.submit(() ->
+                    postJson("/api/v1/sales-orders/" + orderId + "/confirm", key(), "{}"));
+            awaitWaiters(1); // confirm locks in (lo, hi) order, waits on lo
+            Future<MvcResult> purchase = pool.submit(() -> postJson(DIRECT_PURCHASES, key(), """
+                    {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                     "occurredAt":"2026-09-20T10:00:00Z",
+                     "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitCost":50.0000},
+                              {"productId":"%s","uomId":"%s","quantity":3,"unitCost":50.0000}]}
+                    """.formatted(organization, branch, warehouse, supplier, hi, baseUom, lo, baseUom)));
+            awaitWaiters(2); // purchase now sorts (lo, hi) too: locks lo, waits on lo — same queue
+            blocker.rollback();
+
+            MvcResult c = confirm.get(20, TimeUnit.SECONDS);
+            MvcResult p = purchase.get(20, TimeUnit.SECONDS);
+            assertThat(c.getResponse().getStatus()).as("confirm: " + describe(c)).isEqualTo(200);
+            assertThat(p.getResponse().getStatus()).as("direct purchase: " + describe(p)).isEqualTo(201);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private String describe(MvcResult r) throws Exception {
+        return r.getResponse().getStatus() + " " + r.getResponse().getContentAsString();
     }
 }

@@ -45,6 +45,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -191,7 +192,17 @@ public class GoodsReceiptService {
                 command.occurredAt(), command.memo(), authorization.current().id(), specs);
         receipt = goodsReceipts.saveAndFlush(receipt);
 
-        for (GoodsReceiptLine line : receipt.getLines()) {
+        // Sorted by (productId, batchId), not request/line order — module-auditor/
+        // definition-of-done-auditor, sixth pass: request order can deadlock against a concurrent
+        // sales confirm/delivery locking stock_balance rows in (productId, batchId) order, the
+        // convention sales settled on over rounds 3-5. Same fix as DirectPurchaseService's own
+        // receive loop.
+        List<GoodsReceiptLine> lockOrderedForReceipt = receipt.getLines().stream()
+                .sorted(Comparator.comparing(GoodsReceiptLine::getProductId)
+                        .thenComparing(GoodsReceiptService::resolvedBatchId,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        for (GoodsReceiptLine line : lockOrderedForReceipt) {
             stockLedger.post(new PostMovementCommand(receipt.getWarehouseId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(),
                     MovementType.RECEIPT, "GRN", receipt.getId(), receipt.getOccurredAt()));
@@ -253,7 +264,13 @@ public class GoodsReceiptService {
             throw e;
         }
 
-        for (GoodsReceiptLine line : saved.getLines()) {
+        // Sorted by (productId, batchId), same reasoning as the receive loop above.
+        List<GoodsReceiptLine> lockOrderedForReversal = saved.getLines().stream()
+                .sorted(Comparator.comparing(GoodsReceiptLine::getProductId)
+                        .thenComparing(GoodsReceiptService::resolvedBatchId,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        for (GoodsReceiptLine line : lockOrderedForReversal) {
             stockLedger.post(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(), MovementType.ISSUE,
                     "GRN", saved.getId(), saved.getOccurredAt()));

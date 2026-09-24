@@ -16,6 +16,16 @@ import com.oakebase.inventory.api.view.StockMovementView;
  */
 public interface StockLedger {
 
-    /** @throws com.oakebase.platform.api.error.DomainException on any invariant violation */
+    /** Locks and updates one {@code stock_balance} row per call. A caller posting several
+     *  movements in one command — a multi-line receipt or delivery — MUST call this in
+     *  {@code (productId, batchId)} order, not request/line order: every lock-acquisition path in
+     *  this codebase that touches {@code stock_balance} (reservation, consumption, and now every
+     *  {@code stockLedger.post} call site) follows this one fixed order, so that two concurrent
+     *  callers touching an overlapping set of rows always contend for them in the same sequence and
+     *  never deadlock. Violating this convention silently works until two callers' row sets overlap
+     *  and land in different orders — module-auditor/definition-of-done-auditor, sixth pass, found
+     *  this live in {@code purchasing}, which never adopted the convention {@code sales} settled on
+     *  over rounds 3-5.
+     *  @throws com.oakebase.platform.api.error.DomainException on any invariant violation */
     StockMovementView post(PostMovementCommand command);
 }

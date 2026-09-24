@@ -192,10 +192,15 @@ public class GlobalExceptionHandler {
      *
      * <p>Catches {@code PessimisticLockingFailureException} itself, not just its subclasses
      * {@code CannotAcquireLockException}/{@code DeadlockLoserDataAccessException} — module-auditor,
-     * fifth pass, live: Spring's JDBC exception translator maps a plain Postgres deadlock (SQLState
-     * {@code 40P01}) to the parent class directly, not always to one of the two subclasses this
-     * handler originally listed, so most of the very deadlocks this handler exists for were still
-     * falling through to the generic 500 below.
+     * fifth pass. The reason first written here was wrong and was corrected during the sixth pass
+     * (definition-of-done-auditor verified against Spring's own translator with {@code javap}): a
+     * plain Postgres deadlock (SQLState {@code 40P01}) and a plain lock-wait timeout (SQLState
+     * {@code 55P03}) both already mapped to one of the two subclasses on the plain-JDBC path, so
+     * neither was actually falling through. What genuinely needed the parent class: the JPA path,
+     * where Hibernate's own translator maps {@code org.hibernate.PessimisticLockException} straight
+     * to the parent, and {@code CannotSerializeTransactionException} (a serialization failure, not a
+     * lock wait, but the same "retry and it usually works" shape), neither of which the original
+     * two-subclass list ever covered.
      */
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleLockContention(PessimisticLockingFailureException e) {

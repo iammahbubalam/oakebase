@@ -70,11 +70,14 @@ public interface ReservationService {
 
     /**
      * Locks, in {@code batchId} order, every {@code stock_balance} row that exists for this
-     * product/warehouse right now — the identical candidate set and lock order {@link #reserve}
-     * itself takes internally before deciding what to draw from. Reserves nothing and reads nothing
-     * back; it exists purely so a caller about to do other locking work for this same product (post
-     * a stock movement, for instance) can take this lock <em>first</em>, before that other work,
-     * instead of after.
+     * product/warehouse right now — a superset of what {@link #reserve} itself would actually draw
+     * from (this locks every existing batch, including expired, blocked and zero-quantity ones;
+     * {@code reserve} only ever draws from the subset that's active and above the shelf-life floor).
+     * That superset is exactly what makes calling this first safe: it's guaranteed to already cover
+     * whatever candidate set a later {@code reserve} call on the same product would separately want,
+     * whichever ones those turn out to be. Reserves nothing and reads nothing back; it exists purely
+     * so a caller about to do other locking work for this same product (post a stock movement, for
+     * instance) can take this lock <em>first</em>, before that other work, instead of after.
      *
      * <p>Why this matters: a caller that locks one of a product's batches for an unrelated reason
      * and only reaches {@link #reserve} afterward can have {@code reserve}'s own internal batch-id

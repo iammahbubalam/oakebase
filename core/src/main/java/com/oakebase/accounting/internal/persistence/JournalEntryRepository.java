@@ -49,9 +49,9 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID
 
     /** {@code sourceDocType} is {@code NOT NULL}, so an empty result here is only ever "not found" —
      *  called only after existence is already confirmed by {@link #findOrganizationIdById}, so that
-     *  ambiguity never matters in practice. Lets {@code ManualJournalService} tell a genuine manual
-     *  entry ({@code "MANUAL"}/{@code "OPENING_BALANCE"}) apart from one owned by another module's
-     *  document, without loading the whole entry. */
+     *  ambiguity never matters in practice. Lets {@code ManualJournalService} check the type against
+     *  its own denylist of document types this generic endpoint is unsafe to reverse, without
+     *  loading the whole entry. */
     @Query("select e.sourceDocType from JournalEntry e where e.id = :id")
     Optional<String> findSourceDocTypeById(UUID id);
 }

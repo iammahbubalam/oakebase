@@ -77,35 +77,53 @@ public class ManualJournalService {
     }
 
     /** {@code sourceDocType} values that must NOT be reversed through this generic endpoint,
-     *  because their own module publishes a dedicated {@code /reverse} route that unwinds more than
-     *  the ledger row — stock movements and reservations ({@code DeliveryService.doReverse},
-     *  {@code GoodsReceiptService.reverse}). Every other source type — {@code MANUAL},
-     *  {@code OPENING_BALANCE}, and every append-only document whose own controller javadoc says a
-     *  mistake is corrected with "a manual adjusting journal entry" ({@code DirectPurchase},
-     *  {@code SupplierInvoice}, {@code SupplierPayment}, {@code SalesInvoice}, {@code
-     *  CustomerReceipt}) — has no such route, so this generic endpoint is its documented, intended
-     *  correction path, not a bypass. */
-    private static final Set<String> ENTRY_OWNING_DOCUMENT_TYPES = Set.of("DELIVERY", "GRN");
+     *  because doing so leaves state elsewhere out of sync with the ledger. Two different reasons
+     *  land a type here:
+     *
+     *  <ul>
+     *  <li>{@code DELIVERY}, {@code GRN} — their own module publishes a dedicated {@code /reverse}
+     *      route that unwinds more than the ledger row (stock movements and reservations:
+     *      {@code DeliveryService.doReverse}, {@code GoodsReceiptService.reverse}). Reversing the
+     *      generic way bypasses that unwind entirely.</li>
+     *  <li>{@code SALES_INVOICE}, {@code SUPPLIER_INVOICE}, {@code DIRECT_PURCHASE} — no dedicated
+     *      route exists for these, and round 5 read that as "safe to leave reversible here,"
+     *      trusting each one's own controller javadoc ("corrected with a manual adjusting journal
+     *      entry"). Round 6 proved that wrong, live, for two of the three: reversing a
+     *      {@code SalesInvoice} entry zeroes AR while the invoice still reports {@code UNPAID} and
+     *      its delivery lines stay permanently marked billed — unbillable and unreversible either
+     *      way, and a second order's credit check silently passes because exposure dropped while
+     *      billed quantity didn't. Reversing a {@code DirectPurchase} entry zeroes the GL inventory
+     *      account while the stock it paid for stays on hand — the stock ledger and general ledger
+     *      permanently disagree. {@code SupplierInvoice} is added alongside {@code SalesInvoice} by
+     *      the same structural reasoning (its own GRN-line billed-quantity state would go stale
+     *      identically) though not separately live-reproduced.</li>
+     *  </ul>
+     *
+     *  <p><strong>This means these three document types currently have no correction mechanism at
+     *  all</strong> — not this endpoint, and no module-specific one either. A real fix (a credit
+     *  note, or a reversal that also unwinds the document's own state) is deferred, out of scope for
+     *  this project's V1 (spec's own deferred-returns/credit-note decision) — tracked in
+     *  {@code docs/core/BACKLOG.md}, not silently accepted. */
+    private static final Set<String> ENTRY_OWNING_DOCUMENT_TYPES =
+            Set.of("DELIVERY", "GRN", "SALES_INVOICE", "SUPPLIER_INVOICE", "DIRECT_PURCHASE");
 
     /**
      * An entry the caller may reverse: in their scope (else 404, rule 16), with
-     * {@code ACCOUNTING.POST} (else 403), and not owned by a document whose own module publishes a
-     * dedicated reversal route.
+     * {@code ACCOUNTING.POST} (else 403), and not owned by a document type this endpoint is unsafe
+     * for (see {@link #ENTRY_OWNING_DOCUMENT_TYPES}'s own javadoc for why each member is there).
      *
-     * <p>The last check closes a real gap — module-auditor/definition-of-done-auditor, fifth pass,
-     * live: an {@code ACCOUNTING.POST} holder (an ordinary accountant, since {@code sales} has no
-     * credit-note concept yet) could reverse a {@code Delivery}'s own journal entry directly through
-     * this endpoint, bypassing every guard {@code sales} itself enforces on its own {@code /reverse}
-     * route — leaving the delivery's stock issue and reservation consumption never unwound even
-     * though the ledger showed the reversal. Correcting a {@code DELIVERY} or {@code GRN} document
-     * belongs to that document's own module, which knows how to unwind more than just the ledger row
-     * — {@code sales}/{@code purchasing} still call {@link PostingService#reverse} directly for their
-     * own documents (unaffected by this check, which only guards the generic HTTP path here). Every
-     * other document type has no such unwind to miss (confirmed against each one's own controller
-     * javadoc, round 5) and is intentionally left reversible here — see round-5 fix-up in
-     * {@code PROGRESS.md}: the first cut of this guard wrongly denylisted everything except
-     * {@code MANUAL}/{@code OPENING_BALANCE}, breaking {@code DirectPurchase}'s documented reversal
-     * path before it shipped.
+     * <p>This check closes a real gap — module-auditor/definition-of-done-auditor, fifth and sixth
+     * passes, live: an {@code ACCOUNTING.POST} holder (an ordinary accountant) could reverse a
+     * {@code Delivery}'s, {@code SalesInvoice}'s or {@code DirectPurchase}'s own journal entry
+     * directly through this endpoint, leaving stock, reservations, billed-quantity state or the
+     * stock/GL relationship permanently out of sync with what the ledger now shows. Correcting one
+     * of these document types belongs to that document's own module — {@code sales}/{@code
+     * purchasing} still call {@link PostingService#reverse} directly for their own documents
+     * (unaffected by this check, which only guards the generic HTTP path here); today, for the three
+     * invoice/purchase types, that module-specific correction path does not yet exist either (see
+     * above). {@code MANUAL}, {@code OPENING_BALANCE}, {@code PAYMENT} and {@code RECEIPT} remain
+     * reversible here: a payment/receipt reversal either has no {@code payment_allocation} rows to
+     * desync, or is already blocked by {@code ENTRY_HAS_ALLOCATIONS} when it does.
      */
     private void requirePostableEntry(UUID entryId) {
         UUID organizationId = entries.findOrganizationIdById(entryId)

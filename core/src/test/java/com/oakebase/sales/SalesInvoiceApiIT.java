@@ -890,6 +890,89 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("reversing a delivery drawn from two batches, where only one ages into the "
+            + "reservation hold before the reversal, re-reserves exactly what the surviving batch "
+            + "can cover — not zero, and not the full original quantity — round 6, P5.3: round 5's "
+            + "own fix (reReserveGivenBackCapacity reserving min(available, remaining) instead of "
+            + "skipping entirely on any shortfall) had no test proving the PARTIAL case; the "
+            + "sibling test above only proves the all-or-nothing (0) case")
+    void reversingWithOneBatchAgedOutOfTwoReReservesOnlyWhatSurvives() throws Exception {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Two Batch Milk', ?, true, 14) RETURNING id
+                """, UUID.class, organization, unique("TBMILK"), baseUom);
+        // farBatch always stays outside the 3-day hold floor; nearBatch starts outside it too (so
+        // reserve() can hold both at confirm time) but is aged inside it before the reversal —
+        // FEFO draws nearBatch first (5) then farBatch (3) for the order's 8 units.
+        UUID nearBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 3, CURRENT_DATE + 7, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("NEAR"));
+        UUID farBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 5, CURRENT_DATE + 10, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("FAR"));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 5, 50.0000)
+                """, warehouse, batchProduct, nearBatch);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 3, 50.0000)
+                """, warehouse, batchProduct, farBatch);
+
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":8,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmed.getResponse().getStatus())
+                .as(confirmed.getResponse().getContentAsString()).isEqualTo(200);
+        UUID lineId = UUID.fromString(body(confirmed).get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "8");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        // Only nearBatch ages inside the hold floor; farBatch's 3 units remain genuinely available.
+        jdbc.update("update inventory.batch set expires_on = CURRENT_DATE + 1 where id = ?", nearBatch);
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus())
+                .as(reversal.getResponse().getContentAsString()).isEqualTo(201);
+
+        // Exactly the farBatch's 3 units re-reserved — not 0 (it was genuinely available), and not
+        // 8 (the full original quantity, which nothing on hand could actually cover anymore).
+        assertThat(jdbc.queryForObject("""
+                select coalesce(sum(quantity - quantity_consumed), 0) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                """, BigDecimal.class, lineId)).isEqualByComparingTo("3");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                  and batch_id = ?
+                """, Integer.class, lineId, farBatch)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                  and batch_id = ?
+                """, Integer.class, lineId, nearBatch)).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("the credit limit counts a CLOSED order's delivered-but-uninvoiced value, priced at "
             + "the order's own unit price even when it hasn't been invoiced at all — "
             + "definition-of-done-auditor, third pass, live: closing an order without invoicing it "

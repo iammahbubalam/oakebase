@@ -25,13 +25,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,6 +69,10 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private List<PrincipalResolver> resolvers;
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private PlatformTransactionManager txManager;
 
     private UUID organization;
     private UUID warehouse;
@@ -668,5 +681,93 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         List<UUID> firstIds = firstPage.entries().stream().map(StockReservationView::id).toList();
         List<UUID> secondIds = secondPage.entries().stream().map(StockReservationView::id).toList();
         assertThat(firstIds).doesNotContainAnyElementsOf(secondIds);
+    }
+
+    // ---------------------------------------------------------------- lockCandidateBalances
+
+    @Test
+    @DisplayName("lockCandidateBalances outside a transaction fails loudly instead of silently "
+            + "locking and releasing everything before returning — module-auditor/definition-of-"
+            + "done-auditor, sixth pass: MANDATORY propagation, not the class default, since this "
+            + "method's whole point is locks that outlive the call")
+    void lockCandidateBalancesRequiresAnAlreadyOpenTransaction() {
+        assertThatThrownBy(() -> reservationServiceImpl.lockCandidateBalances(warehouse, trackedProduct))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
+    }
+
+    private int lockWaiters() {
+        return jdbc.queryForObject("""
+                select count(*) from pg_stat_activity
+                where wait_event_type = 'Lock' and datname = current_database()
+                  and cardinality(pg_blocking_pids(pid)) > 0
+                """, Integer.class);
+    }
+
+    /** Deterministic, not timing-based: waits until Postgres itself reports {@code n} sessions
+     *  genuinely blocked on a lock, rather than racing two threads and hoping they overlap. */
+    private void awaitWaiters(int n) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (lockWaiters() < n) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("never saw " + n + " lock waiters");
+            }
+            Thread.sleep(20);
+        }
+    }
+
+    @Test
+    @DisplayName("lockCandidateBalances locks every existing batch, including a BLOCKED one — a "
+            + "superset of what reserve() itself would ever draw from, which is what makes calling "
+            + "it first safe for a later reserve() on the same product")
+    void lockCandidateBalancesLocksABlockedBatchToo() throws Exception {
+        receive(trackedProduct, nearBatch, "100");
+        receive(trackedProduct, farBatch, "100");
+        receive(trackedProduct, blockedBatch, "100");
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        try (Connection second = dataSource.getConnection()) {
+            second.setAutoCommit(false);
+            java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                reservationServiceImpl.lockCandidateBalances(warehouse, trackedProduct);
+                locked.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            // Must wait for holder to have ALL its locks before starting the second connection's
+            // attempt — submitting both at once races who reaches the row first, and if the second
+            // connection won that race instead, holder would block waiting for a lock this method's
+            // own release path (below) can never reach in time to free — a deadlock in the test
+            // itself, not a product bug (caught exactly this way once, while writing this test).
+            assertThat(locked.await(5, TimeUnit.SECONDS)).as("holder never finished locking").isTrue();
+
+            // A second connection locking the BLOCKED batch's own row must genuinely wait — reserve()
+            // itself would never touch this batch, so if lockCandidateBalances only locked what
+            // reserve() draws from, this row would be free the moment holder took its own locks.
+            Future<?> waiter = pool.submit(() -> {
+                try (PreparedStatement ps = second.prepareStatement(
+                        "select 1 from inventory.stock_balance where warehouse_id = ? and product_id = ? "
+                                + "and batch_id = ? for update")) {
+                    ps.setObject(1, warehouse);
+                    ps.setObject(2, trackedProduct);
+                    ps.setObject(3, blockedBatch);
+                    ps.executeQuery();
+                    return null;
+                }
+            });
+            awaitWaiters(1);
+            release.countDown();
+
+            holder.get(10, TimeUnit.SECONDS);
+            waiter.get(10, TimeUnit.SECONDS);
+            second.rollback();
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

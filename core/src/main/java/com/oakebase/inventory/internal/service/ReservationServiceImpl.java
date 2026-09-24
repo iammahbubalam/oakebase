@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -37,6 +38,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -262,9 +264,21 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
         }
     }
 
+    /**
+     * {@code MANDATORY}, not the class default — module-auditor/definition-of-done-auditor, sixth
+     * pass: this method exists purely to extend the CALLER's own transaction's lock coverage
+     * (its whole point is locks that outlive the call and are still held when the caller's later
+     * statements run). With the class-level {@code @Transactional(readOnly = true)} default, calling
+     * it with no transaction already open would silently start and commit a brand-new one just for
+     * this method, taking every lock and releasing all of them again before returning — succeeding
+     * with no observable effect, protecting nothing. {@code MANDATORY} makes that misuse a loud
+     * {@code IllegalTransactionStateException} instead of a silent no-op.
+     */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public void lockCandidateBalances(UUID warehouseId, UUID productId) {
+        Objects.requireNonNull(warehouseId, "warehouseId");
+        Objects.requireNonNull(productId, "productId");
         balances.findBatchIdsByWarehouseIdAndProductId(warehouseId, productId).stream()
                 .sorted()
                 .forEach(batchId -> inventory.lockOrCreateBalance(warehouseId, productId, batchId));

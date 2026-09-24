@@ -383,8 +383,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(cashAccount, null))
                 .isEqualByComparingTo(cashBefore.subtract(new BigDecimal("1200.0000")));
 
-        // Reversing the direct purchase's own entry, or either payment's, is refused once a
-        // payment_allocation row references it (plan 13's ENTRY_HAS_ALLOCATIONS guard).
+        // Reversing the direct purchase's own entry is refused outright now (round 6, HIGH-2: a
+        // generic reversal here would zero the GL inventory account while the stock it paid for
+        // stays on hand) — ENTRY_OWNED_BY_DOCUMENT fires before ENTRY_HAS_ALLOCATIONS ever gets a
+        // chance to, since DIRECT_PURCHASE would be refused even if nothing had been paid yet.
         UUID directPurchaseEntryId = ledger.entriesForDocument("DIRECT_PURCHASE", purchaseId)
                 .get(0).id();
         MvcResult reverseAttempt = perform(post("/api/v1/journal-entries/" + directPurchaseEntryId
@@ -397,7 +399,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 .andReturn();
         assertThat(reverseAttempt.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(reverseAttempt).get("code").stringValue())
-                .isEqualTo("ACCOUNTING.ENTRY_HAS_ALLOCATIONS");
+                .isEqualTo("ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT");
 
         assertThat(ledger.trialBalance(organization, null, null).stream()
                         .map(row -> row.net()).reduce(BigDecimal.ZERO, BigDecimal::add))
@@ -1070,10 +1072,12 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a DirectPurchase whose reversal has already voided its AP debt cannot still be "
-            + "paid — module-auditor CRITICAL: before this fix, the original entry's AP credit was "
-            + "still fully outstanding to any caller resolving it, letting cash leave the bank "
-            + "against a cancelled payable")
+    @DisplayName("a DirectPurchase whose entry has already been reversed cannot still be paid — "
+            + "module-auditor CRITICAL, originally proven through the generic reversal endpoint; "
+            + "round 6 closed that endpoint for DIRECT_PURCHASE entirely (it split the stock ledger "
+            + "from the general ledger — HIGH-2), so the reversed state is now seeded directly to "
+            + "keep testing the underlying AllocationServiceImpl guard, which does not care how an "
+            + "entry came to be reversed")
     void cannotPayADirectPurchaseThatHasBeenReversed() throws Exception {
         MvcResult created = postJson(DIRECT_PURCHASES, key(), """
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
@@ -1083,14 +1087,22 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         UUID purchaseId = UUID.fromString(body(created).get("id").stringValue());
         UUID entryId = ledger.entriesForDocument("DIRECT_PURCHASE", purchaseId).get(0).id();
 
-        MvcResult reversed = perform(post("/api/v1/journal-entries/" + entryId + "/reverse")
-                        .header("Idempotency-Key", key())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"occurredAt":"2026-09-20T11:00:00Z"}
-                                """))
-                .andReturn();
-        assertThat(reversed.getResponse().getStatus()).isEqualTo(201);
+        // Reversal is no longer reachable through the API for this source type (round 6, HIGH-2) —
+        // seed the reversal row directly. One atomic statement: accounting.assert_entry_has_lines()
+        // fires at statement end, so a separate later insert of the lines finds zero and refuses it.
+        jdbc.update("""
+                WITH e AS (
+                    INSERT INTO accounting.journal_entry
+                        (entry_no, organization_id, fiscal_period_id, occurred_at,
+                         source_doc_type, source_doc_id, reversal_of_id)
+                    VALUES (?, ?, ?, now(), 'REVERSAL', ?, ?) RETURNING id
+                )
+                INSERT INTO accounting.journal_line (journal_entry_id, line_no, account_id, debit, credit)
+                SELECT e.id, x.line_no, x.account_id, x.debit, x.credit FROM e,
+                    (VALUES (1, ?::uuid, 0::numeric, 1000::numeric),
+                            (2, ?::uuid, 1000::numeric, 0::numeric)) AS x(line_no, account_id, debit, credit)
+                """, unique("REV"), organization, fiscalPeriod, purchaseId, entryId,
+                inventoryAccount, apControlAccount);
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
 
         MvcResult payment = postJson(SUPPLIER_PAYMENTS, key(), """
