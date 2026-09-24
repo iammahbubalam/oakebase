@@ -280,4 +280,53 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
                 )
                 """, Integer.class, organization, customer)).isEqualTo(1);
     }
+
+    // ---------------------------------------------------------------- buyer named at the counter (plan 16)
+
+    private String counterSale(String buyerField) {
+        return """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s",%s,
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":75.0000}]}
+                """.formatted(organization, branch, warehouse, buyerField, product, baseUom);
+    }
+
+    private int customersWithPhone(String phone) {
+        return jdbc.queryForObject("SELECT count(*) FROM customer.customer WHERE organization_id = ? AND phone = ?",
+                Integer.class, organization, phone);
+    }
+
+    @Test
+    @DisplayName("a new buyer named at the counter is registered with the sale; the same phone next "
+            + "time is the same customer; a replay registers nobody new (Test 5)")
+    void newCustomerAtTheCounter() throws Exception {
+        String buyer = "\"newCustomer\":{\"name\":\"Rahim\",\"phone\":\"01711-777 888\",\"priceCategory\":\"RETAIL\"}";
+        String replayKey = key();
+
+        MvcResult first = postJson(QUICK_SALE, replayKey, counterSale(buyer));
+        assertThat(first.getResponse().getStatus()).as(first.getResponse().getContentAsString()).isEqualTo(201);
+        String customerId = body(first).get("order").get("customerId").stringValue();
+        assertThat(customersWithPhone("01711777888")).isOne();
+
+        postJson(QUICK_SALE, replayKey, counterSale(buyer));
+        assertThat(customersWithPhone("01711777888")).isOne();
+
+        MvcResult again = postJson(QUICK_SALE, key(), counterSale(buyer.replace("Rahim", "Rahim Uddin")));
+        assertThat(again.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(again).get("order").get("customerId").stringValue()).isEqualTo(customerId);
+        assertThat(customersWithPhone("01711777888")).isOne();
+    }
+
+    @Test
+    @DisplayName("a quick sale names its buyer by id or as a new customer — exactly one")
+    void exactlyOneBuyer() throws Exception {
+        MvcResult neither = postJson(QUICK_SALE, key(), counterSale("\"memo\":\"no buyer\""));
+        assertThat(neither.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(neither).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_CUSTOMER_REQUIRED");
+
+        MvcResult both = postJson(QUICK_SALE, key(), counterSale("\"customerId\":\"" + customer
+                + "\",\"newCustomer\":{\"name\":\"X\",\"phone\":\"01711000111\"}"));
+        assertThat(both.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(both).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_CUSTOMER_REQUIRED");
+    }
 }

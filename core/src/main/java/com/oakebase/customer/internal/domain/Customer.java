@@ -2,6 +2,7 @@ package com.oakebase.customer.internal.domain;
 
 import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
+import com.oakebase.customer.api.type.PriceCategory;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.jpa.LifecycleEntity;
@@ -68,6 +69,14 @@ public class Customer extends LifecycleEntity {
     @Column(name = "category", length = 50)
     private String category;
 
+    /** Normalized ({@link PhoneNumber}); unique within the organization. */
+    @Column(name = "phone", length = 20)
+    private String phone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "price_category", length = 20)
+    private PriceCategory priceCategory;
+
     @Column(name = "assigned_to")
     private UUID assignedTo;
 
@@ -85,25 +94,27 @@ public class Customer extends LifecycleEntity {
 
     private Customer(UUID organizationId, Code code, String name, String legalName, String bin,
                      CustomerStage stage, CustomerSource source, String externalReference,
-                     String category, UUID assignedTo, BigDecimal creditLimit,
-                     Integer paymentTermsDays, String notes) {
+                     String category, String phone, PriceCategory priceCategory, UUID assignedTo,
+                     BigDecimal creditLimit, Integer paymentTermsDays, String notes) {
         super(code);
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.stage = Objects.requireNonNull(stage, "stage");
         // A customer entered directly at CUSTOMER stage (an existing, already-transacting
         // relationship being recorded, not a fresh lead) is converted from the moment it exists.
         this.convertedAt = stage == CustomerStage.CUSTOMER ? Instant.now() : null;
-        apply(name, legalName, bin, source, externalReference, category, assignedTo, creditLimit,
-                paymentTermsDays, notes);
+        apply(name, legalName, bin, source, externalReference, category, phone, priceCategory,
+                assignedTo, creditLimit, paymentTermsDays, notes);
     }
 
     /** @param organizationId an organization the caller has already confirmed exists and is active */
     public static Customer create(UUID organizationId, Code code, String name, String legalName,
                                   String bin, CustomerStage stage, CustomerSource source,
-                                  String externalReference, String category, UUID assignedTo,
+                                  String externalReference, String category, String phone,
+                                  PriceCategory priceCategory, UUID assignedTo,
                                   BigDecimal creditLimit, Integer paymentTermsDays, String notes) {
         return new Customer(organizationId, code, name, legalName, bin, stage, source,
-                externalReference, category, assignedTo, creditLimit, paymentTermsDays, notes);
+                externalReference, category, phone, priceCategory, assignedTo, creditLimit,
+                paymentTermsDays, notes);
     }
 
     /**
@@ -113,15 +124,17 @@ public class Customer extends LifecycleEntity {
      * {@link #reactivate()}.
      */
     public void update(String name, String legalName, String bin, CustomerSource source,
-                       String externalReference, String category, UUID assignedTo,
+                       String externalReference, String category, String phone,
+                       PriceCategory priceCategory, UUID assignedTo,
                        BigDecimal creditLimit, Integer paymentTermsDays, String notes) {
         requireActive();
-        apply(name, legalName, bin, source, externalReference, category, assignedTo, creditLimit,
-                paymentTermsDays, notes);
+        apply(name, legalName, bin, source, externalReference, category, phone, priceCategory,
+                assignedTo, creditLimit, paymentTermsDays, notes);
     }
 
     private void apply(String name, String legalName, String bin, CustomerSource source,
-                       String externalReference, String category, UUID assignedTo,
+                       String externalReference, String category, String phone,
+                       PriceCategory priceCategory, UUID assignedTo,
                        BigDecimal creditLimit, Integer paymentTermsDays, String notes) {
         this.name = Text.required(name, "name");
         this.legalName = Text.trimToNull(legalName);
@@ -129,6 +142,8 @@ public class Customer extends LifecycleEntity {
         this.source = Objects.requireNonNull(source, "source");
         this.externalReference = Text.trimToNull(externalReference);
         this.category = Text.trimToNull(category);
+        this.phone = PhoneNumber.normalize(phone);
+        this.priceCategory = priceCategory;
         this.assignedTo = assignedTo;
         this.creditLimit = requireNotNegativeIfPresent(creditLimit, "creditLimit");
         this.paymentTermsDays = requireNotNegativeIfPresent(paymentTermsDays, "paymentTermsDays");
@@ -236,6 +251,14 @@ public class Customer extends LifecycleEntity {
 
     public String getCategory() {
         return category;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public PriceCategory getPriceCategory() {
+        return priceCategory;
     }
 
     public UUID getAssignedTo() {

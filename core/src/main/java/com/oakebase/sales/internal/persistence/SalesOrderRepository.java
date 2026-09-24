@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,4 +88,13 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from SalesOrder o where o.id = :id")
     Optional<SalesOrder> findForUpdate(UUID id);
+
+    /** The live (not cancelled) orders prepared from these templates for one delivery date — at
+     *  most one each, by {@code sales_order_template_date_unique}, which also serves this lookup. */
+    @Query("""
+            select o from SalesOrder o
+            where o.sourceTemplateId in :templateIds and o.scheduledFor = :scheduledFor
+              and o.status <> com.oakebase.sales.api.type.SalesOrderStatus.CANCELLED
+            """)
+    List<SalesOrder> findLiveScheduled(Collection<UUID> templateIds, LocalDate scheduledFor);
 }

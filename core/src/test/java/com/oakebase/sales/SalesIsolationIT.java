@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 /**
  * Test 6: a caller scoped to one organization/warehouse cannot reach another's sales documents by
@@ -291,10 +292,13 @@ class SalesIsolationIT extends AbstractIntegrationTest {
     void cannotReadAnotherOrganizationsTemplate() throws Exception {
         UUID foreignTemplate = jdbc.queryForObject("""
                 INSERT INTO sales.recurring_order_template
-                    (organization_id, branch_id, warehouse_id, customer_id, product_id, uom_id, quantity, frequency)
-                VALUES (?, ?, ?, ?, ?, ?, 5, 'DAILY') RETURNING id
-                """, UUID.class, organizationB, foreignBranch(), foreignWarehouse(), foreignCustomer(),
-                foreignProduct(), baseUom);
+                    (organization_id, branch_id, warehouse_id, customer_id, starts_on)
+                VALUES (?, ?, ?, ?, DATE '2026-01-01') RETURNING id
+                """, UUID.class, organizationB, foreignBranch(), foreignWarehouse(), foreignCustomer());
+        jdbc.update("""
+                INSERT INTO sales.recurring_order_template_slot (template_id, kind, product_id, uom_id, quantity)
+                VALUES (?, 'DAILY', ?, ?, 5)
+                """, foreignTemplate, foreignProduct(), baseUom);
 
         String outOfOrg = asStaff(get(RECURRING_ORDER_TEMPLATES + "/" + foreignTemplate))
                 .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
@@ -303,6 +307,21 @@ class SalesIsolationIT extends AbstractIntegrationTest {
         assertThat(JsonPath.<String>read(outOfOrg, "$.code"))
                 .as("a matching status with a differing code would still be an existence oracle")
                 .isEqualTo(JsonPath.read(nonexistent, "$.code"));
+
+        // Preparing a draft from it is the same 404, and makes nothing (plan 16).
+        String prepared = asStaff(post(RECURRING_ORDER_TEMPLATES + "/due/drafts")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"date":"2026-09-21","templateIds":["%s"]}""".formatted(foreignTemplate)))
+                .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(prepared, "$.code")).isEqualTo(JsonPath.read(nonexistent, "$.code"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE source_template_id = ?",
+                Long.class, foreignTemplate)).isZero();
+        // And the other organization's due list reads as empty, not forbidden.
+        asStaff(get(RECURRING_ORDER_TEMPLATES + "/due")
+                .param("organizationId", organizationB.toString()).param("date", "2026-09-21"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 
     // ---------------------------------------------------------------- warehouse scope
@@ -550,8 +569,8 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
-                                 "productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000,
-                                 "frequency":"WEEKLY","dayOfWeek":1}
+                                 "startsOn":"2026-09-21","slots":[{"kind":"WEEKDAY","weekday":1,
+                                 "productId":"%s","uomId":"%s","quantity":5}]}
                                 """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom)))
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(403);

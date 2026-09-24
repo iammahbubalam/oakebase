@@ -35,7 +35,9 @@ public enum SalesPermission implements Permission {
     RECEIVE("SALES.RECEIVE",
             "Record a payment received from a customer."),
     MANAGE_TEMPLATES("SALES.MANAGE_TEMPLATES",
-            "Create, update, pause or archive a recurring order template.");
+            "Create, update, pause or archive a recurring order template."),
+    MANAGE_PRICES("SALES.MANAGE_PRICES",
+            "Set a customer's own selling price for a product, from a given moment on.");
 
     private final String code;
     private final String description;

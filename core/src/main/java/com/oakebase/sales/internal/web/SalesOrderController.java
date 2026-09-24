@@ -5,12 +5,14 @@ import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.service.SalesOrderService;
 import com.oakebase.sales.internal.web.request.CreateSalesOrderRequest;
+import com.oakebase.sales.internal.web.request.PriceSalesOrderLineRequest;
 import com.oakebase.sales.internal.web.view.SalesOrderResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -61,6 +63,18 @@ class SalesOrderController {
 
         IdempotentResult<SalesOrderResponse> result = orders.confirm(
                 IdempotencyKey.require(idempotencyKey), id);
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
+
+    /** A DRAFT line's price, set by staff before confirming (plan 16). */
+    @PutMapping("/{id}/lines/{lineId}/price")
+    ResponseEntity<SalesOrderResponse> priceLine(
+            @PathVariable UUID id, @PathVariable UUID lineId,
+            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody PriceSalesOrderLineRequest request) {
+
+        IdempotentResult<SalesOrderResponse> result = orders.priceLine(
+                IdempotencyKey.require(idempotencyKey), request.toCommand(id, lineId));
         return ResponseEntity.status(result.status()).body(result.body());
     }
 

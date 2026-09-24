@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Current phase | **Phase 5, `sales` (plan 14) — done, with recorded gaps.** Eight audit rounds; round 8 found 0 blockers and 0 majors, and plan 15 (2026-09-24) closed everything its definition-of-done verdict listed: the UoM money bug (exact pricing from the quote), plan 14's open questions and deviations, `web/view`, the redundant V14 indexes, the missing `requireOpenPeriod` test and round 8's three minors. What remains is in BACKLOG with reasons. |
-| Next action | **Plan 16** — customer prices (auto-filled, editable, with history), phone lookup and create-at-counter in quick sale, one delivery template per customer with per-day slots, a "due today" list and price-less drafts. Approved and merged as a plan (PR #5); implementation next. Phase 6 (Manufacturing) and VAT after it. |
+| Next action | Plan 16 (customer prices, counter lookup, delivery schedules, unpriced drafts) is implemented — see the decision log. Next: the human's hand check of plan 16's "verify by hand" steps, then Phase 6 (Manufacturing) and VAT. |
 | Last updated | 2026-09-24 |
 | Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **375 unit + 769 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 15. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **382 unit + 788 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 16. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1868,6 +1868,51 @@ was "not done" only for the UoM money bug and DoD §0/§1/§5 paperwork. Plan 15
 **Verdict:** `sales` is done with recorded gaps. No further audit round is planned for it.
 
 **Verified:** full `./mvnw clean verify` green — 375 unit + 769 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
+
+---
+
+### 2026-09-24 — plan 16: customer prices, counter lookup, delivery schedules and unpriced drafts
+
+Built in four slices, each committed separately (A `customer`, B–D `sales`). `customer` stays its own
+module: `sales` reaches it only through `customer.api` (`CustomerQuery.findByPhone`, the new
+`CustomerRegistration`), the boundary test unchanged; the price book and delivery schedule live in
+`sales` because a price is per product (`customer` must not depend on `catalog`) and a schedule
+becomes orders (`customer` must not depend on `sales`) — confirmed with the human.
+
+- **A — `customer`:** `phone` (normalized, unique per organization), `price_category`
+  BULK/RETAIL/KHUCHRA as a label only; `GET /customers/lookup`; `CustomerRegistration.registerAtCounter`
+  (needs `CUSTOMER.MANAGE`, codes `C-000001`…).
+- **B — price book:** `sales.customer_price`, append-only history; an order or quick-sale line with
+  no price takes the customer's price in force at the order's date, else the catalog's, else
+  `SALES.PRICE_REQUIRED`. A sent price always wins. New permission `SALES.MANAGE_PRICES`.
+- **C — quick sale by phone:** `customerId` **or** `newCustomer {name, phone, priceCategory}` —
+  matched by phone, or registered in the same transaction; a replay registers nobody.
+- **D — delivery schedules:** one live template per customer with slots (DAILY / WEEKDAY / MONTH_DAY
+  / DATE), every-N-weeks, start/end; `GET /recurring-order-templates/due`; `POST …/due/drafts`
+  (Idempotency-Key, `SELL` at the warehouse) makes one unpriced DRAFT per template per date, or
+  returns the live one; `PUT /sales-orders/{id}/lines/{lineId}/price` for DRAFTs; confirm prices every
+  empty line from the delivery date's customer price before the credit check. Nothing is ever created
+  by the system on its own. The old per-product template shape and the `Frequency` enum are gone.
+
+**Refined while implementing (the plan's text said less):**
+- *Which moment a draft is priced at.* The plan said "at `occurred_at`" (the delivery day's 00:00).
+  That misses the human's own case — a price changed on the delivery morning. Now: confirmed ahead of
+  the day → the day's first price; on the day → the price in force now; afterwards → the day's last
+  price, never a later day's (`SalesPriceBook.momentOn`). The due list uses the same rule.
+- *A cancelled draft does not block the date.* The one-draft-per-template-per-date index excludes
+  `CANCELLED`, so staff who said "not today" can change their mind and prepare again.
+- *every-N-weeks skips weeks for DAILY/WEEKDAY slots only* — a month day or a date is already specific.
+- *Error codes beyond the plan's list:* `SALES.RECURRING_ORDER_TEMPLATE_EXISTS`,
+  `SALES.RECURRING_ORDER_TEMPLATE_NOT_DUE`, `SALES.UOM_INACTIVE`, `SALES.QUICK_SALE_CUSTOMER_REQUIRED`;
+  `SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY` removed.
+- *The price rule is `service/SalesPriceBook`*, not a `domain/PriceSuggestion` — it reads repositories
+  and `catalog`, which a domain class may not.
+- **Known, accepted:** the due list does one price lookup per due line (templates, slots and prepared
+  orders are one query each). Fine at a distributor's few hundred customers; batch it if that grows.
+
+**V8 and V14 edited in place** (pre-launch convention) — a local database needs rebuilding.
+
+**Verified:** full `./mvnw clean verify` green — 382 unit + 788 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
 
 ---
 

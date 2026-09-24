@@ -37,7 +37,7 @@ class CustomerRulesTest {
     private static Customer aCustomer(CustomerStage stage, BigDecimal creditLimit,
                                       Integer paymentTermsDays) {
         return Customer.create(SOME_ORG, Code.of("CUST1"), "Rahim General Store", null, null,
-                stage, CustomerSource.MANUAL, null, null, null, creditLimit, paymentTermsDays,
+                stage, CustomerSource.MANUAL, null, null, null, null, null, creditLimit, paymentTermsDays,
                 null);
     }
 
@@ -49,20 +49,20 @@ class CustomerRulesTest {
         @DisplayName("requires an organization, a name, a stage and a source")
         void required() {
             assertThatThrownBy(() -> Customer.create(null, Code.of("C1"), "n", null, null,
-                    CustomerStage.LEAD, CustomerSource.MANUAL, null, null, null, null, null, null))
+                    CustomerStage.LEAD, CustomerSource.MANUAL, null, null, null, null, null, null, null, null))
                     .isInstanceOf(NullPointerException.class);
 
             assertThatThrownBy(() -> Customer.create(SOME_ORG, Code.of("C1"), " ", null, null,
-                    CustomerStage.LEAD, CustomerSource.MANUAL, null, null, null, null, null, null))
+                    CustomerStage.LEAD, CustomerSource.MANUAL, null, null, null, null, null, null, null, null))
                     .hasMessageContaining("name");
 
             assertThatThrownBy(() -> Customer.create(SOME_ORG, Code.of("C1"), "n", null, null,
-                    null, CustomerSource.MANUAL, null, null, null, null, null, null))
+                    null, CustomerSource.MANUAL, null, null, null, null, null, null, null, null))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("stage");
 
             assertThatThrownBy(() -> Customer.create(SOME_ORG, Code.of("C1"), "n", null, null,
-                    CustomerStage.LEAD, null, null, null, null, null, null, null))
+                    CustomerStage.LEAD, null, null, null, null, null, null, null, null, null))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("source");
         }
@@ -173,7 +173,7 @@ class CustomerRulesTest {
             customer.archive();
 
             assertThatThrownBy(() -> customer.update("New name", null, null,
-                    CustomerSource.MANUAL, null, null, null, null, null, null))
+                    CustomerSource.MANUAL, null, null, null, null, null, null, null, null))
                     .isInstanceOf(DomainException.class)
                     .extracting(e -> ((DomainException) e).errorCode())
                     .isEqualTo(CommonError.ARCHIVED);
