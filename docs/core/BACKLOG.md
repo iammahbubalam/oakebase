@@ -297,14 +297,6 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   written as though the endpoint were idempotent when it isn't — correct the doc, or decide this one
   master-data endpoint should actually honor the header (inconsistent with the rest of the module's
   master data if so).
-- [ ] **UoM rounding bug — needs a human design decision, not a code fix.** Found by the fifth
-  `module-auditor`/`definition-of-done-auditor` round (2026-09-24), deliberately left unfixed: rule 8
-  (money is `NUMERIC(19,4)`, quantity `NUMERIC(19,6)`, non-negotiable) means the fix shape needs a
-  real decision, not a unilateral one mid-audit-round. Closing it needs either a schema change (widen
-  a `NUMERIC` scale somewhere in the `sales` posting path) or an architectural change (store an
-  authoritative total rather than deriving one from rounded per-line amounts). Not detailed further
-  here — see the 2026-09-24 "fifth round" decision-log entry for what triggered the finding; read
-  that live-reproduction before picking a fix shape, don't design from this one-line summary alone.
 - [x] **Resolved 2026-09-24.** `SalesConcurrencyIT`'s round-4 deadlock-avoidance test (and the two
   round-5 quick-sale ones) proved the race didn't crash or deadlock, but not that the race was
   actually contended — measured by a prior audit: with quick sale's sequence pre-allocation
@@ -319,6 +311,14 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   reverting only its `SINV-` pre-allocation fails the staged-invoice test 5/5 (staged-delivery
   passes); reverting all four fails both 5/5. Every failure is a real Postgres `40P01` surfacing as
   503 `COMMON.CONCURRENT_CONTENTION`. Green 5/5 with the fixes restored.
+- [ ] **Split deliveries of one order line can drift by 0.0001 per extra delivery.** Plan 15 prices an
+  invoice line from its order line's quote cumulatively *per delivery line* (the row the invoice has
+  locked), so billing one delivery in any number of parts adds up exactly, and a single full delivery
+  (every quick sale) is exact. An order line delivered in several deliveries rounds each delivery's
+  share once, so the total can differ from the quote by at most 0.0001 per extra delivery when the
+  shares don't divide evenly. Exact across deliveries needs the order line locked while invoicing —
+  a new lock in the invoice path's order, deliberately not added without a concurrency pass.
+- [ ] `purchasing` still uses `internal/web/response`; guide §1 says `web/view` (sales moved in plan 15).
 - [x] **Resolved 2026-09-24, same day it was found.** `QuickSaleApiIT.replayCreatesNothing` asserted
   less than its name claimed: it counted orders and deliveries by the *original* response's own id,
   so a replay that created a second row under a different id would not have been caught by those two
@@ -361,6 +361,20 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   quantity and cost `> 0`, but a quantity × cost small enough to round to 0.0000 would be refused by
   accounting (`ACCOUNTING.JOURNAL_LINE_DEBIT_XOR_CREDIT`). Sales skips a zero-total posting since the
   sixth round; purchasing has the same shape at a far smaller exposure (sixth round, 2026-09-24).
+
+- [ ] **Plan 16 — two counter sales registering the same new phone at the same instant:** one
+  succeeds, the other is refused with `CUSTOMER.PHONE_TAKEN` instead of being matched to the
+  customer just created (measured, module-auditor 2026-09-24). A retry succeeds and matches. A real
+  fix means serializing the phone lookup with registration (a lock taken before the lookup, or
+  find-or-register in one call in `customer`) — not worth it for a race one counter cannot produce.
+- [ ] **Plan 16 — `GET /customer-prices` (a customer's price history) is unbounded.** One row per price
+  change per product; small for years at a distributor. Page it when a screen needs it.
+- [ ] **Plan 16 — setting a customer price and pricing a draft line write no audit entry and no
+  metric.** The price row itself is append-only history with `created_by`, so who set what and when
+  is answerable; an audit-log entry would only add a second copy.
+- [ ] **Plan 16 — losing a create race** (two creates of a template for the same customer, or two
+  customers with the same phone, at the same instant) gets the generic `409 COMMON.VALIDATION_FAILED`
+  from the unique index rather than the named code — the same accepted pattern as code/BIN races.
 
 ## Repo-wide (not any one module's fault)
 

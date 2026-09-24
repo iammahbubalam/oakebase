@@ -1,5 +1,8 @@
 package com.oakebase.sales.internal.service;
 
+import com.oakebase.customer.api.command.CustomerRegistration;
+import com.oakebase.customer.api.query.CustomerQuery;
+import com.oakebase.customer.api.view.CustomerView;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
@@ -11,27 +14,25 @@ import com.oakebase.sales.api.type.PaidDocumentType;
 import com.oakebase.sales.internal.domain.Delivery;
 import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesOrder;
-import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.service.command.CreateSalesOrderCommand;
 import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
+import com.oakebase.sales.internal.service.command.NewCustomerCommand;
 import com.oakebase.sales.internal.service.command.QuickSaleCommand;
 import com.oakebase.sales.internal.service.command.RecordCustomerReceiptCommand;
 import com.oakebase.sales.internal.service.command.RecordDeliveryCommand;
 import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
 import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
 import com.oakebase.sales.internal.service.command.SalesOrderLineCommand;
-import com.oakebase.sales.internal.web.response.CustomerReceiptResponse;
-import com.oakebase.sales.internal.web.response.QuickSaleResponse;
+import com.oakebase.sales.internal.web.view.CustomerReceiptResponse;
+import com.oakebase.sales.internal.web.view.QuickSaleResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
+import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_CUSTOMER_REQUIRED;
 import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_NOTHING_TO_PAY;
 import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_METHOD_REQUIRED;
 
@@ -92,11 +93,14 @@ public class QuickSaleService {
     private final AuthorizationService authorization;
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
+    private final CustomerQuery customerQuery;
+    private final CustomerRegistration customerRegistration;
 
     QuickSaleService(SalesOrderService salesOrders, DeliveryService deliveries,
                      SalesInvoiceService invoices, CustomerReceiptService receipts,
                      SequenceService sequences, AuthorizationService authorization,
-                     IdempotencyGuard idempotency, SalesMetrics metrics) {
+                     IdempotencyGuard idempotency, SalesMetrics metrics,
+                     CustomerQuery customerQuery, CustomerRegistration customerRegistration) {
         this.salesOrders = salesOrders;
         this.deliveries = deliveries;
         this.invoices = invoices;
@@ -104,6 +108,8 @@ public class QuickSaleService {
         this.sequences = sequences;
         this.authorization = authorization;
         this.idempotency = idempotency;
+        this.customerQuery = customerQuery;
+        this.customerRegistration = customerRegistration;
         this.metrics = metrics;
     }
 
@@ -124,11 +130,16 @@ public class QuickSaleService {
                     "amountPaidNow is " + command.amountPaidNow() + " but no paymentMethod was given");
         }
         boolean paysNow = command.amountPaidNow() != null && command.amountPaidNow().signum() > 0;
+        if ((command.customerId() == null) == (command.newCustomer() == null)) {
+            throw new DomainException(QUICK_SALE_CUSTOMER_REQUIRED,
+                    "send either customerId or newCustomer, not " + (command.customerId() == null ? "neither" : "both"));
+        }
         // A free sale posts no AR entry, so a receipt against it can only fail, as a 404 naming an
         // invoice the caller never saw (module-auditor, seventh pass). The obvious case — every
         // line priced at zero — is refused here, before any lock; a total that only rounds to
         // zero is caught against the invoice itself, below.
-        if (paysNow && command.lines().stream().allMatch(line -> line.unitPrice().signum() == 0)) {
+        if (paysNow && command.lines().stream()
+                .allMatch(line -> line.unitPrice() != null && line.unitPrice().signum() == 0)) {
             throw nothingToPay(command);
         }
 
@@ -138,6 +149,7 @@ public class QuickSaleService {
         if (paysNow) {
             authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
         }
+        UUID customerId = resolveCustomer(command);
 
         // Every document number this call will need, grabbed here, before doCreate's own SO- grab
         // and long before doConfirm's first stock lock — see this class's own javadoc.
@@ -152,7 +164,7 @@ public class QuickSaleService {
                         line.quantity(), line.unitPrice()))
                 .toList();
         SalesOrder order = salesOrders.doCreate(new CreateSalesOrderCommand(command.organizationId(),
-                command.branchId(), command.warehouseId(), command.customerId(),
+                command.branchId(), command.warehouseId(), customerId,
                 command.sourceTemplateId(), command.occurredAt(), command.memo(), orderLines), orderNo);
         order = salesOrders.doConfirm(order);
 
@@ -162,14 +174,13 @@ public class QuickSaleService {
         Delivery delivery = deliveries.doDeliver(order, new RecordDeliveryCommand(order.getId(),
                 command.occurredAt(), command.memo(), deliveryLines), deliveryNo);
 
-        Map<UUID, BigDecimal> unitPriceByOrderLine = order.getLines().stream()
-                .collect(Collectors.toMap(SalesOrderLine::getId, SalesOrderLine::getUnitPrice));
+        // No unitPrice: each line bills from its order line's quote, so 3 DOZEN @ 100 is 300.0000
+        // (plan 15), not 36 x a money-scale base price.
         List<SalesInvoiceLineCommand> invoiceLines = delivery.getLines().stream()
-                .map(line -> new SalesInvoiceLineCommand(line.getId(), line.getQuantity(),
-                        unitPriceByOrderLine.get(line.getSalesOrderLineId())))
+                .map(line -> new SalesInvoiceLineCommand(line.getId(), line.getQuantity(), null))
                 .toList();
         SalesInvoice invoice = invoices.doRecord(new RecordSalesInvoiceCommand(
-                command.organizationId(), command.branchId(), command.customerId(),
+                command.organizationId(), command.branchId(), customerId,
                 command.occurredAt(), command.memo(), invoiceLines), invoiceNo);
 
         CustomerReceiptResponse receipt = null;
@@ -178,7 +189,7 @@ public class QuickSaleService {
         }
         if (paysNow) {
             receipt = receipts.doRecord(new RecordCustomerReceiptCommand(command.organizationId(),
-                    command.branchId(), command.customerId(), command.amountPaidNow(),
+                    command.branchId(), customerId, command.amountPaidNow(),
                     command.paymentMethod(), command.reference(), command.occurredAt(),
                     command.memo(), PaidDocumentType.SALES_INVOICE, invoice.getId()), receiptNo);
         }
@@ -189,6 +200,23 @@ public class QuickSaleService {
         // invoice this same request just paid in full.
         return new QuickSaleResponse(SalesOrderService.toResponse(order),
                 DeliveryService.toResponse(delivery), invoices.toResponse(invoice), receipt);
+    }
+
+    /**
+     * The buyer: by id, or named at the counter (plan 16) — the customer already holding that phone
+     * number if there is one, otherwise a new customer registered now, in this same transaction, so
+     * a sale that fails (or an idempotent replay) leaves no stray customer behind. Registering needs
+     * {@code CUSTOMER.MANAGE}; without it, the counter can still sell to existing customers.
+     */
+    private UUID resolveCustomer(QuickSaleCommand command) {
+        if (command.customerId() != null) {
+            return command.customerId();
+        }
+        NewCustomerCommand buyer = command.newCustomer();
+        return customerQuery.findByPhone(command.organizationId(), buyer.phone())
+                .map(CustomerView::id)
+                .orElseGet(() -> customerRegistration.registerAtCounter(command.organizationId(),
+                        buyer.name(), buyer.phone(), buyer.priceCategory()).id());
     }
 
     private static DomainException nothingToPay(QuickSaleCommand command) {

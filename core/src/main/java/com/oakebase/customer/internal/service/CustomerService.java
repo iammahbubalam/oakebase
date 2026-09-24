@@ -1,10 +1,14 @@
 package com.oakebase.customer.internal.service;
 
+import com.oakebase.customer.api.command.CustomerRegistration;
 import com.oakebase.customer.api.query.CreditPolicyQuery;
 import com.oakebase.customer.api.query.CustomerQuery;
+import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
+import com.oakebase.customer.api.type.PriceCategory;
 import com.oakebase.customer.api.view.CustomerView;
 import com.oakebase.customer.internal.domain.Customer;
+import com.oakebase.customer.internal.domain.PhoneNumber;
 import com.oakebase.customer.internal.permission.CustomerPermission;
 import com.oakebase.customer.internal.persistence.CustomerRepository;
 import com.oakebase.customer.internal.service.command.CreateCustomerCommand;
@@ -14,6 +18,8 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.sequence.SequenceRef;
+import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
@@ -32,6 +38,7 @@ import static com.oakebase.customer.internal.error.CustomerError.CODE_TAKEN;
 import static com.oakebase.customer.internal.error.CustomerError.EXTERNAL_REFERENCE_TAKEN;
 import static com.oakebase.customer.internal.error.CustomerError.NOT_FOUND;
 import static com.oakebase.customer.internal.error.CustomerError.ORGANIZATION_INACTIVE;
+import static com.oakebase.customer.internal.error.CustomerError.PHONE_TAKEN;
 
 /**
  * The transaction boundary for customers. Same shape as {@code SupplierService}, plus the four
@@ -40,19 +47,21 @@ import static com.oakebase.customer.internal.error.CustomerError.ORGANIZATION_IN
  */
 @Service
 @Transactional(readOnly = true)
-public class CustomerService implements CustomerQuery, CreditPolicyQuery {
+public class CustomerService implements CustomerQuery, CreditPolicyQuery, CustomerRegistration {
 
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final CustomerRepository customers;
     private final OrganizationQuery organizations;
+    private final SequenceService sequences;
 
     CustomerService(CustomerRepository customers, OrganizationQuery organizations,
-                    AuthorizationService authorization, AuditLog audit) {
+                    AuthorizationService authorization, AuditLog audit, SequenceService sequences) {
         this.authorization = authorization;
         this.audit = audit;
         this.customers = customers;
         this.organizations = organizations;
+        this.sequences = sequences;
     }
 
     /**
@@ -101,14 +110,16 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
         // Found by the definition-of-done audit, 2026-09-08.
         String bin = Text.trimToNull(command.bin());
         String externalReference = Text.trimToNull(command.externalReference());
+        String phone = PhoneNumber.normalize(command.phone());
         requireBinAvailable(command.organizationId(), bin);
         requireExternalReferenceAvailable(command.organizationId(), externalReference);
+        requirePhoneAvailable(command.organizationId(), phone);
 
         Customer customer = Customer.create(command.organizationId(), command.code(),
                 command.name(), command.legalName(), bin, command.stage(),
-                command.source(), externalReference, command.category(),
-                command.assignedTo(), command.creditLimit(), command.paymentTermsDays(),
-                command.notes());
+                command.source(), externalReference, command.category(), phone,
+                command.priceCategory(), command.assignedTo(), command.creditLimit(),
+                command.paymentTermsDays(), command.notes());
 
         return toView(customers.save(customer));
     }
@@ -132,10 +143,15 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
         if (!Objects.equals(externalReference, customer.getExternalReference())) {
             requireExternalReferenceAvailable(customer.getOrganizationId(), externalReference);
         }
+        String phone = PhoneNumber.normalize(command.phone());
+        if (!Objects.equals(phone, customer.getPhone())) {
+            requirePhoneAvailable(customer.getOrganizationId(), phone);
+        }
 
         customer.update(command.name(), command.legalName(), bin, command.source(),
-                externalReference, command.category(), command.assignedTo(),
-                command.creditLimit(), command.paymentTermsDays(), command.notes());
+                externalReference, command.category(), phone, command.priceCategory(),
+                command.assignedTo(), command.creditLimit(), command.paymentTermsDays(),
+                command.notes());
 
         customers.flush();
         return toView(customer);
@@ -153,6 +169,10 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
     public CustomerView activate(UUID id) {
         Customer customer = requireManageable(id);
         requireActiveOrganization(customer.getOrganizationId());
+        // Archiving released the number; someone may have taken it since.
+        if (!customer.isActive()) {
+            requirePhoneAvailable(customer.getOrganizationId(), customer.getPhone());
+        }
         customer.activate();
         customers.flush();
         return toView(customer);
@@ -231,7 +251,57 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
         return customers.findCreditLimitById(customerId).filter(Objects::nonNull);
     }
 
+    /**
+     * The counter's lookup: this organization's live customer with this phone number. A caller who
+     * cannot read the organization's customers gets {@code CUSTOMER.NOT_FOUND} — the same answer as
+     * a number nobody has (rule 16), so the lookup reveals neither the organization nor the number.
+     */
+    public CustomerView lookupByPhone(UUID organizationId, String phone) {
+        if (!authorization.has(CustomerPermission.READ, ScopeRef.organization(organizationId))) {
+            throw DomainException.notFound(NOT_FOUND, "customer with phone", phone);
+        }
+        return findByPhone(organizationId, phone)
+                .orElseThrow(() -> DomainException.notFound(NOT_FOUND, "customer with phone", phone));
+    }
+
+    @Override
+    public Optional<CustomerView> findByPhone(UUID organizationId, String phone) {
+        String normalized = PhoneNumber.normalize(phone);
+        if (normalized == null) {
+            return Optional.empty();
+        }
+        return customers.findByOrganizationIdAndPhoneAndStatus(organizationId, normalized, LifecycleStatus.ACTIVE)
+                .map(CustomerService::toView);
+    }
+
+    @Override
+    @Transactional
+    public CustomerView registerAtCounter(UUID organizationId, String name, String phone,
+                                          PriceCategory priceCategory) {
+        String normalized = PhoneNumber.normalize(phone);
+        // Generated codes share the organization's code space with hand-typed ones; skip any number
+        // someone already used by hand, rather than failing every counter sale from then on.
+        Code code;
+        do {
+            code = Code.of(sequences.next(SequenceRef.of(organizationId, "CUSTOMER", "C-")));
+        } while (customers.existsByOrganizationIdAndCode(organizationId, code));
+        return create(new CreateCustomerCommand(organizationId, code, name, null, null,
+                CustomerStage.CUSTOMER, CustomerSource.WALK_IN, null, null, normalized, priceCategory,
+                null, null, null, null));
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private void requirePhoneAvailable(UUID organizationId, String phone) {
+        if (phone == null) {
+            return;
+        }
+        if (customers.findByOrganizationIdAndPhoneAndStatus(organizationId, phone, LifecycleStatus.ACTIVE).isPresent()) {
+            throw DomainException.conflict(PHONE_TAKEN,
+                    "phone " + phone + " already belongs to another customer in this organization",
+                    Map.of("phone", phone));
+        }
+    }
 
     private void requireActiveOrganization(UUID organizationId) {
         if (!organizations.existsAndActive(organizationId)) {
@@ -284,6 +354,8 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery {
                 customer.getSource(),
                 customer.getExternalReference(),
                 customer.getCategory(),
+                customer.getPhone(),
+                customer.getPriceCategory(),
                 customer.getAssignedTo(),
                 customer.getCreditLimit(),
                 customer.getPaymentTermsDays(),

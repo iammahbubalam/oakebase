@@ -1,4 +1,4 @@
-package com.oakebase.sales.internal.web.response;
+package com.oakebase.sales.internal.web.view;
 
 /**
  * One instant sale's full result — every document {@code QuickSaleService} created, still fully

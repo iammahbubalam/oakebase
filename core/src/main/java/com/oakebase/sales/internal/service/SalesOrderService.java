@@ -10,6 +10,7 @@ import com.oakebase.inventory.api.command.ReserveStockCommand;
 import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -19,21 +20,25 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.api.type.SalesOrderStatus;
+import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
+import com.oakebase.sales.internal.domain.DeliverySlot;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.SalesOrderRepository;
 import com.oakebase.sales.internal.service.command.CreateSalesOrderCommand;
+import com.oakebase.sales.internal.service.command.PriceSalesOrderLineCommand;
 import com.oakebase.sales.internal.service.command.SalesOrderLineCommand;
-import com.oakebase.sales.internal.web.response.SalesOrderLineResponse;
-import com.oakebase.sales.internal.web.response.SalesOrderResponse;
+import com.oakebase.sales.internal.web.view.SalesOrderLineResponse;
+import com.oakebase.sales.internal.web.view.SalesOrderResponse;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -44,6 +49,7 @@ import java.util.UUID;
 
 import static com.oakebase.sales.internal.error.SalesError.CREDIT_LIMIT_EXCEEDED;
 import static com.oakebase.sales.internal.error.SalesError.QUANTITY_BELOW_BASE_UNIT_PRECISION;
+import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_LINE_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_NOT_FOUND;
 
 /**
@@ -75,6 +81,8 @@ public class SalesOrderService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final SalesPriceBook priceBook;
+    private final OrganizationQuery organizations;
     private final SalesMetrics metrics;
 
     SalesOrderService(SalesOrderRepository orders, SalesValidation validation, ProductQuery products,
@@ -82,7 +90,8 @@ public class SalesOrderService {
                       CustomerExposureQuery customerExposure, ReservationService reservations,
                       ReservationQuery reservationQuery, SequenceService sequences,
                       AuthorizationService authorization, AuditLog audit,
-                      IdempotencyGuard idempotency, SalesMetrics metrics) {
+                      IdempotencyGuard idempotency, SalesMetrics metrics, SalesPriceBook priceBook,
+                      OrganizationQuery organizations) {
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -95,6 +104,8 @@ public class SalesOrderService {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.priceBook = priceBook;
+        this.organizations = organizations;
         this.metrics = metrics;
     }
 
@@ -142,22 +153,13 @@ public class SalesOrderService {
 
         List<SalesOrderLineSpec> specs = new ArrayList<>();
         for (SalesOrderLineCommand line : command.lines()) {
-            validation.requireActiveProductInOrg(line.productId(), command.organizationId());
-            UUID baseUom = products.baseUomOf(line.productId())
-                    .orElseThrow(() -> new IllegalStateException(
-                            "product " + line.productId() + " has no base unit"));
-            ConvertedLine converted = uomConverter.convert(line.productId(), line.quantity(),
-                    line.unitPrice(), line.uomId(), baseUom);
-            // A positive quantity can round to zero converting into the base unit (0.0004 of a
-            // unit worth 0.001 base, at quantity scale 6) — refused by name here, not left to the
-            // aggregate's programming-error guard (module-auditor, seventh pass).
-            if (converted.quantity().signum() == 0) {
-                throw new DomainException(QUANTITY_BELOW_BASE_UNIT_PRECISION,
-                        line.quantity() + " of unit " + line.uomId() + " rounds to zero in the base unit",
-                        Map.of("productId", line.productId().toString(), "quantity", line.quantity()));
-            }
-            specs.add(new SalesOrderLineSpec(line.productId(), line.uomId(),
-                    converted.quantity(), converted.unitCost()));
+            // No price sent: the customer's own price in force at the order's date, else the
+            // catalog's — editable, since a price the caller sends always wins (plan 16).
+            BigDecimal unitPrice = line.unitPrice() != null ? line.unitPrice()
+                    : priceBook.require(command.organizationId(), command.customerId(), line.productId(),
+                            line.uomId(), command.occurredAt());
+            specs.add(lineSpec(command.organizationId(), line.productId(), line.uomId(),
+                    line.quantity(), unitPrice));
         }
 
         String orderNo = preAllocatedOrderNo != null ? preAllocatedOrderNo
@@ -168,6 +170,108 @@ public class SalesOrderService {
         SalesOrder saved = orders.saveAndFlush(order);
         metrics.documentPosted("sales_order");
         return saved;
+    }
+
+    /**
+     * One line, converted into the product's base unit; {@code unitPrice} null leaves it unpriced
+     * (a prepared draft, plan 16). A positive quantity can round to zero converting into the base
+     * unit (0.0004 of a unit worth 0.001 base, at quantity scale 6) — refused by name here, not
+     * left to the aggregate's programming-error guard (module-auditor, seventh pass).
+     */
+    private SalesOrderLineSpec lineSpec(UUID organizationId, UUID productId, UUID uomId,
+                                        BigDecimal quantity, BigDecimal unitPrice) {
+        validation.requireActiveProductInOrg(productId, organizationId);
+        ConvertedLine converted = uomConverter.convert(productId, quantity,
+                unitPrice != null ? unitPrice : BigDecimal.ZERO, uomId, baseUomOf(productId));
+        if (converted.quantity().signum() == 0) {
+            throw new DomainException(QUANTITY_BELOW_BASE_UNIT_PRECISION,
+                    quantity + " of unit " + uomId + " rounds to zero in the base unit",
+                    Map.of("productId", productId.toString(), "quantity", quantity));
+        }
+        return new SalesOrderLineSpec(productId, uomId, converted.quantity(),
+                unitPrice != null ? converted.unitCost() : null, quantity, unitPrice);
+    }
+
+    private UUID baseUomOf(UUID productId) {
+        return products.baseUomOf(productId)
+                .orElseThrow(() -> new IllegalStateException("product " + productId + " has no base unit"));
+    }
+
+    /**
+     * Package-visible for {@code RecurringOrderTemplateService}, step one of preparing a draft: the
+     * checks and the lines of the unpriced DRAFT for one delivery date of {@code template} (plan 16),
+     * one line per slot due — everything short of an order number. {@code SELL} at the template's
+     * warehouse is checked here, like every order creation. Split from {@link #saveDraft} so a batch
+     * takes the organization's order-number lock only after every template is locked and checked:
+     * that lock is held to commit, and holding it while still locking templates both deadlocked two
+     * overlapping batches and kept every other sale in the organization waiting (module-auditor).
+     */
+    DraftPlan planDraft(RecurringOrderTemplate template, LocalDate date, List<DeliverySlot> dueSlots) {
+        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(template.getWarehouseId()));
+        UUID organizationId = template.getOrganizationId();
+        validation.requireActiveWarehouseInOrg(template.getWarehouseId(), organizationId);
+        validation.requireActiveBranchInOrg(template.getBranchId(), organizationId);
+        validation.requireActiveCustomerInOrg(template.getCustomerId(), organizationId);
+        List<SalesOrderLineSpec> specs = dueSlots.stream()
+                .map(slot -> lineSpec(organizationId, slot.getProductId(), slot.getUomId(),
+                        slot.getQuantity(), null))
+                .toList();
+        Instant occurredAt = date.atStartOfDay(organizations.timezoneOf(organizationId)).toInstant();
+        return new DraftPlan(template, date, occurredAt, specs);
+    }
+
+    /** Step two: numbers and saves a {@link #planDraft planned} draft. Nothing here may fail on the
+     *  caller's input any more — only the order number and the write are left. */
+    SalesOrder saveDraft(DraftPlan plan) {
+        RecurringOrderTemplate template = plan.template();
+        String orderNo = sequences.next(SequenceRef.of(template.getOrganizationId(), "SALES_ORDER", "SO-"));
+        SalesOrder order = SalesOrder.prepare(template.getOrganizationId(), template.getBranchId(),
+                template.getWarehouseId(), template.getCustomerId(), template.getId(), plan.date(), orderNo,
+                plan.occurredAt(), template.getMemo(), plan.lines());
+        SalesOrder saved = orders.saveAndFlush(order);
+        metrics.documentPosted("sales_order");
+        return saved;
+    }
+
+    /** A checked, not yet numbered, draft — {@link #planDraft} to {@link #saveDraft}. */
+    record DraftPlan(RecurringOrderTemplate template, LocalDate date, Instant occurredAt,
+                     List<SalesOrderLineSpec> lines) {
+    }
+
+    /** Staff setting (or changing) one DRAFT line's price before confirming — typed, never looked
+     *  up; the aggregate refuses once the order is confirmed. */
+    @Transactional
+    public IdempotentResult<SalesOrderResponse> priceLine(String idempotencyKey,
+                                                          PriceSalesOrderLineCommand command) {
+        return idempotency.execute("sales.salesOrder.priceLine", scopedKey(idempotencyKey),
+                command, 200, SalesOrderResponse.class, () -> {
+                    SalesOrder order = requireLockedForWarehouseAction(command.salesOrderId(),
+                            SalesPermission.SELL);
+                    SalesOrderLine line = order.getLines().stream()
+                            .filter(l -> l.getId().equals(command.lineId())).findFirst()
+                            .orElseThrow(() -> DomainException.notFound(SALES_ORDER_LINE_NOT_FOUND,
+                                    "sales order line", command.lineId()));
+                    priceLine(order, line, command.unitPrice());
+                    orders.flush();
+                    return toResponse(order);
+                });
+    }
+
+    /** Both views of the price from the one entered in the line's own unit — the base-unit view
+     *  converted exactly as {@link #lineSpec} does at creation. */
+    private void priceLine(SalesOrder order, SalesOrderLine line, BigDecimal enteredUnitPrice) {
+        BigDecimal baseUnitPrice = uomConverter.convert(line.getProductId(), line.getEnteredQuantity(),
+                enteredUnitPrice, line.getUomId(), baseUomOf(line.getProductId())).unitCost();
+        order.priceLine(line.getId(), baseUnitPrice, enteredUnitPrice);
+    }
+
+    /** When an unpriced draft line takes its price from — see {@link SalesPriceBook#momentOn}. */
+    private Instant pricingMoment(SalesOrder order) {
+        if (order.getScheduledFor() == null) {
+            return order.getOccurredAt();
+        }
+        return SalesPriceBook.momentOn(order.getScheduledFor(),
+                organizations.timezoneOf(order.getOrganizationId()), Instant.now());
     }
 
     @Transactional
@@ -213,6 +317,17 @@ public class SalesOrderService {
         // CUSTOMER_INACTIVE before the credit check ever runs, closing the gap without needing to
         // change that published contract.
         validation.requireActiveCustomerInOrg(order.getCustomerId(), order.getOrganizationId());
+        // A prepared draft's empty prices are filled here, before the credit check needs a total —
+        // from the delivery date's customer price, else the catalog's; neither is PRICE_REQUIRED
+        // and nothing is confirmed (plan 16). A price staff typed on the draft is kept as it is.
+        Instant pricedAt = order.getLines().stream().allMatch(SalesOrderLine::isPriced) ? null
+                : pricingMoment(order);
+        for (SalesOrderLine line : order.getLines()) {
+            if (!line.isPriced()) {
+                priceLine(order, line, priceBook.require(order.getOrganizationId(), order.getCustomerId(),
+                        line.getProductId(), line.getUomId(), pricedAt));
+            }
+        }
         requireWithinCreditLimit(order);
         order.confirm();
         Instant expiresAt = Instant.now().plus(RESERVATION_HOLD);
@@ -253,7 +368,7 @@ public class SalesOrderService {
      * committed real stock and real intent to bill regardless of how much of it has been delivered,
      * closed or invoiced yet.
      *
-     * <p>Computed per line, in quantities, at the order's own {@code unitPrice} — not as two
+     * <p>Computed per line, in quantities, priced from the order line's own quote — not as two
      * dollar-value sums subtracted from each other. An earlier version summed {@code ordered value}
      * and {@code invoiced value} separately, each at whatever price its own rows happened to carry,
      * and subtracted the totals; invoicing a line above its order price then made the subtraction go
@@ -261,9 +376,9 @@ public class SalesOrderService {
      * an order invoiced above its own price cancelled out real posted AR in this very check). A
      * line's committed quantity is {@code delivered} once the order is {@code CLOSED} (nothing more
      * will ever be delivered against it) or {@code ordered} otherwise; subtracting the line's own
-     * {@code invoiced} quantity and flooring at zero, then pricing the remainder at the order's own
-     * {@code unitPrice}, keeps every figure in this check priced the way the order itself commits to
-     * charging, never the way any one invoice happened to bill it.
+     * {@code invoiced} quantity and flooring at zero, then pricing the remainder from the line's quote
+     * ({@code SalesOrderLine.quotedAmount}, plan 15), keeps every figure in this check priced the way
+     * the order itself commits to charging, never the way any one invoice happened to bill it.
      *
      * <p><strong>Known, accepted gap, not fixed here:</strong> this check reads live with no lock
      * across the customer's other orders (only the one order being confirmed is row-locked), so two
@@ -287,11 +402,14 @@ public class SalesOrderService {
                     SalesOrderStatus status = (SalesOrderStatus) row[0];
                     BigDecimal ordered = (BigDecimal) row[1];
                     BigDecimal delivered = (BigDecimal) row[2];
-                    BigDecimal unitPrice = (BigDecimal) row[3];
-                    BigDecimal invoicedQty = (BigDecimal) row[4];
+                    BigDecimal enteredQuantity = (BigDecimal) row[3];
+                    BigDecimal enteredUnitPrice = (BigDecimal) row[4];
+                    BigDecimal invoicedQty = (BigDecimal) row[5];
                     BigDecimal committedQty = status == SalesOrderStatus.CLOSED ? delivered : ordered;
                     BigDecimal uninvoicedQty = committedQty.subtract(invoicedQty).max(BigDecimal.ZERO);
-                    return uninvoicedQty.multiply(unitPrice);
+                    // Priced from the quote, like everything else the line bills (plan 15).
+                    return SalesOrderLine.quotedAmount(uninvoicedQty, ordered, enteredQuantity,
+                            enteredUnitPrice);
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal projected = outstanding.add(committedElsewhere).add(order.total());
@@ -490,13 +608,14 @@ public class SalesOrderService {
                 .map(SalesOrderService::toResponse).toList();
         return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),
                 order.getWarehouseId(), order.getCustomerId(), order.getSourceTemplateId(),
-                order.getOrderNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(),
+                order.getScheduledFor(), order.getOrderNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(),
                 order.getVersion(), lines);
     }
 
     private static SalesOrderLineResponse toResponse(SalesOrderLine line) {
         return new SalesOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
                 line.getUomId(), line.getOrderedQuantity(), line.getDeliveredQuantity(),
-                line.getUnitPrice());
+                line.getUnitPrice(), line.getEnteredQuantity(), line.getEnteredUnitPrice(),
+                line.isPriced() ? line.lineTotal() : null);
     }
 }

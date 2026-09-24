@@ -352,4 +352,35 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_invoice WHERE customer_id = ?",
                 Integer.class, customer)).isZero();
     }
+
+    @Test
+    @DisplayName("another customer's free invoice is still a 404, not the 409 its own customer gets — "
+            + "the not-payable answer must not confirm that someone else's invoice exists (rule 16)")
+    void anotherCustomersFreeInvoiceIsNotFound() throws Exception {
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":0}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
+        perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()));
+        UUID deliveryLineId = UUID.fromString(body(postJson(DELIVERIES, key(), """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":2}]}
+                """.formatted(orderId, lineId))).get("lines").get(0).get("id").stringValue());
+        UUID freeInvoiceId = UUID.fromString(body(postJson(SALES_INVOICES, key(), """
+                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-23T09:00:00Z",
+                 "lines":[{"deliveryLineId":"%s","quantity":2}]}
+                """.formatted(organization, branch, customer, deliveryLineId))).get("id").stringValue());
+
+        MvcResult own = pay(customer, new BigDecimal("1.0000"), freeInvoiceId);
+        assertThat(own.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(own).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_PAYABLE");
+
+        MvcResult stranger = pay(otherCustomer, new BigDecimal("1.0000"), freeInvoiceId);
+        assertThat(stranger.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(stranger).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_FOUND");
+    }
 }

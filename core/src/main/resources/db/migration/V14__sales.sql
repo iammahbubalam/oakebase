@@ -9,9 +9,9 @@ CREATE SCHEMA IF NOT EXISTS sales;
 -- Plan 14: one universal system, not a separate "instant sale" table. A walk-in cash sale and a
 -- multi-day institutional order produce identical rows here — QuickSaleService just drives
 -- create -> confirm -> deliver -> invoice back-to-back in one transaction instead of a human
--- calling each endpoint separately over days. source_template_id is traceability only: nothing
--- reads or writes it automatically, and no invariant depends on it (plan 14's "Why" on recurring
--- customers — the template is a manual prefill, never a scheduler).
+-- calling each endpoint separately over days. source_template_id + scheduled_for mark a draft staff
+-- prepared from a customer's delivery template for one date (plan 16); nothing creates one by
+-- itself — the template is never a scheduler.
 
 CREATE TABLE sales.sales_order
 (
@@ -21,6 +21,8 @@ CREATE TABLE sales.sales_order
     warehouse_id       uuid          NOT NULL,
     customer_id        uuid          NOT NULL,
     source_template_id uuid,
+    -- The delivery date a draft prepared from source_template_id is for (plan 16); null otherwise.
+    scheduled_for      date,
     order_no           varchar(30)   NOT NULL,
     status             varchar(20)   NOT NULL DEFAULT 'DRAFT',
     occurred_at        timestamptz   NOT NULL,
@@ -44,6 +46,11 @@ CREATE INDEX sales_order_org_occurred_idx
 CREATE INDEX sales_order_org_status_occurred_idx
     ON sales.sales_order (organization_id, status, occurred_at DESC, id DESC);
 CREATE INDEX sales_order_customer_idx ON sales.sales_order (customer_id);
+-- At most one live order per template per delivery date: preparing drafts twice finds the first.
+-- A cancelled one does not count — staff said "not today", and may change their mind.
+CREATE UNIQUE INDEX sales_order_template_date_unique
+    ON sales.sales_order (source_template_id, scheduled_for)
+    WHERE scheduled_for IS NOT NULL AND status <> 'CANCELLED';
 
 CREATE TABLE sales.sales_order_line
 (
@@ -58,13 +65,23 @@ CREATE TABLE sales.sales_order_line
     -- already found and fixed on the receiving side).
     ordered_quantity   numeric(19, 6) NOT NULL,
     delivered_quantity numeric(19, 6) NOT NULL DEFAULT 0,
-    unit_price         numeric(19, 4) NOT NULL,
+    -- unit_price/entered_unit_price are empty only on a DRAFT prepared from a delivery template
+    -- (plan 16): it is priced at confirmation. SalesOrder refuses to confirm an unpriced line.
+    unit_price         numeric(19, 4),
+    -- The quote as the customer placed it, in uom_id: every amount this line bills is derived from
+    -- these, rounded once (plan 15). ordered_quantity/unit_price above are the base-unit view, and
+    -- unit_price is rounded to money scale — deriving amounts from it billed 3 DOZEN @ 100 as 299.9988.
+    entered_quantity   numeric(19, 6) NOT NULL,
+    entered_unit_price numeric(19, 4),
 
     created_at         timestamptz    NOT NULL DEFAULT now(),
     updated_at         timestamptz    NOT NULL DEFAULT now(),
     version            bigint         NOT NULL DEFAULT 0,
 
     CONSTRAINT sales_order_line_unique UNIQUE (sales_order_id, line_no),
+    CONSTRAINT sales_order_line_entered_quantity_positive CHECK (entered_quantity > 0),
+    CONSTRAINT sales_order_line_entered_price_not_negative CHECK (entered_unit_price >= 0),
+    CONSTRAINT sales_order_line_priced_together CHECK ((unit_price IS NULL) = (entered_unit_price IS NULL)),
     -- Makes a cross-order delivery_line reference structurally impossible — see delivery_line below.
     CONSTRAINT sales_order_line_id_order_unique UNIQUE (id, sales_order_id),
     CONSTRAINT sales_order_line_ordered_positive CHECK (ordered_quantity > 0),
@@ -76,7 +93,7 @@ CREATE TABLE sales.sales_order_line
     -- lock (SalesOrderRepository.findForUpdate) — purchase_order_line's own already-proven lesson.
 );
 
-CREATE INDEX sales_order_line_order_idx ON sales.sales_order_line (sales_order_id);
+-- No separate (sales_order_id) index: sales_order_line_unique leads with it (DoD §5).
 
 -- ---------------------------------------------------------------- delivery
 --
@@ -154,7 +171,7 @@ CREATE TABLE sales.delivery_line
         REFERENCES sales.sales_order_line (id, sales_order_id)
 );
 
-CREATE INDEX delivery_line_delivery_idx ON sales.delivery_line (delivery_id);
+-- No separate (delivery_id) index: the line's composite unique constraint leads with it (DoD §5).
 CREATE INDEX delivery_line_order_line_idx ON sales.delivery_line (sales_order_line_id);
 
 CREATE TRIGGER delivery_line_append_only BEFORE UPDATE OR DELETE ON sales.delivery_line
@@ -192,13 +209,18 @@ CREATE TABLE sales.sales_invoice_line
     line_no          smallint       NOT NULL,
     quantity         numeric(19, 6) NOT NULL,
     unit_price       numeric(19, 4) NOT NULL,
+    -- The amount this line bills, stored once and summed — never re-derived from quantity x
+    -- unit_price, which for a line priced from its order's quote would re-introduce the rounding
+    -- plan 15 removed.
+    line_total       numeric(19, 4) NOT NULL,
 
     CONSTRAINT sales_invoice_line_unique UNIQUE (sales_invoice_id, line_no),
     CONSTRAINT sales_invoice_line_quantity_positive CHECK (quantity > 0),
-    CONSTRAINT sales_invoice_line_unit_price_not_negative CHECK (unit_price >= 0)
+    CONSTRAINT sales_invoice_line_unit_price_not_negative CHECK (unit_price >= 0),
+    CONSTRAINT sales_invoice_line_total_not_negative CHECK (line_total >= 0)
 );
 
-CREATE INDEX sales_invoice_line_invoice_idx ON sales.sales_invoice_line (sales_invoice_id);
+-- No separate (sales_invoice_id) index: sales_invoice_line_unique leads with it (DoD §5).
 -- Backs the INVOICE_EXCEEDS_DELIVERY running-total sum — supplier_invoice_line's own proven index.
 CREATE INDEX sales_invoice_line_delivery_line_idx ON sales.sales_invoice_line (delivery_line_id);
 
@@ -238,11 +260,11 @@ CREATE TRIGGER customer_receipt_append_only BEFORE UPDATE OR DELETE ON sales.cus
 
 -- ---------------------------------------------------------------- recurring_order_template
 --
--- Mutable master data, NOT a ledger — a saved prefill for a recurring customer (plan 14's own
--- "Why": "5kg every Monday," "half-kg every day"). Never posts to inventory or accounting by
--- itself, and nothing ever generates a sale from it automatically — no scheduler, no cron, no
--- workflow engine (CLAUDE.md's own "Do not" list). A human reads it back and feeds its fields into
--- a quick-sale (or staged order) call, each time, by hand.
+-- Mutable master data, NOT a ledger: one per customer (plan 16), saying what that customer usually
+-- takes and when, as slots — "Monday 5 L, Thursday 3 L" is one template with two. Never posts to
+-- inventory or accounting, and nothing ever creates an order from it by itself — no scheduler, no
+-- cron, no workflow engine (CLAUDE.md's "Do not" list). Staff read the due list and, when they
+-- choose, prepare unpriced DRAFT orders from it; confirming one is still a human's decision.
 
 CREATE TABLE sales.recurring_order_template
 (
@@ -251,13 +273,11 @@ CREATE TABLE sales.recurring_order_template
     branch_id       uuid          NOT NULL,
     warehouse_id    uuid          NOT NULL,
     customer_id     uuid          NOT NULL,
-    product_id      uuid          NOT NULL,
-    uom_id          uuid          NOT NULL,
-    quantity        numeric(19, 6) NOT NULL,
-    unit_price      numeric(19, 4),
-    frequency       varchar(20)   NOT NULL,
-    -- ISO-8601 day-of-week (1 = Monday .. 7 = Sunday), only meaningful when frequency = 'WEEKLY'.
-    day_of_week     smallint,
+    -- 2 = every other week, counted in calendar weeks (Monday-based) from starts_on's week.
+    -- Applies to DAILY and WEEKDAY slots; a day of the month or a date is already specific.
+    every_n_weeks   smallint      NOT NULL DEFAULT 1,
+    starts_on       date          NOT NULL,
+    ends_on         date,
     status          varchar(20)   NOT NULL DEFAULT 'ACTIVE',
     memo            varchar(500),
 
@@ -267,14 +287,71 @@ CREATE TABLE sales.recurring_order_template
     updated_by      uuid,
     version         bigint        NOT NULL DEFAULT 0,
 
-    CONSTRAINT recurring_order_template_quantity_positive CHECK (quantity > 0),
-    CONSTRAINT recurring_order_template_price_not_negative CHECK (unit_price IS NULL OR unit_price >= 0),
-    CONSTRAINT recurring_order_template_frequency_valid CHECK (frequency IN ('DAILY', 'WEEKLY')),
-    CONSTRAINT recurring_order_template_day_of_week_valid
-        CHECK (day_of_week IS NULL OR day_of_week BETWEEN 1 AND 7),
-    CONSTRAINT recurring_order_template_day_of_week_requires_weekly
-        CHECK (frequency = 'WEEKLY' OR day_of_week IS NULL),
+    CONSTRAINT recurring_order_template_every_n_weeks_valid CHECK (every_n_weeks BETWEEN 1 AND 52),
+    CONSTRAINT recurring_order_template_dates_ordered CHECK (ends_on IS NULL OR ends_on >= starts_on),
     CONSTRAINT recurring_order_template_status_valid CHECK (status IN ('ACTIVE', 'PAUSED', 'ARCHIVED'))
 );
 
-CREATE INDEX recurring_order_template_customer_idx ON sales.recurring_order_template (customer_id);
+-- One live template per customer (the human, 2026-09-24); an archived one frees the slot. Also the
+-- index behind the due list's "this organization's templates".
+CREATE UNIQUE INDEX recurring_order_template_one_per_customer
+    ON sales.recurring_order_template (organization_id, customer_id) WHERE status <> 'ARCHIVED';
+-- "This customer's templates", archived ones included — the partial index above cannot serve a
+-- query with no status filter.
+CREATE INDEX recurring_order_template_customer_idx
+    ON sales.recurring_order_template (organization_id, customer_id, created_at DESC);
+
+-- A slot is a value, part of its template: no identity of its own, rewritten whole when the template
+-- is edited (and that edit bumps the template's version — one aggregate, one version).
+CREATE TABLE sales.recurring_order_template_slot
+(
+    template_id uuid           NOT NULL REFERENCES sales.recurring_order_template (id),
+    position    integer        NOT NULL,  -- 0-based, the order staff listed the slots in
+    kind        varchar(20)    NOT NULL,
+    weekday     smallint,      -- WEEKDAY: ISO-8601, 1 = Monday .. 7 = Sunday
+    month_day   smallint,      -- MONTH_DAY: 1..31; a day past a short month's end means its last day
+    on_date     date,          -- DATE
+    product_id  uuid           NOT NULL,
+    uom_id      uuid           NOT NULL,
+    quantity    numeric(19, 6) NOT NULL,
+
+    CONSTRAINT recurring_order_template_slot_pk PRIMARY KEY (template_id, position),
+    CONSTRAINT recurring_order_template_slot_quantity_positive CHECK (quantity > 0),
+    -- Exactly the field its kind needs, and no other.
+    CONSTRAINT recurring_order_template_slot_kind_valid CHECK (
+        (kind = 'DAILY' AND weekday IS NULL AND month_day IS NULL AND on_date IS NULL)
+        OR (kind = 'WEEKDAY' AND weekday BETWEEN 1 AND 7 AND month_day IS NULL AND on_date IS NULL)
+        OR (kind = 'MONTH_DAY' AND month_day BETWEEN 1 AND 31 AND weekday IS NULL AND on_date IS NULL)
+        OR (kind = 'DATE' AND on_date IS NOT NULL AND weekday IS NULL AND month_day IS NULL))
+);
+
+-- No separate (template_id) index: the primary key leads with it.
+
+-- ---------------------------------------------------------------- customer_price (plan 16)
+--
+-- A customer's own selling price for one product in one unit, from a moment on. Insert-only
+-- history: a price change is a new row with a later effective_from, so a price in force yesterday
+-- is still answerable today, and nothing already priced (order lines keep the price they were
+-- created with) can ever be re-priced by an edit here. A mistake is corrected by a newer row.
+
+CREATE TABLE sales.customer_price
+(
+    id              uuid PRIMARY KEY DEFAULT uuidv7(),
+    organization_id uuid           NOT NULL,
+    customer_id     uuid           NOT NULL,
+    product_id      uuid           NOT NULL,
+    uom_id          uuid           NOT NULL,
+    unit_price      numeric(19, 4) NOT NULL,
+    effective_from  timestamptz    NOT NULL,
+
+    created_at      timestamptz    NOT NULL DEFAULT now(),
+    created_by      uuid,
+
+    CONSTRAINT customer_price_unit_price_not_negative CHECK (unit_price >= 0),
+    -- Also the lookup index: "newest row for (customer, product, unit) not after t".
+    CONSTRAINT customer_price_once_per_moment
+        UNIQUE (customer_id, product_id, uom_id, effective_from)
+);
+
+CREATE TRIGGER customer_price_append_only BEFORE UPDATE OR DELETE ON sales.customer_price
+    FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();

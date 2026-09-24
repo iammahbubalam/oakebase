@@ -1,10 +1,15 @@
 package com.oakebase.sales.internal.web;
 
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.ETag;
+import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.RecurringOrderTemplateService;
 import com.oakebase.sales.internal.web.request.CreateRecurringOrderTemplateRequest;
+import com.oakebase.sales.internal.web.request.PrepareDraftsRequest;
 import com.oakebase.sales.internal.web.request.UpdateRecurringOrderTemplateRequest;
-import com.oakebase.sales.internal.web.response.RecurringOrderTemplateResponse;
+import com.oakebase.sales.internal.web.view.DueDeliveryResponse;
+import com.oakebase.sales.internal.web.view.PreparedDraftsResponse;
+import com.oakebase.sales.internal.web.view.RecurringOrderTemplateResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -19,12 +24,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * HTTP for {@code RecurringOrderTemplate} — a saved prefill for a recurring customer, never
- * anything a scheduler reads (plan 14's own "Why"). Plain mutable master data: optimistic
+ * HTTP for {@code RecurringOrderTemplate} — one customer's delivery schedule (plan 16), never
+ * anything a scheduler reads. Editing is plain mutable master data: optimistic
  * concurrency via {@code ETag}/{@code If-Match}, same convention {@code WarehouseController}/
  * {@code CustomerController} already use for this exact shape of aggregate — no
  * {@code Idempotency-Key} here. Status transitions ({@code pause}/{@code resume}/{@code archive})
@@ -32,6 +38,9 @@ import java.util.UUID;
  * own convention: state transitions are commands, not {@code PATCH status}.
  * {@code SALES.MANAGE_TEMPLATES} is checked at the organization inside
  * {@link RecurringOrderTemplateService}, never here (rule 12).
+ *
+ * <p>{@code GET /due} lists who is due on a date; {@code POST /due/drafts} prepares unpriced DRAFT
+ * orders for the ones staff choose — that one creates documents, so it takes {@code Idempotency-Key}.
  */
 @RestController
 @RequestMapping("/api/v1/recurring-order-templates")
@@ -77,6 +86,21 @@ class RecurringOrderTemplateController {
     @PostMapping("/{id}/archive")
     ResponseEntity<RecurringOrderTemplateResponse> archive(@PathVariable UUID id) {
         return withETag(templates.archive(id));
+    }
+
+    @GetMapping("/due")
+    List<DueDeliveryResponse> due(@RequestParam UUID organizationId, @RequestParam LocalDate date) {
+        return templates.due(organizationId, date);
+    }
+
+    @PostMapping("/due/drafts")
+    ResponseEntity<PreparedDraftsResponse> prepareDrafts(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody PrepareDraftsRequest request) {
+
+        IdempotentResult<PreparedDraftsResponse> result = templates.prepareDrafts(
+                IdempotencyKey.require(idempotencyKey), request.toCommand());
+        return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @GetMapping("/{id}")

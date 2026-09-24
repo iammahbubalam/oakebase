@@ -4,7 +4,7 @@ import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.SalesInvoiceService;
 import com.oakebase.sales.internal.web.request.RecordSalesInvoiceRequest;
-import com.oakebase.sales.internal.web.response.SalesInvoiceResponse;
+import com.oakebase.sales.internal.web.view.SalesInvoiceResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

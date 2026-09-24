@@ -425,17 +425,43 @@ curl -X POST .../recurring-order-templates -H "Idempotency-Key: $(uuidgen)" -d \
 # -> saved; each Monday, read it back and feed its fields into a quick-sale call — no automation
 ```
 
+## Resolved questions (human, 2026-09-24)
+
+- **Price source** — manual entry was right for this plan; the business needs a fixed price per
+  customer, auto-filled but editable, with history. → **plan 16**.
+- **Walk-in customers** — a "Walk-in / Cash Customer" record by convention, or a new customer created
+  at the counter with phone lookup. → **plan 16**.
+- **Template frequency** — DAILY/WEEKLY is not enough (per-weekday quantities, month days, specific
+  dates), one template per customer, no automatic orders. → **plan 16**.
+- **Statement permission** — `SALES.READ`, as built. Kept.
+
+## Corrected while implementing
+
+Deviations from this plan as written, each recorded where it was decided (PROGRESS decision log):
+
+- **Receipts name what they pay** with `paidDocumentType`/`paidDocumentId` (`api/type/PaidDocumentType`)
+  instead of `salesInvoiceId`; the planned `SALES.INVOICE_NOT_FOUND` shipped as
+  `SALES.PAID_DOCUMENT_NOT_FOUND`, plus `SALES.PAID_DOCUMENT_NOT_PAYABLE` for a free invoice (round 7).
+- **Statement**: `CustomerStatementController` + `CustomerStatementService` (not a controller calling
+  accounting directly as `SalesStatementController`); it needs `organizationId`; an unknown or foreign
+  customer is 404 `SALES.CUSTOMER_NOT_FOUND` (round 6).
+- **Recurring templates**: `PUT` plus `/pause`, `/resume`, `/archive` instead of `PATCH`; the list
+  needs `organizationId` as well as `customerId`.
+- **Error codes this plan did not list**: `DELIVERY_LINE_NOT_INVOICEABLE`, `QUICK_SALE_*`,
+  `RECURRING_ORDER_TEMPLATE_*`, `QUANTITY_BELOW_BASE_UNIT_PRECISION`, `CUSTOMER_NOT_FOUND`.
+- **Published methods added to other modules for this plan**: `PostingService.requireOpenPeriod`,
+  `ReservationService.lockCandidateBalances`, `accounting.api.type.SourceDocType`.
+- **Helper placement.** `SalesValidation`, `SalesRequiredAccounts`, `SalesPaymentStatusReader` and
+  `SalesMetrics` are package-private collaborators of the services and live in `internal/service`
+  with them — the same layout as `purchasing`; guide §1 has no package for them, and giving each a
+  package of its own would create four one-file packages. `web/request/DocumentLimits` holds the
+  line cap its request records reference, next to them.
+- **Response records** moved from `web/response` to guide §1's `web/view` (plan 15).
+- **Exact UoM pricing** (plan 15): order lines keep the quote as placed (`entered_quantity`,
+  `entered_unit_price`); invoice lines store `line_total`; an invoice line's `unitPrice` is optional.
+- Tests were split per document (`SalesOrderApiIT`, `DeliveryApiIT`, `SalesInvoiceApiIT`, …)
+  rather than one `SalesApiIT`.
+
 ## Open questions
 
-- `SalesOrderLine.unitPrice` is manual entry per the confirmed decision — flag if a future
-  customer-specific price list becomes real enough to warrant `catalog` publishing more than one
-  flat price per product; not needed for this plan.
-- Anonymous walk-in customers still need a real `customer` row to carry the AR tag (even if settled
-  the same minute) — recommend the human create one "Walk-in / Cash Customer" record once, a data
-  convention, not something this plan needs to build.
-- `RecurringOrderTemplate`'s `frequency` is deliberately minimal (`DAILY`/`WEEKLY` + optional day-of-
-  week) — flag if the human needs something richer (e.g. "every 2 weeks," specific dates) once real
-  usage shows it.
-- Whether `SalesPermission.READ` alone should gate the statement endpoint, or a narrower permission
-  is wanted — leaning toward reusing `READ` (matches `purchasing`'s own precedent) unless told
-  otherwise.
+- None.

@@ -29,6 +29,11 @@ CREATE TABLE customer.customer
     -- Free descriptive segmentation tag ("Retail", "Wholesale", "HORECA", "Institutional") — not a
     -- lookup table, same restraint as supplier.category.
     category           varchar(50),
+    -- The number the counter looks a customer up by (plan 16) — stored normalized (digits, optional
+    -- leading '+'), one customer per number within an organization.
+    phone              varchar(20),
+    -- BULK / RETAIL / KHUCHRA — a label for lists and reports; it never decides a price (plan 16).
+    price_category     varchar(20),
     -- The identity.user id of whoever owns this relationship. Cross-module, plain uuid, no FK
     -- (rule 4).
     assigned_to        uuid,
@@ -53,6 +58,8 @@ CREATE TABLE customer.customer
         CHECK (stage IN ('LEAD', 'PROSPECT', 'CUSTOMER', 'INACTIVE')),
     CONSTRAINT customer_source_valid CHECK (
         source IN ('MANUAL', 'ECOMMERCE', 'REFERRAL', 'WALK_IN', 'CAMPAIGN', 'OTHER')),
+    CONSTRAINT customer_price_category_valid
+        CHECK (price_category IS NULL OR price_category IN ('BULK', 'RETAIL', 'KHUCHRA')),
     CONSTRAINT customer_credit_limit_not_negative
         CHECK (credit_limit IS NULL OR credit_limit >= 0),
     CONSTRAINT customer_payment_terms_not_negative
@@ -67,6 +74,11 @@ CREATE UNIQUE INDEX customer_external_reference_unique
 -- Every pipeline view ("show me my leads") filters by stage within an organization — earns its
 -- index now, unlike category, because this is a named, certain query from day one of the API.
 CREATE INDEX customer_organization_stage_idx ON customer.customer (organization_id, stage);
+-- One live customer per phone number within an organization; also the counter's lookup index. An
+-- archived customer releases the number (the human, 2026-09-24): mobile numbers get reused, and a
+-- retired customer must not lock a new buyer out of the counter. Un-archiving re-checks it.
+CREATE UNIQUE INDEX customer_organization_phone_unique ON customer.customer (organization_id, phone)
+    WHERE phone IS NOT NULL AND status <> 'ARCHIVED';
 
 -- ---------------------------------------------------------------- customer_address
 

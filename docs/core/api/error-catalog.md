@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 199 | 13 |
+| 207 | 13 |
 
 ## ACCOUNTING
 
@@ -106,6 +106,8 @@ The `message` is written for a human reading a log and may change at any time.
 | `CUSTOMER.INVALID_STAGE_TRANSITION` | conflict | This stage change is not legal from the customer's current stage. |
 | `CUSTOMER.NOT_FOUND` | not_found | No customer exists with that id. |
 | `CUSTOMER.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
+| `CUSTOMER.PHONE_INVALID` | validation | The phone number must be 6 to 15 digits, optionally starting with '+'. |
+| `CUSTOMER.PHONE_TAKEN` | conflict | Another customer in this organization already has this phone number. |
 
 ## IDENTITY
 
@@ -234,6 +236,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.CREDIT_LIMIT_EXCEEDED` | conflict | Confirming this order would take the customer's outstanding receivable past their configured credit limit. |
 | `SALES.CUSTOMER_INACTIVE` | conflict | The customer does not exist, is archived, or belongs to another organization. |
 | `SALES.CUSTOMER_NOT_FOUND` | not_found | No customer exists with that id in this organization. |
+| `SALES.CUSTOMER_PRICE_EXISTS` | conflict | This customer already has a price for that product and unit from exactly that moment. Prices are history and never edited — set the corrected price from a later moment. |
 | `SALES.CUSTOMER_RECEIPT_NOT_FOUND` | not_found | No customer receipt exists with that id, or it is outside your scope. |
 | `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. There is no invoice correction path yet (credit notes are deferred); correct the ledger with a manual adjusting journal entry. |
 | `SALES.DELIVERY_ALREADY_REVERSED` | conflict | This delivery has already been reversed. |
@@ -245,13 +248,16 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.OVER_DELIVERY` | conflict | This delivery would take a line's total delivered quantity above what was ordered. |
 | `SALES.PAID_DOCUMENT_NOT_FOUND` | not_found | No payable document exists with that id for this customer, or it is outside your scope. |
 | `SALES.PAID_DOCUMENT_NOT_PAYABLE` | conflict | This customer's document has a total of zero, so there is nothing on it to pay. |
+| `SALES.PRICE_REQUIRED` | validation | No price was given for a line, and neither the customer nor the catalog has one to fill in. |
 | `SALES.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
 | `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION` | validation | The quantity rounds to zero when converted into the product's base unit. |
+| `SALES.QUICK_SALE_CUSTOMER_REQUIRED` | validation | A quick sale names its buyer by customerId or by newCustomer — exactly one of the two. |
 | `SALES.QUICK_SALE_NOTHING_TO_PAY` | validation | amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay. |
 | `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED` | validation | paymentMethod is required when amountPaidNow is given and positive. |
 | `SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED` | conflict | This recurring order template is archived and can no longer be edited or reused — create a new one instead. |
-| `SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY` | validation | WEEKLY requires a day of week (1-7); DAILY must not specify one. |
+| `SALES.RECURRING_ORDER_TEMPLATE_EXISTS` | conflict | This customer already has a delivery template — edit it, or archive it first. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_ACTIVE` | conflict | This recurring order template is not ACTIVE, so it cannot be paused. |
+| `SALES.RECURRING_ORDER_TEMPLATE_NOT_DUE` | conflict | This delivery template has nothing due on that date (or is not ACTIVE), so there is no draft to prepare for it. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND` | not_found | No recurring order template exists with that id, or it is outside your scope. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_PAUSED` | conflict | This recurring order template is not PAUSED, so it cannot be resumed. |
 | `SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED` | conflict | This organization's chart of accounts has no active account mapped to a role this posting needs. Configure it before posting sales documents. |
@@ -262,6 +268,8 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.SALES_ORDER_NOT_CONFIRMED` | conflict | This sales order is not in a deliverable state (CONFIRMED or PARTIALLY_DELIVERED). |
 | `SALES.SALES_ORDER_NOT_DRAFT` | conflict | This sales order is no longer DRAFT. |
 | `SALES.SALES_ORDER_NOT_FOUND` | not_found | No sales order exists with that id, or it is outside your scope. |
+| `SALES.TEMPLATE_SCHEDULE_INVALID` | validation | A delivery template needs at least one slot; each slot names exactly the day its kind needs (WEEKDAY 1-7, MONTH_DAY 1-31, DATE a date, DAILY none); every-N-weeks is 1-52 and the end date is not before the start date. |
+| `SALES.UOM_INACTIVE` | conflict | The unit of measure does not exist or is archived. |
 | `SALES.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
 
 ## SUPPLIER

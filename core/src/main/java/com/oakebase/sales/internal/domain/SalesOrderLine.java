@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.domain;
 
+import com.oakebase.shared.Money;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -13,6 +14,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -54,8 +56,18 @@ public class SalesOrderLine {
     @Column(name = "delivered_quantity", nullable = false)
     private BigDecimal deliveredQuantity = BigDecimal.ZERO;
 
-    @Column(name = "unit_price", nullable = false, updatable = false)
+    /** Empty, with {@link #enteredUnitPrice}, only on a DRAFT prepared from a delivery template —
+     *  priced by {@link #price} before its order confirms (plan 16). */
+    @Column(name = "unit_price")
     private BigDecimal unitPrice;
+
+    /** The quote as placed, in {@link #uomId}: every amount this line bills comes from these two,
+     *  rounded once (plan 15). {@link #unitPrice} is the money-scale base-unit view, for display. */
+    @Column(name = "entered_quantity", nullable = false, updatable = false)
+    private BigDecimal enteredQuantity;
+
+    @Column(name = "entered_unit_price")
+    private BigDecimal enteredUnitPrice;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -72,14 +84,27 @@ public class SalesOrderLine {
     protected SalesOrderLine() {
     }
 
-    SalesOrderLine(SalesOrder salesOrder, int lineNo, UUID productId, UUID uomId,
-                  BigDecimal orderedQuantity, BigDecimal unitPrice) {
+    SalesOrderLine(SalesOrder salesOrder, int lineNo, SalesOrderLineSpec spec) {
         this.salesOrder = salesOrder;
         this.lineNo = (short) lineNo;
-        this.productId = productId;
-        this.uomId = uomId;
-        this.orderedQuantity = Amounts.requirePositive(orderedQuantity, "orderedQuantity");
+        this.productId = spec.productId();
+        this.uomId = spec.uomId();
+        this.orderedQuantity = Amounts.requirePositive(spec.orderedQuantity(), "orderedQuantity");
+        this.enteredQuantity = Amounts.requirePositive(spec.enteredQuantity(), "enteredQuantity");
+        if (spec.unitPrice() != null || spec.enteredUnitPrice() != null) {
+            price(spec.unitPrice(), spec.enteredUnitPrice());
+        }
+    }
+
+    /** Sets the price — both views together, never one without the other. Only its order decides
+     *  when that is allowed ({@link SalesOrder#priceLine}: while DRAFT). */
+    void price(BigDecimal unitPrice, BigDecimal enteredUnitPrice) {
         this.unitPrice = Amounts.requireNonNegative(unitPrice, "unitPrice");
+        this.enteredUnitPrice = Amounts.requireNonNegative(enteredUnitPrice, "enteredUnitPrice");
+    }
+
+    public boolean isPriced() {
+        return enteredUnitPrice != null;
     }
 
     /** What's still deliverable on this line. */
@@ -107,8 +132,36 @@ public class SalesOrderLine {
         return deliveredQuantity.compareTo(orderedQuantity) == 0;
     }
 
-    BigDecimal lineTotal() {
-        return orderedQuantity.multiply(unitPrice);
+    /** What the whole line is worth: the quote, rounded once — 3 DOZEN @ 100 is 300.0000. Only for a
+     *  priced line; see {@link #isPriced}. */
+    public BigDecimal lineTotal() {
+        return quotedAmount(orderedQuantity);
+    }
+
+    /**
+     * What billing {@code quantity} more base units costs, when {@code billedBefore} base units of
+     * the same delivery line are already billed: the difference of two cumulative amounts, so any
+     * split of a quantity adds up to exactly what billing it in one go would.
+     */
+    public BigDecimal amountFor(BigDecimal billedBefore, BigDecimal quantity) {
+        return quotedAmount(billedBefore.add(quantity)).subtract(quotedAmount(billedBefore));
+    }
+
+    /** {@code baseQuantity} of this line's base units, priced from the quote and rounded once:
+     *  {@code baseQuantity x enteredQuantity x enteredUnitPrice / orderedQuantity}. */
+    public BigDecimal quotedAmount(BigDecimal baseQuantity) {
+        if (!isPriced()) {
+            throw new IllegalStateException("line " + lineNo + " has no price yet");
+        }
+        return quotedAmount(baseQuantity, orderedQuantity, enteredQuantity, enteredUnitPrice);
+    }
+
+    /** The same rule for callers holding the four numbers but not the entity (the credit check's
+     *  projection query). */
+    public static BigDecimal quotedAmount(BigDecimal baseQuantity, BigDecimal orderedQuantity,
+                                          BigDecimal enteredQuantity, BigDecimal enteredUnitPrice) {
+        return baseQuantity.multiply(enteredQuantity).multiply(enteredUnitPrice)
+                .divide(orderedQuantity, Money.SCALE, RoundingMode.HALF_UP);
     }
 
     public UUID getId() {
@@ -137,6 +190,14 @@ public class SalesOrderLine {
 
     public BigDecimal getUnitPrice() {
         return unitPrice;
+    }
+
+    public BigDecimal getEnteredQuantity() {
+        return enteredQuantity;
+    }
+
+    public BigDecimal getEnteredUnitPrice() {
+        return enteredUnitPrice;
     }
 
     public long getVersion() {

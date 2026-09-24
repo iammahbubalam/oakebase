@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,7 +56,8 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
      * {@code ordered value} and {@code invoiced value} as two separate totals, at whatever price each
      * side's own rows carried — and invoicing a line above its order price made the subtraction go
      * negative, quietly cancelling real posted AR out of the check (module-auditor, third pass,
-     * live). Row shape: {@code [status, orderedQuantity, deliveredQuantity, unitPrice, invoicedQty]}.
+     * live). Row shape: {@code [status, orderedQuantity, deliveredQuantity, enteredQuantity,
+     * enteredUnitPrice, invoicedQty]} — priced by {@code SalesOrderLine.quotedAmount} (plan 15).
      *
      * <p>The correlated subquery joins {@code SalesInvoiceLine.deliveryLineId -> DeliveryLine.id ->
      * DeliveryLine.salesOrderLineId -> SalesOrderLine.id} — both {@code delivery_line.sales_order_line_id}
@@ -66,7 +69,7 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
      * {@code order.total()}.
      */
     @Query("""
-            select o.status, l.orderedQuantity, l.deliveredQuantity, l.unitPrice,
+            select o.status, l.orderedQuantity, l.deliveredQuantity, l.enteredQuantity, l.enteredUnitPrice,
                    coalesce((select sum(il.quantity) from SalesInvoiceLine il, DeliveryLine dl
                              where il.deliveryLineId = dl.id and dl.salesOrderLineId = l.id), 0)
             from SalesOrder o join o.lines l
@@ -85,4 +88,13 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from SalesOrder o where o.id = :id")
     Optional<SalesOrder> findForUpdate(UUID id);
+
+    /** The live (not cancelled) orders prepared from these templates for one delivery date — at
+     *  most one each, by {@code sales_order_template_date_unique}, which also serves this lookup. */
+    @Query("""
+            select o from SalesOrder o
+            where o.sourceTemplateId in :templateIds and o.scheduledFor = :scheduledFor
+              and o.status <> com.oakebase.sales.api.type.SalesOrderStatus.CANCELLED
+            """)
+    List<SalesOrder> findLiveScheduled(Collection<UUID> templateIds, LocalDate scheduledFor);
 }

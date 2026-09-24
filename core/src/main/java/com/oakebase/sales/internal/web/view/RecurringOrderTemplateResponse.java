@@ -1,0 +1,15 @@
+package com.oakebase.sales.internal.web.view;
+
+import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+public record RecurringOrderTemplateResponse(
+        UUID id, UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
+        int everyNWeeks, LocalDate startsOn, LocalDate endsOn, RecurringOrderTemplateStatus status,
+        String memo, List<DeliverySlotResponse> slots, Instant createdAt, Instant updatedAt,
+        long version) {
+}

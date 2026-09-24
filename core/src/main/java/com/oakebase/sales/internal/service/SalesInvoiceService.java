@@ -14,25 +14,28 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.internal.domain.DeliveryLine;
-import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
 import com.oakebase.sales.internal.domain.SalesInvoice;
+import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
 import com.oakebase.sales.internal.domain.SalesInvoiceLine;
+import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.DeliveryBillingFacts;
 import com.oakebase.sales.internal.persistence.DeliveryLineRepository;
 import com.oakebase.sales.internal.persistence.DeliveryRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceLineRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
+import com.oakebase.sales.internal.persistence.SalesOrderRepository;
 import com.oakebase.sales.internal.service.SalesPaymentStatusReader.PaymentSummary;
 import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
 import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
-import com.oakebase.sales.internal.web.response.SalesInvoiceLineResponse;
-import com.oakebase.sales.internal.web.response.SalesInvoiceResponse;
+import com.oakebase.sales.internal.web.view.SalesInvoiceLineResponse;
+import com.oakebase.sales.internal.web.view.SalesInvoiceResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -69,6 +72,7 @@ public class SalesInvoiceService {
     private final SalesInvoiceLineRepository invoiceLines;
     private final DeliveryRepository deliveries;
     private final DeliveryLineRepository deliveryLines;
+    private final SalesOrderRepository orders;
     private final SalesValidation validation;
     private final SalesRequiredAccounts requiredAccounts;
     private final SalesPaymentStatusReader paymentStatusReader;
@@ -81,7 +85,7 @@ public class SalesInvoiceService {
 
     SalesInvoiceService(SalesInvoiceRepository invoices, SalesInvoiceLineRepository invoiceLines,
                        DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
-                       SalesValidation validation, SalesRequiredAccounts requiredAccounts,
+                       SalesOrderRepository orders, SalesValidation validation, SalesRequiredAccounts requiredAccounts,
                        SalesPaymentStatusReader paymentStatusReader, PostingService posting,
                        SequenceService sequences, AuthorizationService authorization, AuditLog audit,
                        IdempotencyGuard idempotency, SalesMetrics metrics) {
@@ -89,6 +93,7 @@ public class SalesInvoiceService {
         this.invoiceLines = invoiceLines;
         this.deliveries = deliveries;
         this.deliveryLines = deliveryLines;
+        this.orders = orders;
         this.validation = validation;
         this.requiredAccounts = requiredAccounts;
         this.paymentStatusReader = paymentStatusReader;
@@ -198,14 +203,15 @@ public class SalesInvoiceService {
         for (Object[] row : invoiceLines.sumQuantityByDeliveryLineIds(distinctLineIds)) {
             billedBefore.put((UUID) row[0], (BigDecimal) row[1]);
         }
+        Map<UUID, SalesOrderLine> orderLines = orderLinesOf(lockedLines.values());
         Map<UUID, BigDecimal> billedSoFar = new LinkedHashMap<>();
         List<SalesInvoiceLineSpec> specs = new ArrayList<>();
         for (SalesInvoiceLineCommand line : command.lines()) {
             DeliveryLine deliveryLine = lockedLines.get(line.deliveryLineId());
             BigDecimal alreadyBilled = billedBefore.getOrDefault(deliveryLine.getId(), BigDecimal.ZERO)
                     .add(billedSoFar.getOrDefault(deliveryLine.getId(), BigDecimal.ZERO));
-            specs.add(new SalesInvoiceLineSpec(deliveryLine.getId(), line.quantity(), line.unitPrice(),
-                    deliveryLine.getQuantity(), alreadyBilled));
+            specs.add(lineSpec(line, deliveryLine, orderLines.get(deliveryLine.getSalesOrderLineId()),
+                    alreadyBilled));
             billedSoFar.merge(deliveryLine.getId(), line.quantity(), BigDecimal::add);
         }
 
@@ -228,6 +234,33 @@ public class SalesInvoiceService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * A line without a {@code unitPrice} is priced from its order line's quote (plan 15): the
+     * cumulative amount for this delivery line's billed quantity after, minus before — so billing a
+     * delivery in parts adds up to exactly what billing it at once would, and 3 DOZEN @ 100 bills
+     * 300.0000, not 36 x 8.3333. Cumulative per delivery line, not per order line, because the
+     * delivery line is what this command has locked. A line with a {@code unitPrice} bills exactly
+     * that, per base unit, as before.
+     */
+    private static SalesInvoiceLineSpec lineSpec(SalesInvoiceLineCommand line, DeliveryLine deliveryLine,
+                                                 SalesOrderLine orderLine, BigDecimal alreadyBilled) {
+        if (line.unitPrice() != null) {
+            return new SalesInvoiceLineSpec(deliveryLine.getId(), line.quantity(), line.unitPrice(), null,
+                    deliveryLine.getQuantity(), alreadyBilled);
+        }
+        return new SalesInvoiceLineSpec(deliveryLine.getId(), line.quantity(), orderLine.getUnitPrice(),
+                orderLine.amountFor(alreadyBilled, line.quantity()), deliveryLine.getQuantity(), alreadyBilled);
+    }
+
+    /** The order lines behind these delivery lines, by id. Read without a lock: the quote on an
+     *  order line never changes after the order is created. */
+    private Map<UUID, SalesOrderLine> orderLinesOf(Collection<DeliveryLine> lines) {
+        Set<UUID> orderIds = lines.stream().map(DeliveryLine::getSalesOrderId).collect(Collectors.toSet());
+        return orders.findAllById(orderIds).stream()
+                .flatMap(order -> order.getLines().stream())
+                .collect(Collectors.toMap(SalesOrderLine::getId, orderLine -> orderLine));
+    }
 
     /** Dr AR_CONTROL[customer] / Cr SALES_REVENUE, one entry per invoice, for the full billed
      *  amount — net only, no VAT line (plan 14's "Why").
