@@ -6,6 +6,7 @@ import com.oakebase.accounting.api.command.PaymentAllocationService;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.platform.api.audit.AuditLog;
@@ -18,8 +19,10 @@ import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.api.type.PaidDocumentType;
 import com.oakebase.sales.internal.domain.CustomerReceipt;
+import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.CustomerReceiptRepository;
+import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
 import com.oakebase.sales.internal.service.command.RecordCustomerReceiptCommand;
 import com.oakebase.sales.internal.web.response.CustomerReceiptResponse;
 import org.springframework.stereotype.Service;
@@ -32,6 +35,7 @@ import java.util.UUID;
 
 import static com.oakebase.sales.internal.error.SalesError.CUSTOMER_RECEIPT_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.PAID_DOCUMENT_NOT_FOUND;
+import static com.oakebase.sales.internal.error.SalesError.PAID_DOCUMENT_NOT_PAYABLE;
 
 /**
  * The transaction boundary for {@link CustomerReceipt} — mirrors
@@ -51,9 +55,10 @@ import static com.oakebase.sales.internal.error.SalesError.PAID_DOCUMENT_NOT_FOU
 @Transactional(readOnly = true)
 public class CustomerReceiptService {
 
-    private static final String SOURCE_DOC_TYPE = "RECEIPT";
+    private static final String SOURCE_DOC_TYPE = SourceDocType.RECEIPT;
 
     private final CustomerReceiptRepository receipts;
+    private final SalesInvoiceRepository invoices;
     private final SalesValidation validation;
     private final SalesRequiredAccounts requiredAccounts;
     private final PostingService posting;
@@ -65,12 +70,14 @@ public class CustomerReceiptService {
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
 
-    CustomerReceiptService(CustomerReceiptRepository receipts, SalesValidation validation,
+    CustomerReceiptService(CustomerReceiptRepository receipts, SalesInvoiceRepository invoices,
+                          SalesValidation validation,
                           SalesRequiredAccounts requiredAccounts, PostingService posting,
                           LedgerQuery ledger, PaymentAllocationService allocations,
                           SequenceService sequences, AuthorizationService authorization,
                           AuditLog audit, IdempotencyGuard idempotency, SalesMetrics metrics) {
         this.receipts = receipts;
+        this.invoices = invoices;
         this.validation = validation;
         this.requiredAccounts = requiredAccounts;
         this.posting = posting;
@@ -140,7 +147,24 @@ public class CustomerReceiptService {
                 }
             }
         }
+        if (isZeroTotalInvoiceOfThisCustomer(command)) {
+            throw DomainException.conflict(PAID_DOCUMENT_NOT_PAYABLE,
+                    "sales invoice " + command.paidDocumentId() + " totals zero; there is nothing to pay",
+                    Map.of("paidDocumentId", command.paidDocumentId().toString()));
+        }
         throw DomainException.notFound(PAID_DOCUMENT_NOT_FOUND, "paid document", command.paidDocumentId());
+    }
+
+    /** A free invoice posts no AR entry, so it can never be found above. Said plainly, rather than
+     *  as "not found", once it is known to be this organization's and this customer's own —
+     *  anything else still gets the rule-16 404 (module-auditor, seventh pass). */
+    private boolean isZeroTotalInvoiceOfThisCustomer(RecordCustomerReceiptCommand command) {
+        return command.paidDocumentType() == PaidDocumentType.SALES_INVOICE
+                && invoices.findById(command.paidDocumentId())
+                        .filter(invoice -> invoice.getOrganizationId().equals(command.organizationId())
+                                && invoice.getCustomerId().equals(command.customerId()))
+                        .map(SalesInvoice::isFree)
+                        .orElse(false);
     }
 
     // ---------------------------------------------------------------- queries

@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — six audit rounds, each finding real bugs.** Round 6 (2026-09-24, full module scope): 14 findings verified by hand, 10 fixed with regression tests, 4 recorded in the backlog with reasons — see the "sixth round" entry. The UoM rounding bug from round 5 is still open for a human design decision. **Not yet re-audited a seventh time** — the honest status remains "every round so far found something." |
-| Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. A seventh audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
+| Current phase | **Phase 5, `sales` (plan 14) — seven audit rounds, each finding real bugs, round 7 inside round 6's own fix.** Round 7 (2026-09-24): round 6's zero-value posting skip also skipped the fiscal-period check (Test 8) — fixed through a new `PostingService.requireOpenPeriod`, plus 7 smaller findings, all fixed — see the "seventh round" entry. The UoM rounding bug from round 5 is still open for a human design decision. **Not yet re-audited an eighth time** — the honest status remains "every round so far found something." |
+| Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. The DoD process gaps (plan-14 open questions and unrecorded deviations, `web/response` vs guide §1's `web/view`) next. An eighth audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
 | Last updated | 2026-09-24 |
 | Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **365 unit + 753 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 6's fixes. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **371 unit + 763 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 7's fixes. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1784,6 +1784,62 @@ V14 indexes — were not part of this fix round. Not yet re-audited a seventh ti
 0 failures, 0 errors, 0 skipped. Every regression test above was also run against the pre-fix code
 and failed there; each of the two lock-order tests was run with its own round-5 fix deleted and
 failed on exactly that deletion.
+
+### 2026-09-24 — seventh round: round 6's zero-value fix skipped the fiscal calendar; 8 findings, all fixed
+
+Both auditors ran on `main` after PR #2 (`de35b86`). The DoD run built green (366 unit + 753
+integration). Both independently found the same regression inside round 6's own fix — the fourth
+round in a row to find a bug in the previous round's work.
+
+**First, a record gap:** 674fb21 (PR #2's review fixes — per-line sign check before summing in
+`SalesOrder.sumByLine`, two-sided Test 2) had no entry here; this is it. The build line above said
+365 unit tests after that commit added one.
+
+**Fixed, each with a test that fails on the previous code:**
+
+1. **Zero-value documents skipped Test 8.** Round 6 skipped the journal posting for a zero-cost
+   delivery, a free invoice, and the reversal of a zero-cost delivery — and posting was the only
+   place the fiscal period was checked. All four were accepted into a closed period, and into a
+   date with no period at all. New `PostingService.requireOpenPeriod(organizationId, occurredAt)`
+   (accounting's published API — approved by the human) refuses exactly as `post` would, taking the
+   same period lock at the same point in the transaction; sales calls it wherever it skips a
+   posting. The closed-period rule itself moved onto `FiscalPeriod.requireOpen`, used by
+   `JournalEntry` and the new method alike.
+2. **A free quick sale with a payment failed as a 404** naming the invoice the same request had just
+   created. Now refused up front, before any lock: `SALES.QUICK_SALE_NOTHING_TO_PAY` (400). A
+   staged receipt against the customer's own free invoice gets `SALES.PAID_DOCUMENT_NOT_PAYABLE`
+   (409) instead of "not found"; anything not provably theirs still gets the rule-16 404. Copilot
+   review on PR #3 then showed both checks looked at unrounded values while posting treats an
+   invoice as free when its total *rounds* to 0.0000 (0.000001 × 0.0001): all three now share
+   `SalesInvoice.isFree()`, and quick sale re-checks against the invoice it just built.
+3. **An order quantity that rounds to zero in the base unit** (0.0004 of a unit worth 0.001) passed
+   request validation and hit the aggregate's programming-error guard as an anonymous 400. Now
+   `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION`; `Amounts`' javadoc corrected.
+4. **Round 6 guards no test protected:** delivery-line, receipt and template sign guards
+   (`SalesRulesTest`), quick sale's early READ/RECEIVE checks (all three missing-permission cases,
+   mutation-checked), the 500-line cap, an archived customer confirming an existing draft,
+   `CUSTOMER_NOT_FOUND` on invoice and receipt, and `REQUIRED_ACCOUNT_NOT_CONFIGURED` (was untested).
+5. **Invoice recording ran about five single-row queries per line under lock.** Lines are still
+   locked one by one in id order; everything else is now three set-based queries
+   (`DeliveryRepository.findBillingFacts`/`findReversedAmong`,
+   `SalesInvoiceLineRepository.sumQuantityByDeliveryLineIds`). The reversal's "any line invoiced"
+   check is one `exists`.
+6. **`Delivery.totalCost()` disagreed with what was posted** (unrounded, and unused; the service
+   kept its own rounded copy). The aggregate now owns the rounded total; the service copy is gone.
+7. This entry and the build line.
+8. **Accounting and its posting modules each held their own copy of every source-document-type
+   string** — renaming one in sales would have silently dropped it from the reversal denylist or
+   the statement. New `accounting.api.type.SourceDocType`; the denylist, the statement SQL, sales
+   and purchasing all use it. `SourceDocTypeContractTest` pins both `PaidDocumentType` enums, whose
+   names are passed through as source-document types.
+
+**Still open:** the UoM rounding bug; the DoD process findings (plan-14 open questions and unrecorded
+deviations, `web/response` vs `web/view`, helper `@Component`s and `DocumentLimits` against strict
+guide §1, redundant V14 indexes); the backlog items. Not yet re-audited an eighth time.
+
+**Verified:** full `./mvnw clean verify` green — 371 unit + 763 integration tests (Maven totals),
+0 failures, 0 errors, 0 skipped. Findings 1–3 and 6's tests were run against the pre-fix code and
+failed there; the quick-sale permission test was run with its READ/RECEIVE checks deleted and failed.
 
 ---
 

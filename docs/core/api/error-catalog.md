@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 196 | 13 |
+| 199 | 13 |
 
 ## ACCOUNTING
 
@@ -243,8 +243,11 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.DELIVERY_RESERVATION_INSUFFICIENT` | conflict | This order line does not have enough actively reserved stock to cover the requested delivery quantity. |
 | `SALES.INVOICE_EXCEEDS_DELIVERY` | conflict | This invoice line bills more than its delivery line still has unbilled. |
 | `SALES.OVER_DELIVERY` | conflict | This delivery would take a line's total delivered quantity above what was ordered. |
-| `SALES.PAID_DOCUMENT_NOT_FOUND` | not_found | No sales invoice exists with that id for this customer, or it is outside your scope. |
+| `SALES.PAID_DOCUMENT_NOT_FOUND` | not_found | No payable document exists with that id for this customer, or it is outside your scope. |
+| `SALES.PAID_DOCUMENT_NOT_PAYABLE` | conflict | This customer's document has a total of zero, so there is nothing on it to pay. |
 | `SALES.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
+| `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION` | validation | The quantity rounds to zero when converted into the product's base unit. |
+| `SALES.QUICK_SALE_NOTHING_TO_PAY` | validation | amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay. |
 | `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED` | validation | paymentMethod is required when amountPaidNow is given and positive. |
 | `SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED` | conflict | This recurring order template is archived and can no longer be edited or reused — create a new one instead. |
 | `SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY` | validation | WEEKLY requires a day of week (1-7); DAILY must not specify one. |

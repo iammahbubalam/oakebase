@@ -84,6 +84,11 @@ public class PostingServiceImpl implements PostingService {
     }
 
     @Override
+    public void requireOpenPeriod(UUID organizationId, Instant occurredAt) {
+        resolvePeriod(organizationId, occurredAt).requireOpen();
+    }
+
+    @Override
     public JournalEntryView post(JournalCommand command) {
         FiscalPeriod period = resolvePeriod(command.organizationId(), command.occurredAt());
         requireValidBranch(command.organizationId(), command.branchId());
@@ -207,7 +212,7 @@ public class PostingServiceImpl implements PostingService {
             FiscalPeriod period = periods.lockForOrganizationAndDate(organizationId, date)
                     .orElseThrow(() -> new DomainException(NO_PERIOD_FOR_DATE,
                             "no fiscal period covers " + date + " for organization " + organizationId));
-            // PERIOD_CLOSED is raised by JournalEntry.post / .reverse once it has the (locked) period.
+            // PERIOD_CLOSED is raised by FiscalPeriod.requireOpen once the caller has the locked period.
             jdbc.queryForObject(SET_LOCK_TIMEOUT, String.class, previousLockTimeout);
             return period;
         } catch (DataAccessException e) {

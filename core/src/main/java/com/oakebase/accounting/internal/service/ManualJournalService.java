@@ -1,6 +1,7 @@
 package com.oakebase.accounting.internal.service;
 
 import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
@@ -105,7 +106,8 @@ public class ManualJournalService {
      *  this project's V1 (spec's own deferred-returns/credit-note decision) — tracked in
      *  {@code docs/core/BACKLOG.md}, not silently accepted. */
     private static final Set<String> ENTRY_OWNING_DOCUMENT_TYPES =
-            Set.of("DELIVERY", "GRN", "SALES_INVOICE", "SUPPLIER_INVOICE", "DIRECT_PURCHASE");
+            Set.of(SourceDocType.DELIVERY, SourceDocType.GRN, SourceDocType.SALES_INVOICE,
+                    SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE);
 
     /**
      * An entry the caller may reverse: in their scope (else 404, rule 16), with

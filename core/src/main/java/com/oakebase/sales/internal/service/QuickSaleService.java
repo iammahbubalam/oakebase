@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_NOTHING_TO_PAY;
 import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_METHOD_REQUIRED;
 
 /**
@@ -123,6 +124,13 @@ public class QuickSaleService {
                     "amountPaidNow is " + command.amountPaidNow() + " but no paymentMethod was given");
         }
         boolean paysNow = command.amountPaidNow() != null && command.amountPaidNow().signum() > 0;
+        // A free sale posts no AR entry, so a receipt against it can only fail, as a 404 naming an
+        // invoice the caller never saw (module-auditor, seventh pass). The obvious case — every
+        // line priced at zero — is refused here, before any lock; a total that only rounds to
+        // zero is caught against the invoice itself, below.
+        if (paysNow && command.lines().stream().allMatch(line -> line.unitPrice().signum() == 0)) {
+            throw nothingToPay(command);
+        }
 
         // Before any lock is taken — see this class's own javadoc.
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));
@@ -165,6 +173,9 @@ public class QuickSaleService {
                 command.occurredAt(), command.memo(), invoiceLines), invoiceNo);
 
         CustomerReceiptResponse receipt = null;
+        if (paysNow && invoice.isFree()) {
+            throw nothingToPay(command);
+        }
         if (paysNow) {
             receipt = receipts.doRecord(new RecordCustomerReceiptCommand(command.organizationId(),
                     command.branchId(), command.customerId(), command.amountPaidNow(),
@@ -178,6 +189,11 @@ public class QuickSaleService {
         // invoice this same request just paid in full.
         return new QuickSaleResponse(SalesOrderService.toResponse(order),
                 DeliveryService.toResponse(delivery), invoices.toResponse(invoice), receipt);
+    }
+
+    private static DomainException nothingToPay(QuickSaleCommand command) {
+        return new DomainException(QUICK_SALE_NOTHING_TO_PAY,
+                "amountPaidNow is " + command.amountPaidNow() + " but the sale's invoice totals zero");
     }
 
     private String scopedKey(String idempotencyKey) {

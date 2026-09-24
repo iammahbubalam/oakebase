@@ -1,5 +1,6 @@
 package com.oakebase.accounting.internal.domain;
 
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.LifecycleStatus;
 import jakarta.persistence.CascadeType;
@@ -28,7 +29,6 @@ import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_LIN
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_LINE_PARTNER_AMBIGUOUS;
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_NOT_BALANCED;
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_TOO_FEW_LINES;
-import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_CLOSED;
 
 /**
  * A balanced set of journal lines — the unit of everything the general ledger records (spec §9).
@@ -52,7 +52,7 @@ public class JournalEntry {
     private static final int MONEY_SCALE = 4;
 
     /** {@code source_doc_type} of a reversing entry — and the mark that it may not be reversed again. */
-    public static final String REVERSAL = "REVERSAL";
+    public static final String REVERSAL = SourceDocType.REVERSAL;
 
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
@@ -125,7 +125,7 @@ public class JournalEntry {
                                     List<PostingLine> lines) {
         Objects.requireNonNull(period, "period");
         Objects.requireNonNull(lines, "lines");
-        requireOpen(period);
+        period.requireOpen();
         if (lines.size() < 2) {
             throw new DomainException(JOURNAL_TOO_FEW_LINES,
                     "a journal entry needs at least 2 lines, had " + lines.size());
@@ -172,7 +172,7 @@ public class JournalEntry {
             throw new DomainException(CANNOT_REVERSE_A_REVERSAL,
                     "entry " + this.entryNo + " is itself a reversal and cannot be reversed");
         }
-        requireOpen(period);
+        period.requireOpen();
 
         JournalEntry mirror = new JournalEntry(organizationId, branchId, period, occurredAt,
                 REVERSAL, sourceDocId, id, "Reversal of " + this.entryNo, entryNo, createdBy);
@@ -184,13 +184,6 @@ public class JournalEntry {
                     line.getDimensions(), line.getDescription()));
         }
         return mirror;
-    }
-
-    private static void requireOpen(FiscalPeriod period) {
-        if (!period.isOpen()) {
-            throw new DomainException(PERIOD_CLOSED,
-                    "fiscal period " + period.getPeriodNo() + " is closed");
-        }
     }
 
     private static void validateAmounts(int lineNo, BigDecimal debit, BigDecimal credit) {

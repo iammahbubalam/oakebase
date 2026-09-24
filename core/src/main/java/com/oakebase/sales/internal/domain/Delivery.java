@@ -121,6 +121,8 @@ public class Delivery {
                 productId, uomId, batchId, quantity, unitCost));
     }
 
+    /** The COGS this delivery posts: each line rounded to money scale, then summed — the amount
+     *  {@code DeliveryService} posts, and whether it posts at all. */
     public BigDecimal totalCost() {
         return lines.stream().map(DeliveryLine::totalCost).reduce(BigDecimal.ZERO, BigDecimal::add);
     }

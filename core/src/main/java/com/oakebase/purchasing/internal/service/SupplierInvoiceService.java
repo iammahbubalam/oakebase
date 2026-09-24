@@ -4,6 +4,7 @@ import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
 import com.oakebase.catalog.api.view.TaxCodeView;
 import com.oakebase.platform.api.audit.AuditLog;
@@ -16,8 +17,8 @@ import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.internal.domain.GoodsReceiptLine;
-import com.oakebase.purchasing.internal.domain.SupplierInvoice;
 import com.oakebase.purchasing.internal.domain.SupplierInvoice.SupplierInvoiceLineSpec;
+import com.oakebase.purchasing.internal.domain.SupplierInvoice;
 import com.oakebase.purchasing.internal.domain.SupplierInvoiceLine;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.GoodsReceiptLineRepository;
@@ -281,7 +282,7 @@ public class SupplierInvoiceService {
                 invoice.getSupplierId(), null, null, null, "Supplier invoice " + invoice.getInvoiceNo()));
 
         posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getBranchId(),
-                invoice.getOccurredAt(), "SUPPLIER_INVOICE", invoice.getId(),
+                invoice.getOccurredAt(), SourceDocType.SUPPLIER_INVOICE, invoice.getId(),
                 "Supplier invoice " + invoice.getInvoiceNo(), lines));
     }
 

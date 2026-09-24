@@ -5,12 +5,13 @@ import java.math.BigDecimal;
 /**
  * The sign rules every quantity and amount in this module's aggregates obeys, stated once.
  *
- * <p>{@link IllegalArgumentException}, not {@code DomainException}: every public caller is already
- * refused earlier by bean validation on its request ({@code @Positive}/{@code @PositiveOrZero}) and
- * by the table's own {@code CHECK}. Reaching one of these means a programming error inside this
- * module, not a caller mistake — the aggregate still refuses it, rather than trusting that every
- * future caller remembers the annotation (rule 17; module-auditor, sixth pass, proved a negative
- * quantity and price were accepted here and only the database stopped them).
+ * <p>{@link IllegalArgumentException}, not {@code DomainException}: every caller mistake the
+ * services know how to name is refused before it gets here — bean validation on the request
+ * ({@code @Positive}/{@code @PositiveOrZero}), and in the service for what the request cannot see
+ * (a quantity that rounds to zero in the base unit: {@code SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION}).
+ * Reaching one of these means a path nobody anticipated, not an expected refusal; the aggregate
+ * still refuses it rather than trusting every caller (rule 17; module-auditor, sixth pass, proved a
+ * negative quantity and price were accepted here and only the database stopped them).
  */
 final class Amounts {
 

@@ -1,6 +1,7 @@
 package com.oakebase.sales.internal.domain;
 
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.shared.Money;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,6 +13,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -107,6 +109,18 @@ public class SalesInvoice {
                     spec.quantity(), spec.unitPrice()));
         }
         return invoice;
+    }
+
+    /** The amount this invoice posts to AR: {@link #total()} at money scale. */
+    public BigDecimal postedTotal() {
+        return total().setScale(Money.SCALE, RoundingMode.HALF_UP);
+    }
+
+    /** Nothing owed — {@link #postedTotal()} is zero, so no AR entry is posted and no receipt can
+     *  settle it. The one test every caller uses (posting, the receipt refusal, quick sale), so an
+     *  unrounded total that rounds away can never be "free" to one and "payable" to another. */
+    public boolean isFree() {
+        return postedTotal().signum() == 0;
     }
 
     public BigDecimal total() {

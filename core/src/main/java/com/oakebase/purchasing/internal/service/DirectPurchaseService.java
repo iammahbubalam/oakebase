@@ -4,6 +4,7 @@ import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
@@ -22,8 +23,8 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
-import com.oakebase.purchasing.internal.domain.DirectPurchase;
 import com.oakebase.purchasing.internal.domain.DirectPurchase.DirectPurchaseLineSpec;
+import com.oakebase.purchasing.internal.domain.DirectPurchase;
 import com.oakebase.purchasing.internal.domain.DirectPurchaseLine;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.DirectPurchaseRepository;
@@ -203,7 +204,7 @@ public class DirectPurchaseService {
                         "Direct purchase " + purchase.getReferenceNo()));
 
         posting.post(new JournalCommand(purchase.getOrganizationId(), purchase.getBranchId(),
-                purchase.getOccurredAt(), "DIRECT_PURCHASE", purchase.getId(),
+                purchase.getOccurredAt(), SourceDocType.DIRECT_PURCHASE, purchase.getId(),
                 "Direct purchase " + purchase.getReferenceNo(), lines));
     }
 

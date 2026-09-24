@@ -1,0 +1,35 @@
+package com.oakebase.accounting.api.type;
+
+/**
+ * The {@code sourceDocType} values accounting itself reads back — to refuse a generic reversal of
+ * a document-owned entry, to build customer and supplier statements — as opposed to any other label
+ * a caller may post under. The posting module and accounting both name the value through this
+ * class, so renaming one side is a compile error rather than a guard that silently stops matching
+ * (definition-of-done-auditor, seventh pass: the reversal denylist and the statement SQL each held
+ * their own copy of every string).
+ *
+ * <p>Strings, not an enum: {@code JournalCommand.sourceDocType} stays an open {@code String} —
+ * manual and opening-balance entries post under values nobody else interprets.
+ */
+public final class SourceDocType {
+
+    /** {@code sales.Delivery}: Dr COGS / Cr Inventory. */
+    public static final String DELIVERY = "DELIVERY";
+    /** {@code sales.SalesInvoice}: Dr AR / Cr Revenue. */
+    public static final String SALES_INVOICE = "SALES_INVOICE";
+    /** {@code sales.CustomerReceipt}: Dr Cash-or-Bank / Cr AR. */
+    public static final String RECEIPT = "RECEIPT";
+    /** {@code purchasing.GoodsReceipt}: Dr Inventory / Cr GRNI. */
+    public static final String GRN = "GRN";
+    /** {@code purchasing.SupplierInvoice}: Dr GRNI (and VAT Input) / Cr AP. */
+    public static final String SUPPLIER_INVOICE = "SUPPLIER_INVOICE";
+    /** {@code purchasing.DirectPurchase}: Dr Inventory / Cr AP. */
+    public static final String DIRECT_PURCHASE = "DIRECT_PURCHASE";
+    /** {@code purchasing.SupplierPayment}: Dr AP / Cr Cash-or-Bank. */
+    public static final String PAYMENT = "PAYMENT";
+    /** A reversing mirror posted by {@code PostingService.reverse}. */
+    public static final String REVERSAL = "REVERSAL";
+
+    private SourceDocType() {
+    }
+}

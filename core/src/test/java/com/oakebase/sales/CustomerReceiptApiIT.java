@@ -273,6 +273,11 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
             + "invoiced, paid for and shown on a statement — but no new order can be confirmed")
     void archivedCustomerCanStillBeBilledAndCollectedFrom() throws Exception {
         UUID deliveryLineId = deliveredSale();
+        UUID draftOrderId = UUID.fromString(body(postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T10:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom))).get("id").stringValue());
         jdbc.update("UPDATE customer.customer SET status = 'ARCHIVED' WHERE id = ?", customer);
 
         UUID invoiceId = invoice(deliveryLineId);
@@ -294,5 +299,57 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
                 """.formatted(organization, branch, warehouse, customer, product, baseUom));
         assertThat(newOrder.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(newOrder).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
+
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + draftOrderId + "/confirm")
+                .header("Idempotency-Key", key())).andReturn();
+        assertThat(confirmed.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(confirmed).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
+    }
+
+    @Test
+    @DisplayName("an invoice or receipt naming a customer from another organization is refused exactly "
+            + "like a nonexistent customer — 404 SALES.CUSTOMER_NOT_FOUND (rule 16)")
+    void foreignCustomerOnInvoiceAndReceiptIsIndistinguishableFromFake() throws Exception {
+        UUID otherOrganization = jdbc.queryForObject("""
+                INSERT INTO organization.organization (code, name) VALUES (?, 'Other Co') RETURNING id
+                """, UUID.class, unique("OTH"));
+        UUID foreignCustomer = jdbc.queryForObject("""
+                INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Foreign Shop')
+                RETURNING id
+                """, UUID.class, otherOrganization, unique("FCUST"));
+        UUID deliveryLineId = deliveredSale();
+
+        for (UUID stranger : new UUID[] {foreignCustomer, UUID.randomUUID()}) {
+            MvcResult invoice = postJson(SALES_INVOICES, key(), """
+                    {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                     "occurredAt":"2026-09-23T09:00:00Z",
+                     "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
+                    """.formatted(organization, branch, stranger, deliveryLineId));
+            assertThat(invoice.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(invoice).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_NOT_FOUND");
+
+            MvcResult receipt = pay(stranger, new BigDecimal("1.0000"), UUID.randomUUID());
+            assertThat(receipt.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(receipt).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_NOT_FOUND");
+        }
+    }
+
+    @Test
+    @DisplayName("an invoice in an organization with no SALES_REVENUE account is refused by name and "
+            + "writes nothing")
+    void invoiceWithoutRevenueAccountIsRefused() throws Exception {
+        UUID deliveryLineId = deliveredSale();
+        jdbc.update("UPDATE accounting.account SET role = NULL WHERE id = ?", revenueAccount);
+
+        MvcResult invoice = postJson(SALES_INVOICES, key(), """
+                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-23T09:00:00Z",
+                 "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, customer, deliveryLineId));
+
+        assertThat(invoice.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(invoice).get("code").stringValue()).isEqualTo("SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_invoice WHERE customer_id = ?",
+                Integer.class, customer)).isZero();
     }
 }

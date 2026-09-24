@@ -480,4 +480,22 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(reread.get("status").stringValue()).isEqualTo("DRAFT");
     }
+
+    @Test
+    @DisplayName("an order of more than 500 lines is refused at the boundary, before any work is done")
+    void moreThanFiveHundredLinesIsRefused() throws Exception {
+        String line = "{\"productId\":\"%s\",\"uomId\":\"%s\",\"quantity\":1,\"unitPrice\":1}"
+                .formatted(product, baseUom);
+        String lines = String.join(",", Collections.nCopies(501, line));
+
+        MvcResult result = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z","lines":[%s]}
+                """.formatted(organization, branch, warehouse, customer, lines));
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("COMMON.VALIDATION_FAILED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE customer_id = ?",
+                Integer.class, customer)).isZero();
+    }
 }
