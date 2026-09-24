@@ -305,12 +305,20 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   authoritative total rather than deriving one from rounded per-line amounts). Not detailed further
   here — see the 2026-09-24 "fifth round" decision-log entry for what triggered the finding; read
   that live-reproduction before picking a fix shape, don't design from this one-line summary alone.
-- [ ] `SalesConcurrencyIT`'s round-4 deadlock-avoidance test (and the two round-5 quick-sale ones)
-  prove the race doesn't crash or deadlock, but not that the race was actually contended — a
-  blocker-connection/`pg_stat_activity` pattern (hold one thread mid-transaction via a raw connection,
-  confirm the second thread is actually blocked on a lock before releasing) would make these tests
-  prove more than "two threads finished without error." Time-boxed out of round 5; flagged by
-  `module-auditor` as a real gap, not yet built.
+- [x] **Resolved 2026-09-24.** `SalesConcurrencyIT`'s round-4 deadlock-avoidance test (and the two
+  round-5 quick-sale ones) proved the race didn't crash or deadlock, but not that the race was
+  actually contended — measured by a prior audit: with quick sale's sequence pre-allocation
+  reverted, the staged-delivery test caught it 2/5 runs and the staged-invoice test 0/5. All three
+  now use the blocker-connection pattern from `PurchasingConcurrencyIT`/`AccountingPostingIT`: a raw
+  connection holds the contended row (batch X's `stock_balance` row; the shared product's
+  `stock_balance` row; the organization's `fiscal_period` row), the side that would close the cycle
+  on the buggy code starts first and is awaited into Postgres's lock queue (`pg_blocking_pids`),
+  then the other side, then the blocker rolls back. Mutation-tested 5 runs each: reverting
+  `DeliveryService`'s `(productId, batchId)` consume sort fails the round-4 test 5/5; reverting only
+  quick sale's `DLV-` pre-allocation fails the staged-delivery test 5/5 (staged-invoice passes);
+  reverting only its `SINV-` pre-allocation fails the staged-invoice test 5/5 (staged-delivery
+  passes); reverting all four fails both 5/5. Every failure is a real Postgres `40P01` surfacing as
+  503 `COMMON.CONCURRENT_CONTENTION`. Green 5/5 with the fixes restored.
 - [x] **Resolved 2026-09-24, same day it was found.** `QuickSaleApiIT.replayCreatesNothing` asserted
   less than its name claimed: it counted orders and deliveries by the *original* response's own id,
   so a replay that created a second row under a different id would not have been caught by those two
