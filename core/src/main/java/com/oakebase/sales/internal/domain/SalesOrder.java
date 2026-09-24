@@ -177,6 +177,7 @@ public class SalesOrder extends AuditableEntity {
         Map<UUID, BigDecimal> totals = sumByLine(deliveryLines);
         for (Map.Entry<UUID, BigDecimal> entry : totals.entrySet()) {
             SalesOrderLine line = requireLine(entry.getKey());
+            Amounts.requirePositive(entry.getValue(), "delivered quantity");
             BigDecimal remaining = line.remaining();
             if (entry.getValue().compareTo(remaining) > 0) {
                 throw new DomainException(OVER_DELIVERY,

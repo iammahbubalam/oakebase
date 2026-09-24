@@ -26,7 +26,7 @@ public record QuickSaleRequest(
         UUID sourceTemplateId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<QuickSaleLineItemRequest> lines,
+        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) @Valid List<QuickSaleLineItemRequest> lines,
         @PositiveOrZero @Digits(integer = 15, fraction = 4) BigDecimal amountPaidNow,
         PaymentMethod paymentMethod,
         @Size(max = 100) String reference) {

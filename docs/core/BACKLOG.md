@@ -319,6 +319,41 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   already worked), and adding a `payment_allocation` count — plan 14 itself names that table as part
   of what a quick-sale replay must not duplicate, and nothing asserted it before.
 
+- [ ] **No correction path for a wrong `SalesInvoice`, `SupplierInvoice` or `DirectPurchase`.**
+  Their journal entries are refused by the generic reversal endpoint (`ManualJournalService`'s
+  `ENTRY_OWNING_DOCUMENT_TYPES` — reversing them would desync billed quantities or stock from the
+  ledger), a billed delivery cannot be reversed (`SALES.DELIVERY_ALREADY_INVOICED`), and no module
+  offers its own correction. Today a mistake is corrected in the ledger only, by a manual adjusting
+  journal entry; the invoice itself stays as recorded. The real fix is a credit note (and its
+  purchasing twin), which is returns — explicitly deferred in `CLAUDE.md`. Found by the sixth
+  `module-auditor`/`definition-of-done-auditor` round (2026-09-24).
+- [ ] **`ReservationService.lockCandidateBalances` cannot lock a balance row that doesn't exist
+  yet.** A batch first received into the warehouse (a transfer-in of an older batch) after a
+  delivery reversal's up-front lock, but before its re-reservation, is locked by `reserve()` after
+  rows the reversal already holds — a concurrent confirm on that product can still deadlock with it.
+  Narrow (milliseconds); PostgreSQL aborts one side and the caller gets a retryable
+  `COMMON.CONCURRENT_CONTENTION`, no data is wrong. Closing it needs one lock per
+  (warehouse, product) taken first by every stock-touching command — an inventory-wide change, not a
+  sales fix. The method's own javadoc now states the limit (sixth round, 2026-09-24).
+- [ ] **The credit check re-reads every order the customer ever placed.**
+  `SalesOrderRepository.findLineExposureRowsForOtherOrders` must include `DELIVERED`/`CLOSED`
+  orders (they can still hold delivered, unbilled value), so a fully invoiced order from years ago
+  is still read, with a correlated sum over its invoice lines, on every confirm — while the order
+  row is locked. Correct today, slower every year. The fix is an `invoiced_quantity` column on
+  `sales_order_line`, maintained in the invoice transaction the way `delivered_quantity` already is,
+  so the query can skip lines where `invoiced >= committed` through an index. Schema change — needs
+  a plan. Not measured (sixth round, 2026-09-24).
+- [ ] **Quick sale holds the `DLV-`/`SINV-`/`RCT-` counter rows for its whole transaction.** The
+  round-5 deadlock fix pre-allocates every number before the first stock lock, so staged
+  deliveries, invoices and receipts in the organization wait behind a quick sale's credit check,
+  reservation and consumption, not just its posting tail (sequence lock wait is capped at 5s, then
+  503). Accepted trade-off: the alternative was the reproduced deadlock. Revisit only if measured
+  contention says so (sixth round, 2026-09-24).
+- [ ] `GoodsReceiptService`/`SupplierInvoiceService` still post unconditionally: purchasing requires
+  quantity and cost `> 0`, but a quantity × cost small enough to round to 0.0000 would be refused by
+  accounting (`ACCOUNTING.JOURNAL_LINE_DEBIT_XOR_CREDIT`). Sales skips a zero-total posting since the
+  sixth round; purchasing has the same shape at a far smaller exposure (sixth round, 2026-09-24).
+
 ## Repo-wide (not any one module's fault)
 
 - [ ] No dependency-vulnerability scanning configured anywhere — no OWASP dependency-check plugin,

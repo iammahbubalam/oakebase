@@ -37,6 +37,7 @@ import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
 import com.oakebase.sales.internal.service.command.RecordDeliveryCommand;
 import com.oakebase.sales.internal.web.response.DeliveryLineResponse;
 import com.oakebase.sales.internal.web.response.DeliveryResponse;
+import com.oakebase.shared.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -51,7 +52,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.sales.internal.error.SalesError.CANNOT_REVERSE_A_REVERSAL;
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_ALREADY_INVOICED;
@@ -78,7 +81,6 @@ import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_NOT_FOUND
 public class DeliveryService {
 
     private static final Logger log = LoggerFactory.getLogger(DeliveryService.class);
-    private static final int MONEY_SCALE = 4;
 
     private final DeliveryRepository deliveries;
     private final DeliveryLineRepository deliveryLines;
@@ -325,11 +327,15 @@ public class DeliveryService {
 
         reReserveGivenBackCapacity(order, saved);
 
-        JournalEntryView originalEntry = ledger.entriesForDocument("DELIVERY", original.getId()).stream()
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "delivery " + original.getDeliveryNo() + " has no journal entry to reverse"));
-        posting.reverse(originalEntry.id(), occurredAt);
+        Optional<JournalEntryView> originalEntry = ledger.entriesForDocument("DELIVERY", original.getId())
+                .stream().findFirst();
+        if (originalEntry.isPresent()) {
+            posting.reverse(originalEntry.get().id(), occurredAt);
+        } else if (cogsTotal(original).signum() != 0) {
+            // Only a zero-cost delivery legitimately has no entry (postCogsJournalEntry).
+            throw new IllegalStateException(
+                    "delivery " + original.getDeliveryNo() + " has no journal entry to reverse");
+        }
 
         metrics.documentPosted("delivery_reversal");
         return toResponse(saved);
@@ -407,6 +413,9 @@ public class DeliveryService {
         List<UUID> sortedOrderLineIds = touchedByOrderLine.keySet().stream()
                 .sorted(Comparator.comparing(lineId -> requireLine(order, lineId).getProductId()))
                 .toList();
+        // Read once, before any release: each line below releases and re-reserves only its own
+        // reservations, so no line's group is changed by another line's iteration.
+        Map<UUID, List<StockReservationView>> activeByLine = activeReservationsByLine(order);
         for (UUID orderLineId : sortedOrderLineIds) {
             SalesOrderLine orderLine = requireLine(order, orderLineId);
             if (!order.canAcceptReservation()) {
@@ -424,9 +433,7 @@ public class DeliveryService {
             // Sorted by batch id before releasing — release() locks the same stock_balance row
             // consume()/reserve() do (module-auditor, fourth pass, live: findBySourceDoc carries no
             // ORDER BY, so this loop's lock order was whatever the database happened to return).
-            List<StockReservationView> toRelease = reservationQuery
-                    .findBySourceDoc("SALES_ORDER", order.getId()).stream()
-                    .filter(r -> orderLineId.equals(r.sourceDocLineId()) && r.status() == ReservationStatus.ACTIVE)
+            List<StockReservationView> toRelease = activeByLine.getOrDefault(orderLineId, List.of()).stream()
                     .sorted(Comparator.comparing(StockReservationView::batchId,
                             Comparator.nullsFirst(Comparator.naturalOrder())))
                     .toList();
@@ -506,10 +513,12 @@ public class DeliveryService {
      */
     private void consumeAllAgainstReservations(Delivery delivery, SalesOrder order,
                                                Map<UUID, BigDecimal> requestedByOrderLineId) {
+        Map<UUID, List<StockReservationView>> activeByLine = activeReservationsByLine(order);
         List<Draw> allDraws = new ArrayList<>();
         for (Map.Entry<UUID, BigDecimal> entry : requestedByOrderLineId.entrySet()) {
             SalesOrderLine orderLine = requireLine(order, entry.getKey());
-            allDraws.addAll(planDraws(order, orderLine, entry.getValue()));
+            allDraws.addAll(planDraws(orderLine, activeByLine.getOrDefault(orderLine.getId(), List.of()),
+                    entry.getValue()));
         }
 
         List<Draw> lockOrdered = allDraws.stream()
@@ -527,16 +536,10 @@ public class DeliveryService {
         }
     }
 
-    /** The FEFO selection phase for one line — which {@code ACTIVE} reservations to draw from and
-     *  how much of each, in FEFO order, with nothing locked and nothing written yet. */
-    private List<Draw> planDraws(SalesOrder order, SalesOrderLine orderLine, BigDecimal requestedQuantity) {
-        List<StockReservationView> active = reservationQuery
-                .findBySourceDoc("SALES_ORDER", order.getId()).stream()
-                .filter(r -> orderLine.getId().equals(r.sourceDocLineId()))
-                .filter(r -> r.status() == ReservationStatus.ACTIVE)
-                .sorted(Comparator.comparing(StockReservationView::id))
-                .toList();
-
+    /** The FEFO selection phase for one line — which of its {@code ACTIVE} reservations (already in
+     *  FEFO order) to draw from and how much of each, with nothing locked and nothing written yet. */
+    private static List<Draw> planDraws(SalesOrderLine orderLine, List<StockReservationView> active,
+                                        BigDecimal requestedQuantity) {
         List<Draw> draws = new ArrayList<>();
         BigDecimal remaining = requestedQuantity;
         for (StockReservationView reservation : active) {
@@ -569,6 +572,17 @@ public class DeliveryService {
         return draws;
     }
 
+    /** This order's {@code ACTIVE} reservations grouped by order line, each group in id order
+     *  (reservation creation order, which is FEFO order). One query per command — module-auditor,
+     *  sixth pass: each line used to re-read every reservation on the order, rows read growing with
+     *  lines squared. */
+    private Map<UUID, List<StockReservationView>> activeReservationsByLine(SalesOrder order) {
+        return reservationQuery.findBySourceDoc("SALES_ORDER", order.getId()).stream()
+                .filter(r -> r.status() == ReservationStatus.ACTIVE)
+                .sorted(Comparator.comparing(StockReservationView::id))
+                .collect(Collectors.groupingBy(StockReservationView::sourceDocLineId));
+    }
+
     // ---------------------------------------------------------------- queries
 
     public DeliveryResponse getById(UUID id) {
@@ -578,15 +592,19 @@ public class DeliveryService {
     // ---------------------------------------------------------------- helpers
 
     /** Dr COGS / Cr Inventory, one entry per delivery, at the cost each consumed reservation's own
-     *  batch/moving-average actually carried (spec §9.6, sales side). */
+     *  batch/moving-average actually carried (spec §9.6, sales side).
+     *
+     *  <p>Nothing is posted when that cost is zero (stock opened at cost 0, or a quantity small
+     *  enough to round to 0.0000): a journal line must carry a debit or a credit, so an all-zero
+     *  entry is refused by accounting, and there is no value to move anyway. {@link #doReverse}
+     *  mirrors this — no entry is exactly what a zero-cost delivery is expected to have. */
     private void postCogsJournalEntry(Delivery delivery) {
+        BigDecimal total = cogsTotal(delivery);
+        if (total.signum() == 0) {
+            return;
+        }
         UUID cogsAccount = requiredAccounts.require(delivery.getOrganizationId(), AccountRole.COGS);
         UUID inventoryAccount = requiredAccounts.require(delivery.getOrganizationId(), AccountRole.INVENTORY);
-
-        BigDecimal total = delivery.getLines().stream()
-                .map(line -> line.getQuantity().multiply(line.getUnitCost())
-                        .setScale(MONEY_SCALE, RoundingMode.HALF_UP))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(cogsAccount, total, BigDecimal.ZERO, null, null, null,
@@ -597,6 +615,14 @@ public class DeliveryService {
         posting.post(new JournalCommand(delivery.getOrganizationId(), delivery.getBranchId(),
                 delivery.getOccurredAt(), "DELIVERY", delivery.getId(),
                 "Delivery " + delivery.getDeliveryNo(), lines));
+    }
+
+    /** The COGS a delivery posts: each line's cost rounded to money scale, then summed. */
+    private static BigDecimal cogsTotal(Delivery delivery) {
+        return delivery.getLines().stream()
+                .map(line -> line.getQuantity().multiply(line.getUnitCost())
+                        .setScale(Money.SCALE, RoundingMode.HALF_UP))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static SalesOrderLine requireLine(SalesOrder order, UUID lineId) {

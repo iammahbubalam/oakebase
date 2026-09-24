@@ -45,8 +45,9 @@ class SalesPaymentStatusReader {
             }
         }
         BigDecimal outstanding = totalAmount.subtract(amountPaid);
-        PaymentStatus status = amountPaid.signum() == 0 ? PaymentStatus.UNPAID
-                : outstanding.signum() <= 0 ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID;
+        // Settled is checked first so a zero-total document (nothing owed, nothing paid) reads PAID.
+        PaymentStatus status = outstanding.signum() <= 0 ? PaymentStatus.PAID
+                : amountPaid.signum() == 0 ? PaymentStatus.UNPAID : PaymentStatus.PARTIALLY_PAID;
         return new PaymentSummary(status, outstanding);
     }
 

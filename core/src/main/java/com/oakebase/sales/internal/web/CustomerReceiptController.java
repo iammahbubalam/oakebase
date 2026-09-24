@@ -19,11 +19,12 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.util.UUID;
 
 /**
- * HTTP for {@code CustomerReceipt} — a payment received from a customer, unallocated against any
- * specific invoice (the aggregate's own "Why"). Append-only, no update, no delete, no reverse — a
- * wrongly recorded receipt is corrected with a manual adjusting journal entry, since there is no
- * downstream document referencing this one to keep consistent. {@code SALES.RECEIVE} is checked at
- * the organization inside {@link CustomerReceiptService}, never here (rule 12).
+ * HTTP for {@code CustomerReceipt} — a payment received from a customer, allocated in full to the
+ * one document the request names ({@code paidDocumentType}/{@code paidDocumentId}). Append-only, no
+ * update, no delete, no reverse — a wrongly recorded receipt is corrected with a manual adjusting
+ * journal entry, since there is no downstream document referencing this one to keep consistent.
+ * {@code SALES.RECEIVE} is checked at the organization inside {@link CustomerReceiptService}, never
+ * here (rule 12).
  */
 @RestController
 @RequestMapping("/api/v1/customer-receipts")

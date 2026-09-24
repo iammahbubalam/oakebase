@@ -18,7 +18,11 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.sql.Connection;
+import java.sql.Statement;
 import java.util.UUID;
+
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,6 +64,8 @@ class SalesIsolationIT extends AbstractIntegrationTest {
     private TokenIssuer tokens;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private DataSource dataSource;
 
     private UUID organizationA;
     private UUID organizationB;
@@ -693,6 +699,104 @@ class SalesIsolationIT extends AbstractIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("COMMON.FORBIDDEN");
+    }
+
+    @Test
+    @DisplayName("confirm, cancel and close on another organization's order are indistinguishable "
+            + "from a nonexistent id — 404 with the same code, never a 403 that confirms it exists")
+    void orderCommandsOnForeignOrderAreIndistinguishableFromNonexistent() throws Exception {
+        UUID foreignOrder = jdbc.queryForObject("""
+                INSERT INTO sales.sales_order
+                    (organization_id, branch_id, warehouse_id, customer_id, order_no, status, occurred_at)
+                VALUES (?, ?, ?, ?, ?, 'CONFIRMED', now()) RETURNING id
+                """, UUID.class, organizationB, foreignBranch(), foreignWarehouse(), foreignCustomer(), unique("FSO"));
+
+        for (String command : new String[] {"confirm", "cancel", "close"}) {
+            MvcResult foreign = asStaff(post(SALES_ORDERS + "/" + foreignOrder + "/" + command)
+                    .header("Idempotency-Key", key())).andReturn();
+            MvcResult nonexistent = asStaff(post(SALES_ORDERS + "/" + UUID.randomUUID() + "/" + command)
+                    .header("Idempotency-Key", key())).andReturn();
+
+            assertThat(foreign.getResponse().getStatus()).as(command).isEqualTo(404);
+            assertThat(nonexistent.getResponse().getStatus()).as(command).isEqualTo(404);
+            assertThat(JsonPath.<String>read(foreign.getResponse().getContentAsString(), "$.code"))
+                    .as(command)
+                    .isEqualTo(JsonPath.read(nonexistent.getResponse().getContentAsString(), "$.code"))
+                    .isEqualTo("SALES.SALES_ORDER_NOT_FOUND");
+        }
+        assertThat(jdbc.queryForObject("SELECT status FROM sales.sales_order WHERE id = ?",
+                String.class, foreignOrder)).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("reversing another organization's delivery is indistinguishable from a nonexistent id")
+    void reverseOnForeignDeliveryIsIndistinguishableFromNonexistent() throws Exception {
+        UUID foreignBranch = foreignBranch();
+        UUID foreignWarehouse = foreignWarehouse();
+        UUID foreignCustomer = foreignCustomer();
+        UUID foreignOrder = jdbc.queryForObject("""
+                INSERT INTO sales.sales_order
+                    (organization_id, branch_id, warehouse_id, customer_id, order_no, status, occurred_at)
+                VALUES (?, ?, ?, ?, ?, 'DELIVERED', now()) RETURNING id
+                """, UUID.class, organizationB, foreignBranch, foreignWarehouse, foreignCustomer, unique("FSO"));
+        UUID foreignDelivery = jdbc.queryForObject("""
+                INSERT INTO sales.delivery
+                    (organization_id, branch_id, warehouse_id, customer_id, sales_order_id, delivery_no, occurred_at)
+                VALUES (?, ?, ?, ?, ?, ?, now()) RETURNING id
+                """, UUID.class, organizationB, foreignBranch, foreignWarehouse, foreignCustomer, foreignOrder,
+                unique("FDLV"));
+        String body = "{\"occurredAt\":\"2026-09-23T09:00:00Z\"}";
+
+        MvcResult foreign = asStaff(post(DELIVERIES + "/" + foreignDelivery + "/reverse")
+                .header("Idempotency-Key", key())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        MvcResult nonexistent = asStaff(post(DELIVERIES + "/" + UUID.randomUUID() + "/reverse")
+                .header("Idempotency-Key", key())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+
+        assertThat(foreign.getResponse().getStatus()).isEqualTo(404);
+        assertThat(nonexistent.getResponse().getStatus()).isEqualTo(404);
+        assertThat(JsonPath.<String>read(foreign.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo(JsonPath.read(nonexistent.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("SALES.DELIVERY_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("quick-sale refuses a caller without SELL before touching any document counter — "
+            + "with the SO- counter row held by another transaction, the refusal is an immediate "
+            + "403, not a 503 after waiting out the lock")
+    void quickSaleChecksPermissionBeforeLockingCounters() throws Exception {
+        UUID readOnlyAccount = TestIdentities.account(jdbc, "readonly", organizationA);
+        UUID readOnlyRole = TestIdentities.role(jdbc, "SALR", "Sales Read Only", organizationA,
+                "SALES.READ");
+        TestIdentities.assign(jdbc, readOnlyAccount, readOnlyRole, "ORGANIZATION", organizationA);
+        String readOnlyBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, readOnlyAccount);
+        jdbc.update("""
+                INSERT INTO platform.document_sequence (branch_id, series, prefix) VALUES (?, 'SALES_ORDER', 'SO-')
+                ON CONFLICT DO NOTHING
+                """, organizationA);
+
+        try (Connection holder = dataSource.getConnection(); Statement statement = holder.createStatement()) {
+            holder.setAutoCommit(false);
+            statement.execute("SELECT 1 FROM platform.document_sequence WHERE branch_id = '"
+                    + organizationA + "' AND series = 'SALES_ORDER' FOR UPDATE");
+
+            MvcResult result = mvc.perform(post(QUICK_SALE)
+                            .header(HttpHeaders.AUTHORIZATION, readOnlyBearer)
+                            .header("Idempotency-Key", key())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                                     "occurredAt":"2026-09-22T14:00:00Z",
+                                     "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]}
+                                    """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom)))
+                    .andReturn();
+
+            assertThat(result.getResponse().getStatus()).isEqualTo(403);
+            assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                    .isEqualTo("COMMON.FORBIDDEN");
+            holder.rollback();
+        }
     }
 
     // ---------------------------------------------------------------- helpers for foreign fixtures

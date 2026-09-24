@@ -53,8 +53,8 @@ public class SalesInvoiceLine {
         this.salesInvoice = salesInvoice;
         this.deliveryLineId = deliveryLineId;
         this.lineNo = (short) lineNo;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
+        this.quantity = Amounts.requirePositive(quantity, "quantity");
+        this.unitPrice = Amounts.requireNonNegative(unitPrice, "unitPrice");
     }
 
     public UUID getId() {

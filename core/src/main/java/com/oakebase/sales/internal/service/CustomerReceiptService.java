@@ -107,7 +107,7 @@ public class CustomerReceiptService {
     CustomerReceiptResponse doRecord(RecordCustomerReceiptCommand command, String preAllocatedReceiptNo) {
         authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
-        validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
+        validation.requireCustomerInOrg(command.customerId(), command.organizationId());
         UUID invoiceEntryId = resolvePaidDocument(command);
 
         String receiptNo = preAllocatedReceiptNo != null ? preAllocatedReceiptNo

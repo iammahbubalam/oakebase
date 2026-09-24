@@ -20,9 +20,11 @@ import java.util.UUID;
 
 /**
  * HTTP for {@code SalesInvoice} — a customer's bill against one or more already-delivered lines.
- * Append-only: no update, no delete, no reverse endpoint (a genuine price correction is a delivery
- * reversal plus a new invoice, or a manual adjusting journal entry — never a mutation here, mirrors
- * {@code SupplierInvoiceController}'s own "Why"). {@code SALES.SELL} is checked per referenced
+ * Append-only: no update, no delete, no reverse endpoint. There is no invoice correction path yet —
+ * the delivery cannot be reversed once billed, and the generic journal reversal refuses a
+ * {@code SALES_INVOICE} entry. A credit note is deferred with returns (see {@code docs/core/BACKLOG.md});
+ * until then a mistake is corrected in the ledger only, by a manual adjusting journal entry, and the
+ * invoice itself stays as recorded. {@code SALES.SELL} is checked per referenced
  * delivery's warehouse inside {@link SalesInvoiceService}, never here (rule 12).
  */
 @RestController

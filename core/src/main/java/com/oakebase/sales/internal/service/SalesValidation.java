@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import static com.oakebase.sales.internal.error.SalesError.BRANCH_INACTIVE;
 import static com.oakebase.sales.internal.error.SalesError.CUSTOMER_INACTIVE;
+import static com.oakebase.sales.internal.error.SalesError.CUSTOMER_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.PRODUCT_INACTIVE;
 import static com.oakebase.sales.internal.error.SalesError.WAREHOUSE_INACTIVE;
 
@@ -72,6 +73,20 @@ class SalesValidation {
                     "customer " + customerId + " does not exist, is archived, or belongs to "
                             + "another organization",
                     Map.of("customerId", customerId.toString()));
+        }
+    }
+
+    /**
+     * Existence and organization only — archived customers pass. For collecting on business already
+     * done (billing what was delivered, receiving payment, printing a statement): archiving stops a
+     * customer taking new orders, it never forgives what they owe. {@code customer} cannot see
+     * sales or the ledger (it sits below both), so refusing the archive itself is not an option;
+     * the split between this and {@link #requireActiveCustomerInOrg} is the fix instead.
+     */
+    void requireCustomerInOrg(UUID customerId, UUID organizationId) {
+        boolean ok = customers.organizationOf(customerId).map(organizationId::equals).orElse(false);
+        if (!ok) {
+            throw DomainException.notFound(CUSTOMER_NOT_FOUND, "customer", customerId);
         }
     }
 

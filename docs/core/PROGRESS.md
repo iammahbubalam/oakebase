@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — five audit rounds so far, each finding real bugs, three times inside the previous round's own fix.** Round 3 (2026-09-24): a deadlock, a platform-wide lock-timeout bug, six more real bugs. Round 4 (2026-09-24, scoped to round 3's diff only): round 3's own lock-ordering fix was incomplete. Round 5 (2026-09-24, full module scope): 4 more deadlocks, a real accounting-module reversal gap, a UoM rounding bug, and more — see the 2026-09-24 "fifth round" entry. All fixed except the UoM rounding bug, deliberately left for a human design decision (money-precision is rule 8, non-negotiable — not a fix to force alone). One of round 5's own fixes (the accounting reversal guard) shipped wrong on the first attempt and broke two `purchasing` tests before it was caught by full-suite verification and corrected — see that entry for the full story. All fixed, full `./mvnw clean verify` green. **Not yet re-audited a sixth time.** Do not treat silence from here as proof there is nothing left — the honest status is "every round so far found something." |
+| Current phase | **Phase 5, `sales` (plan 14) — six audit rounds, each finding real bugs.** Round 6 (2026-09-24, full module scope): 14 findings verified by hand, 10 fixed with regression tests, 4 recorded in the backlog with reasons — see the "sixth round" entry. The UoM rounding bug from round 5 is still open for a human design decision. **Not yet re-audited a seventh time** — the honest status remains "every round so far found something." |
 | Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. A sixth audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
 | Last updated | 2026-09-24 |
 | Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **604 tests (125 unit + 479 integration), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 5's fixes. Earlier figures in this file (592, 598, 600, 692, 1054) came from partial, differently-scoped, or now-superseded runs — this one is a full `clean verify`, counted directly from the `surefire`/`failsafe` report files, not a console banner. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **365 unit + 753 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 6's fixes. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -249,7 +249,7 @@ defects — see the dedicated entry immediately below. `./mvnw verify` — 973 t
 
 **Exit criterion: Test 9 passes. This is V1. ✅ Met 2026-09-23** — full purchase→sale cycle in one
 organization, stock in via `purchasing`, stock out via `sales`, AP and AR both fully settled, trial
-balance zero throughout, all asserted in one test. Plan 14 (`sales`) shipped across 7 slices plus a
+balance zero at the end of the cycle, all asserted in one test. Plan 14 (`sales`) shipped across 7 slices plus a
 same-day `module-auditor`/`definition-of-done-auditor` fix round (2026-09-22) and a follow-up pass
 adding the concurrency/isolation/database/end-to-end tests both audits flagged as outstanding
 (2026-09-23) — full detail in the decision log below. `sales.RecurringOrderTemplate` (master data,
@@ -1720,6 +1720,70 @@ case). `sales` alone: 93 tests (up from 90).
 
 **Still open, honestly:** not yet committed as of this entry; not yet re-audited a sixth time. The
 same caveat every round has carried applies again — a sixth round could still find something.
+
+### 2026-09-24 — sixth round, full module scope: 14 findings verified by hand, 10 fixed, 4 recorded with reasons
+
+Both auditors ran again on `sales` at `34bdd8b`. Neither ran code against a live instance: the
+module-auditor read only, and the definition-of-done run was stopped by finding 1 before any
+integration test executed. Every finding below was re-checked against the code before anything was
+changed.
+
+**First, a record gap this entry closes.** Commit `34bdd8b` already carried round-6 fixes that were
+never written up here: the generic reversal denylist grew from `DELIVERY`/`GRN` to five types
+(`SALES_INVOICE`, `SUPPLIER_INVOICE`, `DIRECT_PURCHASE` added), `PostingServiceImpl.reverse` now
+locks the period first, `lockCandidateBalances` became `Propagation.MANDATORY`, and purchasing gained
+lock sorting. It also changed `ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT`'s description without regenerating
+the error catalog, so CI was red at that commit.
+
+**Fixed:**
+
+1. **Error catalog drift (CI red).** Regenerated.
+2. **An archived customer's debt could not be collected.** Receipts, statements and invoices of
+   already-delivered goods all required an *active* customer. They now require only that the
+   customer exists in the organization (`SalesValidation.requireCustomerInOrg`, new
+   `SALES.CUSTOMER_NOT_FOUND`, 404). New orders, confirmation and templates still require active.
+   Refusing the archive instead was not possible: `customer` sits below `sales` and `accounting` and
+   cannot see open AR. The statement's unknown-customer response changed from 409
+   `CUSTOMER_INACTIVE` to 404 `CUSTOMER_NOT_FOUND` — still identical for foreign and fake ids.
+3. **A zero-value delivery or invoice could not post.** Accounting refuses an all-zero line, but
+   price 0 and stock cost 0 are legal. A zero-cost delivery and a zero-total invoice now post no
+   journal entry; the delivery reversal accepts a missing entry only when the original's COGS was
+   zero; a zero-total invoice reads `PAID`.
+4. **False correction-path text.** `SalesInvoiceController`, `SALES.DELIVERY_ALREADY_INVOICED` and
+   `ManualJournalService` pointed at paths that don't exist or at a backlog entry that didn't. Text
+   corrected; the backlog entry now exists (credit notes stay deferred with returns).
+5. **Aggregates trusted their callers for signs.** Order, delivery and invoice lines now refuse a
+   non-positive quantity or negative price themselves (`domain.Amounts`); a reversal can no longer
+   drive delivered quantity negative.
+6. **Quick sale locked the document counters before checking permission.** SELL, READ and (when
+   paying) RECEIVE are now checked before any counter is touched.
+7. **`ReservationService.lockCandidateBalances` javadoc promised more than it can do.** Corrected to
+   state the new-row gap; the gap itself is recorded in the backlog (inventory-wide fix).
+8. **Two round-5 deadlock fixes had no test.** Two deterministic lock-order tests added: another
+   connection holds batch Y, the command runs until it blocks, and batch X is probed with `NOWAIT`.
+9. **Cross-organization confirm/cancel/close/reverse had no 404 test.** Added.
+10. **Test 8 and Test 2 had no sales coverage.** `SalesLedgerIntegrityIT`: delivery, invoice and
+    quick sale into a closed period (refused, nothing written); stock ledger replayed after deliver,
+    reverse, re-deliver and quick sale, plus reserved quantity against active reservations.
+11. **Reservations re-read once per line.** Now read once per command. Request line lists capped at
+    500 (`web.request.DocumentLimits`).
+12. **Metrics counted rolled-back work.** `SalesMetrics` now increments after commit.
+13. False comments on staged-call lock order, receipt allocation, and a cancel test that only
+    exercised DRAFT — corrected.
+
+**Recorded, not fixed (backlog, with reasons):** the credit-check scan growth (needs an
+`invoiced_quantity` column — schema change); quick sale holding counter rows for its whole
+transaction (the accepted cost of the round-5 deadlock fix); the new-batch-row deadlock window
+(inventory-wide lock design); the same zero-total refusal in purchasing (reachable only by rounding).
+
+**Still open, honestly:** the UoM rounding bug (human decision). The DoD auditor's other process
+findings — unrecorded plan-14 deviations, `web/response` vs guide §1's `web/view`, three redundant
+V14 indexes — were not part of this fix round. Not yet re-audited a seventh time.
+
+**Verified:** full `./mvnw clean verify` green — 365 unit + 753 integration tests (Maven totals),
+0 failures, 0 errors, 0 skipped. Every regression test above was also run against the pre-fix code
+and failed there; each of the two lock-order tests was run with its own round-5 fix deleted and
+failed on exactly that deletion.
 
 ---
 

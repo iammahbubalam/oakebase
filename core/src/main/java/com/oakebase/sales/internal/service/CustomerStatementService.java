@@ -39,7 +39,7 @@ public class CustomerStatementService {
     public List<CustomerStatementLineResponse> statementFor(UUID organizationId, UUID customerId,
                                                              Instant from, Instant to) {
         authorization.require(SalesPermission.READ, ScopeRef.organization(organizationId));
-        validation.requireActiveCustomerInOrg(customerId, organizationId);
+        validation.requireCustomerInOrg(customerId, organizationId);
         return ledger.customerStatementFor(organizationId, customerId, from, to).stream()
                 .map(CustomerStatementService::toResponse)
                 .toList();

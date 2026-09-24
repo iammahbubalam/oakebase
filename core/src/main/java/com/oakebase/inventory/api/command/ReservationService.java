@@ -89,7 +89,16 @@ public interface ReservationService {
      * {@code confirm} this exact way). Calling this method first, for every product the caller is
      * about to touch, makes that caller's own first lock already cover everything a later
      * {@code reserve} call on the same product would additionally want — so that later call finds
-     * its own candidates already held by the same transaction and never blocks on them at all.
+     * its own candidates already held by the same transaction and does not block on them.
+     *
+     * <p><strong>Limit:</strong> this can only lock rows that exist when it runs. A balance row for a
+     * batch first received into this warehouse after this call, but before the later {@code reserve}
+     * (a transfer-in of an older batch, committed by another transaction in that window), is not
+     * covered; {@code reserve} then locks it after rows this transaction already holds, and a
+     * concurrent caller can still deadlock against it. PostgreSQL detects the cycle and aborts one
+     * side, which surfaces as a retryable {@code COMMON.CONCURRENT_CONTENTION} — never corrupt data.
+     * Closing it fully needs one lock per (warehouse, product) taken first by every stock-touching
+     * command — tracked in {@code docs/core/BACKLOG.md} (module-auditor, sixth pass).
      */
     void lockCandidateBalances(UUID warehouseId, UUID productId);
 }

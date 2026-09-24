@@ -15,7 +15,7 @@ public record RecordDeliveryRequest(
         @NotNull UUID salesOrderId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<DeliveryLineItemRequest> lines) {
+        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) @Valid List<DeliveryLineItemRequest> lines) {
 
     public RecordDeliveryCommand toCommand() {
         List<DeliveryLineCommand> lineCommands = lines.stream()

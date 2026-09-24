@@ -111,14 +111,8 @@ public class RecurringOrderTemplate extends AuditableEntity {
             throw new DomainException(RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY,
                     "frequency " + frequency + " with day of week " + dayOfWeek + " is invalid");
         }
-        if (quantity == null || quantity.signum() <= 0) {
-            throw new IllegalArgumentException("quantity must be positive");
-        }
-        if (unitPrice != null && unitPrice.signum() < 0) {
-            throw new IllegalArgumentException("unitPrice must not be negative");
-        }
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
+        this.quantity = Amounts.requirePositive(quantity, "quantity");
+        this.unitPrice = unitPrice == null ? null : Amounts.requireNonNegative(unitPrice, "unitPrice");
         this.frequency = frequency;
         this.dayOfWeek = dayOfWeek;
         this.memo = memo;

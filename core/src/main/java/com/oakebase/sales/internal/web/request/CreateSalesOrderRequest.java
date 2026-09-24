@@ -19,7 +19,7 @@ public record CreateSalesOrderRequest(
         UUID sourceTemplateId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<SalesOrderLineItemRequest> lines) {
+        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) @Valid List<SalesOrderLineItemRequest> lines) {
 
     public CreateSalesOrderCommand toCommand() {
         List<SalesOrderLineCommand> lineCommands = lines.stream()

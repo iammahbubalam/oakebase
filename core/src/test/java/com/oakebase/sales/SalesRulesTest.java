@@ -4,6 +4,8 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrder.DeliveryLine;
+import com.oakebase.sales.internal.domain.SalesInvoice;
+import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
 import com.oakebase.sales.internal.error.SalesError;
 import org.junit.jupiter.api.DisplayName;
@@ -108,6 +110,10 @@ class SalesRulesTest {
             SalesOrder draft = newOrder("10", "70.0000");
             draft.cancel();
             assertThat(draft.getStatus()).isEqualTo(SalesOrderStatus.CANCELLED);
+
+            SalesOrder confirmed = confirmedOrder("10", "70.0000");
+            confirmed.cancel();
+            assertThat(confirmed.getStatus()).isEqualTo(SalesOrderStatus.CANCELLED);
 
             assertThatThrownBy(draft::cancel)
                     .isInstanceOf(DomainException.class)
@@ -228,6 +234,59 @@ class SalesRulesTest {
             // A reversal still applies to the line (it's not blocked by close), but status stays CLOSED.
             order.recordReversal(List.of(new DeliveryLine(lineId, new BigDecimal("5"))));
             assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CLOSED);
+        }
+    }
+
+    @Nested
+    @DisplayName("amounts — the aggregate refuses a bad sign itself, not only the request and the CHECK")
+    class Amounts {
+
+        @Test
+        @DisplayName("an order line with zero or negative quantity, or a negative price, is refused")
+        void orderLineSigns() {
+            assertThatThrownBy(() -> newOrder("0", "70.0000")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> newOrder("-5", "70.0000")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> newOrder("5", "-70.0000")).isInstanceOf(IllegalArgumentException.class);
+            assertThat(newOrder("5", "0").total()).isEqualByComparingTo("0");
+        }
+
+        @Test
+        @DisplayName("a negative delivery quantity is refused and nothing is applied")
+        void negativeDeliveryRefused() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+
+            assertThatThrownBy(() -> order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("-3")))))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("0");
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("a reversal giving back more than was delivered is refused")
+        void overReversalRefused() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+            order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("4"))));
+
+            assertThatThrownBy(() -> order.recordReversal(List.of(new DeliveryLine(lineId, new BigDecimal("5")))))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("4");
+        }
+
+        @Test
+        @DisplayName("an invoice line with zero or negative quantity, or a negative price, is refused")
+        void invoiceLineSigns() {
+            assertThatThrownBy(() -> invoice("-1", "70.0000")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> invoice("0", "70.0000")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> invoice("2", "-1")).isInstanceOf(IllegalArgumentException.class);
+            assertThat(invoice("2", "0").total()).isEqualByComparingTo("0");
+        }
+
+        private SalesInvoice invoice(String quantity, String unitPrice) {
+            return SalesInvoice.record(ORG, BRANCH, CUSTOMER, "SINV-1", WHEN, null, null,
+                    List.of(new SalesInvoiceLineSpec(UUID.randomUUID(), new BigDecimal(quantity),
+                            new BigDecimal(unitPrice), new BigDecimal("10"), BigDecimal.ZERO)));
         }
     }
 }

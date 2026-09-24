@@ -77,8 +77,8 @@ public class DeliveryLine {
         this.productId = productId;
         this.uomId = uomId;
         this.batchId = batchId == null ? NIL_BATCH : batchId;
-        this.quantity = quantity;
-        this.unitCost = unitCost;
+        this.quantity = Amounts.requirePositive(quantity, "quantity");
+        this.unitCost = Amounts.requireNonNegative(unitCost, "unitCost");
     }
 
     public UUID getId() {

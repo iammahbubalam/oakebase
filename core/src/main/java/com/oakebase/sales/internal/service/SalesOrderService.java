@@ -121,7 +121,9 @@ public class SalesOrderService {
      * grab each document number at the point in its own chain that document is normally created
      * (order first, then delivery, then invoice, then receipt), interleaved with the stock and
      * fiscal-period locks each step also takes. A standalone staged call always locks its own
-     * sequence number before anything else in that one command; quick-sale's per-step numbering
+     * sequence number before any stock or fiscal-period lock in that one command (a deliver or
+     * reverse may lock its order row or delivery lines first — those are never taken by quick-sale
+     * ahead of a sequence either); quick-sale's per-step numbering
      * meant its overall lock order for sequence-vs-stock and sequence-vs-period differed from a
      * staged call's own order for those same two resources, and a staged command running
      * concurrently with a quick sale could invert against it — a genuine deadlock, reproduced live
