@@ -290,3 +290,32 @@ CREATE TABLE sales.recurring_order_template
 );
 
 CREATE INDEX recurring_order_template_customer_idx ON sales.recurring_order_template (customer_id);
+
+-- ---------------------------------------------------------------- customer_price (plan 16)
+--
+-- A customer's own selling price for one product in one unit, from a moment on. Insert-only
+-- history: a price change is a new row with a later effective_from, so a price in force yesterday
+-- is still answerable today, and nothing already priced (order lines keep the price they were
+-- created with) can ever be re-priced by an edit here. A mistake is corrected by a newer row.
+
+CREATE TABLE sales.customer_price
+(
+    id              uuid PRIMARY KEY DEFAULT uuidv7(),
+    organization_id uuid           NOT NULL,
+    customer_id     uuid           NOT NULL,
+    product_id      uuid           NOT NULL,
+    uom_id          uuid           NOT NULL,
+    unit_price      numeric(19, 4) NOT NULL,
+    effective_from  timestamptz    NOT NULL,
+
+    created_at      timestamptz    NOT NULL DEFAULT now(),
+    created_by      uuid,
+
+    CONSTRAINT customer_price_unit_price_not_negative CHECK (unit_price >= 0),
+    -- Also the lookup index: "newest row for (customer, product, unit) not after t".
+    CONSTRAINT customer_price_once_per_moment
+        UNIQUE (customer_id, product_id, uom_id, effective_from)
+);
+
+CREATE TRIGGER customer_price_append_only BEFORE UPDATE OR DELETE ON sales.customer_price
+    FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();

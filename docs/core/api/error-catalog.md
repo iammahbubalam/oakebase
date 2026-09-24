@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 201 | 13 |
+| 203 | 13 |
 
 ## ACCOUNTING
 
@@ -247,6 +247,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.OVER_DELIVERY` | conflict | This delivery would take a line's total delivered quantity above what was ordered. |
 | `SALES.PAID_DOCUMENT_NOT_FOUND` | not_found | No payable document exists with that id for this customer, or it is outside your scope. |
 | `SALES.PAID_DOCUMENT_NOT_PAYABLE` | conflict | This customer's document has a total of zero, so there is nothing on it to pay. |
+| `SALES.PRICE_REQUIRED` | validation | No price was given for a line, and neither the customer nor the catalog has one to fill in. |
 | `SALES.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
 | `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION` | validation | The quantity rounds to zero when converted into the product's base unit. |
 | `SALES.QUICK_SALE_NOTHING_TO_PAY` | validation | amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay. |
@@ -264,6 +265,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.SALES_ORDER_NOT_CONFIRMED` | conflict | This sales order is not in a deliverable state (CONFIRMED or PARTIALLY_DELIVERED). |
 | `SALES.SALES_ORDER_NOT_DRAFT` | conflict | This sales order is no longer DRAFT. |
 | `SALES.SALES_ORDER_NOT_FOUND` | not_found | No sales order exists with that id, or it is outside your scope. |
+| `SALES.UOM_INACTIVE` | conflict | The unit of measure does not exist or is archived. |
 | `SALES.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
 
 ## SUPPLIER

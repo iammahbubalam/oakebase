@@ -124,7 +124,8 @@ public class QuickSaleService {
         // invoice the caller never saw (module-auditor, seventh pass). The obvious case — every
         // line priced at zero — is refused here, before any lock; a total that only rounds to
         // zero is caught against the invoice itself, below.
-        if (paysNow && command.lines().stream().allMatch(line -> line.unitPrice().signum() == 0)) {
+        if (paysNow && command.lines().stream()
+                .allMatch(line -> line.unitPrice() != null && line.unitPrice().signum() == 0)) {
             throw nothingToPay(command);
         }
 

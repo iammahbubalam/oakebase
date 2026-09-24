@@ -75,6 +75,7 @@ public class SalesOrderService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
+    private final SalesPriceBook priceBook;
     private final SalesMetrics metrics;
 
     SalesOrderService(SalesOrderRepository orders, SalesValidation validation, ProductQuery products,
@@ -82,7 +83,7 @@ public class SalesOrderService {
                       CustomerExposureQuery customerExposure, ReservationService reservations,
                       ReservationQuery reservationQuery, SequenceService sequences,
                       AuthorizationService authorization, AuditLog audit,
-                      IdempotencyGuard idempotency, SalesMetrics metrics) {
+                      IdempotencyGuard idempotency, SalesMetrics metrics, SalesPriceBook priceBook) {
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -95,6 +96,7 @@ public class SalesOrderService {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.priceBook = priceBook;
         this.metrics = metrics;
     }
 
@@ -146,8 +148,13 @@ public class SalesOrderService {
             UUID baseUom = products.baseUomOf(line.productId())
                     .orElseThrow(() -> new IllegalStateException(
                             "product " + line.productId() + " has no base unit"));
+            // No price sent: the customer's own price in force at the order's date, else the
+            // catalog's — editable, since a price the caller sends always wins (plan 16).
+            BigDecimal unitPrice = line.unitPrice() != null ? line.unitPrice()
+                    : priceBook.require(command.organizationId(), command.customerId(), line.productId(),
+                            line.uomId(), command.occurredAt());
             ConvertedLine converted = uomConverter.convert(line.productId(), line.quantity(),
-                    line.unitPrice(), line.uomId(), baseUom);
+                    unitPrice, line.uomId(), baseUom);
             // A positive quantity can round to zero converting into the base unit (0.0004 of a
             // unit worth 0.001 base, at quantity scale 6) — refused by name here, not left to the
             // aggregate's programming-error guard (module-auditor, seventh pass).
@@ -157,7 +164,7 @@ public class SalesOrderService {
                         Map.of("productId", line.productId().toString(), "quantity", line.quantity()));
             }
             specs.add(new SalesOrderLineSpec(line.productId(), line.uomId(),
-                    converted.quantity(), converted.unitCost(), line.quantity(), line.unitPrice()));
+                    converted.quantity(), converted.unitCost(), line.quantity(), unitPrice));
         }
 
         String orderNo = preAllocatedOrderNo != null ? preAllocatedOrderNo

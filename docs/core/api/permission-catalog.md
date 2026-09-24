@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 45 | 9 |
+| 46 | 9 |
 
 ## ACCOUNTING
 
@@ -90,6 +90,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | Code | Allows |
 |---|---|
 | `SALES.MANAGE` | Cancel or close a sales order — an administrative correction after the fact, distinct from the selling action itself. |
+| `SALES.MANAGE_PRICES` | Set a customer's own selling price for a product, from a given moment on. |
 | `SALES.MANAGE_TEMPLATES` | Create, update, pause or archive a recurring order template. |
 | `SALES.READ` | View sales orders, deliveries, sales invoices, customer receipts and recurring order templates. |
 | `SALES.RECEIVE` | Record a payment received from a customer. |
