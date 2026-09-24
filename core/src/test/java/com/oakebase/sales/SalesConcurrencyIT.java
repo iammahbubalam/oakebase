@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.math.BigDecimal;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
@@ -677,32 +678,36 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         assertThat(createdB.getResponse().getStatus()).isEqualTo(201);
         UUID orderBId = UUID.fromString(body(createdB).get("id").stringValue());
 
+        // Deterministic, not a timing race: a blocker connection holds batch X's balance row, so
+        // deliver A is parked on X before confirm B ever starts. Deliver A starts FIRST, on purpose:
+        // with the (productId, batchId) consume sort reverted, A consumes in FEFO order (X first) and
+        // queues on X holding no stock row; B then locks Y (in its own batch-id order) and queues
+        // behind A on X. Released, A gets X and reaches for Y — held by B, which is waiting on A:
+        // a genuine cycle, mapped to 503 COMMON.CONCURRENT_CONTENTION. With the fix, A takes Y
+        // before it ever queues on X, so B waits on A for Y and nothing can cycle. Starting B first
+        // instead would let B win X by FIFO order and finish, hiding the bug.
         ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-        try {
-            Callable<MvcResult> deliverA = () -> {
-                ready.countDown();
-                go.await();
-                return postJson(DELIVERIES, key(), """
-                        {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
-                         "lines":[{"salesOrderLineId":"%s","quantity":8}]}
-                        """.formatted(orderAId, lineAId));
-            };
-            Callable<MvcResult> confirmB = () -> {
-                ready.countDown();
-                go.await();
-                return perform(post(SALES_ORDERS + "/" + orderBId + "/confirm")
-                                .header("Idempotency-Key", key()))
-                        .andReturn();
-            };
-            Future<MvcResult> a = pool.submit(deliverA);
-            Future<MvcResult> b = pool.submit(confirmB);
-            ready.await();
-            go.countDown();
+        try (Connection blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            hold(blocker, """
+                    select 1 from inventory.stock_balance
+                    where warehouse_id = ? and product_id = ? and batch_id = ? for update
+                    """, warehouse, batchProduct, batchX);
 
-            MvcResult resultA = a.get(15, TimeUnit.SECONDS);
-            MvcResult resultB = b.get(15, TimeUnit.SECONDS);
+            Future<MvcResult> a = pool.submit(() -> postJson(DELIVERIES, key(), """
+                    {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                     "lines":[{"salesOrderLineId":"%s","quantity":8}]}
+                    """.formatted(orderAId, lineAId)));
+            awaitWaiters(1); // deliver A is queued on X (holding Y too, with the fix)
+            Future<MvcResult> b = pool.submit(() ->
+                    perform(post(SALES_ORDERS + "/" + orderBId + "/confirm")
+                            .header("Idempotency-Key", key()))
+                            .andReturn());
+            awaitWaiters(2); // confirm B is queued too — on Y behind A (fixed), or on X holding Y (bug)
+            blocker.rollback();
+
+            MvcResult resultA = a.get(20, TimeUnit.SECONDS);
+            MvcResult resultB = b.get(20, TimeUnit.SECONDS);
 
             assertThat(resultA.getResponse().getStatus())
                     .as("deliver A: " + resultA.getResponse().getContentAsString()).isEqualTo(201);
@@ -753,27 +758,33 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                  "amountPaidNow":180.0000,"paymentMethod":"CASH"}
                 """.formatted(organization, branch, warehouse, customer, productB, baseUom);
 
+        // Deterministic, not a timing race: a blocker connection holds the organization's one fiscal
+        // period row, which both commands lock FOR UPDATE when they post. The quick sale starts
+        // FIRST and is parked on the period (at its delivery's COGS posting) before the staged
+        // invoice starts. With the up-front sequence grab reverted, the quick sale does not yet hold
+        // SINV- at that point; the staged invoice takes SINV- and queues on the period behind it.
+        // Released, the quick sale gets the period and reaches for SINV- — held by the invoice,
+        // which is waiting on the period: a genuine cycle, 503 COMMON.CONCURRENT_CONTENTION. With the
+        // fix, the quick sale already holds SINV-, so the invoice queues on SINV- behind it and
+        // nothing can cycle. Starting the invoice first would let it win the period by FIFO order
+        // and finish before the quick sale ever wanted SINV-, hiding the bug.
         ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-        try {
-            Callable<MvcResult> invoiceAttempt = () -> {
-                ready.countDown();
-                go.await();
-                return postJson(SALES_INVOICES, key(), invoiceBody);
-            };
-            Callable<MvcResult> quickSaleAttempt = () -> {
-                ready.countDown();
-                go.await();
-                return postJson(QUICK_SALE, key(), quickSaleBody);
-            };
-            Future<MvcResult> a = pool.submit(invoiceAttempt);
-            Future<MvcResult> b = pool.submit(quickSaleAttempt);
-            ready.await();
-            go.countDown();
+        try (Connection blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            hold(blocker, """
+                    select 1 from accounting.fiscal_period fp
+                    join accounting.fiscal_year fy on fy.id = fp.fiscal_year_id
+                    where fy.organization_id = ? for update of fp
+                    """, organization);
 
-            MvcResult invoiceResult = a.get(15, TimeUnit.SECONDS);
-            MvcResult quickSaleResult = b.get(15, TimeUnit.SECONDS);
+            Future<MvcResult> b = pool.submit(() -> postJson(QUICK_SALE, key(), quickSaleBody));
+            awaitWaiters(1); // quick sale is queued on the period (already holding SINV-, with the fix)
+            Future<MvcResult> a = pool.submit(() -> postJson(SALES_INVOICES, key(), invoiceBody));
+            awaitWaiters(2); // invoice is queued too — on SINV- (fixed), or on the period holding SINV- (bug)
+            blocker.rollback();
+
+            MvcResult invoiceResult = a.get(20, TimeUnit.SECONDS);
+            MvcResult quickSaleResult = b.get(20, TimeUnit.SECONDS);
 
             assertThat(invoiceResult.getResponse().getStatus())
                     .as("staged invoice: " + invoiceResult.getResponse().getContentAsString())
@@ -824,27 +835,31 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000}]}
                 """.formatted(organization, branch, warehouse, customer, sharedProduct, baseUom);
 
+        // Deterministic, not a timing race: a blocker connection holds the shared product's balance
+        // row. The quick sale starts FIRST and is parked on it (at its confirm's reserve()) before
+        // the staged delivery starts. With the up-front sequence grab reverted, the quick sale does
+        // not yet hold DLV- at that point; the staged delivery takes DLV- and queues on the balance
+        // row behind it. Released, the quick sale gets the row and reaches for DLV- — held by the
+        // delivery, which is waiting on the row: a genuine cycle, 503 COMMON.CONCURRENT_CONTENTION.
+        // With the fix, the quick sale already holds DLV-, so the delivery queues on DLV- behind it
+        // and nothing can cycle. Starting the delivery first would let it win the row by FIFO order
+        // and finish before the quick sale ever wanted DLV-, hiding the bug.
         ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-        try {
-            Callable<MvcResult> deliverAttempt = () -> {
-                ready.countDown();
-                go.await();
-                return postJson(DELIVERIES, key(), deliverBody);
-            };
-            Callable<MvcResult> quickSaleAttempt = () -> {
-                ready.countDown();
-                go.await();
-                return postJson(QUICK_SALE, key(), quickSaleBody);
-            };
-            Future<MvcResult> a = pool.submit(deliverAttempt);
-            Future<MvcResult> b = pool.submit(quickSaleAttempt);
-            ready.await();
-            go.countDown();
+        try (Connection blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            hold(blocker, """
+                    select 1 from inventory.stock_balance
+                    where warehouse_id = ? and product_id = ? for update
+                    """, warehouse, sharedProduct);
 
-            MvcResult deliverResult = a.get(15, TimeUnit.SECONDS);
-            MvcResult quickSaleResult = b.get(15, TimeUnit.SECONDS);
+            Future<MvcResult> b = pool.submit(() -> postJson(QUICK_SALE, key(), quickSaleBody));
+            awaitWaiters(1); // quick sale is queued on the balance row (already holding DLV-, with the fix)
+            Future<MvcResult> a = pool.submit(() -> postJson(DELIVERIES, key(), deliverBody));
+            awaitWaiters(2); // delivery is queued too — on DLV- (fixed), or on the row holding DLV- (bug)
+            blocker.rollback();
+
+            MvcResult deliverResult = a.get(20, TimeUnit.SECONDS);
+            MvcResult quickSaleResult = b.get(20, TimeUnit.SECONDS);
 
             assertThat(deliverResult.getResponse().getStatus())
                     .as("staged deliver: " + deliverResult.getResponse().getContentAsString())
@@ -857,10 +872,49 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         }
     }
 
+    // ------------------------------------------------ blocker-connection helpers
+    //
+    // Same shape as PurchasingConcurrencyIT/AccountingPostingIT: a raw connection holds the shared
+    // row, each side of the race is started in turn and awaited into Postgres's own lock queue, then
+    // the blocker lets go — so the three deadlock tests above prove the race was actually contended,
+    // not merely that two threads happened to finish.
+
+    /** Takes the row lock {@code sql} names on {@code blocker}, held until it rolls back. */
+    private static void hold(Connection blocker, String sql, Object... params) throws SQLException {
+        try (PreparedStatement ps = blocker.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            ps.executeQuery();
+        }
+    }
+
+    private int lockWaiters() {
+        return jdbc.queryForObject("""
+                select count(*) from pg_stat_activity
+                where wait_event_type = 'Lock' and datname = current_database()
+                  and cardinality(pg_blocking_pids(pid)) > 0
+                """, Integer.class);
+    }
+
+    /** Deterministic, not timing-based: waits until Postgres itself reports {@code n} sessions
+     *  genuinely blocked on a lock, rather than racing two threads and hoping they overlap. */
+    private void awaitWaiters(int n) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (lockWaiters() < n) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("never saw " + n + " lock waiters");
+            }
+            Thread.sleep(20);
+        }
+    }
+
     // ------------------------------------------------ lock-order regressions (deterministic)
     //
-    // The race tests above prove two commands finish; they cannot prove WHICH lock a command takes
-    // first, so deleting a lock-ordering fix could leave them green. These pin the order itself:
+    // The bare two-thread race tests above prove two commands finish; they cannot prove WHICH lock a
+    // command takes first, so deleting a lock-ordering fix could leave them green (the three
+    // deadlock tests above no longer race bare — they use the blocker connection). These pin the
+    // order itself:
     // another connection holds batch Y (the smaller id), the command under test runs until it
     // blocks, and batch X is then probed with NOWAIT. A command that locks in (product, batch) order
     // blocks on Y before ever touching X, so X is free; one that took X first holds it.

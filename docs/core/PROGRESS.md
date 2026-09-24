@@ -1841,6 +1841,33 @@ guide §1, redundant V14 indexes); the backlog items. Not yet re-audited an eigh
 0 failures, 0 errors, 0 skipped. Findings 1–3 and 6's tests were run against the pre-fix code and
 failed there; the quick-sale permission test was run with its READ/RECEIVE checks deleted and failed.
 
+### 2026-09-24 — the three sales deadlock tests now prove the race was contended
+
+Closes the BACKLOG item left open since round 5. `concurrentDeliverAndConfirmOnSameProductDoNotDeadlock`
+(round 4), `concurrentQuickSaleAndStagedInvoiceDoNotDeadlock` and
+`concurrentQuickSaleAndStagedDeliveryDoNotDeadlock` (round 5) were bare two-thread latch races; an
+audit measured the quick-sale pair catching a reverted fix 2/5 and 0/5 runs. Rewritten test-only,
+with the blocker-connection pattern `PurchasingConcurrencyIT`/`AccountingPostingIT` already use —
+no production code changed, no new mechanism.
+
+Each test holds one row on a raw connection, starts the side whose buggy lock order closes the
+cycle first, waits for Postgres to report it blocked (`pg_blocking_pids`), starts the other side,
+waits for two blocked sessions, then releases:
+
+| Test | Row held | Started first | Mutation | Result |
+|---|---|---|---|---|
+| round 4 deliver vs confirm | batch X's `stock_balance` | the delivery | `DeliveryService` consume sort → FEFO order | 5/5 fail |
+| quick sale vs staged delivery | shared product's `stock_balance` | the quick sale | only the `DLV-` pre-allocation reverted | 5/5 fail |
+| quick sale vs staged invoice | the organization's `fiscal_period` | the quick sale | only the `SINV-` pre-allocation reverted | 5/5 fail |
+
+Reverting all four pre-allocations fails both quick-sale tests 5/5. Each targeted quick-sale mutation
+leaves the other test green, so each test guards its own number. Every failure was a real `40P01`
+(logged "deadlock detected") surfacing as 503 `COMMON.CONCURRENT_CONTENTION`. With the fixes
+restored: 5/5 green. Start order matters here: starting the other side first lets it win the held
+row by FIFO order and finish before the cycle can form, the same trap `AccountingPostingIT` records.
+
+**Verified:** full `./mvnw clean verify` green — 372 unit + 765 integration tests (Maven totals),
+0 failures, 0 errors, 0 skipped. Test count unchanged: three tests rewritten, none added.
 ### 2026-09-24 — plan 15: `sales` closed out; exact UoM pricing
 
 Round 8 (both auditors, on main `e5a5d14`) found **0 blockers, 0 majors** in the code; the DoD verdict
