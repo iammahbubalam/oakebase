@@ -105,6 +105,13 @@ class SecurityConfig {
                         // Liveness for the container runtime, which holds no credential.
                         // `health` only: `env`, `beans` and `heapdump` stay closed (spec §15).
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // The API's own shape, not its data — no row, balance or record is
+                        // reachable through these paths. Gating them behind a token would make
+                        // the UI itself unloadable (a plain browser GET carries no Authorization
+                        // header), so they're public like the JWKS endpoint above; every actual
+                        // operation still needs a real token, entered once via "Authorize".
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
+                                "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         // Everything else is closed. A new endpoint is unreachable until
                         // someone deliberately opens it; the inverse — permit whatever is not
                         // listed — leaves a forgotten endpoint exposed with nothing to say so.
