@@ -202,8 +202,8 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
         MvcResult foreign = perform(get("/api/v1/customers/" + otherCustomer + "/statement")
                         .param("organizationId", organization.toString()))
                 .andReturn();
-        assertThat(foreign.getResponse().getStatus()).isEqualTo(409);
-        assertThat(body(foreign).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
+        assertThat(foreign.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(foreign).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_NOT_FOUND");
 
         // The "same way a fake one is" half of this test's own name — module-auditor: the original
         // version of this test only asserted the foreign-customer call, never a fake id, so the
@@ -211,7 +211,7 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
         MvcResult fake = perform(get("/api/v1/customers/" + UUID.randomUUID() + "/statement")
                         .param("organizationId", organization.toString()))
                 .andReturn();
-        assertThat(fake.getResponse().getStatus()).isEqualTo(409);
-        assertThat(body(fake).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
+        assertThat(fake.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(fake).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_NOT_FOUND");
     }
 }

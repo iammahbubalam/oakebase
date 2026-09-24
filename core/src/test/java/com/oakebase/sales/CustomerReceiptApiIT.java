@@ -159,6 +159,12 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
     /** Creates, confirms, delivers and invoices a 10-unit @ 70.0000 order for {@code customer} —
      *  returns the invoice id. */
     private UUID invoicedSale() throws Exception {
+        return invoice(deliveredSale());
+    }
+
+    /** Creates, confirms and delivers a 10-unit @ 70.0000 order for {@code customer} — returns the
+     *  delivery line id, not yet invoiced. */
+    private UUID deliveredSale() throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
@@ -175,8 +181,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
                  "lines":[{"salesOrderLineId":"%s","quantity":10}]}
                 """.formatted(orderId, lineId));
         JsonNode delivery = body(deliveryResult);
-        UUID deliveryLineId = UUID.fromString(delivery.get("lines").get(0).get("id").stringValue());
+        return UUID.fromString(delivery.get("lines").get(0).get("id").stringValue());
+    }
 
+    private UUID invoice(UUID deliveryLineId) throws Exception {
         MvcResult invoiceResult = postJson(SALES_INVOICES, key(), """
                 {"organizationId":"%s","branchId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
@@ -258,5 +266,33 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
         MvcResult fakeInvoice = pay(otherCustomer, new BigDecimal("700.0000"), UUID.randomUUID());
         assertThat(fakeInvoice.getResponse().getStatus()).isEqualTo(404);
         assertThat(body(fakeInvoice).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("archiving a customer never forgives what they owe: delivered goods can still be "
+            + "invoiced, paid for and shown on a statement — but no new order can be confirmed")
+    void archivedCustomerCanStillBeBilledAndCollectedFrom() throws Exception {
+        UUID deliveryLineId = deliveredSale();
+        jdbc.update("UPDATE customer.customer SET status = 'ARCHIVED' WHERE id = ?", customer);
+
+        UUID invoiceId = invoice(deliveryLineId);
+
+        MvcResult receipt = pay(customer, new BigDecimal("700.0000"), invoiceId);
+        assertThat(receipt.getResponse().getStatus()).isEqualTo(201);
+        assertThat(ledger.accountBalance(arAccount, null)).isEqualByComparingTo("0.0000");
+
+        MvcResult statement = perform(get("/api/v1/customers/" + customer + "/statement")
+                        .param("organizationId", organization.toString()))
+                .andReturn();
+        assertThat(statement.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(statement)).hasSize(2);
+
+        MvcResult newOrder = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-26T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        assertThat(newOrder.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(newOrder).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
     }
 }

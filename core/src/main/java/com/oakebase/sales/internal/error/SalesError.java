@@ -10,6 +10,8 @@ public enum SalesError implements ErrorCode {
             "No sales order exists with that id, or it is outside your scope."),
     CUSTOMER_INACTIVE("SALES.CUSTOMER_INACTIVE", Problem.CONFLICT,
             "The customer does not exist, is archived, or belongs to another organization."),
+    CUSTOMER_NOT_FOUND("SALES.CUSTOMER_NOT_FOUND", Problem.NOT_FOUND,
+            "No customer exists with that id in this organization."),
     SALES_ORDER_NOT_DRAFT("SALES.SALES_ORDER_NOT_DRAFT", Problem.CONFLICT,
             "This sales order is no longer DRAFT."),
     SALES_ORDER_NOT_CONFIRMED("SALES.SALES_ORDER_NOT_CONFIRMED", Problem.CONFLICT,
@@ -41,7 +43,8 @@ public enum SalesError implements ErrorCode {
     DELIVERY_ALREADY_INVOICED("SALES.DELIVERY_ALREADY_INVOICED", Problem.CONFLICT,
             "At least one line of this delivery has already been billed on a sales invoice — "
                     + "reversing it now would leave COGS and accounts receivable dangling for goods "
-                    + "that no longer exist. Correct the invoice first, or use a manual adjusting entry."),
+                    + "that no longer exist. There is no invoice correction path yet (credit notes are "
+                    + "deferred); correct the ledger with a manual adjusting journal entry."),
     DELIVERY_RESERVATION_INSUFFICIENT("SALES.DELIVERY_RESERVATION_INSUFFICIENT", Problem.CONFLICT,
             "This order line does not have enough actively reserved stock to cover the requested "
                     + "delivery quantity."),

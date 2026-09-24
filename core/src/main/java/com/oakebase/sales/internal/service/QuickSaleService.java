@@ -4,6 +4,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.api.type.PaidDocumentType;
@@ -11,6 +12,7 @@ import com.oakebase.sales.internal.domain.Delivery;
 import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
+import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.service.command.CreateSalesOrderCommand;
 import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
 import com.oakebase.sales.internal.service.command.QuickSaleCommand;
@@ -42,9 +44,12 @@ import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_ME
  * {@code SalesOrder}/{@code Delivery}/{@code SalesInvoice}/{@code CustomerReceipt} a staged sale
  * produces, just driven through immediately instead of over several calls across several days.
  *
- * <p>No authorization check of its own — {@link SalesOrderService#doCreate} already requires
- * {@code SALES.SELL} at {@code command.warehouseId()} before anything is written, which is the
- * first permission this chain needs (every document created here shares that same order/warehouse);
+ * <p>Every permission the chain will need is checked first, before the up-front sequence grab below
+ * locks any counter row — module-auditor, sixth pass: once numbers were pre-allocated, a caller
+ * without {@code SALES.SELL} was row-locking the organization's document counters before being
+ * refused. The same checks still run again inside each {@code doXxx} method; these are the early
+ * copies. {@link SalesOrderService#doCreate} requires {@code SALES.SELL} at
+ * {@code command.warehouseId()} (every document created here shares that same order/warehouse);
  * {@link SalesInvoiceService#doRecord} separately requires {@code SALES.READ} at the organization
  * (added after module-auditor found that check missing on the staged path — every real account this
  * flow is meant for is expected to hold organization-level READ alongside its warehouse-scoped SELL,
@@ -61,19 +66,18 @@ import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_ME
  * SalesOrderService#doConfirm} had already locked stock in between), then later still the {@code
  * SINV-} number (after {@link DeliveryService#doDeliver} had already locked the fiscal period,
  * posting COGS, in between). A standalone staged call always locks its own one sequence number
- * before touching stock or the fiscal period at all, since that is simply the first thing each
- * {@code doXxx} method does. Quick-sale's own per-step numbering meant its overall order for
- * sequence-vs-stock and sequence-vs-period differed from a staged call's order for those same two
- * resources — reproduced live, twice: a staged delivery deadlocking against a quick sale of the
- * same product (quick-sale locked stock, then wanted the {@code DLV-} row a staged delivery already
- * held; the staged delivery locked the {@code DLV-} row, then wanted the stock quick-sale already
- * held), and a staged invoice deadlocking against a quick sale the same way over the {@code SINV-}
- * row and the fiscal period. Grabbing {@code SO-}/{@code DLV-}/{@code SINV-} always, and {@code
- * RCT-} only when a payment is actually requested (never allocating a receipt number for a sale
- * nothing pays right now — that would leave a permanent gap in the receipt series for no receipt),
- * all before {@link SalesOrderService#doConfirm} ever takes its first stock lock, makes quick-sale's
- * own order for every one of these pairs agree with every staged call's own order for that same
- * pair — there is now nowhere left for the two to invert.
+ * before touching stock or the fiscal period at all. Quick-sale's own per-step numbering meant its
+ * overall order for sequence-vs-stock and sequence-vs-period differed from a staged call's order
+ * for those same two resources — reproduced live, twice: a staged delivery deadlocking against a
+ * quick sale of the same product (quick-sale locked stock, then wanted the {@code DLV-} row a
+ * staged delivery already held; the staged delivery locked the {@code DLV-} row, then wanted the
+ * stock quick-sale already held), and a staged invoice deadlocking against a quick sale the same
+ * way over the {@code SINV-} row and the fiscal period. Grabbing {@code SO-}/{@code DLV-}/{@code
+ * SINV-} always, and {@code RCT-} only when a payment is actually requested (never allocating a
+ * receipt number for a sale nothing pays right now — that would leave a permanent gap in the
+ * receipt series for no receipt), all before {@link SalesOrderService#doConfirm} ever takes its
+ * first stock lock, makes quick-sale's own order for every one of these pairs agree with every
+ * staged call's own order for that same pair — there is now nowhere left for the two to invert.
  */
 @Service
 @Transactional(readOnly = true)
@@ -119,6 +123,13 @@ public class QuickSaleService {
                     "amountPaidNow is " + command.amountPaidNow() + " but no paymentMethod was given");
         }
         boolean paysNow = command.amountPaidNow() != null && command.amountPaidNow().signum() > 0;
+
+        // Before any lock is taken — see this class's own javadoc.
+        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));
+        authorization.require(SalesPermission.READ, ScopeRef.organization(command.organizationId()));
+        if (paysNow) {
+            authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
+        }
 
         // Every document number this call will need, grabbed here, before doCreate's own SO- grab
         // and long before doConfirm's first stock lock — see this class's own javadoc.

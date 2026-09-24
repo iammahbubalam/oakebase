@@ -21,6 +21,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -29,6 +32,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -61,6 +66,8 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
     private TokenIssuer tokens;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private DataSource dataSource;
     @Autowired
     private ObjectMapper json;
 
@@ -848,5 +855,186 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // ------------------------------------------------ lock-order regressions (deterministic)
+    //
+    // The race tests above prove two commands finish; they cannot prove WHICH lock a command takes
+    // first, so deleting a lock-ordering fix could leave them green. These pin the order itself:
+    // another connection holds batch Y (the smaller id), the command under test runs until it
+    // blocks, and batch X is then probed with NOWAIT. A command that locks in (product, batch) order
+    // blocks on Y before ever touching X, so X is free; one that took X first holds it.
+
+    /** A batch-tracked product with batches Y (smaller id, expires later) and X (larger id, expires
+     *  sooner), so FEFO order (X first) and lock order (Y first) disagree. Returns
+     *  {@code [product, batchY, batchX]}. */
+    private UUID[] productWithDivergingBatches(int onHandY, int onHandX) {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Lock Order Milk', ?, true, 90) RETURNING id
+                """, UUID.class, organization, unique("LOMILK"), baseUom);
+        UUID batchY = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 10, CURRENT_DATE + 60, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOTY"));
+        UUID batchX = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 5, CURRENT_DATE + 30, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOTX"));
+        assertThat(batchY.compareTo(batchX)).as("batchY must sort before batchX").isLessThan(0);
+        for (Object[] seed : new Object[][] {{batchY, onHandY}, {batchX, onHandX}}) {
+            jdbc.update("""
+                    INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                    VALUES (?, ?, ?, ?, 50.0000)
+                    """, warehouse, batchProduct, seed[0], seed[1]);
+        }
+        return new UUID[] {batchProduct, batchY, batchX};
+    }
+
+    /** Runs {@code command} while another transaction holds {@code heldBatch}'s balance row; once
+     *  the command is blocked, reports whether {@code probedBatch}'s row could be locked at that
+     *  moment; then releases the hold and returns the command's own result alongside. */
+    private record LockProbe(boolean probedBatchWasFree, MvcResult result) {
+    }
+
+    private LockProbe probeLockOrder(UUID product, UUID heldBatch, UUID probedBatch,
+                                     Callable<MvcResult> command) throws Exception {
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (Connection holder = dataSource.getConnection();
+             Statement hold = holder.createStatement()) {
+            holder.setAutoCommit(false);
+            hold.execute(balanceRowLock(product, heldBatch, ""));
+            Future<MvcResult> running = pool.submit(command);
+            awaitSomeSessionBlockedOnALock(running);
+
+            boolean free;
+            try (Connection prober = dataSource.getConnection();
+                 Statement probe = prober.createStatement()) {
+                prober.setAutoCommit(false);
+                try {
+                    probe.execute(balanceRowLock(product, probedBatch, " NOWAIT"));
+                    free = true;
+                } catch (SQLException e) {
+                    assertThat(e.getSQLState()).as("anything but lock_not_available is a broken probe")
+                            .isEqualTo("55P03");
+                    free = false;
+                }
+                prober.rollback();
+            }
+            holder.rollback();
+            return new LockProbe(free, running.get(15, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private String balanceRowLock(UUID product, UUID batch, String suffix) {
+        return "SELECT 1 FROM inventory.stock_balance WHERE warehouse_id = '" + warehouse
+                + "' AND product_id = '" + product + "' AND batch_id = '" + batch + "' FOR UPDATE" + suffix;
+    }
+
+    private void awaitSomeSessionBlockedOnALock(Future<MvcResult> running) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            if (running.isDone()) {
+                throw new AssertionError("the command finished without ever blocking on the held row: "
+                        + running.get().getResponse().getContentAsString());
+            }
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """, Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("the command never blocked on the held row within 10s");
+    }
+
+    @Test
+    @DisplayName("lock order: a reversal takes every candidate balance of the product in batch-id "
+            + "order before posting its receipt — module-auditor, fifth-pass fix, previously untested")
+    void reversalLocksCandidateBalancesBeforeItsReceipt() throws Exception {
+        UUID[] lot = productWithDivergingBatches(20, 5);
+        UUID batchProduct = lot[0];
+        UUID batchY = lot[1];
+        UUID batchX = lot[2];
+
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":8,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
+        assertThat(perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        // FEFO draws the 5 units of X, which expires sooner; the reversal's receipt goes back into X.
+        MvcResult delivered = postJson(DELIVERIES, key(), """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":5}]}
+                """.formatted(orderId, lineId));
+        assertThat(delivered.getResponse().getStatus()).isEqualTo(201);
+        JsonNode delivery = body(delivered);
+        assertThat(delivery.get("lines")).hasSize(1);
+        assertThat(delivery.get("lines").get(0).get("batchId").stringValue()).isEqualTo(batchX.toString());
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        LockProbe probe = probeLockOrder(batchProduct, batchY, batchX,
+                () -> postJson(DELIVERIES + "/" + deliveryId + "/reverse", key(),
+                        "{\"occurredAt\":\"2026-09-22T16:00:00Z\"}"));
+
+        assertThat(probe.probedBatchWasFree())
+                .as("blocked on Y with X already held means the receipt locked X before the "
+                        + "candidate set was locked in order — the round-5 deadlock is back")
+                .isTrue();
+        assertThat(probe.result().getResponse().getStatus())
+                .as(probe.result().getResponse().getContentAsString()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("lock order: one delivery of two lines of the same product consumes across both "
+            + "lines in batch-id order, not line by line — module-auditor, fifth-pass fix, "
+            + "previously untested")
+    void deliveryOfTwoLinesOfOneProductLocksInGlobalBatchOrder() throws Exception {
+        UUID[] lot = productWithDivergingBatches(20, 5);
+        UUID batchProduct = lot[0];
+        UUID batchY = lot[1];
+        UUID batchX = lot[2];
+
+        // Line 1 (5 units) is reserved first and takes all of X (FEFO); line 2 (3 units) gets Y.
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000},
+                          {"productId":"%s","uomId":"%s","quantity":3,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom,
+                batchProduct, baseUom));
+        JsonNode order = body(created);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID line1 = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        UUID line2 = UUID.fromString(order.get("lines").get(1).get("id").stringValue());
+        assertThat(perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("""
+                SELECT batch_id FROM inventory.stock_reservation
+                WHERE source_doc_line_id = ? AND status = 'ACTIVE'
+                """, UUID.class, line1)).as("line 1 must hold X for this repro").isEqualTo(batchX);
+
+        LockProbe probe = probeLockOrder(batchProduct, batchY, batchX,
+                () -> postJson(DELIVERIES, key(), """
+                        {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                         "lines":[{"salesOrderLineId":"%s","quantity":5},
+                                  {"salesOrderLineId":"%s","quantity":3}]}
+                        """.formatted(orderId, line1, line2)));
+
+        assertThat(probe.probedBatchWasFree())
+                .as("blocked on Y with X already held means line 1 was consumed before line 2's "
+                        + "smaller batch — per-line ordering, the round-5 deadlock is back")
+                .isTrue();
+        assertThat(probe.result().getResponse().getStatus())
+                .as(probe.result().getResponse().getContentAsString()).isEqualTo(201);
     }
 }

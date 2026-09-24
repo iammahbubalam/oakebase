@@ -26,6 +26,7 @@ import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
 import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
 import com.oakebase.sales.internal.web.response.SalesInvoiceLineResponse;
 import com.oakebase.sales.internal.web.response.SalesInvoiceResponse;
+import com.oakebase.shared.Money;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,7 +62,6 @@ import static com.oakebase.sales.internal.error.SalesError.SALES_INVOICE_NOT_FOU
 @Transactional(readOnly = true)
 public class SalesInvoiceService {
 
-    private static final int MONEY_SCALE = 4;
     private static final String SOURCE_DOC_TYPE = "SALES_INVOICE";
 
     private final SalesInvoiceRepository invoices;
@@ -137,7 +137,7 @@ public class SalesInvoiceService {
         // organization-level READ alongside its narrower, warehouse-scoped SELL).
         authorization.require(SalesPermission.READ, ScopeRef.organization(command.organizationId()));
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
-        validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
+        validation.requireCustomerInOrg(command.customerId(), command.organizationId());
 
         // Every referenced delivery line is locked exactly once, in id order — sorted so two
         // concurrent invoices naming the same two lines in opposite orders cannot deadlock, and so a
@@ -217,12 +217,18 @@ public class SalesInvoiceService {
     // ---------------------------------------------------------------- helpers
 
     /** Dr AR_CONTROL[customer] / Cr SALES_REVENUE, one entry per invoice, for the full billed
-     *  amount — net only, no VAT line (plan 14's "Why"). */
+     *  amount — net only, no VAT line (plan 14's "Why").
+     *
+     *  <p>Nothing is posted for a zero-total invoice (free goods): accounting refuses an all-zero
+     *  line, and nothing is owed. Such an invoice has no AR entry, so it reads as {@code PAID}
+     *  ({@code SalesPaymentStatusReader}) and cannot be named by a receipt. */
     private void postSalesInvoiceJournalEntry(SalesInvoice invoice) {
+        BigDecimal total = invoice.total().setScale(Money.SCALE, RoundingMode.HALF_UP);
+        if (total.signum() == 0) {
+            return;
+        }
         UUID arAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AR_CONTROL);
         UUID revenueAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.SALES_REVENUE);
-
-        BigDecimal total = invoice.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
@@ -257,7 +263,7 @@ public class SalesInvoiceService {
     SalesInvoiceResponse toResponse(SalesInvoice invoice) {
         List<SalesInvoiceLineResponse> lines = invoice.getLines().stream()
                 .map(SalesInvoiceService::toResponse).toList();
-        BigDecimal total = invoice.total().setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal total = invoice.total().setScale(Money.SCALE, RoundingMode.HALF_UP);
         PaymentSummary summary = paymentStatusReader.summarize(SOURCE_DOC_TYPE, invoice.getId(),
                 invoice.getCustomerId(), total);
         return new SalesInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),

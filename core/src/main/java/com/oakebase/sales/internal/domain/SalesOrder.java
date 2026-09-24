@@ -226,7 +226,10 @@ public class SalesOrder extends AuditableEntity {
         return status == SalesOrderStatus.CONFIRMED || status == SalesOrderStatus.PARTIALLY_DELIVERED;
     }
 
+    /** Each incoming line is sign-checked on its own before grouping — checking only the per-line
+     *  sum would let a negative line hide behind a larger positive one for the same order line. */
     private static Map<UUID, BigDecimal> sumByLine(List<DeliveryLine> deliveryLines) {
+        deliveryLines.forEach(line -> Amounts.requirePositive(line.quantity(), "delivery line quantity"));
         return deliveryLines.stream().collect(Collectors.groupingBy(DeliveryLine::salesOrderLineId,
                 Collectors.reducing(BigDecimal.ZERO, DeliveryLine::quantity, BigDecimal::add)));
     }

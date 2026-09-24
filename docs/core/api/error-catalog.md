@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 195 | 13 |
+| 196 | 13 |
 
 ## ACCOUNTING
 
@@ -36,7 +36,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.CANNOT_REVERSE_A_REVERSAL` | conflict | That journal entry is itself a reversal and cannot be reversed. Reverse the original instead. |
 | `ACCOUNTING.ENTRY_HAS_ALLOCATIONS` | conflict | This entry has at least one payment allocated against it — as the invoice being paid, or as the payment itself — and cannot be reversed. Correct it with a manual adjusting entry instead. |
 | `ACCOUNTING.ENTRY_NOT_FOUND` | not_found | No journal entry exists with that id, or it is outside your scope. |
-| `ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT` | conflict | This entry belongs to a document in another module (a delivery, invoice, receipt, goods receipt, or payment) and cannot be reversed through this generic endpoint. Reverse the document itself instead, through its own module — that path knows how to unwind the document's own state, not just the ledger. |
+| `ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT` | conflict | This entry belongs to a delivery, goods receipt, sales invoice, supplier invoice or direct purchase, and cannot be reversed through this generic endpoint — doing so would leave stock, reservations or billed-quantity state out of sync with what the ledger now shows. A delivery or goods receipt has its own /reverse route that unwinds both; the other three currently have no correction path at all — a genuine mistake needs a manual adjustment recorded outside this API. |
 | `ACCOUNTING.FISCAL_PERIOD_NOT_FOUND` | not_found | No fiscal period exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_YEAR_NOT_FOUND` | not_found | No fiscal year exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_YEAR_OVERLAPS` | conflict | A fiscal year already covers part of that date range for this organization. Years may not overlap. |
@@ -233,8 +233,9 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.CANNOT_REVERSE_A_REVERSAL` | conflict | This delivery is itself a reversal and cannot be reversed. |
 | `SALES.CREDIT_LIMIT_EXCEEDED` | conflict | Confirming this order would take the customer's outstanding receivable past their configured credit limit. |
 | `SALES.CUSTOMER_INACTIVE` | conflict | The customer does not exist, is archived, or belongs to another organization. |
+| `SALES.CUSTOMER_NOT_FOUND` | not_found | No customer exists with that id in this organization. |
 | `SALES.CUSTOMER_RECEIPT_NOT_FOUND` | not_found | No customer receipt exists with that id, or it is outside your scope. |
-| `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. Correct the invoice first, or use a manual adjusting entry. |
+| `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. There is no invoice correction path yet (credit notes are deferred); correct the ledger with a manual adjusting journal entry. |
 | `SALES.DELIVERY_ALREADY_REVERSED` | conflict | This delivery has already been reversed. |
 | `SALES.DELIVERY_LINE_NOT_FOUND` | not_found | No line with that id exists on this delivery. |
 | `SALES.DELIVERY_LINE_NOT_INVOICEABLE` | conflict | This delivery line cannot be billed — its delivery has been reversed, or is itself a reversal, so the goods it represents either came back or never actually left. |

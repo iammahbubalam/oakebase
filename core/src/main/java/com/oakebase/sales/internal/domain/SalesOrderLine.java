@@ -78,8 +78,8 @@ public class SalesOrderLine {
         this.lineNo = (short) lineNo;
         this.productId = productId;
         this.uomId = uomId;
-        this.orderedQuantity = orderedQuantity;
-        this.unitPrice = unitPrice;
+        this.orderedQuantity = Amounts.requirePositive(orderedQuantity, "orderedQuantity");
+        this.unitPrice = Amounts.requireNonNegative(unitPrice, "unitPrice");
     }
 
     /** What's still deliverable on this line. */
@@ -88,13 +88,19 @@ public class SalesOrderLine {
     }
 
     void applyDelivery(BigDecimal quantity) {
-        deliveredQuantity = deliveredQuantity.add(quantity);
+        deliveredQuantity = deliveredQuantity.add(Amounts.requirePositive(quantity, "delivered quantity"));
     }
 
     /** Gives back quantity from a {@code Delivery} reversal. Never goes below zero — the caller (a
-     *  reversal mirrors a real prior delivery exactly) guarantees that structurally. */
+     *  reversal mirrors a real prior delivery exactly) guarantees that structurally, and this
+     *  refuses rather than silently storing a negative delivered quantity if that ever breaks. */
     void applyReversal(BigDecimal quantity) {
-        deliveredQuantity = deliveredQuantity.subtract(quantity);
+        BigDecimal after = deliveredQuantity.subtract(Amounts.requirePositive(quantity, "reversed quantity"));
+        if (after.signum() < 0) {
+            throw new IllegalStateException("line " + lineNo + " would give back " + quantity
+                    + " but only " + deliveredQuantity + " was delivered");
+        }
+        deliveredQuantity = after;
     }
 
     boolean isFullyDelivered() {

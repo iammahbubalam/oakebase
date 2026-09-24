@@ -76,10 +76,7 @@ public class CustomerReceipt {
         this.branchId = Objects.requireNonNull(branchId, "branchId");
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.receiptNo = Objects.requireNonNull(receiptNo, "receiptNo");
-        if (amount == null || amount.signum() <= 0) {
-            throw new IllegalArgumentException("amount must be positive");
-        }
-        this.amount = amount;
+        this.amount = Amounts.requirePositive(amount, "amount");
         this.paymentMethod = Objects.requireNonNull(paymentMethod, "paymentMethod");
         this.reference = reference;
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
