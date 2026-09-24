@@ -11,7 +11,6 @@ import com.oakebase.sales.api.type.PaidDocumentType;
 import com.oakebase.sales.internal.domain.Delivery;
 import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesOrder;
-import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.service.command.CreateSalesOrderCommand;
 import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
@@ -21,16 +20,13 @@ import com.oakebase.sales.internal.service.command.RecordDeliveryCommand;
 import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
 import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
 import com.oakebase.sales.internal.service.command.SalesOrderLineCommand;
-import com.oakebase.sales.internal.web.response.CustomerReceiptResponse;
-import com.oakebase.sales.internal.web.response.QuickSaleResponse;
+import com.oakebase.sales.internal.web.view.CustomerReceiptResponse;
+import com.oakebase.sales.internal.web.view.QuickSaleResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_NOTHING_TO_PAY;
 import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_METHOD_REQUIRED;
@@ -162,11 +158,10 @@ public class QuickSaleService {
         Delivery delivery = deliveries.doDeliver(order, new RecordDeliveryCommand(order.getId(),
                 command.occurredAt(), command.memo(), deliveryLines), deliveryNo);
 
-        Map<UUID, BigDecimal> unitPriceByOrderLine = order.getLines().stream()
-                .collect(Collectors.toMap(SalesOrderLine::getId, SalesOrderLine::getUnitPrice));
+        // No unitPrice: each line bills from its order line's quote, so 3 DOZEN @ 100 is 300.0000
+        // (plan 15), not 36 x a money-scale base price.
         List<SalesInvoiceLineCommand> invoiceLines = delivery.getLines().stream()
-                .map(line -> new SalesInvoiceLineCommand(line.getId(), line.getQuantity(),
-                        unitPriceByOrderLine.get(line.getSalesOrderLineId())))
+                .map(line -> new SalesInvoiceLineCommand(line.getId(), line.getQuantity(), null))
                 .toList();
         SalesInvoice invoice = invoices.doRecord(new RecordSalesInvoiceCommand(
                 command.organizationId(), command.branchId(), command.customerId(),

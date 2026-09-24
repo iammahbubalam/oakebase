@@ -5,7 +5,7 @@ import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.service.SalesOrderService;
 import com.oakebase.sales.internal.web.request.CreateSalesOrderRequest;
-import com.oakebase.sales.internal.web.response.SalesOrderResponse;
+import com.oakebase.sales.internal.web.view.SalesOrderResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

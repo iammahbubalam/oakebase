@@ -472,6 +472,80 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         assertThat(body(created).get("code").stringValue()).isEqualTo("SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION");
     }
 
+    // ---------------------------------------------------------------- exact UoM pricing (plan 15)
+
+    /** A DOZEN unit worth 12 of the product's base unit. */
+    private UUID dozenOf(UUID productId) {
+        UUID dozen = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Dozen') RETURNING id
+                """, UUID.class, unique("DZ"));
+        jdbc.update("""
+                INSERT INTO catalog.uom_conversion (product_id, from_uom_id, to_uom_id, factor)
+                VALUES (?, ?, ?, 12)
+                """, productId, dozen, baseUom);
+        return dozen;
+    }
+
+    @Test
+    @DisplayName("a quick sale of 3 DOZEN @ 100 paid 300 bills exactly 300.0000 and is PAID — "
+            + "previously 299.9988, so paying 300 was refused as an over-allocation")
+    void quickSaleInAnotherUnitBillsTheQuoteExactly() throws Exception {
+        UUID dozen = dozenOf(product);
+
+        MvcResult result = postJson(QUICK_SALE, """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":100}],
+                 "amountPaidNow":300,"paymentMethod":"CASH"}
+                """.formatted(organization, branch, warehouse, customer, product, dozen));
+
+        assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString())
+                .isEqualTo(201);
+        JsonNode invoice = body(result).get("invoice");
+        assertThat(jdbc.queryForObject("SELECT sum(line_total) FROM sales.sales_invoice_line WHERE sales_invoice_id = ?",
+                BigDecimal.class, UUID.fromString(invoice.get("id").stringValue()))).isEqualByComparingTo("300.0000");
+        assertThat(invoice.get("paymentStatus").stringValue()).isEqualTo("PAID");
+        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0");
+        assertThat(body(result).get("order").get("lines").get(0).get("lineTotal").decimalValue())
+                .isEqualByComparingTo("300.0000");
+        assertThat(trialBalance()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("a staged order of 3 DOZEN @ 100, delivered in two parts and invoiced with no price, "
+            + "bills exactly 300.0000 in total")
+    void stagedInvoiceWithoutPriceBillsTheQuote() throws Exception {
+        UUID dozen = dozenOf(product);
+        MvcResult created = postJson(SALES_ORDERS, """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":100}]}
+                """.formatted(organization, branch, warehouse, customer, product, dozen));
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
+        assertThat(postJson(SALES_ORDERS + "/" + orderId + "/confirm", "").getResponse().getStatus())
+                .isEqualTo(200);
+
+        BigDecimal billed = BigDecimal.ZERO;
+        for (String part : new String[] {"7", "29"}) {  // base units; 7/36 of 300 does not divide evenly
+            UUID deliveryLineId = UUID.fromString(body(deliver(orderId, lineId, part))
+                    .get("lines").get(0).get("id").stringValue());
+            MvcResult invoiced = postJson(SALES_INVOICES, """
+                    {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                     "occurredAt":"2026-09-23T09:00:00Z",
+                     "lines":[{"deliveryLineId":"%s","quantity":%s}]}
+                    """.formatted(organization, branch, customer, deliveryLineId, part));
+            assertThat(invoiced.getResponse().getStatus()).as(invoiced.getResponse().getContentAsString())
+                    .isEqualTo(201);
+            billed = billed.add(jdbc.queryForObject("""
+                    SELECT line_total FROM sales.sales_invoice_line WHERE delivery_line_id = ?
+                    """, BigDecimal.class, deliveryLineId));
+        }
+        // 7/36 x 300 = 58.3333 and 29/36 x 300 = 241.6667: each rounded once, summing to the quote.
+        assertThat(billed).isEqualByComparingTo("300.0000");
+        assertThat(trialBalance()).isEqualByComparingTo("0");
+    }
+
     // ---------------------------------------------------------------- Test 2
 
     @Test

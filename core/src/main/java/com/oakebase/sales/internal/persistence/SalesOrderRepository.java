@@ -54,7 +54,8 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
      * {@code ordered value} and {@code invoiced value} as two separate totals, at whatever price each
      * side's own rows carried — and invoicing a line above its order price made the subtraction go
      * negative, quietly cancelling real posted AR out of the check (module-auditor, third pass,
-     * live). Row shape: {@code [status, orderedQuantity, deliveredQuantity, unitPrice, invoicedQty]}.
+     * live). Row shape: {@code [status, orderedQuantity, deliveredQuantity, enteredQuantity,
+     * enteredUnitPrice, invoicedQty]} — priced by {@code SalesOrderLine.quotedAmount} (plan 15).
      *
      * <p>The correlated subquery joins {@code SalesInvoiceLine.deliveryLineId -> DeliveryLine.id ->
      * DeliveryLine.salesOrderLineId -> SalesOrderLine.id} — both {@code delivery_line.sales_order_line_id}
@@ -66,7 +67,7 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
      * {@code order.total()}.
      */
     @Query("""
-            select o.status, l.orderedQuantity, l.deliveredQuantity, l.unitPrice,
+            select o.status, l.orderedQuantity, l.deliveredQuantity, l.enteredQuantity, l.enteredUnitPrice,
                    coalesce((select sum(il.quantity) from SalesInvoiceLine il, DeliveryLine dl
                              where il.deliveryLineId = dl.id and dl.salesOrderLineId = l.id), 0)
             from SalesOrder o join o.lines l

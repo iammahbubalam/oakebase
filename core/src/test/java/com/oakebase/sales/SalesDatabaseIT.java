@@ -69,8 +69,9 @@ class SalesDatabaseIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, branch, warehouse, customer, unique("SO"));
         UUID salesOrderLineId = jdbc.queryForObject("""
                 INSERT INTO sales.sales_order_line
-                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, unit_price)
-                VALUES (?, 1, ?, ?, 10, 70.0000) RETURNING id
+                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, unit_price,
+                     entered_quantity, entered_unit_price)
+                VALUES (?, 1, ?, ?, 10, 70.0000, 10, 70.0000) RETURNING id
                 """, UUID.class, salesOrderId, product, uom);
 
         deliveryId = jdbc.queryForObject("""
@@ -91,8 +92,8 @@ class SalesDatabaseIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, branch, customer, unique("SINV"));
         salesInvoiceLineId = jdbc.queryForObject("""
                 INSERT INTO sales.sales_invoice_line
-                    (sales_invoice_id, delivery_line_id, line_no, quantity, unit_price)
-                VALUES (?, ?, 1, 10, 70.0000) RETURNING id
+                    (sales_invoice_id, delivery_line_id, line_no, quantity, unit_price, line_total)
+                VALUES (?, ?, 1, 10, 70.0000, 700.0000) RETURNING id
                 """, UUID.class, salesInvoiceId, deliveryLineId);
 
         customerReceiptId = jdbc.queryForObject("""

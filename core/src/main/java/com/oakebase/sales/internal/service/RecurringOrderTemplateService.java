@@ -9,7 +9,7 @@ import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.RecurringOrderTemplateRepository;
 import com.oakebase.sales.internal.service.command.CreateRecurringOrderTemplateCommand;
 import com.oakebase.sales.internal.service.command.UpdateRecurringOrderTemplateCommand;
-import com.oakebase.sales.internal.web.response.RecurringOrderTemplateResponse;
+import com.oakebase.sales.internal.web.view.RecurringOrderTemplateResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

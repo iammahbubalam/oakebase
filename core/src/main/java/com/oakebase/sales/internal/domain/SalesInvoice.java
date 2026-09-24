@@ -105,13 +105,16 @@ public class SalesInvoice {
                                 "alreadyBilled", spec.alreadyBilledOnDeliveryLine(),
                                 "requested", spec.quantity()));
             }
+            BigDecimal lineTotal = spec.quotedLineTotal() != null ? spec.quotedLineTotal()
+                    : spec.quantity().multiply(spec.unitPrice()).setScale(Money.SCALE, RoundingMode.HALF_UP);
             invoice.lines.add(new SalesInvoiceLine(invoice, spec.deliveryLineId(), lineNo++,
-                    spec.quantity(), spec.unitPrice()));
+                    spec.quantity(), spec.unitPrice(), lineTotal));
         }
         return invoice;
     }
 
-    /** The amount this invoice posts to AR: {@link #total()} at money scale. */
+    /** The amount this invoice posts to AR — the sum of its stored line totals, each already at
+     *  money scale. */
     public BigDecimal postedTotal() {
         return total().setScale(Money.SCALE, RoundingMode.HALF_UP);
     }
@@ -182,9 +185,13 @@ public class SalesInvoice {
 
     /** One line to build into a new {@link SalesInvoice} — {@code deliveryLineQuantity}/
      *  {@code alreadyBilledOnDeliveryLine} are resolved by the service from the locked
-     *  {@code DeliveryLine} and its prior invoice lines, cross-aggregate. */
+     *  {@code DeliveryLine} and its prior invoice lines, cross-aggregate.
+     *
+     *  <p>{@code quotedLineTotal} is set when the line is priced from its order line's quote
+     *  ({@code SalesOrderLine.amountFor}) and used as-is; when null, the caller named its own
+     *  {@code unitPrice} and the line bills {@code quantity x unitPrice}, rounded once. */
     public record SalesInvoiceLineSpec(
-            UUID deliveryLineId, BigDecimal quantity, BigDecimal unitPrice,
+            UUID deliveryLineId, BigDecimal quantity, BigDecimal unitPrice, BigDecimal quotedLineTotal,
             BigDecimal deliveryLineQuantity, BigDecimal alreadyBilledOnDeliveryLine) {
     }
 }

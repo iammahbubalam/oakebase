@@ -26,8 +26,8 @@ import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.SalesOrderRepository;
 import com.oakebase.sales.internal.service.command.CreateSalesOrderCommand;
 import com.oakebase.sales.internal.service.command.SalesOrderLineCommand;
-import com.oakebase.sales.internal.web.response.SalesOrderLineResponse;
-import com.oakebase.sales.internal.web.response.SalesOrderResponse;
+import com.oakebase.sales.internal.web.view.SalesOrderLineResponse;
+import com.oakebase.sales.internal.web.view.SalesOrderResponse;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -157,7 +157,7 @@ public class SalesOrderService {
                         Map.of("productId", line.productId().toString(), "quantity", line.quantity()));
             }
             specs.add(new SalesOrderLineSpec(line.productId(), line.uomId(),
-                    converted.quantity(), converted.unitCost()));
+                    converted.quantity(), converted.unitCost(), line.quantity(), line.unitPrice()));
         }
 
         String orderNo = preAllocatedOrderNo != null ? preAllocatedOrderNo
@@ -253,7 +253,7 @@ public class SalesOrderService {
      * committed real stock and real intent to bill regardless of how much of it has been delivered,
      * closed or invoiced yet.
      *
-     * <p>Computed per line, in quantities, at the order's own {@code unitPrice} — not as two
+     * <p>Computed per line, in quantities, priced from the order line's own quote — not as two
      * dollar-value sums subtracted from each other. An earlier version summed {@code ordered value}
      * and {@code invoiced value} separately, each at whatever price its own rows happened to carry,
      * and subtracted the totals; invoicing a line above its order price then made the subtraction go
@@ -261,9 +261,9 @@ public class SalesOrderService {
      * an order invoiced above its own price cancelled out real posted AR in this very check). A
      * line's committed quantity is {@code delivered} once the order is {@code CLOSED} (nothing more
      * will ever be delivered against it) or {@code ordered} otherwise; subtracting the line's own
-     * {@code invoiced} quantity and flooring at zero, then pricing the remainder at the order's own
-     * {@code unitPrice}, keeps every figure in this check priced the way the order itself commits to
-     * charging, never the way any one invoice happened to bill it.
+     * {@code invoiced} quantity and flooring at zero, then pricing the remainder from the line's quote
+     * ({@code SalesOrderLine.quotedAmount}, plan 15), keeps every figure in this check priced the way
+     * the order itself commits to charging, never the way any one invoice happened to bill it.
      *
      * <p><strong>Known, accepted gap, not fixed here:</strong> this check reads live with no lock
      * across the customer's other orders (only the one order being confirmed is row-locked), so two
@@ -287,11 +287,14 @@ public class SalesOrderService {
                     SalesOrderStatus status = (SalesOrderStatus) row[0];
                     BigDecimal ordered = (BigDecimal) row[1];
                     BigDecimal delivered = (BigDecimal) row[2];
-                    BigDecimal unitPrice = (BigDecimal) row[3];
-                    BigDecimal invoicedQty = (BigDecimal) row[4];
+                    BigDecimal enteredQuantity = (BigDecimal) row[3];
+                    BigDecimal enteredUnitPrice = (BigDecimal) row[4];
+                    BigDecimal invoicedQty = (BigDecimal) row[5];
                     BigDecimal committedQty = status == SalesOrderStatus.CLOSED ? delivered : ordered;
                     BigDecimal uninvoicedQty = committedQty.subtract(invoicedQty).max(BigDecimal.ZERO);
-                    return uninvoicedQty.multiply(unitPrice);
+                    // Priced from the quote, like everything else the line bills (plan 15).
+                    return SalesOrderLine.quotedAmount(uninvoicedQty, ordered, enteredQuantity,
+                            enteredUnitPrice);
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal projected = outstanding.add(committedElsewhere).add(order.total());
@@ -497,6 +500,6 @@ public class SalesOrderService {
     private static SalesOrderLineResponse toResponse(SalesOrderLine line) {
         return new SalesOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
                 line.getUomId(), line.getOrderedQuantity(), line.getDeliveredQuantity(),
-                line.getUnitPrice());
+                line.getUnitPrice(), line.getEnteredQuantity(), line.getEnteredUnitPrice(), line.lineTotal());
     }
 }

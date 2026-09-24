@@ -59,12 +59,19 @@ CREATE TABLE sales.sales_order_line
     ordered_quantity   numeric(19, 6) NOT NULL,
     delivered_quantity numeric(19, 6) NOT NULL DEFAULT 0,
     unit_price         numeric(19, 4) NOT NULL,
+    -- The quote as the customer placed it, in uom_id: every amount this line bills is derived from
+    -- these, rounded once (plan 15). ordered_quantity/unit_price above are the base-unit view, and
+    -- unit_price is rounded to money scale — deriving amounts from it billed 3 DOZEN @ 100 as 299.9988.
+    entered_quantity   numeric(19, 6) NOT NULL,
+    entered_unit_price numeric(19, 4) NOT NULL,
 
     created_at         timestamptz    NOT NULL DEFAULT now(),
     updated_at         timestamptz    NOT NULL DEFAULT now(),
     version            bigint         NOT NULL DEFAULT 0,
 
     CONSTRAINT sales_order_line_unique UNIQUE (sales_order_id, line_no),
+    CONSTRAINT sales_order_line_entered_quantity_positive CHECK (entered_quantity > 0),
+    CONSTRAINT sales_order_line_entered_price_not_negative CHECK (entered_unit_price >= 0),
     -- Makes a cross-order delivery_line reference structurally impossible — see delivery_line below.
     CONSTRAINT sales_order_line_id_order_unique UNIQUE (id, sales_order_id),
     CONSTRAINT sales_order_line_ordered_positive CHECK (ordered_quantity > 0),
@@ -76,7 +83,7 @@ CREATE TABLE sales.sales_order_line
     -- lock (SalesOrderRepository.findForUpdate) — purchase_order_line's own already-proven lesson.
 );
 
-CREATE INDEX sales_order_line_order_idx ON sales.sales_order_line (sales_order_id);
+-- No separate (sales_order_id) index: sales_order_line_unique leads with it (DoD §5).
 
 -- ---------------------------------------------------------------- delivery
 --
@@ -154,7 +161,7 @@ CREATE TABLE sales.delivery_line
         REFERENCES sales.sales_order_line (id, sales_order_id)
 );
 
-CREATE INDEX delivery_line_delivery_idx ON sales.delivery_line (delivery_id);
+-- No separate (delivery_id) index: the line's composite unique constraint leads with it (DoD §5).
 CREATE INDEX delivery_line_order_line_idx ON sales.delivery_line (sales_order_line_id);
 
 CREATE TRIGGER delivery_line_append_only BEFORE UPDATE OR DELETE ON sales.delivery_line
@@ -192,13 +199,18 @@ CREATE TABLE sales.sales_invoice_line
     line_no          smallint       NOT NULL,
     quantity         numeric(19, 6) NOT NULL,
     unit_price       numeric(19, 4) NOT NULL,
+    -- The amount this line bills, stored once and summed — never re-derived from quantity x
+    -- unit_price, which for a line priced from its order's quote would re-introduce the rounding
+    -- plan 15 removed.
+    line_total       numeric(19, 4) NOT NULL,
 
     CONSTRAINT sales_invoice_line_unique UNIQUE (sales_invoice_id, line_no),
     CONSTRAINT sales_invoice_line_quantity_positive CHECK (quantity > 0),
-    CONSTRAINT sales_invoice_line_unit_price_not_negative CHECK (unit_price >= 0)
+    CONSTRAINT sales_invoice_line_unit_price_not_negative CHECK (unit_price >= 0),
+    CONSTRAINT sales_invoice_line_total_not_negative CHECK (line_total >= 0)
 );
 
-CREATE INDEX sales_invoice_line_invoice_idx ON sales.sales_invoice_line (sales_invoice_id);
+-- No separate (sales_invoice_id) index: sales_invoice_line_unique leads with it (DoD §5).
 -- Backs the INVOICE_EXCEEDS_DELIVERY running-total sum — supplier_invoice_line's own proven index.
 CREATE INDEX sales_invoice_line_delivery_line_idx ON sales.sales_invoice_line (delivery_line_id);
 

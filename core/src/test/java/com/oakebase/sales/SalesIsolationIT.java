@@ -341,8 +341,9 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                 """, UUID.class, organizationA, branchA, warehouseAOther, customerA, unique("SO4"));
         jdbc.update("""
                 INSERT INTO sales.sales_order_line
-                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, unit_price)
-                VALUES (?, 1, ?, ?, 5, 70.0000)
+                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, unit_price,
+                     entered_quantity, entered_unit_price)
+                VALUES (?, 1, ?, ?, 5, 70.0000, 5, 70.0000)
                 """, orderId, product, baseUom);
 
         MvcResult result = asStaff(post(SALES_ORDERS + "/" + orderId + "/confirm")
@@ -365,8 +366,9 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                 """, UUID.class, organizationA, branchA, warehouseAOther, customerA, unique("SO5"));
         UUID lineId = jdbc.queryForObject("""
                 INSERT INTO sales.sales_order_line
-                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, delivered_quantity, unit_price)
-                VALUES (?, 1, ?, ?, 5, 5, 70.0000) RETURNING id
+                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, delivered_quantity, unit_price,
+                     entered_quantity, entered_unit_price)
+                VALUES (?, 1, ?, ?, 5, 5, 70.0000, 5, 70.0000) RETURNING id
                 """, UUID.class, orderId, product, baseUom);
         UUID deliveryId = jdbc.queryForObject("""
                 INSERT INTO sales.delivery
@@ -476,8 +478,9 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                 """, UUID.class, organizationB, foreignBranch(), foreignWarehouse(), foreignCustomer(), unique("FSO"));
         UUID foreignLine = jdbc.queryForObject("""
                 INSERT INTO sales.sales_order_line
-                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, unit_price)
-                VALUES (?, 1, ?, ?, 5, 70.0000) RETURNING id
+                    (sales_order_id, line_no, product_id, uom_id, ordered_quantity, unit_price,
+                     entered_quantity, entered_unit_price)
+                VALUES (?, 1, ?, ?, 5, 70.0000, 5, 70.0000) RETURNING id
                 """, UUID.class, foreignOrder, foreignProduct(), baseUom);
 
         String foreignAttempt = """

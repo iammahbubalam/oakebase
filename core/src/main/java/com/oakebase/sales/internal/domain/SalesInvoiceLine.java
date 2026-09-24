@@ -45,16 +45,21 @@ public class SalesInvoiceLine {
     @Column(name = "unit_price", nullable = false, updatable = false)
     private BigDecimal unitPrice;
 
+    /** What this line bills — stored once and summed, never re-derived (plan 15). */
+    @Column(name = "line_total", nullable = false, updatable = false)
+    private BigDecimal lineTotal;
+
     protected SalesInvoiceLine() {
     }
 
     SalesInvoiceLine(SalesInvoice salesInvoice, UUID deliveryLineId, int lineNo, BigDecimal quantity,
-                     BigDecimal unitPrice) {
+                     BigDecimal unitPrice, BigDecimal lineTotal) {
         this.salesInvoice = salesInvoice;
         this.deliveryLineId = deliveryLineId;
         this.lineNo = (short) lineNo;
         this.quantity = Amounts.requirePositive(quantity, "quantity");
         this.unitPrice = Amounts.requireNonNegative(unitPrice, "unitPrice");
+        this.lineTotal = Amounts.requireNonNegative(lineTotal, "lineTotal");
     }
 
     public UUID getId() {
@@ -78,7 +83,7 @@ public class SalesInvoiceLine {
     }
 
     public BigDecimal getLineTotal() {
-        return quantity.multiply(unitPrice);
+        return lineTotal;
     }
 
     @Override

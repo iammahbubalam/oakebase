@@ -113,8 +113,7 @@ public class SalesOrder extends AuditableEntity {
                 sourceTemplateId, orderNo, occurredAt, memo);
         int lineNo = 1;
         for (SalesOrderLineSpec spec : lineSpecs) {
-            order.lines.add(new SalesOrderLine(order, lineNo++, spec.productId(), spec.uomId(),
-                    spec.orderedQuantity(), spec.unitPrice()));
+            order.lines.add(new SalesOrderLine(order, lineNo++, spec));
         }
         return order;
     }

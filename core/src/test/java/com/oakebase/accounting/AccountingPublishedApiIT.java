@@ -1,6 +1,7 @@
 package com.oakebase.accounting;
 
 import com.oakebase.accounting.api.command.PaymentAllocationService;
+import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.query.SupplierExposureQuery;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code SupplierExposureQuery} — exercised directly, seeded with raw SQL so the fixture cannot
  * agree with a bug in the posting path.
  */
-@DisplayName("accounting published API — ledger reads")
+@DisplayName("accounting published API — ledger reads and the period check")
 class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
     @Autowired
@@ -44,6 +46,8 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     private SupplierExposureQuery supplierExposure;
     @Autowired
     private PaymentAllocationService allocationService;
+    @Autowired
+    private PostingService posting;
 
     private UUID organization;
     private UUID fiscalYear;
@@ -456,5 +460,30 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         assertThat(lines).hasSize(1);
         assertThat(lines.get(0).documentType()).isEqualTo("SALES_INVOICE");
         assertThat(lines).noneMatch(line -> "RECEIPT".equals(line.documentType()));
+    }
+
+    // ---------------------------------------------------------------- PostingService.requireOpenPeriod
+
+    @Test
+    @DisplayName("requireOpenPeriod: passes inside an open period, refuses a closed one and a date "
+            + "no period covers — exactly as post would, without posting anything")
+    void requireOpenPeriodMatchesPost() {
+        Instant insideTheYear = Instant.parse("2026-09-22T09:00:00Z");
+
+        posting.requireOpenPeriod(organization, insideTheYear);
+
+        assertThatThrownBy(() -> posting.requireOpenPeriod(organization, Instant.parse("1999-01-01T09:00:00Z")))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("ACCOUNTING.NO_PERIOD_FOR_DATE");
+
+        jdbc.update("UPDATE accounting.fiscal_period SET status = 'CLOSED', closed_at = now() WHERE id = ?", period);
+        assertThatThrownBy(() -> posting.requireOpenPeriod(organization, insideTheYear))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("ACCOUNTING.PERIOD_CLOSED");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM accounting.journal_entry WHERE organization_id = ?",
+                Integer.class, organization)).isZero();
     }
 }

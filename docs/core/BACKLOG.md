@@ -297,14 +297,14 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   written as though the endpoint were idempotent when it isn't — correct the doc, or decide this one
   master-data endpoint should actually honor the header (inconsistent with the rest of the module's
   master data if so).
-- [ ] **UoM rounding bug — needs a human design decision, not a code fix.** Found by the fifth
-  `module-auditor`/`definition-of-done-auditor` round (2026-09-24), deliberately left unfixed: rule 8
-  (money is `NUMERIC(19,4)`, quantity `NUMERIC(19,6)`, non-negotiable) means the fix shape needs a
-  real decision, not a unilateral one mid-audit-round. Closing it needs either a schema change (widen
-  a `NUMERIC` scale somewhere in the `sales` posting path) or an architectural change (store an
-  authoritative total rather than deriving one from rounded per-line amounts). Not detailed further
-  here — see the 2026-09-24 "fifth round" decision-log entry for what triggered the finding; read
-  that live-reproduction before picking a fix shape, don't design from this one-line summary alone.
+- [ ] **Split deliveries of one order line can drift by 0.0001 per extra delivery.** Plan 15 prices an
+  invoice line from its order line's quote cumulatively *per delivery line* (the row the invoice has
+  locked), so billing one delivery in any number of parts adds up exactly, and a single full delivery
+  (every quick sale) is exact. An order line delivered in several deliveries rounds each delivery's
+  share once, so the total can differ from the quote by at most 0.0001 per extra delivery when the
+  shares don't divide evenly. Exact across deliveries needs the order line locked while invoicing —
+  a new lock in the invoice path's order, deliberately not added without a concurrency pass.
+- [ ] `purchasing` still uses `internal/web/response`; guide §1 says `web/view` (sales moved in plan 15).
 - [ ] `SalesConcurrencyIT`'s round-4 deadlock-avoidance test (and the two round-5 quick-sale ones)
   prove the race doesn't crash or deadlock, but not that the race was actually contended — a
   blocker-connection/`pg_stat_activity` pattern (hold one thread mid-transaction via a raw connection,
