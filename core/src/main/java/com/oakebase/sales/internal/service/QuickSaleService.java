@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_NOTHING_TO_PAY;
 import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_METHOD_REQUIRED;
 
 /**
@@ -123,6 +124,13 @@ public class QuickSaleService {
                     "amountPaidNow is " + command.amountPaidNow() + " but no paymentMethod was given");
         }
         boolean paysNow = command.amountPaidNow() != null && command.amountPaidNow().signum() > 0;
+        // A free sale posts no AR entry, so a receipt against it could only fail later, after every
+        // lock, as a 404 naming an invoice the caller never saw (module-auditor, seventh pass).
+        // Quantities are always positive, so the invoice totals zero exactly when every price does.
+        if (paysNow && command.lines().stream().allMatch(line -> line.unitPrice().signum() == 0)) {
+            throw new DomainException(QUICK_SALE_NOTHING_TO_PAY,
+                    "amountPaidNow is " + command.amountPaidNow() + " but every line is priced at zero");
+        }
 
         // Before any lock is taken — see this class's own javadoc.
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));

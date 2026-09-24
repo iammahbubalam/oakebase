@@ -43,6 +43,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.oakebase.sales.internal.error.SalesError.CREDIT_LIMIT_EXCEEDED;
+import static com.oakebase.sales.internal.error.SalesError.QUANTITY_BELOW_BASE_UNIT_PRECISION;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_NOT_FOUND;
 
 /**
@@ -147,6 +148,14 @@ public class SalesOrderService {
                             "product " + line.productId() + " has no base unit"));
             ConvertedLine converted = uomConverter.convert(line.productId(), line.quantity(),
                     line.unitPrice(), line.uomId(), baseUom);
+            // A positive quantity can round to zero converting into the base unit (0.0004 of a
+            // unit worth 0.001 base, at quantity scale 6) — refused by name here, not left to the
+            // aggregate's programming-error guard (module-auditor, seventh pass).
+            if (converted.quantity().signum() == 0) {
+                throw new DomainException(QUANTITY_BELOW_BASE_UNIT_PRECISION,
+                        line.quantity() + " of unit " + line.uomId() + " rounds to zero in the base unit",
+                        Map.of("productId", line.productId().toString(), "quantity", line.quantity()));
+            }
             specs.add(new SalesOrderLineSpec(line.productId(), line.uomId(),
                     converted.quantity(), converted.unitCost()));
         }

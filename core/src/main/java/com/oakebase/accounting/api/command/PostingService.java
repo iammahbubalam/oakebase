@@ -33,4 +33,15 @@ public interface PostingService {
      * {@code occurredAt} must land in an open period.
      */
     JournalEntryView reverse(UUID entryId, Instant occurredAt);
+
+    /**
+     * Refuses {@code occurredAt} exactly as {@link #post} would — no fiscal period covering it, or
+     * a closed one — without posting anything, and takes the same period lock {@code post} does.
+     * For a document that is dated in the books but has no value to post (a zero-cost delivery,
+     * a free invoice): skipping {@code post} must not also skip the calendar.
+     *
+     * @throws com.oakebase.platform.api.error.DomainException
+     *         {@code ACCOUNTING.NO_PERIOD_FOR_DATE} or {@code ACCOUNTING.PERIOD_CLOSED}
+     */
+    void requireOpenPeriod(UUID organizationId, Instant occurredAt);
 }

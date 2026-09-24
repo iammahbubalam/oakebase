@@ -5,6 +5,7 @@ import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
@@ -276,7 +277,8 @@ public class GoodsReceiptService {
                     "GRN", saved.getId(), saved.getOccurredAt()));
         }
 
-        JournalEntryView originalEntry = ledger.entriesForDocument("GRN", original.getId()).stream()
+        JournalEntryView originalEntry = ledger.entriesForDocument(SourceDocType.GRN, original.getId())
+                .stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
                         "goods receipt " + original.getGrnNo() + " has no journal entry to reverse"));
@@ -313,7 +315,7 @@ public class GoodsReceiptService {
                         null, null, null, "Goods receipt " + receipt.getGrnNo()));
 
         posting.post(new JournalCommand(receipt.getOrganizationId(), receipt.getBranchId(),
-                receipt.getOccurredAt(), "GRN", receipt.getId(),
+                receipt.getOccurredAt(), SourceDocType.GRN, receipt.getId(),
                 "Goods receipt " + receipt.getGrnNo(), lines));
     }
 

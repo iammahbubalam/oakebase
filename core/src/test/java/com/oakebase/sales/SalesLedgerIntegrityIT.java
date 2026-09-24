@@ -318,6 +318,123 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         assertThat(onHand(product)).isEqualByComparingTo("100");
     }
 
+    // Zero-value documents post nothing, but must still respect the fiscal calendar — module-auditor
+    // and definition-of-done-auditor, seventh pass: each of these was accepted before the fix.
+
+    @Test
+    @DisplayName("Test 8: a zero-cost delivery into a closed period is refused and writes nothing")
+    void zeroCostDeliveryIntoClosedPeriodIsRefused() throws Exception {
+        UUID[] order = confirmedOrder(zeroCostProduct, "10", "5.0000");
+        closePeriod();
+
+        MvcResult delivered = deliver(order[0], order[1], "10");
+
+        assertThat(delivered.getResponse().getStatus()).isEqualTo(422);
+        assertThat(body(delivered).get("code").stringValue()).isEqualTo("ACCOUNTING.PERIOD_CLOSED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.delivery WHERE sales_order_id = ?",
+                Integer.class, order[0])).isZero();
+        assertThat(onHand(zeroCostProduct)).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("Test 8: a zero-cost delivery dated where no fiscal period exists is refused")
+    void zeroCostDeliveryWithNoPeriodIsRefused() throws Exception {
+        UUID[] order = confirmedOrder(zeroCostProduct, "10", "5.0000");
+
+        MvcResult delivered = postJson(DELIVERIES, """
+                {"salesOrderId":"%s","occurredAt":"1999-01-01T09:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":10}]}
+                """.formatted(order[0], order[1]));
+
+        assertThat(delivered.getResponse().getStatus()).isEqualTo(422);
+        assertThat(body(delivered).get("code").stringValue()).isEqualTo("ACCOUNTING.NO_PERIOD_FOR_DATE");
+        assertThat(onHand(zeroCostProduct)).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("Test 8: reversing a zero-cost delivery into a closed period is refused")
+    void zeroCostReversalIntoClosedPeriodIsRefused() throws Exception {
+        UUID[] order = confirmedOrder(zeroCostProduct, "10", "5.0000");
+        UUID deliveryId = UUID.fromString(body(deliver(order[0], order[1], "10")).get("id").stringValue());
+        closePeriod();
+
+        MvcResult reversed = reverse(deliveryId);
+
+        assertThat(reversed.getResponse().getStatus()).isEqualTo(422);
+        assertThat(body(reversed).get("code").stringValue()).isEqualTo("ACCOUNTING.PERIOD_CLOSED");
+        assertThat(onHand(zeroCostProduct)).isEqualByComparingTo("90");
+    }
+
+    @Test
+    @DisplayName("Test 8: a free invoice into a closed period is refused and writes nothing")
+    void freeInvoiceIntoClosedPeriodIsRefused() throws Exception {
+        UUID[] order = confirmedOrder(product, "2", "0.0000");
+        UUID deliveryLineId = UUID.fromString(
+                body(deliver(order[0], order[1], "2")).get("lines").get(0).get("id").stringValue());
+        closePeriod();
+
+        MvcResult invoiced = invoice(deliveryLineId, "2", "0.0000");
+
+        assertThat(invoiced.getResponse().getStatus()).isEqualTo(422);
+        assertThat(body(invoiced).get("code").stringValue()).isEqualTo("ACCOUNTING.PERIOD_CLOSED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_invoice WHERE customer_id = ?",
+                Integer.class, customer)).isZero();
+    }
+
+    @Test
+    @DisplayName("a quick sale of free goods that also takes a payment is refused by name, writing nothing")
+    void freeQuickSaleWithPaymentIsRefused() throws Exception {
+        MvcResult result = postJson(QUICK_SALE, """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":0}],
+                 "amountPaidNow":10.0000,"paymentMethod":"CASH"}
+                """.formatted(organization, branch, warehouse, customer, zeroCostProduct, baseUom));
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_NOTHING_TO_PAY");
+        assertThat(onHand(zeroCostProduct)).isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("a receipt against the customer's own free invoice says there is nothing to pay, not 'not found'")
+    void receiptAgainstFreeInvoiceIsNotPayable() throws Exception {
+        UUID[] order = confirmedOrder(product, "2", "0.0000");
+        UUID deliveryLineId = UUID.fromString(
+                body(deliver(order[0], order[1], "2")).get("lines").get(0).get("id").stringValue());
+        UUID invoiceId = UUID.fromString(body(invoice(deliveryLineId, "2", "0.0000")).get("id").stringValue());
+
+        MvcResult receipt = postJson("/api/v1/customer-receipts", """
+                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":10.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
+                 "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, customer, invoiceId));
+
+        assertThat(receipt.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(receipt).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_PAYABLE");
+    }
+
+    @Test
+    @DisplayName("an order quantity that rounds to zero in the base unit is refused by name")
+    void quantityBelowBaseUnitPrecisionIsRefused() throws Exception {
+        UUID millilitre = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name) VALUES (?, 'Millilitre') RETURNING id
+                """, UUID.class, unique("ML"));
+        jdbc.update("""
+                INSERT INTO catalog.uom_conversion (product_id, from_uom_id, to_uom_id, factor)
+                VALUES (?, ?, ?, 0.001)
+                """, product, millilitre, baseUom);
+
+        MvcResult created = postJson(SALES_ORDERS, """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":0.0004,"unitPrice":1.0000}]}
+                """.formatted(organization, branch, warehouse, customer, product, millilitre));
+
+        assertThat(created.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(created).get("code").stringValue()).isEqualTo("SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION");
+    }
+
     // ---------------------------------------------------------------- Test 2
 
     @Test

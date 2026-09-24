@@ -1,11 +1,16 @@
 package com.oakebase.sales;
 
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.sales.api.type.Frequency;
+import com.oakebase.sales.api.type.PaymentMethod;
 import com.oakebase.sales.api.type.SalesOrderStatus;
-import com.oakebase.sales.internal.domain.SalesOrder;
-import com.oakebase.sales.internal.domain.SalesOrder.DeliveryLine;
-import com.oakebase.sales.internal.domain.SalesInvoice;
+import com.oakebase.sales.internal.domain.CustomerReceipt;
+import com.oakebase.sales.internal.domain.Delivery;
+import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
+import com.oakebase.sales.internal.domain.SalesInvoice;
+import com.oakebase.sales.internal.domain.SalesOrder.DeliveryLine;
+import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
 import com.oakebase.sales.internal.error.SalesError;
 import org.junit.jupiter.api.DisplayName;
@@ -295,6 +300,59 @@ class SalesRulesTest {
             assertThatThrownBy(() -> invoice("0", "70.0000")).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> invoice("2", "-1")).isInstanceOf(IllegalArgumentException.class);
             assertThat(invoice("2", "0").total()).isEqualByComparingTo("0");
+        }
+
+        @Test
+        @DisplayName("a delivery line with a non-positive quantity or negative cost is refused; its "
+                + "cost total is each line rounded to money scale, then summed")
+        void deliveryLineSignsAndTotal() {
+            Delivery delivery = Delivery.open(ORG, BRANCH, WAREHOUSE, CUSTOMER, UUID.randomUUID(),
+                    "DLV-1", WHEN, null, null);
+            UUID orderLine = UUID.randomUUID();
+
+            assertThatThrownBy(() -> delivery.addLine(orderLine, PRODUCT, UOM, null, BigDecimal.ZERO,
+                    new BigDecimal("50"))).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> delivery.addLine(orderLine, PRODUCT, UOM, null, new BigDecimal("-1"),
+                    new BigDecimal("50"))).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> delivery.addLine(orderLine, PRODUCT, UOM, null, BigDecimal.ONE,
+                    new BigDecimal("-0.0001"))).isInstanceOf(IllegalArgumentException.class);
+
+            // 0.00004 x 1.0000 rounds to 0.0000 per line, so two such lines total zero — the same
+            // figure DeliveryService posts (and skips posting on).
+            delivery.addLine(orderLine, PRODUCT, UOM, null, new BigDecimal("0.00004"), new BigDecimal("1.0000"));
+            delivery.addLine(orderLine, PRODUCT, UOM, null, new BigDecimal("0.00004"), new BigDecimal("1.0000"));
+            assertThat(delivery.totalCost()).isEqualByComparingTo("0");
+            delivery.addLine(orderLine, PRODUCT, UOM, null, new BigDecimal("3"), new BigDecimal("50.1234"));
+            assertThat(delivery.totalCost()).isEqualByComparingTo("150.3702");
+        }
+
+        @Test
+        @DisplayName("a receipt amount must be positive")
+        void receiptAmountSign() {
+            for (String amount : new String[] {"0", "-1"}) {
+                assertThatThrownBy(() -> CustomerReceipt.record(ORG, BRANCH, CUSTOMER, "RCT-1",
+                        new BigDecimal(amount), PaymentMethod.CASH, null, WHEN, null, null))
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
+        }
+
+        @Test
+        @DisplayName("a recurring template needs a positive quantity and a non-negative price, on "
+                + "create and on update; no price at all is allowed")
+        void templateSigns() {
+            assertThatThrownBy(() -> template("0", "70")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> template("5", "-1")).isInstanceOf(IllegalArgumentException.class);
+
+            RecurringOrderTemplate template = template("5", null);
+            assertThat(template.getUnitPrice()).isNull();
+            assertThatThrownBy(() -> template.update(new BigDecimal("-2"), null, Frequency.DAILY, null, null))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        private RecurringOrderTemplate template(String quantity, String unitPrice) {
+            return RecurringOrderTemplate.create(ORG, BRANCH, WAREHOUSE, CUSTOMER, PRODUCT, UOM,
+                    new BigDecimal(quantity), unitPrice == null ? null : new BigDecimal(unitPrice),
+                    Frequency.DAILY, null, null);
         }
 
         private SalesInvoice invoice(String quantity, String unitPrice) {

@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.domain;
 
+import com.oakebase.shared.Money;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,6 +11,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 
 /**
@@ -121,8 +123,9 @@ public class DeliveryLine {
         return unitCost;
     }
 
+    /** This line's cost at money scale — the amount its share of the COGS entry carries. */
     public BigDecimal totalCost() {
-        return quantity.multiply(unitCost);
+        return quantity.multiply(unitCost).setScale(Money.SCALE, RoundingMode.HALF_UP);
     }
 
     @Override

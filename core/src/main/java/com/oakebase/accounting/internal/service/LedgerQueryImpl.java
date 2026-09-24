@@ -6,6 +6,7 @@ import com.oakebase.accounting.api.query.SupplierExposureQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.AccountType;
 import com.oakebase.accounting.api.type.NormalBalance;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.accounting.api.view.JournalEntryView;
@@ -98,13 +99,13 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                 GROUP BY invoice_journal_entry_id
             ) alloc ON alloc.invoice_journal_entry_id = je.id
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.credit > 0
-              AND je.source_doc_type IN ('SUPPLIER_INVOICE', 'DIRECT_PURCHASE')
+              AND je.source_doc_type IN ('%1$s', '%2$s')
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
             UNION ALL
 
-            SELECT je.occurred_at, 'PAYMENT' AS document_type, je.source_doc_id AS document_id,
+            SELECT je.occurred_at, '%3$s' AS document_type, je.source_doc_id AS document_id,
                    je.entry_no AS reference, jl.debit AS amount,
                    CAST(NULL AS numeric) AS amount_outstanding,
                    invoice_entry.source_doc_type AS settled_document_type,
@@ -115,12 +116,13 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
             LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.debit > 0
-              AND je.source_doc_type = 'PAYMENT'
+              AND je.source_doc_type = '%3$s'
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
             ORDER BY occurred_at ASC, reference ASC
-            """;
+            """.formatted(SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE,
+                    SourceDocType.PAYMENT); // compile-time constants, never caller input
 
     private static final RowMapper<SupplierStatementLine> SUPPLIER_STATEMENT_ROW = (rs, n) ->
             new SupplierStatementLine(
@@ -156,13 +158,13 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                 GROUP BY invoice_journal_entry_id
             ) alloc ON alloc.invoice_journal_entry_id = je.id
             WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.debit > 0
-              AND je.source_doc_type = 'SALES_INVOICE'
+              AND je.source_doc_type = '%1$s'
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
             UNION ALL
 
-            SELECT je.occurred_at, 'RECEIPT' AS document_type, je.source_doc_id AS document_id,
+            SELECT je.occurred_at, '%2$s' AS document_type, je.source_doc_id AS document_id,
                    je.entry_no AS reference, jl.credit AS amount,
                    CAST(NULL AS numeric) AS amount_outstanding,
                    invoice_entry.source_doc_type AS settled_document_type,
@@ -173,12 +175,12 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
             LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
             WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.credit > 0
-              AND je.source_doc_type = 'RECEIPT'
+              AND je.source_doc_type = '%2$s'
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
               AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
             ORDER BY occurred_at ASC, reference ASC
-            """;
+            """.formatted(SourceDocType.SALES_INVOICE, SourceDocType.RECEIPT); // constants, never input
 
     private static final RowMapper<CustomerStatementLine> CUSTOMER_STATEMENT_ROW = (rs, n) ->
             new CustomerStatementLine(

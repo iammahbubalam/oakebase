@@ -4,6 +4,7 @@ import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -13,10 +14,11 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.internal.domain.DeliveryLine;
-import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
+import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesInvoiceLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
+import com.oakebase.sales.internal.persistence.DeliveryBillingFacts;
 import com.oakebase.sales.internal.persistence.DeliveryLineRepository;
 import com.oakebase.sales.internal.persistence.DeliveryRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceLineRepository;
@@ -39,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_LINE_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.DELIVERY_LINE_NOT_INVOICEABLE;
@@ -62,7 +65,7 @@ import static com.oakebase.sales.internal.error.SalesError.SALES_INVOICE_NOT_FOU
 @Transactional(readOnly = true)
 public class SalesInvoiceService {
 
-    private static final String SOURCE_DOC_TYPE = "SALES_INVOICE";
+    private static final String SOURCE_DOC_TYPE = SourceDocType.SALES_INVOICE;
 
     private final SalesInvoiceRepository invoices;
     private final SalesInvoiceLineRepository invoiceLines;
@@ -148,19 +151,32 @@ public class SalesInvoiceService {
         List<UUID> distinctLineIds = command.lines().stream()
                 .map(SalesInvoiceLineCommand::deliveryLineId).distinct().sorted().toList();
         Map<UUID, DeliveryLine> lockedLines = new LinkedHashMap<>();
-        Set<UUID> touchedWarehouseIds = new LinkedHashSet<>();
         for (UUID deliveryLineId : distinctLineIds) {
             DeliveryLine line = deliveryLines.findForUpdate(deliveryLineId)
                     .orElseThrow(() -> DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line",
                             deliveryLineId));
-            UUID deliveryCustomerId = deliveries.findCustomerIdById(line.getDeliveryId())
-                    .orElseThrow(() -> new IllegalStateException(
-                            "delivery line " + line.getId() + " has no parent delivery"));
-            if (!deliveryCustomerId.equals(command.customerId())) {
+            lockedLines.put(deliveryLineId, line);
+        }
+
+        // Everything else about those lines, read once for the whole invoice now that every line
+        // is locked — module-auditor, seventh pass: this was about five single-row queries per
+        // line, all under the locks above.
+        Set<UUID> deliveryIds = lockedLines.values().stream()
+                .map(DeliveryLine::getDeliveryId).collect(Collectors.toSet());
+        Map<UUID, DeliveryBillingFacts> factsByDelivery = deliveries.findBillingFacts(deliveryIds).stream()
+                .collect(Collectors.toMap(DeliveryBillingFacts::id, facts -> facts));
+        Set<UUID> reversedDeliveries = deliveries.findReversedAmong(deliveryIds);
+        Set<UUID> touchedWarehouseIds = new LinkedHashSet<>();
+        for (DeliveryLine line : lockedLines.values()) {
+            DeliveryBillingFacts facts = factsByDelivery.get(line.getDeliveryId());
+            if (facts == null) {
+                throw new IllegalStateException("delivery line " + line.getId() + " has no parent delivery");
+            }
+            if (!facts.customerId().equals(command.customerId())) {
                 // Same code a genuinely nonexistent id gets (rule 16) — a real delivery line
                 // belonging to a delivery for a different customer must not be distinguishable from
                 // one that simply isn't there.
-                throw DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line", deliveryLineId);
+                throw DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line", line.getId());
             }
             // CRITICAL (module-auditor, live): neither half of a reversal pair may ever be billed.
             // A delivery that has been reversed no longer represents goods that left the warehouse —
@@ -169,27 +185,26 @@ public class SalesInvoiceService {
             // reversed, so AR and revenue posted for stock physically back on the shelf. The mirror
             // (reversal) delivery's own lines are equally unbillable — they represent goods coming
             // back, not going out, even though DeliveryLine.quantity is stored positive for both.
-            if (deliveries.existsByReversalOfId(line.getDeliveryId())
-                    || deliveries.findReversalOfIdById(line.getDeliveryId()).isPresent()) {
+            if (reversedDeliveries.contains(facts.id()) || facts.reversalOfId() != null) {
                 throw new DomainException(DELIVERY_LINE_NOT_INVOICEABLE,
-                        "delivery line " + deliveryLineId + "'s delivery has been reversed, or is "
+                        "delivery line " + line.getId() + "'s delivery has been reversed, or is "
                                 + "itself a reversal, and cannot be billed");
             }
-            UUID warehouseId = deliveries.findWarehouseIdById(line.getDeliveryId())
-                    .orElseThrow(() -> new IllegalStateException(
-                            "delivery line " + line.getId() + " has no parent delivery"));
-            touchedWarehouseIds.add(warehouseId);
-            lockedLines.put(deliveryLineId, line);
+            touchedWarehouseIds.add(facts.warehouseId());
         }
         for (UUID warehouseId : touchedWarehouseIds) {
             authorization.require(SalesPermission.SELL, ScopeRef.warehouse(warehouseId));
         }
 
+        Map<UUID, BigDecimal> billedBefore = new LinkedHashMap<>();
+        for (Object[] row : invoiceLines.sumQuantityByDeliveryLineIds(distinctLineIds)) {
+            billedBefore.put((UUID) row[0], (BigDecimal) row[1]);
+        }
         Map<UUID, BigDecimal> billedSoFar = new LinkedHashMap<>();
         List<SalesInvoiceLineSpec> specs = new ArrayList<>();
         for (SalesInvoiceLineCommand line : command.lines()) {
             DeliveryLine deliveryLine = lockedLines.get(line.deliveryLineId());
-            BigDecimal alreadyBilled = invoiceLines.sumQuantityByDeliveryLineId(deliveryLine.getId())
+            BigDecimal alreadyBilled = billedBefore.getOrDefault(deliveryLine.getId(), BigDecimal.ZERO)
                     .add(billedSoFar.getOrDefault(deliveryLine.getId(), BigDecimal.ZERO));
             specs.add(new SalesInvoiceLineSpec(deliveryLine.getId(), line.quantity(), line.unitPrice(),
                     deliveryLine.getQuantity(), alreadyBilled));
@@ -220,11 +235,14 @@ public class SalesInvoiceService {
      *  amount — net only, no VAT line (plan 14's "Why").
      *
      *  <p>Nothing is posted for a zero-total invoice (free goods): accounting refuses an all-zero
-     *  line, and nothing is owed. Such an invoice has no AR entry, so it reads as {@code PAID}
-     *  ({@code SalesPaymentStatusReader}) and cannot be named by a receipt. */
+     *  line, and nothing is owed. The date is still checked against the fiscal calendar, exactly
+     *  as posting would (see {@code DeliveryService.postCogsJournalEntry}). Such an invoice has no
+     *  AR entry, so it reads as {@code PAID} ({@code SalesPaymentStatusReader}) and cannot be
+     *  named by a receipt ({@code SALES.PAID_DOCUMENT_NOT_PAYABLE}). */
     private void postSalesInvoiceJournalEntry(SalesInvoice invoice) {
         BigDecimal total = invoice.total().setScale(Money.SCALE, RoundingMode.HALF_UP);
         if (total.signum() == 0) {
+            posting.requireOpenPeriod(invoice.getOrganizationId(), invoice.getOccurredAt());
             return;
         }
         UUID arAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AR_CONTROL);

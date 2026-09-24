@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_ALREADY_CLOSED;
 import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_ALREADY_OPEN;
+import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_CLOSED;
 
 /**
  * One month of a {@link FiscalYear}. Created only by the year (twelve at once, contiguous), never
@@ -104,6 +105,14 @@ public class FiscalPeriod {
 
     public boolean isOpen() {
         return status == FiscalStatus.OPEN;
+    }
+
+    /** Refuses anything dated into this period once it is closed — the one statement of that rule,
+     *  used by journal posting/reversal and by {@code PostingService.requireOpenPeriod}. */
+    public void requireOpen() {
+        if (!isOpen()) {
+            throw new DomainException(PERIOD_CLOSED, "fiscal period " + periodNo + " is closed");
+        }
     }
 
     /** Inclusive both ends — the period covers whole days. */

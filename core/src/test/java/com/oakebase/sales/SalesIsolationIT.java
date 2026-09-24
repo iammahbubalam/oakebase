@@ -762,15 +762,14 @@ class SalesIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("quick-sale refuses a caller without SELL before touching any document counter — "
-            + "with the SO- counter row held by another transaction, the refusal is an immediate "
-            + "403, not a 503 after waiting out the lock")
-    void quickSaleChecksPermissionBeforeLockingCounters() throws Exception {
-        UUID readOnlyAccount = TestIdentities.account(jdbc, "readonly", organizationA);
-        UUID readOnlyRole = TestIdentities.role(jdbc, "SALR", "Sales Read Only", organizationA,
-                "SALES.READ");
-        TestIdentities.assign(jdbc, readOnlyAccount, readOnlyRole, "ORGANIZATION", organizationA);
-        String readOnlyBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, readOnlyAccount);
+    @DisplayName("quick-sale refuses a caller missing SELL, READ, or (when paying) RECEIVE before "
+            + "touching any document counter — with the SO- counter row held by another transaction, "
+            + "each refusal is an immediate 403, not a 503 after waiting out the lock")
+    void quickSaleChecksEveryPermissionBeforeLockingCounters() throws Exception {
+        String readOnly = bearerWith("SALR", "ORGANIZATION", organizationA, "SALES.READ");
+        String sellWithoutRead = bearerWith("SALS", "WAREHOUSE", warehouseA, "SALES.SELL");
+        String sellAndReadWithoutReceive = bearerWith("SALN", "ORGANIZATION", organizationA,
+                "SALES.READ", "SALES.SELL");
         jdbc.update("""
                 INSERT INTO platform.document_sequence (branch_id, series, prefix) VALUES (?, 'SALES_ORDER', 'SO-')
                 ON CONFLICT DO NOTHING
@@ -781,22 +780,39 @@ class SalesIsolationIT extends AbstractIntegrationTest {
             statement.execute("SELECT 1 FROM platform.document_sequence WHERE branch_id = '"
                     + organizationA + "' AND series = 'SALES_ORDER' FOR UPDATE");
 
-            MvcResult result = mvc.perform(post(QUICK_SALE)
-                            .header(HttpHeaders.AUTHORIZATION, readOnlyBearer)
-                            .header("Idempotency-Key", key())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
-                                     "occurredAt":"2026-09-22T14:00:00Z",
-                                     "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]}
-                                    """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom)))
-                    .andReturn();
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(403);
-            assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
-                    .isEqualTo("COMMON.FORBIDDEN");
+            assertForbidden(quickSaleAs(readOnly, false), "no SELL");
+            assertForbidden(quickSaleAs(sellWithoutRead, false), "SELL but no organization READ");
+            assertForbidden(quickSaleAs(sellAndReadWithoutReceive, true), "paying without RECEIVE");
             holder.rollback();
         }
+    }
+
+    private String bearerWith(String roleCode, String scopeType, UUID scopeId, String... permissions) {
+        UUID account = TestIdentities.account(jdbc, roleCode.toLowerCase(), organizationA);
+        UUID role = TestIdentities.role(jdbc, roleCode, roleCode, organizationA, permissions);
+        TestIdentities.assign(jdbc, account, role, scopeType, scopeId);
+        return "Bearer " + tokens.issue(PrincipalType.STAFF, account);
+    }
+
+    private MvcResult quickSaleAs(String bearer, boolean paying) throws Exception {
+        String payment = paying ? ",\"amountPaidNow\":150.0000,\"paymentMethod\":\"CASH\"" : "";
+        return mvc.perform(post(QUICK_SALE)
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                                 "occurredAt":"2026-09-22T14:00:00Z",
+                                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]%s}
+                                """.formatted(organizationA, branchA, warehouseA, customerA, product, baseUom,
+                                payment)))
+                .andReturn();
+    }
+
+    private static void assertForbidden(MvcResult result, String why) throws Exception {
+        assertThat(result.getResponse().getStatus()).as(why).isEqualTo(403);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .as(why).isEqualTo("COMMON.FORBIDDEN");
     }
 
     // ---------------------------------------------------------------- helpers for foreign fixtures

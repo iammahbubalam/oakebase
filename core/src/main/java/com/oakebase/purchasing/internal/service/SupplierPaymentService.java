@@ -6,6 +6,7 @@ import com.oakebase.accounting.api.command.PaymentAllocationService;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.platform.api.audit.AuditLog;
@@ -128,7 +129,7 @@ public class SupplierPaymentService {
 
     public SupplierPaymentResponse getById(UUID id) {
         SupplierPayment payment = requireReadable(id);
-        JournalEntryView paymentEntry = ledger.entriesForDocument("PAYMENT", payment.getId())
+        JournalEntryView paymentEntry = ledger.entriesForDocument(SourceDocType.PAYMENT, payment.getId())
                 .stream().findFirst()
                 .orElseThrow(() -> new IllegalStateException(
                         "supplier payment " + id + " was never posted to the ledger"));
@@ -154,7 +155,7 @@ public class SupplierPaymentService {
                         null, null, null, null, null, "Payment " + payment.getPaymentNo()));
 
         return posting.post(new JournalCommand(payment.getOrganizationId(), payment.getBranchId(),
-                payment.getOccurredAt(), "PAYMENT", payment.getId(),
+                payment.getOccurredAt(), SourceDocType.PAYMENT, payment.getId(),
                 "Payment " + payment.getPaymentNo(), lines));
     }
 

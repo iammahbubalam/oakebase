@@ -5,6 +5,7 @@ import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
@@ -37,7 +38,6 @@ import com.oakebase.sales.internal.service.command.DeliveryLineCommand;
 import com.oakebase.sales.internal.service.command.RecordDeliveryCommand;
 import com.oakebase.sales.internal.web.response.DeliveryLineResponse;
 import com.oakebase.sales.internal.web.response.DeliveryResponse;
-import com.oakebase.shared.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -45,7 +45,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -252,8 +251,8 @@ public class DeliveryService {
         // overstated for goods that no longer left the warehouse. Correcting an invoiced delivery is
         // a manual adjusting entry, not this — mirrors GoodsReceiptService.doReverse's identical
         // guard, learning from that history rather than shipping without it this time.
-        boolean anyLineInvoiced = original.getLines().stream()
-                .anyMatch(line -> invoiceLines.sumQuantityByDeliveryLineId(line.getId()).signum() > 0);
+        boolean anyLineInvoiced = invoiceLines.existsByDeliveryLineIdIn(
+                original.getLines().stream().map(DeliveryLine::getId).toList());
         if (anyLineInvoiced) {
             throw new DomainException(DELIVERY_ALREADY_INVOICED,
                     "delivery " + original.getDeliveryNo() + " has at least one line already billed "
@@ -327,12 +326,15 @@ public class DeliveryService {
 
         reReserveGivenBackCapacity(order, saved);
 
-        Optional<JournalEntryView> originalEntry = ledger.entriesForDocument("DELIVERY", original.getId())
-                .stream().findFirst();
+        Optional<JournalEntryView> originalEntry = ledger
+                .entriesForDocument(SourceDocType.DELIVERY, original.getId()).stream().findFirst();
         if (originalEntry.isPresent()) {
             posting.reverse(originalEntry.get().id(), occurredAt);
-        } else if (cogsTotal(original).signum() != 0) {
-            // Only a zero-cost delivery legitimately has no entry (postCogsJournalEntry).
+        } else if (original.totalCost().signum() == 0) {
+            // Only a zero-cost delivery legitimately has no entry (postCogsJournalEntry); its
+            // reversal still has to land in an open period.
+            posting.requireOpenPeriod(original.getOrganizationId(), occurredAt);
+        } else {
             throw new IllegalStateException(
                     "delivery " + original.getDeliveryNo() + " has no journal entry to reverse");
         }
@@ -596,11 +598,16 @@ public class DeliveryService {
      *
      *  <p>Nothing is posted when that cost is zero (stock opened at cost 0, or a quantity small
      *  enough to round to 0.0000): a journal line must carry a debit or a credit, so an all-zero
-     *  entry is refused by accounting, and there is no value to move anyway. {@link #doReverse}
-     *  mirrors this — no entry is exactly what a zero-cost delivery is expected to have. */
+     *  entry is refused by accounting, and there is no value to move anyway. The date is still
+     *  checked against the fiscal calendar, with the same period lock posting takes — skipping the
+     *  posting must not skip Test 8 (module-auditor/definition-of-done-auditor, seventh pass: a
+     *  zero-cost delivery into a closed period, or a date with no period, was accepted).
+     *  {@link #doReverse} mirrors this — no entry is exactly what a zero-cost delivery is expected
+     *  to have. */
     private void postCogsJournalEntry(Delivery delivery) {
-        BigDecimal total = cogsTotal(delivery);
+        BigDecimal total = delivery.totalCost();
         if (total.signum() == 0) {
+            posting.requireOpenPeriod(delivery.getOrganizationId(), delivery.getOccurredAt());
             return;
         }
         UUID cogsAccount = requiredAccounts.require(delivery.getOrganizationId(), AccountRole.COGS);
@@ -613,16 +620,8 @@ public class DeliveryService {
                         null, null, "Delivery " + delivery.getDeliveryNo()));
 
         posting.post(new JournalCommand(delivery.getOrganizationId(), delivery.getBranchId(),
-                delivery.getOccurredAt(), "DELIVERY", delivery.getId(),
+                delivery.getOccurredAt(), SourceDocType.DELIVERY, delivery.getId(),
                 "Delivery " + delivery.getDeliveryNo(), lines));
-    }
-
-    /** The COGS a delivery posts: each line's cost rounded to money scale, then summed. */
-    private static BigDecimal cogsTotal(Delivery delivery) {
-        return delivery.getLines().stream()
-                .map(line -> line.getQuantity().multiply(line.getUnitCost())
-                        .setScale(Money.SCALE, RoundingMode.HALF_UP))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static SalesOrderLine requireLine(SalesOrder order, UUID lineId) {
