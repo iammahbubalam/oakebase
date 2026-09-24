@@ -308,7 +308,11 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
         String customerId = body(first).get("order").get("customerId").stringValue();
         assertThat(customersWithPhone("01711777888")).isOne();
 
-        postJson(QUICK_SALE, replayKey, counterSale(buyer));
+        MvcResult replay = postJson(QUICK_SALE, replayKey, counterSale(buyer));
+        assertThat(body(replay).get("order").get("id")).as("the stored response, not a second sale")
+                .isEqualTo(body(first).get("order").get("id"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE customer_id = ?::uuid",
+                Integer.class, customerId)).as("the replay sold nothing").isOne();
         assertThat(customersWithPhone("01711777888")).isOne();
 
         MvcResult again = postJson(QUICK_SALE, key(), counterSale(buyer.replace("Rahim", "Rahim Uddin")));
@@ -328,5 +332,51 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
                 + "\",\"newCustomer\":{\"name\":\"X\",\"phone\":\"01711000111\"}"));
         assertThat(both.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(both).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_CUSTOMER_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("a counter line with no price takes the customer's price; changing the price later "
+            + "leaves the invoice already issued exactly as it was")
+    void autoFilledPriceAndIssuedInvoiceNeverRepriced() throws Exception {
+        jdbc.update("""
+                INSERT INTO sales.customer_price (organization_id, customer_id, product_id, uom_id, unit_price, effective_from)
+                VALUES (?, ?, ?, ?, 85, TIMESTAMPTZ '2026-09-01 00:00:00+00')
+                """, organization, customer, product, baseUom);
+        MvcResult sold = postJson(QUICK_SALE, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":2}]}
+                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+        assertThat(sold.getResponse().getStatus()).as(sold.getResponse().getContentAsString()).isEqualTo(201);
+        JsonNode invoice = body(sold).get("invoice");
+        assertThat(invoice.get("lines").get(0).get("unitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("170");
+
+        jdbc.update("""
+                INSERT INTO sales.customer_price (organization_id, customer_id, product_id, uom_id, unit_price, effective_from)
+                VALUES (?, ?, ?, ?, 88, TIMESTAMPTZ '2026-09-22 00:00:00+00')
+                """, organization, customer, product, baseUom);
+        JsonNode reread = body(perform(get(SALES_INVOICES + "/" + invoice.get("id").stringValue())).andReturn());
+        assertThat(reread.get("lines").get(0).get("unitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(reread.get("amountOutstanding").decimalValue()).isEqualByComparingTo("170");
+    }
+
+    @Test
+    @DisplayName("an archived customer's phone is free: the counter registers the new owner of the number")
+    void archivedCustomerReleasesPhone() throws Exception {
+        UUID old = jdbc.queryForObject("""
+                INSERT INTO customer.customer (organization_id, code, name, phone, status)
+                VALUES (?, 'OLD-1', 'Moved away', '01711555666', 'ARCHIVED') RETURNING id
+                """, UUID.class, organization);
+        MvcResult sold = postJson(QUICK_SALE, key(),
+                counterSale("\"newCustomer\":{\"name\":\"New owner\",\"phone\":\"01711555666\"}"));
+        assertThat(sold.getResponse().getStatus()).as(sold.getResponse().getContentAsString()).isEqualTo(201);
+        assertThat(body(sold).get("order").get("customerId").stringValue()).isNotEqualTo(old.toString());
+        assertThat(customersWithPhone("01711555666")).isEqualTo(2);
+
+        // Un-archiving the old record now would take the number back from its new owner: refused.
+        MvcResult reactivate = perform(post("/api/v1/customers/" + old + "/activate")).andReturn();
+        assertThat(reactivate.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(reactivate).get("code").stringValue()).isEqualTo("CUSTOMER.PHONE_TAKEN");
     }
 }

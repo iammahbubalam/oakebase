@@ -6,6 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-public record DeliverySlotResponse(UUID id, DeliverySlotKind kind, Short weekday, Short monthDay,
+public record DeliverySlotResponse(DeliverySlotKind kind, Short weekday, Short monthDay,
                                    LocalDate onDate, UUID productId, UUID uomId, BigDecimal quantity) {
 }

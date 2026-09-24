@@ -6,7 +6,7 @@ import com.oakebase.sales.api.type.PaymentMethod;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.domain.CustomerReceipt;
 import com.oakebase.sales.internal.domain.Delivery;
-import com.oakebase.sales.internal.domain.DeliverySlotSpec;
+import com.oakebase.sales.internal.domain.DeliverySlot;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
 import com.oakebase.sales.internal.domain.SalesInvoice;
@@ -411,15 +411,15 @@ class SalesRulesTest {
         // 2026-09-21 is a Monday.
         private static final LocalDate MONDAY = LocalDate.parse("2026-09-21");
 
-        private static DeliverySlotSpec slot(DeliverySlotKind kind, Integer weekday, Integer monthDay,
+        private static DeliverySlot slot(DeliverySlotKind kind, Integer weekday, Integer monthDay,
                                              LocalDate onDate, String quantity) {
-            return new DeliverySlotSpec(kind, weekday == null ? null : weekday.shortValue(),
+            return new DeliverySlot(kind, weekday == null ? null : weekday.shortValue(),
                     monthDay == null ? null : monthDay.shortValue(), onDate, PRODUCT, UOM,
                     new BigDecimal(quantity));
         }
 
         private static RecurringOrderTemplate template(int everyNWeeks, LocalDate startsOn, LocalDate endsOn,
-                                                       DeliverySlotSpec... slots) {
+                                                       DeliverySlot... slots) {
             return RecurringOrderTemplate.create(ORG, BRANCH, WAREHOUSE, CUSTOMER, everyNWeeks, startsOn,
                     endsOn, null, List.of(slots));
         }

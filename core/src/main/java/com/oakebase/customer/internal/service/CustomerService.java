@@ -169,6 +169,10 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
     public CustomerView activate(UUID id) {
         Customer customer = requireManageable(id);
         requireActiveOrganization(customer.getOrganizationId());
+        // Archiving released the number; someone may have taken it since.
+        if (!customer.isActive()) {
+            requirePhoneAvailable(customer.getOrganizationId(), customer.getPhone());
+        }
         customer.activate();
         customers.flush();
         return toView(customer);
@@ -248,12 +252,14 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
     }
 
     /**
-     * The counter's lookup: this organization's customer with this phone number, for a caller who
-     * can read the organization's customers — {@code CUSTOMER.NOT_FOUND} otherwise, the same answer
-     * as a number nobody has (rule 16).
+     * The counter's lookup: this organization's live customer with this phone number. A caller who
+     * cannot read the organization's customers gets {@code CUSTOMER.NOT_FOUND} — the same answer as
+     * a number nobody has (rule 16), so the lookup reveals neither the organization nor the number.
      */
     public CustomerView lookupByPhone(UUID organizationId, String phone) {
-        authorization.require(CustomerPermission.READ, ScopeRef.organization(organizationId));
+        if (!authorization.has(CustomerPermission.READ, ScopeRef.organization(organizationId))) {
+            throw DomainException.notFound(NOT_FOUND, "customer with phone", phone);
+        }
         return findByPhone(organizationId, phone)
                 .orElseThrow(() -> DomainException.notFound(NOT_FOUND, "customer with phone", phone));
     }
@@ -264,7 +270,8 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
         if (normalized == null) {
             return Optional.empty();
         }
-        return customers.findByOrganizationIdAndPhone(organizationId, normalized).map(CustomerService::toView);
+        return customers.findByOrganizationIdAndPhoneAndStatus(organizationId, normalized, LifecycleStatus.ACTIVE)
+                .map(CustomerService::toView);
     }
 
     @Override
@@ -289,7 +296,7 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
         if (phone == null) {
             return;
         }
-        if (customers.findByOrganizationIdAndPhone(organizationId, phone).isPresent()) {
+        if (customers.findByOrganizationIdAndPhoneAndStatus(organizationId, phone, LifecycleStatus.ACTIVE).isPresent()) {
             throw DomainException.conflict(PHONE_TAKEN,
                     "phone " + phone + " already belongs to another customer in this organization",
                     Map.of("phone", phone));

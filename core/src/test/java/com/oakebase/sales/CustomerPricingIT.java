@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -230,5 +231,63 @@ class CustomerPricingIT extends AbstractIntegrationTest {
         assertThat(body(foreignHistory).get("code").stringValue())
                 .isEqualTo(body(fakeHistory).get("code").stringValue())
                 .isEqualTo("SALES.CUSTOMER_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("the customer's own price beats the catalog's, on the order and in the suggestion")
+    void customerPriceBeatsCatalog() throws Exception {
+        jdbc.update("INSERT INTO catalog.price_list (organization_id, product_id, price) VALUES (?, ?, 95)",
+                organization, milk);
+        setPrice("85", "2026-09-01T00:00:00Z");
+
+        JsonNode filled = body(orderAt("2026-09-22T09:00:00Z", ""));
+        assertThat(filled.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("85");
+        JsonNode suggestion = body(suggest());
+        assertThat(suggestion.get("unitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(suggestion.get("source").stringValue()).isEqualTo("CUSTOMER");
+    }
+
+    @Test
+    @DisplayName("a second price from exactly the same moment is a named 409, and the first stands")
+    void samePriceMomentIsNamed() throws Exception {
+        assertThat(setPrice("85", "2026-09-01T00:00:00Z").getResponse().getStatus()).isEqualTo(201);
+        MvcResult again = setPrice("86", "2026-09-01T00:00:00Z");
+        assertThat(again.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(again).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_PRICE_EXISTS");
+        assertThat(jdbc.queryForObject("SELECT unit_price FROM sales.customer_price WHERE customer_id = ?",
+                java.math.BigDecimal.class, customer)).isEqualByComparingTo("85");
+    }
+
+    @Test
+    @DisplayName("a caller from another organization gets the same 404 as for a customer or number that "
+            + "does not exist — price history, suggestion and phone lookup alike (Test 6)")
+    void otherOrganizationIsNotFound() throws Exception {
+        jdbc.update("UPDATE customer.customer SET phone = '01711000000' WHERE id = ?", customer);
+        setPrice("85", "2026-09-01T00:00:00Z");
+        UUID elsewhere = TestIdentities.organization(jdbc, "ELS");
+        UUID outsider = TestIdentities.account(jdbc, "outsider", elsewhere);
+        TestIdentities.assign(jdbc, outsider, TestIdentities.role(jdbc, "OUT", "Outsider", elsewhere,
+                "SALES.READ", "CUSTOMER.READ"), "ORGANIZATION", elsewhere);
+        String outsiderBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, outsider);
+
+        MvcResult history = mvc.perform(get(PRICES).header(HttpHeaders.AUTHORIZATION, outsiderBearer)
+                .param("organizationId", organization.toString()).param("customerId", customer.toString())).andReturn();
+        MvcResult suggestion = mvc.perform(get(SUGGEST).header(HttpHeaders.AUTHORIZATION, outsiderBearer)
+                .param("organizationId", organization.toString()).param("customerId", customer.toString())
+                .param("productId", milk.toString()).param("uomId", litre.toString())).andReturn();
+        MvcResult fake = getWith(get(PRICES).param("organizationId", organization.toString())
+                .param("customerId", UUID.randomUUID().toString()));
+        for (MvcResult result : List.of(history, suggestion)) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(result).get("code").stringValue()).isEqualTo(body(fake).get("code").stringValue());
+        }
+
+        MvcResult lookup = mvc.perform(get("/api/v1/customers/lookup").header(HttpHeaders.AUTHORIZATION, outsiderBearer)
+                .param("organizationId", organization.toString()).param("phone", "01711000000")).andReturn();
+        MvcResult nobody = getWith(get("/api/v1/customers/lookup")
+                .param("organizationId", organization.toString()).param("phone", "01799999999"));
+        assertThat(lookup.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(lookup).get("code").stringValue()).isEqualTo(body(nobody).get("code").stringValue())
+                .isEqualTo("CUSTOMER.NOT_FOUND");
     }
 }

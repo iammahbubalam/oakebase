@@ -296,8 +296,8 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, ?, DATE '2026-01-01') RETURNING id
                 """, UUID.class, organizationB, foreignBranch(), foreignWarehouse(), foreignCustomer());
         jdbc.update("""
-                INSERT INTO sales.recurring_order_template_slot (template_id, kind, product_id, uom_id, quantity)
-                VALUES (?, 'DAILY', ?, ?, 5)
+                INSERT INTO sales.recurring_order_template_slot (template_id, position, kind, product_id, uom_id, quantity)
+                VALUES (?, 0, 'DAILY', ?, ?, 5)
                 """, foreignTemplate, foreignProduct(), baseUom);
 
         String outOfOrg = asStaff(get(RECURRING_ORDER_TEMPLATES + "/" + foreignTemplate))

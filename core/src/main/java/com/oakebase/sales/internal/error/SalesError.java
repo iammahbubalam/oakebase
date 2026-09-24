@@ -74,6 +74,9 @@ public enum SalesError implements ErrorCode {
             "A delivery template needs at least one slot; each slot names exactly the day its kind "
                     + "needs (WEEKDAY 1-7, MONTH_DAY 1-31, DATE a date, DAILY none); every-N-weeks is "
                     + "1-52 and the end date is not before the start date."),
+    CUSTOMER_PRICE_EXISTS("SALES.CUSTOMER_PRICE_EXISTS", Problem.CONFLICT,
+            "This customer already has a price for that product and unit from exactly that moment. "
+                    + "Prices are history and never edited — set the corrected price from a later moment."),
     RECURRING_ORDER_TEMPLATE_EXISTS("SALES.RECURRING_ORDER_TEMPLATE_EXISTS", Problem.CONFLICT,
             "This customer already has a delivery template — edit it, or archive it first."),
     RECURRING_ORDER_TEMPLATE_NOT_DUE("SALES.RECURRING_ORDER_TEMPLATE_NOT_DUE", Problem.CONFLICT,

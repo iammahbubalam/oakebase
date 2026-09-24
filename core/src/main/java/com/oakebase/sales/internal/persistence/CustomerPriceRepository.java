@@ -18,4 +18,7 @@ public interface CustomerPriceRepository extends JpaRepository<CustomerPrice, UU
 
     /** A customer's whole price history, newest first. */
     List<CustomerPrice> findByCustomerIdOrderByProductIdAscEffectiveFromDesc(UUID customerId);
+
+    boolean existsByCustomerIdAndProductIdAndUomIdAndEffectiveFrom(UUID customerId, UUID productId,
+                                                                   UUID uomId, Instant effectiveFrom);
 }

@@ -20,8 +20,10 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     boolean existsByOrganizationIdAndExternalReference(UUID organizationId, String externalReference);
 
-    /** {@code phone} already normalized ({@code PhoneNumber}). */
-    Optional<Customer> findByOrganizationIdAndPhone(UUID organizationId, String phone);
+    /** The live customer holding this number, if any — archived ones have released it.
+     *  {@code phone} already normalized ({@code PhoneNumber}). */
+    Optional<Customer> findByOrganizationIdAndPhoneAndStatus(UUID organizationId, String phone,
+                                                             LifecycleStatus status);
 
     List<Customer> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
 
