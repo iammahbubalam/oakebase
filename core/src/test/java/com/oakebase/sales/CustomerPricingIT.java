@@ -290,4 +290,19 @@ class CustomerPricingIT extends AbstractIntegrationTest {
         assertThat(body(lookup).get("code").stringValue()).isEqualTo(body(nobody).get("code").stringValue())
                 .isEqualTo("CUSTOMER.NOT_FOUND");
     }
+
+    @Test
+    @DisplayName("a price in an archived unit is a named 409, and nothing is recorded")
+    void archivedUnitIsRefused() throws Exception {
+        UUID crate = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name, status) VALUES (?, 'Crate', 'ARCHIVED') RETURNING id
+                """, UUID.class, unique("CR"));
+        MvcResult refused = postJson(PRICES, """
+                {"organizationId":"%s","customerId":"%s","productId":"%s","uomId":"%s","unitPrice":85}
+                """.formatted(organization, customer, milk, crate));
+        assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(refused).get("code").stringValue()).isEqualTo("SALES.UOM_INACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.customer_price WHERE customer_id = ?",
+                Integer.class, customer)).isZero();
+    }
 }

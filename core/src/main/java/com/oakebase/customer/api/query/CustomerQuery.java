@@ -18,8 +18,9 @@ public interface CustomerQuery {
     Optional<UUID> organizationOf(UUID customerId);
 
     /**
-     * The customer in this organization with this phone number, if any. The number is normalized
-     * first, so any spacing or dashes match.
+     * The live customer in this organization with this phone number, if any — an archived customer
+     * has released their number and is never returned. The number is normalized first, so any
+     * spacing or dashes match.
      *
      * @throws com.oakebase.platform.api.error.DomainException
      *         {@code CUSTOMER.PHONE_INVALID} if {@code phone} is not a phone number

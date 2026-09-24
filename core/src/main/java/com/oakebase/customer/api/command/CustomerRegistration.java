@@ -19,7 +19,8 @@ public interface CustomerRegistration {
      * generated code ({@code C-000001}, …) and the given phone number, normalized.
      *
      * @throws com.oakebase.platform.api.error.DomainException
-     *         {@code CUSTOMER.PHONE_TAKEN} if another customer in the organization has the number;
+     *         {@code CUSTOMER.PHONE_TAKEN} if another live customer in the organization has the number
+     *         (archived ones have released it);
      *         {@code CUSTOMER.PHONE_INVALID}; {@code COMMON.FORBIDDEN} without {@code CUSTOMER.MANAGE}
      */
     CustomerView registerAtCounter(UUID organizationId, String name, String phone,

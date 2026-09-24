@@ -372,8 +372,8 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
 - [ ] **Plan 16 — setting a customer price and pricing a draft line write no audit entry and no
   metric.** The price row itself is append-only history with `created_by`, so who set what and when
   is answerable; an audit-log entry would only add a second copy.
-- [ ] **Plan 16 — losing a create race** (two creates of a template for the same customer, or two
-  customers with the same phone, at the same instant) gets the generic `409 COMMON.VALIDATION_FAILED`
+- [ ] **Plan 16 — losing a create race** (two creates of a template for the same customer, two
+  customers with the same phone, or two prices for the same moment, at the same instant) gets the generic `409 COMMON.VALIDATION_FAILED`
   from the unique index rather than the named code — the same accepted pattern as code/BIN races.
 
 ## Repo-wide (not any one module's fault)

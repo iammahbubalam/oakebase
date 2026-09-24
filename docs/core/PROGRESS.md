@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Current phase | **Phase 5, `sales` (plan 14) — done, with recorded gaps.** Eight audit rounds; round 8 found 0 blockers and 0 majors, and plan 15 (2026-09-24) closed everything its definition-of-done verdict listed: the UoM money bug (exact pricing from the quote), plan 14's open questions and deviations, `web/view`, the redundant V14 indexes, the missing `requireOpenPeriod` test and round 8's three minors. What remains is in BACKLOG with reasons. |
-| Next action | Plan 16 (customer prices, counter lookup, delivery schedules, unpriced drafts) is implemented — see the decision log. Next: the human's hand check of plan 16's "verify by hand" steps, then Phase 6 (Manufacturing) and VAT. |
+| Next action | `sales` and `customer` are **done with recorded gaps** after plan 16 (definition-of-done re-run, 2026-09-24). Next: the human's hand check of plan 16's "verify by hand" steps, then Phase 6 (Manufacturing) and VAT. |
 | Last updated | 2026-09-24 |
 | Blocked on | Nothing. Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **385 unit + 798 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 16's audit fixes. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **385 unit + 802 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 16's final cleanup. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1975,6 +1975,20 @@ fixed:**
 - *Recorded in BACKLOG, not fixed:* the same-instant counter-registration race, unbounded price
   history, no audit entry for price changes, generic 409 for a lost create race.
 - *Verified:* full `./mvnw clean verify` green — 385 unit + 788→798 integration tests, 0 failures.
+
+**Definition-of-done re-run (scoped to plan 16 and its fixes, 2026-09-24): `customer` and `sales`
+both done with recorded gaps, nothing blocking.** Every earlier blocker and both module-auditor HIGHs
+proven fixed by mutation (11 mutations, each red at the intended assertion). Its non-blocking
+findings, all closed the same day:
+- the due-list javadoc understated its queries (three per line on the catalog fallback, not two);
+- `SALES.UOM_INACTIVE` had no test — now one for a price and one for a template slot;
+- a prepare batch spanning two organizations took their order-number locks in template order, so
+  two such batches could deadlock — drafts are now numbered in organization order;
+- the per-customer template list loaded slots one template at a time — now one fetch;
+- `customer`'s own suite now covers phone uniqueness on edit (taken 409, own number kept, other
+  organization allowed) and archive-releases / un-archive-refused; `CustomerQuery.findByPhone` and
+  `CustomerRegistration` javadocs now say archived customers are excluded;
+- BACKLOG's lost-create-race entry names the same-moment price too.
 
 **Verified:** full `./mvnw clean verify` green — 382 unit + 788 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
 

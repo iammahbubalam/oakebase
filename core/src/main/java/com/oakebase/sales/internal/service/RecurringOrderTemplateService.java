@@ -173,7 +173,8 @@ public class RecurringOrderTemplateService {
      * nothing due that day is {@code RECURRING_ORDER_TEMPLATE_NOT_DUE}, and either leaves no draft.
      *
      * <p>Three passes, in this order on purpose (module-auditor): lock every chosen template, in id
-     * order; then check each and build its lines; only then take order numbers and save. Two
+     * order; then check each and build its lines; only then take order numbers and save, in
+     * organization order. Two
      * overlapping batches therefore meet on the first template lock and queue, and the
      * organization's order-number lock — held to commit, shared with every other sale — is taken
      * only for the short save pass, never while a batch is still waiting on a template.
@@ -200,6 +201,11 @@ public class RecurringOrderTemplateService {
                                     requireDue(template, command.date())));
                         }
                     }
+                    // Numbered in organization order: each organization has its own order-number lock,
+                    // so a batch spanning two must take them in one global order, or two such batches
+                    // could each hold one and wait for the other.
+                    plans.sort(Comparator.comparing((SalesOrderService.DraftPlan plan) ->
+                            plan.template().getOrganizationId()).thenComparing(plan -> plan.template().getId()));
                     for (SalesOrderService.DraftPlan plan : plans) {
                         byTemplate.put(plan.template().getId(), salesOrders.saveDraft(plan));
                     }
@@ -249,9 +255,9 @@ public class RecurringOrderTemplateService {
      * day and the order already prepared for it, if any — what staff look at before deciding.
      * An organization out of scope reads as empty, like every list here.
      *
-     * <p>Up to two queries per due line — the customer's price, and when there is none the
-     * catalog's (templates with their slots, and prepared orders, are one query each for the whole
-     * list). Fine at a distributor's few hundred customers; batch it if a due list grows past that.
+     * <p>Up to three queries per due line — the customer's price, and when there is none the
+     * catalog's price and the product's base unit to convert it (templates with their slots, and
+     * prepared orders, are one query each for the whole list). Fine at a distributor's few hundred customers; batch it if a due list grows past that.
      */
     public List<DueDeliveryResponse> due(UUID organizationId, LocalDate date) {
         if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
