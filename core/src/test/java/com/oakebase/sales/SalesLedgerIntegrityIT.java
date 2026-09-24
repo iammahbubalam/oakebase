@@ -337,32 +337,37 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                 """.formatted(organization, branch, warehouse, customer, product, baseUom))
                 .getResponse().getStatus()).isEqualTo(201);
 
-        List<Map<String, Object>> replayed = jdbc.queryForList("""
-                SELECT product_id, batch_id, sum(quantity) AS total FROM inventory.stock_movement
-                WHERE warehouse_id = ? GROUP BY product_id, batch_id
-                """, warehouse);
-        assertThat(replayed).hasSize(2);
-        for (Map<String, Object> row : replayed) {
-            BigDecimal stored = jdbc.queryForObject("""
-                    SELECT quantity_on_hand FROM inventory.stock_balance
-                    WHERE warehouse_id = ? AND product_id = ? AND batch_id = ?
-                    """, BigDecimal.class, warehouse, row.get("product_id"), row.get("batch_id"));
-            assertThat(stored).as("on hand for %s", row).isEqualByComparingTo((BigDecimal) row.get("total"));
-        }
+        // Both sides of each comparison, joined in full: a balance with no movements, or a group
+        // of movements with no balance, surfaces as a mismatch instead of being skipped.
+        List<Map<String, Object>> onHandMismatches = jdbc.queryForList("""
+                SELECT coalesce(m.product_id, b.product_id) AS product_id,
+                       coalesce(m.batch_id, b.batch_id) AS batch_id,
+                       m.total AS replayed, b.quantity_on_hand AS stored
+                FROM (SELECT product_id, batch_id, sum(quantity) AS total FROM inventory.stock_movement
+                      WHERE warehouse_id = ? GROUP BY product_id, batch_id) m
+                FULL OUTER JOIN (SELECT product_id, batch_id, quantity_on_hand FROM inventory.stock_balance
+                                 WHERE warehouse_id = ?) b
+                  ON b.product_id = m.product_id AND b.batch_id = m.batch_id
+                WHERE m.total IS DISTINCT FROM b.quantity_on_hand
+                """, warehouse, warehouse);
+        assertThat(onHandMismatches).as("stock_balance vs replayed stock_movement").isEmpty();
         // 100 - 12 + 12 - 20 - 4
         assertThat(onHand(product)).isEqualByComparingTo("76");
 
-        List<Map<String, Object>> reserved = jdbc.queryForList("""
-                SELECT b.product_id, b.batch_id, b.quantity_reserved,
-                       coalesce((SELECT sum(r.quantity - r.quantity_consumed) FROM inventory.stock_reservation r
-                                 WHERE r.warehouse_id = b.warehouse_id AND r.product_id = b.product_id
-                                   AND r.batch_id = b.batch_id AND r.status = 'ACTIVE'), 0) AS held
-                FROM inventory.stock_balance b WHERE b.warehouse_id = ?
-                """, warehouse);
-        for (Map<String, Object> row : reserved) {
-            assertThat((BigDecimal) row.get("quantity_reserved")).as("reserved for %s", row)
-                    .isEqualByComparingTo((BigDecimal) row.get("held"));
-        }
+        List<Map<String, Object>> reservedMismatches = jdbc.queryForList("""
+                SELECT coalesce(r.product_id, b.product_id) AS product_id,
+                       coalesce(r.batch_id, b.batch_id) AS batch_id,
+                       coalesce(r.held, 0) AS held, coalesce(b.quantity_reserved, 0) AS reserved
+                FROM (SELECT product_id, batch_id, sum(quantity - quantity_consumed) AS held
+                      FROM inventory.stock_reservation WHERE warehouse_id = ? AND status = 'ACTIVE'
+                      GROUP BY product_id, batch_id) r
+                FULL OUTER JOIN (SELECT product_id, batch_id, quantity_reserved FROM inventory.stock_balance
+                                 WHERE warehouse_id = ?) b
+                  ON b.product_id = r.product_id AND b.batch_id = r.batch_id
+                WHERE coalesce(r.held, 0) <> coalesce(b.quantity_reserved, 0)
+                   OR (r.product_id IS NOT NULL AND b.product_id IS NULL)
+                """, warehouse, warehouse);
+        assertThat(reservedMismatches).as("stock_balance.quantity_reserved vs active reservations").isEmpty();
         // The order's 10 still-undelivered units remain held.
         assertThat(jdbc.queryForObject("""
                 SELECT sum(quantity_reserved) FROM inventory.stock_balance

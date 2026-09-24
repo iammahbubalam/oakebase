@@ -263,6 +263,20 @@ class SalesRulesTest {
         }
 
         @Test
+        @DisplayName("a negative line cannot hide behind a positive one for the same order line")
+        void negativeLineHiddenBySumRefused() {
+            SalesOrder order = confirmedOrder("10", "70.0000");
+            UUID lineId = order.getLines().get(0).getId();
+            order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("4"))));
+
+            assertThatThrownBy(() -> order.recordDelivery(List.of(new DeliveryLine(lineId, new BigDecimal("-1")),
+                    new DeliveryLine(lineId, new BigDecimal("2"))))).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> order.recordReversal(List.of(new DeliveryLine(lineId, new BigDecimal("-1")),
+                    new DeliveryLine(lineId, new BigDecimal("2"))))).isInstanceOf(IllegalArgumentException.class);
+            assertThat(order.getLines().get(0).getDeliveredQuantity()).isEqualByComparingTo("4");
+        }
+
+        @Test
         @DisplayName("a reversal giving back more than was delivered is refused")
         void overReversalRefused() {
             SalesOrder order = confirmedOrder("10", "70.0000");

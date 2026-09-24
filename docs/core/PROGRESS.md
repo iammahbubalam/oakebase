@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Current phase | **Phase 5, `sales` (plan 14) — six audit rounds, each finding real bugs.** Round 6 (2026-09-24, full module scope): 14 findings verified by hand, 10 fixed with regression tests, 4 recorded in the backlog with reasons — see the "sixth round" entry. The UoM rounding bug from round 5 is still open for a human design decision. **Not yet re-audited a seventh time** — the honest status remains "every round so far found something." |
-| Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. A sixth audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
+| Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. A seventh audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
 | Last updated | 2026-09-24 |
 | Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
 | Build | `./mvnw clean verify` (whole project, from `clean`) — **365 unit + 753 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 6's fixes. |
