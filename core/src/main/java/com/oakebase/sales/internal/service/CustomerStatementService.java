@@ -5,7 +5,7 @@ import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.sales.internal.permission.SalesPermission;
-import com.oakebase.sales.internal.web.response.CustomerStatementLineResponse;
+import com.oakebase.sales.internal.web.view.CustomerStatementLineResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

@@ -1,7 +1,7 @@
 package com.oakebase.sales.internal.web;
 
 import com.oakebase.sales.internal.service.CustomerStatementService;
-import com.oakebase.sales.internal.web.response.CustomerStatementLineResponse;
+import com.oakebase.sales.internal.web.view.CustomerStatementLineResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

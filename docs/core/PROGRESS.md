@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — seven audit rounds, each finding real bugs, round 7 inside round 6's own fix.** Round 7 (2026-09-24): round 6's zero-value posting skip also skipped the fiscal-period check (Test 8) — fixed through a new `PostingService.requireOpenPeriod`, plus 7 smaller findings, all fixed — see the "seventh round" entry. The UoM rounding bug from round 5 is still open for a human design decision. **Not yet re-audited an eighth time** — the honest status remains "every round so far found something." |
-| Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. The DoD process gaps (plan-14 open questions and unrecorded deviations, `web/response` vs guide §1's `web/view`) next. An eighth audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
+| Current phase | **Phase 5, `sales` (plan 14) — done, with recorded gaps.** Eight audit rounds; round 8 found 0 blockers and 0 majors, and plan 15 (2026-09-24) closed everything its definition-of-done verdict listed: the UoM money bug (exact pricing from the quote), plan 14's open questions and deviations, `web/view`, the redundant V14 indexes, the missing `requireOpenPeriod` test and round 8's three minors. What remains is in BACKLOG with reasons. |
+| Next action | **Plan 16** — customer prices (auto-filled, editable, with history), phone lookup and create-at-counter in quick sale, one delivery template per customer with per-day slots, a "due today" list and price-less drafts. Approved and merged as a plan (PR #5); implementation next. Phase 6 (Manufacturing) and VAT after it. |
 | Last updated | 2026-09-24 |
 | Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **371 unit + 763 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 7's fixes. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **375 unit + 769 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 15. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1840,6 +1840,34 @@ guide §1, redundant V14 indexes); the backlog items. Not yet re-audited an eigh
 **Verified:** full `./mvnw clean verify` green — 371 unit + 763 integration tests (Maven totals),
 0 failures, 0 errors, 0 skipped. Findings 1–3 and 6's tests were run against the pre-fix code and
 failed there; the quick-sale permission test was run with its READ/RECEIVE checks deleted and failed.
+
+### 2026-09-24 — plan 15: `sales` closed out; exact UoM pricing
+
+Round 8 (both auditors, on main `e5a5d14`) found **0 blockers, 0 majors** in the code; the DoD verdict
+was "not done" only for the UoM money bug and DoD §0/§1/§5 paperwork. Plan 15 closed all of it.
+
+- **UoM money bug — fixed (option A, the human's choice).** `3 DOZEN @ 100` used to be stored as
+  `36 @ 8.3333` and billed as 299.9988, so a walk-in paying 300 was refused as an over-allocation.
+  Order lines now keep the quote as placed (`entered_quantity`, `entered_unit_price`); every amount is
+  priced from it and rounded once (`SalesOrderLine.lineTotal` / `quotedAmount` / `amountFor`); invoice
+  lines store `line_total`, and the invoice total is their sum. An invoice line's `unitPrice` is now
+  optional — omitted, it bills from the quote (quick sale always does). The credit check prices
+  exposure from the quote too.
+- **One deliberate refinement to plan 15 as written:** partial billings are cumulative per *delivery
+  line* (already locked by the invoice), not per order line with a "last billing takes the
+  remainder" rule — the latter needs the order line locked, a new lock in the invoice path. Billing
+  one delivery in parts is exact, a single full delivery is exact; several deliveries of one order
+  line can drift by at most 0.0001 each. Recorded in BACKLOG.
+- **V14 edited in place** (pre-launch convention): the two quote columns, `line_total`, and the three
+  redundant prefix indexes dropped. A local database needs rebuilding.
+- **Paperwork**: plan 14's open questions answered (three go to plan 16, statement permission kept)
+  and a "Corrected while implementing" section added; `web/response` → `web/view`; helper placement
+  recorded; raw-SQL test for `PostingService.requireOpenPeriod`; round 8's minors (stale receipt
+  javadoc, rule-16 test for `PAID_DOCUMENT_NOT_PAYABLE`, `JournalEntry.REVERSAL` alias removed).
+
+**Verdict:** `sales` is done with recorded gaps. No further audit round is planned for it.
+
+**Verified:** full `./mvnw clean verify` green — 375 unit + 769 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
 
 ---
 

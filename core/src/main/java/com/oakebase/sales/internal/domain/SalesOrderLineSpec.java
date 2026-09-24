@@ -10,7 +10,11 @@ import java.util.UUID;
  * {@code unitPrice} is always caller-supplied — {@code catalog.PriceQuery} publishes one flat price
  * per product with no customer/quantity tiers, so there is nothing meaningful to default from yet
  * (plan 14's own confirmed decision, mirrors {@code purchasing}'s own PO-line {@code unitCost}).
+ *
+ * <p>{@code enteredQuantity}/{@code enteredUnitPrice} are the quote exactly as placed, in
+ * {@code uomId}, before conversion — the numbers every amount on the line is priced from (plan 15).
  */
 public record SalesOrderLineSpec(
-        UUID productId, UUID uomId, BigDecimal orderedQuantity, BigDecimal unitPrice) {
+        UUID productId, UUID uomId, BigDecimal orderedQuantity, BigDecimal unitPrice,
+        BigDecimal enteredQuantity, BigDecimal enteredUnitPrice) {
 }

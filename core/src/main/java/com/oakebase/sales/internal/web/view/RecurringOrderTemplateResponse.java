@@ -1,4 +1,4 @@
-package com.oakebase.sales.internal.web.response;
+package com.oakebase.sales.internal.web.view;
 
 import com.oakebase.sales.api.type.Frequency;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;

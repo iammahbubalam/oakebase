@@ -4,7 +4,7 @@ import com.oakebase.platform.api.web.ETag;
 import com.oakebase.sales.internal.service.RecurringOrderTemplateService;
 import com.oakebase.sales.internal.web.request.CreateRecurringOrderTemplateRequest;
 import com.oakebase.sales.internal.web.request.UpdateRecurringOrderTemplateRequest;
-import com.oakebase.sales.internal.web.response.RecurringOrderTemplateResponse;
+import com.oakebase.sales.internal.web.view.RecurringOrderTemplateResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;

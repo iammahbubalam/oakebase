@@ -11,6 +11,7 @@ import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
 import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesOrder.DeliveryLine;
 import com.oakebase.sales.internal.domain.SalesOrder;
+import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
 import com.oakebase.sales.internal.error.SalesError;
 import org.junit.jupiter.api.DisplayName;
@@ -44,7 +45,8 @@ class SalesRulesTest {
     private static final Instant WHEN = Instant.parse("2026-09-22T10:00:00Z");
 
     private static SalesOrderLineSpec lineSpec(String quantity, String unitPrice) {
-        return new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal(quantity), new BigDecimal(unitPrice));
+        return new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal(quantity), new BigDecimal(unitPrice),
+                new BigDecimal(quantity), new BigDecimal(unitPrice));
     }
 
     /** {@code SalesOrderLine.id} is {@code @UuidGenerator} — populated only when Hibernate actually
@@ -360,7 +362,8 @@ class SalesRulesTest {
         void invoiceIsFreeOnRoundedTotal() {
             assertThat(invoice("2", "0").isFree()).isTrue();
             assertThat(invoice("0.000001", "0.0001").isFree()).isTrue();
-            assertThat(invoice("0.000001", "0.0001").total().signum()).isPositive();
+            // Each line's total is stored at money scale, so the invoice total already is too.
+            assertThat(invoice("0.000001", "0.0001").total()).isEqualByComparingTo("0");
             assertThat(invoice("1", "0.0001").isFree()).isFalse();
             assertThat(invoice("3", "50.1234").postedTotal()).isEqualByComparingTo("150.3702");
         }
@@ -368,7 +371,53 @@ class SalesRulesTest {
         private SalesInvoice invoice(String quantity, String unitPrice) {
             return SalesInvoice.record(ORG, BRANCH, CUSTOMER, "SINV-1", WHEN, null, null,
                     List.of(new SalesInvoiceLineSpec(UUID.randomUUID(), new BigDecimal(quantity),
-                            new BigDecimal(unitPrice), new BigDecimal("10"), BigDecimal.ZERO)));
+                            new BigDecimal(unitPrice), null, new BigDecimal("10"), BigDecimal.ZERO)));
+        }
+    }
+
+    @Nested
+    @DisplayName("exact UoM pricing — amounts come from the quote as placed, rounded once (plan 15)")
+    class QuotedPricing {
+
+        /** 3 DOZEN @ 100, stored as 36 base units @ 8.3333 (the money-scale base price). */
+        private SalesOrderLine threeDozenAtHundred() {
+            SalesOrder order = SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null, "SO-1", WHEN, null,
+                    List.of(new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal("36"), new BigDecimal("8.3333"),
+                            new BigDecimal("3"), new BigDecimal("100"))));
+            return order.getLines().get(0);
+        }
+
+        @Test
+        @DisplayName("3 DOZEN @ 100 is worth 300.0000, not 36 x 8.3333 = 299.9988")
+        void lineTotalFromQuote() {
+            SalesOrderLine line = threeDozenAtHundred();
+            assertThat(line.lineTotal()).isEqualByComparingTo("300.0000");
+            assertThat(line.quotedAmount(new BigDecimal("12"))).isEqualByComparingTo("100.0000");
+        }
+
+        @Test
+        @DisplayName("billing a line in parts adds up to exactly what billing it at once does")
+        void partsAddUpToTheWhole() {
+            SalesOrderLine line = threeDozenAtHundred();
+            BigDecimal billed = BigDecimal.ZERO;
+            BigDecimal sum = BigDecimal.ZERO;
+            for (String part : new String[] {"7", "11", "5", "13"}) {  // awkward splits of 36
+                sum = sum.add(line.amountFor(billed, new BigDecimal(part)));
+                billed = billed.add(new BigDecimal(part));
+            }
+            assertThat(billed).isEqualByComparingTo("36");
+            assertThat(sum).isEqualByComparingTo("300.0000");
+        }
+
+        @Test
+        @DisplayName("an invoice line priced from the quote bills that amount, not quantity x unit price")
+        void invoiceUsesQuotedLineTotal() {
+            SalesInvoice invoice = SalesInvoice.record(ORG, BRANCH, CUSTOMER, "SINV-1", WHEN, null, null,
+                    List.of(new SalesInvoiceLineSpec(UUID.randomUUID(), new BigDecimal("36"),
+                            new BigDecimal("8.3333"), new BigDecimal("300.0000"), new BigDecimal("36"),
+                            BigDecimal.ZERO)));
+            assertThat(invoice.postedTotal()).isEqualByComparingTo("300.0000");
+            assertThat(invoice.getLines().get(0).getLineTotal()).isEqualByComparingTo("300.0000");
         }
     }
 }

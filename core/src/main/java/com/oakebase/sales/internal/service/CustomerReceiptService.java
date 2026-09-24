@@ -24,7 +24,7 @@ import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.CustomerReceiptRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
 import com.oakebase.sales.internal.service.command.RecordCustomerReceiptCommand;
-import com.oakebase.sales.internal.web.response.CustomerReceiptResponse;
+import com.oakebase.sales.internal.web.view.CustomerReceiptResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -134,7 +134,9 @@ public class CustomerReceiptService {
     /** Resolves {@code paidDocumentType}/{@code paidDocumentId} to the one journal entry it posted,
      *  and within it the single AR_CONTROL-debiting line tagged with this receipt's own customer —
      *  {@code PAID_DOCUMENT_NOT_FOUND} (rule 16) whichever of "doesn't exist"/"real but not this
-     *  customer's"/"real but not payable at all" is true, so none is distinguishable from another. */
+     *  customer's" is true, so neither is distinguishable from the other. The one exception is this
+     *  organization's and this customer's own zero-total invoice, which posts no AR entry: that is
+     *  {@code PAID_DOCUMENT_NOT_PAYABLE} (409), since the caller can already see it exists. */
     private UUID resolvePaidDocument(RecordCustomerReceiptCommand command) {
         UUID arAccount = requiredAccounts.require(command.organizationId(), AccountRole.AR_CONTROL);
         List<JournalEntryView> entries = ledger.entriesForDocument(

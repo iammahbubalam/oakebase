@@ -51,9 +51,6 @@ public class JournalEntry {
      *  cannot make a balanced entry round to an unbalanced row. */
     private static final int MONEY_SCALE = 4;
 
-    /** {@code source_doc_type} of a reversing entry — and the mark that it may not be reversed again. */
-    public static final String REVERSAL = SourceDocType.REVERSAL;
-
     @Id
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     @Column(name = "id", nullable = false, updatable = false)
@@ -168,14 +165,15 @@ public class JournalEntry {
      */
     public JournalEntry reverse(FiscalPeriod period, Instant occurredAt, String entryNo,
                                 UUID createdBy) {
-        if (REVERSAL.equals(sourceDocType)) {
+        // A reversing entry is marked by its source_doc_type, and may not be reversed again.
+        if (SourceDocType.REVERSAL.equals(sourceDocType)) {
             throw new DomainException(CANNOT_REVERSE_A_REVERSAL,
                     "entry " + this.entryNo + " is itself a reversal and cannot be reversed");
         }
         period.requireOpen();
 
         JournalEntry mirror = new JournalEntry(organizationId, branchId, period, occurredAt,
-                REVERSAL, sourceDocId, id, "Reversal of " + this.entryNo, entryNo, createdBy);
+                SourceDocType.REVERSAL, sourceDocId, id, "Reversal of " + this.entryNo, entryNo, createdBy);
         int lineNo = 1;
         for (JournalLine line : lines) {
             mirror.lines.add(new JournalLine(mirror, lineNo++, line.getAccountId(),
