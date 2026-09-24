@@ -354,6 +354,20 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   accounting (`ACCOUNTING.JOURNAL_LINE_DEBIT_XOR_CREDIT`). Sales skips a zero-total posting since the
   sixth round; purchasing has the same shape at a far smaller exposure (sixth round, 2026-09-24).
 
+- [ ] **Plan 16 — two counter sales registering the same new phone at the same instant:** one
+  succeeds, the other is refused with `CUSTOMER.PHONE_TAKEN` instead of being matched to the
+  customer just created (measured, module-auditor 2026-09-24). A retry succeeds and matches. A real
+  fix means serializing the phone lookup with registration (a lock taken before the lookup, or
+  find-or-register in one call in `customer`) — not worth it for a race one counter cannot produce.
+- [ ] **Plan 16 — `GET /customer-prices` (a customer's price history) is unbounded.** One row per price
+  change per product; small for years at a distributor. Page it when a screen needs it.
+- [ ] **Plan 16 — setting a customer price and pricing a draft line write no audit entry and no
+  metric.** The price row itself is append-only history with `created_by`, so who set what and when
+  is answerable; an audit-log entry would only add a second copy.
+- [ ] **Plan 16 — losing a create race** (two creates of a template for the same customer, or two
+  customers with the same phone, at the same instant) gets the generic `409 COMMON.VALIDATION_FAILED`
+  from the unique index rather than the named code — the same accepted pattern as code/BIN races.
+
 ## Repo-wide (not any one module's fault)
 
 - [ ] No dependency-vulnerability scanning configured anywhere — no OWASP dependency-check plugin,

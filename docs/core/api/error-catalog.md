@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 206 | 13 |
+| 207 | 13 |
 
 ## ACCOUNTING
 
@@ -236,6 +236,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.CREDIT_LIMIT_EXCEEDED` | conflict | Confirming this order would take the customer's outstanding receivable past their configured credit limit. |
 | `SALES.CUSTOMER_INACTIVE` | conflict | The customer does not exist, is archived, or belongs to another organization. |
 | `SALES.CUSTOMER_NOT_FOUND` | not_found | No customer exists with that id in this organization. |
+| `SALES.CUSTOMER_PRICE_EXISTS` | conflict | This customer already has a price for that product and unit from exactly that moment. Prices are history and never edited — set the corrected price from a later moment. |
 | `SALES.CUSTOMER_RECEIPT_NOT_FOUND` | not_found | No customer receipt exists with that id, or it is outside your scope. |
 | `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. There is no invoice correction path yet (credit notes are deferred); correct the ledger with a manual adjusting journal entry. |
 | `SALES.DELIVERY_ALREADY_REVERSED` | conflict | This delivery has already been reversed. |

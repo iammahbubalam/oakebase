@@ -19,7 +19,7 @@ public record DueDeliveryResponse(
 
     /** {@code suggestedUnitPrice}/{@code priceSource} are null when neither the customer nor the
      *  catalog has a price — staff must type one on the draft before it can be confirmed. */
-    public record Line(UUID slotId, UUID productId, UUID uomId, BigDecimal quantity,
+    public record Line(UUID productId, UUID uomId, BigDecimal quantity,
                        BigDecimal suggestedUnitPrice, PriceSource priceSource) {
     }
 }

@@ -3,13 +3,14 @@ package com.oakebase.sales.internal.domain;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.jpa.AuditableEntity;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
-import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OrderBy;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 import java.time.DayOfWeek;
@@ -28,7 +29,7 @@ import static com.oakebase.sales.internal.error.SalesError.TEMPLATE_SCHEDULE_INV
 
 /**
  * One customer's delivery schedule (plan 16): what they usually take and when, as
- * {@link RecurringOrderTemplateSlot slots} — "Monday 5 L, Thursday 3 L" is one template. One live
+ * {@link DeliverySlot slots} — "Monday 5 L, Thursday 3 L" is one template. One live
  * template per customer (the human, 2026-09-24; a partial unique index backs it).
  *
  * <p>Mutable master data, not a ledger, and never a scheduler: nothing creates an order from this
@@ -68,9 +69,13 @@ public class RecurringOrderTemplate extends AuditableEntity {
     @Column(name = "memo", length = 500)
     private String memo;
 
-    @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("id ASC")
-    private List<RecurringOrderTemplateSlot> slots = new ArrayList<>();
+    /** Owned values, not child entities: changing them is changing this template, so the version
+     *  moves with them ({@link DeliverySlot}'s javadoc). */
+    @ElementCollection
+    @CollectionTable(name = "recurring_order_template_slot", schema = "sales",
+            joinColumns = @JoinColumn(name = "template_id"))
+    @OrderColumn(name = "position")
+    private List<DeliverySlot> slots = new ArrayList<>();
 
     protected RecurringOrderTemplate() {
     }
@@ -86,7 +91,7 @@ public class RecurringOrderTemplate extends AuditableEntity {
     public static RecurringOrderTemplate create(UUID organizationId, UUID branchId, UUID warehouseId,
                                                 UUID customerId, int everyNWeeks, LocalDate startsOn,
                                                 LocalDate endsOn, String memo,
-                                                List<DeliverySlotSpec> slots) {
+                                                List<DeliverySlot> slots) {
         RecurringOrderTemplate template = new RecurringOrderTemplate(organizationId, branchId,
                 warehouseId, customerId);
         template.apply(everyNWeeks, startsOn, endsOn, memo, slots);
@@ -96,29 +101,26 @@ public class RecurringOrderTemplate extends AuditableEntity {
     /** Every editable field, replaced together — the slots too, wholesale (a slot is never edited in
      *  place). Refused once {@link #status} is {@code ARCHIVED} (terminal). */
     public void update(int everyNWeeks, LocalDate startsOn, LocalDate endsOn, String memo,
-                       List<DeliverySlotSpec> slots) {
+                       List<DeliverySlot> slots) {
         requireNotArchived();
         apply(everyNWeeks, startsOn, endsOn, memo, slots);
     }
 
     private void apply(int everyNWeeks, LocalDate startsOn, LocalDate endsOn, String memo,
-                       List<DeliverySlotSpec> slotSpecs) {
+                       List<DeliverySlot> newSlots) {
         Objects.requireNonNull(startsOn, "startsOn");
-        if (slotSpecs == null || slotSpecs.isEmpty() || everyNWeeks < 1 || everyNWeeks > 52
+        if (newSlots == null || newSlots.isEmpty() || everyNWeeks < 1 || everyNWeeks > 52
                 || (endsOn != null && endsOn.isBefore(startsOn))) {
             throw new DomainException(TEMPLATE_SCHEDULE_INVALID,
                     "a delivery template needs at least one slot, every-N-weeks 1-52 (was " + everyNWeeks
                             + ") and an end date not before its start (" + startsOn + " .. " + endsOn + ")");
         }
-        List<RecurringOrderTemplateSlot> built = slotSpecs.stream()
-                .map(spec -> new RecurringOrderTemplateSlot(this, spec))
-                .toList();
         this.everyNWeeks = (short) everyNWeeks;
         this.startsOn = startsOn;
         this.endsOn = endsOn;
         this.memo = memo;
         this.slots.clear();
-        this.slots.addAll(built);
+        this.slots.addAll(newSlots);
     }
 
     /**
@@ -128,7 +130,7 @@ public class RecurringOrderTemplate extends AuditableEntity {
      * Monday to Sunday from {@code startsOn}'s own week, so "every other week, Monday and Thursday"
      * keeps both days in the same week.
      */
-    public List<RecurringOrderTemplateSlot> slotsDueOn(LocalDate date) {
+    public List<DeliverySlot> slotsDueOn(LocalDate date) {
         Objects.requireNonNull(date, "date");
         if (status != RecurringOrderTemplateStatus.ACTIVE || date.isBefore(startsOn)
                 || (endsOn != null && date.isAfter(endsOn))) {
@@ -205,7 +207,7 @@ public class RecurringOrderTemplate extends AuditableEntity {
         return endsOn;
     }
 
-    public List<RecurringOrderTemplateSlot> getSlots() {
+    public List<DeliverySlot> getSlots() {
         return List.copyOf(slots);
     }
 

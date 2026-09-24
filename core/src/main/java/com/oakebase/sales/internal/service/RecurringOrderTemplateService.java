@@ -10,9 +10,8 @@ import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
-import com.oakebase.sales.internal.domain.DeliverySlotSpec;
+import com.oakebase.sales.internal.domain.DeliverySlot;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
-import com.oakebase.sales.internal.domain.RecurringOrderTemplateSlot;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.RecurringOrderTemplateRepository;
@@ -31,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -128,7 +128,7 @@ public class RecurringOrderTemplateService {
 
     /** Each slot's product active in the organization and its unit convertible for that product —
      *  checked now, so a bad slot is refused when it is typed, not on the morning it falls due. */
-    private List<DeliverySlotSpec> slotSpecs(UUID organizationId, List<DeliverySlotCommand> slots) {
+    private List<DeliverySlot> slotSpecs(UUID organizationId, List<DeliverySlotCommand> slots) {
         return slots.stream().map(slot -> {
             validation.requireActiveProductInOrg(slot.productId(), organizationId);
             if (!units.existsAndActive(slot.uomId())) {
@@ -138,7 +138,7 @@ public class RecurringOrderTemplateService {
             }
             products.baseUomOf(slot.productId()).ifPresent(baseUom ->
                     units.convert(slot.productId(), slot.quantity(), BigDecimal.ZERO, slot.uomId(), baseUom));
-            return new DeliverySlotSpec(slot.kind(), slot.weekday(), slot.monthDay(), slot.onDate(),
+            return new DeliverySlot(slot.kind(), slot.weekday(), slot.monthDay(), slot.onDate(),
                     slot.productId(), slot.uomId(), slot.quantity());
         }).toList();
     }
@@ -171,7 +171,12 @@ public class RecurringOrderTemplateService {
      * One unpriced DRAFT per chosen template for {@code date}, or the live order already prepared
      * for it — pressing twice is harmless. All or nothing: a template not visible is 404, one with
      * nothing due that day is {@code RECURRING_ORDER_TEMPLATE_NOT_DUE}, and either leaves no draft.
-     * Templates are locked in id order, so two overlapping prepares queue rather than deadlock.
+     *
+     * <p>Three passes, in this order on purpose (module-auditor): lock every chosen template, in id
+     * order; then check each and build its lines; only then take order numbers and save. Two
+     * overlapping batches therefore meet on the first template lock and queue, and the
+     * organization's order-number lock — held to commit, shared with every other sale — is taken
+     * only for the short save pass, never while a batch is still waiting on a template.
      */
     @Transactional
     public IdempotentResult<PreparedDraftsResponse> prepareDrafts(String idempotencyKey,
@@ -180,32 +185,47 @@ public class RecurringOrderTemplateService {
                 authorization.current().id() + ":" + idempotencyKey, command, 200,
                 PreparedDraftsResponse.class, () -> {
                     List<UUID> ids = command.templateIds().stream().distinct().toList();
-                    Map<UUID, SalesOrder> prepared = new HashMap<>();
-                    for (UUID id : ids.stream().sorted().toList()) {
-                        prepared.put(id, prepareOne(id, command.date()));
+                    List<RecurringOrderTemplate> locked = ids.stream().sorted().map(this::lockForPrepare).toList();
+
+                    Map<UUID, SalesOrder> byTemplate = new HashMap<>();
+                    Map<UUID, SalesOrder> existing = orders.findLiveScheduled(ids, command.date()).stream()
+                            .collect(Collectors.toMap(SalesOrder::getSourceTemplateId, Function.identity()));
+                    List<SalesOrderService.DraftPlan> plans = new ArrayList<>();
+                    for (RecurringOrderTemplate template : locked) {
+                        SalesOrder already = existing.get(template.getId());
+                        if (already != null) {
+                            byTemplate.put(template.getId(), already);
+                        } else {
+                            plans.add(salesOrders.planDraft(template, command.date(),
+                                    requireDue(template, command.date())));
+                        }
                     }
-                    return new PreparedDraftsResponse(ids.stream().map(prepared::get)
+                    for (SalesOrderService.DraftPlan plan : plans) {
+                        byTemplate.put(plan.template().getId(), salesOrders.saveDraft(plan));
+                    }
+                    return new PreparedDraftsResponse(ids.stream().map(byTemplate::get)
                             .map(SalesOrderService::toResponse).toList());
                 });
     }
 
-    private SalesOrder prepareOne(UUID id, LocalDate date) {
+    /** Locked, visible (else 404, rule 16) and sellable at its warehouse (else 403). */
+    private RecurringOrderTemplate lockForPrepare(UUID id) {
         RecurringOrderTemplate template = templates.findForUpdate(id)
                 .orElseThrow(() -> DomainException.notFound(RECURRING_ORDER_TEMPLATE_NOT_FOUND,
                         "recurring order template", id));
         requireReadVisible(template, id);
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(template.getWarehouseId()));
-        List<SalesOrder> existing = orders.findLiveScheduled(List.of(id), date);
-        if (!existing.isEmpty()) {
-            return existing.getFirst();
-        }
-        List<RecurringOrderTemplateSlot> due = template.slotsDueOn(date);
+        return template;
+    }
+
+    private static List<DeliverySlot> requireDue(RecurringOrderTemplate template, LocalDate date) {
+        List<DeliverySlot> due = template.slotsDueOn(date);
         if (due.isEmpty()) {
             throw DomainException.conflict(RECURRING_ORDER_TEMPLATE_NOT_DUE,
-                    "recurring order template " + id + " has nothing due on " + date,
-                    Map.of("templateId", id.toString(), "date", date.toString()));
+                    "recurring order template " + template.getId() + " has nothing due on " + date,
+                    Map.of("templateId", template.getId().toString(), "date", date.toString()));
         }
-        return salesOrders.doPrepare(template, date, due);
+        return due;
     }
 
     // ---------------------------------------------------------------- queries
@@ -229,9 +249,9 @@ public class RecurringOrderTemplateService {
      * day and the order already prepared for it, if any — what staff look at before deciding.
      * An organization out of scope reads as empty, like every list here.
      *
-     * <p>One price lookup per due line — a price book read, not a load per template (slots and
-     * prepared orders are fetched once each for the whole list). Fine at a distributor's few hundred
-     * customers; batch it if a due list ever grows past that.
+     * <p>Up to two queries per due line — the customer's price, and when there is none the
+     * catalog's (templates with their slots, and prepared orders, are one query each for the whole
+     * list). Fine at a distributor's few hundred customers; batch it if a due list grows past that.
      */
     public List<DueDeliveryResponse> due(UUID organizationId, LocalDate date) {
         if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
@@ -256,15 +276,15 @@ public class RecurringOrderTemplateService {
                 .toList();
     }
 
-    private record Due(RecurringOrderTemplate template, List<RecurringOrderTemplateSlot> slots) {
+    private record Due(RecurringOrderTemplate template, List<DeliverySlot> slots) {
     }
 
-    private DueDeliveryResponse toDue(RecurringOrderTemplate template, List<RecurringOrderTemplateSlot> due,
+    private DueDeliveryResponse toDue(RecurringOrderTemplate template, List<DeliverySlot> due,
                                       LocalDate date, Instant pricedAt, SalesOrder prepared) {
         List<DueDeliveryResponse.Line> lines = due.stream().map(slot -> {
             var suggestion = priceBook.suggest(template.getOrganizationId(), template.getCustomerId(),
                     slot.getProductId(), slot.getUomId(), pricedAt);
-            return new DueDeliveryResponse.Line(slot.getId(), slot.getProductId(), slot.getUomId(),
+            return new DueDeliveryResponse.Line(slot.getProductId(), slot.getUomId(),
                     slot.getQuantity(), suggestion.map(SalesPriceBook.Suggestion::unitPrice).orElse(null),
                     suggestion.map(SalesPriceBook.Suggestion::source).orElse(null));
         }).toList();
@@ -310,7 +330,7 @@ public class RecurringOrderTemplateService {
 
     private static RecurringOrderTemplateResponse toResponse(RecurringOrderTemplate template) {
         List<DeliverySlotResponse> slots = template.getSlots().stream()
-                .map(slot -> new DeliverySlotResponse(slot.getId(), slot.getKind(), slot.getWeekday(),
+                .map(slot -> new DeliverySlotResponse(slot.getKind(), slot.getWeekday(),
                         slot.getMonthDay(), slot.getOnDate(), slot.getProductId(), slot.getUomId(),
                         slot.getQuantity()))
                 .toList();

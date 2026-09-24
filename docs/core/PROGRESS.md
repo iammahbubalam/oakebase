@@ -7,8 +7,8 @@
 | Current phase | **Phase 5, `sales` (plan 14) — done, with recorded gaps.** Eight audit rounds; round 8 found 0 blockers and 0 majors, and plan 15 (2026-09-24) closed everything its definition-of-done verdict listed: the UoM money bug (exact pricing from the quote), plan 14's open questions and deviations, `web/view`, the redundant V14 indexes, the missing `requireOpenPeriod` test and round 8's three minors. What remains is in BACKLOG with reasons. |
 | Next action | Plan 16 (customer prices, counter lookup, delivery schedules, unpriced drafts) is implemented — see the decision log. Next: the human's hand check of plan 16's "verify by hand" steps, then Phase 6 (Manufacturing) and VAT. |
 | Last updated | 2026-09-24 |
-| Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **382 unit + 788 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 16. |
+| Blocked on | Nothing. Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **385 unit + 798 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 16's audit fixes. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1873,7 +1873,8 @@ was "not done" only for the UoM money bug and DoD §0/§1/§5 paperwork. Plan 15
 
 ### 2026-09-24 — plan 16: customer prices, counter lookup, delivery schedules and unpriced drafts
 
-Built in four slices, each committed separately (A `customer`, B–D `sales`). `customer` stays its own
+Built in four slices (A `customer`, B–D `sales`); slice D landed as a wip commit then its tested
+follow-up, so it is two commits. `customer` stays its own
 module: `sales` reaches it only through `customer.api` (`CustomerQuery.findByPhone`, the new
 `CustomerRegistration`), the boundary test unchanged; the price book and delivery schedule live in
 `sales` because a price is per product (`customer` must not depend on `catalog`) and a schedule
@@ -1911,6 +1912,42 @@ becomes orders (`customer` must not depend on `sales`) — confirmed with the hu
   orders are one query each). Fine at a distributor's few hundred customers; batch it if that grows.
 
 **V8 and V14 edited in place** (pre-launch convention) — a local database needs rebuilding.
+
+**Audit round on plan 16 (module-auditor + definition-of-done, same day) — verdict "not done", all
+fixed:**
+- *Lost update on a template edit (HIGH).* An edit that changed only the slots did not move the
+  template's `@Version` — slots were an inverse `@OneToMany`, which Hibernate does not count — so a
+  second editor holding the same stale `ETag` silently overwrote the first. Slots are now an
+  `@ElementCollection` of `DeliverySlot` values (no identity of their own; table keyed
+  `(template_id, position)`), which the template owns, so any slot change is a change to the
+  template. Test: `slotsOnlyEditMovesTheVersion` (412 on the stale second edit).
+- *Deadlock in prepare drafts (HIGH).* Each template was locked between order-number (sequence)
+  locks, so `[A,B]` and `[B]` at once deadlocked. Now three passes: lock every template in id order,
+  check and build every draft, then number and save (`SalesOrderService.planDraft`/`saveDraft`). The
+  sequence lock is also held only for the short save pass, not while a batch waits on templates.
+  Test: `overlappingPreparesDoNotDeadlock` holds the sequence row and replays the exact interleaving;
+  it fails against the old code (mutation-checked) and passes now.
+- *403 instead of 404 (rule 16).* Phone lookup, price history and price suggestion for an
+  organization the caller cannot read now answer the same 404 as a customer or number that does not
+  exist (`CUSTOMER.NOT_FOUND` / `SALES.CUSTOMER_NOT_FOUND`); the lookup's javadoc had claimed this all
+  along. Test: `otherOrganizationIsNotFound`.
+- *Same-moment price.* A second price from exactly the same `effectiveFrom` is now
+  `SALES.CUSTOMER_PRICE_EXISTS` (409), checked at microsecond precision, instead of an unnamed
+  constraint error.
+- *Archived customers release their phone number (the human, 2026-09-24).* The phone index and every
+  phone lookup count live customers only; un-archiving re-checks the number (`CUSTOMER.PHONE_TAKEN`
+  if someone took it). Test: `archivedCustomerReleasesPhone`.
+- *Tests the plan promised or mutations proved missing:* quick sale auto-fill + an issued invoice
+  never re-priced; customer price beats catalog; `momentOn` before/on/after the day
+  (`SalesPriceBookTest`); due list across customers and a two-template prepare; SELL at another
+  warehouse cannot prepare (403, nothing created); pricing an out-of-scope draft line is the same 404
+  as a nonexistent order; the quick-sale replay test now asserts the stored response and no second
+  sale.
+- *Small:* `recurring_order_template_customer_idx` restored for the per-customer list (EXPLAIN showed a
+  full scan); the due-list comment now says up to two queries per line.
+- *Recorded in BACKLOG, not fixed:* the same-instant counter-registration race, unbounded price
+  history, no audit entry for price changes, generic 409 for a lost create race.
+- *Verified:* full `./mvnw clean verify` green — 385 unit + 788→798 integration tests, 0 failures.
 
 **Verified:** full `./mvnw clean verify` green — 382 unit + 788 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
 

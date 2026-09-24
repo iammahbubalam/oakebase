@@ -74,9 +74,11 @@ CREATE UNIQUE INDEX customer_external_reference_unique
 -- Every pipeline view ("show me my leads") filters by stage within an organization — earns its
 -- index now, unlike category, because this is a named, certain query from day one of the API.
 CREATE INDEX customer_organization_stage_idx ON customer.customer (organization_id, stage);
--- One customer per phone number within an organization; also the counter's lookup index.
+-- One live customer per phone number within an organization; also the counter's lookup index. An
+-- archived customer releases the number (the human, 2026-09-24): mobile numbers get reused, and a
+-- retired customer must not lock a new buyer out of the counter. Un-archiving re-checks it.
 CREATE UNIQUE INDEX customer_organization_phone_unique ON customer.customer (organization_id, phone)
-    WHERE phone IS NOT NULL;
+    WHERE phone IS NOT NULL AND status <> 'ARCHIVED';
 
 -- ---------------------------------------------------------------- customer_address
 

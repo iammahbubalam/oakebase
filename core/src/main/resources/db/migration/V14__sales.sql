@@ -293,14 +293,20 @@ CREATE TABLE sales.recurring_order_template
 );
 
 -- One live template per customer (the human, 2026-09-24); an archived one frees the slot. Also the
--- index behind "this organization's templates" (the due list).
+-- index behind the due list's "this organization's templates".
 CREATE UNIQUE INDEX recurring_order_template_one_per_customer
     ON sales.recurring_order_template (organization_id, customer_id) WHERE status <> 'ARCHIVED';
+-- "This customer's templates", archived ones included — the partial index above cannot serve a
+-- query with no status filter.
+CREATE INDEX recurring_order_template_customer_idx
+    ON sales.recurring_order_template (organization_id, customer_id, created_at DESC);
 
+-- A slot is a value, part of its template: no identity of its own, rewritten whole when the template
+-- is edited (and that edit bumps the template's version — one aggregate, one version).
 CREATE TABLE sales.recurring_order_template_slot
 (
-    id          uuid PRIMARY KEY DEFAULT uuidv7(),
     template_id uuid           NOT NULL REFERENCES sales.recurring_order_template (id),
+    position    integer        NOT NULL,  -- 0-based, the order staff listed the slots in
     kind        varchar(20)    NOT NULL,
     weekday     smallint,      -- WEEKDAY: ISO-8601, 1 = Monday .. 7 = Sunday
     month_day   smallint,      -- MONTH_DAY: 1..31; a day past a short month's end means its last day
@@ -309,6 +315,7 @@ CREATE TABLE sales.recurring_order_template_slot
     uom_id      uuid           NOT NULL,
     quantity    numeric(19, 6) NOT NULL,
 
+    CONSTRAINT recurring_order_template_slot_pk PRIMARY KEY (template_id, position),
     CONSTRAINT recurring_order_template_slot_quantity_positive CHECK (quantity > 0),
     -- Exactly the field its kind needs, and no other.
     CONSTRAINT recurring_order_template_slot_kind_valid CHECK (
@@ -318,8 +325,7 @@ CREATE TABLE sales.recurring_order_template_slot
         OR (kind = 'DATE' AND on_date IS NOT NULL AND weekday IS NULL AND month_day IS NULL))
 );
 
-CREATE INDEX recurring_order_template_slot_template_idx
-    ON sales.recurring_order_template_slot (template_id);
+-- No separate (template_id) index: the primary key leads with it.
 
 -- ---------------------------------------------------------------- customer_price (plan 16)
 --

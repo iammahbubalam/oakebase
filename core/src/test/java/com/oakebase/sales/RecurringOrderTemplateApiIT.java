@@ -20,9 +20,16 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.List;
 
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -52,6 +59,8 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private DataSource dataSource;
 
     private String bearer;
     private UUID organization;
@@ -421,5 +430,168 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         MvcResult fake = perform(get(TEMPLATES + "/" + UUID.randomUUID())).andReturn();
         assertThat(fake.getResponse().getStatus()).isEqualTo(404);
         assertThat(body(fake).get("code").stringValue()).isEqualTo("SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("an edit of the slots alone still moves the version: a second edit from the same stale "
+            + "ETag is refused, never a silent overwrite (module-auditor)")
+    void slotsOnlyEditMovesTheVersion() throws Exception {
+        UUID id = id(createWeeklyTemplate());
+        String sameHeaderNewSlots = """
+                {"startsOn":"2030-01-01","memo":"usual milk","slots":%s}""";
+
+        MvcResult first = perform(put(TEMPLATES + "/" + id).header(HttpHeaders.IF_MATCH, "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(sameHeaderNewSlots.formatted(slots(slot(2, "6"))))).andReturn();
+        assertThat(first.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(first).get("version").longValue()).isEqualTo(1);
+        assertThat(first.getResponse().getHeader("ETag")).isEqualTo("\"1\"");
+
+        MvcResult stale = perform(put(TEMPLATES + "/" + id).header(HttpHeaders.IF_MATCH, "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(sameHeaderNewSlots.formatted(slots(slot(3, "7"))))).andReturn();
+        assertThat(stale.getResponse().getStatus()).isEqualTo(412);
+        assertThat(body(perform(get(TEMPLATES + "/" + id)).andReturn()).get("slots").get(0).get("weekday").intValue())
+                .as("the first edit stands").isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("the due list across customers: each appears on its own days, in one list")
+    void dueListAcrossCustomers() throws Exception {
+        createWeeklyTemplate();
+        UUID daily = jdbc.queryForObject("""
+                INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Tea stall') RETURNING id
+                """, UUID.class, organization, unique("CUST"));
+        MvcResult created = createTemplate(daily, """
+                [{"kind":"DAILY","productId":"%s","uomId":"%s","quantity":0.5}]""".formatted(product, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode monday = due(MONDAY);
+        assertThat(monday).hasSize(2);
+        assertThat(List.of(monday.get(0).get("customerId").stringValue(), monday.get(1).get("customerId").stringValue()))
+                .containsExactlyInAnyOrder(customer.toString(), daily.toString());
+        JsonNode tuesday = due(TUESDAY);
+        assertThat(tuesday).hasSize(1);
+        assertThat(tuesday.get(0).get("customerId").stringValue()).isEqualTo(daily.toString());
+        assertThat(tuesday.get(0).get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("0.5");
+
+        // Both prepared in one call, answered in the order asked.
+        UUID weeklyTemplate = UUID.fromString(monday.get(customer.toString().equals(
+                monday.get(0).get("customerId").stringValue()) ? 0 : 1).get("templateId").stringValue());
+        UUID dailyTemplate = UUID.fromString(tuesday.get(0).get("templateId").stringValue());
+        JsonNode orders = body(prepare(UUID.randomUUID().toString(), MONDAY, dailyTemplate, weeklyTemplate)).get("orders");
+        assertThat(orders.get(0).get("customerId").stringValue()).isEqualTo(daily.toString());
+        assertThat(orders.get(1).get("customerId").stringValue()).isEqualTo(customer.toString());
+    }
+
+    @Test
+    @DisplayName("SELL at one warehouse does not prepare drafts for another warehouse's customer (rule 12)")
+    void prepareNeedsSellAtTheTemplatesWarehouse() throws Exception {
+        UUID id = id(createWeeklyTemplate());
+        UUID otherWarehouse = jdbc.queryForObject("""
+                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Depot') RETURNING id
+                """, UUID.class, organization, unique("WH"));
+        UUID clerk = TestIdentities.account(jdbc, "depotclerk", organization);
+        TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DRD", "Reader", organization, "SALES.READ"),
+                "ORGANIZATION", organization);
+        TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DSL", "Depot seller", organization, "SALES.SELL"),
+                "WAREHOUSE", otherWarehouse);
+
+        MvcResult refused = mvc.perform(post(TEMPLATES + "/due/drafts")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(PrincipalType.STAFF, clerk))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"date\":\"" + MONDAY + "\",\"templateIds\":[\"" + id + "\"]}")).andReturn();
+        assertThat(refused.getResponse().getStatus()).isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE source_template_id = ?",
+                Long.class, id)).isZero();
+    }
+
+    @Test
+    @DisplayName("pricing a line of another organization's draft is the same 404 as a draft that does not exist")
+    void priceLineOutOfScopeIsNotFound() throws Exception {
+        JsonNode draft = prepareMonday(id(createWeeklyTemplate()));
+        UUID elsewhere = TestIdentities.organization(jdbc, "ELS");
+        UUID outsider = TestIdentities.account(jdbc, "outsider", elsewhere);
+        TestIdentities.assign(jdbc, outsider, TestIdentities.role(jdbc, "OSL", "Seller", elsewhere,
+                "SALES.READ", "SALES.SELL"), "ORGANIZATION", elsewhere);
+        String outsiderBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, outsider);
+        String lineId = draft.get("lines").get(0).get("id").stringValue();
+
+        MvcResult foreign = mvc.perform(put("/api/v1/sales-orders/" + draft.get("id").stringValue()
+                        + "/lines/" + lineId + "/price").header(HttpHeaders.AUTHORIZATION, outsiderBearer)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"unitPrice\":1}")).andReturn();
+        MvcResult nonexistent = perform(put("/api/v1/sales-orders/" + UUID.randomUUID() + "/lines/" + lineId + "/price")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"unitPrice\":1}")).andReturn();
+        assertThat(foreign.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(foreign).get("code").stringValue()).isEqualTo(body(nonexistent).get("code").stringValue())
+                .isEqualTo("SALES.SALES_ORDER_NOT_FOUND");
+        assertThat(jdbc.queryForObject("SELECT unit_price FROM sales.sales_order_line WHERE id = ?::uuid",
+                java.math.BigDecimal.class, lineId)).isNull();
+    }
+
+    @Test
+    @DisplayName("two overlapping prepares queue on the templates, never deadlock on the order-number "
+            + "lock (module-auditor: [A,B] and [B] deadlocked while A's batch waited for a number)")
+    void overlappingPreparesDoNotDeadlock() throws Exception {
+        UUID first = id(createWeeklyTemplate());
+        UUID otherCustomer = jdbc.queryForObject("""
+                INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop B') RETURNING id
+                """, UUID.class, organization, unique("CUST"));
+        UUID second = id(body(createTemplate(otherCustomer, slots(slot(1, "2")))));
+        // The batch [A, B] locks A then B; the lone call names whichever it locks last.
+        UUID lockedLast = first.compareTo(second) > 0 ? first : second;
+        jdbc.update("""
+                INSERT INTO platform.document_sequence (branch_id, series, period_key, prefix)
+                VALUES (?, 'SALES_ORDER', 'ALL', 'SO-') ON CONFLICT DO NOTHING
+                """, organization);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try (Connection holder = dataSource.getConnection()) {
+            holder.setAutoCommit(false);
+            try (PreparedStatement hold = holder.prepareStatement("""
+                    SELECT 1 FROM platform.document_sequence
+                    WHERE branch_id = ? AND series = 'SALES_ORDER' AND period_key = 'ALL' FOR UPDATE""")) {
+                hold.setObject(1, organization);
+                hold.executeQuery();
+            }
+            Future<MvcResult> batch = pool.submit(() -> prepare(UUID.randomUUID().toString(), MONDAY, first, second));
+            awaitWaitersOn("document_sequence", 1);
+            Future<MvcResult> lone = pool.submit(() -> prepare(UUID.randomUUID().toString(), MONDAY, lockedLast));
+            awaitWaitersOn("recurring_order_template", 1);
+            holder.commit();
+
+            MvcResult batchResult = batch.get(20, TimeUnit.SECONDS);
+            MvcResult loneResult = lone.get(20, TimeUnit.SECONDS);
+            assertThat(batchResult.getResponse().getStatus()).as(batchResult.getResponse().getContentAsString())
+                    .isEqualTo(200);
+            assertThat(loneResult.getResponse().getStatus()).as(loneResult.getResponse().getContentAsString())
+                    .isEqualTo(200);
+            assertThat(body(loneResult).get("orders").get(0).get("id")).as("the lone call found the batch's draft")
+                    .isIn(body(batchResult).get("orders").get(0).get("id"), body(batchResult).get("orders").get(1).get("id"));
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM sales.sales_order WHERE source_template_id IN (?, ?)
+                    """, Long.class, first, second)).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Blocks until {@code count} sessions are waiting on a row lock of a query touching {@code table}. */
+    private void awaitWaitersOn(String table, int count) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                    WHERE wait_event_type = 'Lock' AND query ILIKE ?
+                    """, Integer.class, "%" + table + "%");
+            if (waiting != null && waiting >= count) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("no session came to wait on " + table);
     }
 }

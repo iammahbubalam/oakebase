@@ -45,12 +45,12 @@ templates), routes/drivers. Returns and credit notes (still deferred).
 ```sql
 -- customer (V8)
 ALTER customer.customer:                              -- written into CREATE TABLE, not ALTER
-    phone          varchar(30),                       -- normalized: digits and leading '+'
+    phone          varchar(20),                       -- normalized: digits and leading '+'
     price_category varchar(20),                       -- BULK | RETAIL | KHUCHRA, nullable
     CONSTRAINT customer_price_category_valid CHECK (price_category IS NULL
         OR price_category IN ('BULK', 'RETAIL', 'KHUCHRA'))
-CREATE UNIQUE INDEX customer_org_phone_unique ON customer.customer (organization_id, phone)
-    WHERE phone IS NOT NULL;
+CREATE UNIQUE INDEX customer_organization_phone_unique ON customer.customer (organization_id, phone)
+    WHERE phone IS NOT NULL AND status <> 'ARCHIVED';   -- an archived customer releases the number
 
 -- sales price book (V14). Insert-only history: a price change is a new row with a later
 -- effective_from; nothing is ever updated, so past documents can never be re-priced.
@@ -71,9 +71,9 @@ CREATE TABLE sales.customer_price (
     ends_on        date,
 CREATE UNIQUE INDEX recurring_order_template_one_per_customer
     ON sales.recurring_order_template (organization_id, customer_id) WHERE status <> 'ARCHIVED';
-CREATE TABLE sales.recurring_order_template_slot (
-    id uuid PRIMARY KEY DEFAULT uuidv7(),
+CREATE TABLE sales.recurring_order_template_slot (   -- values of the template, not entities
     template_id uuid NOT NULL REFERENCES sales.recurring_order_template (id),
+    position    integer NOT NULL,                     -- PRIMARY KEY (template_id, position)
     kind        varchar(20) NOT NULL,   -- DAILY | WEEKDAY | MONTH_DAY | DATE
     weekday     smallint,               -- WEEKDAY: 1 = Monday .. 7 = Sunday
     month_day   smallint,               -- MONTH_DAY: 1..31 ("31" in a short month = its last day)
@@ -86,7 +86,8 @@ CREATE TABLE sales.recurring_order_template_slot (
 -- sales_order: which date a prepared draft is for — at most one draft per template per date
     scheduled_for date,
 CREATE UNIQUE INDEX sales_order_template_date_unique
-    ON sales.sales_order (source_template_id, scheduled_for) WHERE scheduled_for IS NOT NULL;
+    ON sales.sales_order (source_template_id, scheduled_for)
+    WHERE scheduled_for IS NOT NULL AND status <> 'CANCELLED';
 -- sales_order_line: unit_price / entered_unit_price become NULLABLE, allowed empty only while the
 -- order is DRAFT; confirm refuses to leave any line unpriced.
 ```
@@ -117,8 +118,8 @@ CREATE UNIQUE INDEX sales_order_template_date_unique
 | Endpoint | Permission | Notes |
 |---|---|---|
 | `POST /api/v1/customer-prices` · `GET ?customerId=` | `SALES.MANAGE_PRICES` (new) @ org | set a customer's price from a date; list history |
-| `GET /api/v1/sales-prices/suggest?customerId&productId&uomId` | `SALES.READ` @ org | the auto-fill value + its source |
-| `GET /api/v1/customers/lookup?organizationId&phone=` | `CUSTOMER.READ` @ org | 200 with the customer, or 404 |
+| `GET /api/v1/sales-prices/suggest?organizationId&customerId&productId&uomId` | `SALES.READ` @ org | the auto-fill value + its source; 400 `SALES.PRICE_REQUIRED` when there is none |
+| `GET /api/v1/customers/lookup?organizationId&phone=` | `CUSTOMER.READ` @ org | 200 with the live customer, or 404 — also for an organization the caller cannot read |
 | `POST /api/v1/sales-orders/quick-sale` | unchanged | `customerId` **or** `newCustomer: {name, phone, priceCategory?}` |
 | `POST/PUT /api/v1/recurring-order-templates` | unchanged | one per customer; slots |
 | `PUT /api/v1/sales-orders/{id}/lines/{lineId}/price` | `SALES.SELL` @ warehouse | DRAFT only |
@@ -130,14 +131,16 @@ Creating a customer at the counter goes through a **new published `customer.api.
 `CUSTOMER.MANAGE` — a counter account without it can only pick existing customers or Walk-in.
 
 New error codes: `SALES.PRICE_REQUIRED`, `SALES.TEMPLATE_SCHEDULE_INVALID`,
-`CUSTOMER.PHONE_TAKEN`, `CUSTOMER.PHONE_INVALID`.
+`CUSTOMER.PHONE_TAKEN`, `CUSTOMER.PHONE_INVALID`. Added while building: `SALES.RECURRING_ORDER_TEMPLATE_EXISTS`,
+`SALES.RECURRING_ORDER_TEMPLATE_NOT_DUE`, `SALES.UOM_INACTIVE`, `SALES.QUICK_SALE_CUSTOMER_REQUIRED`,
+`SALES.CUSTOMER_PRICE_EXISTS`.
 
 ## Files (by module)
 
 - `customer`: V8 edit; `Customer` (phone, priceCategory); `api/type/PriceCategory`;
   `api/command/CustomerRegistration` + impl; `CustomerQuery.findByPhone`; lookup endpoint; errors.
 - `sales`: V14 edit; `domain/CustomerPrice`, `PriceSuggestion`;
-  `RecurringOrderTemplate` + `RecurringOrderTemplateSlot` + `slotsDueOn`; `SalesOrderLine` optional
+  `RecurringOrderTemplate` + `DeliverySlot` (value) + `slotsDueOn`; `SalesOrderLine` optional
   price while DRAFT; repositories; `CustomerPriceService`,
   `RecurringOrderTemplateService` (due list, prepare drafts), `SalesOrderService`/`QuickSaleService`
   (suggestion, new customer); controllers + request/view records; `SalesPermission.MANAGE_PRICES`.
@@ -178,6 +181,7 @@ curl -X POST .../customer-prices -d '{"customerId":"'$A'","productId":"'$MILK'",
 2. One phone number belongs to one customer.
 3. One template per customer, with per-day quantities as slots.
 4. Drafts carry no price; confirmation prices them at the delivery date's customer price.
+5. An archived customer releases their phone number (mobile numbers get reused).
 
 ## Open questions
 

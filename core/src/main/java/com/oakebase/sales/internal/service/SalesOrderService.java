@@ -21,7 +21,7 @@ import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
-import com.oakebase.sales.internal.domain.RecurringOrderTemplateSlot;
+import com.oakebase.sales.internal.domain.DeliverySlot;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
@@ -198,13 +198,15 @@ public class SalesOrderService {
     }
 
     /**
-     * Package-visible for {@code RecurringOrderTemplateService} — the unpriced DRAFT for one
-     * delivery date of {@code template}, one line per slot due (plan 16). The caller has locked the
-     * template and made sure no live draft exists for the date; {@code SELL} at the template's
-     * warehouse is checked here, like every order creation.
+     * Package-visible for {@code RecurringOrderTemplateService}, step one of preparing a draft: the
+     * checks and the lines of the unpriced DRAFT for one delivery date of {@code template} (plan 16),
+     * one line per slot due — everything short of an order number. {@code SELL} at the template's
+     * warehouse is checked here, like every order creation. Split from {@link #saveDraft} so a batch
+     * takes the organization's order-number lock only after every template is locked and checked:
+     * that lock is held to commit, and holding it while still locking templates both deadlocked two
+     * overlapping batches and kept every other sale in the organization waiting (module-auditor).
      */
-    SalesOrder doPrepare(RecurringOrderTemplate template, LocalDate date,
-                         List<RecurringOrderTemplateSlot> dueSlots) {
+    DraftPlan planDraft(RecurringOrderTemplate template, LocalDate date, List<DeliverySlot> dueSlots) {
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(template.getWarehouseId()));
         UUID organizationId = template.getOrganizationId();
         validation.requireActiveWarehouseInOrg(template.getWarehouseId(), organizationId);
@@ -215,13 +217,25 @@ public class SalesOrderService {
                         slot.getQuantity(), null))
                 .toList();
         Instant occurredAt = date.atStartOfDay(organizations.timezoneOf(organizationId)).toInstant();
-        String orderNo = sequences.next(SequenceRef.of(organizationId, "SALES_ORDER", "SO-"));
-        SalesOrder order = SalesOrder.prepare(organizationId, template.getBranchId(),
-                template.getWarehouseId(), template.getCustomerId(), template.getId(), date, orderNo,
-                occurredAt, template.getMemo(), specs);
+        return new DraftPlan(template, date, occurredAt, specs);
+    }
+
+    /** Step two: numbers and saves a {@link #planDraft planned} draft. Nothing here may fail on the
+     *  caller's input any more — only the order number and the write are left. */
+    SalesOrder saveDraft(DraftPlan plan) {
+        RecurringOrderTemplate template = plan.template();
+        String orderNo = sequences.next(SequenceRef.of(template.getOrganizationId(), "SALES_ORDER", "SO-"));
+        SalesOrder order = SalesOrder.prepare(template.getOrganizationId(), template.getBranchId(),
+                template.getWarehouseId(), template.getCustomerId(), template.getId(), plan.date(), orderNo,
+                plan.occurredAt(), template.getMemo(), plan.lines());
         SalesOrder saved = orders.saveAndFlush(order);
         metrics.documentPosted("sales_order");
         return saved;
+    }
+
+    /** A checked, not yet numbered, draft — {@link #planDraft} to {@link #saveDraft}. */
+    record DraftPlan(RecurringOrderTemplate template, LocalDate date, Instant occurredAt,
+                     List<SalesOrderLineSpec> lines) {
     }
 
     /** Staff setting (or changing) one DRAFT line's price before confirming — typed, never looked
