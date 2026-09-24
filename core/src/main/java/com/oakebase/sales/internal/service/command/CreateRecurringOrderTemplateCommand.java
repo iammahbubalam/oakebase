@@ -1,12 +1,10 @@
 package com.oakebase.sales.internal.service.command;
 
-import com.oakebase.sales.api.type.Frequency;
-
-import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public record CreateRecurringOrderTemplateCommand(
-        UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId, UUID productId,
-        UUID uomId, BigDecimal quantity, BigDecimal unitPrice, Frequency frequency, Short dayOfWeek,
-        String memo) {
+        UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId, int everyNWeeks,
+        LocalDate startsOn, LocalDate endsOn, String memo, List<DeliverySlotCommand> slots) {
 }

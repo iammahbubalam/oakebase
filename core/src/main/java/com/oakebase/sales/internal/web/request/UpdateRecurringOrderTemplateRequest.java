@@ -1,26 +1,26 @@
 package com.oakebase.sales.internal.web.request;
 
-import com.oakebase.sales.api.type.Frequency;
 import com.oakebase.sales.internal.service.command.UpdateRecurringOrderTemplateCommand;
-import jakarta.validation.constraints.Digits;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 
-/** Full replace of every editable field — mirrors {@code UpdateWarehouseRequest}'s own shape. */
+/** Full replace of every editable field, the slots included — mirrors {@code UpdateWarehouseRequest}'s shape. */
 public record UpdateRecurringOrderTemplateRequest(
-        @NotNull @Positive @Digits(integer = 13, fraction = 6) BigDecimal quantity,
-        @PositiveOrZero @Digits(integer = 15, fraction = 4) BigDecimal unitPrice,
-        @NotNull Frequency frequency,
-        @Min(1) @Max(7) Short dayOfWeek,
-        @Size(max = 500) String memo) {
+        @Min(1) @Max(52) Integer everyNWeeks,
+        @NotNull LocalDate startsOn,
+        LocalDate endsOn,
+        @Size(max = 500) String memo,
+        @NotEmpty @Size(max = 50) List<@Valid @NotNull DeliverySlotRequest> slots) {
 
     public UpdateRecurringOrderTemplateCommand toCommand() {
-        return new UpdateRecurringOrderTemplateCommand(quantity, unitPrice, frequency, dayOfWeek, memo);
+        return new UpdateRecurringOrderTemplateCommand(everyNWeeks == null ? 1 : everyNWeeks,
+                startsOn, endsOn, memo, slots.stream().map(DeliverySlotRequest::toCommand).toList());
     }
 }

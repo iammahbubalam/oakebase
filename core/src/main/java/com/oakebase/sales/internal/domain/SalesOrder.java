@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 import static com.oakebase.sales.internal.error.SalesError.CANNOT_CANCEL_PARTIALLY_DELIVERED;
 import static com.oakebase.sales.internal.error.SalesError.CANNOT_CLOSE_NOTHING_DELIVERED;
 import static com.oakebase.sales.internal.error.SalesError.OVER_DELIVERY;
+import static com.oakebase.sales.internal.error.SalesError.PRICE_REQUIRED;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_ALREADY_CANCELLED;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_ALREADY_CLOSED;
 import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_LINE_NOT_FOUND;
@@ -64,10 +66,15 @@ public class SalesOrder extends AuditableEntity {
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
 
-    /** Traceability only — which {@code RecurringOrderTemplate} this order was pre-filled from, if
-     *  any. No invariant depends on it, and nothing reads or writes it automatically. */
+    /** Which {@code RecurringOrderTemplate} this order came from, if any. With {@link #scheduledFor}
+     *  it is how preparing a date's drafts twice finds the first; nothing else depends on it. */
     @Column(name = "source_template_id", updatable = false)
     private UUID sourceTemplateId;
+
+    /** The delivery date a draft prepared from {@link #sourceTemplateId} is for (plan 16); null for
+     *  every other order. At most one live order per template and date (a partial unique index). */
+    @Column(name = "scheduled_for", updatable = false)
+    private LocalDate scheduledFor;
 
     @Column(name = "order_no", nullable = false, length = 30, updatable = false)
     private String orderNo;
@@ -118,18 +125,50 @@ public class SalesOrder extends AuditableEntity {
         return order;
     }
 
+    /**
+     * A DRAFT for one delivery date of a delivery template (plan 16) — its lines usually unpriced,
+     * because the price is the one in force on the delivery date, and a draft is often prepared the
+     * day before. {@link #confirm()} refuses while any line is still unpriced.
+     */
+    public static SalesOrder prepare(UUID organizationId, UUID branchId, UUID warehouseId,
+                                     UUID customerId, UUID templateId, LocalDate scheduledFor,
+                                     String orderNo, Instant occurredAt, String memo,
+                                     List<SalesOrderLineSpec> lineSpecs) {
+        SalesOrder order = record(organizationId, branchId, warehouseId, customerId,
+                Objects.requireNonNull(templateId, "templateId"), orderNo, occurredAt, memo, lineSpecs);
+        order.scheduledFor = Objects.requireNonNull(scheduledFor, "scheduledFor");
+        return order;
+    }
+
+    /** Prices one line of a DRAFT — a staff edit before confirming, or confirmation filling in the
+     *  delivery date's price. A confirmed order's prices are what the customer agreed to; they never
+     *  change. */
+    public void priceLine(UUID lineId, BigDecimal unitPrice, BigDecimal enteredUnitPrice) {
+        requireDraft();
+        requireLine(lineId).price(unitPrice, enteredUnitPrice);
+    }
+
     /** The full amount this order is worth — what {@link #confirm()}'s credit check compares
-     *  against the customer's remaining credit headroom. */
+     *  against the customer's remaining credit headroom. Every line must be priced by then. */
     public BigDecimal total() {
         return lines.stream().map(SalesOrderLine::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public void confirm() {
+        requireDraft();
+        lines.stream().filter(line -> !line.isPriced()).findFirst().ifPresent(line -> {
+            throw new DomainException(PRICE_REQUIRED,
+                    "line " + line.getLineNo() + " of order " + orderNo + " has no price",
+                    Map.of("lineId", line.getId().toString(), "productId", line.getProductId().toString()));
+        });
+        status = SalesOrderStatus.CONFIRMED;
+    }
+
+    private void requireDraft() {
         if (status != SalesOrderStatus.DRAFT) {
             throw new DomainException(SALES_ORDER_NOT_DRAFT,
                     "sales order " + orderNo + " is " + status + ", not DRAFT");
         }
-        status = SalesOrderStatus.CONFIRMED;
     }
 
     /** Only from {@code DRAFT}/{@code CONFIRMED} — equivalent to "nothing delivered yet", since any
@@ -268,6 +307,10 @@ public class SalesOrder extends AuditableEntity {
 
     public UUID getSourceTemplateId() {
         return sourceTemplateId;
+    }
+
+    public LocalDate getScheduledFor() {
+        return scheduledFor;
     }
 
     public String getOrderNo() {

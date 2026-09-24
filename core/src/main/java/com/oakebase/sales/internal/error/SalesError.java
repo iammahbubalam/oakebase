@@ -70,9 +70,15 @@ public enum SalesError implements ErrorCode {
             "This recurring order template is not ACTIVE, so it cannot be paused."),
     RECURRING_ORDER_TEMPLATE_NOT_PAUSED("SALES.RECURRING_ORDER_TEMPLATE_NOT_PAUSED", Problem.CONFLICT,
             "This recurring order template is not PAUSED, so it cannot be resumed."),
-    RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY(
-            "SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY", Problem.VALIDATION,
-            "WEEKLY requires a day of week (1-7); DAILY must not specify one."),
+    TEMPLATE_SCHEDULE_INVALID("SALES.TEMPLATE_SCHEDULE_INVALID", Problem.VALIDATION,
+            "A delivery template needs at least one slot; each slot names exactly the day its kind "
+                    + "needs (WEEKDAY 1-7, MONTH_DAY 1-31, DATE a date, DAILY none); every-N-weeks is "
+                    + "1-52 and the end date is not before the start date."),
+    RECURRING_ORDER_TEMPLATE_EXISTS("SALES.RECURRING_ORDER_TEMPLATE_EXISTS", Problem.CONFLICT,
+            "This customer already has a delivery template — edit it, or archive it first."),
+    RECURRING_ORDER_TEMPLATE_NOT_DUE("SALES.RECURRING_ORDER_TEMPLATE_NOT_DUE", Problem.CONFLICT,
+            "This delivery template has nothing due on that date (or is not ACTIVE), so there is no "
+                    + "draft to prepare for it."),
     QUICK_SALE_PAYMENT_METHOD_REQUIRED("SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED", Problem.VALIDATION,
             "paymentMethod is required when amountPaidNow is given and positive."),
     UOM_INACTIVE("SALES.UOM_INACTIVE", Problem.CONFLICT,

@@ -2,30 +2,39 @@ package com.oakebase.sales.internal.domain;
 
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.jpa.AuditableEntity;
-import com.oakebase.sales.api.type.Frequency;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
-import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 import static com.oakebase.sales.internal.error.SalesError.RECURRING_ORDER_TEMPLATE_ARCHIVED;
-import static com.oakebase.sales.internal.error.SalesError.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY;
 import static com.oakebase.sales.internal.error.SalesError.RECURRING_ORDER_TEMPLATE_NOT_ACTIVE;
 import static com.oakebase.sales.internal.error.SalesError.RECURRING_ORDER_TEMPLATE_NOT_PAUSED;
+import static com.oakebase.sales.internal.error.SalesError.TEMPLATE_SCHEDULE_INVALID;
 
 /**
- * A saved prefill for a recurring customer — "5kg every Monday," "half-kg every day" (plan 14's own
- * "Why"). Mutable master data, not a ledger: no invariant here touches stock or accounting, and
- * nothing ever reads this row automatically. A human reads it back and feeds its fields into a
- * {@code quick-sale} or staged order call, by hand, each time — no scheduler, no cron, no workflow
- * engine (CLAUDE.md's own "Do not" list). {@code SalesOrder.sourceTemplateId} points back at a row
- * here for traceability only.
+ * One customer's delivery schedule (plan 16): what they usually take and when, as
+ * {@link RecurringOrderTemplateSlot slots} — "Monday 5 L, Thursday 3 L" is one template. One live
+ * template per customer (the human, 2026-09-24; a partial unique index backs it).
+ *
+ * <p>Mutable master data, not a ledger, and never a scheduler: nothing creates an order from this
+ * by itself. {@link #slotsDueOn} answers "what is due on this date", staff choose which of those to
+ * prepare as unpriced DRAFT orders, and confirming each is still their call (CLAUDE.md's "Do not":
+ * no workflow engine). {@code SalesOrder.sourceTemplateId} points back here.
  */
 @Entity
 @Table(name = "recurring_order_template", schema = "sales")
@@ -43,24 +52,14 @@ public class RecurringOrderTemplate extends AuditableEntity {
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
 
-    @Column(name = "product_id", nullable = false, updatable = false)
-    private UUID productId;
+    @Column(name = "every_n_weeks", nullable = false)
+    private short everyNWeeks = 1;
 
-    @Column(name = "uom_id", nullable = false, updatable = false)
-    private UUID uomId;
+    @Column(name = "starts_on", nullable = false)
+    private LocalDate startsOn;
 
-    @Column(name = "quantity", nullable = false)
-    private BigDecimal quantity;
-
-    @Column(name = "unit_price")
-    private BigDecimal unitPrice;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "frequency", nullable = false, length = 20)
-    private Frequency frequency;
-
-    @Column(name = "day_of_week")
-    private Short dayOfWeek;
+    @Column(name = "ends_on")
+    private LocalDate endsOn;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -69,53 +68,82 @@ public class RecurringOrderTemplate extends AuditableEntity {
     @Column(name = "memo", length = 500)
     private String memo;
 
+    @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    private List<RecurringOrderTemplateSlot> slots = new ArrayList<>();
+
     protected RecurringOrderTemplate() {
     }
 
     private RecurringOrderTemplate(UUID organizationId, UUID branchId, UUID warehouseId,
-                                   UUID customerId, UUID productId, UUID uomId, BigDecimal quantity,
-                                   BigDecimal unitPrice, Frequency frequency, Short dayOfWeek,
-                                   String memo) {
+                                   UUID customerId) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.branchId = Objects.requireNonNull(branchId, "branchId");
         this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
         this.customerId = Objects.requireNonNull(customerId, "customerId");
-        this.productId = Objects.requireNonNull(productId, "productId");
-        this.uomId = Objects.requireNonNull(uomId, "uomId");
-        apply(quantity, unitPrice, frequency, dayOfWeek, memo);
     }
 
     public static RecurringOrderTemplate create(UUID organizationId, UUID branchId, UUID warehouseId,
-                                                UUID customerId, UUID productId, UUID uomId,
-                                                BigDecimal quantity, BigDecimal unitPrice,
-                                                Frequency frequency, Short dayOfWeek, String memo) {
-        return new RecurringOrderTemplate(organizationId, branchId, warehouseId, customerId,
-                productId, uomId, quantity, unitPrice, frequency, dayOfWeek, memo);
+                                                UUID customerId, int everyNWeeks, LocalDate startsOn,
+                                                LocalDate endsOn, String memo,
+                                                List<DeliverySlotSpec> slots) {
+        RecurringOrderTemplate template = new RecurringOrderTemplate(organizationId, branchId,
+                warehouseId, customerId);
+        template.apply(everyNWeeks, startsOn, endsOn, memo, slots);
+        return template;
     }
 
-    /** Every editable field, replaced together — mirrors {@code Warehouse.update}'s full-replace
-     *  shape. Refused once {@link #status} is {@code ARCHIVED} (terminal). */
-    public void update(BigDecimal quantity, BigDecimal unitPrice, Frequency frequency,
-                       Short dayOfWeek, String memo) {
+    /** Every editable field, replaced together — the slots too, wholesale (a slot is never edited in
+     *  place). Refused once {@link #status} is {@code ARCHIVED} (terminal). */
+    public void update(int everyNWeeks, LocalDate startsOn, LocalDate endsOn, String memo,
+                       List<DeliverySlotSpec> slots) {
         requireNotArchived();
-        apply(quantity, unitPrice, frequency, dayOfWeek, memo);
+        apply(everyNWeeks, startsOn, endsOn, memo, slots);
     }
 
-    private void apply(BigDecimal quantity, BigDecimal unitPrice, Frequency frequency,
-                       Short dayOfWeek, String memo) {
-        Objects.requireNonNull(frequency, "frequency");
-        boolean weeklyNeedsDay = frequency == Frequency.WEEKLY
-                && (dayOfWeek == null || dayOfWeek < 1 || dayOfWeek > 7);
-        boolean dailyForbidsDay = frequency == Frequency.DAILY && dayOfWeek != null;
-        if (weeklyNeedsDay || dailyForbidsDay) {
-            throw new DomainException(RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY,
-                    "frequency " + frequency + " with day of week " + dayOfWeek + " is invalid");
+    private void apply(int everyNWeeks, LocalDate startsOn, LocalDate endsOn, String memo,
+                       List<DeliverySlotSpec> slotSpecs) {
+        Objects.requireNonNull(startsOn, "startsOn");
+        if (slotSpecs == null || slotSpecs.isEmpty() || everyNWeeks < 1 || everyNWeeks > 52
+                || (endsOn != null && endsOn.isBefore(startsOn))) {
+            throw new DomainException(TEMPLATE_SCHEDULE_INVALID,
+                    "a delivery template needs at least one slot, every-N-weeks 1-52 (was " + everyNWeeks
+                            + ") and an end date not before its start (" + startsOn + " .. " + endsOn + ")");
         }
-        this.quantity = Amounts.requirePositive(quantity, "quantity");
-        this.unitPrice = unitPrice == null ? null : Amounts.requireNonNegative(unitPrice, "unitPrice");
-        this.frequency = frequency;
-        this.dayOfWeek = dayOfWeek;
+        List<RecurringOrderTemplateSlot> built = slotSpecs.stream()
+                .map(spec -> new RecurringOrderTemplateSlot(this, spec))
+                .toList();
+        this.everyNWeeks = (short) everyNWeeks;
+        this.startsOn = startsOn;
+        this.endsOn = endsOn;
         this.memo = memo;
+        this.slots.clear();
+        this.slots.addAll(built);
+    }
+
+    /**
+     * The one schedule rule: the slots due on {@code date}. Nothing when the template is not
+     * {@code ACTIVE} or {@code date} is outside {@code startsOn..endsOn}. A {@code DAILY}/
+     * {@code WEEKDAY} slot also skips the weeks its every-N-weeks cadence skips — weeks counted
+     * Monday to Sunday from {@code startsOn}'s own week, so "every other week, Monday and Thursday"
+     * keeps both days in the same week.
+     */
+    public List<RecurringOrderTemplateSlot> slotsDueOn(LocalDate date) {
+        Objects.requireNonNull(date, "date");
+        if (status != RecurringOrderTemplateStatus.ACTIVE || date.isBefore(startsOn)
+                || (endsOn != null && date.isAfter(endsOn))) {
+            return List.of();
+        }
+        boolean cadenceWeek = weeksSinceStart(date) % everyNWeeks == 0;
+        return slots.stream()
+                .filter(slot -> slot.fallsOn(date))
+                .filter(slot -> cadenceWeek || !slot.followsWeeklyCadence())
+                .toList();
+    }
+
+    private long weeksSinceStart(LocalDate date) {
+        LocalDate firstMonday = startsOn.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return ChronoUnit.WEEKS.between(firstMonday, date);
     }
 
     public void pause() {
@@ -165,28 +193,20 @@ public class RecurringOrderTemplate extends AuditableEntity {
         return customerId;
     }
 
-    public UUID getProductId() {
-        return productId;
+    public int getEveryNWeeks() {
+        return everyNWeeks;
     }
 
-    public UUID getUomId() {
-        return uomId;
+    public LocalDate getStartsOn() {
+        return startsOn;
     }
 
-    public BigDecimal getQuantity() {
-        return quantity;
+    public LocalDate getEndsOn() {
+        return endsOn;
     }
 
-    public BigDecimal getUnitPrice() {
-        return unitPrice;
-    }
-
-    public Frequency getFrequency() {
-        return frequency;
-    }
-
-    public Short getDayOfWeek() {
-        return dayOfWeek;
+    public List<RecurringOrderTemplateSlot> getSlots() {
+        return List.copyOf(slots);
     }
 
     public RecurringOrderTemplateStatus getStatus() {

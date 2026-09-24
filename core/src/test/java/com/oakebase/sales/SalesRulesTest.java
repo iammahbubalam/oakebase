@@ -1,11 +1,12 @@
 package com.oakebase.sales;
 
 import com.oakebase.platform.api.error.DomainException;
-import com.oakebase.sales.api.type.Frequency;
+import com.oakebase.sales.api.type.DeliverySlotKind;
 import com.oakebase.sales.api.type.PaymentMethod;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.domain.CustomerReceipt;
 import com.oakebase.sales.internal.domain.Delivery;
+import com.oakebase.sales.internal.domain.DeliverySlotSpec;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
 import com.oakebase.sales.internal.domain.SalesInvoice;
@@ -21,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -339,25 +341,6 @@ class SalesRulesTest {
         }
 
         @Test
-        @DisplayName("a recurring template needs a positive quantity and a non-negative price, on "
-                + "create and on update; no price at all is allowed")
-        void templateSigns() {
-            assertThatThrownBy(() -> template("0", "70")).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> template("5", "-1")).isInstanceOf(IllegalArgumentException.class);
-
-            RecurringOrderTemplate template = template("5", null);
-            assertThat(template.getUnitPrice()).isNull();
-            assertThatThrownBy(() -> template.update(new BigDecimal("-2"), null, Frequency.DAILY, null, null))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
-        private RecurringOrderTemplate template(String quantity, String unitPrice) {
-            return RecurringOrderTemplate.create(ORG, BRANCH, WAREHOUSE, CUSTOMER, PRODUCT, UOM,
-                    new BigDecimal(quantity), unitPrice == null ? null : new BigDecimal(unitPrice),
-                    Frequency.DAILY, null, null);
-        }
-
-        @Test
         @DisplayName("an invoice is free exactly when its total rounds to zero at money scale")
         void invoiceIsFreeOnRoundedTotal() {
             assertThat(invoice("2", "0").isFree()).isTrue();
@@ -418,6 +401,160 @@ class SalesRulesTest {
                             BigDecimal.ZERO)));
             assertThat(invoice.postedTotal()).isEqualByComparingTo("300.0000");
             assertThat(invoice.getLines().get(0).getLineTotal()).isEqualByComparingTo("300.0000");
+        }
+    }
+
+    @Nested
+    @DisplayName("delivery template schedule (plan 16)")
+    class DeliverySchedule {
+
+        // 2026-09-21 is a Monday.
+        private static final LocalDate MONDAY = LocalDate.parse("2026-09-21");
+
+        private static DeliverySlotSpec slot(DeliverySlotKind kind, Integer weekday, Integer monthDay,
+                                             LocalDate onDate, String quantity) {
+            return new DeliverySlotSpec(kind, weekday == null ? null : weekday.shortValue(),
+                    monthDay == null ? null : monthDay.shortValue(), onDate, PRODUCT, UOM,
+                    new BigDecimal(quantity));
+        }
+
+        private static RecurringOrderTemplate template(int everyNWeeks, LocalDate startsOn, LocalDate endsOn,
+                                                       DeliverySlotSpec... slots) {
+            return RecurringOrderTemplate.create(ORG, BRANCH, WAREHOUSE, CUSTOMER, everyNWeeks, startsOn,
+                    endsOn, null, List.of(slots));
+        }
+
+        private static List<String> quantitiesDueOn(RecurringOrderTemplate template, LocalDate date) {
+            return template.slotsDueOn(date).stream().map(s -> s.getQuantity().toPlainString()).toList();
+        }
+
+        @Test
+        @DisplayName("Monday 5, Thursday 3: each weekday gets its own slot, other days nothing")
+        void weekdays() {
+            RecurringOrderTemplate template = template(1, MONDAY, null,
+                    slot(DeliverySlotKind.WEEKDAY, 1, null, null, "5"),
+                    slot(DeliverySlotKind.WEEKDAY, 4, null, null, "3"));
+            assertThat(quantitiesDueOn(template, MONDAY)).containsExactly("5");
+            assertThat(quantitiesDueOn(template, MONDAY.plusDays(3))).containsExactly("3");
+            assertThat(quantitiesDueOn(template, MONDAY.plusDays(1))).isEmpty();
+            assertThat(quantitiesDueOn(template, MONDAY.plusWeeks(5))).containsExactly("5");
+        }
+
+        @Test
+        @DisplayName("every other week keeps Monday and Thursday of the same week, skips the next week")
+        void fortnightly() {
+            // Starting on a Wednesday: the cadence counts calendar weeks from that week's Monday.
+            RecurringOrderTemplate template = template(2, MONDAY.plusDays(2), null,
+                    slot(DeliverySlotKind.WEEKDAY, 1, null, null, "5"),
+                    slot(DeliverySlotKind.WEEKDAY, 4, null, null, "3"));
+            assertThat(quantitiesDueOn(template, MONDAY)).as("before startsOn").isEmpty();
+            assertThat(quantitiesDueOn(template, MONDAY.plusDays(3))).containsExactly("3");
+            assertThat(quantitiesDueOn(template, MONDAY.plusWeeks(1))).isEmpty();
+            assertThat(quantitiesDueOn(template, MONDAY.plusWeeks(1).plusDays(3))).isEmpty();
+            assertThat(quantitiesDueOn(template, MONDAY.plusWeeks(2))).containsExactly("5");
+            assertThat(quantitiesDueOn(template, MONDAY.plusWeeks(2).plusDays(3))).containsExactly("3");
+        }
+
+        @Test
+        @DisplayName("the 31st falls on a short month's last day; a date is due once; daily is due every day")
+        void monthDayDateAndDaily() {
+            RecurringOrderTemplate template = template(2, LocalDate.parse("2027-01-01"), null,
+                    slot(DeliverySlotKind.MONTH_DAY, null, 31, null, "10"),
+                    slot(DeliverySlotKind.DATE, null, null, LocalDate.parse("2027-02-14"), "7"));
+            assertThat(quantitiesDueOn(template, LocalDate.parse("2027-01-31"))).containsExactly("10");
+            assertThat(quantitiesDueOn(template, LocalDate.parse("2027-02-28"))).as("not a leap year")
+                    .containsExactly("10");
+            assertThat(quantitiesDueOn(template, LocalDate.parse("2027-02-27"))).isEmpty();
+            assertThat(quantitiesDueOn(template, LocalDate.parse("2027-04-30"))).containsExactly("10");
+            // every-N-weeks never skips a month day or a date — both are already specific.
+            assertThat(quantitiesDueOn(template, LocalDate.parse("2027-02-14"))).containsExactly("7");
+
+            RecurringOrderTemplate daily = template(1, MONDAY, MONDAY.plusDays(2),
+                    slot(DeliverySlotKind.DAILY, null, null, null, "0.5"));
+            assertThat(quantitiesDueOn(daily, MONDAY.plusDays(1))).containsExactly("0.5");
+            assertThat(quantitiesDueOn(daily, MONDAY.plusDays(3))).as("after endsOn").isEmpty();
+        }
+
+        @Test
+        @DisplayName("a paused template has nothing due")
+        void pausedIsNeverDue() {
+            RecurringOrderTemplate template = template(1, MONDAY, null,
+                    slot(DeliverySlotKind.DAILY, null, null, null, "1"));
+            template.pause();
+            assertThat(template.slotsDueOn(MONDAY)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a slot names exactly its kind's day; a template needs a slot, 1-52 weeks and ordered dates")
+        void scheduleValidation() {
+            List<Runnable> invalid = List.of(
+                    () -> template(1, MONDAY, null),
+                    () -> template(0, MONDAY, null, slot(DeliverySlotKind.DAILY, null, null, null, "1")),
+                    () -> template(1, MONDAY, MONDAY.minusDays(1), slot(DeliverySlotKind.DAILY, null, null, null, "1")),
+                    () -> template(1, MONDAY, null, slot(DeliverySlotKind.WEEKDAY, null, null, null, "1")),
+                    () -> template(1, MONDAY, null, slot(DeliverySlotKind.WEEKDAY, 8, null, null, "1")),
+                    () -> template(1, MONDAY, null, slot(DeliverySlotKind.DAILY, 1, null, null, "1")),
+                    () -> template(1, MONDAY, null, slot(DeliverySlotKind.MONTH_DAY, null, 32, null, "1")),
+                    () -> template(1, MONDAY, null, slot(DeliverySlotKind.DATE, null, 3, MONDAY, "1")));
+            for (Runnable attempt : invalid) {
+                assertThatThrownBy(attempt::run).isInstanceOf(DomainException.class)
+                        .extracting(e -> ((DomainException) e).errorCode())
+                        .isEqualTo(SalesError.TEMPLATE_SCHEDULE_INVALID);
+            }
+            assertThatThrownBy(() -> template(1, MONDAY, null, slot(DeliverySlotKind.DAILY, null, null, null, "0")))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("editing replaces the slots wholesale; an archived template cannot be edited")
+        void updateReplacesSlots() {
+            RecurringOrderTemplate template = template(1, MONDAY, null,
+                    slot(DeliverySlotKind.WEEKDAY, 1, null, null, "5"));
+            template.update(1, MONDAY, null, "moved", List.of(slot(DeliverySlotKind.WEEKDAY, 2, null, null, "6")));
+            assertThat(quantitiesDueOn(template, MONDAY)).isEmpty();
+            assertThat(quantitiesDueOn(template, MONDAY.plusDays(1))).containsExactly("6");
+
+            template.archive();
+            assertThatThrownBy(() -> template.update(1, MONDAY, null, null,
+                    List.of(slot(DeliverySlotKind.DAILY, null, null, null, "1"))))
+                    .isInstanceOf(DomainException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("prepared drafts (plan 16)")
+    class PreparedDrafts {
+
+        private static SalesOrder unpricedDraft() {
+            SalesOrder order = SalesOrder.prepare(ORG, BRANCH, WAREHOUSE, CUSTOMER, UUID.randomUUID(),
+                    LocalDate.parse("2026-09-21"), "SO-9", WHEN, null,
+                    List.of(new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal("5"), null,
+                            new BigDecimal("5"), null)));
+            ReflectionTestUtils.setField(order.getLines().get(0), "id", UUID.randomUUID());
+            return order;
+        }
+
+        @Test
+        @DisplayName("an unpriced line blocks confirmation by name")
+        void unpricedCannotConfirm() {
+            SalesOrder order = unpricedDraft();
+            assertThat(order.getLines().get(0).isPriced()).isFalse();
+            assertThatThrownBy(order::confirm).isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode()).isEqualTo(SalesError.PRICE_REQUIRED);
+            assertThat(order.getStatus()).isEqualTo(SalesOrderStatus.DRAFT);
+        }
+
+        @Test
+        @DisplayName("a priced draft confirms at that price; a confirmed order's price never changes")
+        void pricedThenConfirmed() {
+            SalesOrder order = unpricedDraft();
+            UUID lineId = order.getLines().get(0).getId();
+            order.priceLine(lineId, new BigDecimal("85.0000"), new BigDecimal("85.0000"));
+            order.confirm();
+            assertThat(order.total()).isEqualByComparingTo("425");
+            assertThatThrownBy(() -> order.priceLine(lineId, BigDecimal.ONE, BigDecimal.ONE))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode()).isEqualTo(SalesError.SALES_ORDER_NOT_DRAFT);
         }
     }
 }

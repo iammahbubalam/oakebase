@@ -10,6 +10,9 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,6 +58,18 @@ class SalesPriceBook {
                 .map(baseUom -> uomConverter.convert(productId, BigDecimal.ONE, price.price(), baseUom, uomId)
                         .unitCost())
                 .map(unitPrice -> new Suggestion(unitPrice, PriceSource.CATALOG)));
+    }
+
+    /**
+     * The moment a delivery on {@code day} takes its price from: the customer's price in force on
+     * that day (the human, 2026-09-24). Asked ahead of the day, the day's first price; on the day,
+     * the price in force {@code now} — so a change made that morning counts; asked afterwards, the
+     * day's last price, never a later day's.
+     */
+    static Instant momentOn(LocalDate day, ZoneId zone, Instant now) {
+        Instant dayStart = day.atStartOfDay(zone).toInstant();
+        Instant dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant().minus(1, ChronoUnit.MICROS);
+        return now.isBefore(dayStart) ? dayStart : now.isAfter(dayEnd) ? dayEnd : now;
     }
 
     /** {@link #suggest}, or {@code SALES.PRICE_REQUIRED} when there is nothing to suggest. */

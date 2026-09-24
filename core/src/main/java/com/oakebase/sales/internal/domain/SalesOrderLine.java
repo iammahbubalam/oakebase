@@ -56,7 +56,9 @@ public class SalesOrderLine {
     @Column(name = "delivered_quantity", nullable = false)
     private BigDecimal deliveredQuantity = BigDecimal.ZERO;
 
-    @Column(name = "unit_price", nullable = false, updatable = false)
+    /** Empty, with {@link #enteredUnitPrice}, only on a DRAFT prepared from a delivery template —
+     *  priced by {@link #price} before its order confirms (plan 16). */
+    @Column(name = "unit_price")
     private BigDecimal unitPrice;
 
     /** The quote as placed, in {@link #uomId}: every amount this line bills comes from these two,
@@ -64,7 +66,7 @@ public class SalesOrderLine {
     @Column(name = "entered_quantity", nullable = false, updatable = false)
     private BigDecimal enteredQuantity;
 
-    @Column(name = "entered_unit_price", nullable = false, updatable = false)
+    @Column(name = "entered_unit_price")
     private BigDecimal enteredUnitPrice;
 
     @CreationTimestamp
@@ -88,9 +90,21 @@ public class SalesOrderLine {
         this.productId = spec.productId();
         this.uomId = spec.uomId();
         this.orderedQuantity = Amounts.requirePositive(spec.orderedQuantity(), "orderedQuantity");
-        this.unitPrice = Amounts.requireNonNegative(spec.unitPrice(), "unitPrice");
         this.enteredQuantity = Amounts.requirePositive(spec.enteredQuantity(), "enteredQuantity");
-        this.enteredUnitPrice = Amounts.requireNonNegative(spec.enteredUnitPrice(), "enteredUnitPrice");
+        if (spec.unitPrice() != null || spec.enteredUnitPrice() != null) {
+            price(spec.unitPrice(), spec.enteredUnitPrice());
+        }
+    }
+
+    /** Sets the price — both views together, never one without the other. Only its order decides
+     *  when that is allowed ({@link SalesOrder#priceLine}: while DRAFT). */
+    void price(BigDecimal unitPrice, BigDecimal enteredUnitPrice) {
+        this.unitPrice = Amounts.requireNonNegative(unitPrice, "unitPrice");
+        this.enteredUnitPrice = Amounts.requireNonNegative(enteredUnitPrice, "enteredUnitPrice");
+    }
+
+    public boolean isPriced() {
+        return enteredUnitPrice != null;
     }
 
     /** What's still deliverable on this line. */
@@ -118,7 +132,8 @@ public class SalesOrderLine {
         return deliveredQuantity.compareTo(orderedQuantity) == 0;
     }
 
-    /** What the whole line is worth: the quote, rounded once — 3 DOZEN @ 100 is 300.0000. */
+    /** What the whole line is worth: the quote, rounded once — 3 DOZEN @ 100 is 300.0000. Only for a
+     *  priced line; see {@link #isPriced}. */
     public BigDecimal lineTotal() {
         return quotedAmount(orderedQuantity);
     }
@@ -135,6 +150,9 @@ public class SalesOrderLine {
     /** {@code baseQuantity} of this line's base units, priced from the quote and rounded once:
      *  {@code baseQuantity x enteredQuantity x enteredUnitPrice / orderedQuantity}. */
     public BigDecimal quotedAmount(BigDecimal baseQuantity) {
+        if (!isPriced()) {
+            throw new IllegalStateException("line " + lineNo + " has no price yet");
+        }
         return quotedAmount(baseQuantity, orderedQuantity, enteredQuantity, enteredUnitPrice);
     }
 

@@ -1,9 +1,9 @@
 package com.oakebase.sales.internal.service.command;
 
-import com.oakebase.sales.api.type.Frequency;
-
-import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 
 public record UpdateRecurringOrderTemplateCommand(
-        BigDecimal quantity, BigDecimal unitPrice, Frequency frequency, Short dayOfWeek, String memo) {
+        int everyNWeeks, LocalDate startsOn, LocalDate endsOn, String memo,
+        List<DeliverySlotCommand> slots) {
 }
