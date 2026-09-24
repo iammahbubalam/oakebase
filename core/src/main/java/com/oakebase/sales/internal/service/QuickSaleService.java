@@ -4,6 +4,8 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.sequence.SequenceRef;
+import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.api.type.PaidDocumentType;
 import com.oakebase.sales.internal.domain.Delivery;
 import com.oakebase.sales.internal.domain.SalesInvoice;
@@ -51,6 +53,27 @@ import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_ME
  * {@code SALES.RECEIVE} if a receipt is requested — the deliberate segregation-of-duties split
  * {@link SalesPermission}'s own javadoc describes, enforced here for free by simply calling the same
  * method a staged receipt would.
+ *
+ * <p><strong>Every document number this call could need is grabbed up front, in one fixed order,
+ * before any other lock in the chain is taken.</strong> Module-auditor, fifth pass, live: without
+ * this, quick-sale acquired each sequence number at the point in its own chain that document is
+ * normally created — the {@code SO-} number, then later the {@code DLV-} number (after {@link
+ * SalesOrderService#doConfirm} had already locked stock in between), then later still the {@code
+ * SINV-} number (after {@link DeliveryService#doDeliver} had already locked the fiscal period,
+ * posting COGS, in between). A standalone staged call always locks its own one sequence number
+ * before touching stock or the fiscal period at all, since that is simply the first thing each
+ * {@code doXxx} method does. Quick-sale's own per-step numbering meant its overall order for
+ * sequence-vs-stock and sequence-vs-period differed from a staged call's order for those same two
+ * resources — reproduced live, twice: a staged delivery deadlocking against a quick sale of the
+ * same product (quick-sale locked stock, then wanted the {@code DLV-} row a staged delivery already
+ * held; the staged delivery locked the {@code DLV-} row, then wanted the stock quick-sale already
+ * held), and a staged invoice deadlocking against a quick sale the same way over the {@code SINV-}
+ * row and the fiscal period. Grabbing {@code SO-}/{@code DLV-}/{@code SINV-} always, and {@code
+ * RCT-} only when a payment is actually requested (never allocating a receipt number for a sale
+ * nothing pays right now — that would leave a permanent gap in the receipt series for no receipt),
+ * all before {@link SalesOrderService#doConfirm} ever takes its first stock lock, makes quick-sale's
+ * own order for every one of these pairs agree with every staged call's own order for that same
+ * pair — there is now nowhere left for the two to invert.
  */
 @Service
 @Transactional(readOnly = true)
@@ -60,18 +83,20 @@ public class QuickSaleService {
     private final DeliveryService deliveries;
     private final SalesInvoiceService invoices;
     private final CustomerReceiptService receipts;
+    private final SequenceService sequences;
     private final AuthorizationService authorization;
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
 
     QuickSaleService(SalesOrderService salesOrders, DeliveryService deliveries,
                      SalesInvoiceService invoices, CustomerReceiptService receipts,
-                     AuthorizationService authorization, IdempotencyGuard idempotency,
-                     SalesMetrics metrics) {
+                     SequenceService sequences, AuthorizationService authorization,
+                     IdempotencyGuard idempotency, SalesMetrics metrics) {
         this.salesOrders = salesOrders;
         this.deliveries = deliveries;
         this.invoices = invoices;
         this.receipts = receipts;
+        this.sequences = sequences;
         this.authorization = authorization;
         this.idempotency = idempotency;
         this.metrics = metrics;
@@ -93,6 +118,15 @@ public class QuickSaleService {
             throw new DomainException(QUICK_SALE_PAYMENT_METHOD_REQUIRED,
                     "amountPaidNow is " + command.amountPaidNow() + " but no paymentMethod was given");
         }
+        boolean paysNow = command.amountPaidNow() != null && command.amountPaidNow().signum() > 0;
+
+        // Every document number this call will need, grabbed here, before doCreate's own SO- grab
+        // and long before doConfirm's first stock lock — see this class's own javadoc.
+        UUID org = command.organizationId();
+        String orderNo = sequences.next(SequenceRef.of(org, "SALES_ORDER", "SO-"));
+        String deliveryNo = sequences.next(SequenceRef.of(org, "DELIVERY", "DLV-"));
+        String invoiceNo = sequences.next(SequenceRef.of(org, "SALES_INVOICE", "SINV-"));
+        String receiptNo = paysNow ? sequences.next(SequenceRef.of(org, "CUSTOMER_RECEIPT", "RCT-")) : null;
 
         List<SalesOrderLineCommand> orderLines = command.lines().stream()
                 .map(line -> new SalesOrderLineCommand(line.productId(), line.uomId(),
@@ -100,14 +134,14 @@ public class QuickSaleService {
                 .toList();
         SalesOrder order = salesOrders.doCreate(new CreateSalesOrderCommand(command.organizationId(),
                 command.branchId(), command.warehouseId(), command.customerId(),
-                command.sourceTemplateId(), command.occurredAt(), command.memo(), orderLines));
+                command.sourceTemplateId(), command.occurredAt(), command.memo(), orderLines), orderNo);
         order = salesOrders.doConfirm(order);
 
         List<DeliveryLineCommand> deliveryLines = order.getLines().stream()
                 .map(line -> new DeliveryLineCommand(line.getId(), line.getOrderedQuantity()))
                 .toList();
         Delivery delivery = deliveries.doDeliver(order, new RecordDeliveryCommand(order.getId(),
-                command.occurredAt(), command.memo(), deliveryLines));
+                command.occurredAt(), command.memo(), deliveryLines), deliveryNo);
 
         Map<UUID, BigDecimal> unitPriceByOrderLine = order.getLines().stream()
                 .collect(Collectors.toMap(SalesOrderLine::getId, SalesOrderLine::getUnitPrice));
@@ -117,14 +151,14 @@ public class QuickSaleService {
                 .toList();
         SalesInvoice invoice = invoices.doRecord(new RecordSalesInvoiceCommand(
                 command.organizationId(), command.branchId(), command.customerId(),
-                command.occurredAt(), command.memo(), invoiceLines));
+                command.occurredAt(), command.memo(), invoiceLines), invoiceNo);
 
         CustomerReceiptResponse receipt = null;
-        if (command.amountPaidNow() != null && command.amountPaidNow().signum() > 0) {
+        if (paysNow) {
             receipt = receipts.doRecord(new RecordCustomerReceiptCommand(command.organizationId(),
                     command.branchId(), command.customerId(), command.amountPaidNow(),
                     command.paymentMethod(), command.reference(), command.occurredAt(),
-                    command.memo(), PaidDocumentType.SALES_INVOICE, invoice.getId()));
+                    command.memo(), PaidDocumentType.SALES_INVOICE, invoice.getId()), receiptNo);
         }
 
         metrics.documentPosted("quick_sale");

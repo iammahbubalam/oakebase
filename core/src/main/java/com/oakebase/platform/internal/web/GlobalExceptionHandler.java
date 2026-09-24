@@ -6,11 +6,10 @@ import com.oakebase.platform.api.error.ErrorCode;
 import com.oakebase.platform.api.error.Problem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -190,9 +189,16 @@ public class GlobalExceptionHandler {
      * defense in depth for whatever contention shape that fix did not anticipate, not a replacement
      * for fixing lock ordering at the source). 503, not 409: the resource itself is not in conflict,
      * the database was just too busy to grant the lock in time.
+     *
+     * <p>Catches {@code PessimisticLockingFailureException} itself, not just its subclasses
+     * {@code CannotAcquireLockException}/{@code DeadlockLoserDataAccessException} — module-auditor,
+     * fifth pass, live: Spring's JDBC exception translator maps a plain Postgres deadlock (SQLState
+     * {@code 40P01}) to the parent class directly, not always to one of the two subclasses this
+     * handler originally listed, so most of the very deadlocks this handler exists for were still
+     * falling through to the generic 500 below.
      */
-    @ExceptionHandler({CannotAcquireLockException.class, DeadlockLoserDataAccessException.class})
-    public ResponseEntity<ErrorResponse> handleLockContention(DataAccessException e) {
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleLockContention(PessimisticLockingFailureException e) {
         log.warn("lock contention or deadlock, retryable: {}", e.getMostSpecificCause().getMessage());
         return respond(HttpStatus.SERVICE_UNAVAILABLE, CommonError.CONCURRENT_CONTENTION,
                 "another operation was using the same data; retry the request", List.of());

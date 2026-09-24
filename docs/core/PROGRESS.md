@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — third `module-auditor`/`definition-of-done-auditor` round found a genuine Postgres deadlock, a platform-wide lock-timeout bug, and six more real bugs (two of them inside the second round's own fixes); all fixed 2026-09-24, full `./mvnw clean verify` confirmed green.** Two earlier entries below each declared `sales` done or close to it — both were wrong; see the 2026-09-24 "third round" entry for what actually happened. **Not yet re-audited a fourth time.** Given the pattern across all three rounds (every round found real bugs, including inside the previous round's own fixes), do not treat silence from here as proof there is nothing left — the honest status is "every round of auditing so far found something, budget for another one before trusting this is actually done." |
-| Next action | A fourth audit round, when the human judges the token cost worth it — same reasoning as the third. Phase 6 (Manufacturing) and VAT queued behind it. |
+| Current phase | **Phase 5, `sales` (plan 14) — five audit rounds so far, each finding real bugs, three times inside the previous round's own fix.** Round 3 (2026-09-24): a deadlock, a platform-wide lock-timeout bug, six more real bugs. Round 4 (2026-09-24, scoped to round 3's diff only): round 3's own lock-ordering fix was incomplete. Round 5 (2026-09-24, full module scope): 4 more deadlocks, a real accounting-module reversal gap, a UoM rounding bug, and more — see the 2026-09-24 "fifth round" entry. All fixed except the UoM rounding bug, deliberately left for a human design decision (money-precision is rule 8, non-negotiable — not a fix to force alone). One of round 5's own fixes (the accounting reversal guard) shipped wrong on the first attempt and broke two `purchasing` tests before it was caught by full-suite verification and corrected — see that entry for the full story. All fixed, full `./mvnw clean verify` green. **Not yet re-audited a sixth time.** Do not treat silence from here as proof there is nothing left — the honest status is "every round so far found something." |
+| Next action | The UoM rounding bug (round 5, deliberately unfixed) needs the human's design decision before it can be closed — see backlog. A sixth audit round after that, when the human judges the token cost worth it. Phase 6 (Manufacturing) and VAT queued behind it. |
 | Last updated | 2026-09-24 |
-| Blocked on | Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **598 tests (124 unit + 474 integration), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after the third audit round's fixes. Earlier figures in this file (592, 692, 1054) came from partial or differently-scoped runs — this one is a full `clean verify`, counted directly from the `surefire`/`failsafe` report files, not a console banner. |
+| Blocked on | The UoM rounding bug's fix shape (schema change vs. architecture change — see backlog `sales` entry). Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **604 tests (125 unit + 479 integration), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after round 5's fixes. Earlier figures in this file (592, 598, 600, 692, 1054) came from partial, differently-scoped, or now-superseded runs — this one is a full `clean verify`, counted directly from the `surefire`/`failsafe` report files, not a console banner. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -1580,6 +1580,146 @@ verify`: **598 tests (124 unit + 474 integration), 0 failures, 0 errors, 0 skipp
 bugs the previous round's own fixes had introduced or missed — there is no basis yet for assuming a
 fourth would come back clean. Deferred to the human's judgment on token budget, not treated as
 "probably fine now."
+
+---
+
+### 2026-09-24 — fourth round, scoped: the round-3 lock-ordering fix was incomplete, one more genuine deadlock closed
+
+The human asked for one more pass, scoped to just the files round 3 touched (not a full module
+re-audit, to keep the cost down). `module-auditor` verified the fix live, then found the fix itself
+was incomplete — the pattern held across all three prior rounds again: a fix's own fix needed
+another fix.
+
+**Finding — HIGH, reproduced live.** Round 3's product-id sort (`SalesOrderService.doConfirm`,
+`DeliveryService.doDeliver`) closes the *cross-product* deadlock, but not a *within-product* one:
+`consumeAgainstReservations` executed `consume()` calls in FEFO/reservation-creation order, while
+`ReservationServiceImpl.reserve()` locks a product's candidate batches sorted by *batch id*. A batch
+received later (a newer, larger UUIDv7) can easily expire sooner than one received earlier —
+ordinary for a dairy distributor buying the same product from different suppliers on different
+days — so FEFO order and batch-id order are, in general, two different sequences over the same
+batches. Reproduced live: a delivery draining two batches of one product deadlocked against a
+concurrent confirm of another order for the same product, a genuine Postgres deadlock (`ERROR:
+deadlock detected`), caught by round 3's own new `COMMON.CONCURRENT_CONTENTION` handler (correct
+defense in depth) but still a routine `confirm` failing that should never have raced at all. The
+same mechanism, by reasoning (not separately reproduced): `doReverse`'s stock-`RECEIPT` posting loop
+posted mirror lines in the original's own FEFO order; `reReserveGivenBackCapacity`'s release loop
+and `SalesOrderService.releaseActiveReservations` (cancel/close) both released reservations in
+whatever order an unordered `findBySourceDoc` query happened to return.
+
+**Fix:** kept FEFO exactly where it must stay — deciding *which* stock a sale draws down and at what
+cost — and moved only the *order the locking calls execute in* to `(productId, batchId)`, matching
+`reserve()`'s own convention exactly, in all four places: `consumeAgainstReservations` now builds
+its FEFO draw plan first (unchanged), then executes the locking `consume()` calls sorted by batch
+id; `doReverse`'s receipt loop, `reReserveGivenBackCapacity`'s release loop, and
+`releaseActiveReservations` all now sort the same way before calling `consume`/`release`. Two
+comments claiming the round-3 fix already "closes it" for every case, or "mirrors the exact
+reasoning `reserve()` uses," were corrected — the first was wrong (this round proves it), the second
+was imprecise (round 3's fix works for a different, simpler reason: `reserve()` is called once per
+line there, never once per batch, so there was no per-batch loop for it to need matching in the
+first place). One stale "7-day" reference (the constant is 3 days as of round 3) also corrected.
+
+New regression test: `SalesConcurrencyIT.concurrentDeliverAndConfirmOnSameProductDoNotDeadlock` —
+two batches of one product, deliberately set up so batch id order and expiry order invert (the
+earlier-received batch expires later), delivering one order while confirming another for the same
+product, concurrently. Not mutation-tested against the old code this round (time-boxed per the
+human's "make it quick"); confidence rests on the auditor's own live reproduction of the underlying
+mechanism plus this test passing against the fix.
+
+**Verification:** all sales tests (90, up from 85 — the one new test), full `./mvnw clean verify`
+from clean: **600 tests (125 unit + 475 integration), 0 failures, 0 errors, 0 skipped.**
+
+**Still open, honestly:** this was a scoped pass over round 3's own diff, not a full module
+re-audit — a fifth full-module round could still find something a scoped pass wasn't looking for.
+Not yet committed as of this entry; not yet re-audited a fifth time.
+
+---
+
+### 2026-09-24 — fifth round, full module scope: 4 more deadlocks, a real accounting reversal gap, a UoM rounding bug left for the human, and a fix that shipped wrong on its first attempt
+
+The human asked for a full-module round this time, not scoped to one diff. Both `module-auditor` and
+`definition-of-done-auditor` ran in parallel; both came back NO-GO with real, live-reproduced
+findings. The human chose "everything HIGH + MEDIUM" from the consolidated list — the largest single
+change of any round so far, spanning `sales`, `inventory`, `accounting`, and `platform`.
+
+**Findings, all reproduced live:**
+
+1–4. **Four more deadlocks**, the same lock-ordering class as rounds 3–4 but in shapes those rounds
+   didn't cover: (a) `DeliveryService.doReverse` acquired locks across two *phases* in different
+   orders — the receipt-posting loop and the re-reservation loop — deadlocking against a concurrent
+   `doDeliver` on the same product; (b) a single delivery command with multiple lines against the
+   *same* product consumed reservations in per-line order instead of one global order; (c) and (d)
+   `QuickSaleService`'s orchestration (order → confirm → deliver → invoice → optional receipt)
+   acquired sequence-number, stock, and fiscal-period locks in different orders than a staged caller
+   doing the same four steps one at a time — a genuinely different deadlock class (cross
+   *resource-type*, not cross-product).
+5. **Accounting reversal gap** — an `ACCOUNTING.POST` holder could reverse a `Delivery`'s own journal
+   entry directly through the generic `POST /journal-entries/{id}/reverse` endpoint, bypassing every
+   guard `sales` enforces on its own `/reverse` route. Reproduced live: the delivery's stock issue and
+   reservation consumption were never unwound even though the ledger showed the reversal.
+6. **UoM rounding bug** — flagged, **not fixed this round.** Left for the human: closing it needs
+   either a schema change (widen `NUMERIC` scale) or an architectural change (store an authoritative
+   total rather than deriving one), and rule 8 (money precision) is non-negotiable — not something to
+   decide unilaterally mid-round. See the backlog entry.
+7. **Exception-mapping gap** — `GlobalExceptionHandler` caught `CannotAcquireLockException`/
+   `DeadlockLoserDataAccessException` but not their shared parent, `PessimisticLockingFailureException`
+   — which is what JDBC's exception translator actually throws for a plain Postgres deadlock
+   (SQLState `40P01`) in some cases, meaning some deadlocks were surfacing as an unmapped `500`
+   instead of `409 COMMON.CONCURRENT_CONTENTION`.
+8. **Lock-timeout leak, second occurrence** — `PostingServiceImpl.resolvePeriod` had the identical
+   `SET LOCAL lock_timeout` leak round 3 already fixed once in `SequenceServiceImpl`: `SET LOCAL`
+   persists until commit/rollback, not until the next statement, so a narrowed timeout meant for one
+   lock call was silently still in effect for everything else in the transaction.
+9. **Reversal loses stock on shortfall** — `DeliveryService.reReserveGivenBackCapacity` skipped
+   re-reserving entirely if the exact original quantity wasn't available, rather than reserving
+   whatever *was* available — a reversal could silently give back less coverage than it should have.
+10. Two weak tests — `SalesInvoiceApiIT`'s shelf-life reversal test had a sibling gap (never exercised
+    the actually-blocked case), and `SalesIsolationIT`'s receipt-404 test compared status only, not
+    the error code, which rule 16 requires.
+
+**Fixes:** (1)–(4) via two patterns established this round — a `lockCandidateBalances` API on
+`ReservationService` that locks a product's candidate batches up front, before any other phase's
+locks, closing the cross-phase case; a global `(productId, batchId)` sort across *all* of a command's
+lines (not per-line) for the same-product-multiple-lines case; and pre-allocating every sequence
+number `QuickSaleService.doSell` will need, in one fixed order, before any other lock, so its
+lock-acquisition order matches what a staged caller would produce one step at a time. (5) a new
+`ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT` guard in `ManualJournalService.requirePostableEntry` (see below
+— this one shipped wrong on the first attempt). (7) widened the handler to the shared parent class,
+`PessimisticLockingFailureException`. (8) same capture/restore pattern round 3 used. (9)
+`reReserveGivenBackCapacity` now reserves
+`remaining.min(available)` instead of skipping on any shortfall. (10) both tests rewritten to actually
+exercise the blocked case.
+
+**The reversal guard shipped wrong on its first attempt, caught by full-suite verification, not by
+either audit.** The first cut denylisted everything except `MANUAL`/`OPENING_BALANCE` — reasoning
+only about the `sales`-side abuse case the audits found, without checking what `purchasing` actually
+depends on. Full-suite verification then failed two pre-existing `PurchasingApiIT` tests
+(`directPurchaseGoldenPath`, `cannotPayADirectPurchaseThatHasBeenReversed`) — both reverse a
+`DirectPurchase`'s own entry through this exact generic endpoint, and both were passing before this
+round. Investigation: every controller javadoc across `purchasing`/`sales` already documents its own
+correction path — `DirectPurchase`, `SupplierInvoice`, `SupplierPayment`, `SalesInvoice`, and
+`CustomerReceipt` all say a mistake there "is corrected with a manual adjusting journal entry," i.e.
+through this exact generic endpoint, because none of them has a dedicated `/reverse` route. Only
+`GoodsReceipt` and `Delivery` do — and only those two unwind stock/reservations, which is the actual
+thing worth protecting. **Fixed by inverting the guard's shape**: from an allowlist naming what
+*is* reversible (which meant discovering every legitimate member one broken test at a time) to a
+denylist of exactly `DELIVERY`/`GRN` — the two document types whose own module publishes a dedicated
+reversal route. `AccountingPostingIT.cannotReverseAnEntryOwnedByAnotherModulesDocument` was re-seeded
+against a `DELIVERY`-sourced entry (was `SALES_INVOICE`, which is legitimately reversible under the
+corrected design and would otherwise have made the test assert the wrong thing).
+
+**Verification:** full `./mvnw clean verify` from clean: **604 tests (125 unit + 479 integration), 0
+failures, 0 errors, 0 skipped** — up from 600, four new tests (two `SalesConcurrencyIT` quick-sale
+deadlock races, one `SalesInvoiceApiIT` shelf-life case, one `AccountingPostingIT` reversal-guard
+case). `sales` alone: 93 tests (up from 90).
+
+**Deliberately not fixed this round:**
+- The UoM rounding bug (#6 above) — needs the human's call on schema vs. architecture. See backlog.
+- Concurrency-test hardening for `SalesConcurrencyIT`'s existing round-4 test (a blocker-connection/
+  `pg_stat_activity` pattern to prove the race is real, not just non-crashing) — time-boxed out of
+  this round. See backlog.
+
+**Still open, honestly:** not yet committed as of this entry; not yet re-audited a sixth time. The
+same caveat every round has carried applies again — a sixth round could still find something.
 
 ---
 

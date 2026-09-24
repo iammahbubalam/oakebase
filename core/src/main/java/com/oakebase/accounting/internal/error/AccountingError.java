@@ -83,7 +83,12 @@ public enum AccountingError implements ErrorCode {
                     + "adjusting entry instead."),
     ALLOCATION_EXCEEDS_REMAINING_BALANCE("ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE",
             Problem.CONFLICT,
-            "This payment is larger than what the targeted invoice still owes.");
+            "This payment is larger than what the targeted invoice still owes."),
+    ENTRY_OWNED_BY_DOCUMENT("ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT", Problem.CONFLICT,
+            "This entry belongs to a document in another module (a delivery, invoice, receipt, "
+                    + "goods receipt, or payment) and cannot be reversed through this generic "
+                    + "endpoint. Reverse the document itself instead, through its own module — that "
+                    + "path knows how to unwind the document's own state, not just the ledger.");
 
     private final String code;
     private final Problem problem;

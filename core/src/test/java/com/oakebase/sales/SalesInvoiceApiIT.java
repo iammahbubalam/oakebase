@@ -820,6 +820,76 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("reversing a delivery whose only batch expires inside the 3-day reservation hold "
+            + "still succeeds; re-reservation is correctly skipped, not silently over-covered — "
+            + "module-auditor, fifth pass, live: the sibling test above uses a batch expiring at "
+            + "+6 days, which was always inside the 3-day hold regardless of whether the pre-check "
+            + "applied the shelf-life floor at all, so it could not actually distinguish the fixed "
+            + "pre-check from the original floor-blind one (mutation-proven: reverting to "
+            + "availableAcrossBatches left every sales test, including that one, green)")
+    void reversingBatchExpiringInsideTheHoldSkipsReReservation() throws Exception {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'About To Expire Milk', ?, true, 14) RETURNING id
+                """, UUID.class, organization, unique("ATEMILK"), baseUom);
+        // Expires comfortably outside the 3-day floor at confirm time — reserve() must be able to
+        // hold it in the first place before there is anything to reverse.
+        UUID batch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 5, CURRENT_DATE + 10, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOT5"));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 10, 50.0000)
+                """, warehouse, batchProduct, batch);
+
+        MvcResult created = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":6,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(created.getResponse().getStatus()).isEqualTo(201);
+        UUID orderId = UUID.fromString(body(created).get("id").stringValue());
+        MvcResult confirmed = perform(post(SALES_ORDERS + "/" + orderId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmed.getResponse().getStatus())
+                .as(confirmed.getResponse().getContentAsString()).isEqualTo(200);
+        UUID lineId = UUID.fromString(body(confirmed).get("lines").get(0).get("id").stringValue());
+
+        JsonNode delivery = deliver(orderId, lineId, "6");
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+
+        // Ages the batch to expire tomorrow — inside the 3-day RESERVATION_HOLD floor — between the
+        // delivery and its reversal, the same "something changed in the meantime" shape as the
+        // sibling blocked-batch test. reserve()'s own FEFO pass would refuse to hold a batch this
+        // close to expiry (it could expire mid-hold), and the fixed pre-check now agrees with that
+        // ahead of time instead of finding out the hard way.
+        jdbc.update("update inventory.batch set expires_on = CURRENT_DATE + 1 where id = ?", batch);
+
+        MvcResult reversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-22T16:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(reversal.getResponse().getStatus())
+                .as(reversal.getResponse().getContentAsString()).isEqualTo(201);
+
+        assertThat(jdbc.queryForObject("""
+                select quantity_on_hand from inventory.stock_balance
+                where warehouse_id = ? and product_id = ? and batch_id = ?
+                """, BigDecimal.class, warehouse, batchProduct, batch)).isEqualByComparingTo("10");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from inventory.stock_reservation
+                where source_doc_type = 'SALES_ORDER' and source_doc_line_id = ? and status = 'ACTIVE'
+                """, Integer.class, lineId)).isEqualTo(0);
+    }
+
+    @Test
     @DisplayName("the credit limit counts a CLOSED order's delivered-but-uninvoiced value, priced at "
             + "the order's own unit price even when it hasn't been invoiced at all — "
             + "definition-of-done-auditor, third pass, live: closing an order without invoicing it "

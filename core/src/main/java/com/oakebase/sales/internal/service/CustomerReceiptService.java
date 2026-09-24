@@ -94,14 +94,24 @@ public class CustomerReceiptService {
 
     /** Package-visible for {@code QuickSaleService} — called directly (not through the
      *  {@code IdempotencyGuard}-wrapped public {@link #record}) against the invoice just created
-     *  moments earlier in the same transaction, when {@code amountPaidNow} is given. */
+     *  moments earlier in the same transaction, when {@code amountPaidNow} is given. Grabs its own
+     *  {@code RCT-} number. */
     CustomerReceiptResponse doRecord(RecordCustomerReceiptCommand command) {
+        return doRecord(command, null);
+    }
+
+    /** As {@link #doRecord(RecordCustomerReceiptCommand)}, but takes an already-allocated
+     *  {@code RCT-} number instead of grabbing its own when {@code preAllocatedReceiptNo} is
+     *  non-null — see {@code SalesOrderService.doCreate}'s twin overload and {@code
+     *  QuickSaleService.doSell}'s own javadoc for why. */
+    CustomerReceiptResponse doRecord(RecordCustomerReceiptCommand command, String preAllocatedReceiptNo) {
         authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
         UUID invoiceEntryId = resolvePaidDocument(command);
 
-        String receiptNo = sequences.next(SequenceRef.of(command.organizationId(), "CUSTOMER_RECEIPT", "RCT-"));
+        String receiptNo = preAllocatedReceiptNo != null ? preAllocatedReceiptNo
+                : sequences.next(SequenceRef.of(command.organizationId(), "CUSTOMER_RECEIPT", "RCT-"));
         CustomerReceipt receipt = CustomerReceipt.record(command.organizationId(), command.branchId(),
                 command.customerId(), receiptNo, command.amount(), command.paymentMethod(),
                 command.reference(), command.occurredAt(), command.memo(), authorization.current().id());

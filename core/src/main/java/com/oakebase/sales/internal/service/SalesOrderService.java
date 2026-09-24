@@ -108,8 +108,30 @@ public class SalesOrderService {
 
     /** Package-visible for {@code QuickSaleService} — builds and saves, no journal/inventory
      *  posting of its own (this aggregate never posts anything by itself; {@link #doConfirm} is
-     *  where the one side effect — reservation — happens). */
+     *  where the one side effect — reservation — happens). Grabs its own {@code SO-} number. */
     SalesOrder doCreate(CreateSalesOrderCommand command) {
+        return doCreate(command, null);
+    }
+
+    /**
+     * As {@link #doCreate(CreateSalesOrderCommand)}, but takes an already-allocated {@code SO-}
+     * number instead of grabbing its own when {@code preAllocatedOrderNo} is non-null.
+     *
+     * <p>{@code QuickSaleService} uses this — module-auditor, fifth pass, live: quick-sale used to
+     * grab each document number at the point in its own chain that document is normally created
+     * (order first, then delivery, then invoice, then receipt), interleaved with the stock and
+     * fiscal-period locks each step also takes. A standalone staged call always locks its own
+     * sequence number before anything else in that one command; quick-sale's per-step numbering
+     * meant its overall lock order for sequence-vs-stock and sequence-vs-period differed from a
+     * staged call's own order for those same two resources, and a staged command running
+     * concurrently with a quick sale could invert against it — a genuine deadlock, reproduced live
+     * both for a staged delivery racing a quick sale and a staged invoice racing one. Pre-allocating
+     * every number this orchestration will need, in one series-fixed order, before touching any
+     * other lock at all, makes quick-sale's own sequence-then-stock-then-period order agree with
+     * every staged command's own order for the same pair, for every pair — see
+     * {@code QuickSaleService.doSell}'s own javadoc for the full reasoning.
+     */
+    SalesOrder doCreate(CreateSalesOrderCommand command, String preAllocatedOrderNo) {
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));
         validation.requireActiveWarehouseInOrg(command.warehouseId(), command.organizationId());
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
@@ -127,7 +149,8 @@ public class SalesOrderService {
                     converted.quantity(), converted.unitCost()));
         }
 
-        String orderNo = sequences.next(SequenceRef.of(command.organizationId(), "SALES_ORDER", "SO-"));
+        String orderNo = preAllocatedOrderNo != null ? preAllocatedOrderNo
+                : sequences.next(SequenceRef.of(command.organizationId(), "SALES_ORDER", "SO-"));
         SalesOrder order = SalesOrder.record(command.organizationId(), command.branchId(),
                 command.warehouseId(), command.customerId(), command.sourceTemplateId(), orderNo,
                 command.occurredAt(), command.memo(), specs);
@@ -186,8 +209,10 @@ public class SalesOrderService {
         // two products in opposite order, confirmed at once, deadlocked 30/30 runs. reserve() sorts
         // its own batch-row locks within one call, but nothing sorted the *sequence* of reserve()
         // calls across an order's own lines, so two confirms could lock the same two stock_balance
-        // rows in opposite order across calls. A single deterministic order, applied by every caller,
-        // closes it — this mirrors the exact reasoning reserve() itself already uses internally.
+        // rows in opposite order across calls. This closes the cross-product case (this class of
+        // deadlock does not need the finer per-batch ordering DeliveryService.consumeAgainstReservations
+        // needs, because reserve() is called once per line/product here, never once per batch — each
+        // call already sorts its own candidate batches internally).
         List<SalesOrderLine> sortedLines = order.getLines().stream()
                 .sorted(Comparator.comparing(SalesOrderLine::getProductId))
                 .toList();
@@ -295,7 +320,7 @@ public class SalesOrderService {
 
     /**
      * Gives back every still-{@code ACTIVE} reservation this order holds — module-auditor, live: a
-     * cancelled {@code CONFIRMED} order's hold otherwise survives untouched for the full 7-day
+     * cancelled {@code CONFIRMED} order's hold otherwise survives untouched for the full
      * {@link #RESERVATION_HOLD} window, making stock nobody will ever collect unsellable to anyone
      * else in the meantime. {@link ReservationService#release} is a no-op only on a reservation
      * already {@code RELEASED}/{@code EXPIRED} — a {@code CONSUMED} one throws {@code
@@ -304,12 +329,25 @@ public class SalesOrderService {
      * calls {@code release} on anything {@code CONSUMED} in the first place, so {@code cancel}'s
      * nothing-reserved-yet case (a {@code DRAFT} order) and {@code close}'s partially-consumed-
      * remainder case both just release whatever is still {@code ACTIVE}, with no branch needed.
+     *
+     * <p>Sorted by (product, batch) before releasing, not {@code findBySourceDoc}'s own unordered
+     * return — module-auditor, fourth pass, live: {@code release} locks the same {@code
+     * stock_balance} row {@code consume}/{@code reserve} do, and this order's reservations can span
+     * more than one product, so an unordered release sequence could invert against a concurrent
+     * {@code reserve}/{@code consumeAgainstReservations} call's own (product, batch) order — the
+     * identical within-command lock-ordering problem {@code DeliveryService
+     * .consumeAgainstReservations}'s own javadoc explains in full.
      */
     private void releaseActiveReservations(UUID orderId) {
-        for (StockReservationView reservation : reservationQuery.findBySourceDoc("SALES_ORDER", orderId)) {
-            if (reservation.status() == ReservationStatus.ACTIVE) {
-                reservations.release(reservation.id());
-            }
+        List<StockReservationView> toRelease = reservationQuery
+                .findBySourceDoc("SALES_ORDER", orderId).stream()
+                .filter(r -> r.status() == ReservationStatus.ACTIVE)
+                .sorted(Comparator.comparing(StockReservationView::productId)
+                        .thenComparing(StockReservationView::batchId,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        for (StockReservationView reservation : toRelease) {
+            reservations.release(reservation.id());
         }
     }
 

@@ -262,6 +262,14 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
         }
     }
 
+    @Override
+    @Transactional
+    public void lockCandidateBalances(UUID warehouseId, UUID productId) {
+        balances.findBatchIdsByWarehouseIdAndProductId(warehouseId, productId).stream()
+                .sorted()
+                .forEach(batchId -> inventory.lockOrCreateBalance(warehouseId, productId, batchId));
+    }
+
     /**
      * Translates the version conflict from two concurrent {@code consume}/{@code release} calls on
      * one reservation into a named domain error instead of leaking

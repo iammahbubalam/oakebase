@@ -324,6 +324,51 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         assertThat(perform(get(ENTRIES + "/" + id)).andReturn().getResponse().getStatus()).isEqualTo(200);
     }
 
+    @Test
+    @DisplayName("an entry owned by a Delivery cannot be reversed through this generic endpoint — "
+            + "module-auditor/definition-of-done-auditor, fifth pass, live: an ACCOUNTING.POST "
+            + "holder could reverse a Delivery's own entry directly, bypassing sales' own /reverse "
+            + "route and leaving its stock issue and reservation consumption never unwound even "
+            + "though the ledger showed the reversal")
+    void cannotReverseAnEntryOwnedByAnotherModulesDocument() throws Exception {
+        UUID documentId = UUID.randomUUID();
+        // One atomic statement, entry and both lines together — accounting.assert_entry_has_lines()
+        // fires at statement end, not deferred to commit, so a separate later INSERT of the lines
+        // (even in the same transaction) finds the entry with zero lines and refuses it.
+        UUID entryId = jdbc.queryForObject("""
+                WITH e AS (
+                    INSERT INTO accounting.journal_entry
+                        (entry_no, organization_id, fiscal_period_id, occurred_at,
+                         source_doc_type, source_doc_id)
+                    VALUES ('DLV-OWNED-001', ?, ?, now(), 'DELIVERY', ?) RETURNING id
+                ), l AS (
+                    INSERT INTO accounting.journal_line (journal_entry_id, line_no, account_id, debit, credit)
+                    SELECT e.id, x.line_no, x.account_id, x.debit, x.credit FROM e,
+                        (VALUES (1, ?::uuid, 1000::numeric, 0::numeric),
+                                (2, ?::uuid, 0::numeric, 1000::numeric)) AS x(line_no, account_id, debit, credit)
+                    RETURNING journal_entry_id
+                )
+                SELECT id FROM e
+                """, UUID.class, organization, period3, documentId, bank, revenue);
+
+        MvcResult result = perform(post(ENTRIES + "/" + entryId + "/reverse")
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"occurredAt":"2026-09-10T11:00:00Z"}
+                                """))
+                .andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT");
+
+        // Nothing rolled back: the original entry stands, untouched, and is still readable.
+        assertThat(jdbc.queryForObject(
+                "select count(*) from accounting.journal_entry where reversal_of_id = ?",
+                Integer.class, entryId)).isEqualTo(0);
+        assertThat(perform(get(ENTRIES + "/" + entryId)).andReturn().getResponse().getStatus())
+                .isEqualTo(200);
+    }
+
     @AfterEach
     void clearContext() {
         SecurityContextHolder.clearContext();

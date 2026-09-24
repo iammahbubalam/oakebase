@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 194 | 13 |
+| 195 | 13 |
 
 ## ACCOUNTING
 
@@ -36,6 +36,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.CANNOT_REVERSE_A_REVERSAL` | conflict | That journal entry is itself a reversal and cannot be reversed. Reverse the original instead. |
 | `ACCOUNTING.ENTRY_HAS_ALLOCATIONS` | conflict | This entry has at least one payment allocated against it — as the invoice being paid, or as the payment itself — and cannot be reversed. Correct it with a manual adjusting entry instead. |
 | `ACCOUNTING.ENTRY_NOT_FOUND` | not_found | No journal entry exists with that id, or it is outside your scope. |
+| `ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT` | conflict | This entry belongs to a document in another module (a delivery, invoice, receipt, goods receipt, or payment) and cannot be reversed through this generic endpoint. Reverse the document itself instead, through its own module — that path knows how to unwind the document's own state, not just the ledger. |
 | `ACCOUNTING.FISCAL_PERIOD_NOT_FOUND` | not_found | No fiscal period exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_YEAR_NOT_FOUND` | not_found | No fiscal year exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_YEAR_OVERLAPS` | conflict | A fiscal year already covers part of that date range for this organization. Years may not overlap. |

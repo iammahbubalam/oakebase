@@ -156,19 +156,35 @@ public class PostingServiceImpl implements PostingService {
         }
     }
 
+    private static final String GET_LOCK_TIMEOUT = "SELECT current_setting('lock_timeout')";
+    private static final String SET_LOCK_TIMEOUT = "SELECT set_config('lock_timeout', ?, true)";
+
     private FiscalPeriod resolvePeriod(UUID organizationId, Instant occurredAt) {
         LocalDate date = occurredAt.atZone(organizations.timezoneOf(organizationId)).toLocalDate();
         // Bound the FOR UPDATE wait below — without this, a stalled posting transaction (a slow
         // downstream call, a paused debugger, a stray manual session) blocks every other post for
         // this (organization, fiscal-year) indefinitely, since entry_no numbering is deliberately
-        // serialised for gaplessness. SET LOCAL is transaction-scoped and reverts at commit/
-        // rollback on its own, so nothing needs to reset it.
+        // serialised for gaplessness.
+        //
+        // Captured and restored, not left to "revert at commit" — module-auditor, fifth pass, live:
+        // that was the exact reasoning round 3 already disproved for the identical pattern in
+        // platform.SequenceServiceImpl (SET LOCAL lasts until the transaction ends, not the next
+        // statement), and this second, separate copy of the same bug was missed when that one was
+        // fixed. Every lock wait later in a posting transaction — including, for QuickSaleService,
+        // every stock/reservation/sequence lock the rest of the order-to-cash chain takes after the
+        // first posting — inherited a 5-second ceiling instead of the real one (10s in prod). Fixed
+        // the same way: capture the value in effect before narrowing it, restore that exact value
+        // once the period row is locked, via set_config rather than string-concatenating a bare
+        // SET LOCAL.
+        String previousLockTimeout = jdbc.queryForObject(GET_LOCK_TIMEOUT, String.class);
         jdbc.execute("SET LOCAL lock_timeout = '5s'");
         try {
-            return periods.lockForOrganizationAndDate(organizationId, date)
+            FiscalPeriod period = periods.lockForOrganizationAndDate(organizationId, date)
                     .orElseThrow(() -> new DomainException(NO_PERIOD_FOR_DATE,
                             "no fiscal period covers " + date + " for organization " + organizationId));
             // PERIOD_CLOSED is raised by JournalEntry.post / .reverse once it has the (locked) period.
+            jdbc.queryForObject(SET_LOCK_TIMEOUT, String.class, previousLockTimeout);
+            return period;
         } catch (DataAccessException e) {
             String message = e.getMostSpecificCause().getMessage();
             if (message != null && message.toLowerCase(java.util.Locale.ROOT).contains("lock timeout")) {

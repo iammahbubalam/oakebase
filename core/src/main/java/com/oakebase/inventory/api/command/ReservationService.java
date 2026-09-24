@@ -67,4 +67,26 @@ public interface ReservationService {
      *         same reservation at the same moment — safe to retry
      */
     void release(UUID reservationId);
+
+    /**
+     * Locks, in {@code batchId} order, every {@code stock_balance} row that exists for this
+     * product/warehouse right now — the identical candidate set and lock order {@link #reserve}
+     * itself takes internally before deciding what to draw from. Reserves nothing and reads nothing
+     * back; it exists purely so a caller about to do other locking work for this same product (post
+     * a stock movement, for instance) can take this lock <em>first</em>, before that other work,
+     * instead of after.
+     *
+     * <p>Why this matters: a caller that locks one of a product's batches for an unrelated reason
+     * and only reaches {@link #reserve} afterward can have {@code reserve}'s own internal batch-id
+     * ordering invert against a concurrent caller doing the reverse — one transaction ends up
+     * holding batch A wanting batch B while another holds B wanting A, a genuine deadlock, even
+     * though each individual call is internally well-ordered (module-auditor, fifth pass, live:
+     * {@code sales.DeliveryService.doReverse} posting a stock receipt into one batch, then calling
+     * {@code reserve} afterward to re-establish the order's hold, deadlocked against a concurrent
+     * {@code confirm} this exact way). Calling this method first, for every product the caller is
+     * about to touch, makes that caller's own first lock already cover everything a later
+     * {@code reserve} call on the same product would additionally want — so that later call finds
+     * its own candidates already held by the same transaction and never blocks on them at all.
+     */
+    void lockCandidateBalances(UUID warehouseId, UUID productId);
 }

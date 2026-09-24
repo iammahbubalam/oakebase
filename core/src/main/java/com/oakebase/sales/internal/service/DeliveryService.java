@@ -46,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -130,8 +131,17 @@ public class DeliveryService {
     }
 
     /** Package-visible for {@code QuickSaleService} — takes the already-locked, already-confirmed
-     *  order (created moments earlier in the same transaction) directly. */
+     *  order (created moments earlier in the same transaction) directly. Grabs its own {@code DLV-}
+     *  number. */
     Delivery doDeliver(SalesOrder order, RecordDeliveryCommand command) {
+        return doDeliver(order, command, null);
+    }
+
+    /** As {@link #doDeliver(SalesOrder, RecordDeliveryCommand)}, but takes an already-allocated
+     *  {@code DLV-} number instead of grabbing its own when {@code preAllocatedDeliveryNo} is
+     *  non-null — see {@code SalesOrderService.doCreate}'s twin overload and {@code
+     *  QuickSaleService.doSell}'s own javadoc for why. */
+    Delivery doDeliver(SalesOrder order, RecordDeliveryCommand command, String preAllocatedDeliveryNo) {
         List<SalesOrder.DeliveryLine> requested = command.lines().stream()
                 .map(l -> new SalesOrder.DeliveryLine(l.salesOrderLineId(), l.quantity()))
                 .toList();
@@ -140,14 +150,15 @@ public class DeliveryService {
         order.recordDelivery(requested);
         salesOrders.save(order);
 
-        String deliveryNo = sequences.next(SequenceRef.of(order.getOrganizationId(), "DELIVERY", "DLV-"));
+        String deliveryNo = preAllocatedDeliveryNo != null ? preAllocatedDeliveryNo
+                : sequences.next(SequenceRef.of(order.getOrganizationId(), "DELIVERY", "DLV-"));
         Delivery delivery = Delivery.open(order.getOrganizationId(), order.getBranchId(),
                 order.getWarehouseId(), order.getCustomerId(), order.getId(), deliveryNo,
                 command.occurredAt(), command.memo(), authorization.current().id());
         delivery = deliveries.saveAndFlush(delivery);
 
         // Merged by salesOrderLineId before consuming — module-auditor, live: iterating
-        // command.lines() unmerged called consumeAgainstReservations twice for one order line named
+        // command.lines() unmerged called the consumption logic twice for one order line named
         // twice in the same request (e.g. 4 + 3, both individually under the 10 remaining, exactly
         // the same-request double-claim shape order.recordDelivery's own summing already closes one
         // layer up). The second call could draw from the same reservation/batch the first already
@@ -159,20 +170,7 @@ public class DeliveryService {
         for (DeliveryLineCommand line : command.lines()) {
             mergedLines.merge(line.salesOrderLineId(), line.quantity(), BigDecimal::add);
         }
-        // Sorted by product id, not request order — module-auditor, third pass, live: reserve()
-        // sorts its own batch-row locks within one call, but nothing sorted the sequence of
-        // consume() calls across a delivery's own lines, so two deliveries (or a delivery and a
-        // confirm) naming the same two products in opposite order could lock the underlying
-        // stock_balance rows in opposite order and deadlock. A single deterministic order, applied
-        // everywhere this module acquires more than one stock lock per command, closes it — mirrors
-        // the identical fix in SalesOrderService.doConfirm.
-        List<Map.Entry<UUID, BigDecimal>> sortedEntries = mergedLines.entrySet().stream()
-                .sorted(Comparator.comparing(entry -> requireLine(order, entry.getKey()).getProductId()))
-                .toList();
-        for (Map.Entry<UUID, BigDecimal> entry : sortedEntries) {
-            SalesOrderLine orderLine = requireLine(order, entry.getKey());
-            consumeAgainstReservations(delivery, order, orderLine, entry.getValue());
-        }
+        consumeAllAgainstReservations(delivery, order, mergedLines);
         delivery = deliveries.saveAndFlush(delivery);
 
         postCogsJournalEntry(delivery);
@@ -275,10 +273,12 @@ public class DeliveryService {
         try {
             saved = deliveries.saveAndFlush(mirror);
         } catch (DataIntegrityViolationException e) {
-            // existsByReversalOfId above is read-then-write with no lock; two concurrent reverses of
-            // the same delivery can both pass it. delivery_reversal_once_idx is the database twin —
-            // translate the loser's generic constraint violation into DELIVERY_ALREADY_REVERSED,
-            // mirroring GoodsReceiptService.doReverse's identical race.
+            // Both existsByReversalOfId checks above (the early one and the one repeated right after
+            // the delivery-line lock) are now backed by that lock for the common case — this catch is
+            // a pure backstop for whatever gap the lock doesn't cover, not the primary defence it was
+            // before the lock was added. delivery_reversal_once_idx is the database twin — translate
+            // the loser's generic constraint violation into DELIVERY_ALREADY_REVERSED, mirroring
+            // GoodsReceiptService.doReverse's identical race.
             String message = e.getMostSpecificCause().getMessage();
             if (message != null && message.contains("delivery_reversal_once_idx")) {
                 throw alreadyReversed(original);
@@ -286,7 +286,38 @@ public class DeliveryService {
             throw e;
         }
 
-        for (DeliveryLine line : saved.getLines()) {
+        // Locks EVERY stock_balance row that exists for each touched product, sorted by (productId,
+        // batchId), before posting a single RECEIPT — module-auditor, fifth pass, live: the receipt
+        // loop below and reReserveGivenBackCapacity's own reserve() calls are each internally
+        // well-ordered, but they are still two SEPARATE phases; the receipt loop used to lock only
+        // the batch(es) a line was originally delivered from, done and committed before re-reserve's
+        // reserve() call locked its own (possibly different) candidate batches for the same product
+        // afterward. A concurrent confirm() on that product, locking every candidate in the same
+        // batch-id order all at once, could then hold the batch this reversal's receipt step wanted
+        // first while itself wanting the one the receipt step already held — a genuine deadlock
+        // between two well-ordered transactions, neither of which was wrong on its own. Taking every
+        // candidate balance for each product up front — before receipt or re-reserve touches any of
+        // them — means this transaction's own first lock already covers everything either later
+        // phase could additionally want, so neither can block on the other's own later acquisition.
+        List<UUID> touchedProductIds = saved.getLines().stream()
+                .map(DeliveryLine::getProductId).distinct().sorted().toList();
+        for (UUID productId : touchedProductIds) {
+            reservationService.lockCandidateBalances(saved.getWarehouseId(), productId);
+        }
+
+        // Sorted by (productId, batchId), not the mirror's own line order (which mirrors the
+        // original's FEFO consumption order) — module-auditor, fourth pass, live: posting these
+        // RECEIPTs in FEFO order locked stock_balance rows in FEFO order, which can invert against a
+        // concurrent reserve()/consume() call's batch-id order on the same product. Same fix, same
+        // reasoning, as consumeAgainstReservations' own javadoc. Now largely redundant with the
+        // up-front lock above (every row this loop touches is already held), kept because it is
+        // still the right order to post in and costs nothing extra to state explicitly.
+        List<DeliveryLine> lockOrderedForReceipt = saved.getLines().stream()
+                .sorted(Comparator.comparing(DeliveryLine::getProductId)
+                        .thenComparing(DeliveryService::resolvedBatchId,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        for (DeliveryLine line : lockOrderedForReceipt) {
             stockLedger.post(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(), MovementType.RECEIPT,
                     "DELIVERY", saved.getId(), saved.getOccurredAt()));
@@ -390,38 +421,115 @@ public class DeliveryService {
             if (remaining.signum() <= 0) {
                 continue;
             }
-            for (StockReservationView reservation
-                    : reservationQuery.findBySourceDoc("SALES_ORDER", order.getId())) {
-                if (orderLineId.equals(reservation.sourceDocLineId())
-                        && reservation.status() == ReservationStatus.ACTIVE) {
-                    reservationService.release(reservation.id());
-                }
+            // Sorted by batch id before releasing — release() locks the same stock_balance row
+            // consume()/reserve() do (module-auditor, fourth pass, live: findBySourceDoc carries no
+            // ORDER BY, so this loop's lock order was whatever the database happened to return).
+            List<StockReservationView> toRelease = reservationQuery
+                    .findBySourceDoc("SALES_ORDER", order.getId()).stream()
+                    .filter(r -> orderLineId.equals(r.sourceDocLineId()) && r.status() == ReservationStatus.ACTIVE)
+                    .sorted(Comparator.comparing(StockReservationView::batchId,
+                            Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .toList();
+            for (StockReservationView reservation : toRelease) {
+                reservationService.release(reservation.id());
             }
             BigDecimal available = availability.availableAcrossBatchesNotExpiringBefore(
                     mirror.getWarehouseId(), orderLine.getProductId(), expiresAt);
-            if (available.compareTo(remaining) < 0) {
-                log.warn("could not re-reserve {} of product {} for sales order line {} after "
-                                + "reversing delivery {} — only {} available across active batches not "
-                                + "expiring before the hold ends; the next delivery attempt against "
-                                + "this line may fall short and report DELIVERY_RESERVATION_INSUFFICIENT",
-                        remaining, orderLine.getProductId(), orderLineId, mirror.getReversalOfId(),
-                        available);
+            // Reserve as much as is actually available, never nothing — module-auditor, fifth pass,
+            // live: the release above already gave up whatever this line held ACTIVE before; skipping
+            // the re-reserve entirely on a shortfall used to leave the line with LESS coverage than
+            // it had walking into this reversal, not merely "not fully restored." Reproduced live: a
+            // line holding 3 units of a still-genuinely-available product dropped to 0 held, purely
+            // because the *full* remaining() (8) could not be covered — the 3 units that were always
+            // coverable never got re-reserved. Reserving min(available, remaining) here can only ever
+            // leave the line at least as covered as the release step found it.
+            BigDecimal toReserve = remaining.min(available);
+            if (toReserve.signum() <= 0) {
+                log.warn("could not re-reserve any of {} for sales order line {} after reversing "
+                                + "delivery {} — released its existing hold, but nothing is available "
+                                + "across active batches not expiring before the hold ends; the next "
+                                + "delivery attempt against this line will report "
+                                + "DELIVERY_RESERVATION_INSUFFICIENT",
+                        remaining, orderLineId, mirror.getReversalOfId());
                 continue;
             }
+            if (toReserve.compareTo(remaining) < 0) {
+                log.warn("re-reserving only {} of {} for product {} on sales order line {} after "
+                                + "reversing delivery {} — that is all that is available across active "
+                                + "batches not expiring before the hold ends; the next delivery attempt "
+                                + "against this line may still fall short and report "
+                                + "DELIVERY_RESERVATION_INSUFFICIENT",
+                        toReserve, remaining, orderLine.getProductId(), orderLineId,
+                        mirror.getReversalOfId());
+            }
             reservationService.reserve(new ReserveStockCommand(mirror.getWarehouseId(),
-                    orderLine.getProductId(), null, remaining, "SALES_ORDER", order.getId(),
+                    orderLine.getProductId(), null, toReserve, "SALES_ORDER", order.getId(),
                     orderLineId, expiresAt));
         }
     }
 
+    /** One line's worth of a FEFO draw plan: which {@code ACTIVE} reservation to consume, and how
+     *  much of it — decided before any lock is taken (see {@link #consumeAllAgainstReservations}). */
+    private record Draw(SalesOrderLine orderLine, StockReservationView reservation, BigDecimal quantity) {
+    }
+
     /**
-     * Draws {@code requestedQuantity} out of every {@code ACTIVE} reservation this order line
-     * holds, oldest (lowest id — reservation/FEFO creation order) first, until covered — a single
-     * requested quantity may need more than one {@code DeliveryLine} when {@link ReservationService
-     * #reserve} itself split the hold across more than one batch at confirm time.
+     * Draws each requested line's quantity out of its own {@code ACTIVE} reservations, oldest
+     * (lowest id — reservation/FEFO creation order) first, until covered — a single line's quantity
+     * may need more than one {@code DeliveryLine} when {@link ReservationService#reserve} itself
+     * split the hold across more than one batch at confirm time.
+     *
+     * <p><strong>FEFO decides which reservations and how much, for every line, entirely before any
+     * lock is taken; batch id then decides the single global order the locking {@code consume}
+     * calls run in across ALL of them — deliberately two different orderings, not one.</strong>
+     * {@code ReservationServiceImpl.reserve} locks a product's candidate {@code stock_balance} rows
+     * sorted by {@code batchId}. A batch received later (a larger, newer UUIDv7) can easily expire
+     * sooner than one received earlier — different suppliers, different shelf lives, entirely
+     * ordinary for a dairy distributor — so FEFO order and batch-id order are, in general, different
+     * sequences over the very same set of batches. Module-auditor, third pass, live: consuming in
+     * FEFO/reservation-id order per line used to mean the locks for ONE line's own draws were taken
+     * in FEFO order — opposite to a concurrent {@code reserve} call's own batch-id order on the same
+     * product. Fixed that round by sorting each line's own draws by batch id before executing them.
+     *
+     * <p>Module-auditor, fifth pass, live: sorting <em>within</em> each line was not enough either.
+     * {@code sales_order_line} carries no {@code UNIQUE(sales_order_id, product_id)} — two lines of
+     * the same product on one order are legal (the same ghee in two UoMs, say) — and the outer
+     * product-id sort ({@code doDeliver}) leaves ties in whatever order the request or the map
+     * iteration happened to produce. Two lines of one product, drawing from two different batches,
+     * could then still lock those batches in one order across the two per-line calls while a
+     * concurrent {@code confirm} locked them in the other, opposite, global order — the identical
+     * class of deadlock, one level up. The fix removes the per-line locking boundary entirely: every
+     * line's FEFO plan is built first (nothing locked yet, so a shortfall on any line still fails
+     * before anything is written), then every draw from every line is executed together, sorted once
+     * by {@code (productId, batchId)} — the same convention {@code reserve} itself uses, now applied
+     * globally across the whole command rather than per line, so it can never invert.
      */
-    private void consumeAgainstReservations(Delivery delivery, SalesOrder order, SalesOrderLine orderLine,
-                                            BigDecimal requestedQuantity) {
+    private void consumeAllAgainstReservations(Delivery delivery, SalesOrder order,
+                                               Map<UUID, BigDecimal> requestedByOrderLineId) {
+        List<Draw> allDraws = new ArrayList<>();
+        for (Map.Entry<UUID, BigDecimal> entry : requestedByOrderLineId.entrySet()) {
+            SalesOrderLine orderLine = requireLine(order, entry.getKey());
+            allDraws.addAll(planDraws(order, orderLine, entry.getValue()));
+        }
+
+        List<Draw> lockOrdered = allDraws.stream()
+                .sorted(Comparator.comparing((Draw draw) -> draw.orderLine().getProductId())
+                        .thenComparing(draw -> draw.reservation().batchId(),
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        for (Draw draw : lockOrdered) {
+            StockMovementView movement = reservationService.consume(draw.reservation().id(),
+                    new ConsumeReservationCommand(draw.quantity(), "DELIVERY", delivery.getId(),
+                            delivery.getOccurredAt()));
+            delivery.addLine(draw.orderLine().getId(), draw.orderLine().getProductId(),
+                    draw.orderLine().getUomId(), movement.batchId(), movement.quantity().abs(),
+                    movement.unitCost());
+        }
+    }
+
+    /** The FEFO selection phase for one line — which {@code ACTIVE} reservations to draw from and
+     *  how much of each, in FEFO order, with nothing locked and nothing written yet. */
+    private List<Draw> planDraws(SalesOrder order, SalesOrderLine orderLine, BigDecimal requestedQuantity) {
         List<StockReservationView> active = reservationQuery
                 .findBySourceDoc("SALES_ORDER", order.getId()).stream()
                 .filter(r -> orderLine.getId().equals(r.sourceDocLineId()))
@@ -429,6 +537,7 @@ public class DeliveryService {
                 .sorted(Comparator.comparing(StockReservationView::id))
                 .toList();
 
+        List<Draw> draws = new ArrayList<>();
         BigDecimal remaining = requestedQuantity;
         for (StockReservationView reservation : active) {
             if (remaining.signum() <= 0) {
@@ -438,11 +547,7 @@ public class DeliveryService {
             if (toConsume.signum() <= 0) {
                 continue;
             }
-            StockMovementView movement = reservationService.consume(reservation.id(),
-                    new ConsumeReservationCommand(toConsume, "DELIVERY", delivery.getId(),
-                            delivery.getOccurredAt()));
-            delivery.addLine(orderLine.getId(), orderLine.getProductId(), orderLine.getUomId(),
-                    movement.batchId(), movement.quantity().abs(), movement.unitCost());
+            draws.add(new Draw(orderLine, reservation, toConsume));
             remaining = remaining.subtract(toConsume);
         }
         if (remaining.signum() > 0) {
@@ -461,6 +566,7 @@ public class DeliveryService {
                     Map.of("salesOrderLineId", orderLine.getId(), "requested", requestedQuantity,
                             "uncovered", remaining));
         }
+        return draws;
     }
 
     // ---------------------------------------------------------------- queries

@@ -276,7 +276,8 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                 .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<String>read(outOfOrg, "$.code"))
                 .as("a matching status with a differing code would still be an existence oracle")
-                .isEqualTo(JsonPath.read(nonexistent, "$.code"));
+                .isEqualTo(JsonPath.read(nonexistent, "$.code"))
+                .isEqualTo("SALES.CUSTOMER_RECEIPT_NOT_FOUND");
     }
 
     @Test

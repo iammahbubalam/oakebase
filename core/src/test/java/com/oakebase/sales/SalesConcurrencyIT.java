@@ -31,6 +31,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
@@ -600,6 +601,250 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                             .isEqualTo("SALES.DELIVERY_ALREADY_REVERSED");
                 }
             }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("delivering one order and confirming another for the same batch-tracked product do "
+            + "not deadlock, even when FEFO consumption order and reserve()'s own batch-id lock order "
+            + "differ within that one product — module-auditor, fourth pass, live: the round-3 "
+            + "product-id sort only closed the cross-product case; consuming reservations in FEFO "
+            + "order instead of batch-id order deadlocked against a concurrent reserve() on the same "
+            + "product, since a later-received batch can easily expire sooner than an earlier one")
+    void concurrentDeliverAndConfirmOnSameProductDoNotDeadlock() throws Exception {
+        UUID batchProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product
+                    (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Deadlock Milk', ?, true, 90) RETURNING id
+                """, UUID.class, organization, unique("DLMILK"), baseUom);
+        // batchY is created first (earlier/smaller UUIDv7) but expires LATER; batchX is created
+        // second (later/larger UUIDv7) but expires SOONER — ordinary for a dairy distributor
+        // (different suppliers, different shelf lives), and exactly what makes FEFO order and
+        // batch-id order diverge for one product.
+        UUID batchY = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 10, CURRENT_DATE + 60, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOTY"));
+        UUID batchX = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on, status)
+                VALUES (?, ?, CURRENT_DATE - 5, CURRENT_DATE + 30, 'ACTIVE') RETURNING id
+                """, UUID.class, batchProduct, unique("LOTX"));
+        assertThat(batchY.compareTo(batchX))
+                .as("batchY must sort before batchX by id for this repro to exercise the right case")
+                .isLessThan(0);
+
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 5, 50.0000)
+                """, warehouse, batchProduct, batchX);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, ?, 20, 50.0000)
+                """, warehouse, batchProduct, batchY);
+
+        // Order A: 8 units. FEFO draws X (expires sooner) first, exhausting it, then 3 from Y — the
+        // reservation rows are created in that order, so A's own reservation-id order is X-then-Y.
+        MvcResult createdA = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":8,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(createdA.getResponse().getStatus()).isEqualTo(201);
+        UUID orderAId = UUID.fromString(body(createdA).get("id").stringValue());
+        perform(post(SALES_ORDERS + "/" + orderAId + "/confirm").header("Idempotency-Key", key()));
+        UUID lineAId = UUID.fromString(
+                body(perform(get(SALES_ORDERS + "/" + orderAId)).andReturn())
+                        .get("lines").get(0).get("id").stringValue());
+
+        // Order B: 2 units, confirmed concurrently with A's delivery. reserve() locks every candidate
+        // batch with an existing balance row sorted by batch id (Y then X) regardless of how much it
+        // ultimately draws from each — X is already fully reserved by A, so B draws only from Y, but
+        // still takes X's lock too, in id order.
+        MvcResult createdB = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+        assertThat(createdB.getResponse().getStatus()).isEqualTo(201);
+        UUID orderBId = UUID.fromString(body(createdB).get("id").stringValue());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> deliverA = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(DELIVERIES, key(), """
+                        {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                         "lines":[{"salesOrderLineId":"%s","quantity":8}]}
+                        """.formatted(orderAId, lineAId));
+            };
+            Callable<MvcResult> confirmB = () -> {
+                ready.countDown();
+                go.await();
+                return perform(post(SALES_ORDERS + "/" + orderBId + "/confirm")
+                                .header("Idempotency-Key", key()))
+                        .andReturn();
+            };
+            Future<MvcResult> a = pool.submit(deliverA);
+            Future<MvcResult> b = pool.submit(confirmB);
+            ready.await();
+            go.countDown();
+
+            MvcResult resultA = a.get(15, TimeUnit.SECONDS);
+            MvcResult resultB = b.get(15, TimeUnit.SECONDS);
+
+            assertThat(resultA.getResponse().getStatus())
+                    .as("deliver A: " + resultA.getResponse().getContentAsString()).isEqualTo(201);
+            assertThat(resultB.getResponse().getStatus())
+                    .as("confirm B: " + resultB.getResponse().getContentAsString()).isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("a staged sales invoice and a fully-paid quick sale of a different product, run at "
+            + "once, do not deadlock — module-auditor, fifth pass, live: quick-sale used to lock the "
+            + "fiscal period (posting COGS during its own delivery step) before grabbing its own "
+            + "SINV- number, while a staged invoice locked SINV- first and the period second; "
+            + "reproduced as a genuine Postgres deadlock (no shared product needed — the two never "
+            + "contend for stock, only for the sequence row and the period row, in opposite order)")
+    void concurrentQuickSaleAndStagedInvoiceDoNotDeadlock() throws Exception {
+        JsonNode order = createAndConfirmOrder("10", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        MvcResult deliveryResult = postJson(DELIVERIES, key(), """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":10}]}
+                """.formatted(orderId, lineId));
+        assertThat(deliveryResult.getResponse().getStatus()).isEqualTo(201);
+        UUID deliveryLineId = UUID.fromString(
+                body(deliveryResult).get("lines").get(0).get("id").stringValue());
+
+        UUID productB = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Butter', ?) RETURNING id
+                """, UUID.class, organization, unique("BUTTER2"), baseUom);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, 1000, 50.0000)
+                """, warehouse, productB);
+
+        String invoiceBody = """
+                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-23T09:00:00Z",
+                 "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, customer, deliveryLineId);
+        String quickSaleBody = """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":90.0000}],
+                 "amountPaidNow":180.0000,"paymentMethod":"CASH"}
+                """.formatted(organization, branch, warehouse, customer, productB, baseUom);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> invoiceAttempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(SALES_INVOICES, key(), invoiceBody);
+            };
+            Callable<MvcResult> quickSaleAttempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(QUICK_SALE, key(), quickSaleBody);
+            };
+            Future<MvcResult> a = pool.submit(invoiceAttempt);
+            Future<MvcResult> b = pool.submit(quickSaleAttempt);
+            ready.await();
+            go.countDown();
+
+            MvcResult invoiceResult = a.get(15, TimeUnit.SECONDS);
+            MvcResult quickSaleResult = b.get(15, TimeUnit.SECONDS);
+
+            assertThat(invoiceResult.getResponse().getStatus())
+                    .as("staged invoice: " + invoiceResult.getResponse().getContentAsString())
+                    .isEqualTo(201);
+            assertThat(quickSaleResult.getResponse().getStatus())
+                    .as("quick sale: " + quickSaleResult.getResponse().getContentAsString())
+                    .isEqualTo(201);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("a staged delivery and a quick sale of the same product, run at once, do not "
+            + "deadlock — module-auditor, fifth pass, live: quick-sale used to lock stock (via "
+            + "confirm's own reserve()) before grabbing its own DLV- number, while a staged delivery "
+            + "locked DLV- first and stock second; reproduced as a genuine Postgres deadlock")
+    void concurrentQuickSaleAndStagedDeliveryDoNotDeadlock() throws Exception {
+        UUID sharedProduct = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                VALUES (?, ?, 'Shared Milk', ?) RETURNING id
+                """, UUID.class, organization, unique("SHMILK"), baseUom);
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                VALUES (?, ?, 1000, 50.0000)
+                """, warehouse, sharedProduct);
+
+        MvcResult createdA = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T09:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000}]}
+                """.formatted(organization, branch, warehouse, customer, sharedProduct, baseUom));
+        assertThat(createdA.getResponse().getStatus()).isEqualTo(201);
+        UUID orderAId = UUID.fromString(body(createdA).get("id").stringValue());
+        MvcResult confirmedA = perform(post(SALES_ORDERS + "/" + orderAId + "/confirm")
+                        .header("Idempotency-Key", key()))
+                .andReturn();
+        assertThat(confirmedA.getResponse().getStatus()).isEqualTo(200);
+        UUID lineAId = UUID.fromString(body(confirmedA).get("lines").get(0).get("id").stringValue());
+
+        String deliverBody = """
+                {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"salesOrderLineId":"%s","quantity":5}]}
+                """.formatted(orderAId, lineAId);
+        String quickSaleBody = """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000}]}
+                """.formatted(organization, branch, warehouse, customer, sharedProduct, baseUom);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<MvcResult> deliverAttempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(DELIVERIES, key(), deliverBody);
+            };
+            Callable<MvcResult> quickSaleAttempt = () -> {
+                ready.countDown();
+                go.await();
+                return postJson(QUICK_SALE, key(), quickSaleBody);
+            };
+            Future<MvcResult> a = pool.submit(deliverAttempt);
+            Future<MvcResult> b = pool.submit(quickSaleAttempt);
+            ready.await();
+            go.countDown();
+
+            MvcResult deliverResult = a.get(15, TimeUnit.SECONDS);
+            MvcResult quickSaleResult = b.get(15, TimeUnit.SECONDS);
+
+            assertThat(deliverResult.getResponse().getStatus())
+                    .as("staged deliver: " + deliverResult.getResponse().getContentAsString())
+                    .isEqualTo(201);
+            assertThat(quickSaleResult.getResponse().getStatus())
+                    .as("quick sale: " + quickSaleResult.getResponse().getContentAsString())
+                    .isEqualTo(201);
         } finally {
             pool.shutdownNow();
         }

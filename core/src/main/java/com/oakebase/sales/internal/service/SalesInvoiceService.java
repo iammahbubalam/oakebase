@@ -114,8 +114,16 @@ public class SalesInvoiceService {
      *  {@code QuickSaleService} still has a {@code CustomerReceipt} left to post against this same
      *  invoice, and {@link #toResponse} computes {@code paymentStatus} live — called too early, the
      *  response it builds would show {@code UNPAID} for an invoice the caller's own request just
-     *  paid in full moments later in the same transaction. */
+     *  paid in full moments later in the same transaction. Grabs its own {@code SINV-} number. */
     SalesInvoice doRecord(RecordSalesInvoiceCommand command) {
+        return doRecord(command, null);
+    }
+
+    /** As {@link #doRecord(RecordSalesInvoiceCommand)}, but takes an already-allocated {@code SINV-}
+     *  number instead of grabbing its own when {@code preAllocatedInvoiceNo} is non-null — see
+     *  {@code SalesOrderService.doCreate}'s twin overload and {@code QuickSaleService.doSell}'s own
+     *  javadoc for why. */
+    SalesInvoice doRecord(RecordSalesInvoiceCommand command, String preAllocatedInvoiceNo) {
         // Checked first, before any id the caller supplied is validated or locked — module-auditor,
         // live: branch/customer/delivery-line validation used to run first, so a caller with no
         // sales permission at all in this organization could still fingerprint which foreign ids
@@ -188,7 +196,8 @@ public class SalesInvoiceService {
             billedSoFar.merge(deliveryLine.getId(), line.quantity(), BigDecimal::add);
         }
 
-        String invoiceNo = sequences.next(SequenceRef.of(command.organizationId(), "SALES_INVOICE", "SINV-"));
+        String invoiceNo = preAllocatedInvoiceNo != null ? preAllocatedInvoiceNo
+                : sequences.next(SequenceRef.of(command.organizationId(), "SALES_INVOICE", "SINV-"));
         SalesInvoice invoice = SalesInvoice.record(command.organizationId(), command.branchId(),
                 command.customerId(), invoiceNo, command.occurredAt(), command.memo(),
                 authorization.current().id(), specs);
