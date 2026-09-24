@@ -1,16 +1,28 @@
 package com.oakebase.customer;
 
+import com.oakebase.customer.api.command.CustomerRegistration;
 import com.oakebase.customer.api.query.CreditPolicyQuery;
 import com.oakebase.customer.api.query.CustomerQuery;
+import com.oakebase.customer.api.type.CustomerSource;
+import com.oakebase.customer.api.type.CustomerStage;
+import com.oakebase.customer.api.type.PriceCategory;
 import com.oakebase.customer.api.view.CustomerView;
+import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.CurrentUser;
+import com.oakebase.platform.api.security.PrincipalResolver;
+import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +45,12 @@ class CustomerPublishedApiIT extends AbstractIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CustomerRegistration registration;
+
+    @Autowired
+    private List<PrincipalResolver> resolvers;
 
     private UUID organization;
     private UUID activeCustomer;
@@ -143,5 +161,79 @@ class CustomerPublishedApiIT extends AbstractIntegrationTest {
                 """, organization, unique("RAW")))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
                 .hasMessageContaining("customer_credit_limit_not_negative");
+    }
+
+    // ---------------------------------------------------------------- plan 16: phone lookup, counter registration
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void authenticateAs(UUID accountId) {
+        CurrentUser user = resolvers.stream()
+                .filter(resolver -> resolver.type() == PrincipalType.STAFF)
+                .findFirst().orElseThrow()
+                .resolve(accountId).orElseThrow();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+
+    @Test
+    @DisplayName("findByPhone matches however the number is spaced, only within the organization")
+    void findByPhone() {
+        jdbc.update("UPDATE customer.customer SET phone = '01711000000' WHERE id = ?", activeCustomer);
+        UUID otherOrganization = TestIdentities.organization(jdbc, "PHO");
+
+        assertThat(customers.findByPhone(organization, "01711-000 000")).map(CustomerView::id)
+                .contains(activeCustomer);
+        assertThat(customers.findByPhone(organization, "01999999999")).isEmpty();
+        assertThat(customers.findByPhone(otherOrganization, "01711000000")).isEmpty();
+        assertThatThrownBy(() -> customers.findByPhone(organization, "call me"))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("CUSTOMER.PHONE_INVALID");
+    }
+
+    @Test
+    @DisplayName("registerAtCounter creates an active CUSTOMER from the walk-in with a generated code, "
+            + "skipping a code someone typed by hand, and refuses a phone number already taken")
+    void registerAtCounter() {
+        UUID admin = TestIdentities.account(jdbc, "counter", organization);
+        TestIdentities.assign(jdbc, admin, TestIdentities.role(jdbc, "CNT", "Counter", organization,
+                "CUSTOMER.MANAGE", "CUSTOMER.READ"), "ORGANIZATION", organization);
+        authenticateAs(admin);
+        jdbc.update("""
+                INSERT INTO customer.customer (organization_id, code, name) VALUES (?, 'C-000001', 'Typed by hand')
+                """, organization);
+
+        CustomerView created = registration.registerAtCounter(organization, "Rahim", "01711 222 333",
+                PriceCategory.RETAIL);
+
+        assertThat(created.code().value()).isEqualTo("C-000002");
+        assertThat(created.phone()).isEqualTo("01711222333");
+        assertThat(created.priceCategory()).isEqualTo(PriceCategory.RETAIL);
+        assertThat(created.stage()).isEqualTo(CustomerStage.CUSTOMER);
+        assertThat(created.source()).isEqualTo(CustomerSource.WALK_IN);
+
+        assertThatThrownBy(() -> registration.registerAtCounter(organization, "Karim", "01711222333", null))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("CUSTOMER.PHONE_TAKEN");
+    }
+
+    @Test
+    @DisplayName("registerAtCounter needs CUSTOMER.MANAGE — a sell-only counter account cannot create customers")
+    void registerAtCounterNeedsManage() {
+        UUID seller = TestIdentities.account(jdbc, "seller", organization);
+        TestIdentities.assign(jdbc, seller, TestIdentities.role(jdbc, "SLO", "Seller", organization,
+                "CUSTOMER.READ"), "ORGANIZATION", organization);
+        authenticateAs(seller);
+
+        assertThatThrownBy(() -> registration.registerAtCounter(organization, "Rahim", "01711444555", null))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("COMMON.FORBIDDEN");
+        assertThat(customers.findByPhone(organization, "01711444555")).isEmpty();
     }
 }

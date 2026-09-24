@@ -2,6 +2,7 @@ package com.oakebase.customer.internal.web.request;
 
 import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
+import com.oakebase.customer.api.type.PriceCategory;
 import com.oakebase.shared.Code;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,6 +22,8 @@ public record CreateCustomerRequest(
         CustomerSource source,
         @Size(max = 100) String externalReference,
         @Size(max = 50) String category,
+        @Size(max = 30) String phone,
+        PriceCategory priceCategory,
         UUID assignedTo,
         @PositiveOrZero BigDecimal creditLimit,
         @PositiveOrZero Integer paymentTermsDays,

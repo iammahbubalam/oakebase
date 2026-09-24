@@ -37,6 +37,12 @@ class CustomerController {
         return customers.listFor(organizationId, stage);
     }
 
+    /** The counter's phone lookup (plan 16): 200 with the customer, or 404 {@code CUSTOMER.NOT_FOUND}. */
+    @GetMapping("/lookup")
+    ResponseEntity<CustomerView> lookup(@RequestParam UUID organizationId, @RequestParam String phone) {
+        return withETag(customers.lookupByPhone(organizationId, phone));
+    }
+
     @GetMapping("/{id}")
     ResponseEntity<CustomerView> get(@PathVariable UUID id) {
         return withETag(customers.getById(id));
@@ -47,7 +53,8 @@ class CustomerController {
         CustomerView created = customers.create(new CreateCustomerCommand(
                 request.organizationId(), request.code(), request.name(), request.legalName(),
                 request.bin(), request.stageOrDefault(), request.sourceOrDefault(),
-                request.externalReference(), request.category(), request.assignedTo(),
+                request.externalReference(), request.category(), request.phone(),
+                request.priceCategory(), request.assignedTo(),
                 request.creditLimit(), request.paymentTermsDays(), request.notes()));
 
         return ResponseEntity
@@ -65,7 +72,8 @@ class CustomerController {
 
         return withETag(customers.update(id, ETag.require(ifMatch), new UpdateCustomerCommand(
                 request.name(), request.legalName(), request.bin(), request.source(),
-                request.externalReference(), request.category(), request.assignedTo(),
+                request.externalReference(), request.category(), request.phone(),
+                request.priceCategory(), request.assignedTo(),
                 request.creditLimit(), request.paymentTermsDays(), request.notes())));
     }
 

@@ -26,6 +26,10 @@ public enum CustomerError implements ErrorCode {
     EXTERNAL_REFERENCE_TAKEN("CUSTOMER.EXTERNAL_REFERENCE_TAKEN", Problem.CONFLICT,
             "Another customer in this organization already uses this external reference — a "
                     + "sync should treat this as the existing customer, not create a new one."),
+    PHONE_TAKEN("CUSTOMER.PHONE_TAKEN", Problem.CONFLICT,
+            "Another customer in this organization already has this phone number."),
+    PHONE_INVALID("CUSTOMER.PHONE_INVALID", Problem.VALIDATION,
+            "The phone number must be 6 to 15 digits, optionally starting with '+'."),
     INVALID_STAGE_TRANSITION("CUSTOMER.INVALID_STAGE_TRANSITION", Problem.CONFLICT,
             "This stage change is not legal from the customer's current stage."),
     ADDRESS_NOT_FOUND("CUSTOMER.ADDRESS_NOT_FOUND", Problem.NOT_FOUND,

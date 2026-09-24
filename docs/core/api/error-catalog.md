@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 199 | 13 |
+| 201 | 13 |
 
 ## ACCOUNTING
 
@@ -106,6 +106,8 @@ The `message` is written for a human reading a log and may change at any time.
 | `CUSTOMER.INVALID_STAGE_TRANSITION` | conflict | This stage change is not legal from the customer's current stage. |
 | `CUSTOMER.NOT_FOUND` | not_found | No customer exists with that id. |
 | `CUSTOMER.ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
+| `CUSTOMER.PHONE_INVALID` | validation | The phone number must be 6 to 15 digits, optionally starting with '+'. |
+| `CUSTOMER.PHONE_TAKEN` | conflict | Another customer in this organization already has this phone number. |
 
 ## IDENTITY
 

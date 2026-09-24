@@ -485,4 +485,38 @@ class CustomerApiIT extends AbstractIntegrationTest {
                     .isEqualTo("2020-01-01T00:00:00Z");
         }
     }
+
+    @Test
+    @DisplayName("phone lookup (plan 16): a stored number is found however it is typed; an unknown one "
+            + "is 404; a second customer with the same number is refused")
+    void phoneLookupAndUniqueness() throws Exception {
+        JsonNode created = createCustomer(organizationId,
+                "\"phone\":\"01711-555 666\",\"priceCategory\":\"BULK\"");
+        assertThat(created.get("phone").stringValue()).isEqualTo("01711555666");
+        assertThat(created.get("priceCategory").stringValue()).isEqualTo("BULK");
+
+        MvcResult found = perform(get(CUSTOMERS + "/lookup")
+                .param("organizationId", organizationId.toString()).param("phone", "01711 555666")).andReturn();
+        assertThat(found.getResponse().getStatus()).isEqualTo(200);
+        assertThat(body(found).get("id").stringValue()).isEqualTo(created.get("id").stringValue());
+
+        MvcResult missing = perform(get(CUSTOMERS + "/lookup")
+                .param("organizationId", organizationId.toString()).param("phone", "01999000000")).andReturn();
+        assertThat(missing.getResponse().getStatus()).isEqualTo(404);
+        assertThat(body(missing).get("code").stringValue()).isEqualTo("CUSTOMER.NOT_FOUND");
+
+        MvcResult duplicate = perform(post(CUSTOMERS)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationId":"%s","code":"%s","name":"Someone Else","phone":"01711555666"}
+                                """.formatted(organizationId, uniqueCode("DUP"))))
+                .andReturn();
+        assertThat(duplicate.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(duplicate).get("code").stringValue()).isEqualTo("CUSTOMER.PHONE_TAKEN");
+
+        MvcResult invalid = perform(get(CUSTOMERS + "/lookup")
+                .param("organizationId", organizationId.toString()).param("phone", "not a number")).andReturn();
+        assertThat(invalid.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(invalid).get("code").stringValue()).isEqualTo("CUSTOMER.PHONE_INVALID");
+    }
 }

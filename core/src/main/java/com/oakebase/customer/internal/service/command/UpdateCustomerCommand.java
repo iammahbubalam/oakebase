@@ -1,6 +1,7 @@
 package com.oakebase.customer.internal.service.command;
 
 import com.oakebase.customer.api.type.CustomerSource;
+import com.oakebase.customer.api.type.PriceCategory;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -17,6 +18,8 @@ public record UpdateCustomerCommand(
         CustomerSource source,
         String externalReference,
         String category,
+        String phone,
+        PriceCategory priceCategory,
         UUID assignedTo,
         BigDecimal creditLimit,
         Integer paymentTermsDays,
