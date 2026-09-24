@@ -95,6 +95,7 @@ jwt-keygen: ## Generate an RSA-2048 signing key pair for JWT_PRIVATE_KEY
 	@echo "so there is nothing else to generate or store."
 
 run: ## Run the application with the dev profile
+	@JWT_PRIVATE_KEY="$$(grep -E '^JWT_PRIVATE_KEY=' .env 2>/dev/null | cut -d= -f2-)" \
 	$(MVN) spring-boot:run -Dspring-boot.run.profiles=dev
 
 build: ## Compile and package, skipping tests
