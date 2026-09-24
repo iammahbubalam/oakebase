@@ -189,13 +189,25 @@ class CrossOrganizationIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("the list shows only this organization's staff")
     void listIsScopedToOneOrganization() {
-        List<UUID> listed = users.list(organizationA, 200).stream()
+        // A fresh organization, not organizationA: that is the shared MAIN_ORGANIZATION, where every
+        // test's superAdmin() adds an account, so past one page (200, sorted by username) whether
+        // adminOfA appeared depended on how many test classes ran first.
+        UUID organizationC = TestIdentities.organization(jdbc, "LIST");
+        UUID adminOfC = TestIdentities.account(jdbc, "admin-c", organizationC);
+        TestIdentities.assign(jdbc, adminOfC,
+                TestIdentities.role(jdbc, "USERREAD", "User Reader", organizationC,
+                        IdentityPermission.USER_READ.code()),
+                "ORGANIZATION", organizationC);
+        UUID colleagueInC = TestIdentities.account(jdbc, "colleague-c", organizationC);
+        authenticateAs(adminOfC);
+
+        List<UUID> listed = users.list(organizationC, 200).stream()
                 .map(account -> account.getId())
                 .toList();
 
-        assertThat(listed).contains(adminOfA);
         assertThat(listed)
-                .as("another organization's staff must not appear in this organization's list")
+                .as("exactly this organization's staff — another organization's must not appear")
+                .containsExactlyInAnyOrder(adminOfC, colleagueInC)
                 .doesNotContain(victimInB);
     }
 
