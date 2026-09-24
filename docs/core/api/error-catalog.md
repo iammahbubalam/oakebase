@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 204 | 13 |
+| 206 | 13 |
 
 ## ACCOUNTING
 
@@ -254,8 +254,9 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.QUICK_SALE_NOTHING_TO_PAY` | validation | amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay. |
 | `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED` | validation | paymentMethod is required when amountPaidNow is given and positive. |
 | `SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED` | conflict | This recurring order template is archived and can no longer be edited or reused — create a new one instead. |
-| `SALES.RECURRING_ORDER_TEMPLATE_DAY_OF_WEEK_INVALID_FOR_FREQUENCY` | validation | WEEKLY requires a day of week (1-7); DAILY must not specify one. |
+| `SALES.RECURRING_ORDER_TEMPLATE_EXISTS` | conflict | This customer already has a delivery template — edit it, or archive it first. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_ACTIVE` | conflict | This recurring order template is not ACTIVE, so it cannot be paused. |
+| `SALES.RECURRING_ORDER_TEMPLATE_NOT_DUE` | conflict | This delivery template has nothing due on that date (or is not ACTIVE), so there is no draft to prepare for it. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND` | not_found | No recurring order template exists with that id, or it is outside your scope. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_PAUSED` | conflict | This recurring order template is not PAUSED, so it cannot be resumed. |
 | `SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED` | conflict | This organization's chart of accounts has no active account mapped to a role this posting needs. Configure it before posting sales documents. |
@@ -266,6 +267,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.SALES_ORDER_NOT_CONFIRMED` | conflict | This sales order is not in a deliverable state (CONFIRMED or PARTIALLY_DELIVERED). |
 | `SALES.SALES_ORDER_NOT_DRAFT` | conflict | This sales order is no longer DRAFT. |
 | `SALES.SALES_ORDER_NOT_FOUND` | not_found | No sales order exists with that id, or it is outside your scope. |
+| `SALES.TEMPLATE_SCHEDULE_INVALID` | validation | A delivery template needs at least one slot; each slot names exactly the day its kind needs (WEEKDAY 1-7, MONTH_DAY 1-31, DATE a date, DAILY none); every-N-weeks is 1-52 and the end date is not before the start date. |
 | `SALES.UOM_INACTIVE` | conflict | The unit of measure does not exist or is archived. |
 | `SALES.WAREHOUSE_INACTIVE` | conflict | The warehouse does not exist, is archived, or belongs to another organization. |
 

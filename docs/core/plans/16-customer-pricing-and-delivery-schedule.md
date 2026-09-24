@@ -1,6 +1,6 @@
 # Plan 16 — customer prices, customer lookup at the counter, and flexible delivery schedules
 
-Status: **proposed — awaiting approval.** Depends on plan 15 (exact UoM pricing) being merged.
+Status: **implemented 2026-09-24** (approved by the human the same day). What changed while building it is in `PROGRESS.md`'s plan 16 entry.
 
 ## Goal
 
