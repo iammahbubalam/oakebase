@@ -415,6 +415,43 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a paid quick sale whose invoice total only rounds to zero is refused by name, writing "
+            + "nothing — not just when every price is exactly zero")
+    void quickSaleWhoseTotalRoundsToZeroIsNothingToPay() throws Exception {
+        MvcResult result = postJson(QUICK_SALE, """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                 "occurredAt":"2026-09-22T14:00:00Z",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":0.000001,"unitPrice":0.0001}],
+                 "amountPaidNow":1.0000,"paymentMethod":"CASH"}
+                """.formatted(organization, branch, warehouse, customer, zeroCostProduct, baseUom));
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_NOTHING_TO_PAY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE customer_id = ?",
+                Integer.class, customer)).isZero();
+    }
+
+    @Test
+    @DisplayName("a receipt against an invoice whose total only rounds to zero is not payable, not 'not found'")
+    void receiptAgainstInvoiceRoundingToZeroIsNotPayable() throws Exception {
+        UUID[] order = confirmedOrder(zeroCostProduct, "0.000001", "0.0001");
+        UUID deliveryLineId = UUID.fromString(
+                body(deliver(order[0], order[1], "0.000001")).get("lines").get(0).get("id").stringValue());
+        MvcResult invoiced = invoice(deliveryLineId, "0.000001", "0.0001");
+        assertThat(invoiced.getResponse().getStatus()).isEqualTo(201);
+        assertThat(body(invoiced).get("paymentStatus").stringValue()).isEqualTo("PAID");
+
+        MvcResult receipt = postJson("/api/v1/customer-receipts", """
+                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":1.0000,
+                 "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
+                 "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
+                """.formatted(organization, branch, customer, body(invoiced).get("id").stringValue()));
+
+        assertThat(receipt.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(receipt).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_PAYABLE");
+    }
+
+    @Test
     @DisplayName("an order quantity that rounds to zero in the base unit is refused by name")
     void quantityBelowBaseUnitPrecisionIsRefused() throws Exception {
         UUID millilitre = jdbc.queryForObject("""

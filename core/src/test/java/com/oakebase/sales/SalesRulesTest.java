@@ -355,6 +355,16 @@ class SalesRulesTest {
                     Frequency.DAILY, null, null);
         }
 
+        @Test
+        @DisplayName("an invoice is free exactly when its total rounds to zero at money scale")
+        void invoiceIsFreeOnRoundedTotal() {
+            assertThat(invoice("2", "0").isFree()).isTrue();
+            assertThat(invoice("0.000001", "0.0001").isFree()).isTrue();
+            assertThat(invoice("0.000001", "0.0001").total().signum()).isPositive();
+            assertThat(invoice("1", "0.0001").isFree()).isFalse();
+            assertThat(invoice("3", "50.1234").postedTotal()).isEqualByComparingTo("150.3702");
+        }
+
         private SalesInvoice invoice(String quantity, String unitPrice) {
             return SalesInvoice.record(ORG, BRANCH, CUSTOMER, "SINV-1", WHEN, null, null,
                     List.of(new SalesInvoiceLineSpec(UUID.randomUUID(), new BigDecimal(quantity),

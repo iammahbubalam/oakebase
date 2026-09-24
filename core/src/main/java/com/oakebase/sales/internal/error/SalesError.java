@@ -78,8 +78,7 @@ public enum SalesError implements ErrorCode {
     QUANTITY_BELOW_BASE_UNIT_PRECISION("SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION", Problem.VALIDATION,
             "The quantity rounds to zero when converted into the product's base unit."),
     QUICK_SALE_NOTHING_TO_PAY("SALES.QUICK_SALE_NOTHING_TO_PAY", Problem.VALIDATION,
-            "amountPaidNow is positive but every line is priced at zero, so the sale's invoice owes "
-                    + "nothing."),
+            "amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay."),
     WAREHOUSE_INACTIVE("SALES.WAREHOUSE_INACTIVE", Problem.CONFLICT,
             "The warehouse does not exist, is archived, or belongs to another organization."),
     BRANCH_INACTIVE("SALES.BRANCH_INACTIVE", Problem.CONFLICT,

@@ -19,6 +19,7 @@ import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.sales.api.type.PaidDocumentType;
 import com.oakebase.sales.internal.domain.CustomerReceipt;
+import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.CustomerReceiptRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
@@ -162,7 +163,7 @@ public class CustomerReceiptService {
                 && invoices.findById(command.paidDocumentId())
                         .filter(invoice -> invoice.getOrganizationId().equals(command.organizationId())
                                 && invoice.getCustomerId().equals(command.customerId()))
-                        .map(invoice -> invoice.total().signum() == 0)
+                        .map(SalesInvoice::isFree)
                         .orElse(false);
     }
 

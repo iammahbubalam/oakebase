@@ -28,12 +28,10 @@ import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
 import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
 import com.oakebase.sales.internal.web.response.SalesInvoiceLineResponse;
 import com.oakebase.sales.internal.web.response.SalesInvoiceResponse;
-import com.oakebase.shared.Money;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -240,13 +238,13 @@ public class SalesInvoiceService {
      *  AR entry, so it reads as {@code PAID} ({@code SalesPaymentStatusReader}) and cannot be
      *  named by a receipt ({@code SALES.PAID_DOCUMENT_NOT_PAYABLE}). */
     private void postSalesInvoiceJournalEntry(SalesInvoice invoice) {
-        BigDecimal total = invoice.total().setScale(Money.SCALE, RoundingMode.HALF_UP);
-        if (total.signum() == 0) {
+        if (invoice.isFree()) {
             posting.requireOpenPeriod(invoice.getOrganizationId(), invoice.getOccurredAt());
             return;
         }
         UUID arAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AR_CONTROL);
         UUID revenueAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.SALES_REVENUE);
+        BigDecimal total = invoice.postedTotal();
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
@@ -281,7 +279,7 @@ public class SalesInvoiceService {
     SalesInvoiceResponse toResponse(SalesInvoice invoice) {
         List<SalesInvoiceLineResponse> lines = invoice.getLines().stream()
                 .map(SalesInvoiceService::toResponse).toList();
-        BigDecimal total = invoice.total().setScale(Money.SCALE, RoundingMode.HALF_UP);
+        BigDecimal total = invoice.postedTotal();
         PaymentSummary summary = paymentStatusReader.summarize(SOURCE_DOC_TYPE, invoice.getId(),
                 invoice.getCustomerId(), total);
         return new SalesInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),

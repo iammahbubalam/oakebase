@@ -1808,7 +1808,10 @@ round in a row to find a bug in the previous round's work.
 2. **A free quick sale with a payment failed as a 404** naming the invoice the same request had just
    created. Now refused up front, before any lock: `SALES.QUICK_SALE_NOTHING_TO_PAY` (400). A
    staged receipt against the customer's own free invoice gets `SALES.PAID_DOCUMENT_NOT_PAYABLE`
-   (409) instead of "not found"; anything not provably theirs still gets the rule-16 404.
+   (409) instead of "not found"; anything not provably theirs still gets the rule-16 404. Copilot
+   review on PR #3 then showed both checks looked at unrounded values while posting treats an
+   invoice as free when its total *rounds* to 0.0000 (0.000001 × 0.0001): all three now share
+   `SalesInvoice.isFree()`, and quick sale re-checks against the invoice it just built.
 3. **An order quantity that rounds to zero in the base unit** (0.0004 of a unit worth 0.001) passed
    request validation and hit the aggregate's programming-error guard as an anonymous 400. Now
    `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION`; `Amounts`' javadoc corrected.
