@@ -519,4 +519,54 @@ class CustomerApiIT extends AbstractIntegrationTest {
         assertThat(invalid.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(invalid).get("code").stringValue()).isEqualTo("CUSTOMER.PHONE_INVALID");
     }
+
+    @Test
+    @DisplayName("editing a customer's phone: taking someone else's number is 409, keeping your own is fine, "
+            + "and the same number in another organization is a different customer")
+    void phoneUniquenessOnUpdate() throws Exception {
+        String mine = uniquePhone();
+        String theirs = uniquePhone();
+        createCustomer(organizationId, "\"phone\":\"" + mine + "\"");
+        UUID other = UUID.fromString(createCustomer(organizationId, "\"phone\":\"" + theirs + "\"").get("id").stringValue());
+
+        MvcResult taken = perform(put(CUSTOMERS + "/" + other).header(HttpHeaders.IF_MATCH, "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Other\",\"source\":\"MANUAL\",\"phone\":\"" + mine + "\"}")).andReturn();
+        assertThat(taken.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(taken).get("code").stringValue()).isEqualTo("CUSTOMER.PHONE_TAKEN");
+
+        MvcResult kept = perform(put(CUSTOMERS + "/" + other).header(HttpHeaders.IF_MATCH, "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Other renamed\",\"source\":\"MANUAL\",\"phone\":\"" + theirs + "\"}")).andReturn();
+        assertThat(kept.getResponse().getStatus()).as(kept.getResponse().getContentAsString()).isEqualTo(200);
+
+        createCustomer(TestIdentities.organization(jdbc, "PHO"), "\"phone\":\"" + mine + "\"");
+    }
+
+    @Test
+    @DisplayName("archiving a customer releases their phone number; un-archiving is refused once it is taken")
+    void archivingReleasesPhone() throws Exception {
+        String phone = uniquePhone();
+        UUID old = UUID.fromString(createCustomer(organizationId, "\"phone\":\"" + phone + "\"").get("id").stringValue());
+        assertThat(perform(post(CUSTOMERS + "/" + old + "/archive")).andReturn().getResponse().getStatus()).isEqualTo(200);
+
+        MvcResult archivedLookup = perform(get(CUSTOMERS + "/lookup")
+                .param("organizationId", organizationId.toString()).param("phone", phone)).andReturn();
+        assertThat(archivedLookup.getResponse().getStatus()).as("an archived customer is not found by number")
+                .isEqualTo(404);
+
+        UUID newOwner = UUID.fromString(createCustomer(organizationId, "\"phone\":\"" + phone + "\"").get("id").stringValue());
+        MvcResult lookup = perform(get(CUSTOMERS + "/lookup")
+                .param("organizationId", organizationId.toString()).param("phone", phone)).andReturn();
+        assertThat(body(lookup).get("id").stringValue()).isEqualTo(newOwner.toString());
+
+        MvcResult unarchive = perform(post(CUSTOMERS + "/" + old + "/activate")).andReturn();
+        assertThat(unarchive.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(unarchive).get("code").stringValue()).isEqualTo("CUSTOMER.PHONE_TAKEN");
+    }
+
+    /** The organization is shared with other test classes; a fixed number would collide. */
+    private static String uniquePhone() {
+        return "019" + String.format("%08d", java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000));
+    }
 }

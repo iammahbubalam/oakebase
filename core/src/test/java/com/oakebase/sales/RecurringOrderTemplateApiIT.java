@@ -594,4 +594,16 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         }
         throw new AssertionError("no session came to wait on " + table);
     }
+
+    @Test
+    @DisplayName("a slot in an archived unit is a named 409 when typed, not a failure on the morning it falls due")
+    void archivedUnitSlotIsRefused() throws Exception {
+        UUID crate = jdbc.queryForObject("""
+                INSERT INTO catalog.uom (code, name, status) VALUES (?, 'Crate', 'ARCHIVED') RETURNING id
+                """, UUID.class, unique("CR"));
+        MvcResult refused = createTemplate(customer, """
+                [{"kind":"DAILY","productId":"%s","uomId":"%s","quantity":1}]""".formatted(product, crate));
+        assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(refused).get("code").stringValue()).isEqualTo("SALES.UOM_INACTIVE");
+    }
 }

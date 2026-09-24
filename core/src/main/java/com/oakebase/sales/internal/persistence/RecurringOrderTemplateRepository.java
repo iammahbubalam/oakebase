@@ -3,6 +3,7 @@ package com.oakebase.sales.internal.persistence;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +15,8 @@ import java.util.UUID;
 /** Module-private. */
 public interface RecurringOrderTemplateRepository extends JpaRepository<RecurringOrderTemplate, UUID> {
 
+    /** Slots fetched with them — the response lists every template's slots. */
+    @EntityGraph(attributePaths = "slots")
     List<RecurringOrderTemplate> findByOrganizationIdAndCustomerIdOrderByCreatedAtDesc(
             UUID organizationId, UUID customerId);
 
