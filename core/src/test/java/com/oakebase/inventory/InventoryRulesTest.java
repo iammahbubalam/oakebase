@@ -202,6 +202,66 @@ class InventoryRulesTest {
             balance.issue(new BigDecimal("-11"), true);
             assertThat(balance.getQuantityOnHand()).isEqualByComparingTo("-1");
         }
+
+        private static StockBalance tenOnHandAllReserved() {
+            StockBalance balance = StockBalance.zero(WAREHOUSE, PRODUCT, BATCH);
+            balance.receive(new BigDecimal("10"), new BigDecimal("1"));
+            balance.addReservation(new BigDecimal("10"));
+            return balance;
+        }
+
+        @Test
+        @DisplayName("plan 17: a recorded loss may drop on-hand below what's reserved; the hold is left untouched")
+        void adjustOutMayGoBelowReserved() {
+            StockBalance balance = tenOnHandAllReserved();
+
+            balance.adjustOut(new BigDecimal("-3"), false);
+
+            assertThat(balance.getQuantityOnHand()).isEqualByComparingTo("7");
+            assertThat(balance.getQuantityReserved()).isEqualByComparingTo("10");
+        }
+
+        @Test
+        @DisplayName("plan 17: a recorded loss still may not go below zero when the warehouse denies it")
+        void adjustOutStillRespectsNegativePolicy() {
+            StockBalance balance = tenOnHandAllReserved();
+
+            assertThatThrownBy(() -> balance.adjustOut(new BigDecimal("-11"), false))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode().code())
+                    .isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+            balance.adjustOut(new BigDecimal("-11"), true);
+            assertThat(balance.getQuantityOnHand()).isEqualByComparingTo("-1");
+        }
+
+        @Test
+        @DisplayName("plan 17: an unreserved issue (walk-in, transfer-out) still may not eat into a hold")
+        void issueStillRespectsTheReservedFloor() {
+            StockBalance balance = tenOnHandAllReserved();
+
+            assertThatThrownBy(() -> balance.issue(new BigDecimal("-1"), true))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode().code())
+                    .isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+        }
+
+        @Test
+        @DisplayName("plan 17: after a loss, consuming the full hold may not drive a deny-negative warehouse below zero")
+        void consumeReservationRespectsNegativePolicyAfterALoss() {
+            StockBalance balance = tenOnHandAllReserved();
+            balance.adjustOut(new BigDecimal("-3"), false);
+
+            assertThatThrownBy(() -> balance.consumeReservation(new BigDecimal("10"), false))
+                    .isInstanceOf(DomainException.class)
+                    .extracting(e -> ((DomainException) e).errorCode().code())
+                    .isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+            assertThat(balance.getQuantityOnHand()).as("refused, nothing changed").isEqualByComparingTo("7");
+            assertThat(balance.getQuantityReserved()).isEqualByComparingTo("10");
+
+            balance.consumeReservation(new BigDecimal("7"), false);
+            assertThat(balance.getQuantityOnHand()).isEqualByComparingTo("0");
+            assertThat(balance.getQuantityReserved()).isEqualByComparingTo("3");
+        }
     }
 
     @Nested

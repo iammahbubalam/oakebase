@@ -276,6 +276,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
         if (type.isReceiving()) {
             balance.receive(quantity, effectiveUnitCost);
+        } else if (type == MovementType.ADJUSTMENT_OUT) {
+            balance.adjustOut(quantity, warehouses.allowsNegativeStock(warehouseId));
         } else {
             balance.issue(quantity, warehouses.allowsNegativeStock(warehouseId));
         }
@@ -305,7 +307,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                 quantity.negate(), effectiveUnitCost, MovementType.ISSUE, null, null,
                 sourceDocType, sourceDocId, occurredAt, authorization.current().id());
 
-        balance.consumeReservation(quantity);
+        balance.consumeReservation(quantity, warehouses.allowsNegativeStock(warehouseId));
 
         movements.save(movement);
         balances.save(balance);

@@ -13,6 +13,28 @@ When an item is fixed, delete it from here — this is a to-do list, not a histo
 
 ---
 
+## Deferred phases (owner, 2026-09-26)
+
+Whole phases, not small items — parked here on purpose so V1 goes to the frontend first. Neither is
+cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval before any code.
+
+- [ ] **Phase 6 — Manufacturing** (was "V1.1", scheduled straight after V1). Turning raw material
+  into finished goods with the cost carried through — e.g. 100 kg raw milk → some yield of ghee,
+  the ghee's booked cost = the milk's moving-average cost + recorded processing cost. Needs:
+  `bill_of_material` (input → output with yield), `work_order` with its own state machine (like
+  `purchase_order`/`sales_order`), one-transaction posting that consumes inputs and produces outputs
+  (a new concurrency-sensitive stock path — lock in `(productId, batchId)` order, `StockLedger.post`'s
+  own rule), and cost attribution. Exit criterion not yet defined — write it with the plan. PROGRESS
+  keeps the phase outline; nothing is designed yet. **Why parked:** the owner wants the frontend
+  working on V1 first; manufacturing adds a new module, not a fix.
+- [ ] **VAT** (spec Q-1, already deferred to v2 on 2026-09-21). Every sales invoice posts net-only
+  in V1 (no `VAT_OUTPUT` line); purchasing already records input VAT for BIN-holding suppliers.
+  Research is done: `docs/core/research/vat-tax-architecture.md` — no separate module, redesign
+  `catalog.tax_code` (dated rate versions; exempt / zero-rated / out-of-scope), Mushak 6.3 invoice
+  fields and gapless numbering. **Blocked on an accountant** confirming the legal figures the research
+  flags ⚠️ (registration threshold, Turnover Tax rate, processed-dairy treatment) — do not build from
+  the research alone. **Why parked:** the business isn't charging VAT now.
+
 ## identity
 
 - [ ] `DELETE /users/{accountId}/roles/{assignmentId}` has no test at all. The existing fix for it

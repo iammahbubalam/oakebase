@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **Phase 5, `sales` (plan 14) — done, with recorded gaps.** Eight audit rounds; round 8 found 0 blockers and 0 majors, and plan 15 (2026-09-24) closed everything its definition-of-done verdict listed: the UoM money bug (exact pricing from the quote), plan 14's open questions and deviations, `web/view`, the redundant V14 indexes, the missing `requireOpenPeriod` test and round 8's three minors. What remains is in BACKLOG with reasons. |
-| Next action | `sales` and `customer` are **done with recorded gaps** after plan 16 (definition-of-done re-run, 2026-09-24). Next: the human's hand check of plan 16's "verify by hand" steps, then Phase 6 (Manufacturing) and VAT. |
-| Last updated | 2026-09-24 |
-| Blocked on | Nothing. Two owner decisions carried over from plan 11, still non-blocking: (1) does any real customer contract need a stricter minimum-shelf-life-on-delivery floor than "not already expired"? (2) when an adjustment would drop on-hand below what's reserved, should it refuse (current default), auto-shrink the reservation, or allow it? |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **385 unit + 802 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-24 after plan 16's final cleanup. |
+| Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions. **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
+| Next action | **Frontend readiness, one plan (plan 18, not yet written):** (1) one pagination convention for every list endpoint — `products`, `categories`, `customers`, `suppliers` still return everything unpaged, while `sales-orders`, `purchase-orders`, stock and users already use a cursor; fix before the frontend builds tables on them. (2) Company setup — a fresh install has no chart of accounts (the reserved `V12__seed_accounting.sql` was never written), so the first sale fails; ship a default chart, or a setup API for organization → branch → warehouse → accounts → fiscal year. (3) A shared dev server with demo data and a login for the frontend team. Then hand V1 over. |
+| Last updated | 2026-09-26 |
+| Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **389 unit + 803 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 17. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -258,7 +258,10 @@ document-chain items.
 
 ---
 
-## Phase 6 (V1.1) — Manufacturing
+## Phase 6 (V1.1) — Manufacturing — **deferred to BACKLOG (owner, 2026-09-26)**
+
+> Moved to `BACKLOG.md` → "Deferred phases" so V1 goes to the frontend first. Not cancelled; the
+> outline below stays as the starting point for its plan. Nothing here is being built now.
 
 Not deferred indefinitely — confirmed with the human this is the immediate next phase once V1
 ships, not "someday." Named `manufacturing`, not `production` (the spec's deferred list still says
@@ -645,6 +648,9 @@ were both mutation-tested (delete → red → restore → green).
 | 2026-09-10 | **`NEGATIVE_STOCK_DENIED` (listed as a distinct code in plan 09) collapsed into `INSUFFICIENT_STOCK`.** | Implementing it surfaced that the two have no distinct trigger in this slice: without reservations, "this warehouse denies going negative" and "there isn't enough" are the identical condition observed identically. Shipping two codes that always fire together is worse than one. Recorded in `InventoryError.java`'s own javadoc. |
 | 2026-09-10 | **`ADJUSTMENT_REASON_INVALID_FOR_DIRECTION` and `SAME_WAREHOUSE_TRANSFER` map to 400 (`Problem.VALIDATION`), not the 409 plan 09's curl walkthrough first guessed.** | Both are malformed-request shapes — a value in the wrong place, a no-op transfer — not conflicts with stored state. Plan text corrected to match. |
 | 2026-09-10 | **A new `InventoryError.WAREHOUSE_NOT_FOUND` (404) was added beyond plan 09's error list**, distinct from `WAREHOUSE_INACTIVE` (409). | Rule 16: an out-of-scope warehouse read must 404 identically to a nonexistent one. `WAREHOUSE_INACTIVE` (a write-time conflict) is the wrong shape for that. Mirrors `organization`'s own `WAREHOUSE_NOT_FOUND` / `WAREHOUSE_ORGANIZATION_INACTIVE` split. |
+| 2026-09-25 | **No commercial minimum-shelf-life-on-delivery rule** (plan 11, open question 1). Owner: not required today, may be later. | The existing floor stays — a batch must not expire before the reservation hold ends. A real "at least N days left" contract becomes its own plan (a per-customer or per-product setting passed into `reserve()`); nothing speculative now. |
+| 2026-09-25 | **A loss adjustment may drop on-hand below what's reserved** (plan 11, open question 2 — reverses its *refuse* default). Plan 17. `ADJUSTMENT_OUT` skips the reserved floor; transfers out and ledger `ISSUE`s keep it; the negative-stock policy still applies. Reservations are left untouched. | A spoilage or theft has already happened; refusing to record it only makes the books disagree with the shelf. The order finds out at delivery. Found while implementing: `consumeReservation` never checked the negative-stock policy (a hold used to prove the goods were there), so it now does — otherwise delivering a full hold after a loss would silently take a deny-negative warehouse below zero. |
+| 2026-09-26 | **Phase 6 (Manufacturing) and VAT moved to BACKLOG → "Deferred phases".** Next is frontend readiness (pagination convention, company setup / default chart of accounts, a shared dev server), then the V1 hand-off. | Owner's call: get V1 into the frontend's hands before adding a new module. Manufacturing was scheduled as V1.1 straight after V1; VAT was already deferred to v2 (Q-1). Neither is cancelled. |
 
 Deferred, unchanged from the plan: `stock_reservation` + expiry sweep (its own later plan, before
 `sales`), FEFO picking, the automatic `ACTIVE -> EXPIRED` batch transition, `RECEIPT`/`ISSUE` HTTP
@@ -1994,13 +2000,47 @@ findings, all closed the same day:
 
 ---
 
+### 2026-09-25 → 2026-09-26 — plan 16 verified by hand; plan 17; Phase 6 and VAT parked
+
+**Plan 16 hand check (2026-09-25), all 7 steps pass**, run against a live app (`make run`) on a
+throwaway database (`oakebase_handcheck`, dropped afterwards; the dev database was not touched),
+fixture seeded with the same raw SQL the integration tests use, every step over HTTP:
+price 85 set → a quick sale with no price is priced 85, one with 83 stays 83; price changed to 88 →
+the earlier invoice still reads 85, the suggestion now reads 88; phone lookup 404 → a quick sale
+with `newCustomer` registers Rahim (201) → lookup finds him; the template's due list gives 5 L on
+Monday, 3 L on Thursday, nothing on Tuesday; preparing Monday's drafts twice returns the same single
+`DRAFT` (no price, dated Monday 00:00 Dhaka); a price effective Monday 00:00 set after the draft
+existed → confirming the draft prices it at that price. One deviation from the plan's script: step 7
+used 90, not 88, because 88 was already the current price from step 3 and would not have shown the
+delivery-date price being picked. Cosmetic only: the first draft response shows `deliveredQuantity`
+`0`, the replay `0.000000`.
+
+**Plan 17 (2026-09-26)** — both plan-11 owner questions answered (decision log above). A loss
+(`ADJUSTMENT_OUT`) may now drop on-hand below what's reserved, via a new `StockBalance.adjustOut`;
+`issue()` (walk-ins, transfers out) keeps the reserved floor. Found while implementing and fixed in
+the same slice: `consumeReservation` never checked the negative-stock policy, so delivering a full
+hold after a loss would have silently driven a deny-negative warehouse below zero — it now refuses
+with `INVENTORY.INSUFFICIENT_STOCK`. Tests: four `InventoryRulesTest` cases, one
+`ReservationPublishedApiIT` case (loss of 3 against a hold of 10 → consume 10 refused, consume 7
+succeeds), and `InventoryConcurrencyIT.reserveVersusAdjustmentSerialises` rewritten — its old
+premise ("the adjustment is refused") is exactly what this plan reverses; it now proves the loss
+lands exactly once and the hold is all or nothing. Mutation-checked twice: routing `ADJUSTMENT_OUT`
+back through `issue()`, and removing the new consume guard, each fail the integration test.
+
+**Phase 6 (Manufacturing) and VAT moved to `BACKLOG.md` → "Deferred phases"** (owner). Next:
+frontend readiness — see the checkpoint table at the top.
+
+**Verified:** full `./mvnw clean verify` green — 389 unit + 803 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
+
+---
+
 ## Open questions
 
 Tracked in spec §2.3. Blocking status here.
 
 | # | Question | Blocks | Status |
 |---|---|---|---|
-| Q-1 | Bangladesh VAT — Mushak 6.3 fields, gapless numbering required? | ~~Phase 4 invoicing~~ **deferred to v2/backlog, confirmed by owner 2026-09-21** | Not being built now — this business isn't charging VAT and isn't adding it in V1. Deep research on both international ERP tax architecture and Bangladesh VAT law is done and recorded (`docs/core/research/vat-tax-architecture.md`): no separate module needed, `catalog.tax_code` gets redesigned (dated rate versioning, exempt/zero-rated/out-of-scope classification) when this is actually picked up. Several legal figures (registration threshold, Turnover Tax rate, processed-dairy treatment) are still unconfirmed and need an accountant before any of it is built — do not build from memory of this research alone when the time comes; re-read the doc's own ⚠️ flags first. |
+| Q-1 | Bangladesh VAT — Mushak 6.3 fields, gapless numbering required? | ~~Phase 4 invoicing~~ **deferred to v2/backlog, confirmed by owner 2026-09-21; parked in `BACKLOG.md` → "Deferred phases" 2026-09-26** | Not being built now — this business isn't charging VAT and isn't adding it in V1. Deep research on both international ERP tax architecture and Bangladesh VAT law is done and recorded (`docs/core/research/vat-tax-architecture.md`): no separate module needed, `catalog.tax_code` gets redesigned (dated rate versioning, exempt/zero-rated/out-of-scope classification) when this is actually picked up. Several legal figures (registration threshold, Turnover Tax rate, processed-dairy treatment) are still unconfirmed and need an accountant before any of it is built — do not build from memory of this research alone when the time comes; re-read the doc's own ⚠️ flags first. |
 | Q-2 | POS / offline in scope? | Nothing in V1 | UUIDv7 keys keep the door open |
 | Q-3 | Credit-limit enforcement point | ~~Phase 5~~ **resolved 2026-09-21** | At `SalesOrder.confirm()`, exactly as defaulted — no limit set means unlimited credit, confirmed with the human. |
 | Q-4 | Negative stock permitted? | ~~Phase 3~~ **resolved 2026-09-10** | Denied by default; per-warehouse `allow_negative_stock` flag, read from `organization` and enforced in `StockBalance.issue()`. A deny-negative issue past on-hand is `INVENTORY.INSUFFICIENT_STOCK`. |

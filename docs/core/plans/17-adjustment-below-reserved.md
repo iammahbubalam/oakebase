@@ -1,6 +1,10 @@
 # Plan 17 — a stock adjustment may drop on-hand below what's reserved
 
-Status: **awaiting approval.**
+Status: **approved 2026-09-26, implemented.** One change from the text below, found while
+implementing: `StockBalance.consumeReservation` never checked the negative-stock policy, because a
+hold used to prove the goods were on the shelf. This plan breaks that, so it now checks — without
+it, the "deliver 10 after losing 3" example would have silently taken a deny-negative warehouse to
+−3 instead of refusing. See "What happens to the order afterwards".
 
 ## Goal
 
@@ -50,21 +54,30 @@ exactly as it would for any other issue in that warehouse.
   than a boolean flag, so a caller cannot opt out by accident. Javadoc updated (it currently
   documents plan 11's refuse default).
 - `inventory/internal/service/InventoryService.java` — `applyMovement` routes `ADJUSTMENT_OUT` to
-  the new method; everything else unchanged.
+  the new method; `postReservedIssue` passes the warehouse's negative-stock policy to
+  `consumeReservation`.
+- `StockBalance.consumeReservation` — now refuses to go below zero in a deny-negative warehouse
+  (added during implementation, see Status).
 - `inventory` tests — see below.
 - `docs/core/PROGRESS.md` — both decisions in the decision log; "Blocked on" row cleared.
 - `docs/core/plans/11-stock-reservation.md` — open questions 1 and 2 marked answered.
+- `docs/core/BACKLOG.md` — Phase 6 (Manufacturing) and VAT moved here (owner, 2026-09-26: skip
+  both for now, get V1 into the frontend's hands first).
 
 ## Tests
 
 - Unit (`InventoryRulesTest`): reserved 10, on hand 10, adjust out 3 → on hand 7, reserved 10;
   adjust out below zero with negative denied → still refused; transfer-out below reserved → still
   refused.
-- Integration (`InventoryApiIT`), seeded with raw SQL: an active reservation, then
-  `POST /api/v1/inventory/adjustments` WASTAGE below reserved → 201, balance shows on hand < reserved,
-  reservation untouched; then a delivery of the full reserved quantity → 409 `INSUFFICIENT_STOCK`,
-  a delivery of what's left → succeeds.
-- Mutation check: put the old floor back on `ADJUSTMENT_OUT` → the integration test fails.
+- Integration — shipped in `ReservationPublishedApiIT.lossBelowReservedIsRecordedAndTheHoldFindsOutAtConsume`
+  (at the published `ReservationService.consume` a delivery calls, not through `sales` HTTP): an
+  active hold of 10, a WASTAGE of 3 → on hand 7, reserved 10, reservation still ACTIVE; consuming
+  10 → `INSUFFICIENT_STOCK`; consuming 7 → succeeds, on hand 0.
+- `InventoryConcurrencyIT.reserveVersusAdjustmentSerialises` rewritten: its old premise ("the
+  adjustment is refused") is exactly what this plan reverses. It now asserts the loss always lands
+  exactly once and the reservation is either the full hold or nothing — no lost update.
+- Mutation checks, both run: (a) route `ADJUSTMENT_OUT` back through `issue()` → the integration
+  test fails; (b) remove the new `consumeReservation` guard → the integration test fails.
 - Touches none of the nine required tests' guarantees (Test 2 reconciliation still holds —
   the adjustment is a normal ledger movement).
 

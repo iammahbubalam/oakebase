@@ -66,6 +66,8 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     @Autowired
     private com.oakebase.inventory.internal.service.BatchService batchService;
     @Autowired
+    private com.oakebase.inventory.internal.service.InventoryService inventoryService;
+    @Autowired
     private JdbcTemplate jdbc;
     @Autowired
     private List<PrincipalResolver> resolvers;
@@ -769,5 +771,44 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // ---------------------------------------------------------------- plan 17: loss below reserved
+
+    @Test
+    @DisplayName("plan 17: a WASTAGE adjustment may drop on-hand below an active hold; the hold stays, "
+            + "and consuming it in full then refuses to go below zero in a deny-negative warehouse "
+            + "while consuming what is actually left succeeds")
+    void lossBelowReservedIsRecordedAndTheHoldFindsOutAtConsume() {
+        receive(untrackedProduct, null, "10");
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
+        UUID reservationId = held.get(0).id();
+
+        inventoryService.adjust(UUID.randomUUID().toString(), new com.oakebase.inventory
+                .internal.service.command.AdjustStockCommand(warehouse, untrackedProduct, null,
+                new BigDecimal("-3"), BigDecimal.ZERO,
+                com.oakebase.inventory.api.type.AdjustmentReason.WASTAGE, null, null));
+
+        assertThat(jdbc.queryForObject("""
+                select quantity_on_hand from inventory.stock_balance
+                where warehouse_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
+                .isEqualByComparingTo("7");
+        assertThat(jdbc.queryForObject("""
+                select quantity_reserved from inventory.stock_balance
+                where warehouse_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
+                .isEqualByComparingTo("10");
+        assertThat(jdbc.queryForObject("select status from inventory.stock_reservation where id = ?",
+                String.class, reservationId)).isEqualTo("ACTIVE");
+
+        assertThatThrownBy(() -> reservationService.consume(reservationId, new ConsumeReservationCommand(
+                new BigDecimal("10"), "DELIVERY", UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+
+        reservationService.consume(reservationId, new ConsumeReservationCommand(
+                new BigDecimal("7"), "DELIVERY", UUID.randomUUID(), Instant.now()));
+        assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("0");
     }
 }

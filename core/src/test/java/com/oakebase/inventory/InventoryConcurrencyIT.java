@@ -354,11 +354,12 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a concurrent reserve() and a manual ADJUSTMENT_OUT on the same balance serialise, and the adjustment is refused cleanly")
+    @DisplayName("a concurrent reserve() and a manual ADJUSTMENT_OUT on the same balance serialise — the loss is always recorded, the reservation succeeds only if it got there first")
     void reserveVersusAdjustmentSerialises() throws Exception {
         inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
                 new BigDecimal("20"), BigDecimal.ONE, AdjustmentReason.OPENING_BALANCE, null, null)));
 
+        java.util.concurrent.atomic.AtomicBoolean reserveRefused = new java.util.concurrent.atomic.AtomicBoolean();
         CountDownLatch bothReady = new CountDownLatch(2);
         CountDownLatch go = new CountDownLatch(1);
 
@@ -398,18 +399,17 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             Object adjustResult = adjustFuture.get(10, TimeUnit.SECONDS);
 
             // Both take the same stock_balance row lock (spec §14.2), so they serialise rather
-            // than interleave — but which one gets there first is not determined by this test.
-            // reserve-first: 15 reserved out of 20 on hand; the wastage entry (which would take
-            // on-hand to 10, below the 15 held) is refused. adjust-first: on-hand drops to 10 with
-            // nothing reserved yet, and the reservation (needs 15, only 10 available) is refused
-            // instead. Either way exactly one of the two is refused with INSUFFICIENT_STOCK — what
-            // must never happen is both succeeding, which would mean 15 reserved against 10 on hand.
-            List<Object> results = List.of(reserveResult, adjustResult);
-            long failed = results.stream().filter(r -> r instanceof DomainException).count();
-            assertThat(failed).as("exactly one of reserve/adjust is refused").isEqualTo(1);
-            DomainException loser = (DomainException) results.stream()
-                    .filter(r -> r instanceof DomainException).findFirst().orElseThrow();
-            assertThat(loser.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+            // than interleave — which one gets there first is not determined by this test. Plan 17:
+            // a recorded loss is never refused for eating into a reservation, so the wastage always
+            // lands. reserve-first: 15 reserved of 20, then on-hand drops to 10 — 15 held against
+            // 10, legitimately. adjust-first: on-hand drops to 10 with nothing reserved, and the
+            // reservation (needs 15, only 10 available) is refused. What must never happen is a
+            // lost update: both committing against the same stale row.
+            assertThat(adjustResult).as("the loss is always recorded").isNotInstanceOf(DomainException.class);
+            if (reserveResult instanceof DomainException loser) {
+                assertThat(loser.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+                reserveRefused.set(true);
+            }
         } finally {
             pool.shutdownNow();
         }
@@ -422,6 +422,8 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
                 SELECT quantity_reserved FROM inventory.stock_balance
                 WHERE warehouse_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
-        assertThat(reserved).isLessThanOrEqualTo(onHand);
+        assertThat(onHand).as("the wastage applied exactly once").isEqualByComparingTo("10");
+        assertThat(reserved).as("reserved is the full hold if reserve won, nothing if it lost")
+                .isEqualByComparingTo(reserveRefused.get() ? "0" : "15");
     }
 }

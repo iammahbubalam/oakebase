@@ -395,6 +395,12 @@ gave for the identical call.
 
 ## Open questions
 
+**Both answered by the owner, 2026-09-25 — see `plans/17-adjustment-below-reserved.md`:**
+(1) no commercial minimum-shelf-life requirement today; may come later, as its own plan, per
+customer or product — nothing built now. (2) **allow** — a loss adjustment may drop on-hand below
+what's reserved; the hold is left as is and the shortfall surfaces at delivery. Implemented in
+plan 17. The original text below is kept as the record of what was asked.
+
 **Two real ones, both raised directly by the design review, neither decided unilaterally:**
 
 1. **Commercial minimum-shelf-life-on-delivery.** Does any actual customer contract (modern-trade

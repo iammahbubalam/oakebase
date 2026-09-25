@@ -107,17 +107,15 @@ public class StockBalance {
     }
 
     /**
-     * Applies an <strong>unreserved</strong> issuing movement (a walk-in sale, a manual adjustment,
-     * a transfer-out) — one that is not drawing down a reservation someone already holds. Decreases
-     * on-hand. {@code quantity} is negative — this is the raw movement quantity, added directly,
-     * exactly mirroring the ledger's own sign convention. {@code avgUnitCost} is left unchanged
-     * (spec §8.5 — only a receipt moves the average).
+     * Applies an <strong>unreserved</strong> issuing movement (a walk-in sale, a transfer-out) —
+     * one that is not drawing down a reservation someone already holds. Decreases on-hand.
+     * {@code quantity} is negative — this is the raw movement quantity, added directly, exactly
+     * mirroring the ledger's own sign convention. {@code avgUnitCost} is left unchanged (spec §8.5 —
+     * only a receipt moves the average). A recorded loss goes through {@link #adjustOut} instead.
      *
      * <p>Once anything is reserved on this row, {@code quantity_reserved} becomes an absolute floor
-     * that this method will not cross, <strong>regardless</strong> of {@code allowNegative}
-     * (plan 11, open question 2's chosen default — refuse rather than silently eat a confirmed
-     * order's hold; a policy decision, reversible here without a schema change if it turns out
-     * wrong). {@code allowNegative} keeps its original, narrower meaning for the one case nothing
+     * that this method will not cross, <strong>regardless</strong> of {@code allowNegative} —
+     * refuse rather than hand a confirmed order's goods to another caller. {@code allowNegative} keeps its original, narrower meaning for the one case nothing
      * is reserved: whether on-hand may fall below zero at all. With no active reservation this
      * method is byte-for-byte the original check — {@code quantityReserved} is always {@code 0} in
      * that case, so the reservation floor and "below zero" coincide.
@@ -138,14 +136,37 @@ public class StockBalance {
         boolean violatesNegativePolicy = quantityReserved.signum() == 0
                 && newQty.signum() < 0 && !allowNegative;
         if (violatesReservation || violatesNegativePolicy) {
-            throw new DomainException(INSUFFICIENT_STOCK,
-                    "on hand " + quantityOnHand + ", reserved " + quantityReserved + ", requested "
-                            + quantity.abs(),
-                    Map.of("onHand", quantityOnHand, "reserved", quantityReserved,
-                            "available", quantityOnHand.subtract(quantityReserved),
-                            "requested", quantity.abs()));
+            throw insufficient(quantity);
         }
         quantityOnHand = newQty;
+    }
+
+    /**
+     * Records a loss already found on the shelf — an {@code ADJUSTMENT_OUT} (wastage, damage,
+     * theft, a recount). Unlike {@link #issue}, the reserved amount is <strong>not</strong> a floor:
+     * the goods are already gone, and refusing to record that only makes the books disagree with
+     * the shelf (plan 17, owner's decision 2026-09-25, reversing plan 11's refuse default).
+     * Reservations are left untouched, so on-hand may end below reserved; the order holding them
+     * finds out at delivery. Going below <em>zero</em> still follows the warehouse's policy.
+     *
+     * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
+     *                          below zero while the policy denies it
+     */
+    public void adjustOut(BigDecimal quantity, boolean allowNegative) {
+        BigDecimal newQty = quantityOnHand.add(quantity);
+        if (newQty.signum() < 0 && !allowNegative) {
+            throw insufficient(quantity);
+        }
+        quantityOnHand = newQty;
+    }
+
+    private DomainException insufficient(BigDecimal quantity) {
+        return new DomainException(INSUFFICIENT_STOCK,
+                "on hand " + quantityOnHand + ", reserved " + quantityReserved + ", requested "
+                        + quantity.abs(),
+                Map.of("onHand", quantityOnHand, "reserved", quantityReserved,
+                        "available", quantityOnHand.subtract(quantityReserved),
+                        "requested", quantity.abs()));
     }
 
     /**
@@ -175,12 +196,22 @@ public class StockBalance {
      * {@code stock_balance_reserved_not_exceeding_on_hand} CHECK could see reserved exceed on-hand
      * and refuse the write, no matter which order the two steps ran in. As one field-level change
      * persisted in one {@code UPDATE}, there is no intermediate state for anything to observe.
-     * Unlike {@link #issue}, this never checks {@code allowNegative} or the reservation floor —
-     * {@code quantity} was already set aside for exactly this by {@link #addReservation}.
+     * Unlike {@link #issue}, the reservation floor does not apply — {@code quantity} was set aside
+     * for exactly this by {@link #addReservation}. The negative-stock policy does: since plan 17 an
+     * {@link #adjustOut} can leave on-hand below what's reserved, so a held quantity is no longer
+     * proof the goods are still there. Without this check, delivering a full hold after a loss
+     * would silently drive a deny-negative warehouse below zero.
+     *
+     * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
+     *                          below zero while the policy denies it
      */
-    public void consumeReservation(BigDecimal quantity) {
+    public void consumeReservation(BigDecimal quantity, boolean allowNegative) {
+        BigDecimal newQty = quantityOnHand.subtract(quantity);
+        if (newQty.signum() < 0 && !allowNegative) {
+            throw insufficient(quantity.negate());
+        }
         quantityReserved = quantityReserved.subtract(quantity);
-        quantityOnHand = quantityOnHand.subtract(quantity);
+        quantityOnHand = newQty;
     }
 
     public UUID getWarehouseId() {
