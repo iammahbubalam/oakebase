@@ -187,7 +187,7 @@ class CatalogIsolationIT extends AbstractIntegrationTest {
         asAdminOfA(get("/api/v1/categories?organizationId=" + organizationB))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .content().json("[]"));
+                        .content().json("{\"items\":[],\"nextCursor\":null}"));
     }
 
     // ---------------------------------------------------------------- product

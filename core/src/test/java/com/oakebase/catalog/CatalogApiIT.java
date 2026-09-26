@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * The vertical slice, end to end: HTTP in, database out, real Postgres. See
@@ -823,6 +826,146 @@ class CatalogApiIT extends AbstractIntegrationTest {
                         .andReturn();
 
                 assertThat(result.getResponse().getStatus()).isEqualTo(428);
+            }
+        }
+    }
+
+    /**
+     * Core plan 18: every list is {@code {items, nextCursor}}, keyset-paged by (code, id). Seeded
+     * with raw SQL in a fresh organization, so the pager is checked against rows it did not write
+     * and no other test's products shift the pages.
+     */
+    @Nested
+    @DisplayName("paging")
+    class Paging {
+
+        private UUID freshOrganization() {
+            return jdbc.queryForObject("""
+                    INSERT INTO organization.organization (code, name) VALUES (?, 'Paging Co') RETURNING id
+                    """, UUID.class, uniqueCode("PG"));
+        }
+
+        private List<String> walk(String path, UUID organization, int limit) throws Exception {
+            List<String> codes = new ArrayList<>();
+            String cursor = null;
+            int pages = 0;
+            do {
+                MockHttpServletRequestBuilder request = get(path);
+                if (organization != null) {
+                    request.param("organizationId", organization.toString());
+                }
+                JsonNode page = body(perform(request
+                                .param("limit", String.valueOf(limit))
+                                .param("cursor", cursor == null ? "" : cursor))
+                        .andExpect(status().isOk())
+                        .andReturn());
+                page.get("items").forEach(item -> codes.add(item.get("code").stringValue()));
+                cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").stringValue();
+                assertThat(++pages).as("pager must terminate").isLessThan(1000);
+            } while (cursor != null);
+            return codes;
+        }
+
+        @Test
+        @DisplayName("products walk every row exactly once, in code order, across pages")
+        void productsPageByCode() throws Exception {
+            UUID organization = freshOrganization();
+            UUID uom = createUomId();
+            for (String code : List.of("E-5", "A-1", "C-3", "B-2", "D-4")) {
+                jdbc.update("""
+                        INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                        VALUES (?, ?, ?, ?)
+                        """, organization, code, "Product " + code, uom);
+            }
+
+            assertThat(walk(PRODUCTS, organization, 2)).containsExactly("A-1", "B-2", "C-3", "D-4", "E-5");
+            assertThat(walk(PRODUCTS, organization, 5)).containsExactly("A-1", "B-2", "C-3", "D-4", "E-5");
+        }
+
+        @Test
+        @DisplayName("120 rows at the default limit: three pages, each row once, and an insert between pages neither repeats nor skips")
+        void cursorIsStableAcrossAnInsert() throws Exception {
+            UUID organization = freshOrganization();
+            UUID uom = createUomId();
+            jdbc.update("""
+                    INSERT INTO catalog.product (organization_id, code, name, base_uom_id)
+                    SELECT ?, 'P-' || lpad(n::text, 3, '0'), 'Product ' || n, ? FROM generate_series(1, 120) n
+                    """, organization, uom);
+
+            JsonNode first = body(perform(get(PRODUCTS).param("organizationId", organization.toString()))
+                    .andReturn());
+            assertThat(first.get("items")).hasSize(50);
+            assertThat(first.get("items").get(49).get("code").stringValue()).isEqualTo("P-050");
+
+            // One row lands behind the cursor, one ahead of it. The walk must not revisit the first
+            // and must pick up the second.
+            for (String code : List.of("P-010A", "P-099A")) {
+                jdbc.update("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?)",
+                        organization, code, code, uom);
+            }
+
+            List<String> rest = new ArrayList<>();
+            String cursor = first.get("nextCursor").stringValue();
+            int pages = 1;
+            while (cursor != null) {
+                JsonNode page = body(perform(get(PRODUCTS).param("organizationId", organization.toString())
+                        .param("cursor", cursor)).andReturn());
+                page.get("items").forEach(item -> rest.add(item.get("code").stringValue()));
+                cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").stringValue();
+                pages++;
+            }
+            assertThat(pages).isEqualTo(3);
+            assertThat(rest).hasSize(71).doesNotHaveDuplicates()
+                    .contains("P-051", "P-099A", "P-120").doesNotContain("P-050", "P-010A");
+        }
+
+        @Test
+        @DisplayName("categories walk every row exactly once, in code order, across pages")
+        void categoriesPageByCode() throws Exception {
+            UUID organization = freshOrganization();
+            for (String code : List.of("FROZEN", "BAKERY", "DAIRY")) {
+                jdbc.update("INSERT INTO catalog.category (organization_id, code, name) VALUES (?, ?, ?)",
+                        organization, code, code);
+            }
+
+            assertThat(walk(CATEGORIES, organization, 2)).containsExactly("BAKERY", "DAIRY", "FROZEN");
+        }
+
+        @Test
+        @DisplayName("the global lists (units, tax codes) walk in code order, nothing repeated or skipped")
+        void globalListsPageByCode() throws Exception {
+            String prefix = uniqueCode("PGU");
+            for (String suffix : List.of("C", "A", "B")) {
+                jdbc.update("INSERT INTO catalog.uom (code, name) VALUES (?, 'Paging unit')", prefix + suffix);
+                jdbc.update("INSERT INTO catalog.tax_code (code, name, rate) VALUES (?, 'Paging tax', 0)",
+                        prefix + suffix);
+            }
+
+            for (String path : List.of(UOMS, TAX_CODES)) {
+                List<String> codes = walk(path, null, 7);
+                assertThat(codes).as(path).doesNotHaveDuplicates()
+                        .containsSubsequence(prefix + "A", prefix + "B", prefix + "C");
+            }
+        }
+
+        @Test
+        @DisplayName("a cursor from another list, or a garbled one, is 400 COMMON.INVALID_CURSOR")
+        void foreignCursorIsRefused() throws Exception {
+            UUID organization = freshOrganization();
+            for (String code : List.of("BAKERY", "DAIRY")) {
+                jdbc.update("INSERT INTO catalog.category (organization_id, code, name) VALUES (?, ?, ?)",
+                        organization, code, code);
+            }
+            String categoryCursor = body(perform(get(CATEGORIES)
+                            .param("organizationId", organization.toString()).param("limit", "1"))
+                    .andReturn()).get("nextCursor").stringValue();
+
+            for (String bad : List.of(categoryCursor, "garbled!")) {
+                MvcResult result = perform(get(PRODUCTS)
+                                .param("organizationId", organization.toString()).param("cursor", bad))
+                        .andReturn();
+                assertThat(result.getResponse().getStatus()).isEqualTo(400);
+                assertThat(body(result).get("code").stringValue()).isEqualTo("COMMON.INVALID_CURSOR");
             }
         }
     }

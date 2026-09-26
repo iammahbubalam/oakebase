@@ -6,6 +6,7 @@ import com.oakebase.catalog.internal.service.command.CreateTaxCodeCommand;
 import com.oakebase.catalog.internal.service.command.UpdateTaxCodeCommand;
 import com.oakebase.catalog.internal.web.request.CreateTaxCodeRequest;
 import com.oakebase.catalog.internal.web.request.UpdateTaxCodeRequest;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -13,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for tax codes. Global — no organization path segment. */
@@ -28,8 +28,9 @@ class TaxCodeController {
     }
 
     @GetMapping
-    List<TaxCodeView> list() {
-        return taxCodes.list();
+    CursorPage<TaxCodeView> list(@RequestParam(required = false) String cursor,
+                            @RequestParam(defaultValue = "50") int limit) {
+        return taxCodes.list(cursor, limit);
     }
 
     @GetMapping("/{id}")

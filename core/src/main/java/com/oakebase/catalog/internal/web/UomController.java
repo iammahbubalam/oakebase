@@ -6,6 +6,7 @@ import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
 import com.oakebase.catalog.internal.web.request.CreateUomRequest;
 import com.oakebase.catalog.internal.web.request.UpdateUomRequest;
 import com.oakebase.catalog.api.view.UomView;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -13,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for units of measure. Global — no organization path segment. */
@@ -28,8 +28,9 @@ class UomController {
     }
 
     @GetMapping
-    List<UomView> list() {
-        return uoms.list();
+    CursorPage<UomView> list(@RequestParam(required = false) String cursor,
+                            @RequestParam(defaultValue = "50") int limit) {
+        return uoms.list(cursor, limit);
     }
 
     @GetMapping("/{id}")

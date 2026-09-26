@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 207 | 13 |
+| 208 | 13 |
 
 ## ACCOUNTING
 
@@ -83,6 +83,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `COMMON.FORBIDDEN` | forbidden | You do not hold this permission within the scope of the record you are acting on. |
 | `COMMON.IDEMPOTENCY_KEY_CONFLICT` | conflict | This Idempotency-Key was already used with a different request, or is still being processed. Send a new key, or wait and retry with the same one. |
 | `COMMON.IDEMPOTENCY_KEY_REQUIRED` | precondition_required | This endpoint requires an Idempotency-Key header. Generate one per distinct attempt and send the same value again if you retry. |
+| `COMMON.INVALID_CURSOR` | validation | The cursor is not one this list issued. Pass back the nextCursor from the previous page exactly as received, or omit it to start from the first page. |
 | `COMMON.METHOD_NOT_ALLOWED` | method_not_allowed | That HTTP method is not accepted here. The Allow header lists the ones that are; state transitions are POST to a named sub-resource, never PATCH of a status field. |
 | `COMMON.NOT_ACCEPTABLE` | not_acceptable | This endpoint cannot produce any of the media types the Accept header asked for. It answers application/json. |
 | `COMMON.PRECONDITION_REQUIRED` | precondition_required | This endpoint requires an If-Match header carrying the ETag from a prior GET. |

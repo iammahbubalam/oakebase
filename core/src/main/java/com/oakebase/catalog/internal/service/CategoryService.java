@@ -10,9 +10,12 @@ import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -118,13 +121,18 @@ public class CategoryService {
      * the same reasoning as a 404 on a direct read (rule 16).
      */
     @Transactional(readOnly = true)
-    public List<CategoryView> listFor(UUID organizationId) {
+    public CursorPage<CategoryView> listFor(UUID organizationId, String cursor, int limit) {
         if (!authorization.has(CatalogPermission.CATEGORY_READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        return categories.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
-                .map(CategoryService::toView)
-                .toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "categories", 2);
+        List<Category> fetched = after == null
+                ? categories.firstPage(organizationId, Limit.of(size + 1))
+                : categories.pageAfter(organizationId, Cursor.key(after.get(0), Code::of),
+                        Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, CategoryService::toView,
+                last -> Cursor.encode("categories", last.getCode(), last.getId()));
     }
 
     public CategoryView getById(UUID id) {

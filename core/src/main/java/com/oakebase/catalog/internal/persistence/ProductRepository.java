@@ -3,6 +3,7 @@ package com.oakebase.catalog.internal.persistence;
 import com.oakebase.catalog.internal.domain.Product;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -16,8 +17,6 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     boolean existsByOrganizationIdAndCode(UUID organizationId, Code code);
 
     boolean existsByOrganizationIdAndBarcode(UUID organizationId, String barcode);
-
-    List<Product> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
 
     List<Product> findByParentProductIdOrderByCodeAsc(UUID parentProductId);
 
@@ -48,4 +47,15 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @Query("select p.shelfLifeDays from Product p where p.id = :id")
     Optional<Integer> findShelfLifeDaysById(UUID id);
+
+    /** First page of the organization's list, keyset-ordered by (code, id) — core plan 18. */
+    @Query("select p from Product p where p.organizationId = :organizationId order by p.code asc, p.id asc")
+    List<Product> firstPage(UUID organizationId, Limit limit);
+
+    /** The page after the row carrying ({@code code}, {@code id}). */
+    @Query("""
+            select p from Product p where p.organizationId = :organizationId
+              and (p.code > :code or (p.code = :code and p.id > :id))
+            order by p.code asc, p.id asc""")
+    List<Product> pageAfter(UUID organizationId, Code code, UUID id, Limit limit);
 }

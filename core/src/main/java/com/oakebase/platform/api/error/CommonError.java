@@ -34,6 +34,9 @@ public enum CommonError implements ErrorCode {
 
     VALIDATION_FAILED("COMMON.VALIDATION_FAILED", Problem.VALIDATION,
             "The request was rejected. See details for the fields at fault."),
+    INVALID_CURSOR("COMMON.INVALID_CURSOR", Problem.VALIDATION,
+            "The cursor is not one this list issued. Pass back the nextCursor from the previous "
+                    + "page exactly as received, or omit it to start from the first page."),
 
     UNAUTHENTICATED("COMMON.UNAUTHENTICATED", Problem.UNAUTHENTICATED,
             "Authentication is required. Sign in, or refresh an expired access token."),

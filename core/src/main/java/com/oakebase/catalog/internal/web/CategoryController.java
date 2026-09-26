@@ -6,6 +6,7 @@ import com.oakebase.catalog.internal.service.command.CreateCategoryCommand;
 import com.oakebase.catalog.internal.service.command.UpdateCategoryCommand;
 import com.oakebase.catalog.internal.web.request.CreateCategoryRequest;
 import com.oakebase.catalog.internal.web.request.UpdateCategoryRequest;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -13,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for categories. Conventions as in {@code WarehouseController}. */
@@ -28,8 +28,10 @@ class CategoryController {
     }
 
     @GetMapping
-    List<CategoryView> list(@RequestParam UUID organizationId) {
-        return categories.listFor(organizationId);
+    CursorPage<CategoryView> list(@RequestParam UUID organizationId,
+                                @RequestParam(required = false) String cursor,
+                                @RequestParam(defaultValue = "50") int limit) {
+        return categories.listFor(organizationId, cursor, limit);
     }
 
     @GetMapping("/{id}")

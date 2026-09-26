@@ -14,9 +14,12 @@ import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -175,13 +178,18 @@ public class ProductService implements ProductQuery {
 
     /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
     @Transactional(readOnly = true)
-    public List<ProductView> listFor(UUID organizationId) {
+    public CursorPage<ProductView> listFor(UUID organizationId, String cursor, int limit) {
         if (!authorization.has(CatalogPermission.PRODUCT_READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        return products.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
-                .map(ProductService::toView)
-                .toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "products", 2);
+        List<Product> fetched = after == null
+                ? products.firstPage(organizationId, Limit.of(size + 1))
+                : products.pageAfter(organizationId, Cursor.key(after.get(0), Code::of),
+                        Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, ProductService::toView,
+                last -> Cursor.encode("products", last.getCode(), last.getId()));
     }
 
     public ProductView getById(UUID id) {

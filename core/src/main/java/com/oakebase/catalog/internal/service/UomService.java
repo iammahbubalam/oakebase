@@ -15,8 +15,11 @@ import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.catalog.internal.service.command.CreateUomCommand;
 import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -170,9 +173,16 @@ public class UomService implements UomConverter {
         return toView(require(id));
     }
 
-    public List<UomView> list() {
+    public CursorPage<UomView> list(String cursor, int limit) {
         requireGlobalRead();
-        return findAll();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "uoms", 2);
+        List<Uom> fetched = after == null
+                ? uoms.firstPage(Limit.of(size + 1))
+                : uoms.pageAfter(Cursor.key(after.get(0), Code::of), Cursor.uuid(after.get(1)),
+                        Limit.of(size + 1));
+        return CursorPage.of(fetched, size, UomService::toView,
+                last -> Cursor.encode("uoms", last.getCode(), last.getId()));
     }
 
     private Uom require(UUID id) {

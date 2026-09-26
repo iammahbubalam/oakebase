@@ -13,8 +13,11 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -121,9 +124,16 @@ public class TaxCodeService implements TaxCodeQuery {
         return toView(require(id));
     }
 
-    public List<TaxCodeView> list() {
+    public CursorPage<TaxCodeView> list(String cursor, int limit) {
         requireGlobalRead();
-        return findAll();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "tax-codes", 2);
+        List<TaxCode> fetched = after == null
+                ? taxCodes.firstPage(Limit.of(size + 1))
+                : taxCodes.pageAfter(Cursor.key(after.get(0), Code::of), Cursor.uuid(after.get(1)),
+                        Limit.of(size + 1));
+        return CursorPage.of(fetched, size, TaxCodeService::toView,
+                last -> Cursor.encode("tax-codes", last.getCode(), last.getId()));
     }
 
     private TaxCode require(UUID id) {

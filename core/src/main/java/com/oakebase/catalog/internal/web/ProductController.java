@@ -6,6 +6,7 @@ import com.oakebase.catalog.internal.service.command.CreateProductCommand;
 import com.oakebase.catalog.internal.service.command.UpdateProductCommand;
 import com.oakebase.catalog.internal.web.request.CreateProductRequest;
 import com.oakebase.catalog.internal.web.request.UpdateProductRequest;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -28,8 +29,10 @@ class ProductController {
     }
 
     @GetMapping
-    List<ProductView> list(@RequestParam UUID organizationId) {
-        return products.listFor(organizationId);
+    CursorPage<ProductView> list(@RequestParam UUID organizationId,
+                                @RequestParam(required = false) String cursor,
+                                @RequestParam(defaultValue = "50") int limit) {
+        return products.listFor(organizationId, cursor, limit);
     }
 
     @GetMapping("/{id}")
