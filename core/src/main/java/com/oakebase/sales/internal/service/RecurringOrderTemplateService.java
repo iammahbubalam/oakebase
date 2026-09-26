@@ -9,6 +9,8 @@ import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
 import com.oakebase.sales.internal.domain.DeliverySlot;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
@@ -24,6 +26,7 @@ import com.oakebase.sales.internal.web.view.DeliverySlotResponse;
 import com.oakebase.sales.internal.web.view.DueDeliveryResponse;
 import com.oakebase.sales.internal.web.view.PreparedDraftsResponse;
 import com.oakebase.sales.internal.web.view.RecurringOrderTemplateResponse;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -240,14 +243,22 @@ public class RecurringOrderTemplateService {
         return toResponse(requireRead(id));
     }
 
-    public List<RecurringOrderTemplateResponse> listFor(UUID organizationId, UUID customerId) {
+    public CursorPage<RecurringOrderTemplateResponse> listFor(UUID organizationId, UUID customerId,
+                                                              String cursor, int limit) {
         if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        return templates.findByOrganizationIdAndCustomerIdOrderByCreatedAtDesc(organizationId, customerId)
-                .stream()
-                .map(RecurringOrderTemplateService::toResponse)
-                .toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "recurring-order-templates", 2);
+        List<UUID> ids = after == null
+                ? templates.firstPageIds(organizationId, customerId, Limit.of(size + 1))
+                : templates.pageIdsAfter(organizationId, customerId, Cursor.instant(after.get(0)),
+                        Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        Map<UUID, RecurringOrderTemplate> loaded = new HashMap<>();
+        templates.findByIdIn(ids).forEach(template -> loaded.put(template.getId(), template));
+        List<RecurringOrderTemplate> fetched = ids.stream().map(loaded::get).toList();
+        return CursorPage.of(fetched, size, RecurringOrderTemplateService::toResponse,
+                last -> Cursor.encode("recurring-order-templates", last.getCreatedAt(), last.getId()));
     }
 
     /**

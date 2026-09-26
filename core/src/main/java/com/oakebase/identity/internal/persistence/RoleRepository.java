@@ -3,6 +3,7 @@ package com.oakebase.identity.internal.persistence;
 import com.oakebase.identity.internal.domain.Role;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,18 +24,6 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
     /** Whether this role exists and belongs to this organization, without loading it. */
     boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
 
-    /**
-     * As above, scoped to one organization. A platform-wide role never appears here — reaching
-     * {@code SUPER_ADMIN} goes through {@link #findByCode}, by its known seeded code, the same way
-     * {@code BootstrapAdminService} already does.
-     */
-    @Query("""
-            SELECT DISTINCT r FROM Role r LEFT JOIN FETCH r.permissionCodes
-            WHERE r.status = :status AND r.organizationId = :organizationId ORDER BY r.code
-            """)
-    List<Role> findByStatusAndOrganizationWithPermissions(
-            @Param("status") LifecycleStatus status,
-            @Param("organizationId") UUID organizationId);
 
     /**
      * Loads roles <strong>with their permissions in one query</strong>.
@@ -49,4 +38,17 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
      */
     @Query("SELECT DISTINCT r FROM Role r LEFT JOIN FETCH r.permissionCodes WHERE r.id IN :ids")
     List<Role> findAllWithPermissions(@Param("ids") Collection<UUID> ids);
+
+    /**
+     * One page of one organization's role ids by (code, id) — core plan 18. A platform-wide role
+     * never appears here: reaching {@code SUPER_ADMIN} goes through {@link #findByCode}, by its
+     * known seeded code, the way {@code BootstrapAdminService} does. Ids only: paging a fetch join
+     * would page in memory, so the caller loads the page with {@link #findAllWithPermissions}.
+     */
+    @Query("""
+            SELECT r.id FROM Role r WHERE r.status = :status AND r.organizationId = :organizationId
+              AND (:afterCode IS NULL OR r.code > :afterCode OR (r.code = :afterCode AND r.id > :afterId))
+            ORDER BY r.code, r.id""")
+    List<UUID> pageIds(@Param("status") LifecycleStatus status, @Param("organizationId") UUID organizationId,
+                       @Param("afterCode") Code afterCode, @Param("afterId") UUID afterId, Limit limit);
 }

@@ -1,22 +1,26 @@
 package com.oakebase.identity.internal.service;
 
+import com.oakebase.identity.internal.domain.PrivilegeRules;
 import com.oakebase.identity.internal.domain.Role;
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.persistence.RoleAssignmentRepository;
 import com.oakebase.identity.internal.persistence.RoleRepository;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
-import com.oakebase.identity.internal.domain.PrivilegeRules;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -138,11 +142,20 @@ public class RoleService {
      * not by browsing this listing.
      */
     @Transactional(readOnly = true)
-    public List<Role> listActive(UUID organizationId) {
+    public CursorPage<Role> listActive(UUID organizationId, String cursor, int limit) {
         authorization.require(IdentityPermission.ROLE_READ, ScopeRef.organization(organizationId));
-        // ...WithPermissions, not the derived query: the permission collection is eager,
-        // so the plain finder costs one extra select per role. See RoleRepository.
-        return roles.findByStatusAndOrganizationWithPermissions(LifecycleStatus.ACTIVE, organizationId);
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "roles", 2);
+        List<UUID> ids = roles.pageIds(LifecycleStatus.ACTIVE, organizationId,
+                after == null ? null : Cursor.key(after.get(0), Code::of),
+                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        // Two queries, not one: paging a fetch join pages in memory. ...WithPermissions, not
+        // findAllById: the permission collection is eager, so that costs a select per role.
+        Map<UUID, Role> loaded = new HashMap<>();
+        roles.findAllWithPermissions(ids).forEach(role -> loaded.put(role.getId(), role));
+        List<Role> ordered = ids.stream().map(loaded::get).toList();
+        return CursorPage.of(ordered, size, role -> role,
+                last -> Cursor.encode("roles", last.getCode(), last.getId()));
     }
 
     @Transactional(readOnly = true)

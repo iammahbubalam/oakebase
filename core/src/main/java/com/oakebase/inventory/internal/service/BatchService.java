@@ -14,6 +14,9 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -180,16 +183,21 @@ public class BatchService implements BatchQuery, BatchCommand {
      * that wants the history.
      */
     @Transactional(readOnly = true)
-    public List<BatchView> listFor(UUID productId, boolean includeInactive) {
+    public CursorPage<BatchView> listFor(UUID productId, boolean includeInactive, String cursor, int limit) {
         UUID organizationId = products.organizationOf(productId).orElse(null);
         if (organizationId == null
                 || !authorization.has(InventoryPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        List<com.oakebase.inventory.internal.domain.Batch> found = includeInactive
-                ? batches.findByProductIdOrderByExpiresOnAsc(productId)
-                : batches.findByProductIdAndStatusOrderByExpiresOnAsc(productId, BatchStatus.ACTIVE);
-        return found.stream().map(BatchService::toView).toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "batches", 2);
+        BatchStatus status = includeInactive ? null : BatchStatus.ACTIVE;
+        List<com.oakebase.inventory.internal.domain.Batch> fetched = after == null
+                ? batches.firstPage(productId, status, BatchRepository.NO_EXPIRY, Limit.of(size + 1))
+                : batches.pageAfter(productId, status, BatchRepository.NO_EXPIRY,
+                        Cursor.key(after.get(0), LocalDate::parse), Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, BatchService::toView, last -> Cursor.encode("batches",
+                last.getExpiresOn() == null ? BatchRepository.NO_EXPIRY : last.getExpiresOn(), last.getId()));
     }
 
     @Override

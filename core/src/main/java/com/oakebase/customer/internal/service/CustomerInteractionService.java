@@ -7,6 +7,9 @@ import com.oakebase.customer.internal.persistence.CustomerInteractionRepository;
 import com.oakebase.customer.internal.service.command.CreateCustomerInteractionCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerInteractionCommand;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,11 +65,16 @@ public class CustomerInteractionService {
     }
 
     /** Most recent first — the natural order for a relationship timeline. */
-    public List<CustomerInteractionView> listFor(UUID customerId) {
+    public CursorPage<CustomerInteractionView> listFor(UUID customerId, String cursor, int limit) {
         customers.requireReadable(customerId);
-        return interactions.findByCustomerIdOrderByOccurredAtDesc(customerId).stream()
-                .map(CustomerInteractionService::toView)
-                .toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "customer-interactions", 2);
+        List<CustomerInteraction> fetched = after == null
+                ? interactions.firstPage(customerId, Limit.of(size + 1))
+                : interactions.pageAfter(customerId, Cursor.instant(after.get(0)), Cursor.uuid(after.get(1)),
+                        Limit.of(size + 1));
+        return CursorPage.of(fetched, size, CustomerInteractionService::toView,
+                last -> Cursor.encode("customer-interactions", last.getOccurredAt(), last.getId()));
     }
 
     private CustomerInteraction require(UUID customerId, UUID interactionId) {

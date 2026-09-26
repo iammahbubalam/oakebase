@@ -207,7 +207,7 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
                 Set.of(TestPermissions.Code.ALPHA.code())));
 
         authenticateAs(adminOf(orgA));
-        List<UUID> idsInA = roleService.listActive(orgA).stream()
+        List<UUID> idsInA = roleService.listActive(orgA, null, 200).items().stream()
                 .map(role -> role.getId()).toList();
 
         assertThat(idsInA).contains(roleInA);

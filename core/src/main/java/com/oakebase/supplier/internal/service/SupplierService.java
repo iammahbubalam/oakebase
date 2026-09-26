@@ -5,6 +5,8 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
@@ -15,6 +17,7 @@ import com.oakebase.supplier.internal.permission.SupplierPermission;
 import com.oakebase.supplier.internal.persistence.SupplierRepository;
 import com.oakebase.supplier.internal.service.command.CreateSupplierCommand;
 import com.oakebase.supplier.internal.service.command.UpdateSupplierCommand;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -173,13 +176,17 @@ public class SupplierService implements SupplierQuery {
 
     /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
     @Transactional(readOnly = true)
-    public List<SupplierView> listFor(UUID organizationId) {
+    public CursorPage<SupplierView> listFor(UUID organizationId, String cursor, int limit) {
         if (!authorization.has(SupplierPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        return suppliers.findByOrganizationIdOrderByCodeAsc(organizationId).stream()
-                .map(SupplierService::toView)
-                .toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "suppliers", 2);
+        List<Supplier> fetched = suppliers.page(organizationId,
+                after == null ? null : Cursor.key(after.get(0), Code::of),
+                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, SupplierService::toView,
+                last -> Cursor.encode("suppliers", last.getCode(), last.getId()));
     }
 
     public SupplierView getById(UUID id) {

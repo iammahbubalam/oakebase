@@ -6,6 +6,7 @@ import com.oakebase.accounting.internal.service.command.CreateAccountCommand;
 import com.oakebase.accounting.internal.service.command.UpdateAccountCommand;
 import com.oakebase.accounting.internal.web.request.CreateAccountRequest;
 import com.oakebase.accounting.internal.web.request.UpdateAccountRequest;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.shared.LifecycleStatus;
 import jakarta.validation.Valid;
@@ -14,7 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for the chart of accounts. Conventions as in {@code WarehouseController}. */
@@ -29,9 +29,11 @@ class AccountController {
     }
 
     @GetMapping
-    List<AccountView> list(@RequestParam UUID organizationId,
-                          @RequestParam(required = false) LifecycleStatus status) {
-        return accounts.listFor(organizationId, status);
+    CursorPage<AccountView> list(@RequestParam UUID organizationId,
+                                 @RequestParam(required = false) LifecycleStatus status,
+                                 @RequestParam(required = false) String cursor,
+                                 @RequestParam(defaultValue = "50") int limit) {
+        return accounts.listFor(organizationId, status, cursor, limit);
     }
 
     @GetMapping("/{id}")

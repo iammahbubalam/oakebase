@@ -4,6 +4,7 @@ import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.internal.domain.LedgerAccount;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -23,12 +24,6 @@ public interface LedgerAccountRepository extends JpaRepository<LedgerAccount, UU
 
     Optional<LedgerAccount> findByOrganizationIdAndRole(UUID organizationId, AccountRole role);
 
-    List<LedgerAccount> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
-
-    /** Backs the plan's {@code GET /accounts?organizationId=&status=} filter — dropped when
-     *  first shipped, restored by the definition-of-done pass (2026-09-14); indexed by
-     *  {@code account_org_status_idx (organization_id, status)}. */
-    List<LedgerAccount> findByOrganizationIdAndStatusOrderByCodeAsc(UUID organizationId, LifecycleStatus status);
 
     /** The owning organization, without loading the account — for the parent same-org check. */
     @Query("select a.organizationId from LedgerAccount a where a.id = :id")
@@ -37,4 +32,12 @@ public interface LedgerAccountRepository extends JpaRepository<LedgerAccount, UU
     /** The parent id, without loading the account — for the ancestor-cycle walk on re-parent. */
     @Query("select a.parentId from LedgerAccount a where a.id = :id")
     Optional<UUID> findParentIdById(UUID id);
+
+    /** Keyset page by (code, id), optionally one status — core plan 18. {@code afterCode} null = first page. */
+    @Query("""
+            select a from LedgerAccount a where a.organizationId = :organizationId
+              and (:status is null or a.status = :status)
+              and (:afterCode is null or a.code > :afterCode or (a.code = :afterCode and a.id > :afterId))
+            order by a.code asc, a.id asc""")
+    List<LedgerAccount> page(UUID organizationId, LifecycleStatus status, Code afterCode, UUID afterId, Limit limit);
 }

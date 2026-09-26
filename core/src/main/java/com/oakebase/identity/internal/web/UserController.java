@@ -5,6 +5,7 @@ import com.oakebase.identity.internal.service.command.CreateUserCommand;
 import com.oakebase.identity.internal.web.request.ChangePasswordRequest;
 import com.oakebase.identity.internal.web.request.CreateUserRequest;
 import com.oakebase.identity.internal.web.view.UserView;
+import com.oakebase.platform.api.web.CursorPage;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -41,14 +41,15 @@ class UserController {
     }
 
     /**
-     * @param limit page size, capped at {@link UserService#MAX_PAGE_SIZE} however large it is sent.
-     *              Not yet the cursor pagination spec §13.1 calls for — a bound, so that the admin
-     *              screen's default load cannot become the whole table.
+     * @param limit page size, default 50, capped at 200 however large it is sent — the shared
+     *              cursor convention (core plan 18); {@code cursor} is the previous page's
+     *              {@code nextCursor}.
      */
     @GetMapping
-    List<UserView> list(@RequestParam UUID organizationId,
-                        @RequestParam(defaultValue = "50") int limit) {
-        return users.list(organizationId, limit).stream().map(UserView::of).toList();
+    CursorPage<UserView> list(@RequestParam UUID organizationId,
+                              @RequestParam(required = false) String cursor,
+                              @RequestParam(defaultValue = "50") int limit) {
+        return users.list(organizationId, cursor, limit).map(UserView::of);
     }
 
     @GetMapping("/{id}")

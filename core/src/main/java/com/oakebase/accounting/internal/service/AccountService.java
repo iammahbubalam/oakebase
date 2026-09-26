@@ -13,9 +13,12 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -167,14 +170,17 @@ public class AccountService {
      * @param status {@code null} lists every account; otherwise only that status.
      */
     @Transactional(readOnly = true)
-    public List<AccountView> listFor(UUID organizationId, LifecycleStatus status) {
+    public CursorPage<AccountView> listFor(UUID organizationId, LifecycleStatus status, String cursor, int limit) {
         if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        List<LedgerAccount> found = status == null
-                ? accounts.findByOrganizationIdOrderByCodeAsc(organizationId)
-                : accounts.findByOrganizationIdAndStatusOrderByCodeAsc(organizationId, status);
-        return found.stream().map(AccountService::toView).toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "accounts", 2);
+        List<LedgerAccount> fetched = accounts.page(organizationId, status,
+                after == null ? null : Cursor.key(after.get(0), Code::of),
+                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, AccountService::toView,
+                last -> Cursor.encode("accounts", last.getCode(), last.getId()));
     }
 
     // ---------------------------------------------------------------- helpers

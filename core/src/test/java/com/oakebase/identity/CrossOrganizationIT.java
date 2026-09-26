@@ -201,7 +201,7 @@ class CrossOrganizationIT extends AbstractIntegrationTest {
         UUID colleagueInC = TestIdentities.account(jdbc, "colleague-c", organizationC);
         authenticateAs(adminOfC);
 
-        List<UUID> listed = users.list(organizationC, 200).stream()
+        List<UUID> listed = users.list(organizationC, null, 200).items().stream()
                 .map(account -> account.getId())
                 .toList();
 

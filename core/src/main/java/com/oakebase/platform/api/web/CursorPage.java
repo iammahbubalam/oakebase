@@ -14,6 +14,11 @@ public record CursorPage<T>(List<T> items, String nextCursor) {
         return new CursorPage<>(List.of(), null);
     }
 
+    /** The same page with each item mapped — for a service that returns entities to its controller. */
+    public <R> CursorPage<R> map(Function<T, R> mapper) {
+        return new CursorPage<>(items.stream().map(mapper).toList(), nextCursor);
+    }
+
     /**
      * Builds a page from a keyset query that fetched {@code limit + 1} rows: the extra row only
      * proves there is a next page and is dropped. {@code cursorOf} encodes the last kept row's sort

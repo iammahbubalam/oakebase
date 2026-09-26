@@ -227,7 +227,7 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         MvcResult list = perform(get(TEMPLATES)
                 .param("organizationId", organization.toString())
                 .param("customerId", customer.toString())).andReturn();
-        assertThat(body(list)).hasSize(2);
+        assertThat(body(list).get("items")).hasSize(2);
     }
 
     @Test

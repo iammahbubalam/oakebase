@@ -4,12 +4,12 @@ import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.inventory.internal.service.BatchService;
 import com.oakebase.inventory.internal.service.command.CreateBatchCommand;
 import com.oakebase.inventory.internal.web.request.CreateBatchRequest;
+import com.oakebase.platform.api.web.CursorPage;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for batches. Conventions as in {@code WarehouseController}. */
@@ -24,9 +24,11 @@ class BatchController {
     }
 
     @GetMapping
-    List<BatchView> list(@RequestParam UUID productId,
-                         @RequestParam(defaultValue = "false") boolean includeInactive) {
-        return batches.listFor(productId, includeInactive);
+    CursorPage<BatchView> list(@RequestParam UUID productId,
+                               @RequestParam(defaultValue = "false") boolean includeInactive,
+                               @RequestParam(required = false) String cursor,
+                               @RequestParam(defaultValue = "50") int limit) {
+        return batches.listFor(productId, includeInactive, cursor, limit);
     }
 
     @GetMapping("/{id}")

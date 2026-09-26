@@ -3,11 +3,14 @@ package com.oakebase.sales.internal.persistence;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,8 +20,7 @@ public interface RecurringOrderTemplateRepository extends JpaRepository<Recurrin
 
     /** Slots fetched with them — the response lists every template's slots. */
     @EntityGraph(attributePaths = "slots")
-    List<RecurringOrderTemplate> findByOrganizationIdAndCustomerIdOrderByCreatedAtDesc(
-            UUID organizationId, UUID customerId);
+    List<RecurringOrderTemplate> findByIdIn(Collection<UUID> ids);
 
     boolean existsByOrganizationIdAndCustomerIdAndStatusNot(UUID organizationId, UUID customerId,
                                                             RecurringOrderTemplateStatus status);
@@ -36,4 +38,22 @@ public interface RecurringOrderTemplateRepository extends JpaRepository<Recurrin
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from RecurringOrderTemplate t where t.id = :id")
     Optional<RecurringOrderTemplate> findForUpdate(UUID id);
+
+    /**
+     * One page of template ids, newest first by (createdAt, id) — core plan 18. Ids only: paging
+     * the slots fetch would page in memory, so the caller loads the page with {@link #findByIdIn}.
+     * Two queries, not one {@code :after is null or ...}: Postgres cannot type a null timestamp parameter.
+     */
+    @Query("""
+            select t.id from RecurringOrderTemplate t
+            where t.organizationId = :organizationId and t.customerId = :customerId
+            order by t.createdAt desc, t.id desc""")
+    List<UUID> firstPageIds(UUID organizationId, UUID customerId, Limit limit);
+
+    @Query("""
+            select t.id from RecurringOrderTemplate t
+            where t.organizationId = :organizationId and t.customerId = :customerId
+              and (t.createdAt < :afterAt or (t.createdAt = :afterAt and t.id < :afterId))
+            order by t.createdAt desc, t.id desc""")
+    List<UUID> pageIdsAfter(UUID organizationId, UUID customerId, Instant afterAt, UUID afterId, Limit limit);
 }

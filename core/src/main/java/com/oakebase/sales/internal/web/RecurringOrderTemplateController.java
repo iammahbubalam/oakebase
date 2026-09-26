@@ -1,6 +1,7 @@
 package com.oakebase.sales.internal.web;
 
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.RecurringOrderTemplateService;
@@ -109,9 +110,10 @@ class RecurringOrderTemplateController {
     }
 
     @GetMapping
-    List<RecurringOrderTemplateResponse> listFor(
-            @RequestParam UUID organizationId, @RequestParam UUID customerId) {
-        return templates.listFor(organizationId, customerId);
+    CursorPage<RecurringOrderTemplateResponse> listFor(
+            @RequestParam UUID organizationId, @RequestParam UUID customerId,
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "50") int limit) {
+        return templates.listFor(organizationId, customerId, cursor, limit);
     }
 
     private static ResponseEntity<RecurringOrderTemplateResponse> withETag(RecurringOrderTemplateResponse view) {

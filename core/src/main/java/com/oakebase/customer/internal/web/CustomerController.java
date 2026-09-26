@@ -7,6 +7,7 @@ import com.oakebase.customer.internal.service.command.CreateCustomerCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerCommand;
 import com.oakebase.customer.internal.web.request.CreateCustomerRequest;
 import com.oakebase.customer.internal.web.request.UpdateCustomerRequest;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -14,7 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -32,9 +32,11 @@ class CustomerController {
     }
 
     @GetMapping
-    List<CustomerView> list(@RequestParam UUID organizationId,
-                            @RequestParam(required = false) CustomerStage stage) {
-        return customers.listFor(organizationId, stage);
+    CursorPage<CustomerView> list(@RequestParam UUID organizationId,
+                                  @RequestParam(required = false) CustomerStage stage,
+                                  @RequestParam(required = false) String cursor,
+                                  @RequestParam(defaultValue = "50") int limit) {
+        return customers.listFor(organizationId, stage, cursor, limit);
     }
 
     /** The counter's phone lookup (plan 16): 200 with the customer, or 404 {@code CUSTOMER.NOT_FOUND}. */

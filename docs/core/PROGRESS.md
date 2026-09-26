@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits; definition-of-done re-run **GO — plan 17 done with recorded gaps** (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
-| Next action | **Plan 18 (frontend readiness), in slices — see the plan's slice table.** 18a and 18b done 2026-09-26 (shared cursor envelope for the catalog lists; automatic chart of accounts + current fiscal year per organization, with a start-up backfill). **Next: 18c** — the remaining master lists paged. Then 18d–18f. The frontend lives in `web/`, tracked separately in `docs/web/PROGRESS.md`. |
+| Next action | **Plan 18 (frontend readiness), in slices — see the plan's slice table.** 18a–18c done 2026-09-26 (shared cursor envelope on every master-data list; automatic chart of accounts + current fiscal year per organization, with a start-up backfill). **Next: 18d** — the existing cursor endpoints (sales/purchase orders, stock movements, reservations, audit log) move to the envelope. Then 18e–18f. The frontend lives in `web/`, tracked separately in `docs/web/PROGRESS.md`. |
 | Last updated | 2026-09-26 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **400 unit + 819 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 18b. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **400 unit + 828 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 18c. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 

@@ -20,9 +20,12 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -214,14 +217,17 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
 
     /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
     @Transactional(readOnly = true)
-    public List<CustomerView> listFor(UUID organizationId, CustomerStage stage) {
+    public CursorPage<CustomerView> listFor(UUID organizationId, CustomerStage stage, String cursor, int limit) {
         if (!authorization.has(CustomerPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
+            return CursorPage.empty();
         }
-        List<Customer> found = stage == null
-                ? customers.findByOrganizationIdOrderByCodeAsc(organizationId)
-                : customers.findByOrganizationIdAndStageOrderByCodeAsc(organizationId, stage);
-        return found.stream().map(CustomerService::toView).toList();
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "customers", 2);
+        List<Customer> fetched = customers.page(organizationId, stage,
+                after == null ? null : Cursor.key(after.get(0), Code::of),
+                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, CustomerService::toView,
+                last -> Cursor.encode("customers", last.getCode(), last.getId()));
     }
 
     public CustomerView getById(UUID id) {

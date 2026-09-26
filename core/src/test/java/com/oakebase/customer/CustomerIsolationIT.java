@@ -152,7 +152,7 @@ class CustomerIsolationIT extends AbstractIntegrationTest {
                 .andReturn();
 
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
-        assertThat(result.getResponse().getContentAsString()).isEqualTo("[]");
+        assertThat(result.getResponse().getContentAsString()).isEqualTo("{\"items\":[],\"nextCursor\":null}");
     }
 
     @Test

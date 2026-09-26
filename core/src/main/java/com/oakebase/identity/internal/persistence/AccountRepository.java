@@ -2,12 +2,11 @@ package com.oakebase.identity.internal.persistence;
 
 import com.oakebase.identity.internal.domain.Account;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -40,15 +39,18 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     boolean existsByUsername(String username);
 
-    /**
-     * Staff of one organization, bounded and deterministically ordered.
-     *
-     * <p>Replaces {@code findAll()} behind {@code GET /api/v1/users}, which returned every account
-     * in the deployment with no limit and no {@code ORDER BY} — so the page leaked other
-     * organizations' staff and its contents shifted between calls.
-     */
-    List<Account> findByOrganizationIdOrderByUsernameAsc(UUID organizationId, Pageable page);
 
     /** Whether this account sits in this organization, without loading it. */
     boolean existsByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    /**
+     * Staff of one organization, keyset-paged by (username, id) — core plan 18. Scoped and ordered
+     * on purpose: the {@code findAll()} this once replaced leaked other organizations' staff and
+     * shifted between calls. {@code afterUsername} null = first page. */
+    @Query("""
+            select a from Account a where a.organizationId = :organizationId
+              and (:afterUsername is null or a.username > :afterUsername
+                   or (a.username = :afterUsername and a.id > :afterId))
+            order by a.username asc, a.id asc""")
+    List<Account> page(UUID organizationId, String afterUsername, UUID afterId, Limit limit);
 }

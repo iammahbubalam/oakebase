@@ -1,5 +1,6 @@
 package com.oakebase.supplier.internal.web;
 
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.supplier.api.view.SupplierView;
 import com.oakebase.supplier.internal.service.SupplierService;
@@ -13,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for suppliers. Conventions as in {@code ProductController}. */
@@ -28,8 +28,10 @@ class SupplierController {
     }
 
     @GetMapping
-    List<SupplierView> list(@RequestParam UUID organizationId) {
-        return suppliers.listFor(organizationId);
+    CursorPage<SupplierView> list(@RequestParam UUID organizationId,
+                                  @RequestParam(required = false) String cursor,
+                                  @RequestParam(defaultValue = "50") int limit) {
+        return suppliers.listFor(organizationId, cursor, limit);
     }
 
     @GetMapping("/{id}")

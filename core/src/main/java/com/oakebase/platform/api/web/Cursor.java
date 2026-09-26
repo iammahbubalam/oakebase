@@ -81,13 +81,14 @@ public final class Cursor {
     }
 
     /**
-     * A decoded key through a value type's own parser (e.g. {@code Code::of}); a parser that
-     * refuses it with {@link IllegalArgumentException} means {@code INVALID_CURSOR}.
+     * A decoded key through a value type's own parser (e.g. {@code Code::of},
+     * {@code LocalDate::parse}); a parser that refuses it — {@link IllegalArgumentException} or
+     * {@link java.time.DateTimeException} — means {@code INVALID_CURSOR}.
      */
     public static <T> T key(String key, java.util.function.Function<String, T> parse) {
         try {
             return parse.apply(key);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
             throw invalid();
         }
     }

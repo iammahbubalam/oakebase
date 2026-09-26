@@ -144,7 +144,7 @@ class AccountingIsolationIT extends AbstractIntegrationTest {
         String body = asStaff(get("/api/v1/accounts").param("organizationId", orgB.toString()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<java.util.List<?>>read(body, "$")).isEmpty();
+        assertThat(JsonPath.<java.util.List<?>>read(body, "$.items")).isEmpty();
     }
 
     @Test

@@ -4,8 +4,8 @@ import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.internal.web.view.AuditEntryView;
-import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +27,7 @@ import java.util.UUID;
 @Service
 public class AuditLogQuery {
 
-    /** Mirrors {@code UserService.MAX_PAGE_SIZE} — the same reasoning, the same number. */
+    /** Mirrors {@code Cursor.MAX_LIMIT} — the same reasoning, the same number. */
     public static final int MAX_PAGE_SIZE = 200;
 
     private static final RowMapper<AuditEntryView> ROW_MAPPER = AuditLogQuery::mapRow;

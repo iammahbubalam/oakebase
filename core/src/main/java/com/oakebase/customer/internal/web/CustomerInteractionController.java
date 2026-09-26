@@ -1,19 +1,19 @@
 package com.oakebase.customer.internal.web;
 
-import com.oakebase.platform.api.web.ETag;
 import com.oakebase.customer.api.view.CustomerInteractionView;
 import com.oakebase.customer.internal.service.CustomerInteractionService;
 import com.oakebase.customer.internal.service.command.CreateCustomerInteractionCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerInteractionCommand;
 import com.oakebase.customer.internal.web.request.CreateCustomerInteractionRequest;
 import com.oakebase.customer.internal.web.request.UpdateCustomerInteractionRequest;
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for a customer's interaction log — the relationship's history. */
@@ -28,8 +28,10 @@ class CustomerInteractionController {
     }
 
     @GetMapping
-    List<CustomerInteractionView> list(@PathVariable UUID customerId) {
-        return interactions.listFor(customerId);
+    CursorPage<CustomerInteractionView> list(@PathVariable UUID customerId,
+                                             @RequestParam(required = false) String cursor,
+                                             @RequestParam(defaultValue = "50") int limit) {
+        return interactions.listFor(customerId, cursor, limit);
     }
 
     @PostMapping

@@ -159,6 +159,12 @@ server:
     include-binding-errors: never
   shutdown: graceful
 
+# OpenAPI (core plan 18 E). The web app generates its typed client from /v3/api-docs; without these
+# springdoc documents every body as "*/*" and a generated client cannot infer response types.
+springdoc:
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json
+
 management:
   endpoints:
     web:

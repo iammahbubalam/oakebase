@@ -2,6 +2,7 @@ package com.oakebase.inventory.internal.persistence;
 
 import com.oakebase.inventory.api.type.BatchStatus;
 import com.oakebase.inventory.internal.domain.Batch;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -35,16 +36,30 @@ public interface BatchRepository extends JpaRepository<Batch, UUID> {
                         @Param("manufacturedOn") LocalDate manufacturedOn,
                         @Param("expiresOn") LocalDate expiresOn);
 
-    /**
-     * Every batch of a product — including {@code EXPIRED}/{@code BLOCKED}. Grows without bound
-     * over a product's life ({@code EXPIRED} is terminal, never deleted), so the HTTP list defaults
-     * to {@link #findByProductIdAndStatusOrderByExpiresOnAsc} with {@code ACTIVE} and only calls
-     * this on an explicit opt-in.
-     */
-    List<Batch> findByProductIdOrderByExpiresOnAsc(UUID productId);
-
     List<Batch> findByProductIdAndStatusOrderByExpiresOnAsc(UUID productId, BatchStatus status);
 
     @Query("select b.status from Batch b where b.id = :id")
     Optional<BatchStatus> findStatusById(UUID id);
+
+    /**
+     * Keyset page, soonest expiry first — core plan 18. A batch with no expiry sorts last, as
+     * {@link #NO_EXPIRY}, so the sort key is never null. {@code status} null = every status, including {@code EXPIRED}/{@code BLOCKED} —
+     * a set that grows without bound over a product's life, so the HTTP list asks for it only on
+     * an explicit opt-in. Two queries, not one {@code :after is null or ...}: Postgres cannot type a null date parameter.
+     */
+    @Query("""
+            select b from Batch b where b.productId = :productId and (:status is null or b.status = :status)
+            order by coalesce(b.expiresOn, :noExpiry) asc, b.id asc""")
+    List<Batch> firstPage(UUID productId, BatchStatus status, LocalDate noExpiry, Limit limit);
+
+    @Query("""
+            select b from Batch b where b.productId = :productId and (:status is null or b.status = :status)
+              and (coalesce(b.expiresOn, :noExpiry) > :afterExpiry
+                   or (coalesce(b.expiresOn, :noExpiry) = :afterExpiry and b.id > :afterId))
+            order by coalesce(b.expiresOn, :noExpiry) asc, b.id asc""")
+    List<Batch> pageAfter(UUID productId, BatchStatus status, LocalDate noExpiry, LocalDate afterExpiry,
+                          UUID afterId, Limit limit);
+
+    /** Stands in for a missing expiry in {@link #firstPage}/{@link #pageAfter}: later than any real one. */
+    LocalDate NO_EXPIRY = LocalDate.of(9999, 12, 31);
 }

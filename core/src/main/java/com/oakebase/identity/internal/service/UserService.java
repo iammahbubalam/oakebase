@@ -9,7 +9,9 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.platform.api.security.ScopeRef;
-import org.springframework.data.domain.PageRequest;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,9 +27,6 @@ import java.util.UUID;
  */
 @Service
 public class UserService {
-
-    /** The largest page the list endpoint will return, whatever the caller asks for. */
-    public static final int MAX_PAGE_SIZE = 200;
 
     private final AccountRepository accounts;
     private final RefreshTokenService sessions;
@@ -104,12 +103,16 @@ public class UserService {
      * owed across the API; this is the bound that keeps the endpoint honest until it arrives.
      */
     @Transactional(readOnly = true)
-    public List<Account> list(UUID organizationId, int limit) {
+    public CursorPage<Account> list(UUID organizationId, String cursor, int limit) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
 
-        int capped = Math.clamp(limit, 1, MAX_PAGE_SIZE);
-        return accounts.findByOrganizationIdOrderByUsernameAsc(organizationId,
-                PageRequest.of(0, capped));
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "users", 2);
+        List<Account> fetched = accounts.page(organizationId,
+                after == null ? null : after.get(0),
+                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        return CursorPage.of(fetched, size, account -> account,
+                last -> Cursor.encode("users", last.getUsername(), last.getId()));
     }
 
     /**

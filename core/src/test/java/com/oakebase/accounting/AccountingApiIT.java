@@ -263,21 +263,21 @@ class AccountingApiIT extends AbstractIntegrationTest {
                         .param("organizationId", organization.toString())
                         .param("status", "ACTIVE"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(activeOnly)).hasSize(1);
-        assertThat(json.readTree(activeOnly).get(0).get("id").stringValue())
+        assertThat(json.readTree(activeOnly).get("items")).hasSize(1);
+        assertThat(json.readTree(activeOnly).get("items").get(0).get("id").stringValue())
                 .isEqualTo(active.get("id").stringValue());
 
         String archivedOnly = perform(get(ACCOUNTS)
                         .param("organizationId", organization.toString())
                         .param("status", "ARCHIVED"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(archivedOnly)).hasSize(1);
-        assertThat(json.readTree(archivedOnly).get(0).get("id").stringValue())
+        assertThat(json.readTree(archivedOnly).get("items")).hasSize(1);
+        assertThat(json.readTree(archivedOnly).get("items").get(0).get("id").stringValue())
                 .isEqualTo(toArchive.get("id").stringValue());
 
         String all = perform(get(ACCOUNTS).param("organizationId", organization.toString()))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(json.readTree(all)).hasSize(2);
+        assertThat(json.readTree(all).get("items")).hasSize(2);
     }
 
     @Test

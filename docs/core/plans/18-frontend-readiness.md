@@ -11,8 +11,8 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 |---|---|---|
 | 18a | `Cursor`/`CursorPage`, `COMMON.INVALID_CURSOR`; products, categories, UoMs, tax codes paged | **done 2026-09-26** |
 | 18b | C — chart + current fiscal year created with the organization; start-up backfill | **done 2026-09-26** |
-| 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | next |
-| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | |
+| 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | **done 2026-09-26** |
+| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | next |
 | 18e | B — the eight new document lists, indexes, isolation tests | |
 | 18f | D + E — `make demo`, OpenAPI polish | |
 
@@ -33,6 +33,25 @@ create gets every role + the current year; a quick sale posts straight away; a f
 no organization and no accounts; backfill charts a bare organization, skips a hand-built one and an
 archived one, and is idempotent; the V3 organization is charted), `PublishedApiIT`
 (`activeOrganizationIds`). Mutation-checked: `provision` in `REQUIRES_NEW` fails 3 of the 5.
+
+18c notes: sort keys — customers, suppliers, accounts, roles `(code, id)`; users `(username, id)`;
+interactions `(occurredAt, id)` newest first; recurring templates `(createdAt, id)` newest first;
+batches `(expiry, id)` soonest first with no expiry sorting last (as 9999-12-31). Existing filters
+(`stage`, `status`, `includeInactive`) page within themselves. Roles and recurring templates page
+ids first and then load the page with its collection in one query — paging a fetch join would page
+in memory, and loading lazily would be an N+1. Temporal keys use separate first-page/next-page
+queries: Postgres cannot type a null timestamp parameter in `:after is null or …` (found by the
+tests). `UserService.MAX_PAGE_SIZE` is gone — `Cursor` owns the 50/200 rule. Tests:
+`MasterListPagingIT` (9, raw-SQL seeded, every walk at `limit=2`; the interactions tie straddles a
+page boundary), the existing list assertions moved to the envelope. Mutation-checked: interactions
+`i.id > :afterId` and batches `b.id >= :afterId` each fail their walk.
+
+**Not paged, deliberately (owner to confirm):** lists bounded by their parent or by nature stay
+plain arrays — a customer's/supplier's addresses and contacts, a product's variants and UoM
+conversions, a user's assignments, my sessions, fiscal years, organizations, an organization's
+branches and warehouses — and so do reports (trial balance, statements, entries for a document, due
+deliveries, price history). `GET /inventory/balances?warehouseId=` is the one that can grow large
+(one row per product in the warehouse); it is left for 18d with the other stock reads.
 
 ## Goal
 

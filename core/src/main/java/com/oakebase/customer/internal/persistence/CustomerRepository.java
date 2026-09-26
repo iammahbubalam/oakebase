@@ -4,6 +4,7 @@ import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.internal.domain.Customer;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -25,10 +26,6 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     Optional<Customer> findByOrganizationIdAndPhoneAndStatus(UUID organizationId, String phone,
                                                              LifecycleStatus status);
 
-    List<Customer> findByOrganizationIdOrderByCodeAsc(UUID organizationId);
-
-    List<Customer> findByOrganizationIdAndStageOrderByCodeAsc(UUID organizationId, CustomerStage stage);
-
     boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
 
     @Query("select c.organizationId from Customer c where c.id = :id")
@@ -36,4 +33,12 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     @Query("select c.creditLimit from Customer c where c.id = :id")
     Optional<java.math.BigDecimal> findCreditLimitById(UUID id);
+
+    /** Keyset page by (code, id), optionally one stage — core plan 18. {@code afterCode} null = first page. */
+    @Query("""
+            select c from Customer c where c.organizationId = :organizationId
+              and (:stage is null or c.stage = :stage)
+              and (:afterCode is null or c.code > :afterCode or (c.code = :afterCode and c.id > :afterId))
+            order by c.code asc, c.id asc""")
+    List<Customer> page(UUID organizationId, CustomerStage stage, Code afterCode, UUID afterId, Limit limit);
 }

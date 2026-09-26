@@ -4,6 +4,7 @@ import com.oakebase.identity.internal.service.RoleService;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
 import com.oakebase.identity.internal.web.request.SaveRoleRequest;
 import com.oakebase.identity.internal.web.view.RoleView;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
@@ -19,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -40,8 +40,10 @@ class RoleController {
     }
 
     @GetMapping
-    List<RoleView> list(@RequestParam UUID organizationId) {
-        return roles.listActive(organizationId).stream().map(RoleView::of).toList();
+    CursorPage<RoleView> list(@RequestParam UUID organizationId,
+                              @RequestParam(required = false) String cursor,
+                              @RequestParam(defaultValue = "50") int limit) {
+        return roles.listActive(organizationId, cursor, limit).map(RoleView::of);
     }
 
     @GetMapping("/{id}")
