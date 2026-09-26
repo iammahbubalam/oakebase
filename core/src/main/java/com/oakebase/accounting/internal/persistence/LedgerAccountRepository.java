@@ -14,6 +14,9 @@ import java.util.UUID;
 /** Module-private. Named {@code LedgerAccountRepository} — {@code identity} owns {@code AccountRepository}. */
 public interface LedgerAccountRepository extends JpaRepository<LedgerAccount, UUID> {
 
+    /** Whether the organization has any account at all — the default chart's idempotency check. */
+    boolean existsByOrganizationId(UUID organizationId);
+
     boolean existsByOrganizationIdAndCode(UUID organizationId, Code code);
 
     boolean existsByOrganizationIdAndRole(UUID organizationId, AccountRole role);

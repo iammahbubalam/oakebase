@@ -4,7 +4,9 @@ import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,4 +24,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
      * which some null analyses cannot prove safe.
      */
     boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
+
+    @Query("select o.id from Organization o where o.status = :status order by o.id")
+    List<UUID> findIdsByStatus(LifecycleStatus status);
 }

@@ -2,6 +2,7 @@ package com.oakebase.organization.internal.service;
 
 import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
 import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
+import com.oakebase.organization.api.event.OrganizationCreated;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
@@ -15,6 +16,7 @@ import com.oakebase.organization.internal.persistence.WarehouseRepository;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,12 +51,15 @@ public class OrganizationService implements OrganizationQuery {
     private final OrganizationRepository organizations;
     private final BranchRepository branches;
     private final WarehouseRepository warehouses;
+    private final ApplicationEventPublisher events;
 
     OrganizationService(OrganizationRepository organizations,
                         BranchRepository branches,
                         WarehouseRepository warehouses,
                         AuthorizationService authorization,
-                        AuditLog audit) {
+                        AuditLog audit,
+                        ApplicationEventPublisher events) {
+        this.events = events;
         this.authorization = authorization;
         this.audit = audit;
         this.organizations = organizations;
@@ -113,7 +118,11 @@ public class OrganizationService implements OrganizationQuery {
                 command.code(), command.name(), command.legalName(), command.bin(),
                 command.baseCurrency(), command.fiscalYearStartMonth(), command.timezone());
 
-        return toView(organizations.save(organization));
+        Organization saved = organizations.saveAndFlush(organization);
+        // Inside this transaction on purpose: accounting's BEFORE_COMMIT listener builds the chart
+        // of accounts, so the company and its chart commit together or not at all (plan 18, C).
+        events.publishEvent(new OrganizationCreated(saved.getId()));
+        return toView(saved);
     }
 
     @Transactional
@@ -191,6 +200,11 @@ public class OrganizationService implements OrganizationQuery {
     @Override
     public Optional<OrganizationView> findById(UUID id) {
         return organizations.findById(id).map(OrganizationService::toView);
+    }
+
+    @Override
+    public List<UUID> activeOrganizationIds() {
+        return organizations.findIdsByStatus(LifecycleStatus.ACTIVE);
     }
 
     @Override

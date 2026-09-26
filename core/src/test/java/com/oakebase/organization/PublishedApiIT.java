@@ -96,6 +96,12 @@ class PublishedApiIT extends AbstractIntegrationTest {
     // ---------------------------------------------------------------- existence
 
     @Test
+    @DisplayName("activeOrganizationIds lists the live organizations and leaves out the archived")
+    void activeOrganizationIds() {
+        assertThat(organizations.activeOrganizationIds()).contains(activeOrg).doesNotContain(archivedOrg);
+    }
+
+    @Test
     @DisplayName("existsAndActive is true only for a live record")
     void existsAndActive() {
         assertThat(organizations.existsAndActive(activeOrg)).isTrue();

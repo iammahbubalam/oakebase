@@ -98,4 +98,13 @@ class FiscalYearRulesTest {
         assertThatThrownBy(() -> FiscalYear.open(ORG, null))
                 .isInstanceOf(NullPointerException.class);
     }
+
+    @Test
+    @DisplayName("the year containing a date starts on the 1st of the start month, this year or last")
+    void startContaining() {
+        assertThat(FiscalYear.startContaining(LocalDate.of(2026, 9, 26), 7)).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(FiscalYear.startContaining(LocalDate.of(2026, 7, 1), 7)).isEqualTo(LocalDate.of(2026, 7, 1));
+        assertThat(FiscalYear.startContaining(LocalDate.of(2026, 6, 30), 7)).isEqualTo(LocalDate.of(2025, 7, 1));
+        assertThat(FiscalYear.startContaining(LocalDate.of(2026, 3, 10), 1)).isEqualTo(LocalDate.of(2026, 1, 1));
+    }
 }

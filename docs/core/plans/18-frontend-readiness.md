@@ -10,8 +10,8 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | Slice | Content | State |
 |---|---|---|
 | 18a | `Cursor`/`CursorPage`, `COMMON.INVALID_CURSOR`; products, categories, UoMs, tax codes paged | **done 2026-09-26** |
-| 18b | C — chart + current fiscal year created with the organization; start-up backfill | next |
-| 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | |
+| 18b | C — chart + current fiscal year created with the organization; start-up backfill | **done 2026-09-26** |
+| 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | next |
 | 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | |
 | 18e | B — the eight new document lists, indexes, isolation tests | |
 | 18f | D + E — `make demo`, OpenAPI polish | |
@@ -21,6 +21,18 @@ catalog; `Cursor.key(value, Code::of)` turns a key its value type refuses into `
 rather than a 500. Tests: `CursorTest` (6, unit), `CatalogApiIT$Paging` (5 — the 120-row walk with
 an insert between pages, per-list walks, foreign/garbled cursor → 400), `CatalogIsolationIT` list
 assertion moved to the envelope. Mutation-checked: `p.id >= :id` in `pageAfter` fails the walk.
+
+18b notes: the template is `accounting/internal/domain/StandardChart` (29 accounts: 5 roots, 2
+sub-headings, 22 postable — one per `AccountRole`; the two contra accounts, Accumulated
+Depreciation and Drawings, carry the opposite normal side). `DefaultChartService.provision` joins
+the creating transaction; `accounting/internal/listener/DefaultChartListener` holds both the
+`BEFORE_COMMIT` handler and the start-up backfill (one transaction per organization). The plan's
+file list named one class for both; the handler sits in `internal/listener` per guide §1 instead.
+Tests: `StandardChartTest` (3), `FiscalYearRulesTest.startContaining`, `DefaultChartIT` (5 — HTTP
+create gets every role + the current year; a quick sale posts straight away; a failed commit leaves
+no organization and no accounts; backfill charts a bare organization, skips a hand-built one and an
+archived one, and is idempotent; the V3 organization is charted), `PublishedApiIT`
+(`activeOrganizationIds`). Mutation-checked: `provision` in `REQUIRES_NEW` fails 3 of the 5.
 
 ## Goal
 

@@ -2,6 +2,7 @@ package com.oakebase.organization.api.query;
 
 import com.oakebase.organization.api.view.OrganizationView;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,6 +15,12 @@ import java.util.UUID;
 public interface OrganizationQuery {
 
     Optional<OrganizationView> findById(UUID id);
+
+    /**
+     * Every active organization's id. For start-up work that must visit each company once —
+     * {@code accounting}'s default-chart backfill — not for anything a caller would page.
+     */
+    List<UUID> activeOrganizationIds();
 
     /** Cheap existence check for a foreign key this module does not enforce. */
     boolean existsAndActive(UUID id);

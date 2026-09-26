@@ -169,10 +169,8 @@ public class FiscalCalendarService {
 
     /** First of the org's fiscal start month, for whichever year currently contains today. */
     private LocalDate defaultStart(OrganizationView organization) {
-        int month = organization.fiscalYearStartMonth();
-        LocalDate today = LocalDate.now(organization.timezone());
-        int year = today.getMonthValue() >= month ? today.getYear() : today.getYear() - 1;
-        return LocalDate.of(year, month, 1);
+        return FiscalYear.startContaining(LocalDate.now(organization.timezone()),
+                organization.fiscalYearStartMonth());
     }
 
     private void recordDenial(String entityType, UUID entityId, String permission) {

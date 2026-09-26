@@ -79,6 +79,15 @@ public class FiscalYear extends AuditableEntity {
         return new FiscalYear(organizationId, startsOn);
     }
 
+    /**
+     * The first day of the fiscal year that contains {@code today}, for a year starting on the 1st
+     * of {@code startMonth}. July start: 2026-09-26 → 2026-07-01; 2026-03-10 → 2025-07-01.
+     */
+    public static LocalDate startContaining(LocalDate today, int startMonth) {
+        int year = today.getMonthValue() >= startMonth ? today.getYear() : today.getYear() - 1;
+        return LocalDate.of(year, startMonth, 1);
+    }
+
     public UUID getOrganizationId() {
         return organizationId;
     }
