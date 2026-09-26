@@ -171,8 +171,9 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
         // quantity_reserved is genuinely written, this CHECK refused consume() itself (reserved
         // must drop before or atomically with the on-hand decrease it accompanies) and any ordinary
         // wastage/damage adjustment on a product with an open order — proven live during plan 11's
-        // design review. "Reserved cannot exceed on-hand" is re-enforced single-layer now, in
-        // ReservationService.reserve() and StockBalance.issue()'s reserved-floor check, not here.
+        // design review. Since plan 17 reserved may legitimately exceed on-hand (a loss or a receipt
+        // reversal leaves holds untouched); a new hold still never exceeds what is on hand
+        // (ReservationService.reserve()), and unreserved issues keep StockBalance.issue()'s floor.
         int inserted = jdbc.update("""
                 INSERT INTO inventory.stock_balance
                     (warehouse_id, product_id, quantity_on_hand, quantity_reserved)

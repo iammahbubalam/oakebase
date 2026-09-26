@@ -149,13 +149,16 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         requireProductInOrganization(command.productId(), organizationId);
 
         boolean issuing = command.quantity() != null && command.quantity().signum() < 0;
-        UUID batchId = resolveBatch(command.productId(), command.batchId(), issuing);
+        // An adjustment out records a loss already found on the shelf — an EXPIRED or BLOCKED batch
+        // is exactly where most of those happen, so the batch's "may not issue" status does not
+        // apply here (owner, 2026-09-26; plan 17 fix round). Sales and transfers keep it.
+        UUID batchId = resolveBatch(command.productId(), command.batchId(), false);
         MovementType type = issuing ? MovementType.ADJUSTMENT_OUT : MovementType.ADJUSTMENT_IN;
         Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
 
         return applyMovement(warehouseId, command.productId(), batchId, command.quantity(),
                 command.unitCost(), type, command.reasonCode(), command.reasonDetail(),
-                "ADJUSTMENT", UUID.randomUUID(), occurredAt);
+                "ADJUSTMENT", UUID.randomUUID(), occurredAt, issuing);
     }
 
     @Transactional
@@ -249,7 +252,32 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
         return applyMovement(command.warehouseId(), command.productId(), batchId,
                 command.quantity(), command.unitCost(), type, null, null,
-                command.sourceDocType(), command.sourceDocId(), occurredAt);
+                command.sourceDocType(), command.sourceDocId(), occurredAt, false);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Same validation as {@link #post}, minus two checks that only make sense for taking goods
+     * someone could still use: the reserved floor, and the batch's issuable status. A reversal only
+     * removes stock that should never have been booked (plan 17 fix round, owner 2026-09-26).
+     */
+    @Override
+    @Transactional
+    public StockMovementView reverseReceipt(PostMovementCommand command) {
+        if (command.movementType() != MovementType.ISSUE) {
+            throw new DomainException(MOVEMENT_INVALID_TYPE_FOR_ENDPOINT,
+                    "StockLedger.reverseReceipt accepts only ISSUE, was " + command.movementType());
+        }
+        UUID organizationId = requireActiveWarehouse(command.warehouseId());
+        requireProductInOrganization(command.productId(), organizationId);
+
+        UUID batchId = resolveBatch(command.productId(), command.batchId(), false);
+        Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
+
+        return applyMovement(command.warehouseId(), command.productId(), batchId,
+                command.quantity(), command.unitCost(), MovementType.ISSUE, null, null,
+                command.sourceDocType(), command.sourceDocId(), occurredAt, true);
     }
 
     /**
@@ -263,7 +291,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                                             BigDecimal quantity, BigDecimal callerUnitCost,
                                             MovementType type, AdjustmentReason reasonCode,
                                             String reasonDetail, String sourceDocType,
-                                            UUID sourceDocId, Instant occurredAt) {
+                                            UUID sourceDocId, Instant occurredAt,
+                                            boolean ignoreReservedFloor) {
         StockBalance balance = lockOrCreateBalance(warehouseId, productId, batchId);
 
         // Issues are valued at the current moving average (spec §8.5) — never at whatever the
@@ -276,8 +305,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
         if (type.isReceiving()) {
             balance.receive(quantity, effectiveUnitCost);
-        } else if (type == MovementType.ADJUSTMENT_OUT) {
-            balance.adjustOut(quantity, warehouses.allowsNegativeStock(warehouseId));
+        } else if (ignoreReservedFloor) {
+            balance.issueBelowReserved(quantity, warehouses.allowsNegativeStock(warehouseId));
         } else {
             balance.issue(quantity, warehouses.allowsNegativeStock(warehouseId));
         }
@@ -293,8 +322,9 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * Posts the ISSUE side of a reservation draw-down. Package-visible — called only by
      * {@code ReservationServiceImpl.consume}, never through {@link StockLedger#post}: this is
      * deliberately <strong>not</strong> the public contract, because it must bypass the
-     * unreserved-issue reserved-floor check {@link StockBalance#issue} now enforces —
-     * {@code quantity} here was already set aside for exactly this by an earlier {@code reserve()}.
+     * unreserved-issue reserved-floor check {@link StockBalance#issue} enforces — {@code quantity}
+     * here was already set aside for exactly this by an earlier {@code reserve()}. The warehouse's
+     * negative-stock policy still applies (plan 17: a loss can leave on-hand below the hold).
      * Valued at the current moving average, the same rule every other issue follows.
      */
     StockMovementView postReservedIssue(UUID warehouseId, UUID productId, UUID batchId,
@@ -443,7 +473,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     private static final String AVAILABLE_ACROSS_BATCHES_SQL = """
-            SELECT COALESCE(SUM(b.quantity_on_hand - b.quantity_reserved), 0)
+            SELECT COALESCE(SUM(GREATEST(b.quantity_on_hand - b.quantity_reserved, 0)), 0)
             FROM inventory.stock_balance b
             JOIN inventory.batch bt ON bt.id = b.batch_id
             WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
@@ -464,7 +494,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     private static final String AVAILABLE_ACROSS_BATCHES_NOT_EXPIRING_BEFORE_SQL = """
-            SELECT COALESCE(SUM(b.quantity_on_hand - b.quantity_reserved), 0)
+            SELECT COALESCE(SUM(GREATEST(b.quantity_on_hand - b.quantity_reserved, 0)), 0)
             FROM inventory.stock_balance b
             JOIN inventory.batch bt ON bt.id = b.batch_id
             WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'

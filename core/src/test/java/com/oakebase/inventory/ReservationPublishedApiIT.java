@@ -1,6 +1,9 @@
 package com.oakebase.inventory;
 
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
+import com.oakebase.inventory.api.type.AdjustmentReason;
+import com.oakebase.inventory.internal.service.InventoryService;
+import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.ReservationService;
 import com.oakebase.inventory.api.command.ReserveStockCommand;
@@ -66,7 +69,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     @Autowired
     private com.oakebase.inventory.internal.service.BatchService batchService;
     @Autowired
-    private com.oakebase.inventory.internal.service.InventoryService inventoryService;
+    private InventoryService inventoryService;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -490,6 +493,13 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         reservationService.consume(first.get(0).id(),
                 new ConsumeReservationCommand(new BigDecimal("20"), "DELIVERY", UUID.randomUUID(), Instant.now()));
         reservationService.release(second.get(0).id());
+        // Plan 17: a loss that leaves on-hand (20) below what is still held (30), then a partial
+        // consume of that hold — both reconciliations must survive on-hand < reserved.
+        inventoryService.adjust(UUID.randomUUID().toString(), new AdjustStockCommand(warehouse, untrackedProduct, null,
+                new BigDecimal("-160"), BigDecimal.ZERO,
+                AdjustmentReason.WASTAGE, null, null));
+        reservationService.consume(first.get(0).id(),
+                new ConsumeReservationCommand(new BigDecimal("10"), "DELIVERY", UUID.randomUUID(), Instant.now()));
 
         BigDecimal sumActive = reservationQuery.findBySourceDoc(
                         first.get(0).sourceDocType(), first.get(0).sourceDocId()).stream()
@@ -500,9 +510,19 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 SELECT quantity_reserved FROM inventory.stock_balance
                 WHERE warehouse_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
                 """, BigDecimal.class, warehouse, untrackedProduct);
+        BigDecimal quantityOnHand = jdbc.queryForObject("""
+                SELECT quantity_on_hand FROM inventory.stock_balance
+                WHERE warehouse_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
+                """, BigDecimal.class, warehouse, untrackedProduct);
+        BigDecimal ledgerSum = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(quantity), 0) FROM inventory.stock_movement
+                WHERE warehouse_id = ? AND product_id = ?
+                """, BigDecimal.class, warehouse, untrackedProduct);
 
-        assertThat(quantityReserved).isEqualByComparingTo("30");
+        assertThat(quantityReserved).isEqualByComparingTo("20");
+        assertThat(quantityOnHand).as("on hand now below reserved").isEqualByComparingTo("10");
         assertThat(sumActive).isEqualByComparingTo(quantityReserved);
+        assertThat(ledgerSum).as("Test 2: ledger replay equals the balance").isEqualByComparingTo(quantityOnHand);
     }
 
     // ---------------------------------------------------------------- StockAvailabilityQuery
@@ -785,10 +805,9 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
         UUID reservationId = held.get(0).id();
 
-        inventoryService.adjust(UUID.randomUUID().toString(), new com.oakebase.inventory
-                .internal.service.command.AdjustStockCommand(warehouse, untrackedProduct, null,
+        inventoryService.adjust(UUID.randomUUID().toString(), new AdjustStockCommand(warehouse, untrackedProduct, null,
                 new BigDecimal("-3"), BigDecimal.ZERO,
-                com.oakebase.inventory.api.type.AdjustmentReason.WASTAGE, null, null));
+                AdjustmentReason.WASTAGE, null, null));
 
         assertThat(jdbc.queryForObject("""
                 select quantity_on_hand from inventory.stock_balance
@@ -810,5 +829,113 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         reservationService.consume(reservationId, new ConsumeReservationCommand(
                 new BigDecimal("7"), "DELIVERY", UUID.randomUUID(), Instant.now()));
         assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("0");
+    }
+
+    private void writeOff(UUID productId, UUID batchId, String quantity, AdjustmentReason reason) {
+        inventoryService.adjust(UUID.randomUUID().toString(), new AdjustStockCommand(warehouse,
+                productId, batchId, new BigDecimal(quantity), BigDecimal.ZERO, reason, null, null));
+    }
+
+    private BigDecimal onHandRow(UUID productId, UUID batchId) {
+        return jdbc.queryForObject("""
+                select quantity_on_hand from inventory.stock_balance
+                where warehouse_id = ? and product_id = ? and batch_id = ?""",
+                BigDecimal.class, warehouse, productId,
+                batchId == null ? UUID.fromString("00000000-0000-0000-0000-000000000000") : batchId);
+    }
+
+    @Test
+    @DisplayName("plan 17 fix round: a batch holding more than it has on hand counts as zero in the "
+            + "aggregate availability, not negative — the pre-check agrees with what reserve() covers")
+    void aggregateAvailabilityClampsABatchBelowItsHold() {
+        // Raw SQL: near has 5 on hand against 10 held (a loss after the hold), far has 10 free.
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, ?, 5, 10), (?, ?, ?, 10, 0)
+                """, warehouse, trackedProduct, nearBatch, warehouse, trackedProduct, farBatch);
+
+        assertThat(availability.availableAcrossBatches(warehouse, trackedProduct))
+                .isEqualByComparingTo("10");
+        assertThat(availability.availableAcrossBatchesNotExpiringBefore(warehouse, trackedProduct,
+                Instant.now())).isEqualByComparingTo("10");
+        assertThat(availability.available(warehouse, trackedProduct, nearBatch))
+                .as("a single row still reports honestly").isEqualByComparingTo("-5");
+
+        List<StockReservationView> held = reservationService.reserve(
+                reserveCommand(trackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
+        assertThat(held).hasSize(1);
+        assertThat(held.get(0).batchId()).isEqualTo(farBatch);
+    }
+
+    @Test
+    @DisplayName("plan 17: in an allow-negative warehouse, consuming a full hold after a loss goes "
+            + "through and takes on-hand below zero")
+    void consumeAfterALossGoesNegativeWhereAllowed() {
+        jdbc.update("update organization.warehouse set allow_negative_stock = true where id = ?", warehouse);
+        receive(untrackedProduct, null, "10");
+        UUID reservationId = reservationService.reserve(
+                reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()))
+                .get(0).id();
+        writeOff(untrackedProduct, null, "-3", AdjustmentReason.DAMAGE);
+
+        reservationService.consume(reservationId, new ConsumeReservationCommand(
+                new BigDecimal("10"), "DELIVERY", UUID.randomUUID(), Instant.now()));
+
+        assertThat(onHandRow(untrackedProduct, null)).isEqualByComparingTo("-3");
+        assertThat(jdbc.queryForObject("""
+                select quantity_reserved from inventory.stock_balance
+                where warehouse_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
+                .isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("plan 17 fix round: stock in an EXPIRED or BLOCKED batch can be written off — "
+            + "selling or transferring from it stays refused")
+    void expiredAndBlockedBatchesCanBeWrittenOff() {
+        UUID expiredBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on, status)
+                VALUES (?, ?, ?, 'EXPIRED') RETURNING id
+                """, UUID.class, trackedProduct, unique("EXP"), LocalDate.now().minusDays(1));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, ?, 6, 0), (?, ?, ?, 4, 0)
+                """, warehouse, trackedProduct, expiredBatch, warehouse, trackedProduct, blockedBatch);
+
+        writeOff(trackedProduct, expiredBatch, "-6", AdjustmentReason.EXPIRY);
+        writeOff(trackedProduct, blockedBatch, "-4", AdjustmentReason.WASTAGE);
+
+        assertThat(onHandRow(trackedProduct, expiredBatch)).isEqualByComparingTo("0");
+        assertThat(onHandRow(trackedProduct, blockedBatch)).isEqualByComparingTo("0");
+        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(warehouse, trackedProduct,
+                expiredBatch, new BigDecimal("-1"), BigDecimal.ONE, MovementType.ISSUE, "GRN",
+                UUID.randomUUID(), Instant.now())))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
+    }
+
+    @Test
+    @DisplayName("plan 17 fix round: reversing a mistaken receipt may take on-hand below what is "
+            + "held; an ordinary ledger ISSUE of the same quantity is still refused")
+    void receiptReversalMayGoBelowReserved() {
+        // Raw SQL: 12 on hand against 10 held — a loss of 3 then a mistaken receipt of 5.
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, 12, 10)
+                """, warehouse, untrackedProduct);
+        PostMovementCommand undoFive = new PostMovementCommand(warehouse, untrackedProduct, null,
+                new BigDecimal("-5"), BigDecimal.ONE, MovementType.ISSUE, "GRN", UUID.randomUUID(),
+                Instant.now());
+
+        assertThatThrownBy(() -> ledger.post(undoFive))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
+
+        ledger.reverseReceipt(undoFive);
+        assertThat(onHandRow(untrackedProduct, null)).isEqualByComparingTo("7");
     }
 }

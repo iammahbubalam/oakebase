@@ -28,4 +28,16 @@ public interface StockLedger {
      *  over rounds 3-5.
      *  @throws com.oakebase.platform.api.error.DomainException on any invariant violation */
     StockMovementView post(PostMovementCommand command);
+
+    /**
+     * Undoes an earlier {@code RECEIPT} that should never have been booked — a goods receipt
+     * reversal. {@code command.movementType()} must be {@code ISSUE}. Unlike {@link #post}, the
+     * reserved amount is not a floor and the batch may be {@code EXPIRED}/{@code BLOCKED}: the goods
+     * being removed never existed, so no order's hold is being taken. Holds are left untouched and
+     * may end above on-hand (the order finds out at delivery). The warehouse's negative-stock policy
+     * still applies. Same {@code (productId, batchId)} lock-order rule as {@link #post}.
+     *
+     * @throws com.oakebase.platform.api.error.DomainException on any invariant violation
+     */
+    StockMovementView reverseReceipt(PostMovementCommand command);
 }

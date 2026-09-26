@@ -145,7 +145,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `INVENTORY.BATCH_NOT_FOUND` | not_found | No batch exists with that id, or it is outside your scope. |
 | `INVENTORY.BATCH_NO_TAKEN` | conflict | Another batch for this product already uses this batch number. |
 | `INVENTORY.BATCH_REQUIRED` | validation | This product is batch-tracked; every movement against it must name a real batch. |
-| `INVENTORY.INSUFFICIENT_STOCK` | conflict | There is not enough unreserved stock to cover this — either the warehouse genuinely does not have enough on hand, or enough of it is already held by other confirmed orders. See the onHand/reserved/available/requested details for the breakdown. |
+| `INVENTORY.INSUFFICIENT_STOCK` | conflict | There is not enough stock to cover this — the warehouse does not have enough on hand, enough of it is already held by other confirmed orders, or stock held for this order was lost after it was reserved. See the onHand/reserved/available/requested details for the breakdown. |
 | `INVENTORY.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT` | validation | This endpoint does not accept that movement type. StockLedger.post is RECEIPT or ISSUE only; adjustments and transfers have their own endpoints. |
 | `INVENTORY.PRODUCT_INACTIVE` | conflict | The product does not exist or is archived. |
 | `INVENTORY.RESERVATION_ALREADY_HELD` | conflict | There is already an active hold for this order line — a replayed reserve() call, not a new request. |

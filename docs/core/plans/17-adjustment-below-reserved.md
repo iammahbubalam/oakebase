@@ -1,10 +1,21 @@
 # Plan 17 — a stock adjustment may drop on-hand below what's reserved
 
-Status: **approved 2026-09-26, implemented.** One change from the text below, found while
-implementing: `StockBalance.consumeReservation` never checked the negative-stock policy, because a
-hold used to prove the goods were on the shelf. This plan breaks that, so it now checks — without
-it, the "deliver 10 after losing 3" example would have silently taken a deny-negative warehouse to
-−3 instead of refusing. See "What happens to the order afterwards".
+Status: **approved 2026-09-26, implemented (`c7741b1`), then a fix round after both audits** —
+see "Fix round" at the end. Where the shipped slice differs from the approved text, all recorded
+here rather than hidden in the sections below:
+
+1. **`consumeReservation` now checks the negative-stock policy** — found while implementing. A hold
+   used to prove the goods were on the shelf; this plan breaks that. Without the check, "deliver 10
+   after losing 3" would silently take a deny-negative warehouse to −3 instead of refusing.
+2. **Integration test location:** planned as an HTTP `InventoryApiIT` case; shipped at the published
+   `ReservationService.consume` level in `ReservationPublishedApiIT` (what a delivery calls). The
+   HTTP path through `sales` was verified by the definition-of-done audit.
+3. **`InventoryConcurrencyIT.reserveVersusAdjustmentSerialises` rewritten** — not in the approved
+   file list; its premise ("the adjustment is refused") is exactly what this plan reverses.
+4. **Bundled into the same commit:** the plan 16 hand-check record and parking Phase 6 / VAT in
+   BACKLOG (owner's instruction the same day) — unrelated to this slice's code.
+5. **Fix round (owner, 2026-09-26):** two further decisions widened the scope — receipt reversals
+   and write-offs from EXPIRED/BLOCKED batches. See "Fix round".
 
 ## Goal
 
@@ -32,7 +43,8 @@ Close plan 11's two open owner questions with the owner's answers (2026-09-25):
 
 - **Transfers out and ledger `ISSUE`s keep the floor.** Only a recorded loss may eat into
   reserved stock; moving reserved stock to another warehouse or issuing it unreserved would still be
-  taking a confirmed order's goods, so those stay refused.
+  taking a confirmed order's goods, so those stay refused. *(Fix round: a goods-receipt reversal is now
+  exempt too, via `StockLedger.reverseReceipt` — it removes stock that never existed.)*
 - Auto-shrinking or releasing reservations (the other option in plan 11 Q2 — not chosen).
 - Warning or notifying anyone that an order is now over-reserved. The order finds out at delivery
   (see below). A report or alert is a later, separate piece.
@@ -97,3 +109,49 @@ psql -c "select quantity_on_hand, quantity_reserved from inventory.stock_balance
 ## Open questions
 
 - None.
+
+## Fix round (2026-09-26) — after `module-auditor` and `definition-of-done-auditor`
+
+Both audits: the core change is correct, no critical or high findings; a mid-delivery
+`INSUFFICIENT_STOCK` rolls the whole delivery back cleanly; both reconciliations hold. Fixed:
+
+- **Aggregate availability undercounted (real bug, both audits).** `availableAcrossBatches` and
+  `availableAcrossBatchesNotExpiringBefore` summed raw `on_hand − reserved` per batch, so one batch
+  below its hold went negative and hid stock on other batches that `reserve()` (which clamps each
+  batch at zero) could still hand out. After a delivery reversal, `reReserveGivenBackCapacity`
+  re-held too little. Now `SUM(GREATEST(on_hand − reserved, 0))`; `reserve()`'s shortfall details
+  report what could actually be covered. Single-row `available()` stays honestly negative.
+- **Receipt reversal below reserved — owner decision: allow.** 10 held, 3 lost (7), a mistaken GRN
+  of 5 (12): reversing that GRN used to be refused, leaving 5 phantom units. New published
+  `StockLedger.reverseReceipt` (used by `GoodsReceiptService`): skips the reserved floor and the
+  batch's issuable status, keeps the negative-stock policy. `StockLedger.post` is unchanged — any
+  other issue keeps the floor. `StockBalance.adjustOut` renamed `issueBelowReserved`, since it now
+  serves both a loss and a reversal.
+- **Write-off from an EXPIRED or BLOCKED batch — owner decision: allow any reason.** Adjustments no
+  longer check the batch's issuable status (expired stock is the most common dairy loss, and it
+  could not be recorded at all). Transfers out and sales still refuse those batches.
+  `InventoryApiIT`'s two batch-status tests now assert that on a transfer.
+- **Tests added or made real:** two-batch aggregate availability (raw SQL seed); consume after a
+  loss in an allow-negative warehouse (→ −3); write-off from EXPIRED and BLOCKED batches;
+  receipt reversal below reserved vs. an ordinary ledger ISSUE still refused (raw SQL seed); a
+  loss-below-reserved step in `reconciliationHoldsAfterAMixedSequence`, now also asserting Test 2
+  (ledger replay = on-hand); `reserveVersusAdjustmentSerialises` made deterministic with a
+  blocker connection, reserve forced first — the old latch version stayed green with plan 17
+  reverted (6/6 runs, module-auditor).
+- **Mutation-checked, each reverted on its own, each turned its test red:** the clamp; the
+  reversal's floor bypass; the write-off's batch-status bypass; routing a loss back through
+  `issue()` (now caught by the concurrency test too); the allow-negative consume path.
+- **Stale text corrected:** the spec's `StockBalance` invariant and §14.2 row (amended, recorded as
+  a deviation); `ReservationService.consume` javadoc and `@throws`; `postReservedIssue`;
+  `StockAvailabilityQuery`; `ReservationServiceImpl`'s class javadoc; `StockBalance.issue`/
+  `addReservation`; `InventoryDatabaseIT`; the `INSUFFICIENT_STOCK` description (catalog regenerated);
+  plan 11's Tests section.
+
+**Behaviour to know, not a defect:** when several orders hold stock on a row that suffered a loss,
+whichever delivers first gets its full hold and the later one absorbs the whole shortfall. A hold
+that outlives a loss also claims the next receipt first. Both follow from "reservations are left
+untouched".
+
+**Left in BACKLOG:** an alert or report when on-hand drops below reserved (today the order finds
+out at delivery); `INSUFFICIENT_STOCK` details carry no productId/batchId, so a multi-line delivery
+can't tell which line was short.

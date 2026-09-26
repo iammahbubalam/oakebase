@@ -107,11 +107,12 @@ public class StockBalance {
     }
 
     /**
-     * Applies an <strong>unreserved</strong> issuing movement (a walk-in sale, a transfer-out) —
+     * Applies an <strong>unreserved</strong> issuing movement (a transfer-out, a {@code StockLedger}
+     * issue) —
      * one that is not drawing down a reservation someone already holds. Decreases on-hand.
      * {@code quantity} is negative — this is the raw movement quantity, added directly, exactly
      * mirroring the ledger's own sign convention. {@code avgUnitCost} is left unchanged (spec §8.5 —
-     * only a receipt moves the average). A recorded loss goes through {@link #adjustOut} instead.
+     * only a receipt moves the average). A loss or a receipt reversal goes through {@link #issueBelowReserved} instead.
      *
      * <p>Once anything is reserved on this row, {@code quantity_reserved} becomes an absolute floor
      * that this method will not cross, <strong>regardless</strong> of {@code allowNegative} —
@@ -142,17 +143,19 @@ public class StockBalance {
     }
 
     /**
-     * Records a loss already found on the shelf — an {@code ADJUSTMENT_OUT} (wastage, damage,
-     * theft, a recount). Unlike {@link #issue}, the reserved amount is <strong>not</strong> a floor:
-     * the goods are already gone, and refusing to record that only makes the books disagree with
-     * the shelf (plan 17, owner's decision 2026-09-25, reversing plan 11's refuse default).
-     * Reservations are left untouched, so on-hand may end below reserved; the order holding them
-     * finds out at delivery. Going below <em>zero</em> still follows the warehouse's policy.
+     * Removes stock that is already gone or never existed, ignoring what is reserved — the reserved
+     * amount is <strong>not</strong> a floor here, unlike {@link #issue}. Two callers only:
+     * a loss adjustment (wastage, damage, expiry, theft, a recount — plan 17) and the reversal of a
+     * receipt that was keyed by mistake (plan 17 fix round). Refusing either only makes the books
+     * disagree with the shelf; neither takes goods from another order, because the goods are not
+     * there. Reservations are left untouched, so on-hand may end below reserved; the order holding
+     * them finds out at delivery ({@link #consumeReservation}). Going below <em>zero</em> still
+     * follows the warehouse's policy.
      *
      * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
      *                          below zero while the policy denies it
      */
-    public void adjustOut(BigDecimal quantity, boolean allowNegative) {
+    public void issueBelowReserved(BigDecimal quantity, boolean allowNegative) {
         BigDecimal newQty = quantityOnHand.add(quantity);
         if (newQty.signum() < 0 && !allowNegative) {
             throw insufficient(quantity);
@@ -172,9 +175,9 @@ public class StockBalance {
     /**
      * Increases the hold on this row by {@code quantity} — {@link com.oakebase.inventory.internal.service.ReservationServiceImpl}
      * has already computed this as no more than what's actually available (on-hand minus what's
-     * already reserved); this method trusts that and does not re-check it (plan 11: "reserved
-     * cannot exceed on-hand" is enforced single-layer, in the service, the same reasoning V9 already
-     * used for the negative-stock check itself — not a second guard here).
+     * already reserved); this method trusts that and does not re-check it. A new hold never exceeds
+     * what is on hand when it is taken, but reserved may still end above on-hand later — a loss or a
+     * receipt reversal ({@link #issueBelowReserved}, plan 17) does not shrink existing holds.
      */
     public void addReservation(BigDecimal quantity) {
         quantityReserved = quantityReserved.add(quantity);
@@ -198,7 +201,7 @@ public class StockBalance {
      * persisted in one {@code UPDATE}, there is no intermediate state for anything to observe.
      * Unlike {@link #issue}, the reservation floor does not apply — {@code quantity} was set aside
      * for exactly this by {@link #addReservation}. The negative-stock policy does: since plan 17 an
-     * {@link #adjustOut} can leave on-hand below what's reserved, so a held quantity is no longer
+     * {@link #issueBelowReserved} can leave on-hand below what's reserved, so a held quantity is no longer
      * proof the goods are still there. Without this check, delivering a full hold after a loss
      * would silently drive a deny-negative warehouse below zero.
      *

@@ -31,10 +31,11 @@ public interface ReservationService {
     List<StockReservationView> reserve(ReserveStockCommand command);
 
     /**
-     * Posts an ISSUE for exactly {@code reservationId}'s own batch, drawing down its hold rather
-     * than checking against on-hand the way an unreserved issue would — the stock is already set
-     * aside. {@code command.quantity()} may be less than what the reservation still holds; the
-     * remainder stays {@code ACTIVE}.
+     * Posts an ISSUE for exactly {@code reservationId}'s own batch, drawing down its hold — the
+     * reserved floor does not apply, the stock was set aside for this. The warehouse's negative-stock
+     * policy does: since plan 17 a recorded loss can leave on-hand below what is held, so a hold is
+     * no longer proof the goods are still there. {@code command.quantity()} may be less than what
+     * the reservation still holds; the remainder stays {@code ACTIVE}.
      *
      * <p><strong>Not idempotent — the same contract as {@link StockLedger#post}, and for the same
      * reason.</strong> Two identical calls post two separate {@code ISSUE} movements into an
@@ -47,7 +48,9 @@ public interface ReservationService {
      *         {@code INVENTORY.RESERVATION_NOT_FOUND}, {@code INVENTORY.RESERVATION_NOT_ACTIVE},
      *         {@code INVENTORY.RESERVATION_QUANTITY_EXCEEDS_HELD},
      *         {@code INVENTORY.RESERVATION_CONCURRENTLY_MODIFIED} if another call changed this
-     *         same reservation at the same moment — safe to retry
+     *         same reservation at the same moment — safe to retry,
+     *         {@code INVENTORY.INSUFFICIENT_STOCK} if the held goods are no longer on hand (a loss
+     *         was recorded after the hold was taken) and the warehouse does not allow negative stock
      */
     StockMovementView consume(UUID reservationId, ConsumeReservationCommand command);
 

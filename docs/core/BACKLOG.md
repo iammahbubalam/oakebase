@@ -35,6 +35,18 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
   flags ⚠️ (registration threshold, Turnover Tax rate, processed-dairy treatment) — do not build from
   the research alone. **Why parked:** the business isn't charging VAT now.
 
+## inventory
+
+- [ ] **No alert when on-hand drops below what's reserved** (plan 17). A loss or a receipt reversal
+  may leave a row holding more than it has; today the order only finds out when its delivery is
+  refused with `INVENTORY.INSUFFICIENT_STOCK`. A report ("orders whose hold is no longer covered")
+  or a notification is the fix — design it with the frontend, since that is where someone would see
+  it. When several orders hold a short row, whoever delivers first gets their full hold; the next
+  absorbs the whole shortfall.
+- [ ] `INVENTORY.INSUFFICIENT_STOCK` details carry `onHand/reserved/available/requested` but no
+  `productId`/`batchId`, so on a multi-line delivery the caller can't tell which line was short
+  (module-auditor, plan 17 fix round). Adding two detail keys is cheap; the frontend will want it.
+
 ## identity
 
 - [ ] `DELETE /users/{accountId}/roles/{assignmentId}` has no test at all. The existing fix for it

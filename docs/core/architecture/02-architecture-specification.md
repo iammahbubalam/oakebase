@@ -254,7 +254,7 @@ Anything a screen labels "customer balance" is a read model over the general led
 | Organization | `Organization` | branches, warehouses | Branch and warehouse are **siblings** under an organization — a warehouse has no branch. A central distribution centre supplies several branches; a branch may keep a small store; stock moves between them by transfer. |
 | Catalog | `Product` | UoM conversions, tax code ref | Batch-tracked product must declare shelf life; base UoM immutable once movements exist |
 | Partner | `Partner` | roles, addresses, contacts | Must hold ≥1 role; VAT registration unique |
-| Inventory | `StockBalance` | — (one row per warehouse × product × batch) | On-hand ≥ 0 unless warehouse permits negative; reserved ≤ on-hand |
+| Inventory | `StockBalance` | — (one row per warehouse × product × batch) | On-hand ≥ 0 unless warehouse permits negative; a new hold never exceeds what is on hand. *Amended 2026-09-26 (plan 17): reserved may later exceed on-hand — a recorded loss or a receipt reversal leaves existing holds untouched; the order finds out at delivery.* |
 | Inventory | `StockMovement` | — (immutable) | Signed quantity ≠ 0; always references a source document |
 | Inventory | `Batch` | — | Expiry ≥ manufacture date |
 | Accounting | `JournalEntry` | journal lines | **Σ debits = Σ credits**; ≥2 lines; period open; immutable once posted |
@@ -958,7 +958,7 @@ The brief asks "what happens if two users do this simultaneously" for every crit
 | Two documents take the same number | Duplicate invoice number — potentially a legal problem | §14.3 | Waits, then gets the next number |
 | Posting into a period being closed | Entry lands in a closed period | Period status read and row-locked inside the posting transaction | `422` period closed |
 | Concurrent edits to the same product | Lost update | `@Version` | `409` version conflict |
-| Reservation vs. adjustment on the same balance | Reserved exceeds on-hand | Both take the same `stock_balance` row lock | `409` |
+| Reservation vs. adjustment on the same balance | Lost update between the hold and the loss | Both take the same `stock_balance` row lock | Serialised; *amended 2026-09-26 (plan 17):* the loss is always recorded — `409` only for a new hold that no longer fits |
 
 ### 14.3 Document numbering
 

@@ -30,10 +30,10 @@ public enum InventoryError implements ErrorCode {
             "The product does not exist or is archived."),
 
     INSUFFICIENT_STOCK("INVENTORY.INSUFFICIENT_STOCK", Problem.CONFLICT,
-            "There is not enough unreserved stock to cover this — either the warehouse genuinely "
-                    + "does not have enough on hand, or enough of it is already held by other "
-                    + "confirmed orders. See the onHand/reserved/available/requested details for "
-                    + "the breakdown."),
+            "There is not enough stock to cover this — the warehouse does not have enough on "
+                    + "hand, enough of it is already held by other confirmed orders, or stock held "
+                    + "for this order was lost after it was reserved. See the onHand/reserved/"
+                    + "available/requested details for the breakdown."),
     SAME_WAREHOUSE_TRANSFER("INVENTORY.SAME_WAREHOUSE_TRANSFER", Problem.VALIDATION,
             "Source and destination warehouse must be different; a transfer to the same warehouse "
                     + "moves nothing."),

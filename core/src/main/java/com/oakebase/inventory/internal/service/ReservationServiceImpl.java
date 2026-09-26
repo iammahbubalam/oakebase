@@ -53,9 +53,9 @@ import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_N
  * same reasoning {@link BatchService} already gives for being its own class — but reuses
  * {@link InventoryService}'s warehouse/product validation and its balance-row locking rather than
  * duplicating either: both are the exact invariants {@link com.oakebase.inventory.api.command.StockLedger#post}
- * already enforces, and {@link InventoryService#postReservedIssue} is the one place allowed to
- * bypass {@link StockBalance#issue}'s reserved-floor check, because it is drawing down a hold this
- * class already accounted for.
+ * already enforces. {@link InventoryService#postReservedIssue} bypasses {@link StockBalance#issue}'s
+ * reserved-floor check because it is drawing down a hold this class already accounted for; the only
+ * other bypass is {@link StockBalance#issueBelowReserved} (a loss, or a receipt reversal — plan 17).
  *
  * <p>No authorization in {@link #reserve}/{@link #consume}/{@link #release} — see
  * {@link ReservationService}'s interface javadoc, same contract as {@code StockLedger.post}.
@@ -167,7 +167,8 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
                     "requested " + command.quantity() + " but only "
                             + command.quantity().subtract(remaining) + " could be covered",
                     Map.of("onHand", onHand, "reserved", reserved,
-                            "available", onHand.subtract(reserved), "requested", command.quantity()));
+                            "available", command.quantity().subtract(remaining),
+                            "requested", command.quantity()));
         }
 
         balances.saveAll(locked.values());

@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions. **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
-| Next action | **Frontend readiness, one plan (plan 18, not yet written):** (1) one pagination convention for every list endpoint — `products`, `categories`, `customers`, `suppliers` still return everything unpaged, while `sales-orders`, `purchase-orders`, stock and users already use a cursor; fix before the frontend builds tables on them. (2) Company setup — a fresh install has no chart of accounts (the reserved `V12__seed_accounting.sql` was never written), so the first sale fails; ship a default chart, or a setup API for organization → branch → warehouse → accounts → fiscal year. (3) A shared dev server with demo data and a login for the frontend team. Then hand V1 over. |
+| Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
+| Next action | **Frontend readiness, one plan (plan 18, not yet written), then hand V1 over:** (1) **List endpoints and pagination.** Eight document types have *no list endpoint at all* — deliveries, sales invoices, customer receipts, goods receipts, supplier invoices, supplier payments, direct purchases, journal entries (each only `GET /{id}`). Only sales orders, purchase orders, stock, reservations and the audit log use a cursor; users use a size cap, not a cursor; products, categories, customers, suppliers, batches, tax codes, UoMs, accounts, roles and recurring templates return everything unpaged. Decide one convention (spec §13.1: cursor) before the frontend builds tables. (2) **Company setup** — a fresh install has no chart of accounts (the reserved `V12__seed_accounting.sql` was never written), so the first sale fails; ship a default chart, or a setup API for organization → branch → warehouse → accounts → fiscal year. (3) **A shared dev server** with demo data and a login for the frontend team. |
 | Last updated | 2026-09-26 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **389 unit + 803 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 17. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **389 unit + 807 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 17's fix round. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -263,8 +263,8 @@ document-chain items.
 > Moved to `BACKLOG.md` → "Deferred phases" so V1 goes to the frontend first. Not cancelled; the
 > outline below stays as the starting point for its plan. Nothing here is being built now.
 
-Not deferred indefinitely — confirmed with the human this is the immediate next phase once V1
-ships, not "someday." Named `manufacturing`, not `production` (the spec's deferred list still says
+*Originally (2026-09-03) scheduled as the immediate next phase once V1 shipped; the owner parked it
+on 2026-09-26 in favour of the frontend hand-off (above).* Named `manufacturing`, not `production` (the spec's deferred list still says
 "Production"; that collides with this project's constant use of "production" to mean the deployment
 environment — see memory `oakebase-dairy-supply-chain`). Needs Phase 3's ledgers proven first, which
 is why it isn't inside V1 itself: a work order posts to `stock_movement`/`stock_balance`, and V1's
@@ -651,6 +651,9 @@ were both mutation-tested (delete → red → restore → green).
 | 2026-09-25 | **No commercial minimum-shelf-life-on-delivery rule** (plan 11, open question 1). Owner: not required today, may be later. | The existing floor stays — a batch must not expire before the reservation hold ends. A real "at least N days left" contract becomes its own plan (a per-customer or per-product setting passed into `reserve()`); nothing speculative now. |
 | 2026-09-25 | **A loss adjustment may drop on-hand below what's reserved** (plan 11, open question 2 — reverses its *refuse* default). Plan 17. `ADJUSTMENT_OUT` skips the reserved floor; transfers out and ledger `ISSUE`s keep it; the negative-stock policy still applies. Reservations are left untouched. | A spoilage or theft has already happened; refusing to record it only makes the books disagree with the shelf. The order finds out at delivery. Found while implementing: `consumeReservation` never checked the negative-stock policy (a hold used to prove the goods were there), so it now does — otherwise delivering a full hold after a loss would silently take a deny-negative warehouse below zero. |
 | 2026-09-26 | **Phase 6 (Manufacturing) and VAT moved to BACKLOG → "Deferred phases".** Next is frontend readiness (pagination convention, company setup / default chart of accounts, a shared dev server), then the V1 hand-off. | Owner's call: get V1 into the frontend's hands before adding a new module. Manufacturing was scheduled as V1.1 straight after V1; VAT was already deferred to v2 (Q-1). Neither is cancelled. |
+| 2026-09-26 | **A goods-receipt reversal may drop on-hand below what's reserved** (plan 17 fix round, owner). New published `StockLedger.reverseReceipt`; `StockLedger.post` is unchanged and keeps the floor. | A reversal removes stock that should never have been booked — refusing it left phantom units on the books whenever a loss had eaten into a hold (module-auditor, reproduced). Kept as a separate method so a future caller of `post` (manufacturing consuming raw milk) doesn't inherit the bypass by accident. |
+| 2026-09-26 | **Stock in an EXPIRED or BLOCKED batch can be written off, any reason** (plan 17 fix round, owner). Transfers out and sales still refuse those batches. | Expired stock is the most common dairy loss and could not be recorded at all — the batch-status check applied to every adjustment out (module-auditor, reproduced; pre-existing, not introduced by plan 17). |
+| 2026-09-26 | **Spec deviation: `StockBalance` "reserved ≤ on-hand" is no longer an invariant** (spec §StockBalance row and §14.2 amended in place, marked). A new hold still never exceeds what is on hand. | Consequence of plan 17's owner decisions. Recorded here because CLAUDE.md makes the spec authoritative and the first commit changed the behaviour without amending it (definition-of-done-auditor). |
 
 Deferred, unchanged from the plan: `stock_reservation` + expiry sweep (its own later plan, before
 `sales`), FEFO picking, the automatic `ACTIVE -> EXPIRED` batch transition, `RECEIPT`/`ISSUE` HTTP
@@ -2017,7 +2020,7 @@ delivery-date price being picked. Cosmetic only: the first draft response shows 
 
 **Plan 17 (2026-09-26)** — both plan-11 owner questions answered (decision log above). A loss
 (`ADJUSTMENT_OUT`) may now drop on-hand below what's reserved, via a new `StockBalance.adjustOut`;
-`issue()` (walk-ins, transfers out) keeps the reserved floor. Found while implementing and fixed in
+`issue()` (transfers out, ledger issues) keeps the reserved floor. Found while implementing and fixed in
 the same slice: `consumeReservation` never checked the negative-stock policy, so delivering a full
 hold after a loss would have silently driven a deny-negative warehouse below zero — it now refuses
 with `INVENTORY.INSUFFICIENT_STOCK`. Tests: four `InventoryRulesTest` cases, one
@@ -2031,6 +2034,34 @@ back through `issue()`, and removing the new consume guard, each fail the integr
 frontend readiness — see the checkpoint table at the top.
 
 **Verified:** full `./mvnw clean verify` green — 389 unit + 803 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
+
+---
+
+### 2026-09-26 — plan 17 fix round, after `module-auditor` and `definition-of-done-auditor`
+
+Both audits ran on plan 17 (`c7741b1`), each in its own copy of the repo. Verdicts: module-auditor
+no critical/high; definition-of-done GO with recorded gaps. Both reproduced the same real bug, and
+the owner decided two policy questions the module-auditor raised. Everything is in plan 17's
+"Fix round" section; in short:
+
+- **Fixed — aggregate availability undercount:** a batch holding more than its on-hand counted
+  negative and hid stock on other batches, so a delivery reversal re-held too little. Clamped per
+  batch at zero, matching `reserve()`.
+- **Owner: allow a receipt reversal below reserved** (new `StockLedger.reverseReceipt`) and **allow
+  writing off EXPIRED/BLOCKED batches** (any reason; transfers and sales still refused).
+- **Tests made real:** five new or rewritten cases (two-batch availability, allow-negative consume,
+  expired/blocked write-off, receipt reversal, loss-below-reserved in the reconciliation test with
+  Test 2 asserted) and the concurrency test made deterministic (reserve forced first — its latch
+  version stayed green with plan 17 reverted). Five mutations, each reverted on its own, each red.
+  `InventoryApiIT`'s two batch-status tests now assert the refusal on a transfer out.
+- **Docs:** the spec amended and the deviation recorded; stale javadocs, the `INSUFFICIENT_STOCK`
+  description (catalog regenerated) and plan 11's Tests section corrected; this file's Phase 6
+  contradiction removed and "Next action" corrected — the audit found users are size-capped, not
+  cursor-paged, and eight document types have no list endpoint at all.
+- **BACKLOG:** new `inventory` section — no alert when on-hand drops below reserved; the error's
+  details lack productId/batchId.
+
+**Verified:** full `./mvnw clean verify` green — 389 unit + 807 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
 
 ---
 

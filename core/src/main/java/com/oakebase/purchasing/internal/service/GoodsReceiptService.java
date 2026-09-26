@@ -272,7 +272,7 @@ public class GoodsReceiptService {
                                 Comparator.nullsFirst(Comparator.naturalOrder())))
                 .toList();
         for (GoodsReceiptLine line : lockOrderedForReversal) {
-            stockLedger.post(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
+            stockLedger.reverseReceipt(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(), MovementType.ISSUE,
                     "GRN", saved.getId(), saved.getOccurredAt()));
         }

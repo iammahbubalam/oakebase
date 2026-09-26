@@ -18,14 +18,16 @@ public interface StockAvailabilityQuery {
     /** Zero for a warehouse/product/batch combination with no balance row at all — never an error. */
     BigDecimal onHand(UUID warehouseId, UUID productId, UUID batchId);
 
-    /** On-hand minus reserved. */
+    /** On-hand minus reserved. Can be negative: since plan 17 a recorded loss may leave a row
+     *  holding more than it has on hand. */
     BigDecimal available(UUID warehouseId, UUID productId, UUID batchId);
 
     /**
      * Sum of {@link #available} across every {@code ACTIVE} batch of a batch-tracked product, or
      * the single nil-sentinel row for an untracked one — what a sales availability check actually
      * needs (plan 09's "Out of scope," built in plan 11 once reservations exist to make "available"
-     * mean something other than "on hand").
+     * mean something other than "on hand"). Each batch counts as at least zero, the same as
+     * {@code reserve} — see {@link #availableAcrossBatchesNotExpiringBefore}.
      */
     BigDecimal availableAcrossBatches(UUID warehouseId, UUID productId);
 
@@ -39,7 +41,9 @@ public interface StockAvailabilityQuery {
      * still watch {@code reserve} throw {@code INSUFFICIENT_STOCK} on stock this method just said
      * was there (module-auditor/definition-of-done-auditor, third pass, live — a short-shelf-life
      * batch reversal refused outright with a misleading message, since the reversal was, if
-     * anything, adding stock back).
+     * anything, adding stock back). Each batch counts as at least zero — since plan 17 a batch can
+     * hold more than it has on hand, and {@code reserve} never draws a negative amount from one, so
+     * summing raw per-batch figures would hide stock on the other batches.
      */
     BigDecimal availableAcrossBatchesNotExpiringBefore(UUID warehouseId, UUID productId,
                                                         Instant notExpiringBefore);

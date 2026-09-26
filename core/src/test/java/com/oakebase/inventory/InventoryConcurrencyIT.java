@@ -353,63 +353,66 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         assertThat(reserved).isEqualByComparingTo("10");
     }
 
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
+    private int lockWaiters() {
+        return jdbc.queryForObject("""
+                select count(*) from pg_stat_activity
+                where wait_event_type = 'Lock' and datname = current_database()
+                  and cardinality(pg_blocking_pids(pid)) > 0
+                """, Integer.class);
+    }
+
+    private void awaitWaiters(int n) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (lockWaiters() < n) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("never saw " + n + " lock waiters");
+            }
+            Thread.sleep(20);
+        }
+    }
+
     @Test
-    @DisplayName("a concurrent reserve() and a manual ADJUSTMENT_OUT on the same balance serialise — the loss is always recorded, the reservation succeeds only if it got there first")
+    @DisplayName("plan 17: a reserve() and a loss ADJUSTMENT_OUT on the same balance, reserve forced "
+            + "first — they serialise, and the loss still lands, leaving on-hand below the hold")
     void reserveVersusAdjustmentSerialises() throws Exception {
         inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
                 new BigDecimal("20"), BigDecimal.ONE, AdjustmentReason.OPENING_BALANCE, null, null)));
 
-        java.util.concurrent.atomic.AtomicBoolean reserveRefused = new java.util.concurrent.atomic.AtomicBoolean();
-        CountDownLatch bothReady = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-
-        Callable<Object> reserveAttempt = () -> {
-            authenticateCurrentThread();
-            bothReady.countDown();
-            go.await();
-            try {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        // Deterministic, not a latch race: a raw connection holds the balance row; reserve queues
+        // on it first, then the adjustment queues behind it, then the row is released. Postgres
+        // serves the queue in order, so reserve always runs first — the only order plan 17 changes
+        // (adjust-first refuses the reservation, as it always did). An earlier latch version let
+        // adjust win every time in practice and passed with plan 17 reverted.
+        try (java.sql.Connection blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            try (java.sql.PreparedStatement ps = blocker.prepareStatement("""
+                    select 1 from inventory.stock_balance
+                    where warehouse_id = ? and product_id = ? for update""")) {
+                ps.setObject(1, warehouse);
+                ps.setObject(2, product);
+                ps.executeQuery();
+            }
+            Future<Object> reserveFuture = pool.submit(() -> {
+                authenticateCurrentThread();
                 return inTransaction(() -> reserve(new ReserveStockCommand(warehouse, product, null,
                         new BigDecimal("15"), "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(),
                         java.time.Instant.now().plusSeconds(3600))));
-            } catch (DomainException e) {
-                return e;
-            }
-        };
-        Callable<Object> adjustAttempt = () -> {
-            authenticateCurrentThread();
-            bothReady.countDown();
-            go.await();
-            try {
+            });
+            awaitWaiters(1);
+            Future<Object> adjustFuture = pool.submit(() -> {
+                authenticateCurrentThread();
                 return inTransaction(() -> adjust(new AdjustStockCommand(warehouse, product, null,
                         new BigDecimal("-10"), BigDecimal.ZERO, AdjustmentReason.WASTAGE, null, null)));
-            } catch (DomainException e) {
-                return e;
-            }
-        };
+            });
+            awaitWaiters(2);
+            blocker.rollback();
 
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        try {
-            Future<Object> reserveFuture = pool.submit(reserveAttempt);
-            Future<Object> adjustFuture = pool.submit(adjustAttempt);
-
-            assertThat(bothReady.await(5, TimeUnit.SECONDS)).isTrue();
-            go.countDown();
-
-            Object reserveResult = reserveFuture.get(10, TimeUnit.SECONDS);
-            Object adjustResult = adjustFuture.get(10, TimeUnit.SECONDS);
-
-            // Both take the same stock_balance row lock (spec §14.2), so they serialise rather
-            // than interleave — which one gets there first is not determined by this test. Plan 17:
-            // a recorded loss is never refused for eating into a reservation, so the wastage always
-            // lands. reserve-first: 15 reserved of 20, then on-hand drops to 10 — 15 held against
-            // 10, legitimately. adjust-first: on-hand drops to 10 with nothing reserved, and the
-            // reservation (needs 15, only 10 available) is refused. What must never happen is a
-            // lost update: both committing against the same stale row.
-            assertThat(adjustResult).as("the loss is always recorded").isNotInstanceOf(DomainException.class);
-            if (reserveResult instanceof DomainException loser) {
-                assertThat(loser.errorCode().code()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
-                reserveRefused.set(true);
-            }
+            reserveFuture.get(10, TimeUnit.SECONDS);
+            adjustFuture.get(10, TimeUnit.SECONDS);
         } finally {
             pool.shutdownNow();
         }
@@ -422,8 +425,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
                 SELECT quantity_reserved FROM inventory.stock_balance
                 WHERE warehouse_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
-        assertThat(onHand).as("the wastage applied exactly once").isEqualByComparingTo("10");
-        assertThat(reserved).as("reserved is the full hold if reserve won, nothing if it lost")
-                .isEqualByComparingTo(reserveRefused.get() ? "0" : "15");
+        assertThat(reserved).as("the hold landed first and is untouched").isEqualByComparingTo("15");
+        assertThat(onHand).as("the loss landed exactly once, below the hold").isEqualByComparingTo("10");
     }
 }

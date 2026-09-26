@@ -561,7 +561,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("issuing against a blocked batch is refused")
+        @DisplayName("a blocked batch cannot be moved out, but its stock can still be written off (plan 17 fix round)")
         void issueAgainstBlockedBatchRefused() throws Exception {
             String batchId = createBatch().get("id").stringValue();
             adjust("""
@@ -570,17 +570,22 @@ class InventoryApiIT extends AbstractIntegrationTest {
                     """.formatted(warehouseA, trackedProduct, batchId));
             perform(post(BATCHES + "/" + batchId + "/block"));
 
-            MvcResult result = postLedger(ADJUSTMENTS, """
+            MvcResult transfer = postLedger(TRANSFERS, """
+                    {"productId":"%s","batchId":"%s","quantity":1,
+                     "fromWarehouseId":"%s","toWarehouseId":"%s"}
+                    """.formatted(trackedProduct, batchId, warehouseA, warehouseB));
+            assertThat(transfer.getResponse().getStatus()).isEqualTo(409);
+            assertThat(body(transfer).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
+
+            MvcResult writeOff = postLedger(ADJUSTMENTS, """
                     {"warehouseId":"%s","productId":"%s","batchId":"%s",
                      "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
                     """.formatted(warehouseA, trackedProduct, batchId));
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
+            assertThat(writeOff.getResponse().getStatus()).isEqualTo(201);
         }
 
         @Test
-        @DisplayName("an EXPIRED batch cannot be blocked, activated, or issued from — seeded directly, since nothing in this slice produces EXPIRED on its own")
+        @DisplayName("an EXPIRED batch cannot be blocked, activated, or moved out — seeded directly, since nothing in this slice produces EXPIRED on its own")
         void expiredBatchIsTerminal() throws Exception {
             UUID batchId = jdbc.queryForObject("""
                     INSERT INTO inventory.batch (product_id, batch_no, status)
@@ -595,10 +600,12 @@ class InventoryApiIT extends AbstractIntegrationTest {
             assertThat(activateResult.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(activateResult).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_EXPIRED");
 
-            MvcResult issueResult = postLedger(ADJUSTMENTS, """
-                    {"warehouseId":"%s","productId":"%s","batchId":"%s",
-                     "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
-                    """.formatted(warehouseA, trackedProduct, batchId));
+            // Moving it out is refused; writing its stock off is allowed (plan 17 fix round) —
+            // covered with real stock in ReservationPublishedApiIT.expiredAndBlockedBatchesCanBeWrittenOff.
+            MvcResult issueResult = postLedger(TRANSFERS, """
+                    {"productId":"%s","batchId":"%s","quantity":1,
+                     "fromWarehouseId":"%s","toWarehouseId":"%s"}
+                    """.formatted(trackedProduct, batchId, warehouseA, warehouseB));
             assertThat(issueResult.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(issueResult).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
         }

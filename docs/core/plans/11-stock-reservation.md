@@ -433,7 +433,8 @@ silently inherited a second time.
   the last unit of one batch: one succeeds, one gets `INSUFFICIENT_STOCK`, `quantity_reserved` never
   exceeds `quantity_on_hand`. A second case: a concurrent `reserve()` and a manual `ADJUSTMENT_OUT`
   on the same balance row serialise on the identical lock, and the adjustment is refused cleanly
-  (open question 2's default) rather than hitting a database constraint.
+  (open question 2's default) rather than hitting a database constraint. *(Superseded by plan 17, 2026-09-26: the
+  adjustment is now always recorded; the test forces reserve-first and asserts on-hand 10, held 15.)*
 - **Reservation-balance reconciliation** — for a given balance row, sum of every `ACTIVE`
   reservation's `quantity` equals that row's `quantity_reserved`, asserted after a mixed sequence
   of `reserve`/`consume` (full and partial)/`release`/`expire`.
