@@ -155,3 +155,9 @@ untouched".
 **Left in BACKLOG:** an alert or report when on-hand drops below reserved (today the order finds
 out at delivery); `INSUFFICIENT_STOCK` details carry no productId/batchId, so a multi-line delivery
 can't tell which line was short.
+
+**Definition-of-done re-run (2026-09-26): GO.** Closed its remaining gaps: a test for a receipt
+reversal from an EXPIRED batch, and an ArchUnit rule so only `purchasing` may call
+`StockLedger.reverseReceipt`. By design, not a defect: a manual adjustment out (any reason) can
+remove reserved or blocked-batch stock with only the adjust permission — the owner's decision,
+and every adjustment is audit-logged. **Plan 17: done, with recorded gaps (BACKLOG `inventory`).**

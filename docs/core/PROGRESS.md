@@ -4,11 +4,11 @@
 
 | | |
 |---|---|
-| Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
+| Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits; definition-of-done re-run **GO — plan 17 done with recorded gaps** (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
 | Next action | **Frontend readiness, one plan (plan 18, not yet written), then hand V1 over:** (1) **List endpoints and pagination.** Eight document types have *no list endpoint at all* — deliveries, sales invoices, customer receipts, goods receipts, supplier invoices, supplier payments, direct purchases, journal entries (each only `GET /{id}`). Only sales orders, purchase orders, stock, reservations and the audit log use a cursor; users use a size cap, not a cursor; products, categories, customers, suppliers, batches, tax codes, UoMs, accounts, roles and recurring templates return everything unpaged. Decide one convention (spec §13.1: cursor) before the frontend builds tables. (2) **Company setup** — a fresh install has no chart of accounts (the reserved `V12__seed_accounting.sql` was never written), so the first sale fails; ship a default chart, or a setup API for organization → branch → warehouse → accounts → fiscal year. (3) **A shared dev server** with demo data and a login for the frontend team. |
 | Last updated | 2026-09-26 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **389 unit + 807 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 17's fix round. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **390 unit + 808 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-09-26 after plan 17's definition-of-done re-run. |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -2060,6 +2060,13 @@ the owner decided two policy questions the module-auditor raised. Everything is 
   cursor-paged, and eight document types have no list endpoint at all.
 - **BACKLOG:** new `inventory` section — no alert when on-hand drops below reserved; the error's
   details lack productId/batchId.
+- **Definition-of-done re-run on the fix round: GO.** Its one medium gap — nothing tested that a
+  receipt reversal works from an EXPIRED batch — closed with `receiptReversalFromAnExpiredBatch`;
+  its minor note that only convention kept other modules off `reverseReceipt` closed with a
+  `ModuleBoundaryTest` rule (only `purchasing`/`inventory` may call it). Both mutation-checked
+  red. Two stale "walk-in" test names renamed. Accepted by design, recorded: a manual
+  `ADJUSTMENT_OUT` (e.g. reason `OTHER`) can remove reserved or blocked-batch stock with only the
+  adjust permission — the owner's decision, and audit-logged. **Plan 17 is done, with recorded gaps.**
 
 **Verified:** full `./mvnw clean verify` green — 389 unit + 807 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
 

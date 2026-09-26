@@ -649,7 +649,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     // ---------------------------------------------------------------- unreserved issue vs a hold
 
     @Test
-    @DisplayName("a walk-in ISSUE with no reservation against a balance with more reserved than it would leave on hand is refused")
+    @DisplayName("an unreserved ledger ISSUE against a balance with more reserved than it would leave on hand is refused")
     void unreservedIssueCannotEatReservedStock() {
         receive(untrackedProduct, null, "20");
         reservationService.reserve(reserveCommand(untrackedProduct, null, "15", UUID.randomUUID(), UUID.randomUUID()));
@@ -665,7 +665,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a walk-in ISSUE that leaves enough for what's reserved is allowed")
+    @DisplayName("an unreserved ledger ISSUE that leaves enough for what's reserved is allowed")
     void unreservedIssueThatDoesNotTouchReservedStockIsAllowed() {
         receive(untrackedProduct, null, "20");
         reservationService.reserve(reserveCommand(untrackedProduct, null, "15", UUID.randomUUID(), UUID.randomUUID()));
@@ -937,5 +937,31 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
 
         ledger.reverseReceipt(undoFive);
         assertThat(onHandRow(untrackedProduct, null)).isEqualByComparingTo("7");
+    }
+
+    @Test
+    @DisplayName("plan 17 fix round: a receipt reversal from an EXPIRED batch goes through — an "
+            + "ordinary ledger ISSUE from the same batch is still refused")
+    void receiptReversalFromAnExpiredBatch() {
+        UUID expiredBatch = jdbc.queryForObject("""
+                INSERT INTO inventory.batch (product_id, batch_no, expires_on, status)
+                VALUES (?, ?, ?, 'EXPIRED') RETURNING id
+                """, UUID.class, trackedProduct, unique("EXPR"), LocalDate.now().minusDays(1));
+        jdbc.update("""
+                INSERT INTO inventory.stock_balance
+                    (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                VALUES (?, ?, ?, 8, 0)
+                """, warehouse, trackedProduct, expiredBatch);
+        PostMovementCommand undoFive = new PostMovementCommand(warehouse, trackedProduct,
+                expiredBatch, new BigDecimal("-5"), BigDecimal.ONE, MovementType.ISSUE, "GRN",
+                UUID.randomUUID(), Instant.now());
+
+        assertThatThrownBy(() -> ledger.post(undoFive))
+                .isInstanceOf(DomainException.class)
+                .extracting(e -> ((DomainException) e).errorCode().code())
+                .isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
+
+        ledger.reverseReceipt(undoFive);
+        assertThat(onHandRow(trackedProduct, expiredBatch)).isEqualByComparingTo("3");
     }
 }

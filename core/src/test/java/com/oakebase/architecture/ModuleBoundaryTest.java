@@ -270,6 +270,22 @@ class ModuleBoundaryTest {
                 .check(CLASSES);
     }
 
+    @Test
+    @DisplayName("only purchasing may reverse a receipt — StockLedger.reverseReceipt skips the reserved floor")
+    void onlyPurchasingReversesAReceipt() {
+        // Plan 17 fix round: reverseReceipt removes stock that never existed, so it skips the
+        // reserved floor and the batch's issuable status. Any other caller using it to issue stock
+        // would take a confirmed order's goods. Today only GoodsReceiptService.reverse needs it.
+        noClasses()
+                .that().resideOutsideOfPackages("..purchasing..", "..inventory..")
+                .should().callMethod(com.oakebase.inventory.api.command.StockLedger.class,
+                        "reverseReceipt",
+                        com.oakebase.inventory.api.command.PostMovementCommand.class)
+                .because("a receipt reversal is the only issue allowed below what is reserved")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
     // ---------------------------------------------------------------- types
 
     @Test
