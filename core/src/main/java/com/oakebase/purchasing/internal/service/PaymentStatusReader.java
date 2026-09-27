@@ -1,13 +1,13 @@
 package com.oakebase.purchasing.internal.service;
 
 import com.oakebase.accounting.api.query.LedgerQuery;
-import com.oakebase.accounting.api.view.AllocationView;
-import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.api.type.PaymentStatus;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -34,21 +34,26 @@ class PaymentStatusReader {
         this.ledger = ledger;
     }
 
-    PaymentSummary summarize(PaidDocumentType documentType, UUID documentId, UUID supplierId,
-                             BigDecimal totalAmount) {
-        BigDecimal amountPaid = BigDecimal.ZERO;
-        for (JournalEntryView entry : ledger.entriesForDocument(documentType.name(), documentId)) {
-            // module-auditor: sum allocations once per qualifying ENTRY, not once per qualifying
-            // LINE — the original nested loop re-added the entry's whole allocation total for every
-            // matching line, double-counting the instant an entry ever carried more than one.
-            boolean qualifies = entry.lines().stream()
-                    .anyMatch(line -> supplierId.equals(line.supplierId()) && line.credit().signum() > 0);
-            if (qualifies) {
-                for (AllocationView allocation : ledger.allocationsFor(entry.id())) {
-                    amountPaid = amountPaid.add(allocation.amount());
-                }
-            }
-        }
+    PaymentSummary summarize(PaidDocumentType documentType, UUID documentId, BigDecimal totalAmount) {
+        return summarizeAll(documentType, Map.of(documentId, totalAmount)).get(documentId);
+    }
+
+    /**
+     * Payment status for a whole page of documents with one ledger read (core plan 18e) —
+     * {@code LedgerQuery.amountsPaid}, the sum of allocations against each document's entries.
+     * Allocations only ever land on the supplier's own AP line (the allocation service checks it),
+     * so no per-line supplier test is needed here; the single-document form above is this with one
+     * entry, so every existing payment-status test exercises this path.
+     */
+    Map<UUID, PaymentSummary> summarizeAll(PaidDocumentType documentType, Map<UUID, BigDecimal> totalsByDocument) {
+        Map<UUID, BigDecimal> paid = ledger.amountsPaid(documentType.name(), totalsByDocument.keySet());
+        Map<UUID, PaymentSummary> summaries = new HashMap<>();
+        totalsByDocument.forEach((documentId, total) ->
+                summaries.put(documentId, summaryOf(total, paid.getOrDefault(documentId, BigDecimal.ZERO))));
+        return summaries;
+    }
+
+    private static PaymentSummary summaryOf(BigDecimal totalAmount, BigDecimal amountPaid) {
         BigDecimal outstanding = totalAmount.subtract(amountPaid);
         PaymentStatus status = amountPaid.signum() == 0 ? PaymentStatus.UNPAID
                 : outstanding.signum() <= 0 ? PaymentStatus.PAID : PaymentStatus.PARTIALLY_PAID;

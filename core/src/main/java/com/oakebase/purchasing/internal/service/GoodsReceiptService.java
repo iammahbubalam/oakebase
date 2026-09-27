@@ -10,6 +10,7 @@ import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.inventory.api.command.BatchCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
@@ -20,10 +21,13 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.purchasing.internal.domain.GoodsReceipt;
 import com.oakebase.purchasing.internal.domain.GoodsReceiptLine;
 import com.oakebase.purchasing.internal.domain.PurchaseOrder;
@@ -35,7 +39,9 @@ import com.oakebase.purchasing.internal.service.command.GoodsReceiptLineCommand;
 import com.oakebase.purchasing.internal.service.command.ReceiveGoodsCommand;
 import com.oakebase.purchasing.internal.web.response.GoodsReceiptLineResponse;
 import com.oakebase.purchasing.internal.web.response.GoodsReceiptResponse;
+import com.oakebase.supplier.api.view.SupplierSummary;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +53,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -94,6 +101,8 @@ public class GoodsReceiptService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
+    private final PurchasingLabels labels;
+    private final JdbcTemplate jdbc;
 
     GoodsReceiptService(GoodsReceiptRepository goodsReceipts, PurchaseOrderService purchaseOrders,
                        PurchasingValidation validation, ProductQuery products,
@@ -102,7 +111,10 @@ public class GoodsReceiptService {
                        PostingService posting, LedgerQuery ledger, RequiredAccounts requiredAccounts,
                        SupplierInvoiceLineRepository invoiceLines, SequenceService sequences,
                        AuthorizationService authorization, AuditLog audit,
-                       IdempotencyGuard idempotency, PurchasingMetrics metrics) {
+                       IdempotencyGuard idempotency, PurchasingMetrics metrics,
+                       PurchasingLabels labels, JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.goodsReceipts = goodsReceipts;
         this.purchaseOrders = purchaseOrders;
         this.validation = validation;
@@ -294,6 +306,30 @@ public class GoodsReceiptService {
         return toResponse(requireReadableGrn(id));
     }
 
+    /**
+     * The organization's goods receipts (reversals included, with their {@code reversalOfId}), newest first by {@code (occurred_at, id)} (core plan 18e). Out of
+     * scope reads as an empty page, indistinguishable from "none yet" (rule 16); {@code from}/{@code to}
+     * inclusive.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID branchId, UUID supplierId, UUID purchaseOrderId, Instant from, Instant to,
+                                   String cursor, int limit) {
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.goods_receipt", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId, "purchase_order_id", purchaseOrderId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, GoodsReceipt> byId = new HashMap<>();
+        goodsReceipts.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
+        List<GoodsReceiptResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "goods-receipts";
+
+
     // ---------------------------------------------------------------- helpers
 
     /** Dr Inventory / Cr GRNI, one entry per receipt — the standard posting (spec §9.6). GRNI is
@@ -369,18 +405,32 @@ public class GoodsReceiptService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private static GoodsReceiptResponse toResponse(GoodsReceipt receipt) {
-        List<GoodsReceiptLineResponse> lines = receipt.getLines().stream()
-                .map(GoodsReceiptService::toResponse).toList();
-        return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
-                receipt.getBranchId(), receipt.getWarehouseId(), receipt.getSupplierId(),
-                receipt.getPurchaseOrderId(), receipt.getGrnNo(), receipt.getReversalOfId(),
-                receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), lines);
+    private GoodsReceiptResponse toResponse(GoodsReceipt receipt) {
+        return toResponses(List.of(receipt)).getFirst();
     }
 
-    private static GoodsReceiptLineResponse toResponse(GoodsReceiptLine line) {
-        return new GoodsReceiptLineResponse(line.getId(), line.getPurchaseOrderLineId(),
-                line.getLineNo(), line.getProductId(), line.getUomId(), resolvedBatchId(line),
-                line.getQuantity(), line.getUnitCost());
+    /** Every code and name the page shows, resolved once for the whole page (one lookup per type). */
+    private List<GoodsReceiptResponse> toResponses(List<GoodsReceipt> page) {
+        PurchasingLabels.Request request = labels.request();
+        for (GoodsReceipt receipt : page) {
+            request.branch(receipt.getBranchId()).warehouse(receipt.getWarehouseId()).supplier(receipt.getSupplierId());
+            receipt.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
+        }
+        PurchasingLabels.Labels names = request.resolve();
+        return page.stream().map(receipt -> {
+            SupplierSummary supplier = names.supplier(receipt.getSupplierId());
+            List<GoodsReceiptLineResponse> lines = receipt.getLines().stream().map(line -> {
+                ProductSummary product = names.product(line.getProductId());
+                return new GoodsReceiptLineResponse(line.getId(), line.getPurchaseOrderLineId(), line.getLineNo(),
+                        line.getProductId(), product.code(), product.name(), line.getUomId(),
+                        names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(), line.getUnitCost());
+            }).toList();
+            return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
+                    receipt.getBranchId(), names.branch(receipt.getBranchId()).code(),
+                    receipt.getWarehouseId(), names.warehouse(receipt.getWarehouseId()).code(),
+                    receipt.getSupplierId(), supplier.code(), supplier.name(),
+                    receipt.getPurchaseOrderId(), receipt.getGrnNo(), receipt.getReversalOfId(),
+                    receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), lines);
+        }).toList();
     }
 }

@@ -9,24 +9,32 @@ import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
+import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.internal.domain.SupplierPayment;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.SupplierPaymentRepository;
 import com.oakebase.purchasing.internal.service.command.RecordSupplierPaymentCommand;
 import com.oakebase.purchasing.internal.web.response.SupplierPaymentResponse;
+import com.oakebase.supplier.api.view.SupplierSummary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -59,12 +67,17 @@ public class SupplierPaymentService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
+    private final PurchasingLabels labels;
+    private final JdbcTemplate jdbc;
 
     SupplierPaymentService(SupplierPaymentRepository payments, PurchasingValidation validation,
                           RequiredAccounts requiredAccounts, PostingService posting,
                           LedgerQuery ledger, PaymentAllocationService allocations,
                           SequenceService sequences, AuthorizationService authorization,
-                          AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics) {
+                          AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics,
+                       PurchasingLabels labels, JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.payments = payments;
         this.validation = validation;
         this.requiredAccounts = requiredAccounts;
@@ -103,7 +116,8 @@ public class SupplierPaymentService {
         allocations.allocate(paymentEntry.id(), invoiceEntryId, null, command.supplierId(),
                 payment.getAmount(), authorization.current().id());
         metrics.documentPosted("supplier_payment");
-        return toResponse(payment, command.paidDocumentType(), command.paidDocumentId());
+        return toResponses(List.of(payment), Map.of(payment.getId(),
+                new PaidDocumentView(command.paidDocumentType().name(), command.paidDocumentId()))).getFirst();
     }
 
     /** Resolves {@code paidDocumentType}/{@code paidDocumentId} to the one journal entry it posted,
@@ -128,16 +142,56 @@ public class SupplierPaymentService {
     // ---------------------------------------------------------------- queries
 
     public SupplierPaymentResponse getById(UUID id) {
-        SupplierPayment payment = requireReadable(id);
-        JournalEntryView paymentEntry = ledger.entriesForDocument(SourceDocType.PAYMENT, payment.getId())
-                .stream().findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "supplier payment " + id + " was never posted to the ledger"));
-        JournalEntryView invoiceEntry = ledger.entryForPayment(paymentEntry.id())
-                .orElseThrow(() -> new IllegalStateException(
-                        "supplier payment " + id + " has no allocation recorded against it"));
-        return toResponse(payment, PaidDocumentType.valueOf(invoiceEntry.sourceDocType()),
-                invoiceEntry.sourceDocId());
+        return toResponses(List.of(requireReadable(id))).getFirst();
+    }
+
+    /**
+     * The organization's supplier payments, each naming the document it paid (one ledger read per page), newest first by {@code (occurred_at, id)} (core plan 18e). Out of
+     * scope reads as an empty page, indistinguishable from "none yet" (rule 16); {@code from}/{@code to}
+     * inclusive.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<SupplierPaymentResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
+                                   String cursor, int limit) {
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_payment", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, SupplierPayment> byId = new HashMap<>();
+        payments.findAllById(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
+        List<SupplierPaymentResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "supplier-payments";
+
+    /** Every payment writes its allocation in the same transaction as its posting (rule 6), so a
+     *  payment the ledger cannot name a paid document for is a data-integrity fault. */
+    private List<SupplierPaymentResponse> toResponses(List<SupplierPayment> page) {
+        return toResponses(page, ledger.paidDocuments(SourceDocType.PAYMENT,
+                page.stream().map(SupplierPayment::getId).toList()));
+    }
+
+    private List<SupplierPaymentResponse> toResponses(List<SupplierPayment> page, Map<UUID, PaidDocumentView> paid) {
+        PurchasingLabels.Request request = labels.request();
+        page.forEach(payment -> request.branch(payment.getBranchId()).supplier(payment.getSupplierId()));
+        PurchasingLabels.Labels names = request.resolve();
+        return page.stream().map(payment -> {
+            PaidDocumentView document = paid.get(payment.getId());
+            if (document == null) {
+                throw new IllegalStateException("supplier payment " + payment.getId()
+                        + " has no allocation recorded against it");
+            }
+            SupplierSummary supplier = names.supplier(payment.getSupplierId());
+            return new SupplierPaymentResponse(payment.getId(), payment.getOrganizationId(),
+                    payment.getBranchId(), names.branch(payment.getBranchId()).code(), payment.getSupplierId(),
+                    supplier.code(), supplier.name(), payment.getPaymentNo(), payment.getAmount(),
+                    payment.getPaymentMethod(), payment.getReference(), payment.getOccurredAt(), payment.getMemo(),
+                    payment.getCreatedAt(), PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
+        }).toList();
     }
 
     // ---------------------------------------------------------------- helpers
@@ -174,15 +228,5 @@ public class SupplierPaymentService {
 
     private String scopedKey(String idempotencyKey) {
         return authorization.current().id() + ":" + idempotencyKey;
-    }
-
-    private static SupplierPaymentResponse toResponse(SupplierPayment payment,
-                                                       PaidDocumentType paidDocumentType,
-                                                       UUID paidDocumentId) {
-        return new SupplierPaymentResponse(payment.getId(), payment.getOrganizationId(),
-                payment.getBranchId(), payment.getSupplierId(), payment.getPaymentNo(),
-                payment.getAmount(), payment.getPaymentMethod(), payment.getReference(),
-                payment.getOccurredAt(), payment.getMemo(), payment.getCreatedAt(),
-                paidDocumentType, paidDocumentId);
     }
 }

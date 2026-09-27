@@ -4,6 +4,8 @@ import com.oakebase.purchasing.internal.domain.GoodsReceipt;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,4 +20,8 @@ public interface GoodsReceiptRepository extends JpaRepository<GoodsReceipt, UUID
      *  too, so no separate organization lookup is needed. */
     @Query("select r.supplierId from GoodsReceipt r where r.id = :id")
     Optional<UUID> findSupplierIdById(UUID id);
+
+    /** A page's documents with their lines in one query — the list endpoint's second step (core plan 18e). */
+    @Query("select distinct d from GoodsReceipt d left join fetch d.lines where d.id in :ids")
+    List<GoodsReceipt> findAllWithLinesByIdIn(Collection<UUID> ids);
 }

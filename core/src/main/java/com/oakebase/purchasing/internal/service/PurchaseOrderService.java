@@ -1,7 +1,5 @@
 package com.oakebase.purchasing.internal.service;
 
-import com.oakebase.platform.api.web.CursorPage;
-import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
@@ -13,10 +11,12 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.purchasing.api.type.PurchaseOrderStatus;
 import com.oakebase.purchasing.internal.domain.PurchaseOrder;
 import com.oakebase.purchasing.internal.domain.PurchaseOrderLine;
 import com.oakebase.purchasing.internal.domain.PurchaseOrderLineSpec;
-import com.oakebase.purchasing.api.type.PurchaseOrderStatus;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.PurchaseOrderRepository;
 import com.oakebase.purchasing.internal.service.command.CreatePurchaseOrderCommand;

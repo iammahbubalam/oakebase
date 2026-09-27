@@ -1,14 +1,14 @@
 package com.oakebase.purchasing.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.purchasing.internal.service.DirectPurchaseService;
 import com.oakebase.purchasing.internal.web.request.RecordDirectPurchaseRequest;
 import com.oakebase.purchasing.internal.web.response.DirectPurchaseResponse;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,9 +16,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -54,6 +57,19 @@ class DirectPurchaseController {
                 .location(UriComponentsBuilder.fromPath("/api/v1/direct-purchases/{id}")
                         .buildAndExpand(result.body().id()).toUri())
                 .body(result.body());
+    }
+
+    /** Direct purchases with live payment status. Newest first; every filter optional, {@code from}/{@code to} inclusive (core plan 18e). */
+    @GetMapping
+    CursorPage<DirectPurchaseResponse> list(
+            @RequestParam UUID organizationId,
+            @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID supplierId,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "50") int limit) {
+        return purchases.list(organizationId, branchId, supplierId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

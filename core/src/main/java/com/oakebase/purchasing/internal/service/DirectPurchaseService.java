@@ -8,6 +8,7 @@ import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.inventory.api.command.BatchCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
@@ -18,10 +19,13 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.internal.domain.DirectPurchase.DirectPurchaseLineSpec;
 import com.oakebase.purchasing.internal.domain.DirectPurchase;
@@ -33,15 +37,19 @@ import com.oakebase.purchasing.internal.service.command.DirectPurchaseLineComman
 import com.oakebase.purchasing.internal.service.command.RecordDirectPurchaseCommand;
 import com.oakebase.purchasing.internal.web.response.DirectPurchaseLineResponse;
 import com.oakebase.purchasing.internal.web.response.DirectPurchaseResponse;
+import com.oakebase.supplier.api.view.SupplierSummary;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -78,6 +86,8 @@ public class DirectPurchaseService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
+    private final PurchasingLabels labels;
+    private final JdbcTemplate jdbc;
 
     DirectPurchaseService(DirectPurchaseRepository purchases, PurchasingValidation validation,
                          ProductQuery products, UomConverter uomConverter, BatchCommand batches,
@@ -85,7 +95,10 @@ public class DirectPurchaseService {
                          PostingService posting, RequiredAccounts requiredAccounts,
                          PaymentStatusReader paymentStatusReader, SequenceService sequences,
                          AuthorizationService authorization, AuditLog audit,
-                         IdempotencyGuard idempotency, PurchasingMetrics metrics) {
+                         IdempotencyGuard idempotency, PurchasingMetrics metrics,
+                       PurchasingLabels labels, JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.purchases = purchases;
         this.validation = validation;
         this.products = products;
@@ -186,6 +199,30 @@ public class DirectPurchaseService {
         return toResponse(requireReadable(id));
     }
 
+    /**
+     * The organization's direct purchases, each with its live payment status, newest first by {@code (occurred_at, id)} (core plan 18e). Out of
+     * scope reads as an empty page, indistinguishable from "none yet" (rule 16); {@code from}/{@code to}
+     * inclusive.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<DirectPurchaseResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
+                                   String cursor, int limit) {
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.direct_purchase", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, DirectPurchase> byId = new HashMap<>();
+        purchases.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
+        List<DirectPurchaseResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "direct-purchases";
+
+
     // ---------------------------------------------------------------- helpers
 
     /** Plan 13: always {@code Dr Inventory / Cr AP_CONTROL[supplier]} for the full amount — a
@@ -244,19 +281,35 @@ public class DirectPurchaseService {
     }
 
     private DirectPurchaseResponse toResponse(DirectPurchase purchase) {
-        List<DirectPurchaseLineResponse> lines = purchase.getLines().stream()
-                .map(DirectPurchaseService::toResponse).toList();
-        PaymentSummary summary = paymentStatusReader.summarize(
-                PaidDocumentType.DIRECT_PURCHASE, purchase.getId(), purchase.getSupplierId(),
-                purchase.total());
-        return new DirectPurchaseResponse(purchase.getId(), purchase.getOrganizationId(),
-                purchase.getBranchId(), purchase.getWarehouseId(), purchase.getSupplierId(),
-                purchase.getReferenceNo(), purchase.getOccurredAt(), purchase.getMemo(),
-                purchase.getCreatedAt(), summary.status(), summary.amountOutstanding(), lines);
+        return toResponses(List.of(purchase)).getFirst();
     }
 
-    private static DirectPurchaseLineResponse toResponse(DirectPurchaseLine line) {
-        return new DirectPurchaseLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
-                line.getUomId(), resolvedBatchId(line), line.getQuantity(), line.getUnitCost());
+    /** A page with one lookup per referenced type: payment status (one ledger read), then names. */
+    private List<DirectPurchaseResponse> toResponses(List<DirectPurchase> page) {
+        Map<UUID, BigDecimal> totals = new HashMap<>();
+        page.forEach(purchase -> totals.put(purchase.getId(), purchase.total()));
+        Map<UUID, PaymentSummary> payments = paymentStatusReader.summarizeAll(PaidDocumentType.DIRECT_PURCHASE, totals);
+        PurchasingLabels.Request request = labels.request();
+        for (DirectPurchase purchase : page) {
+            request.branch(purchase.getBranchId()).warehouse(purchase.getWarehouseId()).supplier(purchase.getSupplierId());
+            purchase.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
+        }
+        PurchasingLabels.Labels names = request.resolve();
+        return page.stream().map(purchase -> {
+            SupplierSummary supplier = names.supplier(purchase.getSupplierId());
+            PaymentSummary summary = payments.get(purchase.getId());
+            List<DirectPurchaseLineResponse> lines = purchase.getLines().stream().map(line -> {
+                ProductSummary product = names.product(line.getProductId());
+                return new DirectPurchaseLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
+                        product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
+                        resolvedBatchId(line), line.getQuantity(), line.getUnitCost());
+            }).toList();
+            return new DirectPurchaseResponse(purchase.getId(), purchase.getOrganizationId(),
+                    purchase.getBranchId(), names.branch(purchase.getBranchId()).code(),
+                    purchase.getWarehouseId(), names.warehouse(purchase.getWarehouseId()).code(),
+                    purchase.getSupplierId(), supplier.code(), supplier.name(), purchase.getReferenceNo(),
+                    purchase.getOccurredAt(), purchase.getMemo(), purchase.getCreatedAt(), summary.status(),
+                    summary.amountOutstanding(), lines);
+        }).toList();
     }
 }

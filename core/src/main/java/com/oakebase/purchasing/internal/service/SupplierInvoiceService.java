@@ -6,15 +6,19 @@ import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.TaxCodeView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.purchasing.api.type.PaidDocumentType;
 import com.oakebase.purchasing.internal.domain.GoodsReceiptLine;
 import com.oakebase.purchasing.internal.domain.SupplierInvoice.SupplierInvoiceLineSpec;
@@ -31,15 +35,19 @@ import com.oakebase.purchasing.internal.service.command.SupplierInvoiceLineComma
 import com.oakebase.purchasing.internal.web.response.SupplierInvoiceLineResponse;
 import com.oakebase.purchasing.internal.web.response.SupplierInvoiceResponse;
 import com.oakebase.supplier.api.query.SupplierQuery;
+import com.oakebase.supplier.api.view.SupplierSummary;
 import com.oakebase.supplier.api.view.SupplierView;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +94,8 @@ public class SupplierInvoiceService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
+    private final PurchasingLabels labels;
+    private final JdbcTemplate jdbc;
 
     SupplierInvoiceService(SupplierInvoiceRepository invoices, SupplierInvoiceLineRepository invoiceLines,
                           GoodsReceiptRepository goodsReceipts, GoodsReceiptLineRepository goodsReceiptLines,
@@ -93,7 +103,10 @@ public class SupplierInvoiceService {
                           RequiredAccounts requiredAccounts, PaymentStatusReader paymentStatusReader,
                           PostingService posting, SequenceService sequences,
                           AuthorizationService authorization, AuditLog audit,
-                          IdempotencyGuard idempotency, PurchasingMetrics metrics) {
+                          IdempotencyGuard idempotency, PurchasingMetrics metrics,
+                       PurchasingLabels labels, JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.invoices = invoices;
         this.invoiceLines = invoiceLines;
         this.goodsReceipts = goodsReceipts;
@@ -235,6 +248,30 @@ public class SupplierInvoiceService {
         return toResponse(requireReadable(id));
     }
 
+    /**
+     * The organization's supplier invoices, each with its live payment status, newest first by {@code (occurred_at, id)} (core plan 18e). Out of
+     * scope reads as an empty page, indistinguishable from "none yet" (rule 16); {@code from}/{@code to}
+     * inclusive.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<SupplierInvoiceResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
+                                   String cursor, int limit) {
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_invoice", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, SupplierInvoice> byId = new HashMap<>();
+        invoices.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
+        List<SupplierInvoiceResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "supplier-invoices";
+
+
     // ---------------------------------------------------------------- helpers
 
     private LocalDate resolveDueDate(RecordSupplierInvoiceCommand command, SupplierView supplier) {
@@ -304,22 +341,44 @@ public class SupplierInvoiceService {
     }
 
     private SupplierInvoiceResponse toResponse(SupplierInvoice invoice) {
-        List<SupplierInvoiceLineResponse> lines = invoice.getLines().stream()
-                .map(SupplierInvoiceService::toResponse).toList();
-        BigDecimal grossTotal = invoice.netTotal().add(invoice.taxTotal())
-                .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-        PaymentSummary summary = paymentStatusReader.summarize(
-                PaidDocumentType.SUPPLIER_INVOICE, invoice.getId(), invoice.getSupplierId(), grossTotal);
-        return new SupplierInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
-                invoice.getBranchId(), invoice.getSupplierId(), invoice.getInvoiceNo(),
-                invoice.getSupplierInvoiceNo(), invoice.getInvoiceDate(), invoice.getDueDate(),
-                invoice.getOccurredAt(), invoice.getMemo(), invoice.getCreatedAt(),
-                summary.status(), summary.amountOutstanding(), lines);
+        return toResponses(List.of(invoice)).getFirst();
     }
 
-    private static SupplierInvoiceLineResponse toResponse(SupplierInvoiceLine line) {
-        return new SupplierInvoiceLineResponse(line.getId(), line.getGoodsReceiptLineId(),
-                line.getLineNo(), line.getQuantity(), line.getUnitCost(), line.getTaxCodeId(),
-                line.getTaxRate(), line.isPriceInclusive(), line.getTaxAmount());
+    /**
+     * A page with one lookup per referenced type: payment status (one ledger read), the goods-receipt
+     * lines behind the invoice lines (for their products), then codes and names.
+     */
+    private List<SupplierInvoiceResponse> toResponses(List<SupplierInvoice> page) {
+        Map<UUID, BigDecimal> totals = new HashMap<>();
+        page.forEach(invoice -> totals.put(invoice.getId(),
+                invoice.netTotal().add(invoice.taxTotal()).setScale(MONEY_SCALE, RoundingMode.HALF_UP)));
+        Map<UUID, PaymentSummary> payments = paymentStatusReader.summarizeAll(PaidDocumentType.SUPPLIER_INVOICE, totals);
+
+        Map<UUID, UUID> productByReceiptLine = new HashMap<>();
+        goodsReceiptLines.findAllById(page.stream().flatMap(i -> i.getLines().stream())
+                        .map(SupplierInvoiceLine::getGoodsReceiptLineId).distinct().toList())
+                .forEach(line -> productByReceiptLine.put(line.getId(), line.getProductId()));
+
+        PurchasingLabels.Request request = labels.request();
+        page.forEach(invoice -> request.branch(invoice.getBranchId()).supplier(invoice.getSupplierId()));
+        productByReceiptLine.values().forEach(request::product);
+        PurchasingLabels.Labels names = request.resolve();
+
+        return page.stream().map(invoice -> {
+            SupplierSummary supplier = names.supplier(invoice.getSupplierId());
+            PaymentSummary summary = payments.get(invoice.getId());
+            List<SupplierInvoiceLineResponse> lines = invoice.getLines().stream().map(line -> {
+                UUID productId = productByReceiptLine.get(line.getGoodsReceiptLineId());
+                ProductSummary product = names.product(productId);
+                return new SupplierInvoiceLineResponse(line.getId(), line.getGoodsReceiptLineId(), productId,
+                        product.code(), product.name(), line.getLineNo(), line.getQuantity(), line.getUnitCost(),
+                        line.getTaxCodeId(), line.getTaxRate(), line.isPriceInclusive(), line.getTaxAmount());
+            }).toList();
+            return new SupplierInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
+                    invoice.getBranchId(), names.branch(invoice.getBranchId()).code(), invoice.getSupplierId(),
+                    supplier.code(), supplier.name(), invoice.getInvoiceNo(), invoice.getSupplierInvoiceNo(),
+                    invoice.getInvoiceDate(), invoice.getDueDate(), invoice.getOccurredAt(), invoice.getMemo(),
+                    invoice.getCreatedAt(), summary.status(), summary.amountOutstanding(), lines);
+        }).toList();
     }
 }

@@ -16,8 +16,8 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | **done 2026-09-26** |
 | 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | **done 2026-09-27** |
 | 18e-1 | B — sales: deliveries, sales invoices, customer receipts; batch paid-amount read; list indexes | **done 2026-09-27** |
-| 18e-2 | B — purchasing: goods receipts, supplier invoices, supplier payments, direct purchases | next |
-| 18e-3 | B — journal entries | |
+| 18e-2 | B — purchasing: goods receipts, supplier invoices, supplier payments, direct purchases | **done 2026-09-27** |
+| 18e-3 | B — journal entries | next |
 | 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
 | 18g | G — `/me` names the caller's organization (added 2026-09-27) | **done 2026-09-27** |
 | 18h | D — `make demo` | |
@@ -136,6 +136,28 @@ envelope reads moved to `items`/`nextCursor` (`SalesOrderApiIT`, `PurchasingApiI
   - `AccountingPublishedApiIT` +2, raw SQL, for the two batch reads.
   - `OpenApiTruthIT` now walks the three lists.
 - **Mutation-checked:** resolving names per row fails the statement-count test.
+
+18e-2 notes: the purchasing twin of 18e-1, same parts.
+- **Lists:** `GET /goods-receipts` (filters `branchId`, `supplierId`, `purchaseOrderId`, `from`,
+  `to`), and `GET /supplier-invoices`, `/supplier-payments`, `/direct-purchases` (`branchId`,
+  `supplierId`, `from`, `to`).
+- **Names:** `PurchasingLabels` (supplier instead of customer). Goods receipts and direct purchases
+  get `branchCode`, `warehouseCode`, `supplierCode`/`Name`, and on lines `productCode`/`Name` and
+  `uomCode`. Supplier invoices get `branchCode` and `supplierCode`/`Name`, and their lines gain
+  `productId` + `productCode`/`Name` through their goods-receipt line. Supplier payments get
+  `branchCode` and `supplierCode`/`Name`.
+- **Payment status:** `PaymentStatusReader.summarizeAll` goes through `LedgerQuery.amountsPaid`.
+  Purchasing's own status order is kept: UNPAID is checked first, so a zero-total document with
+  nothing paid stays UNPAID. Sales checks PAID first; each module keeps its existing rule.
+- **Paid documents:** payments read theirs through `LedgerQuery.paidDocuments`.
+- **Tests:**
+  - `PurchasingDocumentListIT` (6): PO → receipt → invoice of 500 part-paid 200, an unpaid direct
+    purchase from a second supplier, and one paid in full; walked at `limit=1`; names; filters;
+    statuses; payments naming what they paid; out of scope = nonexistent = empty; page of 2 costs
+    the same statements as a page of 1.
+  - `OpenApiTruthIT` now also posts a direct purchase and its payment, and walks the direct-purchase
+    read plus all four lists against the spec.
+- **Mutation-checked:** per-row names on direct purchases fails the statement-count test.
 
 ## Goal
 

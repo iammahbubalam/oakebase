@@ -1,7 +1,7 @@
 package com.oakebase.purchasing.internal.web.response;
 
-import org.jspecify.annotations.Nullable;
 import com.oakebase.purchasing.api.type.PurchaseOrderStatus;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;

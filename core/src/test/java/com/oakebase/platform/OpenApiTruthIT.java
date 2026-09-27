@@ -106,6 +106,16 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]}"""
                 .formatted(org, branch, warehouse, customer, Instant.now().minusSeconds(60), product, uom));
+        JsonNode purchase = call("post /api/v1/direct-purchases", post("/api/v1/direct-purchases")
+                .header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s","occurredAt":"%s",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitCost":40.0000}]}"""
+                .formatted(org, branch, warehouse, supplier, Instant.now().minusSeconds(30), product, uom));
+        call("post /api/v1/supplier-payments", post("/api/v1/supplier-payments")
+                .header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,"paymentMethod":"CASH",
+                 "occurredAt":"%s","paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}"""
+                .formatted(org, branch, supplier, Instant.now().minusSeconds(20), purchase.get("id").stringValue()));
         UUID order = uuid(sale.get("order"), "id");
         UUID delivery = uuid(sale.get("delivery"), "id");
         UUID invoice = uuid(sale.get("invoice"), "id");
@@ -150,6 +160,11 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         reads.put("/api/v1/deliveries", "/api/v1/deliveries?organizationId=" + org);
         reads.put("/api/v1/sales-invoices", "/api/v1/sales-invoices?organizationId=" + org);
         reads.put("/api/v1/customer-receipts", "/api/v1/customer-receipts?organizationId=" + org);
+        reads.put("/api/v1/direct-purchases/{id}", "/api/v1/direct-purchases/" + purchase.get("id").stringValue());
+        reads.put("/api/v1/direct-purchases", "/api/v1/direct-purchases?organizationId=" + org);
+        reads.put("/api/v1/supplier-payments", "/api/v1/supplier-payments?organizationId=" + org);
+        reads.put("/api/v1/goods-receipts", "/api/v1/goods-receipts?organizationId=" + org);
+        reads.put("/api/v1/supplier-invoices", "/api/v1/supplier-invoices?organizationId=" + org);
         reads.put("/api/v1/customers/{customerId}/statement",
                 "/api/v1/customers/" + customer + "/statement?organizationId=" + org);
         reads.put("/api/v1/purchase-orders", "/api/v1/purchase-orders?organizationId=" + org);
