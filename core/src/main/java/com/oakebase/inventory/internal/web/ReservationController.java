@@ -1,5 +1,7 @@
 package com.oakebase.inventory.internal.web;
 
+import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.internal.service.ReservationServiceImpl;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,14 +28,12 @@ class ReservationController {
     }
 
     @GetMapping
-    ReservationServiceImpl.ReservationPage list(
+    CursorPage<StockReservationView> list(
             @RequestParam UUID warehouseId,
             @RequestParam(required = false) UUID productId,
             @RequestParam(required = false) ReservationStatus status,
-            @RequestParam(required = false) Instant cursorCreatedAt,
-            @RequestParam(required = false) UUID cursorId,
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return reservations.listForWarehouse(warehouseId, productId, status,
-                cursorCreatedAt, cursorId, limit);
+        return reservations.listForWarehouse(warehouseId, productId, status, cursor, limit);
     }
 }

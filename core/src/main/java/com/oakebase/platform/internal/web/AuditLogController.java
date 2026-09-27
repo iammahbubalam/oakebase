@@ -1,5 +1,6 @@
 package com.oakebase.platform.internal.web;
 
+import com.oakebase.platform.api.web.CursorPage;
 import org.jspecify.annotations.Nullable;
 import com.oakebase.platform.internal.service.AuditLogQuery;
 import com.oakebase.platform.internal.web.view.AuditEntryView;
@@ -26,16 +27,12 @@ class AuditLogController {
     }
 
     @GetMapping
-    Page list(@RequestParam(required = false) UUID cursor,
+    CursorPage<AuditEntryView> list(@RequestParam(required = false) String cursor,
               @RequestParam(defaultValue = "50") int limit,
               @RequestParam(required = false) UUID actorId,
               @RequestParam(required = false) String entityType,
               @RequestParam(required = false) UUID entityId) {
 
-        AuditLogQuery.Page page = query.page(cursor, limit, actorId, entityType, entityId);
-        return new Page(page.entries(), page.nextCursor());
-    }
-
-    record Page(List<AuditEntryView> entries, @Nullable UUID nextCursor) {
+        return query.page(cursor, limit, actorId, entityType, entityId);
     }
 }

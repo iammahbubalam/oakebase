@@ -1,5 +1,6 @@
 package com.oakebase.purchasing.internal.web;
 
+import com.oakebase.platform.api.web.CursorPage;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.http.HttpStatus;
@@ -95,15 +96,14 @@ class PurchaseOrderController {
 
     /** All-or-nothing by organization scope — an unauthorized caller gets an empty page, never a
      *  403, matching {@code PurchaseOrderService.listFor}'s own contract. Keyset-paginated the same
-     *  way {@code GET /api/v1/inventory/movements} already is; {@code cursorOccurredAt}/{@code cursorId}
-     *  both {@code null} means "from the start". */
+     *  way every list is (core plan 18): no {@code cursor} means "from the start", and the answer's
+     *  {@code nextCursor} is passed back verbatim for the next page. */
     @GetMapping
-    PurchaseOrderService.PurchaseOrderPage list(
+    CursorPage<PurchaseOrderResponse> list(
             @RequestParam UUID organizationId,
             @RequestParam(required = false) PurchaseOrderStatus status,
-            @RequestParam(required = false) Instant cursorOccurredAt,
-            @RequestParam(required = false) UUID cursorId,
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return orders.listFor(organizationId, status, cursorOccurredAt, cursorId, limit);
+        return orders.listFor(organizationId, status, cursor, limit);
     }
 }

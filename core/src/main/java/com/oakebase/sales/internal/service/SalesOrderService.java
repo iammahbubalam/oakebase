@@ -1,5 +1,7 @@
 package com.oakebase.sales.internal.service;
 
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.Cursor;
 import org.jspecify.annotations.Nullable;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.catalog.api.query.ProductQuery;
@@ -491,15 +493,15 @@ public class SalesOrderService {
     private static final UUID NO_CURSOR_ID = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
 
     @Transactional(readOnly = true)
-    public SalesOrderPage listFor(UUID organizationId, SalesOrderStatus status,
-                                  Instant cursorOccurredAt, UUID cursorId, int limit) {
+    public CursorPage<SalesOrderResponse> listFor(UUID organizationId, SalesOrderStatus status, String cursor, int limit) {
         if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
-            return new SalesOrderPage(List.of(), null, null);
+            return CursorPage.empty();
         }
-        int capped = Math.clamp(limit, 1, 200);
+        int capped = Cursor.limit(limit);
         Limit fetchLimit = Limit.of(capped + 1);
-        Instant effectiveCursorOccurredAt = cursorOccurredAt != null ? cursorOccurredAt : NO_CURSOR_OCCURRED_AT;
-        UUID effectiveCursorId = cursorId != null ? cursorId : NO_CURSOR_ID;
+        List<String> after = Cursor.decode(cursor, "sales-orders", 2);
+        Instant effectiveCursorOccurredAt = after == null ? NO_CURSOR_OCCURRED_AT : Cursor.instant(after.get(0));
+        UUID effectiveCursorId = after == null ? NO_CURSOR_ID : Cursor.uuid(after.get(1));
         List<Object[]> idPage = status == null
                 ? orders.findIdPageByOrganizationId(organizationId, effectiveCursorOccurredAt,
                         effectiveCursorId, fetchLimit)
@@ -509,7 +511,7 @@ public class SalesOrderService {
         boolean hasMore = idPage.size() > capped;
         List<Object[]> page = hasMore ? idPage.subList(0, capped) : idPage;
         if (page.isEmpty()) {
-            return new SalesOrderPage(List.of(), null, null);
+            return CursorPage.empty();
         }
 
         List<UUID> orderedIds = page.stream().map(row -> (UUID) row[0]).toList();
@@ -521,15 +523,13 @@ public class SalesOrderService {
                 .toList();
 
         if (!hasMore) {
-            return new SalesOrderPage(entries, null, null);
+            return new CursorPage<>(entries, null);
         }
         Object[] lastRow = page.get(page.size() - 1);
-        return new SalesOrderPage(entries, (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1));
+        return new CursorPage<>(entries,
+                Cursor.encode("sales-orders", (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1)));
     }
 
-    public record SalesOrderPage(List<SalesOrderResponse> entries,
-                                 @Nullable Instant nextCursorOccurredAt, @Nullable UUID nextCursorId) {
-    }
 
     // ---------------------------------------------------------------- helpers
 

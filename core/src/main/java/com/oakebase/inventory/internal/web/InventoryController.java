@@ -1,5 +1,6 @@
 package com.oakebase.inventory.internal.web;
 
+import com.oakebase.platform.api.web.CursorPage;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.http.HttpStatus;
 import com.oakebase.inventory.api.type.AdjustmentReason;
@@ -69,15 +70,13 @@ class InventoryController {
     }
 
     @GetMapping("/movements")
-    InventoryService.MovementPage movements(@RequestParam UUID warehouseId,
-                                           @RequestParam(required = false) UUID productId,
-                                           @RequestParam(required = false) AdjustmentReason reasonCode,
-                                           @RequestParam(required = false) Instant from,
-                                           @RequestParam(required = false) Instant to,
-                                           @RequestParam(required = false) Instant cursorOccurredAt,
-                                           @RequestParam(required = false) UUID cursorId,
-                                           @RequestParam(defaultValue = "50") int limit) {
-        return inventory.movements(warehouseId, productId, reasonCode, from, to,
-                cursorOccurredAt, cursorId, limit);
+    CursorPage<StockMovementView> movements(@RequestParam UUID warehouseId,
+                                            @RequestParam(required = false) UUID productId,
+                                            @RequestParam(required = false) AdjustmentReason reasonCode,
+                                            @RequestParam(required = false) Instant from,
+                                            @RequestParam(required = false) Instant to,
+                                            @RequestParam(required = false) String cursor,
+                                            @RequestParam(defaultValue = "50") int limit) {
+        return inventory.movements(warehouseId, productId, reasonCode, from, to, cursor, limit);
     }
 }

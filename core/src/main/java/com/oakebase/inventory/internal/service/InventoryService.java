@@ -1,5 +1,7 @@
 package com.oakebase.inventory.internal.service;
 
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.Cursor;
 import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.inventory.api.command.PostMovementCommand;
@@ -410,11 +412,14 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * {@code stock_movement_page_idx} covers the order exactly.
      */
     @Transactional(readOnly = true)
-    public MovementPage movements(UUID warehouseId, UUID productId, AdjustmentReason reasonCode,
-                                  Instant from, Instant to, Instant cursorOccurredAt, UUID cursorId,
-                                  int limit) {
+    public CursorPage<StockMovementView> movements(UUID warehouseId, UUID productId,
+                                                   AdjustmentReason reasonCode, Instant from, Instant to,
+                                                   String cursor, int limit) {
         requireWarehouseReadable(warehouseId);
-        int capped = Math.clamp(limit, 1, 200);
+        int capped = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "stock-movements", 2);
+        Instant cursorOccurredAt = after == null ? null : Cursor.instant(after.get(0));
+        UUID cursorId = after == null ? null : Cursor.uuid(after.get(1));
         String reasonCodeParam = reasonCode == null ? null : reasonCode.name();
         Timestamp cursorTs = toTimestamp(cursorOccurredAt);
 
@@ -423,17 +428,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                 toTimestamp(from), toTimestamp(from), toTimestamp(to), toTimestamp(to),
                 cursorTs, cursorTs, cursorId, capped + 1);
 
-        if (fetched.size() > capped) {
-            List<StockMovementView> page = fetched.subList(0, capped);
-            StockMovementView last = page.get(page.size() - 1);
-            return new MovementPage(page, last.occurredAt(), last.id());
-        }
-        return new MovementPage(fetched, null, null);
-    }
-
-    /** A page of the ledger, plus the two-part cursor for the next one ({@code null} when exhausted). */
-    public record MovementPage(List<StockMovementView> entries,
-                               @Nullable Instant nextCursorOccurredAt, @Nullable UUID nextCursorId) {
+        return CursorPage.of(fetched, capped, movement -> movement,
+                last -> Cursor.encode("stock-movements", last.occurredAt(), last.id()));
     }
 
     @Override

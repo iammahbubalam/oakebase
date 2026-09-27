@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web;
 
+import com.oakebase.platform.api.web.CursorPage;
 import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.http.HttpStatus;
@@ -108,12 +109,11 @@ class SalesOrderController {
     }
 
     @GetMapping
-    SalesOrderService.SalesOrderPage list(
+    CursorPage<SalesOrderResponse> list(
             @RequestParam UUID organizationId,
             @RequestParam(required = false) SalesOrderStatus status,
-            @RequestParam(required = false) Instant cursorOccurredAt,
-            @RequestParam(required = false) UUID cursorId,
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return orders.listFor(organizationId, status, cursorOccurredAt, cursorId, limit);
+        return orders.listFor(organizationId, status, cursor, limit);
     }
 }

@@ -1,5 +1,7 @@
 package com.oakebase.purchasing.internal.service;
 
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.Cursor;
 import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
@@ -158,15 +160,15 @@ public class PurchaseOrderService {
      * §7.4) with no bound on rows per organization must never be returned in one unbounded list.
      */
     @Transactional(readOnly = true)
-    public PurchaseOrderPage listFor(UUID organizationId, PurchaseOrderStatus status,
-                                     Instant cursorOccurredAt, UUID cursorId, int limit) {
+    public CursorPage<PurchaseOrderResponse> listFor(UUID organizationId, PurchaseOrderStatus status, String cursor, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
-            return new PurchaseOrderPage(List.of(), null, null);
+            return CursorPage.empty();
         }
-        int capped = Math.clamp(limit, 1, 200);
+        int capped = Cursor.limit(limit);
         Limit fetchLimit = Limit.of(capped + 1);
-        Instant effectiveCursorOccurredAt = cursorOccurredAt != null ? cursorOccurredAt : NO_CURSOR_OCCURRED_AT;
-        UUID effectiveCursorId = cursorId != null ? cursorId : NO_CURSOR_ID;
+        List<String> after = Cursor.decode(cursor, "purchase-orders", 2);
+        Instant effectiveCursorOccurredAt = after == null ? NO_CURSOR_OCCURRED_AT : Cursor.instant(after.get(0));
+        UUID effectiveCursorId = after == null ? NO_CURSOR_ID : Cursor.uuid(after.get(1));
         List<Object[]> idPage = status == null
                 ? orders.findIdPageByOrganizationId(organizationId, effectiveCursorOccurredAt,
                         effectiveCursorId, fetchLimit)
@@ -176,7 +178,7 @@ public class PurchaseOrderService {
         boolean hasMore = idPage.size() > capped;
         List<Object[]> page = hasMore ? idPage.subList(0, capped) : idPage;
         if (page.isEmpty()) {
-            return new PurchaseOrderPage(List.of(), null, null);
+            return CursorPage.empty();
         }
 
         // id lookup does not preserve order — re-sort the fetch-joined rows against the id page's
@@ -190,17 +192,13 @@ public class PurchaseOrderService {
                 .toList();
 
         if (!hasMore) {
-            return new PurchaseOrderPage(entries, null, null);
+            return new CursorPage<>(entries, null);
         }
         Object[] lastRow = page.get(page.size() - 1);
-        return new PurchaseOrderPage(entries, (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1));
+        return new CursorPage<>(entries,
+                Cursor.encode("purchase-orders", (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1)));
     }
 
-    /** A page of purchase orders, plus the two-part cursor for the next one ({@code null} when
-     *  exhausted) — same shape as {@code InventoryService.MovementPage}. */
-    public record PurchaseOrderPage(List<PurchaseOrderResponse> entries,
-                                    @Nullable Instant nextCursorOccurredAt, @Nullable UUID nextCursorId) {
-    }
 
     // ---------------------------------------------------------------- helpers
 

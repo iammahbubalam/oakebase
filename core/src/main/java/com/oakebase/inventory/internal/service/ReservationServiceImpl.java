@@ -1,5 +1,7 @@
 package com.oakebase.inventory.internal.service;
 
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.Cursor;
 import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
@@ -70,8 +72,6 @@ import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_N
 public class ReservationServiceImpl implements ReservationService, ReservationQuery {
 
     private static final Logger log = LoggerFactory.getLogger(ReservationServiceImpl.class);
-    private static final int RESERVATIONS_PAGE_LIMIT_DEFAULT = 50;
-    private static final int RESERVATIONS_PAGE_LIMIT_MAX = 200;
 
     private final ReservationRepository reservations;
     private final StockBalanceRepository balances;
@@ -335,11 +335,14 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
      * {@code status} is omitted — the ops-visibility question this endpoint exists for.
      */
     @Transactional(readOnly = true)
-    public ReservationPage listForWarehouse(UUID warehouseId, UUID productId, ReservationStatus status,
-                                            Instant cursorCreatedAt, UUID cursorId, int limit) {
+    public CursorPage<StockReservationView> listForWarehouse(UUID warehouseId, UUID productId,
+                                                             ReservationStatus status, String cursor,
+                                                             int limit) {
         inventory.requireWarehouseReadable(warehouseId);
-        int capped = Math.clamp(limit <= 0 ? RESERVATIONS_PAGE_LIMIT_DEFAULT : limit,
-                1, RESERVATIONS_PAGE_LIMIT_MAX);
+        int capped = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "reservations", 2);
+        Instant cursorCreatedAt = after == null ? null : Cursor.instant(after.get(0));
+        UUID cursorId = after == null ? null : Cursor.uuid(after.get(1));
         ReservationStatus effectiveStatus = status == null ? ReservationStatus.ACTIVE : status;
         Timestamp cursorTs = cursorCreatedAt == null ? null : Timestamp.from(cursorCreatedAt);
 
@@ -347,18 +350,8 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
                 warehouseId, productId, productId, effectiveStatus.name(),
                 cursorTs, cursorTs, cursorId, capped + 1);
 
-        if (fetched.size() > capped) {
-            List<ReservationRow> page = fetched.subList(0, capped);
-            ReservationRow last = page.get(page.size() - 1);
-            return new ReservationPage(page.stream().map(ReservationRow::view).toList(),
-                    last.createdAt(), last.view().id());
-        }
-        return new ReservationPage(fetched.stream().map(ReservationRow::view).toList(), null, null);
-    }
-
-    /** A page of reservations. {@code nextCursorId} is {@code null} once exhausted. */
-    public record ReservationPage(List<StockReservationView> entries,
-                                  @Nullable Instant nextCursorCreatedAt, @Nullable UUID nextCursorId) {
+        return CursorPage.of(fetched, capped, ReservationRow::view,
+                last -> Cursor.encode("reservations", last.createdAt(), last.view().id()));
     }
 
     private record ReservationRow(StockReservationView view, Instant createdAt) {
