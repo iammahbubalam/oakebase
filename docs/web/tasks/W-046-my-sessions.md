@@ -1,0 +1,73 @@
+# W-046 — My sessions
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Let a user see and end their own live sessions (lost phone).
+
+## Context
+Needs no permission — it is the user's own account.
+
+## Scope
+- list of my sessions (device, last used)
+- end one session
+- current session marked (ending it = sign out)
+
+## Non-goals
+- other users' sessions (W-044)
+
+## Depends on
+W-023.
+
+## Backend endpoints
+- `GET /api/v1/me/sessions` — My live sessions — signed in (own sessions)
+- `DELETE /api/v1/me/sessions/{id}` — End one of my sessions — signed in (own sessions)
+
+## Business rules
+`IDENTITY.SESSION_NOT_FOUND` if already ended.
+
+## Server / client
+Pattern *Detail* (`ui-ux-patterns.md` §2): server page; action buttons are client leaves.
+
+## Data flow
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Device ids shown truncated.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/account/sessions/page.tsx`
+
+## Acceptance
+- ending another browser's session signs that browser out
+
+## Tests
+Component.
+
+## Manual check
+Sign in from two browsers → in A, *My sessions* shows two → end B's → reload B → `/login`.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+none
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

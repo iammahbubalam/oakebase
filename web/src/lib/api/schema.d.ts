@@ -3893,6 +3893,22 @@ export interface components {
         | "ACCUM_DEPRECIATION"
         | "DEPRECIATION_EXPENSE";
     };
+    CursorPageUserView: {
+      items?: components["schemas"]["UserView"][];
+      nextCursor?: string;
+    };
+    CursorPageUomView: {
+      items?: components["schemas"]["UomView"][];
+      nextCursor?: string;
+    };
+    CursorPageTaxCodeView: {
+      items?: components["schemas"]["TaxCodeView"][];
+      nextCursor?: string;
+    };
+    CursorPageSupplierView: {
+      items?: components["schemas"]["SupplierView"][];
+      nextCursor?: string;
+    };
     SupplierStatementLineResponse: {
       /** Format: date-time */
       occurredAt?: string;
@@ -3917,6 +3933,14 @@ export interface components {
       nextCursorOccurredAt?: string;
       /** Format: uuid */
       nextCursorId?: string;
+    };
+    CursorPageRoleView: {
+      items?: components["schemas"]["RoleView"][];
+      nextCursor?: string;
+    };
+    CursorPageRecurringOrderTemplateResponse: {
+      items?: components["schemas"]["RecurringOrderTemplateResponse"][];
+      nextCursor?: string;
     };
     DueDeliveryResponse: {
       /** Format: uuid */
@@ -3958,6 +3982,10 @@ export interface components {
       nextCursorOccurredAt?: string;
       /** Format: uuid */
       nextCursorId?: string;
+    };
+    CursorPageProductView: {
+      items?: components["schemas"]["ProductView"][];
+      nextCursor?: string;
     };
     GrantView: {
       permission?: string;
@@ -4046,6 +4074,10 @@ export interface components {
       /** Format: uuid */
       nextCursorId?: string;
     };
+    CursorPageBatchView: {
+      items?: components["schemas"]["BatchView"][];
+      nextCursor?: string;
+    };
     StockBalanceView: {
       /** Format: uuid */
       warehouseId?: string;
@@ -4060,6 +4092,10 @@ export interface components {
       /** Format: int64 */
       version?: number;
     };
+    CursorPageCustomerView: {
+      items?: components["schemas"]["CustomerView"][];
+      nextCursor?: string;
+    };
     CustomerStatementLineResponse: {
       /** Format: date-time */
       occurredAt?: string;
@@ -4072,6 +4108,14 @@ export interface components {
       settledDocumentType?: string;
       /** Format: uuid */
       settledDocumentId?: string;
+    };
+    CursorPageCustomerInteractionView: {
+      items?: components["schemas"]["CustomerInteractionView"][];
+      nextCursor?: string;
+    };
+    CursorPageCategoryView: {
+      items?: components["schemas"]["CategoryView"][];
+      nextCursor?: string;
     };
     AuditEntryView: {
       /** Format: uuid */
@@ -4092,6 +4136,10 @@ export interface components {
     Page: {
       entries?: components["schemas"]["AuditEntryView"][];
       /** Format: uuid */
+      nextCursor?: string;
+    };
+    CursorPageAccountView: {
+      items?: components["schemas"]["AccountView"][];
       nextCursor?: string;
     };
   };
@@ -4120,7 +4168,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["WarehouseView"];
+          "application/json": components["schemas"]["WarehouseView"];
         };
       };
     };
@@ -4148,7 +4196,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["WarehouseView"];
+          "application/json": components["schemas"]["WarehouseView"];
         };
       };
     };
@@ -4170,7 +4218,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UomView"];
+          "application/json": components["schemas"]["UomView"];
         };
       };
     };
@@ -4198,7 +4246,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UomView"];
+          "application/json": components["schemas"]["UomView"];
         };
       };
     };
@@ -4220,7 +4268,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TaxCodeView"];
+          "application/json": components["schemas"]["TaxCodeView"];
         };
       };
     };
@@ -4248,7 +4296,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TaxCodeView"];
+          "application/json": components["schemas"]["TaxCodeView"];
         };
       };
     };
@@ -4277,7 +4325,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierContactView"];
+          "application/json": components["schemas"]["SupplierContactView"];
         };
       };
     };
@@ -4327,7 +4375,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierAddressView"];
+          "application/json": components["schemas"]["SupplierAddressView"];
         };
       };
     };
@@ -4370,7 +4418,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierView"];
+          "application/json": components["schemas"]["SupplierView"];
         };
       };
     };
@@ -4398,7 +4446,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierView"];
+          "application/json": components["schemas"]["SupplierView"];
         };
       };
     };
@@ -4427,7 +4475,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderResponse"];
+          "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
     };
@@ -4451,7 +4499,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RoleView"];
+          "application/json": components["schemas"]["RoleView"];
         };
       };
     };
@@ -4481,7 +4529,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RoleView"];
+          "application/json": components["schemas"]["RoleView"];
         };
       };
     };
@@ -4503,7 +4551,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"];
+          "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
     };
@@ -4531,7 +4579,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"];
+          "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
     };
@@ -4555,7 +4603,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PriceView"];
+          "application/json": components["schemas"]["PriceView"];
         };
       };
     };
@@ -4583,7 +4631,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PriceView"];
+          "application/json": components["schemas"]["PriceView"];
         };
       };
     };
@@ -4605,7 +4653,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"];
+          "application/json": components["schemas"]["ProductView"];
         };
       };
     };
@@ -4633,7 +4681,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"];
+          "application/json": components["schemas"]["ProductView"];
         };
       };
     };
@@ -4655,7 +4703,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["OrganizationView"];
+          "application/json": components["schemas"]["OrganizationView"];
         };
       };
     };
@@ -4683,7 +4731,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["OrganizationView"];
+          "application/json": components["schemas"]["OrganizationView"];
         };
       };
     };
@@ -4705,7 +4753,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -4733,7 +4781,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -4762,7 +4810,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerInteractionView"];
+          "application/json": components["schemas"]["CustomerInteractionView"];
         };
       };
     };
@@ -4812,7 +4860,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerContactView"];
+          "application/json": components["schemas"]["CustomerContactView"];
         };
       };
     };
@@ -4862,7 +4910,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerAddressView"];
+          "application/json": components["schemas"]["CustomerAddressView"];
         };
       };
     };
@@ -4905,7 +4953,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CategoryView"];
+          "application/json": components["schemas"]["CategoryView"];
         };
       };
     };
@@ -4933,7 +4981,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CategoryView"];
+          "application/json": components["schemas"]["CategoryView"];
         };
       };
     };
@@ -4955,7 +5003,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BranchView"];
+          "application/json": components["schemas"]["BranchView"];
         };
       };
     };
@@ -4983,7 +5031,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BranchView"];
+          "application/json": components["schemas"]["BranchView"];
         };
       };
     };
@@ -5005,7 +5053,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountView"];
+          "application/json": components["schemas"]["AccountView"];
         };
       };
     };
@@ -5033,7 +5081,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountView"];
+          "application/json": components["schemas"]["AccountView"];
         };
       };
     };
@@ -5057,7 +5105,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["WarehouseView"];
+          "application/json": components["schemas"]["WarehouseView"];
         };
       };
     };
@@ -5079,7 +5127,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["WarehouseView"];
+          "application/json": components["schemas"]["WarehouseView"];
         };
       };
     };
@@ -5101,7 +5149,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["WarehouseView"];
+          "application/json": components["schemas"]["WarehouseView"];
         };
       };
     };
@@ -5110,6 +5158,7 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
+        cursor?: string;
         limit?: number;
       };
       header?: never;
@@ -5124,7 +5173,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UserView"][];
+          "application/json": components["schemas"]["CursorPageUserView"];
         };
       };
     };
@@ -5150,7 +5199,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UserView"];
+          "application/json": components["schemas"]["UserView"];
         };
       };
     };
@@ -5244,7 +5293,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AssignmentView"][];
+          "application/json": components["schemas"]["AssignmentView"][];
         };
       };
     };
@@ -5270,7 +5319,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AssignmentView"];
+          "application/json": components["schemas"]["AssignmentView"];
         };
       };
     };
@@ -5294,14 +5343,17 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RevocationView"];
+          "application/json": components["schemas"]["RevocationView"];
         };
       };
     };
   };
   list_2: {
     parameters: {
-      query?: never;
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5314,7 +5366,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UomView"][];
+          "application/json": components["schemas"]["CursorPageUomView"];
         };
       };
     };
@@ -5338,14 +5390,17 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UomView"];
+          "application/json": components["schemas"]["UomView"];
         };
       };
     };
   };
   list_3: {
     parameters: {
-      query?: never;
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5358,7 +5413,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TaxCodeView"][];
+          "application/json": components["schemas"]["CursorPageTaxCodeView"];
         };
       };
     };
@@ -5382,7 +5437,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TaxCodeView"];
+          "application/json": components["schemas"]["TaxCodeView"];
         };
       };
     };
@@ -5391,6 +5446,8 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -5404,7 +5461,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierView"][];
+          "application/json": components["schemas"]["CursorPageSupplierView"];
         };
       };
     };
@@ -5428,7 +5485,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierView"];
+          "application/json": components["schemas"]["SupplierView"];
         };
       };
     };
@@ -5450,7 +5507,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierContactView"][];
+          "application/json": components["schemas"]["SupplierContactView"][];
         };
       };
     };
@@ -5476,7 +5533,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierContactView"];
+          "application/json": components["schemas"]["SupplierContactView"];
         };
       };
     };
@@ -5498,7 +5555,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierAddressView"][];
+          "application/json": components["schemas"]["SupplierAddressView"][];
         };
       };
     };
@@ -5524,7 +5581,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierAddressView"];
+          "application/json": components["schemas"]["SupplierAddressView"];
         };
       };
     };
@@ -5546,7 +5603,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierView"];
+          "application/json": components["schemas"]["SupplierView"];
         };
       };
     };
@@ -5568,7 +5625,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierView"];
+          "application/json": components["schemas"]["SupplierView"];
         };
       };
     };
@@ -5594,7 +5651,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierPaymentResponse"];
+          "application/json": components["schemas"]["SupplierPaymentResponse"];
         };
       };
     };
@@ -5620,7 +5677,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierInvoiceResponse"];
+          "application/json": components["schemas"]["SupplierInvoiceResponse"];
         };
       };
     };
@@ -5652,7 +5709,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderPage"];
+          "application/json": components["schemas"]["SalesOrderPage"];
         };
       };
     };
@@ -5678,7 +5735,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderResponse"];
+          "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
     };
@@ -5702,7 +5759,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderResponse"];
+          "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
     };
@@ -5726,7 +5783,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderResponse"];
+          "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
     };
@@ -5750,7 +5807,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderResponse"];
+          "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
     };
@@ -5776,7 +5833,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["QuickSaleResponse"];
+          "application/json": components["schemas"]["QuickSaleResponse"];
         };
       };
     };
@@ -5802,7 +5859,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesInvoiceResponse"];
+          "application/json": components["schemas"]["SalesInvoiceResponse"];
         };
       };
     };
@@ -5811,6 +5868,8 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -5824,7 +5883,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RoleView"][];
+          "application/json": components["schemas"]["CursorPageRoleView"];
         };
       };
     };
@@ -5850,7 +5909,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RoleView"];
+          "application/json": components["schemas"]["RoleView"];
         };
       };
     };
@@ -5882,6 +5941,8 @@ export interface operations {
       query: {
         organizationId: string;
         customerId: string;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -5895,7 +5956,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"][];
+          "application/json": components["schemas"]["CursorPageRecurringOrderTemplateResponse"];
         };
       };
     };
@@ -5919,7 +5980,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"];
+          "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
     };
@@ -5941,7 +6002,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"];
+          "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
     };
@@ -5963,7 +6024,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"];
+          "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
     };
@@ -5985,7 +6046,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["RecurringOrderTemplateResponse"];
+          "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
     };
@@ -6011,7 +6072,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PreparedDraftsResponse"];
+          "application/json": components["schemas"]["PreparedDraftsResponse"];
         };
       };
     };
@@ -6043,7 +6104,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PurchaseOrderPage"];
+          "application/json": components["schemas"]["PurchaseOrderPage"];
         };
       };
     };
@@ -6069,7 +6130,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PurchaseOrderResponse"];
+          "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
     };
@@ -6093,7 +6154,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PurchaseOrderResponse"];
+          "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
     };
@@ -6117,7 +6178,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PurchaseOrderResponse"];
+          "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
     };
@@ -6141,7 +6202,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PurchaseOrderResponse"];
+          "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
     };
@@ -6150,6 +6211,8 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -6163,7 +6226,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"][];
+          "application/json": components["schemas"]["CursorPageProductView"];
         };
       };
     };
@@ -6187,7 +6250,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"];
+          "application/json": components["schemas"]["ProductView"];
         };
       };
     };
@@ -6209,7 +6272,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UomConversionView"][];
+          "application/json": components["schemas"]["UomConversionView"][];
         };
       };
     };
@@ -6235,7 +6298,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UomConversionView"];
+          "application/json": components["schemas"]["UomConversionView"];
         };
       };
     };
@@ -6257,7 +6320,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"];
+          "application/json": components["schemas"]["ProductView"];
         };
       };
     };
@@ -6279,7 +6342,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"];
+          "application/json": components["schemas"]["ProductView"];
         };
       };
     };
@@ -6299,7 +6362,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["OrganizationView"][];
+          "application/json": components["schemas"]["OrganizationView"][];
         };
       };
     };
@@ -6323,7 +6386,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["OrganizationView"];
+          "application/json": components["schemas"]["OrganizationView"];
         };
       };
     };
@@ -6345,7 +6408,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["OrganizationView"];
+          "application/json": components["schemas"]["OrganizationView"];
         };
       };
     };
@@ -6367,7 +6430,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["OrganizationView"];
+          "application/json": components["schemas"]["OrganizationView"];
         };
       };
     };
@@ -6393,7 +6456,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["JournalEntryView"];
+          "application/json": components["schemas"]["JournalEntryView"];
         };
       };
     };
@@ -6421,7 +6484,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["JournalEntryView"];
+          "application/json": components["schemas"]["JournalEntryView"];
         };
       };
     };
@@ -6447,7 +6510,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TransferResultView"];
+          "application/json": components["schemas"]["TransferResultView"];
         };
       };
     };
@@ -6457,6 +6520,8 @@ export interface operations {
       query: {
         productId: string;
         includeInactive?: boolean;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -6470,7 +6535,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BatchView"][];
+          "application/json": components["schemas"]["CursorPageBatchView"];
         };
       };
     };
@@ -6494,7 +6559,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BatchView"];
+          "application/json": components["schemas"]["BatchView"];
         };
       };
     };
@@ -6516,7 +6581,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BatchView"];
+          "application/json": components["schemas"]["BatchView"];
         };
       };
     };
@@ -6538,7 +6603,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BatchView"];
+          "application/json": components["schemas"]["BatchView"];
         };
       };
     };
@@ -6564,7 +6629,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["StockMovementView"];
+          "application/json": components["schemas"]["StockMovementView"];
         };
       };
     };
@@ -6590,7 +6655,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["GoodsReceiptResponse"];
+          "application/json": components["schemas"]["GoodsReceiptResponse"];
         };
       };
     };
@@ -6618,7 +6683,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["GoodsReceiptResponse"];
+          "application/json": components["schemas"]["GoodsReceiptResponse"];
         };
       };
     };
@@ -6640,7 +6705,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["FiscalYearView"][];
+          "application/json": components["schemas"]["FiscalYearView"][];
         };
       };
     };
@@ -6664,7 +6729,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["FiscalYearView"];
+          "application/json": components["schemas"]["FiscalYearView"];
         };
       };
     };
@@ -6686,7 +6751,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["FiscalPeriodView"];
+          "application/json": components["schemas"]["FiscalPeriodView"];
         };
       };
     };
@@ -6708,7 +6773,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["FiscalPeriodView"];
+          "application/json": components["schemas"]["FiscalPeriodView"];
         };
       };
     };
@@ -6734,7 +6799,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["DirectPurchaseResponse"];
+          "application/json": components["schemas"]["DirectPurchaseResponse"];
         };
       };
     };
@@ -6760,7 +6825,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["DeliveryResponse"];
+          "application/json": components["schemas"]["DeliveryResponse"];
         };
       };
     };
@@ -6788,7 +6853,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["DeliveryResponse"];
+          "application/json": components["schemas"]["DeliveryResponse"];
         };
       };
     };
@@ -6798,6 +6863,8 @@ export interface operations {
       query: {
         organizationId: string;
         stage?: "LEAD" | "PROSPECT" | "CUSTOMER" | "INACTIVE";
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -6811,7 +6878,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"][];
+          "application/json": components["schemas"]["CursorPageCustomerView"];
         };
       };
     };
@@ -6835,7 +6902,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -6857,7 +6924,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -6879,7 +6946,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -6901,7 +6968,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -6923,7 +6990,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -6945,7 +7012,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -6967,14 +7034,17 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
   };
   list_15: {
     parameters: {
-      query?: never;
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
       header?: never;
       path: {
         customerId: string;
@@ -6989,7 +7059,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerInteractionView"][];
+          "application/json": components["schemas"]["CursorPageCustomerInteractionView"];
         };
       };
     };
@@ -7015,7 +7085,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerInteractionView"];
+          "application/json": components["schemas"]["CustomerInteractionView"];
         };
       };
     };
@@ -7037,7 +7107,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerContactView"][];
+          "application/json": components["schemas"]["CustomerContactView"][];
         };
       };
     };
@@ -7063,7 +7133,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerContactView"];
+          "application/json": components["schemas"]["CustomerContactView"];
         };
       };
     };
@@ -7085,7 +7155,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerAddressView"][];
+          "application/json": components["schemas"]["CustomerAddressView"][];
         };
       };
     };
@@ -7111,7 +7181,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerAddressView"];
+          "application/json": components["schemas"]["CustomerAddressView"];
         };
       };
     };
@@ -7137,7 +7207,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerReceiptResponse"];
+          "application/json": components["schemas"]["CustomerReceiptResponse"];
         };
       };
     };
@@ -7160,7 +7230,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerPriceResponse"][];
+          "application/json": components["schemas"]["CustomerPriceResponse"][];
         };
       };
     };
@@ -7186,7 +7256,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerPriceResponse"];
+          "application/json": components["schemas"]["CustomerPriceResponse"];
         };
       };
     };
@@ -7195,6 +7265,8 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -7208,7 +7280,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CategoryView"][];
+          "application/json": components["schemas"]["CursorPageCategoryView"];
         };
       };
     };
@@ -7232,7 +7304,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CategoryView"];
+          "application/json": components["schemas"]["CategoryView"];
         };
       };
     };
@@ -7254,7 +7326,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CategoryView"];
+          "application/json": components["schemas"]["CategoryView"];
         };
       };
     };
@@ -7276,7 +7348,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CategoryView"];
+          "application/json": components["schemas"]["CategoryView"];
         };
       };
     };
@@ -7300,7 +7372,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BranchView"];
+          "application/json": components["schemas"]["BranchView"];
         };
       };
     };
@@ -7322,7 +7394,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BranchView"];
+          "application/json": components["schemas"]["BranchView"];
         };
       };
     };
@@ -7344,7 +7416,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BranchView"];
+          "application/json": components["schemas"]["BranchView"];
         };
       };
     };
@@ -7370,7 +7442,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TokenResponse"];
+          "application/json": components["schemas"]["TokenResponse"];
         };
       };
     };
@@ -7419,7 +7491,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TokenResponse"];
+          "application/json": components["schemas"]["TokenResponse"];
         };
       };
     };
@@ -7429,6 +7501,8 @@ export interface operations {
       query: {
         organizationId: string;
         status?: "ACTIVE" | "ARCHIVED";
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -7442,7 +7516,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountView"][];
+          "application/json": components["schemas"]["CursorPageAccountView"];
         };
       };
     };
@@ -7466,7 +7540,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountView"];
+          "application/json": components["schemas"]["AccountView"];
         };
       };
     };
@@ -7488,7 +7562,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountView"];
+          "application/json": components["schemas"]["AccountView"];
         };
       };
     };
@@ -7510,7 +7584,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountView"];
+          "application/json": components["schemas"]["AccountView"];
         };
       };
     };
@@ -7534,7 +7608,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["UserView"];
+          "application/json": components["schemas"]["UserView"];
         };
       };
     };
@@ -7560,7 +7634,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierStatementLineResponse"][];
+          "application/json": components["schemas"]["SupplierStatementLineResponse"][];
         };
       };
     };
@@ -7582,7 +7656,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierPaymentResponse"];
+          "application/json": components["schemas"]["SupplierPaymentResponse"];
         };
       };
     };
@@ -7604,7 +7678,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SupplierInvoiceResponse"];
+          "application/json": components["schemas"]["SupplierInvoiceResponse"];
         };
       };
     };
@@ -7629,7 +7703,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PriceSuggestionResponse"];
+          "application/json": components["schemas"]["PriceSuggestionResponse"];
         };
       };
     };
@@ -7651,7 +7725,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesOrderResponse"];
+          "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
     };
@@ -7673,7 +7747,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SalesInvoiceResponse"];
+          "application/json": components["schemas"]["SalesInvoiceResponse"];
         };
       };
     };
@@ -7696,7 +7770,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["DueDeliveryResponse"][];
+          "application/json": components["schemas"]["DueDeliveryResponse"][];
         };
       };
     };
@@ -7718,7 +7792,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["PurchaseOrderResponse"];
+          "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
     };
@@ -7740,7 +7814,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ProductView"][];
+          "application/json": components["schemas"]["ProductView"][];
         };
       };
     };
@@ -7762,7 +7836,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["WarehouseView"][];
+          "application/json": components["schemas"]["WarehouseView"][];
         };
       };
     };
@@ -7784,7 +7858,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BranchView"][];
+          "application/json": components["schemas"]["BranchView"][];
         };
       };
     };
@@ -7804,7 +7878,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["MeView"];
+          "application/json": components["schemas"]["MeView"];
         };
       };
     };
@@ -7824,7 +7898,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["SessionView"][];
+          "application/json": components["schemas"]["SessionView"][];
         };
       };
     };
@@ -7848,7 +7922,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["TrialBalanceRow"][];
+          "application/json": components["schemas"]["TrialBalanceRow"][];
         };
       };
     };
@@ -7872,7 +7946,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["JournalEntryView"][];
+          "application/json": components["schemas"]["JournalEntryView"][];
         };
       };
     };
@@ -7896,7 +7970,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["AccountBalanceView"];
+          "application/json": components["schemas"]["AccountBalanceView"];
         };
       };
     };
@@ -7918,7 +7992,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["JournalEntryView"];
+          "application/json": components["schemas"]["JournalEntryView"];
         };
       };
     };
@@ -7945,7 +8019,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["ReservationPage"];
+          "application/json": components["schemas"]["ReservationPage"];
         };
       };
     };
@@ -7983,7 +8057,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["MovementPage"];
+          "application/json": components["schemas"]["MovementPage"];
         };
       };
     };
@@ -8005,7 +8079,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["BatchView"];
+          "application/json": components["schemas"]["BatchView"];
         };
       };
     };
@@ -8029,7 +8103,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["StockBalanceView"][];
+          "application/json": components["schemas"]["StockBalanceView"][];
         };
       };
     };
@@ -8051,7 +8125,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["GoodsReceiptResponse"];
+          "application/json": components["schemas"]["GoodsReceiptResponse"];
         };
       };
     };
@@ -8073,7 +8147,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["FiscalYearView"];
+          "application/json": components["schemas"]["FiscalYearView"];
         };
       };
     };
@@ -8095,7 +8169,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["DirectPurchaseResponse"];
+          "application/json": components["schemas"]["DirectPurchaseResponse"];
         };
       };
     };
@@ -8117,7 +8191,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["DeliveryResponse"];
+          "application/json": components["schemas"]["DeliveryResponse"];
         };
       };
     };
@@ -8143,7 +8217,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerStatementLineResponse"][];
+          "application/json": components["schemas"]["CustomerStatementLineResponse"][];
         };
       };
     };
@@ -8166,7 +8240,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerView"];
+          "application/json": components["schemas"]["CustomerView"];
         };
       };
     };
@@ -8188,7 +8262,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["CustomerReceiptResponse"];
+          "application/json": components["schemas"]["CustomerReceiptResponse"];
         };
       };
     };
@@ -8214,7 +8288,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": components["schemas"]["Page"];
+          "application/json": components["schemas"]["Page"];
         };
       };
     };
@@ -8234,7 +8308,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "*/*": {
+          "application/json": {
             [key: string]: Record<string, never>;
           };
         };

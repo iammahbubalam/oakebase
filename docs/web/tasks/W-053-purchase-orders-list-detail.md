@@ -1,0 +1,73 @@
+# W-053 — Purchase orders: list and detail
+
+## Status
+BLOCKED
+
+## System
+Feature modules
+
+## Objective
+Find purchase orders and read one, with its lines, status and commands.
+
+## Context
+List uses the old cursor (G-2); lines carry only ids (G-13).
+
+## Scope
+- list with status filter (URL)
+- detail: header, lines, received quantities, commands per status
+
+## Non-goals
+- creating (W-054)
+
+## Depends on
+W-043, W-027; **core plan 18d; Q-B07**.
+
+## Backend endpoints
+- `GET /api/v1/purchase-orders?organizationId*&status&cursorOccurredAt&cursorId&limit` — List — PURCHASING.READ (filters) @ org
+- `GET /api/v1/purchase-orders/{id}` — Get one — PURCHASING.READ @ org
+
+## Business rules
+PO statuses DRAFT → APPROVED → PARTIALLY_RECEIVED → RECEIVED, plus CLOSED and CANCELLED; `PURCHASING.CANNOT_CANCEL_PARTIALLY_RECEIVED`, `…CANNOT_CLOSE_NOTHING_RECEIVED`, `…PURCHASE_ORDER_NOT_DRAFT`/`NOT_APPROVED`/`ALREADY_*`. VAT is deferred: no tax fields in the UI even though some codes exist (`PURCHASING.VAT_REQUIRES_SUPPLIER_BIN`).
+
+## Server / client
+Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Organization id from the resolved route, never a form field; buttons hidden by `can()`, the backend decides.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/purchasing/orders/**`
+- add `src/features/purchasing/**`
+
+## Acceptance
+- status filter works; detail shows supplier and product names without per-row requests
+
+## Tests
+Unit: status → allowed commands; component.
+
+## Manual check
+After W-054: *Purchasing → Orders* → filter *Approved* → open one → lines with names and received quantities.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+Q-B07, Q-B08
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

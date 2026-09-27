@@ -1,60 +1,49 @@
-# Oakebase Web — Progress Checkpoint
+# Oakebase Web — Progress
 
-**Read this first every session that touches `web/`.** Update it when a slice lands.
-The backend has its own checkpoint: `docs/core/PROGRESS.md`. This file tracks the frontend only.
+**Read this first every session that touches `web/`.** The process is `docs/web/MASTER_PROMPT.md`;
+the rules are `docs/web/architecture/rules.md`; the work is `docs/web/tasks/master-tracker.md`.
+The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 
 | | |
 |---|---|
-| Current phase | **Phase W0 — scaffold** (web plan 01, approved 2026-09-26). |
-| Next action | Build web plan 01: Next.js 16.3.6 project, BFF sign-in, typed API client, app shell, Products reference screen. |
-| Last updated | 2026-09-26 |
-| Blocked on | The Products screen's list waits on core plan 18's pagination envelope (`docs/core/plans/18-frontend-readiness.md`); everything else can proceed. |
-| Build | Not yet built. |
+| Current phase | **Phase 1 — audit and design: documents written, waiting for the owner's review and answers.** |
+| Next action | Owner answers the design questions (Q-01, Q-02, Q-03, Q-04, Q-05 first — they unblock the foundation tasks) and approves `rules.md` v1 and `folder-structure.md`. Then Phase 2 starts with **W-001** (the only READY task). |
+| Last updated | 2026-09-27 |
+| Blocked on | Owner decisions: `open-questions.md` Q-01 … Q-20. Backend: Q-B01 … Q-B09 (carried to the backend chat), core plans 18d/18e for 8 document lists and 5 list shapes. |
+| Build | `pnpm lint` ✓ (2 warnings) · `pnpm typecheck` ✓ · `pnpm test` ✓ 13 · `pnpm gen:api:check` ✓ · `pnpm build` ✓ · **`pnpm format:check` ✗** (no Prettier config — W-001) |
 
-Backend contract: `/v3/api-docs` (OpenAPI) · errors: `docs/core/api/error-catalog.md` ·
-permissions: `docs/core/api/permission-catalog.md`. Conventions: `web/AGENTS.md`.
+## Phase status
+
+### Phase 0 — scaffold (2026-09-26) — superseded
+A scaffold (`1a161c5`) was built before its design was reviewed: Next.js 16.3.6, BFF cookie auth,
+typed API client, shell, placeholder pages. The audit (`architecture/existing-web-audit.md`) keeps
+the session cookies, the refresh single-flight, the typed client generation, the error type, the
+shadcn primitives and the login split; it changes where data loads (server first), where the
+organization lives, how permissions are checked (scope-aware), and where refresh happens.
+`plans/01-scaffold.md` is kept as history.
+
+### Phase 1 — audit and design (2026-09-27) — in review
+Read the Next.js 16 docs, the backend (controllers, services, catalogs, spec §12–15) and every file
+in `web/`. Regenerated the API types from the current backend (plans 18a–18c). Produced the API
+inventory (175 operations, 13 gaps), the scaffold audit, 16 architecture documents, `rules.md` v1,
+20 owner questions + 9 backend gaps, and 85 tasks in dependency order. No hand-written code changed.
+
+### Phase 2 — one task at a time — not started
+Starts after the owner's answers. Per task: re-read the task and its endpoints → smallest correct
+change → `pnpm check`, drift check, build, browser check against the backend on the throwaway DB →
+self-review → update task, tracker, this file, decisions → report with manual steps → stop servers →
+propose the commit → wait.
 
 ## Where things live
 
 | | |
 |---|---|
-| Web plans | `docs/web/plans/NN-<name>.md` — numbered separately from `docs/core/plans/` |
-| Web backlog | `docs/web/BACKLOG.md` |
-| Web code | `web/` |
-
-## Phase W0 — Scaffold (web plan 01)
-
-- [ ] Next.js 16.3.6 + TypeScript strict + pnpm + Tailwind 4 + shadcn/ui
-- [ ] Typed API client generated from the backend's OpenAPI (`pnpm gen:api`), drift-checked in CI
-- [ ] Sign-in through the Next.js server (BFF): tokens in httpOnly cookies, refresh-once proxy,
-      `Idempotency-Key` on every POST, route guard
-- [ ] App shell: sidebar per module, org/branch switcher, error/empty states, toasts with the
-      backend's error `code`
-- [ ] Products reference screen: cursor list, create, edit with `If-Match`, archive, field errors
-- [ ] Placeholder route for every module
-- [ ] Vitest unit tests; Playwright smoke against `make demo`
-- [ ] CI workflow `.github/workflows/web.yml`; `make web`, `make web-check`
-- [ ] `web/README.md`, `web/AGENTS.md`
-
-**Exit criterion:** a frontend developer clones, runs `make demo` + `make web`, signs in, and
-builds their next screen by copying Products, without touching auth, the API client or the shell.
-
-## Phase W1 — Module screens (not planned yet)
-
-One plan per module, in the order the business uses them: Sales (orders, quick sale, deliveries,
-invoices, receipts) → Inventory (stock, adjustments, transfers) → Purchasing → Customers /
-Suppliers / Catalog → Accounting (journal, trial balance, statements) → Users & roles.
-
----
-
-## Decision log
-
-Append; do not rewrite history.
-
-| Date | Decision | Reason |
-|---|---|---|
-| 2026-09-26 | **Next.js 16.3.6** (the current latest), App Router, TypeScript strict. | Owner's choice. |
-| 2026-09-26 | **Backend-for-frontend auth:** the browser talks only to the Next.js server; tokens live in httpOnly, Secure, SameSite=Lax cookies; Next.js calls Spring with `Authorization: Bearer`. | Owner, over "tokens held in the browser". A refresh token lives 30 days — keeping it out of reach of any injected script matters more than the extra hop. No CORS needed. |
-| 2026-09-26 | **shadcn/ui + Tailwind 4** for components. | Owner. Components are copied into the repo, so they are owned code, not a dependency to fight. |
-| 2026-09-26 | **pnpm** via corepack. | Owner. Lockfile committed. |
-| 2026-09-26 | **Web docs separate from core docs** — `docs/web/` with its own PROGRESS, BACKLOG and numbered plans. | Owner. The two tracks move at different speeds and will likely have different people. |
+| Process | `MASTER_PROMPT.md` |
+| Rules | `architecture/rules.md` |
+| Architecture | `architecture/system-design.md` (start here) and the files it links |
+| Endpoints | `architecture/api-inventory.md` |
+| Decisions | `decisions.md` (ADRs) |
+| Questions | `open-questions.md` |
+| Tasks | `tasks/master-tracker.md` + `tasks/W-NNN-*.md` |
+| Deferred work | `BACKLOG.md` |
+| Structural changes | `change-log.md` |

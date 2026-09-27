@@ -1,0 +1,72 @@
+# W-057 — Record a supplier payment
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Pay a supplier invoice or direct purchase, fully or in part.
+
+## Context
+Settles AP through payment allocation.
+
+## Scope
+- form: amount, method, reference, business date, the document being paid
+- payment view
+
+## Non-goals
+- paying several invoices in one payment (one document per payment)
+
+## Depends on
+W-056.
+
+## Backend endpoints
+- `POST /api/v1/supplier-payments` — Record — PURCHASING.PAY @ org — `Idempotency-Key` required
+- `GET /api/v1/supplier-payments/{id}` — Get one — PURCHASING.READ @ org
+
+## Business rules
+Methods CASH, BANK_TRANSFER, MOBILE_BANKING, CHEQUE; paid document SUPPLIER_INVOICE or DIRECT_PURCHASE; `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE`; `PURCHASING.PAID_DOCUMENT_NOT_FOUND` (also for out-of-scope).
+
+## Server / client
+Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(PURCHASING.PAY, organization)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/purchasing/payments/**`
+
+## Acceptance
+- partial → PARTIALLY_PAID; overpay → message
+
+## Tests
+Component.
+
+## Manual check
+Invoice → *Pay* half → PARTIALLY_PAID; pay more than remains → "larger than what the invoice still owes".
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+none
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

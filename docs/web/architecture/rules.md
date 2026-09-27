@@ -1,8 +1,9 @@
 # Oakebase web — engineering rules
 
-**Status: DRAFT v0 (2026-09-27).** Written from the owner's requirements before the Phase 1 audit.
-Phase 1 checks every rule against the real code, adjusts the ones that do not fit Oakebase, and
-asks the owner about the rest. Nothing here is final until the owner approves it.
+**Status: DRAFT v1 (2026-09-27) — checked against the code in Phase 1, waiting for the owner's
+approval.** v0 was written from the owner's requirements before the audit; the changes made in
+Phase 1 are listed at the end, each with its reason. Nothing here is final until the owner approves
+it.
 
 Every rule carries a tag saying what enforces it **today**, the same convention as the backend's
 `CLAUDE.md`. Keep the tags honest — a false `[lint]` buys false confidence.
@@ -24,8 +25,9 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **A1** `[review]` The backend (`core/`) is the source of truth. Never invent an endpoint, field,
   status, permission, workflow, calculation or default. If it is not in the OpenAPI spec or the
   backend code, it does not exist.
-- **A2** `[ci]` API types are generated from the backend's OpenAPI spec (`pnpm gen:api`), never
-  hand-written. `pnpm gen:api:check` fails when they drift. No parallel hand-made `ProductDTO`,
+- **A2** `[todo: ci]` API types are generated from the backend's OpenAPI spec (`pnpm gen:api`), never
+  hand-written. `pnpm gen:api:check` exists and fails when the types drift from the committed spec;
+  it runs in CI once `web.yml` exists (W-082). No parallel hand-made `ProductDTO`,
   `UIProduct`, `TableProduct` copies of a backend type.
 - **A3** `[review]` A frontend-only shape (a table row, a form value) is derived from the generated
   type in one named mapper, next to the feature that needs it — never re-declared field by field.
@@ -45,11 +47,13 @@ and how hard it is for a future engineer to introduce a bug by accident.
 ## B. Architecture and dependency direction
 
 - **B1** `[todo: lint]` Dependencies point one way:
-  `app (routes) → features → components/patterns → components/ui`, and everything may use
-  `domain` and `lib`/`data`. Never the reverse.
+  `app (routes) → features → components/patterns → components/layout → components/ui`, and
+  `data → lib → domain` underneath (everything above may use them). Never the reverse. Enforced
+  with ESLint `import/no-restricted-paths` (W-003). Exact direction in `folder-structure.md`.
 - **B2** `[todo: lint]` A feature never imports another feature's internals — only its public
-  `index.ts`. Cross-feature needs go through `domain` or a shared pattern.
-- **B3** `[todo: lint]` No import cycles.
+  `index.ts` (client-safe) or `server.ts` (server-only), and only in the backend's module direction
+  (`sales` → `customer`, `catalog`, `inventory`; never `sales` ↔ `purchasing`).
+- **B3** `[todo: lint]` No import cycles (`import/no-cycle`).
 - **B4** `[review]` Route files (`page.tsx`, `layout.tsx`) are thin: read params, call the
   feature's server loader, compose feature components. No business logic, no data shaping.
 - **B5** `[review]` A package or folder is created when its first file exists, never in advance.
@@ -78,6 +82,9 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **C8** `[review]` Do not turn Next.js into a client-side SPA: initial page data, the session,
   permissions and page structure come from the server; the client handles interaction, transient
   state and mutations.
+- **C9** `[review]` Server code calls Spring **directly** through the server API client
+  (`data/api/server`), never through our own `/api/backend` route — that would be a second HTTP hop
+  and fails at build time (Next docs, `backend-for-frontend.md` → Caveats).
 
 ## D. Data, server state and client state
 
@@ -89,9 +96,11 @@ and how hard it is for a future engineer to introduce a bug by accident.
   to the component that owns it. Lift it only as far as it is truly shared.
 - **D4** `[review]` Filters, search, sort and the selected tab — anything a user would
   want to refresh, bookmark or share live in the **URL**, parsed with a schema.
-- **D5** `[review]` Query keys are built by one function per feature and always include
-  `organizationId` for organization-scoped data. Cache identity = organization + resource + params.
-- **D6** `[review]` The whole query cache is cleared on logout and on organization switch.
+- **D5** `[review]` Query keys are built by one factory per feature and start
+  `["org", organizationId, …]` for organization-scoped data (`["global", …]` otherwise).
+  Cache identity = organization + resource + params. A wrong key is a data-isolation bug.
+- **D6** `[review]` The whole query cache is dropped on sign-out (full page reload) and cleared on
+  organization switch (`queryClient.clear()` + navigation).
 - **D7** `[review]` Independent requests run in parallel. A request waits for another only when it
   needs its result. No waterfalls.
 - **D8** `[review]` Every query states its staleness policy (how long it is fresh, what invalidates
@@ -101,17 +110,21 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **D10** `[review]` Stale responses never overwrite fresh ones: rely on query-key identity and
   cancellation (TanStack Query handles this when keys are correct) — never hand-rolled
   `setState` after `await`.
-- **D11** `[review]` No large data sets pulled into the browser to filter/sort/aggregate there.
-  If the backend cannot do it, it is a backend gap (A9).
+- **D11** `[review]` No large data sets pulled into the browser to filter/sort/aggregate there, and
+  no per-row lookups (N+1 over HTTP). If the backend cannot do it, it is a backend gap (A9).
+- **D12** `[review]` No server-side caching of Oakebase data: no `'use cache'`, `unstable_cache` or
+  `revalidate` on authenticated reads; `React.cache` only to de-duplicate within one request.
 
 ## E. Mutations and concurrency
 
-- **E1** `[review]` Every POST carries an `Idempotency-Key` created **once per user intent** (when
-  the form or action starts) and reused on every retry of that intent. The proxy's fallback key is
-  not the design.
-- **E2** `[review]` Updates send the `If-Match` ETag from the read. **412
-  `COMMON.VERSION_CONFLICT`** shows "this record was changed by someone else — reload" and never
-  silently overwrites.
+- **E1** `[review]` Every write the backend makes idempotent (all document writes — orders,
+  receipts, invoices, payments, journal, stock; 25 endpoints, `api-inventory.md`) carries an
+  `Idempotency-Key` created **once per user intent** (when the form or action starts) and reused on
+  every retry of that intent. The proxy never invents one (a per-request key turns a retry into a
+  second document). Master-data writes do not accept a key today (G-3, Q-B03).
+- **E2** `[review]` Master-data `PUT`s send `If-Match: "<version>"` (the ETag is the quoted
+  `version` field of the view). **412 `COMMON.VERSION_CONFLICT`** shows "this record was changed by
+  someone else — reload" and never silently overwrites; a missing header is a 428 = our bug.
 - **E3** `[review]` Submit buttons are disabled while a submission is in flight; double-click,
   Enter-twice and two-tab resubmits must be safe (E1 makes the backend safe; this makes the UI
   honest).
@@ -126,10 +139,15 @@ and how hard it is for a future engineer to introduce a bug by accident.
 
 - **F1** `[review]` Tokens live only in httpOnly cookies set by the Next.js server. Never in
   `localStorage`, `sessionStorage`, JS memory or a URL.
-- **F2** `[review]` Session state is an explicit state machine (e.g. unknown → authenticated →
-  expired/signed-out), handled in one place — not `if (token)` checks scattered around.
+- **F2** `[review]` Session state is an explicit state machine (signed out → active → refreshing →
+  active | signed out), handled in one place (`lib/session` + `proxy.ts`) — not `if (token)` checks
+  scattered around.
+- **F2a** `[review]` Tokens are refreshed in **exactly one place** (Q-02). The backend revokes the
+  whole session when a refresh token is presented twice.
 - **F3** `[review]` The frontend never decides authorization. It may **hide** what the user cannot
-  do, using one `can(permissionCode, scope)` function fed by `/me` — never `role === "admin"`.
+  do, using one `can(permission, scope)` function fed by `/me`'s **scoped grants** (organization
+  covers its branches and warehouses; branch and warehouse cover only themselves; super admin
+  covers all) — never the flat `permissions` list for a button, never `role === "admin"`.
   The backend enforces.
 - **F4** `[review]` Permission codes come from `docs/core/api/permission-catalog.md` (ideally from
   a generated constant). Never invent one.
@@ -153,8 +171,10 @@ and how hard it is for a future engineer to introduce a bug by accident.
   `message`, `correlationId`, field `details`. Branch on `code`/category, never on message text.
 - **G2** `[review]` Error categories drive UX: network → retry; 401 → session handling;
   403 → "no permission"; 404 → not found; 400 with field details → field errors; 409 → business
-  conflict message; 412 → reload prompt; 429 → wait and retry (honour `Retry-After`);
-  5xx/unknown → recovery UI with `correlationId`.
+  conflict message (`COMMON.IDEMPOTENCY_KEY_CONFLICT` → wait, retry with the same key);
+  412 → reload prompt; 422 → the backend's message; 428 → our bug, reported; 429 → wait and retry
+  (honour `Retry-After`); 503 `COMMON.CONCURRENT_CONTENTION` → "busy, try again";
+  5xx/unknown → recovery UI with `correlationId`. Full table: `errors-and-recovery.md`.
 - **G3** `[review]` Every async view defines: loading, empty, error (with retry), success,
   refreshing, and no-permission. No undefined state.
 - **G4** `[review]` Background work never destroys usable UI: existing data stays visible with a
@@ -203,7 +223,8 @@ and how hard it is for a future engineer to introduce a bug by accident.
   comment proving it.
 - **J2** `[review]` Model states with discriminated unions and exhaustive `switch` (a `never` check),
   especially for backend status enums.
-- **J3** `[lint]` Lint and format clean; no disabled lint rule without a written reason on the line.
+- **J3** `[lint]` Lint clean; no disabled lint rule without a written reason on the line.
+  `[todo]` Format clean (`pnpm format:check` fails today — no Prettier config; W-001).
 - **J4** `[review]` Names say what a thing is in Oakebase's language (`SalesOrderStatusBadge`, not
   `StatusThing`).
 
@@ -212,7 +233,7 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **K1** `[review]` Before adding a package, answer in the task file: do we need it, can existing
   code do it, bundle cost, maintainer and security history, overlap with what we have. Ask the
   owner before adding any runtime dependency.
-- **K2** `[ci]` `pnpm audit` (or equivalent) runs in CI; known-vulnerable versions block.
+- **K2** `[todo: ci]` `pnpm audit` (or equivalent) runs in CI; known-vulnerable versions block (W-083).
 - **K3** `[review]` Stay on stable features; an experimental Next.js/React feature needs a written
   reason and owner approval.
 
@@ -246,3 +267,24 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **N4** Stop any server you started once you are done checking.
 - **N5** A settled decision is not reopened without new evidence; record decisions in
   `docs/web/decisions.md`.
+
+---
+
+## Changes in v1 (Phase 1 audit, 2026-09-27)
+
+| Rule | Change | Reason |
+|---|---|---|
+| A2 | `[ci]` → `[todo: ci]` | There is no CI workflow for `web/` yet; the command exists, the gate does not. |
+| B1 | direction written out, incl. `data → lib → domain` | `lib/session` (cookie names) is needed by the server API client in `data`; see `folder-structure.md` (part of Q-03). |
+| B2 | two public entry points; backend module direction | One mixed `index.ts` would pull server-only code into client components. |
+| C9 | new | Next 16 docs: Server Components must not fetch our own Route Handlers. |
+| D5, D6 | exact key shape; how the cache is dropped | The scaffold's keys (`["me"]`) had no organization; `invalidateQueries()` on switch showed stale data. |
+| D11 | + no per-row lookups | Documents return only ids (G-13); the tempting fix is an N+1 over HTTP. |
+| D12 | new | Every Oakebase read is per user and must be fresh. |
+| E1 | scoped to the 25 endpoints that require a key; proxy never invents one | Verified in code: master-data writes do not accept a key; the proxy's random key hides missing per-intent keys. |
+| E2 | `If-Match` from `version` | `ETag.of(version)` is the quoted version; views carry `version`. |
+| F2, F2a | one refresh point | Backend revokes the whole session family on refresh-token reuse. |
+| F3 | scope-aware `can()` from grants | The scaffold used the flat list, which the backend documents as scope-blind. |
+| G2 | + 409 idempotency, 422, 428, 503 | These are real statuses in `GlobalExceptionHandler.statusFor`. |
+| J3 | format marked `[todo]` | `pnpm format:check` fails today. |
+| K2 | `[ci]` → `[todo: ci]` | No CI yet. |

@@ -1,0 +1,81 @@
+# W-029 — Create product
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+A create form that validates for the user's convenience, submits exactly what the backend expects, and shows backend errors on the right fields.
+
+## Context
+First write in the app: proves W-013 and W-017.
+
+## Scope
+- route `…/catalog/products/new/page.tsx` (server) + `product-form.client.tsx`
+- fields per `CreateProductRequest`; unit, category, tax code as selects from their lists
+- client schema mirrors the Bean Validation (name ≤ 200, code format, positive net weight, ISO country code)
+- after success: invalidate `productKeys.all(orgId)`, go to the new product's detail
+- `PRODUCT.CODE_TAKEN` after a retry → "A product with this code already exists — it may have been saved by your first attempt" with a link to search/list (G-3)
+
+## Non-goals
+- variants UI beyond choosing a parent
+- attributes editor (free-form map) — shown read-only until a real need
+
+## Depends on
+W-013, W-017, W-028.
+
+## Backend endpoints
+- `POST /api/v1/products` — Create — CATALOG.PRODUCT_MANAGE @ org
+- `GET /api/v1/uoms?cursor&limit` — List — CATALOG.UOM_READ (global)
+- `GET /api/v1/categories?organizationId*&cursor&limit` — List — CATALOG.CATEGORY_READ (filters) @ org
+- `GET /api/v1/tax-codes?cursor&limit` — List — CATALOG.TAX_CODE_READ (global)
+
+## Business rules
+Product `code` is unique per organization and **cannot be changed** after creation (`UpdateProductRequest` has no `code`); `barcode` unique per organization (`PRODUCT.BARCODE_TAKEN`); variants are one level deep (`PRODUCT.PARENT_HAS_PARENT`, `PRODUCT.ALREADY_HAS_VARIANTS`); a batch-tracked product needs `shelfLifeDays` (`PRODUCT.SHELF_LIFE_REQUIRED`); `baseUomId` must be an active unit (`PRODUCT.UOM_NOT_FOUND`). Products are archived/activated, never deleted (rule A7). Master-data creates take **no** `Idempotency-Key` (G-3, Q-B03).
+
+## Server / client
+Page and select options loaded on the server; the form is a client leaf receiving only the option lists (id + label).
+
+## Data flow
+Door 3: `POST` through the proxy; no `If-Match` on create.
+
+## States
+editing · submitting (disabled) · field errors · form error · success redirect.
+
+## Security
+Organization id comes from the resolved route, not from a form field.
+
+## Performance
+Form JS within the 300 KiB budget.
+
+## Accessibility
+Required fields marked in text; errors announced; focus to first error.
+
+## Files
+- add `src/app/(app)/[org]/catalog/products/new/page.tsx`
+- add `src/features/catalog/{schemas,mutations}.ts`, `components/product-form.client.tsx`
+
+## Acceptance
+- duplicate code → error under *Code*
+- batch-tracked without shelf life → error under *Shelf life*
+- success → detail page of the new product; list shows it
+
+## Tests
+Unit: schema. Component: backend field errors land on fields; submit disabled while pending.
+
+## Manual check
+*New product* → leave *Name* empty → client message. Fill it, use an existing code → "Another product in this organization already uses this code" under *Code*. Use a new code, tick *Batch tracked* without shelf life → message under *Shelf life*. Fix → saved → detail page.
+
+## Risks
+none
+
+## Open questions
+Q-B03
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

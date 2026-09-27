@@ -1,0 +1,74 @@
+# W-055 — Goods receipt against a PO, and its reversal
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Receive goods into a warehouse against an approved PO; reverse a mistaken receipt.
+
+## Context
+Posts stock and GRNI; checked at the receiving warehouse.
+
+## Scope
+- receive form from the PO: per line quantity, batch (if tracked), business date
+- receipt view
+- *Reverse* with business date (confirm dialog)
+
+## Non-goals
+- receipts without a PO (that is direct purchase, W-058)
+
+## Depends on
+W-054, W-047.
+
+## Backend endpoints
+- `POST /api/v1/goods-receipts` — Receive goods against a PO — PURCHASING.RECEIVE @ warehouse — `Idempotency-Key` required
+- `GET /api/v1/goods-receipts/{id}` — Get one — PURCHASING.READ @ org
+- `POST /api/v1/goods-receipts/{id}/reverse` — Reverse (creates a reversing document) — PURCHASING.RECEIVE @ warehouse — `Idempotency-Key` required
+
+## Business rules
+`PURCHASING.OVER_RECEIPT`; `…GOODS_RECEIPT_ALREADY_INVOICED` (cannot reverse once billed); `…ALREADY_REVERSED`; `…CANNOT_REVERSE_A_REVERSAL`; a reversal may drop on-hand below reserved (plan 17). `PURCHASING.RECEIVE` at the warehouse.
+
+## Server / client
+Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(PURCHASING.RECEIVE, receiving warehouse)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/purchasing/receipts/**`
+
+## Acceptance
+- over-receipt → message; reverse → stock goes back; reversing an invoiced receipt → message
+
+## Tests
+Component.
+
+## Manual check
+Approved PO → *Receive* 60 of 100 → PO shows PARTIALLY_RECEIVED; stock +60. *Reverse* the receipt → stock −60.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+none
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

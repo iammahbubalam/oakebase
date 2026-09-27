@@ -1,0 +1,80 @@
+# W-036 — Branches
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+List, create, edit, archive and activate branches.
+
+## Context
+Documents carry a `branchId`; branch-scoped grants exist.
+
+## Scope
+- list (per organization, unpaged — bounded)
+- detail/edit
+- create
+- archive/activate
+
+## Non-goals
+- assigning users to branches (W-045)
+
+## Depends on
+W-035.
+
+## Backend endpoints
+- `GET /api/v1/organizations/{organizationId}/branches` — List for an organization — ORGANIZATION.BRANCH_READ (filters) @ branch
+- `GET /api/v1/branches/{id}` — Get one — ORGANIZATION.BRANCH_READ @ branch
+- `POST /api/v1/branches` — Create — ORGANIZATION.BRANCH_MANAGE @ org
+- `PUT /api/v1/branches/{id}` — Update — ORGANIZATION.BRANCH_MANAGE @ branch — `If-Match` required
+- `POST /api/v1/branches/{id}/archive` — Archive — ORGANIZATION.BRANCH_MANAGE @ branch
+- `POST /api/v1/branches/{id}/activate` — Activate — ORGANIZATION.BRANCH_MANAGE @ branch
+
+## Business rules
+`BRANCH.CODE_TAKEN`; reads are filtered per branch (a branch-scoped user sees only their branch); archived branches cannot be used on new documents (`SALES.BRANCH_INACTIVE`, `PURCHASING.BRANCH_INACTIVE`).
+
+## Server / client
+Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
+
+## Data flow
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Organization id from the resolved route, never a form field; buttons hidden by `can()`, the backend decides.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/organization/branches/**`
+- change `src/features/organization/**`
+
+## Acceptance
+- create → appears in the list
+- duplicate code → field error
+
+## Tests
+Component: list states; mapper.
+
+## Manual check
+*Organization → Branches → New* → code `DHK`, name "Dhaka" → saved. Try `DHK` again → "already used".
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+none
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

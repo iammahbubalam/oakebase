@@ -1,0 +1,78 @@
+# W-066 — Quick sale (counter)
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Sell in one step at the counter: order → delivery → invoice (→ receipt if paid now).
+
+## Context
+The busiest screen for a sales counter; phone/tablet per Q-07.
+
+## Scope
+- fast line entry (product, unit, quantity, price suggestion)
+- customer: existing (phone lookup) or new inline (`newCustomer`)
+- paid now: amount + method
+- result: links to all created documents
+- keyboard-first entry
+
+## Non-goals
+- offline mode (deferred)
+- receipt printing (BACKLOG)
+
+## Depends on
+W-013, W-040 (phone lookup), W-067, W-020.
+
+## Backend endpoints
+- `POST /api/v1/sales-orders/quick-sale` — Quick sale: order → deliver → invoice (→ receipt) in one call — SALES.SELL (+ SALES.RECEIVE when amountPaidNow) @ warehouse — `Idempotency-Key` required
+- `GET /api/v1/customers/lookup?organizationId*&phone*` — Find by phone (counter lookup) — CUSTOMER.READ @ org
+- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` — Suggested price for customer + product + unit — SALES.READ @ org
+
+## Business rules
+`SALES.QUICK_SALE_CUSTOMER_REQUIRED`, `…PAYMENT_METHOD_REQUIRED`, `…NOTHING_TO_PAY`, plus every confirm/deliver/invoice rule; one `Idempotency-Key` covers the whole sale. `SALES.SELL` at the warehouse (+ `SALES.RECEIVE` when paid now).
+
+## Server / client
+Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf. Mostly client (fast entry); keep the page shell server.
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(SALES.SELL, counter's warehouse)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Target interaction latency < 100 ms per keystroke; bundle within the form budget; measured on a mid-range phone if Q-07 says phone.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/sales/quick-sale/page.tsx` and its client form
+
+## Acceptance
+- one press creates four documents once, even if pressed twice
+- works at phone width if Q-07 requires
+
+## Tests
+Component: key reuse, line entry by keyboard.
+
+## Manual check
+*Quick sale* → phone lookup → 2 lines → paid 500 CASH → *Complete sale* (double-click it) → one order, delivery, invoice, receipt; stock reduced once.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+Q-07, Q-11
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

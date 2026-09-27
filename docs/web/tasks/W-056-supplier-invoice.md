@@ -1,0 +1,72 @@
+# W-056 — Record a supplier invoice
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Bill received goods: record the supplier's invoice against receipt lines.
+
+## Context
+Creates the payable (AP).
+
+## Scope
+- form from a receipt: supplier invoice number, lines with quantity and unit cost, due date/terms
+- invoice view with payment status and outstanding amount
+
+## Non-goals
+- VAT (deferred)
+
+## Depends on
+W-055.
+
+## Backend endpoints
+- `POST /api/v1/supplier-invoices` — Record — PURCHASING.INVOICE @ org — `Idempotency-Key` required
+- `GET /api/v1/supplier-invoices/{id}` — Get one — PURCHASING.READ @ org
+
+## Business rules
+`PURCHASING.INVOICE_EXCEEDS_RECEIPT`, `…INVOICE_COST_MISMATCH`, `…DUPLICATE_SUPPLIER_INVOICE_NO`, `…DUE_DATE_UNRESOLVABLE`, `…REQUIRED_ACCOUNT_NOT_CONFIGURED` (charts are automatic since plan 18b, so rare).
+
+## Server / client
+Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(PURCHASING.INVOICE, organization)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/purchasing/invoices/**`
+
+## Acceptance
+- invoice shows UNPAID with the amount outstanding
+
+## Tests
+Component.
+
+## Manual check
+From a receipt → *Record invoice* `INV-77` → saved → status UNPAID, outstanding = total.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+none
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

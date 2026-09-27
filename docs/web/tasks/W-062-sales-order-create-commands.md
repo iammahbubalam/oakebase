@@ -1,0 +1,81 @@
+# W-062 — Create a sales order; price lines; confirm, cancel, close
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Draft an order, price its lines, and confirm it (credit check + reservation).
+
+## Context
+The heart of order-to-cash; proves the idempotency helper on a money document.
+
+## Scope
+- create form: customer, branch, warehouse, business date, lines (product, unit, quantity, unit price — suggested via `/sales-prices/suggest`)
+- price a DRAFT line (`PUT …/lines/{lineId}/price`, idempotent)
+- *Confirm* (dialog: "checks the customer's credit limit and reserves stock")
+- *Cancel*, *Close*
+
+## Non-goals
+- editing lines other than price (no endpoint)
+- quick sale (W-066)
+
+## Depends on
+W-013, W-022, W-040, W-032, W-067 (suggested prices; optional), W-061 (detail; can ship before the list).
+
+## Backend endpoints
+- `POST /api/v1/sales-orders` — Create — SALES.SELL @ warehouse — `Idempotency-Key` required
+- `PUT /api/v1/sales-orders/{id}/lines/{lineId}/price` — Price a DRAFT line — SALES.SELL @ warehouse — `Idempotency-Key` required
+- `POST /api/v1/sales-orders/{id}/confirm` — Confirm (credit check + stock reservation) — SALES.SELL @ warehouse — `Idempotency-Key` required
+- `POST /api/v1/sales-orders/{id}/cancel` — Cancel — SALES.MANAGE @ org — `Idempotency-Key` required
+- `POST /api/v1/sales-orders/{id}/close` — Close (stop further fulfilment) — SALES.MANAGE @ org — `Idempotency-Key` required
+- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` — Suggested price for customer + product + unit — SALES.READ @ org
+
+## Business rules
+SO statuses DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED, plus CLOSED and CANCELLED. Confirm = credit check (`SALES.CREDIT_LIMIT_EXCEEDED`) + stock reservation, synchronous (`CLAUDE.md` rule 2). `SALES.SELL` is checked at the **selling warehouse**; cancel/close need `SALES.MANAGE`. `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED`, `…CANNOT_CLOSE_NOTHING_DELIVERED`, `…SALES_ORDER_NOT_DRAFT`/`NOT_CONFIRMED`/`ALREADY_*`, `SALES.PRICE_REQUIRED`. Every order command first checks `SALES.READ` **at the organization** (`SalesOrderService.requireReadVisible`) — a warehouse-level READ grant is not enough to act on an order. `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION`; line units need a conversion.
+
+## Server / client
+Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022). Line editor client leaf.
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(SALES.SELL, selling warehouse)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/sales/orders/new/page.tsx`, line editor, commands
+
+## Acceptance
+- offline retry of *Save* creates one order (same key)
+- confirm over the credit limit → message, order stays DRAFT
+- confirm without stock → `INVENTORY.INSUFFICIENT_STOCK` message
+
+## Tests
+Component: key reuse; confirm error paths.
+
+## Manual check
+*New sales order* → customer with a small credit limit, 1 line → *Save* → DRAFT → *Confirm* → "credit limit exceeded". Raise the limit (W-040) → *Confirm* → CONFIRMED; *Reservations* (W-051) shows the hold.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+Q-11 (live totals)
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

@@ -1,0 +1,72 @@
+# W-065 — Customer receipts
+
+## Status
+BACKLOG
+
+## System
+Feature modules
+
+## Objective
+Record money received from a customer against a sales invoice.
+
+## Context
+Settles AR through payment allocation.
+
+## Scope
+- form: amount, method, reference, business date, invoice
+- receipt view
+
+## Non-goals
+- unallocated advances (the backend requires a paid document)
+
+## Depends on
+W-064.
+
+## Backend endpoints
+- `POST /api/v1/customer-receipts` — Record — SALES.RECEIVE @ org — `Idempotency-Key` required
+- `GET /api/v1/customer-receipts/{id}` — Get one — SALES.READ @ org
+
+## Business rules
+Methods CASH, BANK_TRANSFER, MOBILE_BANKING, CHEQUE; `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE`; `SALES.PAID_DOCUMENT_NOT_PAYABLE`; `SALES.RECEIVE` at the organization.
+
+## Server / client
+Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(SALES.RECEIVE, organization)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/sales/receipts/**`
+
+## Acceptance
+- full payment → invoice PAID
+
+## Tests
+Component.
+
+## Manual check
+Invoice → *Receive payment* full amount, CASH → invoice PAID.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+none
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

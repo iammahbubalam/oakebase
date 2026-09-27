@@ -1,0 +1,75 @@
+# W-061 — Sales orders: list and detail
+
+## Status
+BLOCKED
+
+## System
+Feature modules
+
+## Objective
+Find sales orders and read one with lines, delivered quantities, status and commands.
+
+## Context
+Old cursor shape (G-2); ids only (G-13).
+
+## Scope
+- list with status filter (URL)
+- detail with lines (ordered/delivered), totals from the backend, commands per status and scope
+- links to deliveries/invoices when the backend lists them
+
+## Non-goals
+- create (W-062)
+
+## Depends on
+W-040, W-027; **core plan 18d; Q-B07**.
+
+## Backend endpoints
+- `GET /api/v1/sales-orders?organizationId*&status&cursorOccurredAt&cursorId&limit` — List — SALES.READ (filters) @ org
+- `GET /api/v1/sales-orders/{id}` — Get one — SALES.READ @ org
+
+## Business rules
+SO statuses DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED, plus CLOSED and CANCELLED. Confirm = credit check (`SALES.CREDIT_LIMIT_EXCEEDED`) + stock reservation, synchronous (`CLAUDE.md` rule 2). `SALES.SELL` is checked at the **selling warehouse**; cancel/close need `SALES.MANAGE`. `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED`, `…CANNOT_CLOSE_NOTHING_DELIVERED`, `…SALES_ORDER_NOT_DRAFT`/`NOT_CONFIRMED`/`ALREADY_*`, `SALES.PRICE_REQUIRED`. Every order command first checks `SALES.READ` **at the organization** (`SalesOrderService.requireReadVisible`) — a warehouse-level READ grant is not enough to act on an order.
+
+## Server / client
+Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
+
+## Data flow
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+
+## States
+loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
+
+## Security
+Commands shown only when `can(SALES.SELL / SALES.MANAGE, order's warehouse)` passes **and** the status allows them; the backend re-checks both.
+
+## Performance
+Within the page-type budget (`performance.md`); loaders in parallel.
+
+## Accessibility
+Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
+
+## Files
+- add `src/app/(app)/[org]/sales/orders/**`
+- add `src/features/sales/**`
+
+## Acceptance
+- commands shown match status × scope
+- names without per-row lookups
+
+## Tests
+Unit: status × permission → commands table.
+
+## Manual check
+After W-062: *Sales → Orders* → filter *Confirmed* → open → *Deliver* visible only for a user who may sell in that warehouse.
+
+## Risks
+Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
+
+## Open questions
+Q-B07, Q-B08
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

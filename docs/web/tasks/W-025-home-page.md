@@ -1,0 +1,75 @@
+# W-025 — Home page
+
+## Status
+BLOCKED
+
+## System
+Feature modules
+
+## Objective
+A server-rendered home page that shows only what the backend provides, per Q-09.
+
+## Context
+Today `app/(app)/page.tsx` is a client page listing module cards.
+
+## Scope
+- Server Component
+- module shortcuts filtered by permission
+- per Q-08: banner "Complete your company details" while the organization still has the seeded name
+- per Q-09: optionally today's due deliveries for users with SALES.READ
+
+## Non-goals
+- dashboards or metrics the backend does not compute
+
+## Depends on
+W-023; **Q-06, Q-08, Q-09**.
+
+## Backend endpoints
+(if Q-09) `GET /api/v1/recurring-order-templates/due?organizationId&date` — SALES.READ @ org.
+
+## Business rules
+Reporting is deferred (`CLAUDE.md` → Do not).
+
+## Server / client
+Server; no client leaves unless Q-09 adds one.
+
+## Data flow
+Door 1 only.
+
+## States
+loading skeleton; empty (no modules); error.
+
+## Security
+n/a.
+
+## Performance
+No client JS beyond the shell.
+
+## Accessibility
+Headings in order; shortcuts are links.
+
+## Files
+- change `src/app/(app)/[org]/page.tsx`
+- add `src/features/organization/components/company-details-banner.tsx` (if Q-08)
+
+## Acceptance
+- View Source contains the shortcuts
+- the banner shows for "Main Organization" and disappears after renaming
+
+## Tests
+Component: shortcut filtering.
+
+## Manual check
+Sign in → home shows your modules. With the seeded name, the banner shows; rename the organization (W-035) → banner gone.
+
+## Risks
+none
+
+## Open questions
+Q-06, Q-08, Q-09
+
+## Definition of done
+`pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
+
+## Completion notes
+—

@@ -1,5 +1,9 @@
 # Web plan 01 — the web project: Next.js scaffold a frontend team can build on
 
+> **Superseded 2026-09-27.** Kept as history. Its "approved" status covered the tool choices
+> (ADR-001 … ADR-004), not the scaffold's design. The design is being reviewed under
+> `docs/web/MASTER_PROMPT.md`; see `architecture/existing-web-audit.md` and `tasks/`.
+
 Status: **approved 2026-09-26** (owner): BFF auth with httpOnly cookies, shadcn/ui + Tailwind, pnpm.
 
 ## Goal
