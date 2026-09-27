@@ -1,16 +1,16 @@
 package com.oakebase.organization.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
-import com.oakebase.organization.internal.web.request.CreateWarehouseRequest;
-import com.oakebase.organization.internal.web.request.UpdateWarehouseRequest;
-import com.oakebase.organization.internal.service.command.CreateWarehouseCommand;
-import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
 import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.organization.internal.service.WarehouseService;
+import com.oakebase.organization.internal.service.command.CreateWarehouseCommand;
+import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
+import com.oakebase.organization.internal.web.request.CreateWarehouseRequest;
+import com.oakebase.organization.internal.web.request.UpdateWarehouseRequest;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -42,11 +42,12 @@ class WarehouseController {
     @PostMapping("/warehouses")
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<WarehouseView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateWarehouseRequest request) {
 
-        WarehouseView created = warehouses.create(new CreateWarehouseCommand(
+        WarehouseView created = warehouses.create(idempotencyKey, new CreateWarehouseCommand(
                 request.organizationId(), request.code(), request.name(),
-                request.typeOrDefault(), request.allowNegativeOrDefault()));
+                request.typeOrDefault(), request.allowNegativeOrDefault())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/warehouses/{id}")

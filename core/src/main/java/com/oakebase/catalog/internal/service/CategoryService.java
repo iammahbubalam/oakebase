@@ -8,13 +8,15 @@ import com.oakebase.catalog.internal.service.command.CreateCategoryCommand;
 import com.oakebase.catalog.internal.service.command.UpdateCategoryCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
-
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,8 +41,12 @@ public class CategoryService {
     private final CategoryRepository categories;
     private final OrganizationQuery organizations;
 
+    private final IdempotencyGuard idempotency;
+
     CategoryService(CategoryRepository categories, OrganizationQuery organizations,
-                    AuthorizationService authorization) {
+                    AuthorizationService authorization,
+                    IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.authorization = authorization;
         this.categories = categories;
         this.organizations = organizations;
@@ -71,6 +77,17 @@ public class CategoryService {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<CategoryView> create(@Nullable String idempotencyKey, CreateCategoryCommand command) {
+        return idempotency.executeOptional("catalog.category.create", idempotencyKey, authorization.current().id(),
+                command, 201, CategoryView.class, () -> create(command));
+    }
 
     @Transactional
     public CategoryView create(CreateCategoryCommand command) {

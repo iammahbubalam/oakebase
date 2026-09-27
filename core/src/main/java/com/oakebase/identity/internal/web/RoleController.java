@@ -1,16 +1,15 @@
 package com.oakebase.identity.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
 import com.oakebase.identity.internal.service.RoleService;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
 import com.oakebase.identity.internal.web.request.SaveRoleRequest;
 import com.oakebase.identity.internal.web.view.RoleView;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -56,10 +56,11 @@ class RoleController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<RoleView> create(@RequestParam UUID organizationId,
+    ResponseEntity<RoleView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestParam UUID organizationId,
                                     @Valid @RequestBody SaveRoleRequest request) {
-        UUID id = roles.create(organizationId, new SaveRoleCommand(
-                request.code(), request.name(), request.description(), request.permissions()));
+        UUID id = roles.create(idempotencyKey, organizationId, new SaveRoleCommand(
+                request.code(), request.name(), request.description(), request.permissions())).body();
 
         RoleView created = RoleView.of(roles.get(organizationId, id));
         return ResponseEntity

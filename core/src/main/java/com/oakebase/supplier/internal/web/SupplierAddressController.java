@@ -1,7 +1,5 @@
 package com.oakebase.supplier.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.supplier.api.view.SupplierAddressView;
 import com.oakebase.supplier.internal.service.SupplierAddressService;
@@ -9,8 +7,10 @@ import com.oakebase.supplier.internal.service.command.CreateSupplierAddressComma
 import com.oakebase.supplier.internal.service.command.UpdateSupplierAddressCommand;
 import com.oakebase.supplier.internal.web.request.CreateSupplierAddressRequest;
 import com.oakebase.supplier.internal.web.request.UpdateSupplierAddressRequest;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -37,11 +37,12 @@ class SupplierAddressController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<SupplierAddressView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable UUID supplierId,
             @Valid @RequestBody CreateSupplierAddressRequest request) {
 
-        SupplierAddressView created = addresses.create(supplierId, new CreateSupplierAddressCommand(
-                request.addressType(), request.address(), request.isDefaultOrFalse()));
+        SupplierAddressView created = addresses.create(idempotencyKey, supplierId, new CreateSupplierAddressCommand(
+                request.addressType(), request.address(), request.isDefaultOrFalse())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder

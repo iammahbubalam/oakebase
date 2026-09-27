@@ -9,6 +9,8 @@ import com.oakebase.identity.internal.persistence.RoleRepository;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
@@ -16,6 +18,7 @@ import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,14 +51,29 @@ public class RoleService {
     private final AuthorizationService authorization;
     private final AuditLog audit;
 
+    private final IdempotencyGuard idempotency;
+
     RoleService(RoleRepository roles, RoleAssignmentRepository assignments,
                 PermissionSyncService permissions, AuthorizationService authorization,
-                AuditLog audit) {
+                AuditLog audit,
+                IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.roles = roles;
         this.assignments = assignments;
         this.permissions = permissions;
         this.authorization = authorization;
         this.audit = audit;
+    }
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<UUID> create(@Nullable String idempotencyKey, UUID organizationId, SaveRoleCommand command) {
+        return idempotency.executeOptional("identity.role.create", idempotencyKey, authorization.current().id(),
+                Map.of("organizationId", organizationId, "command", command), 201, UUID.class, () -> create(organizationId, command));
     }
 
     @Transactional

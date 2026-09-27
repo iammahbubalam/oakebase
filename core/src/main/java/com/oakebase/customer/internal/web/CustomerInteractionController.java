@@ -1,7 +1,5 @@
 package com.oakebase.customer.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.customer.api.view.CustomerInteractionView;
 import com.oakebase.customer.internal.service.CustomerInteractionService;
 import com.oakebase.customer.internal.service.command.CreateCustomerInteractionCommand;
@@ -10,8 +8,10 @@ import com.oakebase.customer.internal.web.request.CreateCustomerInteractionReque
 import com.oakebase.customer.internal.web.request.UpdateCustomerInteractionRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -39,12 +39,13 @@ class CustomerInteractionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerInteractionView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable UUID customerId,
             @Valid @RequestBody CreateCustomerInteractionRequest request) {
 
-        CustomerInteractionView created = interactions.create(customerId,
+        CustomerInteractionView created = interactions.create(idempotencyKey, customerId,
                 new CreateCustomerInteractionCommand(request.interactionType(),
-                        request.occurredAt(), request.notes()));
+                        request.occurredAt(), request.notes())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder

@@ -1,7 +1,5 @@
 package com.oakebase.catalog.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.api.view.CategoryView;
 import com.oakebase.catalog.internal.service.CategoryService;
 import com.oakebase.catalog.internal.service.command.CreateCategoryCommand;
@@ -10,8 +8,10 @@ import com.oakebase.catalog.internal.web.request.CreateCategoryRequest;
 import com.oakebase.catalog.internal.web.request.UpdateCategoryRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -43,9 +43,10 @@ class CategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<CategoryView> create(@Valid @RequestBody CreateCategoryRequest request) {
-        CategoryView created = categories.create(new CreateCategoryCommand(
-                request.organizationId(), request.code(), request.name(), request.description()));
+    ResponseEntity<CategoryView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateCategoryRequest request) {
+        CategoryView created = categories.create(idempotencyKey, new CreateCategoryCommand(
+                request.organizationId(), request.code(), request.name(), request.description())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/categories/{id}")

@@ -1,7 +1,5 @@
 package com.oakebase.catalog.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.api.view.TaxCodeView;
 import com.oakebase.catalog.internal.service.TaxCodeService;
 import com.oakebase.catalog.internal.service.command.CreateTaxCodeCommand;
@@ -10,8 +8,10 @@ import com.oakebase.catalog.internal.web.request.CreateTaxCodeRequest;
 import com.oakebase.catalog.internal.web.request.UpdateTaxCodeRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -42,11 +42,12 @@ class TaxCodeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<TaxCodeView> create(@Valid @RequestBody CreateTaxCodeRequest request) {
-        TaxCodeView created = taxCodes.create(new CreateTaxCodeCommand(
+    ResponseEntity<TaxCodeView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateTaxCodeRequest request) {
+        TaxCodeView created = taxCodes.create(idempotencyKey, new CreateTaxCodeCommand(
                 request.organizationId(), request.code(), request.name(), request.rate(),
                 request.priceInclusiveOrDefault(), request.inputAccountId(),
-                request.outputAccountId()));
+                request.outputAccountId())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/tax-codes/{id}")

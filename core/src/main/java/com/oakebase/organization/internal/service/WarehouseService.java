@@ -11,11 +11,14 @@ import com.oakebase.organization.internal.service.command.CreateWarehouseCommand
 import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,8 +56,12 @@ public class WarehouseService implements WarehouseQuery {
     private final WarehouseRepository warehouses;
     private final OrganizationRepository organizations;
 
+    private final IdempotencyGuard idempotency;
+
     WarehouseService(WarehouseRepository warehouses, OrganizationRepository organizations,
-                     AuthorizationService authorization, AuditLog audit) {
+                     AuthorizationService authorization, AuditLog audit,
+                     IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.authorization = authorization;
         this.audit = audit;
         this.warehouses = warehouses;
@@ -126,6 +133,17 @@ public class WarehouseService implements WarehouseQuery {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<WarehouseView> create(@Nullable String idempotencyKey, CreateWarehouseCommand command) {
+        return idempotency.executeOptional("organization.warehouse.create", idempotencyKey, authorization.current().id(),
+                command, 201, WarehouseView.class, () -> create(command));
+    }
 
     @Transactional
     public WarehouseView create(CreateWarehouseCommand command) {

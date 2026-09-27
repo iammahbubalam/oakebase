@@ -1,16 +1,16 @@
 package com.oakebase.customer.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
-import com.oakebase.platform.api.web.ETag;
 import com.oakebase.customer.api.view.CustomerAddressView;
 import com.oakebase.customer.internal.service.CustomerAddressService;
 import com.oakebase.customer.internal.service.command.CreateCustomerAddressCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerAddressCommand;
 import com.oakebase.customer.internal.web.request.CreateCustomerAddressRequest;
 import com.oakebase.customer.internal.web.request.UpdateCustomerAddressRequest;
+import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -37,11 +37,12 @@ class CustomerAddressController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerAddressView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable UUID customerId,
             @Valid @RequestBody CreateCustomerAddressRequest request) {
 
-        CustomerAddressView created = addresses.create(customerId, new CreateCustomerAddressCommand(
-                request.addressType(), request.address(), request.isDefaultOrFalse()));
+        CustomerAddressView created = addresses.create(idempotencyKey, customerId, new CreateCustomerAddressCommand(
+                request.addressType(), request.address(), request.isDefaultOrFalse())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder

@@ -7,13 +7,18 @@ import com.oakebase.customer.internal.persistence.CustomerInteractionRepository;
 import com.oakebase.customer.internal.service.command.CreateCustomerInteractionCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerInteractionCommand;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.oakebase.customer.internal.error.CustomerError.INTERACTION_NOT_FOUND;
@@ -30,10 +35,31 @@ public class CustomerInteractionService {
     private final CustomerService customers;
     private final CustomerInteractionRepository interactions;
 
+    private final AuthorizationService authorization;
+
+    private final IdempotencyGuard idempotency;
+
     CustomerInteractionService(CustomerService customers,
-                               CustomerInteractionRepository interactions) {
+                               CustomerInteractionRepository interactions,
+                               AuthorizationService authorization,
+                               IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
+        this.authorization = authorization;
         this.customers = customers;
         this.interactions = interactions;
+    }
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate; without one,
+     * exactly {@link #create}. The parent id is part of the stored request, so the same key sent
+     * for a different parent is a conflict, not a replay.
+     */
+    @Transactional
+    public IdempotentResult<CustomerInteractionView> create(@Nullable String idempotencyKey, UUID customerId, CreateCustomerInteractionCommand command) {
+        return idempotency.executeOptional("customer.interaction.create", idempotencyKey, authorization.current().id(),
+                Map.of("customerId", customerId, "command", command), 201, CustomerInteractionView.class,
+                () -> create(customerId, command));
     }
 
     @Transactional

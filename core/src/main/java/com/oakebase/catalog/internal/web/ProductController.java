@@ -1,7 +1,5 @@
 package com.oakebase.catalog.internal.web;
 
-import org.springframework.http.HttpStatus;
-import io.swagger.v3.oas.annotations.Parameter;
 import com.oakebase.catalog.api.view.ProductView;
 import com.oakebase.catalog.internal.service.ProductService;
 import com.oakebase.catalog.internal.service.command.CreateProductCommand;
@@ -10,8 +8,10 @@ import com.oakebase.catalog.internal.web.request.CreateProductRequest;
 import com.oakebase.catalog.internal.web.request.UpdateProductRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -50,14 +50,15 @@ class ProductController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<ProductView> create(@Valid @RequestBody CreateProductRequest request) {
-        ProductView created = products.create(new CreateProductCommand(
+    ResponseEntity<ProductView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateProductRequest request) {
+        ProductView created = products.create(idempotencyKey, new CreateProductCommand(
                 request.organizationId(), request.code(), request.name(), request.description(),
                 request.categoryId(), request.baseUomId(), request.taxCodeId(),
                 request.parentProductId(), request.brand(), request.barcode(),
                 request.manufacturer(), request.netWeight(), request.packSize(),
                 request.countryOfOrigin(), request.reorderPoint(), request.attributes(),
-                request.batchTrackedOrDefault(), request.shelfLifeDays()));
+                request.batchTrackedOrDefault(), request.shelfLifeDays())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/products/{id}")

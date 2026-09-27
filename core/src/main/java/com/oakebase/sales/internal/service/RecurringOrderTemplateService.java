@@ -28,6 +28,7 @@ import com.oakebase.sales.internal.web.view.DeliverySlotResponse;
 import com.oakebase.sales.internal.web.view.DueDeliveryResponse;
 import com.oakebase.sales.internal.web.view.PreparedDraftsResponse;
 import com.oakebase.sales.internal.web.view.RecurringOrderTemplateResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,6 +99,17 @@ public class RecurringOrderTemplateService {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<RecurringOrderTemplateResponse> create(@Nullable String idempotencyKey, CreateRecurringOrderTemplateCommand command) {
+        return idempotency.executeOptional("sales.recurringOrderTemplate.create", idempotencyKey, authorization.current().id(),
+                command, 201, RecurringOrderTemplateResponse.class, () -> create(command));
+    }
 
     @Transactional
     public RecurringOrderTemplateResponse create(CreateRecurringOrderTemplateCommand command) {

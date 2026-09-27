@@ -1,5 +1,8 @@
 package com.oakebase.platform.api.idempotency;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
@@ -66,4 +69,21 @@ public interface IdempotencyGuard {
     <T> IdempotentResult<T> execute(String endpoint, String idempotencyKey, Object requestPayload,
                                     int successStatus, Class<T> responseType,
                                     Supplier<T> operation);
+
+    /**
+     * For a command that <em>accepts</em> an {@code Idempotency-Key} without requiring one — the
+     * master-data creates (core plan 19e). With no key the operation simply runs, exactly as before
+     * keys were accepted. With one, it goes through {@link #execute}, the key scoped to the caller
+     * ({@code callerId + ":" + key}) as the class javadoc requires, so two callers who happen to
+     * send the same key never see each other's result.
+     */
+    default <T> IdempotentResult<T> executeOptional(String endpoint, @Nullable String idempotencyKey,
+                                                    UUID callerId, Object requestPayload, int successStatus,
+                                                    Class<T> responseType, Supplier<T> operation) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            return new IdempotentResult<>(operation.get(), successStatus, false);
+        }
+        return execute(endpoint, callerId + ":" + idempotencyKey.strip(), requestPayload, successStatus,
+                responseType, operation);
+    }
 }

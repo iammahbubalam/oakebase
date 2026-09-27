@@ -1,12 +1,12 @@
 package com.oakebase.inventory.internal.web;
 
-import org.springframework.http.HttpStatus;
 import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.inventory.internal.service.BatchService;
 import com.oakebase.inventory.internal.service.command.CreateBatchCommand;
 import com.oakebase.inventory.internal.web.request.CreateBatchRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -39,10 +39,11 @@ class BatchController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<BatchView> create(@Valid @RequestBody CreateBatchRequest request) {
-        BatchView created = batches.create(new CreateBatchCommand(
+    ResponseEntity<BatchView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateBatchRequest request) {
+        BatchView created = batches.create(idempotencyKey, new CreateBatchCommand(
                 request.productId(), request.batchNo(), request.manufacturedOn(),
-                request.expiresOn()));
+                request.expiresOn())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/inventory/batches/{id}")

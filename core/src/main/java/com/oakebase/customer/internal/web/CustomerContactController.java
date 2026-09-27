@@ -1,16 +1,16 @@
 package com.oakebase.customer.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
-import com.oakebase.platform.api.web.ETag;
 import com.oakebase.customer.api.view.CustomerContactView;
 import com.oakebase.customer.internal.service.CustomerContactService;
 import com.oakebase.customer.internal.service.command.CreateCustomerContactCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerContactCommand;
 import com.oakebase.customer.internal.web.request.CreateCustomerContactRequest;
 import com.oakebase.customer.internal.web.request.UpdateCustomerContactRequest;
+import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -37,12 +37,13 @@ class CustomerContactController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerContactView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable UUID customerId,
             @Valid @RequestBody CreateCustomerContactRequest request) {
 
-        CustomerContactView created = contacts.create(customerId, new CreateCustomerContactCommand(
+        CustomerContactView created = contacts.create(idempotencyKey, customerId, new CreateCustomerContactCommand(
                 request.name(), request.designation(), request.phone(), request.email(),
-                request.primaryOrFalse()));
+                request.primaryOrFalse())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder

@@ -6,6 +6,8 @@ import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.persistence.AccountRepository;
 import com.oakebase.identity.internal.service.command.CreateUserCommand;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.PasswordHasher;
@@ -13,13 +15,16 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Creating and administering staff accounts.
@@ -36,12 +41,31 @@ public class UserService {
     private final PasswordHasher passwords;
     private final AuthorizationService authorization;
 
+    private final IdempotencyGuard idempotency;
+
     UserService(AccountRepository accounts, RefreshTokenService sessions,
-                PasswordHasher passwords, AuthorizationService authorization) {
+                PasswordHasher passwords, AuthorizationService authorization,
+                IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.accounts = accounts;
         this.sessions = sessions;
         this.passwords = passwords;
         this.authorization = authorization;
+    }
+
+    /**
+     * {@link #create(UUID, CreateUserCommand)} accepting an optional {@code Idempotency-Key} (core plan
+     * 19e). The stored response is whatever {@code toResponse} makes of the account — the caller's
+     * view, which carries no password; the request, password included, is only ever hashed by the
+     * guard to recognise a replay, never stored.
+     */
+    @Transactional
+    public <T> IdempotentResult<T> create(@Nullable String idempotencyKey, UUID organizationId,
+                                          CreateUserCommand command, Class<T> responseType,
+                                          Function<Account, T> toResponse) {
+        return idempotency.executeOptional("identity.user.create", idempotencyKey, authorization.current().id(),
+                Map.of("organizationId", organizationId, "command", command), 201, responseType,
+                () -> toResponse.apply(create(organizationId, command)));
     }
 
     @Transactional

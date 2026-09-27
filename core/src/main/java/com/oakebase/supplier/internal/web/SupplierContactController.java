@@ -1,7 +1,5 @@
 package com.oakebase.supplier.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.supplier.api.view.SupplierContactView;
 import com.oakebase.supplier.internal.service.SupplierContactService;
@@ -9,8 +7,10 @@ import com.oakebase.supplier.internal.service.command.CreateSupplierContactComma
 import com.oakebase.supplier.internal.service.command.UpdateSupplierContactCommand;
 import com.oakebase.supplier.internal.web.request.CreateSupplierContactRequest;
 import com.oakebase.supplier.internal.web.request.UpdateSupplierContactRequest;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -37,12 +37,13 @@ class SupplierContactController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<SupplierContactView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable UUID supplierId,
             @Valid @RequestBody CreateSupplierContactRequest request) {
 
-        SupplierContactView created = contacts.create(supplierId, new CreateSupplierContactCommand(
+        SupplierContactView created = contacts.create(idempotencyKey, supplierId, new CreateSupplierContactCommand(
                 request.name(), request.designation(), request.phone(), request.email(),
-                request.primaryOrFalse()));
+                request.primaryOrFalse())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder

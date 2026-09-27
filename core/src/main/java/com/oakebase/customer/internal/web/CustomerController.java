@@ -1,7 +1,5 @@
 package com.oakebase.customer.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.api.view.CustomerView;
 import com.oakebase.customer.internal.service.CustomerService;
@@ -11,8 +9,10 @@ import com.oakebase.customer.internal.web.request.CreateCustomerRequest;
 import com.oakebase.customer.internal.web.request.UpdateCustomerRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -55,13 +55,14 @@ class CustomerController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<CustomerView> create(@Valid @RequestBody CreateCustomerRequest request) {
-        CustomerView created = customers.create(new CreateCustomerCommand(
+    ResponseEntity<CustomerView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateCustomerRequest request) {
+        CustomerView created = customers.create(idempotencyKey, new CreateCustomerCommand(
                 request.organizationId(), request.code(), request.name(), request.legalName(),
                 request.bin(), request.stageOrDefault(), request.sourceOrDefault(),
                 request.externalReference(), request.category(), request.phone(),
                 request.priceCategory(), request.assignedTo(),
-                request.creditLimit(), request.paymentTermsDays(), request.notes()));
+                request.creditLimit(), request.paymentTermsDays(), request.notes())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/customers/{id}")

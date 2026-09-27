@@ -14,6 +14,8 @@ import com.oakebase.catalog.internal.service.command.CreateUomCommand;
 import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
@@ -21,6 +23,7 @@ import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,8 +64,12 @@ public class UomService implements UomConverter, UomQuery {
     private final UomRepository uoms;
     private final UomConversionRepository conversions;
 
+    private final IdempotencyGuard idempotency;
+
     UomService(UomRepository uoms, UomConversionRepository conversions,
-              AuthorizationService authorization, AuditLog audit) {
+              AuthorizationService authorization, AuditLog audit,
+               IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.authorization = authorization;
         this.audit = audit;
         this.uoms = uoms;
@@ -97,6 +104,17 @@ public class UomService implements UomConverter, UomQuery {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<UomView> create(@Nullable String idempotencyKey, CreateUomCommand command) {
+        return idempotency.executeOptional("catalog.uom.create", idempotencyKey, authorization.current().id(),
+                command, 201, UomView.class, () -> create(command));
+    }
 
     @Transactional
     public UomView create(CreateUomCommand command) {

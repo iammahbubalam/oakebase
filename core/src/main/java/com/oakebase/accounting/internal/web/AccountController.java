@@ -1,7 +1,5 @@
 package com.oakebase.accounting.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.accounting.api.view.AccountView;
 import com.oakebase.accounting.internal.service.AccountService;
 import com.oakebase.accounting.internal.service.command.CreateAccountCommand;
@@ -11,8 +9,10 @@ import com.oakebase.accounting.internal.web.request.UpdateAccountRequest;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.shared.LifecycleStatus;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -45,11 +45,12 @@ class AccountController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<AccountView> create(@Valid @RequestBody CreateAccountRequest request) {
-        AccountView created = accounts.create(new CreateAccountCommand(
+    ResponseEntity<AccountView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateAccountRequest request) {
+        AccountView created = accounts.create(idempotencyKey, new CreateAccountCommand(
                 request.organizationId(), request.code(), request.name(), request.accountType(),
                 request.normalBalance(), request.parentId(), request.postableOrDefault(),
-                request.role()));
+                request.role())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/accounts/{id}")

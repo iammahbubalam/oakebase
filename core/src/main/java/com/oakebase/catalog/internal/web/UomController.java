@@ -1,17 +1,17 @@
 package com.oakebase.catalog.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
+import com.oakebase.catalog.api.view.UomView;
 import com.oakebase.catalog.internal.service.UomService;
 import com.oakebase.catalog.internal.service.command.CreateUomCommand;
 import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
 import com.oakebase.catalog.internal.web.request.CreateUomRequest;
 import com.oakebase.catalog.internal.web.request.UpdateUomRequest;
-import com.oakebase.catalog.api.view.UomView;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -42,9 +42,10 @@ class UomController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<UomView> create(@Valid @RequestBody CreateUomRequest request) {
-        UomView created = uoms.create(
-                new CreateUomCommand(request.organizationId(), request.code(), request.name()));
+    ResponseEntity<UomView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateUomRequest request) {
+        UomView created = uoms.create(idempotencyKey, 
+                new CreateUomCommand(request.organizationId(), request.code(), request.name())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/uoms/{id}")

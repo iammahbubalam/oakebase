@@ -11,11 +11,14 @@ import com.oakebase.organization.internal.service.command.CreateBranchCommand;
 import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,8 +51,12 @@ public class BranchService implements BranchQuery {
     private final BranchRepository branches;
     private final OrganizationRepository organizations;
 
+    private final IdempotencyGuard idempotency;
+
     BranchService(BranchRepository branches, OrganizationRepository organizations,
-                  AuthorizationService authorization, AuditLog audit) {
+                  AuthorizationService authorization, AuditLog audit,
+                  IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.branches = branches;
         this.organizations = organizations;
         this.authorization = authorization;
@@ -94,6 +101,17 @@ public class BranchService implements BranchQuery {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<BranchView> create(@Nullable String idempotencyKey, CreateBranchCommand command) {
+        return idempotency.executeOptional("organization.branch.create", idempotencyKey, authorization.current().id(),
+                command, 201, BranchView.class, () -> create(command));
+    }
 
     @Transactional
     public BranchView create(CreateBranchCommand command) {

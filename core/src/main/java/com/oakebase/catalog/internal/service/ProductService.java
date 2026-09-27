@@ -13,6 +13,8 @@ import com.oakebase.catalog.internal.service.command.UpdateProductCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
@@ -20,6 +22,7 @@ import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,9 +67,13 @@ public class ProductService implements ProductQuery {
     private final UomConverter uoms;
     private final TaxCodeQuery taxCodes;
 
+    private final IdempotencyGuard idempotency;
+
     ProductService(ProductRepository products, OrganizationQuery organizations,
                    CategoryService categories, UomConverter uoms, TaxCodeQuery taxCodes,
-                   AuthorizationService authorization) {
+                   AuthorizationService authorization,
+                   IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.authorization = authorization;
         this.products = products;
         this.organizations = organizations;
@@ -104,6 +111,17 @@ public class ProductService implements ProductQuery {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<ProductView> create(@Nullable String idempotencyKey, CreateProductCommand command) {
+        return idempotency.executeOptional("catalog.product.create", idempotencyKey, authorization.current().id(),
+                command, 201, ProductView.class, () -> create(command));
+    }
 
     @Transactional
     public ProductView create(CreateProductCommand command) {

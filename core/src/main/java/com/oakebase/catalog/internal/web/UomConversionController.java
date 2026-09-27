@@ -1,11 +1,11 @@
 package com.oakebase.catalog.internal.web;
 
-import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.api.view.UomConversionView;
 import com.oakebase.catalog.internal.service.UomConversionService;
 import com.oakebase.catalog.internal.service.command.CreateUomConversionCommand;
 import com.oakebase.catalog.internal.web.request.CreateUomConversionRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -32,10 +32,11 @@ class UomConversionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<UomConversionView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @PathVariable UUID productId, @Valid @RequestBody CreateUomConversionRequest request) {
 
-        UomConversionView created = conversions.create(productId, new CreateUomConversionCommand(
-                request.fromUomId(), request.toUomId(), request.factor()));
+        UomConversionView created = conversions.create(idempotencyKey, productId, new CreateUomConversionCommand(
+                request.fromUomId(), request.toUomId(), request.factor())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder

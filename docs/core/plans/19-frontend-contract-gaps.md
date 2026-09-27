@@ -190,6 +190,30 @@ owner's call to bring a small, prefix/contains search in.
 - Out of this slice: organizations and role assignments — neither is in the handoff's list; say if
   you want them.
 
+**19e done 2026-09-28.**
+- **Scope:** all twenty master-data creates accept an optional `Idempotency-Key`: the eighteen
+  listed, plus recurring-order templates. The line above saying templates "already require one" was
+  wrong: only `prepareDrafts` does, so template create is included too. Organizations and role
+  assignments are left out (open question 8, unanswered).
+- **Mechanism:** one default method, `IdempotencyGuard.executeOptional`. No key → the create runs
+  exactly as before. With a key → `execute`, scoped by caller (`callerId + ":" + key`).
+- **Per module:** each service gained a keyed `create` overload delegating to the unchanged one in
+  the same transaction. The six child-resource services (addresses, contacts, interactions, UoM
+  conversions) gained an `AuthorizationService` for the caller id. Their stored request includes the
+  parent id, so the same key sent for a different parent is a conflict. The user create takes a
+  view mapper, so the stored response is the password-free `UserView`; the request, password
+  included, is only ever hashed (SHA-256).
+- **Spec:** the header is optional and documented as optional. The E4 bytecode rule keeps it apart
+  from the 25 document writes that require one.
+- **Tests:** `MasterDataIdempotencyIT` (4). Table-driven over all twenty: replay → same id and 201;
+  same key with a changed body → 409 `COMMON.IDEMPOTENCY_KEY_CONFLICT`. Plus one row after a
+  replay, no key = unchanged (a second create is still `CODE_TAKEN`), and keys scoped per caller.
+- **Mutation-checked:** a controller ignoring the header fails with the exact 409 this removes.
+- **Rule 13 in `CLAUDE.md` is not edited** (open question 5 is unanswered; outside this lane).
+  Suggested wording when you agree: `[test] Every state-changing endpoint is safe to retry` —
+  document writes *require* `Idempotency-Key`, master-data creates *accept* it, master-data updates
+  are guarded by `If-Match`, and lifecycle transitions cannot apply twice.
+
 ### 19f. Owner decisions — presented, not implemented (handoff item 7)
 
 1. **Money and quantities as JSON strings? (Q-B06)** Today `BigDecimal` is written as a JSON number

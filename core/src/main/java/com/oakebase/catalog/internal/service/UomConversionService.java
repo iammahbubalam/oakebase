@@ -7,6 +7,10 @@ import com.oakebase.catalog.internal.domain.UomConversion;
 import com.oakebase.catalog.internal.persistence.UomConversionRepository;
 import com.oakebase.catalog.internal.service.command.CreateUomConversionCommand;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.security.AuthorizationService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,11 +36,32 @@ public class UomConversionService {
     private final UomConversionRepository conversions;
     private final UomConverter uoms;
 
+    private final AuthorizationService authorization;
+
+    private final IdempotencyGuard idempotency;
+
     UomConversionService(ProductService products, UomConversionRepository conversions,
-                         UomConverter uoms) {
+                         UomConverter uoms,
+                         AuthorizationService authorization,
+                         IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
+        this.authorization = authorization;
         this.products = products;
         this.conversions = conversions;
         this.uoms = uoms;
+    }
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate; without one,
+     * exactly {@link #create}. The parent id is part of the stored request, so the same key sent
+     * for a different parent is a conflict, not a replay.
+     */
+    @Transactional
+    public IdempotentResult<UomConversionView> create(@Nullable String idempotencyKey, UUID productId, CreateUomConversionCommand command) {
+        return idempotency.executeOptional("catalog.uomConversion.create", idempotencyKey, authorization.current().id(),
+                Map.of("productId", productId, "command", command), 201, UomConversionView.class,
+                () -> create(productId, command));
     }
 
     @Transactional

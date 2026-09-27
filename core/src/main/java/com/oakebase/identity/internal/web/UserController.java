@@ -1,7 +1,5 @@
 package com.oakebase.identity.internal.web;
 
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
 import com.oakebase.identity.internal.service.UserService;
 import com.oakebase.identity.internal.service.command.CreateUserCommand;
 import com.oakebase.identity.internal.web.request.ChangePasswordRequest;
@@ -9,13 +7,16 @@ import com.oakebase.identity.internal.web.request.CreateUserRequest;
 import com.oakebase.identity.internal.web.view.UserView;
 import com.oakebase.platform.api.web.CursorPage;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -61,10 +62,11 @@ class UserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<UserView> create(@RequestParam UUID organizationId,
+    ResponseEntity<UserView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestParam UUID organizationId,
                                     @Valid @RequestBody CreateUserRequest request) {
-        UserView created = UserView.of(users.create(organizationId, new CreateUserCommand(
-                request.username(), request.password(), request.displayName())));
+        UserView created = users.create(idempotencyKey, organizationId, new CreateUserCommand(
+                request.username(), request.password(), request.displayName()), UserView.class, UserView::of).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/users/{id}")

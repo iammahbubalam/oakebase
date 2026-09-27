@@ -12,10 +12,13 @@ import com.oakebase.inventory.internal.persistence.BatchRepository;
 import com.oakebase.inventory.internal.service.command.CreateBatchCommand;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,8 +59,12 @@ public class BatchService implements BatchQuery, BatchCommand {
     private final ProductQuery products;
     private final ReservationQuery reservations;
 
+    private final IdempotencyGuard idempotency;
+
     BatchService(BatchRepository batches, ProductQuery products,
-                AuthorizationService authorization, AuditLog audit, ReservationQuery reservations) {
+                AuthorizationService authorization, AuditLog audit, ReservationQuery reservations,
+                 IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.batches = batches;
         this.products = products;
         this.authorization = authorization;
@@ -94,6 +101,17 @@ public class BatchService implements BatchQuery, BatchCommand {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<BatchView> create(@Nullable String idempotencyKey, CreateBatchCommand command) {
+        return idempotency.executeOptional("inventory.batch.create", idempotencyKey, authorization.current().id(),
+                command, 201, BatchView.class, () -> create(command));
+    }
 
     @Transactional
     public BatchView create(CreateBatchCommand command) {

@@ -1,16 +1,21 @@
 package com.oakebase.supplier.internal.service;
 
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.supplier.api.view.SupplierContactView;
 import com.oakebase.supplier.internal.domain.Supplier;
 import com.oakebase.supplier.internal.domain.SupplierContact;
 import com.oakebase.supplier.internal.persistence.SupplierContactRepository;
 import com.oakebase.supplier.internal.service.command.CreateSupplierContactCommand;
 import com.oakebase.supplier.internal.service.command.UpdateSupplierContactCommand;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.oakebase.supplier.internal.error.SupplierError.CONTACT_NOT_FOUND;
@@ -23,9 +28,30 @@ public class SupplierContactService {
     private final SupplierService suppliers;
     private final SupplierContactRepository contacts;
 
-    SupplierContactService(SupplierService suppliers, SupplierContactRepository contacts) {
+    private final AuthorizationService authorization;
+
+    private final IdempotencyGuard idempotency;
+
+    SupplierContactService(SupplierService suppliers, SupplierContactRepository contacts,
+                           AuthorizationService authorization,
+                           IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
+        this.authorization = authorization;
         this.suppliers = suppliers;
         this.contacts = contacts;
+    }
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate; without one,
+     * exactly {@link #create}. The parent id is part of the stored request, so the same key sent
+     * for a different parent is a conflict, not a replay.
+     */
+    @Transactional
+    public IdempotentResult<SupplierContactView> create(@Nullable String idempotencyKey, UUID supplierId, CreateSupplierContactCommand command) {
+        return idempotency.executeOptional("supplier.contact.create", idempotencyKey, authorization.current().id(),
+                Map.of("supplierId", supplierId, "command", command), 201, SupplierContactView.class,
+                () -> create(supplierId, command));
     }
 
     @Transactional

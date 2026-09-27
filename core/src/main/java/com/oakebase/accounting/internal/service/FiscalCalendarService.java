@@ -12,9 +12,12 @@ import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +47,13 @@ public class FiscalCalendarService {
     private final FiscalPeriodRepository periods;
     private final OrganizationQuery organizations;
 
+    private final IdempotencyGuard idempotency;
+
     FiscalCalendarService(FiscalYearRepository years, FiscalPeriodRepository periods,
                           OrganizationQuery organizations, AuthorizationService authorization,
-                          AuditLog audit) {
+                          AuditLog audit,
+                          IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.years = years;
         this.periods = periods;
         this.organizations = organizations;
@@ -55,6 +62,17 @@ public class FiscalCalendarService {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #createYear} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #createYear}.
+     */
+    @Transactional
+    public IdempotentResult<FiscalYearView> createYear(@Nullable String idempotencyKey, CreateFiscalYearCommand command) {
+        return idempotency.executeOptional("accounting.fiscalYear.create", idempotencyKey, authorization.current().id(),
+                command, 201, FiscalYearView.class, () -> createYear(command));
+    }
 
     @Transactional
     public FiscalYearView createYear(CreateFiscalYearCommand command) {

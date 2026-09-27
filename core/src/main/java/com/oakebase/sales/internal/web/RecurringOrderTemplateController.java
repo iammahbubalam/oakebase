@@ -1,8 +1,5 @@
 package com.oakebase.sales.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
@@ -14,8 +11,10 @@ import com.oakebase.sales.internal.web.request.UpdateRecurringOrderTemplateReque
 import com.oakebase.sales.internal.web.view.DueDeliveryResponse;
 import com.oakebase.sales.internal.web.view.PreparedDraftsResponse;
 import com.oakebase.sales.internal.web.view.RecurringOrderTemplateResponse;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -59,9 +59,10 @@ class RecurringOrderTemplateController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<RecurringOrderTemplateResponse> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateRecurringOrderTemplateRequest request) {
 
-        RecurringOrderTemplateResponse created = templates.create(request.toCommand());
+        RecurringOrderTemplateResponse created = templates.create(idempotencyKey, request.toCommand()).body();
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/recurring-order-templates/{id}")
                         .buildAndExpand(created.id()).toUri())

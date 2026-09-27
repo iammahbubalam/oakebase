@@ -1,7 +1,5 @@
 package com.oakebase.supplier.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.supplier.api.view.SupplierView;
@@ -10,8 +8,10 @@ import com.oakebase.supplier.internal.service.command.CreateSupplierCommand;
 import com.oakebase.supplier.internal.service.command.UpdateSupplierCommand;
 import com.oakebase.supplier.internal.web.request.CreateSupplierRequest;
 import com.oakebase.supplier.internal.web.request.UpdateSupplierRequest;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -44,8 +44,9 @@ class SupplierController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<SupplierView> create(@Valid @RequestBody CreateSupplierRequest request) {
-        SupplierView created = suppliers.create(new CreateSupplierCommand(
+    ResponseEntity<SupplierView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateSupplierRequest request) {
+        SupplierView created = suppliers.create(idempotencyKey, new CreateSupplierCommand(
                 request.organizationId(), request.code(), request.name(), request.legalName(),
                 request.supplierKindOrDefault(), request.nationalId(), request.bin(),
                 request.tin(), request.tradeLicenseNo(), request.category(),
@@ -53,7 +54,7 @@ class SupplierController {
                 request.preferredPaymentMethod(), request.bankName(), request.bankBranch(),
                 request.bankAccountNumber(), request.bankRoutingNumber(),
                 request.mobileBankingProvider(), request.mobileBankingNumber(),
-                request.website(), request.notes()));
+                request.website(), request.notes())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/suppliers/{id}")

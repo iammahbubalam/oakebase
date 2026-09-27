@@ -1,16 +1,16 @@
 package com.oakebase.organization.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
-import com.oakebase.organization.internal.web.request.CreateBranchRequest;
-import com.oakebase.organization.internal.web.request.UpdateBranchRequest;
-import com.oakebase.organization.internal.service.command.CreateBranchCommand;
-import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
 import com.oakebase.organization.api.view.BranchView;
 import com.oakebase.organization.internal.service.BranchService;
+import com.oakebase.organization.internal.service.command.CreateBranchCommand;
+import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
+import com.oakebase.organization.internal.web.request.CreateBranchRequest;
+import com.oakebase.organization.internal.web.request.UpdateBranchRequest;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -46,10 +46,11 @@ class BranchController {
 
     @PostMapping("/branches")
     @ResponseStatus(HttpStatus.CREATED)
-    ResponseEntity<BranchView> create(@Valid @RequestBody CreateBranchRequest request) {
-        BranchView created = branches.create(new CreateBranchCommand(
+    ResponseEntity<BranchView> create(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateBranchRequest request) {
+        BranchView created = branches.create(idempotencyKey, new CreateBranchCommand(
                 request.organizationId(), request.code(), request.name(),
-                request.address(), request.phone(), request.email()));
+                request.address(), request.phone(), request.email())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/branches/{id}")

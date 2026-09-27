@@ -17,6 +17,8 @@ import com.oakebase.customer.internal.service.command.UpdateCustomerCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
@@ -27,6 +29,7 @@ import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,8 +66,12 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
     private final OrganizationQuery organizations;
     private final SequenceService sequences;
 
+    private final IdempotencyGuard idempotency;
+
     CustomerService(CustomerRepository customers, OrganizationQuery organizations,
-                    AuthorizationService authorization, AuditLog audit, SequenceService sequences) {
+                    AuthorizationService authorization, AuditLog audit, SequenceService sequences,
+                    IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.authorization = authorization;
         this.audit = audit;
         this.customers = customers;
@@ -104,6 +111,17 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create} accepting an optional {@code Idempotency-Key} (core plan 19e): with a key, a
+     * retry returns the first call's stored response instead of creating a duplicate or answering
+     * that the code is taken; without one, exactly {@link #create}.
+     */
+    @Transactional
+    public IdempotentResult<CustomerView> create(@Nullable String idempotencyKey, CreateCustomerCommand command) {
+        return idempotency.executeOptional("customer.customer.create", idempotencyKey, authorization.current().id(),
+                command, 201, CustomerView.class, () -> create(command));
+    }
 
     @Transactional
     public CustomerView create(CreateCustomerCommand command) {
