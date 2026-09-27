@@ -1,5 +1,6 @@
 package com.oakebase.accounting.api.view;
 
+import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -12,14 +13,14 @@ public record JournalEntryView(
         UUID id,
         String entryNo,
         UUID organizationId,
-        UUID branchId,
+        @Nullable UUID branchId,
         UUID fiscalPeriodId,
         Instant occurredAt,
         String sourceDocType,
-        UUID sourceDocId,
+        @Nullable UUID sourceDocId,
         /* Set only on a {@code REVERSAL} entry — the entry it reverses. */
-        UUID reversalOfId,
-        String memo,
+        @Nullable UUID reversalOfId,
+        @Nullable String memo,
         Instant createdAt,
         List<JournalLineView> lines) {
 }

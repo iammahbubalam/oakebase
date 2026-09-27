@@ -1,5 +1,6 @@
 package com.oakebase.platform.internal.service;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
@@ -91,7 +92,7 @@ public class AuditLogQuery {
         return new Page(fetched, null);
     }
 
-    public record Page(List<AuditEntryView> entries, UUID nextCursor) {
+    public record Page(List<AuditEntryView> entries, @Nullable UUID nextCursor) {
     }
 
     private static AuditEntryView mapRow(ResultSet rs, int rowNum) throws SQLException {

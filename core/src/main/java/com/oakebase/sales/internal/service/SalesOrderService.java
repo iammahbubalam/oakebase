@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.service;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
@@ -527,7 +528,7 @@ public class SalesOrderService {
     }
 
     public record SalesOrderPage(List<SalesOrderResponse> entries,
-                                 Instant nextCursorOccurredAt, UUID nextCursorId) {
+                                 @Nullable Instant nextCursorOccurredAt, @Nullable UUID nextCursorId) {
     }
 
     // ---------------------------------------------------------------- helpers

@@ -1,5 +1,6 @@
 package com.oakebase.platform.internal.web;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.platform.internal.service.AuditLogQuery;
 import com.oakebase.platform.internal.web.view.AuditEntryView;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +36,6 @@ class AuditLogController {
         return new Page(page.entries(), page.nextCursor());
     }
 
-    record Page(List<AuditEntryView> entries, UUID nextCursor) {
+    record Page(List<AuditEntryView> entries, @Nullable UUID nextCursor) {
     }
 }

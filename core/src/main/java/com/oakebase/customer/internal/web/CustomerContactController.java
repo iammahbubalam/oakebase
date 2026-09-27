@@ -1,5 +1,7 @@
 package com.oakebase.customer.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.customer.api.view.CustomerContactView;
 import com.oakebase.customer.internal.service.CustomerContactService;
@@ -33,6 +35,7 @@ class CustomerContactController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerContactView> create(
             @PathVariable UUID customerId,
             @Valid @RequestBody CreateCustomerContactRequest request) {
@@ -52,7 +55,7 @@ class CustomerContactController {
     @PutMapping("/{contactId}")
     ResponseEntity<CustomerContactView> update(
             @PathVariable UUID customerId, @PathVariable UUID contactId,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateCustomerContactRequest request) {
 
         CustomerContactView updated = contacts.update(customerId, contactId, ETag.require(ifMatch),
@@ -63,6 +66,7 @@ class CustomerContactController {
     }
 
     @DeleteMapping("/{contactId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> delete(@PathVariable UUID customerId, @PathVariable UUID contactId) {
         contacts.delete(customerId, contactId);
         return ResponseEntity.noContent().build();

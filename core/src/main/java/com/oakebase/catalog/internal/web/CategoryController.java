@@ -1,5 +1,7 @@
 package com.oakebase.catalog.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.api.view.CategoryView;
 import com.oakebase.catalog.internal.service.CategoryService;
 import com.oakebase.catalog.internal.service.command.CreateCategoryCommand;
@@ -40,6 +42,7 @@ class CategoryController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CategoryView> create(@Valid @RequestBody CreateCategoryRequest request) {
         CategoryView created = categories.create(new CreateCategoryCommand(
                 request.organizationId(), request.code(), request.name(), request.description()));
@@ -54,7 +57,7 @@ class CategoryController {
     @PutMapping("/{id}")
     ResponseEntity<CategoryView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateCategoryRequest request) {
 
         return withETag(categories.update(id, ETag.require(ifMatch),

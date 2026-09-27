@@ -1,7 +1,9 @@
 # Plan 18 — backend readiness for the frontend
 
 Status: **approved 2026-09-26** (owner). Section C changed by the owner's answer: the chart is
-created **automatically**, not by an endpoint — see C.
+created **automatically**, not by an endpoint — see C. **Amended 2026-09-27, amendment awaiting
+approved by the owner 2026-09-27:** section E grows to cover the web audit's OpenAPI findings (handoff item 1), and a new
+section G adds the caller's organization to `/me` (handoff item 2). Slice order approved as plan 19 proposes.
 
 ## Slices
 
@@ -12,9 +14,11 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18a | `Cursor`/`CursorPage`, `COMMON.INVALID_CURSOR`; products, categories, UoMs, tax codes paged | **done 2026-09-26** |
 | 18b | C — chart + current fiscal year created with the organization; start-up backfill | **done 2026-09-26** |
 | 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | **done 2026-09-26** |
-| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | next |
+| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | |
 | 18e | B — the eight new document lists, indexes, isolation tests | |
-| 18f | D + E — `make demo`, OpenAPI polish | |
+| 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
+| 18g | G — `/me` names the caller's organization (added 2026-09-27) | next |
+| 18h | D — `make demo` | |
 
 18a notes: UoMs and tax codes are global (no organization), so their cursor walks the whole
 catalog; `Cursor.key(value, Code::of)` turns a key its value type refuses into `INVALID_CURSOR`
@@ -52,6 +56,34 @@ conversions, a user's assignments, my sessions, fiscal years, organizations, an 
 branches and warehouses — and so do reports (trial balance, statements, entries for a document, due
 deliveries, price history). `GET /inventory/balances?warehouseId=` is the one that can grow large
 (one row per product in the warehouse); it is left for 18d with the other stock reads.
+
+18f notes:
+- **Upgrade:** springdoc 2.8.6 → 3.1.1, diffed alone first. Same 175 operations and 153 schemas; the
+  upgrade only *added* request-side facts (`@NotBlank` → required, `@Positive` →
+  `exclusiveMinimum`, `@Email` → `format: email`).
+- **Nullability:** `platform/internal/config/RecordSchemaConverter` (a swagger `ModelConverter`).
+  Response records list every component as required; `@Nullable` components allow null.
+  `.request` packages and `shared` value types keep Bean Validation's required list. A record
+  with `@JsonInclude(NON_EMPTY)` (`ErrorResponse`) has its omittable components optional instead.
+  139 components annotated. 108 came from nullable columns and 23 from reading the code. The
+  truth test found 8 more that neither approach saw: six `batchId`s, where the `NIL_BATCH` sentinel
+  is sent as `null`, and the audit log's `Page`, a second record of the same simple name.
+- **Everything else:** `platform/internal/config/OpenApiContract` derives operationIds from the
+  route (`postSalesOrdersByIdConfirm`, 175 unique), sets one module tag per operation, registers
+  `ErrorResponse` (+ `ErrorDetail`, renamed from the vague `Detail`), and adds the error set to every
+  operation: 412 where `If-Match` is taken, 428 where `If-Match` or `Idempotency-Key` is required.
+- **Annotations:** `@ResponseStatus` on 51 handlers (21 `created()`, 13 `noContent()`, 17
+  idempotent writes answering 201). `@Parameter(required = true)` on 17 `If-Match` and 25
+  `Idempotency-Key` parameters; `PriceController.set` keeps an optional `If-Match` on purpose
+  (`ETag.optional` — a first price has no version).
+- **Also:** `/v3/api-docs.yaml` permitted; the `OpenApiConfig` description corrected.
+- **Tests:**
+  - `OpenApiContractRulesTest` (3, unit): bytecode rules for statuses and required headers, both
+    directions, plus a guard that the handler filter is not empty.
+  - `OpenApiContractIT` (7): the document itself, including the 25-row idempotent-status table.
+  - `OpenApiTruthIT` (1): 38 reads, a quick sale and two errors walked against the spec.
+- **Mutation-checked:** removing one `@ResponseStatus`, one `@Parameter` and one `@Nullable` each
+  fails its test.
 
 ## Goal
 
@@ -135,14 +167,115 @@ first), so it is created **automatically when a company is created**, with no se
 
 ### E. OpenAPI good enough to generate a typed client from
 
+Kept from the approved plan:
+
 - Every operation gets a stable `operationId` and a module `tag` (a generated client's function
   names come from these — they must not change when a Java method is renamed).
-- `/v3/api-docs.yaml` permitted like `/v3/api-docs` (the audit found it 401s).
+- `/v3/api-docs.yaml` permitted like `/v3/api-docs` (it 401s today: `SecurityConfig` permits
+  `/v3/api-docs` and `/v3/api-docs/**`, and `.yaml` matches neither).
 - `OpenApiConfig`'s description corrected (it claims every write takes `Idempotency-Key`; master data
   uses `If-Match` instead).
-- Check whether a springdoc release built for Spring Boot 4 exists (2.8.6 is the Boot 3 line) and
-  move to it if so; if not, record why 2.8.6 stays.
 - A test that asserts every operation has an `operationId` and a tag, so this can't drift.
+
+**Springdoc upgrade — answered.** 2.8.6 is the Boot 3 line. `springdoc-openapi` **3.1.1** (latest,
+Maven Central) is built on `spring-boot-starter-parent` **4.1.0** — the line for this project's
+Boot 4.1.1 — with swagger-core 2.2.55. Move to it first, alone, and diff `/v3/api-docs` before and
+after so any change the upgrade itself makes is visible, not mixed in with ours.
+
+**Added 2026-09-27 — the web audit (609 response fields checked against a running backend)
+found the spec describes types correctly but not presence, statuses, errors or headers:**
+
+**E1. Nullability.** 96 response fields come back `null` while the spec does not say so, and no
+response schema has a `required` list, so a generated client types every field optional.
+
+- *What springdoc does, read from its 3.1.1 source, not guessed:* `SchemaUtils.fieldNullable` /
+  `fieldRequired` honour any annotation named `Nullable`/`NotNull`, but only in
+  `MethodParameterPojoExtractor` — request **parameters** flattened from a POJO. Response **bodies**
+  are built by swagger-core's `ModelResolver`, which treats a Java field as optional and says
+  nothing about null. So no configuration switch gives us "required unless nullable" on records.
+- *Chosen mechanism:* **our own rule, one `OpenApiCustomizer` in `platform/internal/config`**: for
+  every schema generated from a Java `record` in `com.oakebase`, every component is
+  listed in `required` (Jackson writes nulls, so every component is always *present*), and a
+  component is marked `nullable: true` exactly when it carries JSpecify `@Nullable`
+  (`org.jspecify.annotations`, already on the classpath; a `TYPE_USE` annotation, read from
+  `RecordComponent.getAnnotatedType()`). The source of truth is an annotation on the field itself,
+  next to the code that can leave it null — not a list in a config class that drifts.
+- *Output version:* pinned explicitly with `springdoc.api-docs.version`. **Corrected while
+  implementing:** this plan assumed the output was OpenAPI 3.0 and proposed pinning 3.0; the
+  running backend already served **3.1.0** (springdoc 2.8's default), and the web app's types were
+  generated from it. So 3.1 is pinned instead — no version change for the one client — and a
+  nullable field is written the 3.1 way: `type: [T, "null"]`, or `anyOf: [$ref, {type: "null"}]`
+  for a reference. `openapi-typescript` reads both as `T | null`.
+- *The work:* annotate every component that can be null with `@Nullable` — the audit's 96, which
+  the test below re-derives rather than trusting the list: `ProductView.brand`, `.barcode`,
+  `.categoryId`, `.taxCodeId`, `.parentProductId`, `.shelfLifeDays`, `.netWeight`, `.reorderPoint`;
+  `CustomerView.creditLimit`, `.phone`, `.legalName`, `.bin`; `SupplierView.bin`, `.tin`,
+  `.bankName`, …; `OrganizationView.legalName`, `.bin`; `AccountView.role`;
+  `FiscalPeriodView.closedAt`, `.closedBy`; `SessionView.lastUsedAt`; `UserView.lockedUntil`;
+  every `CursorPage.nextCursor`; `SalesOrderPage.nextCursorOccurredAt` (goes away in 18d).
+
+**E2. Real success statuses.** Creates return 201 but the spec says 200; empty bodies return 204.
+
+- Every controller method whose success is not 200 carries `@ResponseStatus` with the status it
+  really returns — the one annotation springdoc reads for the response code. Harmless at runtime:
+  the `ResponseEntity` the method returns already sets the same status.
+- Three sources of non-200, three guards so the annotation cannot drift from the behaviour:
+  `ResponseEntity.created(...)` (21 call sites) → `CREATED`, `noContent()` (13) → `NO_CONTENT`: an
+  **ArchUnit rule** fails the build when a controller method calls either without the matching
+  annotation (call sites are visible in bytecode). The 25 idempotent document writes pass their
+  status as a literal into `IdempotencyGuard.execute(..., 201 | 200, ...)` inside the service,
+  which bytecode rules cannot see — for those the contract test holds a table of each operation's
+  first-run status, and each module's existing API test already asserts the runtime status.
+
+**E3. Error responses.** Not described at all today.
+
+- `ErrorResponse` (`platform/internal/web`) becomes a named component schema, and the same
+  customizer adds it as the body of every operation's error responses: 400, 401, 403, 404, 409,
+  422, 429, 500, 503 on every operation (`GlobalExceptionHandler` can produce each of these for any
+  request — 503 from its pessimistic-lock handler); plus **412 and 428** on the operations that take
+  `If-Match` or a required `Idempotency-Key`, the only ones that can answer them. One global
+  customizer, no per-controller annotations.
+
+**E4. Required headers.** `If-Match` (17 master-data `PUT`s calling `ETag.require`) and
+`Idempotency-Key` (27 `IdempotencyKey.require` call sites) are documented as optional.
+
+- Their `@RequestHeader(required = false)` **stays** — making it `true` would turn today's 428
+  `COMMON.PRECONDITION_REQUIRED` / `COMMON.IDEMPOTENCY_KEY_REQUIRED` into Spring's generic 400.
+- The header parameter gains `@Parameter(required = true)` — spec only. An **ArchUnit rule** keeps
+  it honest both ways: a controller method calls `ETag.require` ⇔ its `If-Match` parameter is
+  `@Parameter(required = true)`; same for `IdempotencyKey.require` and `Idempotency-Key`. (After
+  plan 19's master-data idempotency, a create takes an *optional* key — the rule is what keeps
+  those two cases apart.)
+
+**E5. The truth test.** Assertions on a spec prove the spec says what we wrote, not that it
+matches the server. So besides the per-example checks, one test compares the two: it seeds rows
+with every optional field empty (raw SQL), calls each read endpoint once, and walks the JSON — any
+`null` value must be `nullable` in the spec, any spec-`required` field must be present. That is the
+check the web audit ran by hand, made permanent.
+
+### G. `/me` names the caller's organization (added 2026-09-27, handoff item 2 / web Q-B01)
+
+`GET /organizations` lists only organizations where the caller holds `ORGANIZATION.READ` at
+organization scope (`OrganizationService.findAll`). A storekeeper or cashier whose grants are all
+at one warehouse gets an **empty list**, and `/me` does not say which organization they belong to —
+the web app has no organization id to put in any request for them.
+
+- `MeView` gains `organization: { id, code, name }` — the account's own organization
+  (`identity.account.organization_id`), for a super admin too. Code and name from the published
+  `OrganizationQuery.findById`. **No permission check**: it is the caller's own organization, and
+  naming it reveals nothing the caller's grants do not already imply.
+- **Read inside `identity`, not by widening `CurrentUser`.** `CurrentUser` is the platform contract
+  every module's authorization goes through, rebuilt per request from the token; adding an
+  organization means a new token claim or a database read on every request, for one endpoint.
+  `MeController` is in `identity`, which owns the account, so it asks an `identity` service for the
+  account's organization id — one indexed primary-key read on `/me` only.
+- `organization` is **nullable**: a `CUSTOMER` principal (`PrincipalType.CUSTOMER`) has no staff
+  account and no organization. Annotated `@Nullable` per E1.
+- Tests: `MeApiIT` — a user whose only grant is warehouse-scoped gets their organization in `/me`
+  (and `GET /organizations` is still empty for them — the reason this exists); a super admin gets
+  their account's organization.
+- By hand: create a warehouse-only user (curl below), sign in as them, `GET /api/v1/me` →
+  `.organization.code` present.
 
 ## Out of scope
 
@@ -171,7 +304,13 @@ as the existing migrations have been).
   A and B; each module's `internal/persistence/*Repository.java` for the queries.
 - `organization/api/event/OrganizationCreated.java`; `OrganizationService` publishes it.
 - `accounting/internal/service/DefaultChartService.java` (listener + start-up backfill).
-- `platform/internal/config/OpenApiConfig.java`; `SecurityConfig` (yaml path).
+- `platform/internal/config/OpenApiConfig.java` (+ the nullability/error/header customizer, in the
+  same package); `SecurityConfig` (yaml path); `core/pom.xml` (springdoc 3.1.1);
+  `application.yaml` (`springdoc.api-docs.version`); `@Nullable` on the view records' nullable
+  components across every module's `api/view`, `internal/web/view`, `internal/web/response`;
+  `@ResponseStatus` / `@Parameter(required = true)` on the controller methods named in E2/E4.
+- `identity/internal/web/MeController.java` (G), and the `identity` service it reads the account's
+  organization from.
 - `scripts/demo/*`, `Makefile` (`demo` target).
 - Migrations: indexes. Catalogs regenerated.
 
@@ -185,7 +324,13 @@ as the existing migrations have been).
 - Default chart: creating an organization over HTTP gives it every required role and a current
   fiscal year; a sale posts straight away; a rolled-back organization leaves no accounts behind;
   the backfill skips an organization that already has accounts.
-- OpenAPI test: every operation has `operationId` + tag.
+- OpenAPI tests (E): `OpenApiContractIT` — every operation has `operationId` + tag;
+  `ProductView.brand` nullable and `ProductView.id` required; `POST /api/v1/categories` documents
+  `201`; every operation's 4xx responses reference `ErrorResponse`; `PUT /api/v1/products/{id}` has
+  a required `If-Match`; `POST /api/v1/sales-orders` a required `Idempotency-Key`; the idempotent
+  writes' documented statuses match the table. `OpenApiTruthIT` — E5. Two ArchUnit rules in
+  `ModuleBoundaryTest` (E2, E4).
+- `/me` (G): `MeApiIT`, two cases above.
 - Touches Test 6 (isolation) for eight new endpoints; no other of the nine changes.
 
 ## How the human verifies it by hand
@@ -196,8 +341,27 @@ curl ".../api/v1/deliveries?organizationId=$ORG&limit=2"      # items + nextCurs
 curl ".../api/v1/deliveries?organizationId=$ORG&limit=2&cursor=<nextCursor>"   # next 2
 curl -X POST .../api/v1/organizations -d '{...}'   # then GET .../accounts?organizationId=<new> → full chart
 open http://localhost:8080/swagger-ui.html  # every operation grouped by module, named
+# E — the spec tells the truth
+curl -s localhost:8080/v3/api-docs | jq '.components.schemas.ProductView | {required, brand: .properties.brand}'
+#   → "id" in required; brand has "nullable": true
+curl -s localhost:8080/v3/api-docs | jq '.paths["/api/v1/categories"].post.responses | keys'
+#   → ["201","400","401","403","404","409","422","429","500","503"]
+curl -s localhost:8080/v3/api-docs | jq '.paths["/api/v1/products/{id}"].put.parameters[] | select(.name=="If-Match")'
+#   → "required": true
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/v3/api-docs.yaml   # → 200
+# G — a warehouse-only user learns their organization
+#   (as admin: create a user, a role holding INVENTORY.READ, assign it at warehouse scope)
+curl -s -H "Authorization: Bearer $WAREHOUSE_USER" localhost:8080/api/v1/organizations   # → []
+curl -s -H "Authorization: Bearer $WAREHOUSE_USER" localhost:8080/api/v1/me | jq .organization
+#   → {"id":"…","code":"MAIN","name":"…"}
 ```
 
 ## Open questions
 
-- None. Owner answered: chart and current fiscal year created automatically with the company.
+- ~~Chart of accounts~~ — owner answered: created automatically with the company (C, done).
+- **Slice order after the 2026-09-27 amendment** — see plan 19, "Order of work". The handoff
+  suggests 18f + 18g before 18d.
+- **E3's error set on every operation** lists statuses a given operation may never produce (a
+  `GET` never returns 409). Accurate per operation would need per-controller annotations, which
+  the handoff ruled unnecessary. Recommendation: the global set as written; it over-describes,
+  never under-describes.

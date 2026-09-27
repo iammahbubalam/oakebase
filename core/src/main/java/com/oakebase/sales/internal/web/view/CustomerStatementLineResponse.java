@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web.view;
 
+import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +12,6 @@ import java.util.UUID;
  */
 public record CustomerStatementLineResponse(
         Instant occurredAt, String documentType, UUID documentId, String reference,
-        BigDecimal amount, BigDecimal amountOutstanding, String settledDocumentType,
-        UUID settledDocumentId) {
+        BigDecimal amount, @Nullable BigDecimal amountOutstanding, @Nullable String settledDocumentType,
+        @Nullable UUID settledDocumentId) {
 }

@@ -1,5 +1,6 @@
 package com.oakebase.organization.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 
@@ -14,8 +15,8 @@ public record OrganizationView(
         UUID id,
         Code code,
         String name,
-        String legalName,
-        String bin,
+        @Nullable String legalName,
+        @Nullable String bin,
         String baseCurrency,
         short fiscalYearStartMonth,
         ZoneId timezone,

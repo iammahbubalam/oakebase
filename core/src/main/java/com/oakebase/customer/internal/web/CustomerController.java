@@ -1,5 +1,7 @@
 package com.oakebase.customer.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.api.view.CustomerView;
 import com.oakebase.customer.internal.service.CustomerService;
@@ -51,6 +53,7 @@ class CustomerController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerView> create(@Valid @RequestBody CreateCustomerRequest request) {
         CustomerView created = customers.create(new CreateCustomerCommand(
                 request.organizationId(), request.code(), request.name(), request.legalName(),
@@ -69,7 +72,7 @@ class CustomerController {
     @PutMapping("/{id}")
     ResponseEntity<CustomerView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateCustomerRequest request) {
 
         return withETag(customers.update(id, ETag.require(ifMatch), new UpdateCustomerCommand(

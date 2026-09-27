@@ -1,5 +1,6 @@
 package com.oakebase.catalog.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 
@@ -10,7 +11,7 @@ public record CategoryView(
         UUID organizationId,
         Code code,
         String name,
-        String description,
+        @Nullable String description,
         LifecycleStatus status,
         long version) {
 }

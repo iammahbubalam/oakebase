@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.sales.api.type.PriceSource;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 
@@ -15,11 +16,11 @@ import java.util.UUID;
  */
 public record DueDeliveryResponse(
         UUID templateId, UUID customerId, UUID branchId, UUID warehouseId, LocalDate date,
-        List<Line> lines, UUID orderId, String orderNo, SalesOrderStatus orderStatus) {
+        List<Line> lines, @Nullable UUID orderId, @Nullable String orderNo, @Nullable SalesOrderStatus orderStatus) {
 
     /** {@code suggestedUnitPrice}/{@code priceSource} are null when neither the customer nor the
      *  catalog has a price — staff must type one on the draft before it can be confirmed. */
     public record Line(UUID productId, UUID uomId, BigDecimal quantity,
-                       BigDecimal suggestedUnitPrice, PriceSource priceSource) {
+                       @Nullable BigDecimal suggestedUnitPrice, @Nullable PriceSource priceSource) {
     }
 }

@@ -162,6 +162,10 @@ server:
 # OpenAPI (core plan 18 E). The web app generates its typed client from /v3/api-docs; without these
 # springdoc documents every body as "*/*" and a generated client cannot infer response types.
 springdoc:
+  # Pinned, not left to the library's default: the web app's generated types depend on it, and
+  # OpenAPI 3.1 is what writes a nullable field as type: [T, "null"] (plan 18 E1).
+  api-docs:
+    version: openapi_3_1
   default-produces-media-type: application/json
   default-consumes-media-type: application/json
 

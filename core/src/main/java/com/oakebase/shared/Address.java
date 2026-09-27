@@ -1,5 +1,6 @@
 package com.oakebase.shared;
 
+import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -36,28 +37,28 @@ public record Address(
 
         @Size(max = 200)
         @Column(name = "address_line1", length = 200)
-        String line1,
+        @Nullable String line1,
 
         @Size(max = 200)
         @Column(name = "address_line2", length = 200)
-        String line2,
+        @Nullable String line2,
 
         @Size(max = 100)
         @Column(name = "address_city", length = 100)
-        String city,
+        @Nullable String city,
 
         @Size(max = 100)
         @Column(name = "address_district", length = 100)
-        String district,
+        @Nullable String district,
 
         @Size(max = 20)
         @Column(name = "address_postal_code", length = 20)
-        String postalCode,
+        @Nullable String postalCode,
 
         // ISO 3166-1 alpha-2.
         @Pattern(regexp = "^[A-Z]{2}$", message = "must be an ISO 3166-1 alpha-2 country code")
         @Column(name = "address_country", length = 2)
-        String country
+        @Nullable String country
 
 ) {
 

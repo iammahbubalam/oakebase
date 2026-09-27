@@ -1,5 +1,6 @@
 package com.oakebase.inventory.internal.service;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
@@ -432,7 +433,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
     /** A page of the ledger, plus the two-part cursor for the next one ({@code null} when exhausted). */
     public record MovementPage(List<StockMovementView> entries,
-                               Instant nextCursorOccurredAt, UUID nextCursorId) {
+                               @Nullable Instant nextCursorOccurredAt, @Nullable UUID nextCursorId) {
     }
 
     @Override

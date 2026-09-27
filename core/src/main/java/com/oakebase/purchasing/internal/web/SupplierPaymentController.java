@@ -1,5 +1,8 @@
 package com.oakebase.purchasing.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.purchasing.internal.service.SupplierPaymentService;
@@ -38,8 +41,9 @@ class SupplierPaymentController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<SupplierPaymentResponse> record(
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody RecordSupplierPaymentRequest request) {
 
         IdempotentResult<SupplierPaymentResponse> result = payments.record(

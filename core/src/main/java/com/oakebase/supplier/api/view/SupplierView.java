@@ -1,5 +1,6 @@
 package com.oakebase.supplier.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.supplier.api.type.MobileBankingProvider;
@@ -13,25 +14,25 @@ public record SupplierView(
         UUID organizationId,
         Code code,
         String name,
-        String legalName,
+        @Nullable String legalName,
         SupplierKind supplierKind,
-        String nationalId,
-        String bin,
-        String tin,
-        String tradeLicenseNo,
-        String category,
-        Integer paymentTermsDays,
-        Integer leadTimeDays,
+        @Nullable String nationalId,
+        @Nullable String bin,
+        @Nullable String tin,
+        @Nullable String tradeLicenseNo,
+        @Nullable String category,
+        @Nullable Integer paymentTermsDays,
+        @Nullable Integer leadTimeDays,
         boolean preferred,
-        PreferredPaymentMethod preferredPaymentMethod,
-        String bankName,
-        String bankBranch,
-        String bankAccountNumber,
-        String bankRoutingNumber,
-        MobileBankingProvider mobileBankingProvider,
-        String mobileBankingNumber,
-        String website,
-        String notes,
+        @Nullable PreferredPaymentMethod preferredPaymentMethod,
+        @Nullable String bankName,
+        @Nullable String bankBranch,
+        @Nullable String bankAccountNumber,
+        @Nullable String bankRoutingNumber,
+        @Nullable MobileBankingProvider mobileBankingProvider,
+        @Nullable String mobileBankingNumber,
+        @Nullable String website,
+        @Nullable String notes,
         LifecycleStatus status,
         long version) {
 }

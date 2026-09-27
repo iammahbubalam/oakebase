@@ -1,0 +1,278 @@
+package com.oakebase.platform;
+
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.security.TokenIssuer;
+import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.TestIdentities;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * The spec's claims about presence and null, checked against what the server really sends (core
+ * plan 18, E5) — the audit the web app ran by hand, made permanent.
+ *
+ * <p>Rows are seeded with every optional field left empty (raw SQL for master data; one quick sale
+ * over HTTP, unpaid and without a memo, for the documents), then each read endpoint is called once
+ * and its JSON walked against the operation's documented schema:
+ * <ul>
+ *   <li>a {@code null} value must be allowed by the schema ({@code type} includes {@code "null"},
+ *       or {@code anyOf} offers it);</li>
+ *   <li>every property the schema lists as {@code required} must be present;</li>
+ *   <li>every property the server sends must be documented.</li>
+ * </ul>
+ * A field that can be null but lacks {@code @Nullable} fails here the first time a response carries
+ * the null — which is why the seed leaves every optional field empty.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+@DisplayName("OpenAPI truth — responses match the spec")
+class OpenApiTruthIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private TokenIssuer tokens;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private ObjectMapper json;
+
+    private JsonNode spec;
+    private String bearer;
+    private final List<String> violations = new ArrayList<>();
+
+    private static String unique(String prefix) {
+        return prefix + (System.nanoTime() % 1000000);
+    }
+
+    @Test
+    @DisplayName("every null the server sends is documented as nullable, every required field is present")
+    void responsesMatchTheSpec() throws Exception {
+        spec = json.readTree(mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString());
+        bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
+
+        // ---- a company created over HTTP: default chart and fiscal year, then one bare quick sale
+        UUID org = uuid(call("post /api/v1/organizations", post("/api/v1/organizations"), """
+                {"code":"%s","name":"Truth Co"}""".formatted(unique("TRU"))), "id");
+        UUID branch = insert("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')",
+                org, unique("BR"));
+        UUID warehouse = insert("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')",
+                org, unique("WH"));
+        UUID uom = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", unique("L"));
+        UUID product = insert("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?)",
+                org, unique("MILK"), uom);
+        jdbc.update("INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
+                warehouse, product);
+        UUID customer = insert("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Walk-in')",
+                org, unique("CUST"));
+        UUID supplier = insert("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'Farm')",
+                org, unique("SUP"));
+        UUID category = insert("INSERT INTO catalog.category (organization_id, code, name) VALUES (?, ?, 'Dairy')",
+                org, unique("CAT"));
+        UUID taxCode = insert("INSERT INTO catalog.tax_code (code, name, rate) VALUES (?, 'Zero', 0)", unique("TX"));
+        UUID batch = insert("INSERT INTO inventory.batch (product_id, batch_no) VALUES (?, ?)", product, unique("B"));
+        UUID user = TestIdentities.account(jdbc, "truth", org);
+        UUID account = jdbc.queryForObject("SELECT id FROM accounting.account WHERE organization_id = ? AND role = 'CASH'",
+                UUID.class, org);
+        UUID fiscalYear = jdbc.queryForObject("SELECT id FROM accounting.fiscal_year WHERE organization_id = ?",
+                UUID.class, org);
+
+        JsonNode sale = call("post /api/v1/sales-orders/quick-sale", post("/api/v1/sales-orders/quick-sale")
+                .header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","occurredAt":"%s",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]}"""
+                .formatted(org, branch, warehouse, customer, Instant.now().minusSeconds(60), product, uom));
+        UUID order = uuid(sale.get("order"), "id");
+        UUID delivery = uuid(sale.get("delivery"), "id");
+        UUID invoice = uuid(sale.get("invoice"), "id");
+
+        // ---- every read, once
+        Map<String, String> reads = new LinkedHashMap<>();
+        reads.put("/api/v1/me", "/api/v1/me");
+        reads.put("/api/v1/me/sessions", "/api/v1/me/sessions");
+        reads.put("/api/v1/organizations", "/api/v1/organizations");
+        reads.put("/api/v1/organizations/{id}", "/api/v1/organizations/" + org);
+        reads.put("/api/v1/organizations/{organizationId}/branches", "/api/v1/organizations/" + org + "/branches");
+        reads.put("/api/v1/branches/{id}", "/api/v1/branches/" + branch);
+        reads.put("/api/v1/organizations/{organizationId}/warehouses", "/api/v1/organizations/" + org + "/warehouses");
+        reads.put("/api/v1/warehouses/{id}", "/api/v1/warehouses/" + warehouse);
+        reads.put("/api/v1/products", "/api/v1/products?organizationId=" + org);
+        reads.put("/api/v1/products/{id}", "/api/v1/products/" + product);
+        reads.put("/api/v1/categories", "/api/v1/categories?organizationId=" + org);
+        reads.put("/api/v1/categories/{id}", "/api/v1/categories/" + category);
+        reads.put("/api/v1/uoms/{id}", "/api/v1/uoms/" + uom);
+        reads.put("/api/v1/tax-codes/{id}", "/api/v1/tax-codes/" + taxCode);
+        reads.put("/api/v1/customers", "/api/v1/customers?organizationId=" + org);
+        reads.put("/api/v1/customers/{id}", "/api/v1/customers/" + customer);
+        reads.put("/api/v1/suppliers", "/api/v1/suppliers?organizationId=" + org);
+        reads.put("/api/v1/suppliers/{id}", "/api/v1/suppliers/" + supplier);
+        reads.put("/api/v1/inventory/batches", "/api/v1/inventory/batches?productId=" + product);
+        reads.put("/api/v1/inventory/batches/{id}", "/api/v1/inventory/batches/" + batch);
+        reads.put("/api/v1/inventory/balances", "/api/v1/inventory/balances?warehouseId=" + warehouse + "&productId=" + product);
+        reads.put("/api/v1/inventory/movements", "/api/v1/inventory/movements?warehouseId=" + warehouse);
+        reads.put("/api/v1/inventory/reservations", "/api/v1/inventory/reservations?warehouseId=" + warehouse);
+        reads.put("/api/v1/accounts", "/api/v1/accounts?organizationId=" + org);
+        reads.put("/api/v1/accounts/{id}", "/api/v1/accounts/" + account);
+        reads.put("/api/v1/fiscal-years", "/api/v1/fiscal-years?organizationId=" + org);
+        reads.put("/api/v1/fiscal-years/{id}", "/api/v1/fiscal-years/" + fiscalYear);
+        reads.put("/api/v1/ledger/trial-balance", "/api/v1/ledger/trial-balance?organizationId=" + org + "&fiscalYearId=" + fiscalYear);
+        reads.put("/api/v1/users", "/api/v1/users?organizationId=" + org);
+        reads.put("/api/v1/users/{id}", "/api/v1/users/" + user + "?organizationId=" + org);
+        reads.put("/api/v1/roles", "/api/v1/roles?organizationId=" + org);
+        reads.put("/api/v1/sales-orders", "/api/v1/sales-orders?organizationId=" + org);
+        reads.put("/api/v1/sales-orders/{id}", "/api/v1/sales-orders/" + order);
+        reads.put("/api/v1/deliveries/{id}", "/api/v1/deliveries/" + delivery);
+        reads.put("/api/v1/sales-invoices/{id}", "/api/v1/sales-invoices/" + invoice);
+        reads.put("/api/v1/customers/{customerId}/statement",
+                "/api/v1/customers/" + customer + "/statement?organizationId=" + org);
+        reads.put("/api/v1/purchase-orders", "/api/v1/purchase-orders?organizationId=" + org);
+        reads.put("/api/v1/audit-log", "/api/v1/audit-log");
+        for (Map.Entry<String, String> read : reads.entrySet()) {
+            call("get " + read.getKey(), get(read.getValue()), null);
+        }
+
+        // ---- errors: a 404 and a 400 with field details
+        callExpecting("get /api/v1/products/{id}", get("/api/v1/products/" + UUID.randomUUID()), null, "404");
+        callExpecting("post /api/v1/categories", post("/api/v1/categories"), "{}", "400");
+
+        assertThat(violations).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- calling
+
+    private JsonNode call(String operation, MockHttpServletRequestBuilder request, String body) throws Exception {
+        return callExpecting(operation, request, body, null);
+    }
+
+    /** Sends the request, then walks the body against the documented schema for the status it got. */
+    private JsonNode callExpecting(String operation, MockHttpServletRequestBuilder request, String body,
+                                   String expectedStatus) throws Exception {
+        request.header(HttpHeaders.AUTHORIZATION, bearer);
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        MvcResult result = mvc.perform(request).andReturn();
+        String status = String.valueOf(result.getResponse().getStatus());
+        String content = result.getResponse().getContentAsString();
+        if (expectedStatus != null) {
+            assertThat(status).as(operation + ": " + content).isEqualTo(expectedStatus);
+        } else {
+            assertThat(status).as(operation + ": " + content).startsWith("2");
+        }
+        String[] parts = operation.split(" ", 2);
+        JsonNode documented = spec.get("paths").get(parts[1]).get(parts[0]).get("responses").get(status);
+        assertThat(documented).as(operation + " does not document status " + status).isNotNull();
+        JsonNode node = json.readTree(content);
+        walk(operation + " " + status, node, documented.at("/content/application~1json/schema"));
+        return node;
+    }
+
+    // ---------------------------------------------------------------- walking
+
+    private void walk(String where, JsonNode value, JsonNode schema) {
+        schema = resolve(schema);
+        if (value.isNull()) {
+            if (!allowsNull(schema)) {
+                violations.add(where + " is null but not documented as nullable");
+            }
+            return;
+        }
+        JsonNode anyOf = schema.get("anyOf");
+        if (anyOf != null) {
+            for (JsonNode option : anyOf) {
+                if (!(option.has("type") && "null".equals(option.get("type").stringValue()))) {
+                    walk(where, value, option);
+                    return;
+                }
+            }
+        }
+        if (value.isArray() && schema.has("items")) {
+            int i = 0;
+            for (JsonNode item : value) {
+                walk(where + "[" + i++ + "]", item, schema.get("items"));
+            }
+            return;
+        }
+        if (value.isObject() && schema.has("properties")) {
+            JsonNode properties = schema.get("properties");
+            Set<String> required = new HashSet<>();
+            if (schema.has("required")) {
+                schema.get("required").forEach(r -> required.add(r.stringValue()));
+            }
+            for (String name : required) {
+                if (!value.has(name)) {
+                    violations.add(where + "." + name + " is required but absent");
+                }
+            }
+            for (String name : value.propertyNames()) {
+                if (!properties.has(name)) {
+                    violations.add(where + "." + name + " is sent but not documented");
+                } else {
+                    walk(where + "." + name, value.get(name), properties.get(name));
+                }
+            }
+        }
+    }
+
+    private JsonNode resolve(JsonNode schema) {
+        while (schema.has("$ref")) {
+            String ref = schema.get("$ref").stringValue();
+            schema = spec.get("components").get("schemas").get(ref.substring(ref.lastIndexOf('/') + 1));
+        }
+        return schema;
+    }
+
+    private static boolean allowsNull(JsonNode schema) {
+        JsonNode type = schema.get("type");
+        if (type != null && type.isArray()) {
+            for (JsonNode t : type) {
+                if ("null".equals(t.stringValue())) {
+                    return true;
+                }
+            }
+        }
+        JsonNode anyOf = schema.get("anyOf");
+        if (anyOf != null) {
+            for (JsonNode option : anyOf) {
+                if (option.has("type") && "null".equals(option.get("type").stringValue())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- seeding
+
+    private UUID insert(String sql, Object... args) {
+        return jdbc.queryForObject(sql + " RETURNING id", UUID.class, args);
+    }
+
+    private static UUID uuid(JsonNode node, String field) {
+        return UUID.fromString(node.get(field).stringValue());
+    }
+}

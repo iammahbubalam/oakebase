@@ -1,5 +1,8 @@
 package com.oakebase.sales.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
@@ -54,6 +57,7 @@ class RecurringOrderTemplateController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<RecurringOrderTemplateResponse> create(
             @Valid @RequestBody CreateRecurringOrderTemplateRequest request) {
 
@@ -68,7 +72,7 @@ class RecurringOrderTemplateController {
     @PutMapping("/{id}")
     ResponseEntity<RecurringOrderTemplateResponse> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateRecurringOrderTemplateRequest request) {
 
         return withETag(templates.update(id, ETag.require(ifMatch), request.toCommand()));
@@ -96,7 +100,7 @@ class RecurringOrderTemplateController {
 
     @PostMapping("/due/drafts")
     ResponseEntity<PreparedDraftsResponse> prepareDrafts(
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody PrepareDraftsRequest request) {
 
         IdempotentResult<PreparedDraftsResponse> result = templates.prepareDrafts(

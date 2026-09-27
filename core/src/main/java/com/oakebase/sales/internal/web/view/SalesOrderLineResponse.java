@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web.view;
 
+import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -9,6 +10,6 @@ import java.util.UUID;
  *  and {@code lineTotal} are null on a prepared draft's line not priced yet (plan 16). */
 public record SalesOrderLineResponse(
         UUID id, short lineNo, UUID productId, UUID uomId, BigDecimal orderedQuantity,
-        BigDecimal deliveredQuantity, BigDecimal unitPrice, BigDecimal enteredQuantity,
-        BigDecimal enteredUnitPrice, BigDecimal lineTotal) {
+        BigDecimal deliveredQuantity, @Nullable BigDecimal unitPrice, BigDecimal enteredQuantity,
+        @Nullable BigDecimal enteredUnitPrice, BigDecimal lineTotal) {
 }

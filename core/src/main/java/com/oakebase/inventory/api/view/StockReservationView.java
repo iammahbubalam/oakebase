@@ -1,5 +1,6 @@
 package com.oakebase.inventory.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.inventory.api.type.ReservationStatus;
 
 import java.math.BigDecimal;
@@ -12,7 +13,7 @@ public record StockReservationView(
         UUID productId,
         /* {@code null} for an untracked product's single balance row — the nil-uuid sentinel
          * never leaves this module, same convention as StockBalanceView/StockMovementView. */
-        UUID batchId,
+        @Nullable UUID batchId,
         BigDecimal quantity,
         BigDecimal quantityConsumed,
         BigDecimal remaining,

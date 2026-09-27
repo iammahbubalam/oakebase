@@ -1,5 +1,7 @@
 package com.oakebase.supplier.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.supplier.api.view.SupplierView;
@@ -40,6 +42,7 @@ class SupplierController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<SupplierView> create(@Valid @RequestBody CreateSupplierRequest request) {
         SupplierView created = suppliers.create(new CreateSupplierCommand(
                 request.organizationId(), request.code(), request.name(), request.legalName(),
@@ -61,7 +64,7 @@ class SupplierController {
     @PutMapping("/{id}")
     ResponseEntity<SupplierView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateSupplierRequest request) {
 
         return withETag(suppliers.update(id, ETag.require(ifMatch), new UpdateSupplierCommand(

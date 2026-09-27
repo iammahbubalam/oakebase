@@ -1,5 +1,7 @@
 package com.oakebase.customer.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.customer.api.view.CustomerInteractionView;
 import com.oakebase.customer.internal.service.CustomerInteractionService;
 import com.oakebase.customer.internal.service.command.CreateCustomerInteractionCommand;
@@ -35,6 +37,7 @@ class CustomerInteractionController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerInteractionView> create(
             @PathVariable UUID customerId,
             @Valid @RequestBody CreateCustomerInteractionRequest request) {
@@ -54,7 +57,7 @@ class CustomerInteractionController {
     @PutMapping("/{interactionId}")
     ResponseEntity<CustomerInteractionView> update(
             @PathVariable UUID customerId, @PathVariable UUID interactionId,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateCustomerInteractionRequest request) {
 
         CustomerInteractionView updated = interactions.update(customerId, interactionId,
@@ -65,6 +68,7 @@ class CustomerInteractionController {
     }
 
     @DeleteMapping("/{interactionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> delete(@PathVariable UUID customerId, @PathVariable UUID interactionId) {
         interactions.delete(customerId, interactionId);
         return ResponseEntity.noContent().build();

@@ -1,5 +1,6 @@
 package com.oakebase.platform.api.web;
 
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Function;
 
@@ -8,7 +9,7 @@ import java.util.function.Function;
  * {@code { "items": [...], "nextCursor": "..." | null }}. {@code nextCursor} is opaque — a client
  * passes it back as {@code ?cursor=} verbatim and never builds or parses it.
  */
-public record CursorPage<T>(List<T> items, String nextCursor) {
+public record CursorPage<T>(List<T> items, @Nullable String nextCursor) {
 
     public static <T> CursorPage<T> empty() {
         return new CursorPage<>(List.of(), null);

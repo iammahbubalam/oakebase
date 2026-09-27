@@ -1,5 +1,6 @@
 package com.oakebase.inventory.internal.service;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
 import com.oakebase.inventory.api.command.ReservationService;
@@ -357,7 +358,7 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
 
     /** A page of reservations. {@code nextCursorId} is {@code null} once exhausted. */
     public record ReservationPage(List<StockReservationView> entries,
-                                  Instant nextCursorCreatedAt, UUID nextCursorId) {
+                                  @Nullable Instant nextCursorCreatedAt, @Nullable UUID nextCursorId) {
     }
 
     private record ReservationRow(StockReservationView view, Instant createdAt) {

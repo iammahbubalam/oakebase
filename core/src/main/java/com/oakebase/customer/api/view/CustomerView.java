@@ -1,5 +1,6 @@
 package com.oakebase.customer.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.api.type.PriceCategory;
@@ -15,19 +16,19 @@ public record CustomerView(
         UUID organizationId,
         Code code,
         String name,
-        String legalName,
-        String bin,
+        @Nullable String legalName,
+        @Nullable String bin,
         CustomerStage stage,
-        Instant convertedAt,
+        @Nullable Instant convertedAt,
         CustomerSource source,
-        String externalReference,
-        String category,
-        String phone,
-        PriceCategory priceCategory,
-        UUID assignedTo,
-        BigDecimal creditLimit,
-        Integer paymentTermsDays,
-        String notes,
+        @Nullable String externalReference,
+        @Nullable String category,
+        @Nullable String phone,
+        @Nullable PriceCategory priceCategory,
+        @Nullable UUID assignedTo,
+        @Nullable BigDecimal creditLimit,
+        @Nullable Integer paymentTermsDays,
+        @Nullable String notes,
         LifecycleStatus status,
         long version) {
 }

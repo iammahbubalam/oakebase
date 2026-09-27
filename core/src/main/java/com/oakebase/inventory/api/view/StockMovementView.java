@@ -1,5 +1,6 @@
 package com.oakebase.inventory.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.type.MovementType;
 
@@ -12,17 +13,17 @@ public record StockMovementView(
         UUID warehouseId,
         UUID productId,
         /* {@code null} for an untracked product — the nil-uuid sentinel never leaves this module. */
-        UUID batchId,
+        @Nullable UUID batchId,
         BigDecimal quantity,
         BigDecimal unitCost,
-        BigDecimal totalCost,
+        @Nullable BigDecimal totalCost,
         MovementType movementType,
-        AdjustmentReason reasonCode,
-        String reasonDetail,
+        @Nullable AdjustmentReason reasonCode,
+        @Nullable String reasonDetail,
         String sourceDocType,
         UUID sourceDocId,
         Instant occurredAt,
         Instant createdAt,
         /* The principal who posted it, or {@code null} for a movement posted with no principal. */
-        UUID createdBy) {
+        @Nullable UUID createdBy) {
 }

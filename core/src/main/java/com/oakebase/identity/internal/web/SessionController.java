@@ -1,5 +1,8 @@
 package com.oakebase.identity.internal.web;
 
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
+import org.jspecify.annotations.Nullable;
 import com.oakebase.identity.internal.domain.RefreshToken;
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.service.RefreshTokenService;
@@ -56,6 +59,7 @@ class SessionController {
      * the session exists (rule 15).
      */
     @DeleteMapping("/me/sessions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> endMySession(@PathVariable UUID id) {
         if (!sessions.revokeSession(authorization.current().id(), id)) {
             throw new DomainException(IdentityError.SESSION_NOT_FOUND,
@@ -99,8 +103,8 @@ class SessionController {
      * <p>Carries no token hash, no device id hash and no family id. Someone reading their own
      * session list has no use for any of them, and a response is a place where things leak.
      */
-    record SessionView(UUID id, String device, String lastSeenFrom, Instant signedInAt,
-                       Instant lastUsedAt, Instant expiresAt) {
+    record SessionView(UUID id, @Nullable String device, @Nullable String lastSeenFrom, Instant signedInAt,
+                       @Nullable Instant lastUsedAt, Instant expiresAt) {
     }
 
     record RevocationView(int sessionsEnded) {

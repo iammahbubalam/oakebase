@@ -1,10 +1,11 @@
 package com.oakebase.purchasing.internal.web.response;
 
+import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.util.UUID;
 
 public record GoodsReceiptLineResponse(
         UUID id, UUID purchaseOrderLineId, short lineNo, UUID productId, UUID uomId,
         /* null for an untracked product — the nil-uuid sentinel never crosses this boundary. */
-        UUID batchId, BigDecimal quantity, BigDecimal unitCost) {
+        @Nullable UUID batchId, BigDecimal quantity, BigDecimal unitCost) {
 }

@@ -1,5 +1,7 @@
 package com.oakebase.organization.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.organization.internal.web.request.CreateBranchRequest;
 import com.oakebase.organization.internal.web.request.UpdateBranchRequest;
 import com.oakebase.organization.internal.service.command.CreateBranchCommand;
@@ -43,6 +45,7 @@ class BranchController {
     }
 
     @PostMapping("/branches")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<BranchView> create(@Valid @RequestBody CreateBranchRequest request) {
         BranchView created = branches.create(new CreateBranchCommand(
                 request.organizationId(), request.code(), request.name(),
@@ -58,7 +61,7 @@ class BranchController {
     @PutMapping("/branches/{id}")
     ResponseEntity<BranchView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateBranchRequest request) {
 
         return withETag(branches.update(id, ETag.require(ifMatch), new UpdateBranchCommand(

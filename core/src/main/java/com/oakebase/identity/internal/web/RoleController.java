@@ -1,5 +1,8 @@
 package com.oakebase.identity.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.identity.internal.service.RoleService;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
 import com.oakebase.identity.internal.web.request.SaveRoleRequest;
@@ -52,6 +55,7 @@ class RoleController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<RoleView> create(@RequestParam UUID organizationId,
                                     @Valid @RequestBody SaveRoleRequest request) {
         UUID id = roles.create(organizationId, new SaveRoleCommand(
@@ -71,7 +75,7 @@ class RoleController {
      */
     @PutMapping("/{id}")
     ResponseEntity<RoleView> update(@RequestParam UUID organizationId, @PathVariable UUID id,
-                                    @RequestHeader(value = HttpHeaders.IF_MATCH, required = false)
+                                    @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false)
                                     String ifMatch,
                                     @Valid @RequestBody SaveRoleRequest request) {
 
@@ -83,6 +87,7 @@ class RoleController {
 
     /** Archive, not delete: a role that was ever assigned is part of the audit record. */
     @PostMapping("/{id}/archive")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> archive(@RequestParam UUID organizationId, @PathVariable UUID id) {
         roles.archive(organizationId, id);
         return ResponseEntity.noContent().build();

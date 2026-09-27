@@ -1,5 +1,8 @@
 package com.oakebase.accounting.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.internal.service.ManualJournalService;
 import com.oakebase.accounting.internal.web.request.CreateJournalEntryRequest;
@@ -37,8 +40,9 @@ class JournalEntryController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<JournalEntryView> post(
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody CreateJournalEntryRequest request) {
 
         IdempotentResult<JournalEntryView> result = journal.post(
@@ -56,9 +60,10 @@ class JournalEntryController {
     }
 
     @PostMapping("/{id}/reverse")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<JournalEntryView> reverse(
             @PathVariable UUID id,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody ReverseJournalEntryRequest request) {
 
         IdempotentResult<JournalEntryView> result = journal.reverse(

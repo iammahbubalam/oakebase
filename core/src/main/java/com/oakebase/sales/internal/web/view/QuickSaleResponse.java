@@ -1,5 +1,7 @@
 package com.oakebase.sales.internal.web.view;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * One instant sale's full result — every document {@code QuickSaleService} created, still fully
  * independent and separately reportable (plan 14's own "Why": a document must never silently
@@ -8,5 +10,5 @@ package com.oakebase.sales.internal.web.view;
  */
 public record QuickSaleResponse(
         SalesOrderResponse order, DeliveryResponse delivery, SalesInvoiceResponse invoice,
-        CustomerReceiptResponse receipt) {
+        @Nullable CustomerReceiptResponse receipt) {
 }

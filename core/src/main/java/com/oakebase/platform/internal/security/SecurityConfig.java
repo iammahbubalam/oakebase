@@ -111,7 +111,7 @@ class SecurityConfig {
                         // header), so they're public like the JWKS endpoint above; every actual
                         // operation still needs a real token, entered once via "Authorize".
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
-                                "/v3/api-docs", "/v3/api-docs/**").permitAll()
+                                "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                         // Everything else is closed. A new endpoint is unreachable until
                         // someone deliberately opens it; the inverse — permit whatever is not
                         // listed — leaves a forgotten endpoint exposed with nothing to say so.

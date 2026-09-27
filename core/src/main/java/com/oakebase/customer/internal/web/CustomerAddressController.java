@@ -1,5 +1,7 @@
 package com.oakebase.customer.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.customer.api.view.CustomerAddressView;
 import com.oakebase.customer.internal.service.CustomerAddressService;
@@ -33,6 +35,7 @@ class CustomerAddressController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerAddressView> create(
             @PathVariable UUID customerId,
             @Valid @RequestBody CreateCustomerAddressRequest request) {
@@ -51,7 +54,7 @@ class CustomerAddressController {
     @PutMapping("/{addressId}")
     ResponseEntity<CustomerAddressView> update(
             @PathVariable UUID customerId, @PathVariable UUID addressId,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateCustomerAddressRequest request) {
 
         CustomerAddressView updated = addresses.update(customerId, addressId, ETag.require(ifMatch),
@@ -62,6 +65,7 @@ class CustomerAddressController {
     }
 
     @DeleteMapping("/{addressId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> delete(@PathVariable UUID customerId, @PathVariable UUID addressId) {
         addresses.delete(customerId, addressId);
         return ResponseEntity.noContent().build();

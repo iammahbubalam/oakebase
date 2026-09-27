@@ -1,5 +1,6 @@
 package com.oakebase.catalog.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 
@@ -12,21 +13,21 @@ public record ProductView(
         UUID organizationId,
         Code code,
         String name,
-        String description,
-        UUID categoryId,
+        @Nullable String description,
+        @Nullable UUID categoryId,
         UUID baseUomId,
-        UUID taxCodeId,
-        UUID parentProductId,
-        String brand,
-        String barcode,
-        String manufacturer,
-        BigDecimal netWeight,
-        String packSize,
-        String countryOfOrigin,
-        BigDecimal reorderPoint,
+        @Nullable UUID taxCodeId,
+        @Nullable UUID parentProductId,
+        @Nullable String brand,
+        @Nullable String barcode,
+        @Nullable String manufacturer,
+        @Nullable BigDecimal netWeight,
+        @Nullable String packSize,
+        @Nullable String countryOfOrigin,
+        @Nullable BigDecimal reorderPoint,
         Map<String, Object> attributes,
         boolean batchTracked,
-        Integer shelfLifeDays,
+        @Nullable Integer shelfLifeDays,
         LifecycleStatus status,
         long version) {
 }

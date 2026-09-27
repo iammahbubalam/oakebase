@@ -1,5 +1,6 @@
 package com.oakebase.inventory.internal.web;
 
+import org.springframework.http.HttpStatus;
 import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.inventory.internal.service.BatchService;
 import com.oakebase.inventory.internal.service.command.CreateBatchCommand;
@@ -37,6 +38,7 @@ class BatchController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<BatchView> create(@Valid @RequestBody CreateBatchRequest request) {
         BatchView created = batches.create(new CreateBatchCommand(
                 request.productId(), request.batchNo(), request.manufacturedOn(),

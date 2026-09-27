@@ -25,9 +25,12 @@ class OpenApiConfig {
                 .info(new Info()
                         .title("Oakebase API")
                         .version("v1")
-                        .description("Single-tenant, multi-branch ERP. Every state-changing "
-                                + "endpoint accepts an Idempotency-Key header; see each "
-                                + "operation for its exact error codes."))
+                        .description("Single-tenant, multi-branch ERP. Document commands "
+                                + "(orders, receipts, invoices, payments, journal entries, stock "
+                                + "movements) require an Idempotency-Key header; master-data "
+                                + "updates require If-Match with the ETag from the last read. "
+                                + "Lists page with ?cursor=&limit= and return {items, nextCursor}. "
+                                + "Every error body is an ErrorResponse; see its code."))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))
                 .components(new Components().addSecuritySchemes(BEARER_SCHEME,
                         new SecurityScheme()

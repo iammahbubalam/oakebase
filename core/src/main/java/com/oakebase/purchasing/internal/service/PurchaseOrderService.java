@@ -1,5 +1,6 @@
 package com.oakebase.purchasing.internal.service;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
@@ -198,7 +199,7 @@ public class PurchaseOrderService {
     /** A page of purchase orders, plus the two-part cursor for the next one ({@code null} when
      *  exhausted) — same shape as {@code InventoryService.MovementPage}. */
     public record PurchaseOrderPage(List<PurchaseOrderResponse> entries,
-                                    Instant nextCursorOccurredAt, UUID nextCursorId) {
+                                    @Nullable Instant nextCursorOccurredAt, @Nullable UUID nextCursorId) {
     }
 
     // ---------------------------------------------------------------- helpers

@@ -1,5 +1,6 @@
 package com.oakebase.accounting.api.view;
 
+import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -13,11 +14,11 @@ public record JournalLineView(
         BigDecimal credit,
         String currencyCode,
         /* Set on a line against the AR control account — the receivable for this customer. */
-        UUID customerId,
+        @Nullable UUID customerId,
         /* Set on a line against the AP control account — the payable for this supplier. */
-        UUID supplierId,
-        UUID projectId,
-        UUID costCenterId,
+        @Nullable UUID supplierId,
+        @Nullable UUID projectId,
+        @Nullable UUID costCenterId,
         Map<String, Object> dimensions,
-        String description) {
+        @Nullable String description) {
 }

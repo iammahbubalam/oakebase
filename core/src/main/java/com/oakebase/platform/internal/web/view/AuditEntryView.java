@@ -1,5 +1,6 @@
 package com.oakebase.platform.internal.web.view;
 
+import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,11 +16,11 @@ import java.util.UUID;
 public record AuditEntryView(
         UUID id,
         Instant occurredAt,
-        UUID actorId,
+        @Nullable UUID actorId,
         String action,
         String entityType,
-        UUID entityId,
-        UUID branchId,
-        String correlationId,
-        String reason) {
+        @Nullable UUID entityId,
+        @Nullable UUID branchId,
+        @Nullable String correlationId,
+        @Nullable String reason) {
 }

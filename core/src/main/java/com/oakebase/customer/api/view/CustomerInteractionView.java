@@ -1,5 +1,6 @@
 package com.oakebase.customer.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.customer.api.type.InteractionType;
 
 import java.time.Instant;
@@ -10,6 +11,6 @@ public record CustomerInteractionView(
         UUID customerId,
         InteractionType interactionType,
         Instant occurredAt,
-        String notes,
+        @Nullable String notes,
         long version) {
 }

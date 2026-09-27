@@ -1,5 +1,8 @@
 package com.oakebase.organization.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.organization.internal.web.request.CreateOrganizationRequest;
 import com.oakebase.organization.internal.web.request.UpdateOrganizationRequest;
 import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
@@ -56,6 +59,7 @@ class OrganizationController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<OrganizationView> create(
             @Valid @RequestBody CreateOrganizationRequest request) {
 
@@ -83,7 +87,7 @@ class OrganizationController {
     @PutMapping("/{id}")
     ResponseEntity<OrganizationView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateOrganizationRequest request) {
 
         return withETag(organizations.update(id, ETag.require(ifMatch),

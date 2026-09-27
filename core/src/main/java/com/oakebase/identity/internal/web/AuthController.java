@@ -1,5 +1,7 @@
 package com.oakebase.identity.internal.web;
 
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.identity.internal.service.AuthenticationService;
 import com.oakebase.identity.internal.service.RefreshTokenService;
 import com.oakebase.identity.internal.service.command.LoginCommand;
@@ -74,6 +76,7 @@ class AuthController {
      * idempotent, and a client retrying after a dropped response must not be told it failed.
      */
     @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> logout(@Valid @RequestBody RefreshRequest request) {
         sessions.revoke(request.refreshToken());
         return ResponseEntity.noContent().build();

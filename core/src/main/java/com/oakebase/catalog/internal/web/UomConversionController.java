@@ -1,5 +1,6 @@
 package com.oakebase.catalog.internal.web;
 
+import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.api.view.UomConversionView;
 import com.oakebase.catalog.internal.service.UomConversionService;
 import com.oakebase.catalog.internal.service.command.CreateUomConversionCommand;
@@ -29,6 +30,7 @@ class UomConversionController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<UomConversionView> create(
             @PathVariable UUID productId, @Valid @RequestBody CreateUomConversionRequest request) {
 
@@ -43,6 +45,7 @@ class UomConversionController {
     }
 
     @DeleteMapping("/{conversionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> delete(@PathVariable UUID productId, @PathVariable UUID conversionId) {
         conversions.delete(productId, conversionId);
         return ResponseEntity.noContent().build();

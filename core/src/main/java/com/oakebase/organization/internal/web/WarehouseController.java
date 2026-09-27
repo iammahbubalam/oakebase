@@ -1,5 +1,7 @@
 package com.oakebase.organization.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.organization.internal.web.request.CreateWarehouseRequest;
 import com.oakebase.organization.internal.web.request.UpdateWarehouseRequest;
 import com.oakebase.organization.internal.service.command.CreateWarehouseCommand;
@@ -38,6 +40,7 @@ class WarehouseController {
     }
 
     @PostMapping("/warehouses")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<WarehouseView> create(
             @Valid @RequestBody CreateWarehouseRequest request) {
 
@@ -55,7 +58,7 @@ class WarehouseController {
     @PutMapping("/warehouses/{id}")
     ResponseEntity<WarehouseView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateWarehouseRequest request) {
 
         return withETag(warehouses.update(id, ETag.require(ifMatch), new UpdateWarehouseCommand(

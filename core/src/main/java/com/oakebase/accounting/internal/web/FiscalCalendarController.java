@@ -1,5 +1,7 @@
 package com.oakebase.accounting.internal.web;
 
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.accounting.api.view.FiscalPeriodView;
 import com.oakebase.accounting.api.view.FiscalYearView;
 import com.oakebase.accounting.internal.service.FiscalCalendarService;
@@ -44,6 +46,7 @@ class FiscalCalendarController {
     }
 
     @PostMapping("/api/v1/fiscal-years")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<FiscalYearView> createYear(@Valid @RequestBody CreateFiscalYearRequest request) {
         FiscalYearView created = calendar.createYear(
                 new CreateFiscalYearCommand(request.organizationId(), request.startsOn()));

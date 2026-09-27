@@ -1,5 +1,7 @@
 package com.oakebase.supplier.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.web.ETag;
 import com.oakebase.supplier.api.view.SupplierAddressView;
 import com.oakebase.supplier.internal.service.SupplierAddressService;
@@ -33,6 +35,7 @@ class SupplierAddressController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<SupplierAddressView> create(
             @PathVariable UUID supplierId,
             @Valid @RequestBody CreateSupplierAddressRequest request) {
@@ -51,7 +54,7 @@ class SupplierAddressController {
     @PutMapping("/{addressId}")
     ResponseEntity<SupplierAddressView> update(
             @PathVariable UUID supplierId, @PathVariable UUID addressId,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateSupplierAddressRequest request) {
 
         SupplierAddressView updated = addresses.update(supplierId, addressId, ETag.require(ifMatch),
@@ -62,6 +65,7 @@ class SupplierAddressController {
     }
 
     @DeleteMapping("/{addressId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> delete(@PathVariable UUID supplierId, @PathVariable UUID addressId) {
         addresses.delete(supplierId, addressId);
         return ResponseEntity.noContent().build();

@@ -1,5 +1,7 @@
 package com.oakebase.catalog.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.api.view.TaxCodeView;
 import com.oakebase.catalog.internal.service.TaxCodeService;
 import com.oakebase.catalog.internal.service.command.CreateTaxCodeCommand;
@@ -39,6 +41,7 @@ class TaxCodeController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<TaxCodeView> create(@Valid @RequestBody CreateTaxCodeRequest request) {
         TaxCodeView created = taxCodes.create(new CreateTaxCodeCommand(
                 request.organizationId(), request.code(), request.name(), request.rate(),
@@ -55,7 +58,7 @@ class TaxCodeController {
     @PutMapping("/{id}")
     ResponseEntity<TaxCodeView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateTaxCodeRequest request) {
 
         return withETag(taxCodes.update(id, ETag.require(ifMatch), new UpdateTaxCodeCommand(

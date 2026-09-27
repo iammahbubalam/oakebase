@@ -1,5 +1,6 @@
 package com.oakebase.organization.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.shared.Address;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -12,8 +13,8 @@ public record BranchView(
         Code code,
         String name,
         Address address,
-        String phone,
-        String email,
+        @Nullable String phone,
+        @Nullable String email,
         LifecycleStatus status,
         long version) {
 }

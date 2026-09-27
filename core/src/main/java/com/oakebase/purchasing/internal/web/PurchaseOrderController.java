@@ -1,5 +1,8 @@
 package com.oakebase.purchasing.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.purchasing.api.type.PurchaseOrderStatus;
@@ -41,8 +44,9 @@ class PurchaseOrderController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<PurchaseOrderResponse> create(
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody CreatePurchaseOrderRequest request) {
 
         IdempotentResult<PurchaseOrderResponse> result = orders.create(
@@ -57,7 +61,7 @@ class PurchaseOrderController {
     @PostMapping("/{id}/approve")
     ResponseEntity<PurchaseOrderResponse> approve(
             @PathVariable UUID id,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 
         IdempotentResult<PurchaseOrderResponse> result = orders.approve(
                 IdempotencyKey.require(idempotencyKey), id);
@@ -67,7 +71,7 @@ class PurchaseOrderController {
     @PostMapping("/{id}/cancel")
     ResponseEntity<PurchaseOrderResponse> cancel(
             @PathVariable UUID id,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 
         IdempotentResult<PurchaseOrderResponse> result = orders.cancel(
                 IdempotencyKey.require(idempotencyKey), id);
@@ -77,7 +81,7 @@ class PurchaseOrderController {
     @PostMapping("/{id}/close")
     ResponseEntity<PurchaseOrderResponse> close(
             @PathVariable UUID id,
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey) {
 
         IdempotentResult<PurchaseOrderResponse> result = orders.close(
                 IdempotencyKey.require(idempotencyKey), id);

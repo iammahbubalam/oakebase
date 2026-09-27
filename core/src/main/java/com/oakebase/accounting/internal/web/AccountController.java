@@ -1,5 +1,7 @@
 package com.oakebase.accounting.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.accounting.api.view.AccountView;
 import com.oakebase.accounting.internal.service.AccountService;
 import com.oakebase.accounting.internal.service.command.CreateAccountCommand;
@@ -42,6 +44,7 @@ class AccountController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<AccountView> create(@Valid @RequestBody CreateAccountRequest request) {
         AccountView created = accounts.create(new CreateAccountCommand(
                 request.organizationId(), request.code(), request.name(), request.accountType(),
@@ -58,7 +61,7 @@ class AccountController {
     @PutMapping("/{id}")
     ResponseEntity<AccountView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateAccountRequest request) {
 
         return withETag(accounts.update(id, ETag.require(ifMatch), new UpdateAccountCommand(

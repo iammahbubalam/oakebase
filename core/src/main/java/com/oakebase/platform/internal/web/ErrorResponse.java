@@ -1,5 +1,7 @@
 package com.oakebase.platform.internal.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.Instant;
@@ -33,6 +35,7 @@ public record ErrorResponse(
         List<Detail> details) {
 
     /** One field-level problem. {@code field} is absent for errors that are not about a field. */
-    public record Detail(String field, String issue) {
+    @Schema(name = "ErrorDetail")
+    public record Detail(@Nullable String field, String issue) {
     }
 }

@@ -1,5 +1,6 @@
 package com.oakebase.accounting.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.accounting.api.type.FiscalStatus;
 
 import java.time.Instant;
@@ -15,8 +16,8 @@ public record FiscalPeriodView(
         LocalDate endsOn,
         FiscalStatus status,
         /* {@code null} while the period is open. */
-        Instant closedAt,
+        @Nullable Instant closedAt,
         /* {@code null} while the period is open. */
-        UUID closedBy,
+        @Nullable UUID closedBy,
         long version) {
 }

@@ -1,5 +1,7 @@
 package com.oakebase.identity.internal.web;
 
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.identity.internal.service.UserService;
 import com.oakebase.identity.internal.service.command.CreateUserCommand;
 import com.oakebase.identity.internal.web.request.ChangePasswordRequest;
@@ -58,6 +60,7 @@ class UserController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<UserView> create(@RequestParam UUID organizationId,
                                     @Valid @RequestBody CreateUserRequest request) {
         UserView created = UserView.of(users.create(organizationId, new CreateUserCommand(
@@ -71,6 +74,7 @@ class UserController {
 
     /** Also ends every session the account has — see {@code UserService.changePassword}. */
     @PostMapping("/{id}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> changePassword(@RequestParam UUID organizationId, @PathVariable UUID id,
                                         @Valid @RequestBody ChangePasswordRequest request) {
         users.changePassword(organizationId, id, request.password());
@@ -78,12 +82,14 @@ class UserController {
     }
 
     @PostMapping("/{id}/disable")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> disable(@RequestParam UUID organizationId, @PathVariable UUID id) {
         users.disable(organizationId, id);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/enable")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> enable(@RequestParam UUID organizationId, @PathVariable UUID id) {
         users.enable(organizationId, id);
         return ResponseEntity.noContent().build();

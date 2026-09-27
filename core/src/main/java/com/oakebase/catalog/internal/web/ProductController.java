@@ -1,5 +1,7 @@
 package com.oakebase.catalog.internal.web;
 
+import org.springframework.http.HttpStatus;
+import io.swagger.v3.oas.annotations.Parameter;
 import com.oakebase.catalog.api.view.ProductView;
 import com.oakebase.catalog.internal.service.ProductService;
 import com.oakebase.catalog.internal.service.command.CreateProductCommand;
@@ -46,6 +48,7 @@ class ProductController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<ProductView> create(@Valid @RequestBody CreateProductRequest request) {
         ProductView created = products.create(new CreateProductCommand(
                 request.organizationId(), request.code(), request.name(), request.description(),
@@ -65,7 +68,7 @@ class ProductController {
     @PutMapping("/{id}")
     ResponseEntity<ProductView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateProductRequest request) {
 
         return withETag(products.update(id, ETag.require(ifMatch), new UpdateProductCommand(

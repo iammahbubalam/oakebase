@@ -1,5 +1,8 @@
 package com.oakebase.sales.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.CustomerPriceService;
@@ -37,8 +40,9 @@ class CustomerPriceController {
     }
 
     @PostMapping("/customer-prices")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<CustomerPriceResponse> set(
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody SetCustomerPriceRequest request) {
         IdempotentResult<CustomerPriceResponse> result =
                 prices.set(IdempotencyKey.require(idempotencyKey), request.toCommand());

@@ -1,5 +1,6 @@
 package com.oakebase.accounting.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.AccountType;
 import com.oakebase.accounting.api.type.NormalBalance;
@@ -16,10 +17,10 @@ public record AccountView(
         AccountType accountType,
         NormalBalance normalBalance,
         /* {@code null} for a top-level heading. */
-        UUID parentId,
+        @Nullable UUID parentId,
         boolean postable,
         /* {@code null} for an ordinary account. */
-        AccountRole role,
+        @Nullable AccountRole role,
         LifecycleStatus status,
         long version) {
 }

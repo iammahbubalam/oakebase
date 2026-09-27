@@ -1,5 +1,7 @@
 package com.oakebase.catalog.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.catalog.internal.service.UomService;
 import com.oakebase.catalog.internal.service.command.CreateUomCommand;
 import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
@@ -39,6 +41,7 @@ class UomController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<UomView> create(@Valid @RequestBody CreateUomRequest request) {
         UomView created = uoms.create(
                 new CreateUomCommand(request.organizationId(), request.code(), request.name()));
@@ -53,7 +56,7 @@ class UomController {
     @PutMapping("/{id}")
     ResponseEntity<UomView> update(
             @PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody UpdateUomRequest request) {
 
         return withETag(uoms.update(id, ETag.require(ifMatch),

@@ -1,5 +1,6 @@
 package com.oakebase.catalog.api.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 
@@ -12,8 +13,8 @@ public record TaxCodeView(
         String name,
         BigDecimal rate,
         boolean priceInclusive,
-        UUID inputAccountId,
-        UUID outputAccountId,
+        @Nullable UUID inputAccountId,
+        @Nullable UUID outputAccountId,
         LifecycleStatus status,
         long version) {
 }

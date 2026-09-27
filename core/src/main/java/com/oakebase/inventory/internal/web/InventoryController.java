@@ -1,5 +1,7 @@
 package com.oakebase.inventory.internal.web;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.http.HttpStatus;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.view.StockBalanceView;
 import com.oakebase.inventory.api.view.StockMovementView;
@@ -33,8 +35,9 @@ class InventoryController {
     }
 
     @PostMapping("/adjustments")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<StockMovementView> adjust(
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody AdjustStockRequest request) {
 
         IdempotentResult<StockMovementView> result = inventory.adjust(
@@ -46,8 +49,9 @@ class InventoryController {
     }
 
     @PostMapping("/transfers")
+    @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<TransferResultView> transfer(
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @Valid @RequestBody TransferStockRequest request) {
 
         IdempotentResult<TransferResultView> result = inventory.transfer(

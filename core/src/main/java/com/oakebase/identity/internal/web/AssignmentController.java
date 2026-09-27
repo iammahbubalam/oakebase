@@ -1,5 +1,7 @@
 package com.oakebase.identity.internal.web;
 
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 import com.oakebase.identity.internal.service.RoleAssignmentService;
 import com.oakebase.identity.internal.service.command.AssignRoleCommand;
 import com.oakebase.identity.internal.web.request.AssignRoleRequest;
@@ -56,6 +58,7 @@ class AssignmentController {
     }
 
     @DeleteMapping("/{assignmentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> revoke(@PathVariable UUID accountId, @PathVariable UUID assignmentId) {
         assignments.revoke(accountId, assignmentId);
         return ResponseEntity.noContent().build();

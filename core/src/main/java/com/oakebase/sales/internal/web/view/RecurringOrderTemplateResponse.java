@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web.view;
 
+import org.jspecify.annotations.Nullable;
 import com.oakebase.sales.api.type.RecurringOrderTemplateStatus;
 
 import java.time.Instant;
@@ -9,7 +10,7 @@ import java.util.UUID;
 
 public record RecurringOrderTemplateResponse(
         UUID id, UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
-        int everyNWeeks, LocalDate startsOn, LocalDate endsOn, RecurringOrderTemplateStatus status,
-        String memo, List<DeliverySlotResponse> slots, Instant createdAt, Instant updatedAt,
+        int everyNWeeks, LocalDate startsOn, @Nullable LocalDate endsOn, RecurringOrderTemplateStatus status,
+        @Nullable String memo, List<DeliverySlotResponse> slots, Instant createdAt, Instant updatedAt,
         long version) {
 }
