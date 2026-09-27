@@ -336,6 +336,41 @@ class IdentityApiIT extends AbstractIntegrationTest {
         }
 
         @Test
+        @DisplayName("names the caller's organization, even when every grant is at one warehouse")
+        void namesTheOrganizationOfAWarehouseOnlyUser() throws Exception {
+            // A storekeeper: one grant, at a warehouse. GET /organizations lists only organizations
+            // readable at organization scope, so it is empty for them — /me is the only place the
+            // web app can learn which organization id to send (plan 18, G).
+            UUID warehouse = jdbc.queryForObject("""
+                    INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'WH1', 'Main')
+                    RETURNING id
+                    """, UUID.class, organization);
+            UUID storekeeper = TestIdentities.account(jdbc, "store", organization);
+            UUID role = TestIdentities.role(jdbc, "STORE", "Storekeeper", organization, "INVENTORY.READ");
+            TestIdentities.assign(jdbc, storekeeper, role, "WAREHOUSE", warehouse);
+            String code = jdbc.queryForObject("SELECT code FROM organization.organization WHERE id = ?",
+                    String.class, organization);
+
+            as(bearerFor(storekeeper), get("/api/v1/organizations"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
+            as(bearerFor(storekeeper), get("/api/v1/me"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.organization.id").value(organization.toString()))
+                    .andExpect(jsonPath("$.organization.code").value(code))
+                    .andExpect(jsonPath("$.organization.name").value("Test Org"))
+                    .andExpect(jsonPath("$.grants[0].scopeType").value("WAREHOUSE"));
+        }
+
+        @Test
+        @DisplayName("a super admin is told their own account's organization, not every organization")
+        void superAdminGetsTheirOwnOrganization() throws Exception {
+            as(owner, get("/api/v1/me"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.organization.id").value(organization.toString()));
+        }
+
+        @Test
         @DisplayName("a super admin reports the flag, and an empty grant list")
         void superAdminReportsTheFlag() throws Exception {
             // The bypass is a branch in the service, not a pile of permissions. A UI must read the

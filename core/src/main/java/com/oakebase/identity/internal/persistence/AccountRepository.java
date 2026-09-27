@@ -53,4 +53,8 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
                    or (a.username = :afterUsername and a.id > :afterId))
             order by a.username asc, a.id asc""")
     List<Account> page(UUID organizationId, String afterUsername, UUID afterId, Limit limit);
+
+    /** The account's organization, without loading the account — for {@code /me}. */
+    @Query("select a.organizationId from Account a where a.id = :id")
+    Optional<UUID> findOrganizationIdById(UUID id);
 }

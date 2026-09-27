@@ -7,7 +7,9 @@ import com.oakebase.identity.internal.persistence.AccountRepository;
 import com.oakebase.identity.internal.service.command.CreateUserCommand;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.PasswordHasher;
+import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -128,6 +131,25 @@ public class UserService {
 
         Account account = requireWithin(organizationId, accountId);
         return sessions.revokeAllSessions(account.getId());
+    }
+
+    /**
+     * The organization the caller's own staff account belongs to — what {@code /me} names (core
+     * plan 18, G). Takes no id, so it can only ever answer about the caller.
+     *
+     * <p><strong>No permission check, deliberately.</strong> {@code GET /organizations} lists only
+     * organizations where the caller holds {@code ORGANIZATION.READ} at organization scope, so a
+     * storekeeper whose grants are all at one warehouse sees none — and would have no organization
+     * id to send in any request. Naming the caller's own organization reveals nothing their grants
+     * do not already imply. Empty for a {@code CUSTOMER} principal, which has no staff account.
+     */
+    @Transactional(readOnly = true)
+    public Optional<UUID> ownOrganizationId() {
+        CurrentUser caller = authorization.current();
+        if (caller.type() != PrincipalType.STAFF) {
+            return Optional.empty();
+        }
+        return accounts.findOrganizationIdById(caller.id());
     }
 
     @Transactional(readOnly = true)

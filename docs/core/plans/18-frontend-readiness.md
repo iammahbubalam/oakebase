@@ -14,10 +14,10 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18a | `Cursor`/`CursorPage`, `COMMON.INVALID_CURSOR`; products, categories, UoMs, tax codes paged | **done 2026-09-26** |
 | 18b | C — chart + current fiscal year created with the organization; start-up backfill | **done 2026-09-26** |
 | 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | **done 2026-09-26** |
-| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | |
+| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | next |
 | 18e | B — the eight new document lists, indexes, isolation tests | |
 | 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
-| 18g | G — `/me` names the caller's organization (added 2026-09-27) | next |
+| 18g | G — `/me` names the caller's organization (added 2026-09-27) | **done 2026-09-27** |
 | 18h | D — `make demo` | |
 
 18a notes: UoMs and tax codes are global (no organization), so their cursor walks the whole
@@ -84,6 +84,13 @@ deliveries, price history). `GET /inventory/balances?warehouseId=` is the one th
   - `OpenApiTruthIT` (1): 38 reads, a quick sale and two errors walked against the spec.
 - **Mutation-checked:** removing one `@ResponseStatus`, one `@Parameter` and one `@Nullable` each
   fails its test.
+
+18g notes: `MeView.organization` (`{id, code, name}`, `@Nullable` — null for a customer principal)
+from `UserService.ownOrganizationId()`, which takes no id so it can only answer about the caller,
+then the published `OrganizationQuery.findById`. `CurrentUser` unchanged. Tests went into
+`IdentityApiIT`'s existing `/me` class rather than a new `MeApiIT`: a warehouse-only storekeeper
+gets their organization in `/me` while `GET /organizations` is empty for them; a super admin gets
+their own account's organization.
 
 ## Goal
 

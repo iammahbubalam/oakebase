@@ -1,10 +1,14 @@
 package com.oakebase.identity.internal.web;
 
+import com.oakebase.identity.internal.service.UserService;
+import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.Grant;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.ScopeType;
+import com.oakebase.shared.Code;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,9 +36,13 @@ import java.util.UUID;
 class MeController {
 
     private final AuthorizationService authorization;
+    private final UserService users;
+    private final OrganizationQuery organizations;
 
-    MeController(AuthorizationService authorization) {
+    MeController(AuthorizationService authorization, UserService users, OrganizationQuery organizations) {
         this.authorization = authorization;
+        this.users = users;
+        this.organizations = organizations;
     }
 
     @GetMapping
@@ -48,19 +56,32 @@ class MeController {
                         grant.scope().id()))
                 .toList();
 
+        OrganizationRef organization = users.ownOrganizationId()
+                .flatMap(organizations::findById)
+                .map(o -> new OrganizationRef(o.id(), o.code(), o.name()))
+                .orElse(null);
+
         return new MeView(user.id(), user.type(), user.displayName(), user.superAdmin(),
-                grants, user.permissionCodes());
+                organization, grants, user.permissionCodes());
     }
 
     /**
      * @param superAdmin when true the caller bypasses every permission check, so {@code grants}
      *                   will be empty and a UI must not read that as "may do nothing". The flag is
      *                   the answer, not the list.
+     * @param organization the organization the caller's own account belongs to — the id every
+     *                     organization-scoped request needs, even for a user whose grants are all
+     *                     at one warehouse and who therefore sees no organization in
+     *                     {@code GET /organizations} (plan 18, G). {@code null} for a customer.
      * @param permissions the flat set, for the common case of showing or hiding a whole section.
      *                    Scope-blind by nature — see the class comment.
      */
     record MeView(UUID id, PrincipalType type, String displayName, boolean superAdmin,
-                  List<GrantView> grants, Set<String> permissions) {
+                  @Nullable OrganizationRef organization, List<GrantView> grants, Set<String> permissions) {
+    }
+
+    /** Enough to show and to send: the id, plus code and name for a header. */
+    record OrganizationRef(UUID id, Code code, String name) {
     }
 
     record GrantView(String permission, ScopeType scopeType, UUID scopeId) {
