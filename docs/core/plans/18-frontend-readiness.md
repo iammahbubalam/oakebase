@@ -20,7 +20,7 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18e-3 | B — journal entries | **done 2026-09-27** |
 | 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
 | 18g | G — `/me` names the caller's organization (added 2026-09-27) | **done 2026-09-27** |
-| 18h | D — `make demo` | after plan 19b–e |
+| 18h | D — `make demo` | **done 2026-09-28** |
 
 18a notes: UoMs and tax codes are global (no organization), so their cursor walks the whole
 catalog; `Cursor.key(value, Code::of)` turns a key its value type refuses into `INVALID_CURSOR`
@@ -178,6 +178,38 @@ envelope reads moved to `items`/`nextCursor` (`SalesOrderApiIT`, `PurchasingApiI
     as a page of 1.
   - `OpenApiTruthIT` walks the list.
 - **Mutation-checked:** per-entry account lookup fails the statement-count test.
+
+18h notes:
+- **What it is:** `make demo` → `scripts/demo/load_demo.py` (Python 3 standard library only).
+  It loads "Padma Distribution Ltd" (code `DEMO`) into a running backend through the HTTP API
+  only:
+  - 2 branches and 3 warehouses (one a cold room);
+  - 4 units, 4 categories, 20 products (6 dairy, batch-tracked, 14 untracked) with catalog prices,
+    and a crate→litre conversion;
+  - 15 customers, 4 of them with their own prices; 8 suppliers;
+  - opening stock (dairy by batch);
+  - 3 purchase orders: received, billed and part-paid; approved and part-received; a draft;
+  - 8 sales orders at every stage (draft, confirmed, part-delivered, delivered-paid,
+    delivered-unpaid, cancelled, closed, and a hotel order priced by its own customer prices);
+  - 3 counter sales;
+  - 4 roles and 3 scoped users. The users' passwords are generated and printed at the end.
+- **Rerunnable:** every create sends a deterministic `Idempotency-Key` (19e makes that possible for
+  master data), and every timestamp comes from a base date and spacing saved on the first run in
+  `scripts/demo/.demo-state.json` (git-ignored, mode 600, also holding the generated passwords). A
+  second run replays everything; row counts across ten tables were identical before and after a
+  third run.
+- **Guard, corrected from the plan:** "never runs in the `prod` profile" cannot be enforced from
+  outside the server. Instead the script refuses any non-localhost `OAKEBASE_URL` unless
+  `DEMO_ALLOW_REMOTE=yes`.
+- **Checked on a fresh throwaway database:**
+  - the trial balance is exactly 0;
+  - every order status is present;
+  - the demo storekeeper's `/me` names DEMO, and it sees DHK-MAIN stock (RICE-5 245 = 200 opening
+    + 60 received − 15 sold);
+  - the hotel's invoice uses its own prices (90 and 265) and the catalog price where it has none.
+- **What running it twice surfaced, in the script:** a price that already exists needs `If-Match`
+  to change, so the script reads first; and timestamps must not move between runs, or the reused
+  keys are (rightly) refused.
 
 ## Goal
 

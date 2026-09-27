@@ -38,3 +38,6 @@ build/
 .env.local
 *.pem
 *.key
+
+### Demo data (make demo): generated demo-user passwords and the run's base date ###
+scripts/demo/.demo-state.json

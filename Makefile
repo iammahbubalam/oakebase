@@ -4,7 +4,7 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: help up down restart logs ps fresh wait-db run build clean jwt-keygen \
+.PHONY: help demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
         test it verify boundary check pgadmin env doctor
 
@@ -97,6 +97,9 @@ jwt-keygen: ## Generate an RSA-2048 signing key pair for JWT_PRIVATE_KEY
 run: ## Run the application with the dev profile
 	@JWT_PRIVATE_KEY="$$(grep -E '^JWT_PRIVATE_KEY=' .env 2>/dev/null | cut -d= -f2-)" \
 	$(MVN) spring-boot:run -Dspring-boot.run.profiles=dev
+
+demo: ## Load the demo company through the running API (needs `make run`; DEMO_ADMIN_PASSWORD=...)
+	@python3 scripts/demo/load_demo.py
 
 build: ## Compile and package, skipping tests
 	$(MVN) -q package -DskipTests
