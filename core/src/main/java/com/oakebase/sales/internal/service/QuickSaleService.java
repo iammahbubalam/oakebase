@@ -198,7 +198,7 @@ public class QuickSaleService {
         // Built last, after the receipt (if any) — SalesInvoiceService.toResponse computes
         // paymentStatus live, so calling it before the receipt exists would show UNPAID for an
         // invoice this same request just paid in full.
-        return new QuickSaleResponse(SalesOrderService.toResponse(order),
+        return new QuickSaleResponse(salesOrders.toResponse(order),
                 deliveries.toResponse(delivery), invoices.toResponse(invoice), receipt);
     }
 

@@ -5,6 +5,7 @@ import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import com.oakebase.support.TestPermissions;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,7 +99,7 @@ class AuditLogIT extends AbstractIntegrationTest {
         UUID organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Org')
                 RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
 
         UUID account = TestIdentities.account(jdbc, "weak");
         UUID role = TestIdentities.role(jdbc, "WEAK", "Weak", TestPermissions.Code.ALPHA.code());
@@ -125,7 +126,7 @@ class AuditLogIT extends AbstractIntegrationTest {
         // stolen. It must survive the 401 that reports the theft.
         long before = count("IDENTITY.REFRESH_TOKEN_REUSED");
 
-        String username = "reuse" + (System.nanoTime() % 100000000L);
+        String username = UniqueCode.username("reuse");
         jdbc.update("""
                 INSERT INTO identity.account
                     (organization_id, username, password_hash, display_name)
@@ -184,7 +185,7 @@ class AuditLogIT extends AbstractIntegrationTest {
         UUID organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Org')
                 RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
 
         UUID owner = TestIdentities.account(jdbc, "owner");
         TestIdentities.assign(jdbc, owner, TestIdentities.superAdminRole(jdbc),
@@ -194,8 +195,8 @@ class AuditLogIT extends AbstractIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(PrincipalType.STAFF, owner))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"code":"AUD%d","name":"Audited","permissions":["TESTING.ALPHA"]}
-                        """.formatted(System.nanoTime() % 100000)));
+                        {"code":"AUD%s","name":"Audited","permissions":["TESTING.ALPHA"]}
+                        """.formatted(UniqueCode.of(""))));
 
         UUID actor = jdbc.queryForObject("""
                 SELECT actor_id FROM platform.audit_log WHERE action = 'IDENTITY.ROLE_CREATED'

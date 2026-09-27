@@ -98,7 +98,7 @@ public class BatchService implements BatchQuery, BatchCommand {
     @Transactional
     public BatchView create(CreateBatchCommand command) {
         UUID organizationId = products.organizationOf(command.productId())
-                .filter(id -> products.existsAndActive(command.productId()))
+                .filter(_ -> products.existsAndActive(command.productId()))
                 .orElseThrow(() -> DomainException.conflict(PRODUCT_INACTIVE,
                         "product " + command.productId() + " does not exist or is archived",
                         Map.of("productId", command.productId().toString())));

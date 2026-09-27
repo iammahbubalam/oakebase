@@ -13,6 +13,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.shared.Code;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,7 +96,7 @@ class LostUpdateIT extends AbstractIntegrationTest {
         authenticateAsSuperAdmin();
 
         UUID branchId = branches.create(new CreateBranchCommand(
-                TestIdentities.MAIN_ORGANIZATION, Code.of("R" + (System.nanoTime() % 100000000L)),
+                TestIdentities.MAIN_ORGANIZATION, Code.of(UniqueCode.of("R")),
                 "Original", null, null, null)).id();
 
         // What the controller reads to build the ETag it hands the client.
@@ -125,7 +126,7 @@ class LostUpdateIT extends AbstractIntegrationTest {
         authenticateAsSuperAdmin();
 
         UUID branchId = branches.create(new CreateBranchCommand(
-                TestIdentities.MAIN_ORGANIZATION, Code.of("R" + (System.nanoTime() % 100000000L)),
+                TestIdentities.MAIN_ORGANIZATION, Code.of(UniqueCode.of("R")),
                 "Original", null, null, null)).id();
 
         long current = branches.getById(branchId).version();
@@ -144,7 +145,7 @@ class LostUpdateIT extends AbstractIntegrationTest {
     void roleUpdateFromASupersededVersionIsRefused() {
         authenticateAsSuperAdmin();
 
-        String code = "R" + (System.nanoTime() % 100000000L);
+        String code = UniqueCode.of("R");
         UUID roleId = roles.create(TestIdentities.MAIN_ORGANIZATION, new SaveRoleCommand(
                 code, "Race Role", null, Set.of("ORGANIZATION.READ")));
 

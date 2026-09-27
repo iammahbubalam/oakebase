@@ -55,7 +55,7 @@ class PurchasingValidation {
     /** @return the warehouse's organization, once confirmed active and matching. */
     UUID requireActiveWarehouseInOrg(UUID warehouseId, UUID organizationId) {
         UUID warehouseOrg = warehouses.organizationOf(warehouseId)
-                .filter(id -> warehouses.existsAndActive(warehouseId))
+                .filter(_ -> warehouses.existsAndActive(warehouseId))
                 .orElseThrow(() -> DomainException.conflict(WAREHOUSE_INACTIVE,
                         "warehouse " + warehouseId + " does not exist or is archived",
                         Map.of("warehouseId", warehouseId.toString())));

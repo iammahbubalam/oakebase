@@ -1,11 +1,10 @@
 package com.oakebase.sales;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -63,7 +64,7 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     private UUID fiscalPeriod;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

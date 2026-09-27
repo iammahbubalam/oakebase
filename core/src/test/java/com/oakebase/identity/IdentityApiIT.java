@@ -6,6 +6,7 @@ import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import com.oakebase.support.TestPermissions;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -56,7 +57,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Test Org')
                 RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
 
         UUID account = TestIdentities.account(jdbc, "owner", organization);
         TestIdentities.assign(jdbc, account, TestIdentities.superAdminRole(jdbc),
@@ -88,8 +89,8 @@ class IdentityApiIT extends AbstractIntegrationTest {
             String body = as(owner, post("/api/v1/users?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"username":"rahim%d","password":"correct-horse","displayName":"Rahim"}
-                            """.formatted(System.nanoTime() % 100000))))
+                            {"username":"rahim%s","password":"correct-horse","displayName":"Rahim"}
+                            """.formatted(UniqueCode.of("")))))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.status").value("ACTIVE"))
                     .andReturn().getResponse().getContentAsString();
@@ -104,15 +105,15 @@ class IdentityApiIT extends AbstractIntegrationTest {
             as(owner, post("/api/v1/users?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"username":"weak%d","password":"abcd","displayName":"Weak"}
-                            """.formatted(System.nanoTime() % 100000))))
+                            {"username":"weak%s","password":"abcd","displayName":"Weak"}
+                            """.formatted(UniqueCode.of("")))))
                     .andExpect(status().isBadRequest());
         }
 
         @Test
         @DisplayName("refuses a duplicate username")
         void refusesDuplicate() throws Exception {
-            String username = "dup" + (System.nanoTime() % 100000);
+            String username = UniqueCode.username("dup");
             String body = json("""
                     {"username":"%s","password":"correct-horse","displayName":"Dup"}
                     """.formatted(username));
@@ -132,7 +133,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         void passwordChangeEndsSessions() throws Exception {
             // A password is changed because it may be known to someone else. Leaving thirty-day
             // refresh tokens alive would keep that person's access for a month regardless.
-            String username = "sess" + (System.nanoTime() % 100000);
+            String username = UniqueCode.username("sess");
             String created = as(owner, post("/api/v1/users?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
@@ -186,8 +187,8 @@ class IdentityApiIT extends AbstractIntegrationTest {
             as(bearerFor(weak), post("/api/v1/users?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"username":"nope%d","password":"correct-horse","displayName":"N"}
-                            """.formatted(System.nanoTime() % 100000))))
+                            {"username":"nope%s","password":"correct-horse","displayName":"N"}
+                            """.formatted(UniqueCode.of("")))))
                     .andExpect(status().isForbidden());
         }
     }
@@ -204,8 +205,8 @@ class IdentityApiIT extends AbstractIntegrationTest {
             as(owner, post("/api/v1/roles?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"code":"PACKER%d","name":"Packer","permissions":["TESTING.ALPHA"]}
-                            """.formatted(System.nanoTime() % 100000))))
+                            {"code":"PACKER%s","name":"Packer","permissions":["TESTING.ALPHA"]}
+                            """.formatted(UniqueCode.of("")))))
                     .andExpect(status().isCreated())
                     .andExpect(header -> assertThat(header.getResponse().getHeader("ETag"))
                             .isNotNull())
@@ -218,8 +219,8 @@ class IdentityApiIT extends AbstractIntegrationTest {
             String created = as(owner, post("/api/v1/roles?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"code":"P%d","name":"Packer","permissions":["TESTING.ALPHA"]}
-                            """.formatted(System.nanoTime() % 100000))))
+                            {"code":"P%s","name":"Packer","permissions":["TESTING.ALPHA"]}
+                            """.formatted(UniqueCode.of("")))))
                     .andExpect(status().isCreated())
                     .andReturn().getResponse().getContentAsString();
             UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
@@ -241,8 +242,8 @@ class IdentityApiIT extends AbstractIntegrationTest {
             as(owner, post("/api/v1/roles?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"code":"X%d","name":"X","permissions":["INVENTED.PERMISSION"]}
-                            """.formatted(System.nanoTime() % 100000))))
+                            {"code":"X%s","name":"X","permissions":["INVENTED.PERMISSION"]}
+                            """.formatted(UniqueCode.of("")))))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("IDENTITY.PERMISSION_UNKNOWN"));
         }
@@ -269,6 +270,35 @@ class IdentityApiIT extends AbstractIntegrationTest {
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.grantedBy").isNotEmpty())
                     .andExpect(jsonPath("$.scopeType").value("ORGANIZATION"));
+        }
+
+        @Test
+        @DisplayName("names the role and the scope, on the grant and in the list (plan 19b)")
+        void namesRoleAndScope() throws Exception {
+            UUID target = TestIdentities.account(jdbc, "target", organization);
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer", organization,
+                    TestPermissions.Code.ALPHA.code());
+            String roleCode = jdbc.queryForObject("SELECT code FROM identity.role WHERE id = ?", String.class, role);
+            UUID warehouse = jdbc.queryForObject("""
+                    INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'DOCK', 'Loading Dock')
+                    RETURNING id
+                    """, UUID.class, organization);
+
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"roleId":"%s","scopeType":"WAREHOUSE","scopeId":"%s"}
+                            """.formatted(role, warehouse))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.roleCode").value(roleCode))
+                    .andExpect(jsonPath("$.roleName").value("Packer"))
+                    .andExpect(jsonPath("$.scopeCode").value("DOCK"))
+                    .andExpect(jsonPath("$.scopeName").value("Loading Dock"));
+
+            as(owner, get("/api/v1/users/" + target + "/roles?organizationId=" + organization))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].roleName").value("Packer"))
+                    .andExpect(jsonPath("$[0].scopeName").value("Loading Dock"));
         }
 
         @Test

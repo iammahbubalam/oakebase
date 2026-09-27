@@ -3,6 +3,7 @@ package com.oakebase.identity;
 import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +52,7 @@ class AuthenticationIT extends AbstractIntegrationTest {
     private TokenIssuer tokens;
 
     private String createAccount(String status) {
-        String username = "user" + (System.nanoTime() % 100000000L);
+        String username = UniqueCode.username("user");
         jdbc.update("""
                 INSERT INTO identity.account
                     (organization_id, username, password_hash, display_name, status)

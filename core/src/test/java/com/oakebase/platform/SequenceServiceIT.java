@@ -39,7 +39,7 @@ class SequenceServiceIT extends AbstractIntegrationTest {
     private PlatformTransactionManager transactionManager;
 
     private <T> T inTransaction(java.util.function.Supplier<T> work) {
-        return new TransactionTemplate(transactionManager).execute(status -> work.get());
+        return new TransactionTemplate(transactionManager).execute(_ -> work.get());
     }
 
     @Test

@@ -1,14 +1,14 @@
 package com.oakebase.inventory.internal.service;
 
-import com.oakebase.platform.api.web.CursorPage;
-import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.catalog.api.query.ProductQuery;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.StockBalanceView;
+import com.oakebase.inventory.api.view.StockMovementListView;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.inventory.api.view.TransferResultView;
 import com.oakebase.inventory.internal.domain.Batch;
@@ -28,6 +28,8 @@ import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
@@ -411,9 +413,9 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * {@code stock_movement_page_idx} covers the order exactly.
      */
     @Transactional(readOnly = true)
-    public CursorPage<StockMovementView> movements(UUID warehouseId, UUID productId,
-                                                   AdjustmentReason reasonCode, Instant from, Instant to,
-                                                   String cursor, int limit) {
+    public CursorPage<StockMovementListView> movements(UUID warehouseId, UUID productId,
+                                                       AdjustmentReason reasonCode, Instant from, Instant to,
+                                                       String cursor, int limit) {
         requireWarehouseReadable(warehouseId);
         int capped = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "stock-movements", 2);
@@ -427,7 +429,17 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                 toTimestamp(from), toTimestamp(from), toTimestamp(to), toTimestamp(to),
                 cursorTs, cursorTs, cursorId, capped + 1);
 
-        return CursorPage.of(fetched, capped, movement -> movement,
+        // Product names for the page in one published lookup (core plan 19b), not one per row.
+        Map<UUID, ProductSummary> names = products.summariesOf(
+                fetched.stream().map(StockMovementView::productId).distinct().toList());
+        return CursorPage.of(fetched, capped, movement -> {
+                    ProductSummary product = names.get(movement.productId());
+                    if (product == null) {
+                        throw new IllegalStateException("stock movement " + movement.id()
+                                + " references missing product " + movement.productId());
+                    }
+                    return StockMovementListView.of(movement, product.code(), product.name());
+                },
                 last -> Cursor.encode("stock-movements", last.occurredAt(), last.id()));
     }
 
@@ -508,7 +520,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      */
     UUID requireActiveWarehouse(UUID warehouseId) {
         return warehouses.organizationOf(warehouseId)
-                .filter(organizationId -> warehouses.existsAndActive(warehouseId))
+                .filter(_ -> warehouses.existsAndActive(warehouseId))
                 .orElseThrow(() -> DomainException.conflict(WAREHOUSE_INACTIVE,
                         "warehouse " + warehouseId + " does not exist or is archived",
                         Map.of("warehouseId", warehouseId.toString())));

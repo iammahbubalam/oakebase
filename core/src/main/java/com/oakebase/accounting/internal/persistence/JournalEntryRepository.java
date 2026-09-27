@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,4 +55,8 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, UUID
      *  loading the whole entry. */
     @Query("select e.sourceDocType from JournalEntry e where e.id = :id")
     Optional<String> findSourceDocTypeById(UUID id);
+
+    /** A page's entries with their lines in one query — the list endpoint's second step (core plan 18e-3). */
+    @Query("select distinct e from JournalEntry e left join fetch e.lines where e.id in :ids")
+    List<JournalEntry> findAllWithLinesByIdIn(Collection<UUID> ids);
 }

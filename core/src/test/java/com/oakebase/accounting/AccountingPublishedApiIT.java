@@ -14,6 +14,7 @@ import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     private final UUID supplier = UUID.randomUUID();
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

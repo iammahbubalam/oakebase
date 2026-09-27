@@ -7,13 +7,14 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +24,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
@@ -65,7 +65,7 @@ class DefaultChartIT extends AbstractIntegrationTest {
     private String bearer;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -179,7 +179,7 @@ class DefaultChartIT extends AbstractIntegrationTest {
         UUID[] created = new UUID[1];
         int[] accountsBeforeCommit = new int[1];
 
-        assertThatThrownBy(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+        assertThatThrownBy(() -> new TransactionTemplate(transactionManager).executeWithoutResult(_ -> {
             created[0] = jdbc.queryForObject("""
                     INSERT INTO organization.organization (code, name) VALUES (?, 'Doomed Co') RETURNING id
                     """, UUID.class, code);

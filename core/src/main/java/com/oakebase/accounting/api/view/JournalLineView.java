@@ -1,6 +1,8 @@
 package com.oakebase.accounting.api.view;
 
+import com.oakebase.shared.Code;
 import org.jspecify.annotations.Nullable;
+
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -10,6 +12,8 @@ public record JournalLineView(
         UUID id,
         int lineNo,
         UUID accountId,
+        Code accountCode,
+        String accountName,
         BigDecimal debit,
         BigDecimal credit,
         String currencyCode,

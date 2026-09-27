@@ -1,11 +1,12 @@
 package com.oakebase.organization;
 
-import com.oakebase.shared.Code;
-import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.shared.Address;
+import com.oakebase.shared.Code;
+import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name)
                 VALUES (?, 'Address Probe Co')
                 RETURNING id
-                """, UUID.class, "AP" + System.nanoTime() % 100000);
+                """, UUID.class, UniqueCode.of("AP"));
     }
 
     @Test

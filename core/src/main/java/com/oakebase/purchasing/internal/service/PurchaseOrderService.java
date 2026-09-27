@@ -3,6 +3,7 @@ package com.oakebase.purchasing.internal.service;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -15,7 +16,6 @@ import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.purchasing.api.type.PurchaseOrderStatus;
 import com.oakebase.purchasing.internal.domain.PurchaseOrder;
-import com.oakebase.purchasing.internal.domain.PurchaseOrderLine;
 import com.oakebase.purchasing.internal.domain.PurchaseOrderLineSpec;
 import com.oakebase.purchasing.internal.permission.PurchasingPermission;
 import com.oakebase.purchasing.internal.persistence.PurchaseOrderRepository;
@@ -23,6 +23,7 @@ import com.oakebase.purchasing.internal.service.command.CreatePurchaseOrderComma
 import com.oakebase.purchasing.internal.service.command.PurchaseOrderLineCommand;
 import com.oakebase.purchasing.internal.web.response.PurchaseOrderLineResponse;
 import com.oakebase.purchasing.internal.web.response.PurchaseOrderResponse;
+import com.oakebase.supplier.api.view.SupplierSummary;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,11 +57,14 @@ public class PurchaseOrderService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
+    private final PurchasingLabels labels;
 
     PurchaseOrderService(PurchaseOrderRepository orders, PurchasingValidation validation,
                         ProductQuery products, UomConverter uomConverter,
                         SequenceService sequences, AuthorizationService authorization,
-                        AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics) {
+                        AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics,
+                        PurchasingLabels labels) {
+        this.labels = labels;
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -185,10 +189,7 @@ public class PurchaseOrderService {
         List<UUID> orderedIds = page.stream().map(row -> (UUID) row[0]).toList();
         Map<UUID, PurchaseOrder> byId = new LinkedHashMap<>();
         orders.findAllWithLinesByIdIn(orderedIds).forEach(o -> byId.put(o.getId(), o));
-        List<PurchaseOrderResponse> entries = orderedIds.stream()
-                .map(byId::get)
-                .map(PurchaseOrderService::toResponse)
-                .toList();
+        List<PurchaseOrderResponse> entries = toResponses(orderedIds.stream().map(byId::get).toList());
 
         if (!hasMore) {
             return new CursorPage<>(entries, null);
@@ -252,17 +253,30 @@ public class PurchaseOrderService {
         return authorization.current().id() + ":" + idempotencyKey;
     }
 
-    private static PurchaseOrderResponse toResponse(PurchaseOrder order) {
-        List<PurchaseOrderLineResponse> lines = order.getLines().stream()
-                .map(PurchaseOrderService::toResponse).toList();
-        return new PurchaseOrderResponse(order.getId(), order.getOrganizationId(),
-                order.getBranchId(), order.getSupplierId(), order.getPoNo(), order.getStatus(),
-                order.getOccurredAt(), order.getMemo(), order.getVersion(), lines);
+    private PurchaseOrderResponse toResponse(PurchaseOrder order) {
+        return toResponses(List.of(order)).getFirst();
     }
 
-    private static PurchaseOrderLineResponse toResponse(PurchaseOrderLine line) {
-        return new PurchaseOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
-                line.getUomId(), line.getOrderedQuantity(), line.getReceivedQuantity(),
-                line.getUnitCost(), line.getTaxCodeId());
+    /** Codes and names for a whole page at once — one lookup per referenced type (core plan 19b). */
+    private List<PurchaseOrderResponse> toResponses(List<PurchaseOrder> page) {
+        PurchasingLabels.Request request = labels.request();
+        for (PurchaseOrder order : page) {
+            request.branch(order.getBranchId()).supplier(order.getSupplierId());
+            order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
+        }
+        PurchasingLabels.Labels names = request.resolve();
+        return page.stream().map(order -> {
+            SupplierSummary supplier = names.supplier(order.getSupplierId());
+            List<PurchaseOrderLineResponse> lines = order.getLines().stream().map(line -> {
+                ProductSummary product = names.product(line.getProductId());
+                return new PurchaseOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
+                        product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
+                        line.getOrderedQuantity(), line.getReceivedQuantity(), line.getUnitCost(), line.getTaxCodeId());
+            }).toList();
+            return new PurchaseOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),
+                    names.branch(order.getBranchId()).code(), order.getSupplierId(), supplier.code(), supplier.name(),
+                    order.getPoNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(),
+                    lines);
+        }).toList();
     }
 }

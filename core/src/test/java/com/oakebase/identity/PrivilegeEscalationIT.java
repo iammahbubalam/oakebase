@@ -15,6 +15,7 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import com.oakebase.support.TestPermissions;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -73,7 +74,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
             organization = jdbc.queryForObject("""
                     INSERT INTO organization.organization (code, name) VALUES (?, 'Test Org')
                     RETURNING id
-                    """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                    """, UUID.class, UniqueCode.of("O"));
         }
         return organization;
     }
@@ -82,7 +83,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         return jdbc.queryForObject("""
                 INSERT INTO organization.branch (organization_id, code, name)
                 VALUES (?, ?, 'Test Branch') RETURNING id
-                """, UUID.class, organization(), "B" + (System.nanoTime() % 100000000L));
+                """, UUID.class, organization(), UniqueCode.of("B"));
     }
 
     /** An account holding exactly the permissions named, at the organization. */
@@ -115,7 +116,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
     }
 
     private static SaveRoleCommand role(String name, String... permissionCodes) {
-        return new SaveRoleCommand("R" + (System.nanoTime() % 100000000L), name, null,
+        return new SaveRoleCommand(UniqueCode.of("R"), name, null,
                 Set.of(permissionCodes));
     }
 

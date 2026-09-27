@@ -1,6 +1,7 @@
 package com.oakebase.sales;
 
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class SalesDatabaseIT extends AbstractIntegrationTest {
     private UUID customerReceiptId;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

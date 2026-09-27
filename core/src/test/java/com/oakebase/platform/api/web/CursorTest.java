@@ -49,7 +49,7 @@ class CursorTest {
         assertThatThrownBy(() -> Cursor.uuid("not-a-uuid"))
                 .isInstanceOfSatisfying(DomainException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CommonError.INVALID_CURSOR));
-        assertThatThrownBy(() -> Cursor.key("x", s -> { throw new IllegalArgumentException(); }))
+        assertThatThrownBy(() -> Cursor.key("x", _ -> { throw new IllegalArgumentException(); }))
                 .isInstanceOfSatisfying(DomainException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(CommonError.INVALID_CURSOR));
     }

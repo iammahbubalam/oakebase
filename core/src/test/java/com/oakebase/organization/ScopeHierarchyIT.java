@@ -4,6 +4,7 @@ import com.oakebase.platform.api.security.ScopeHierarchy;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.security.ScopeType;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class ScopeHierarchyIT extends AbstractIntegrationTest {
     private UUID warehouse;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

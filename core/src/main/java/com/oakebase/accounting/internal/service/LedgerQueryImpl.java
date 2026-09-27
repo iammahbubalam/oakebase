@@ -130,7 +130,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             """.formatted(SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE,
                     SourceDocType.PAYMENT); // compile-time constants, never caller input
 
-    private static final RowMapper<SupplierStatementLine> SUPPLIER_STATEMENT_ROW = (rs, n) ->
+    private static final RowMapper<SupplierStatementLine> SUPPLIER_STATEMENT_ROW = (rs, _) ->
             new SupplierStatementLine(
                     rs.getTimestamp("occurred_at").toInstant(),
                     rs.getString("document_type"),
@@ -188,7 +188,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             ORDER BY occurred_at ASC, reference ASC
             """.formatted(SourceDocType.SALES_INVOICE, SourceDocType.RECEIPT); // constants, never input
 
-    private static final RowMapper<CustomerStatementLine> CUSTOMER_STATEMENT_ROW = (rs, n) ->
+    private static final RowMapper<CustomerStatementLine> CUSTOMER_STATEMENT_ROW = (rs, _) ->
             new CustomerStatementLine(
                     rs.getTimestamp("occurred_at").toInstant(),
                     rs.getString("document_type"),
@@ -199,7 +199,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                     rs.getString("settled_document_type"),
                     rs.getObject("settled_document_id", UUID.class));
 
-    private static final RowMapper<TrialBalanceRow> TRIAL_BALANCE_ROW = (rs, n) -> {
+    private static final RowMapper<TrialBalanceRow> TRIAL_BALANCE_ROW = (rs, _) -> {
         BigDecimal debit = rs.getBigDecimal("debit_total");
         BigDecimal credit = rs.getBigDecimal("credit_total");
         return new TrialBalanceRow(
@@ -212,12 +212,15 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     };
 
     private final JdbcTemplate jdbc;
+    private final JournalViews views;
     private final LedgerAccountRepository accounts;
     private final JournalEntryRepository entries;
     private final PaymentAllocationRepository allocations;
 
     LedgerQueryImpl(JdbcTemplate jdbc, LedgerAccountRepository accounts,
-                    JournalEntryRepository entries, PaymentAllocationRepository allocations) {
+                    JournalEntryRepository entries, PaymentAllocationRepository allocations,
+                    JournalViews views) {
+        this.views = views;
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.entries = entries;
@@ -239,10 +242,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
 
     @Override
     public List<JournalEntryView> entriesForDocument(String sourceDocType, UUID sourceDocId) {
-        return entries.findBySourceDocTypeAndSourceDocIdOrderByOccurredAtAsc(sourceDocType, sourceDocId)
-                .stream()
-                .map(PostingServiceImpl::toView)
-                .toList();
+        return views.of(entries.findBySourceDocTypeAndSourceDocIdOrderByOccurredAtAsc(sourceDocType, sourceDocId));
     }
 
     @Override
@@ -298,7 +298,7 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     public Optional<JournalEntryView> entryForPayment(UUID paymentJournalEntryId) {
         return allocations.findByPaymentJournalEntryId(paymentJournalEntryId)
                 .flatMap(a -> entries.findById(a.getInvoiceJournalEntryId()))
-                .map(PostingServiceImpl::toView);
+                .map(views::of);
     }
 
     private static final String AMOUNTS_PAID_SQL = """

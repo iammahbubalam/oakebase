@@ -10,6 +10,7 @@ import com.oakebase.platform.internal.service.AuditLogQuery;
 import com.oakebase.platform.internal.web.view.AuditEntryView;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -101,7 +102,7 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         UUID owner = TestIdentities.superAdmin(jdbc);
         authenticateAs(owner);
 
-        String marker = "PAGETEST" + (System.nanoTime() % 1000000000L);
+        String marker = UniqueCode.of("PAGETEST");
         for (int i = 0; i < 5; i++) {
             seedRow("TEST.EVENT", marker, UUID.randomUUID(), owner);
         }
@@ -139,7 +140,7 @@ class AuditLogApiIT extends AbstractIntegrationTest {
 
         UUID actorA = TestIdentities.account(jdbc, "actora");
         UUID actorB = TestIdentities.account(jdbc, "actorb");
-        String marker = "ACTORTEST" + (System.nanoTime() % 1000000000L);
+        String marker = UniqueCode.of("ACTORTEST");
         seedRow("TEST.EVENT", marker, UUID.randomUUID(), actorA);
         seedRow("TEST.EVENT", marker, UUID.randomUUID(), actorB);
 
@@ -158,7 +159,7 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         // Two distinct entityType values, sharing an action marker so a single query filtered on
         // that action (via actorId + a shared entity to key off) would not distinguish them —
         // this test's whole point is that entityType itself narrows the set.
-        String actionMarker = "TYPETEST" + (System.nanoTime() % 1000000000L);
+        String actionMarker = UniqueCode.of("TYPETEST");
         UUID entityIdAlpha = UUID.randomUUID();
         seedRow(actionMarker, "ALPHA_TYPE", entityIdAlpha, owner);
         seedRow(actionMarker, "BETA_TYPE", UUID.randomUUID(), owner);
@@ -176,7 +177,7 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         // those jsonb columns must not appear on this endpoint.
         UUID owner = TestIdentities.superAdmin(jdbc);
         authenticateAs(owner);
-        String marker = "EXCLTEST" + (System.nanoTime() % 1000000000L);
+        String marker = UniqueCode.of("EXCLTEST");
         seedRow("EXCLTEST", marker, UUID.randomUUID(), owner);
 
         CursorPage<AuditEntryView> page = query.page(null, 5, null, marker, null);

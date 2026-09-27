@@ -6,6 +6,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class WarehouseIsolationIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Test Org')
                 RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
 
         warehouseA = warehouse("A");
         warehouseB = warehouse("B");
@@ -76,7 +77,7 @@ class WarehouseIsolationIT extends AbstractIntegrationTest {
         return jdbc.queryForObject("""
                 INSERT INTO organization.warehouse (organization_id, code, name)
                 VALUES (?, ?, ?) RETURNING id
-                """, UUID.class, organization, label + (System.nanoTime() % 100000000L),
+                """, UUID.class, organization, UniqueCode.of(label),
                 "Warehouse " + label);
     }
 

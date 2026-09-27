@@ -13,6 +13,7 @@ import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -66,7 +67,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     private UUID blockedBatch;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

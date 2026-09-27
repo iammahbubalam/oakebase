@@ -106,7 +106,7 @@ public class AuthRateLimiter {
             return false;
         }
 
-        Window window = windows.compute(clientKey, (key, existing) ->
+        Window window = windows.compute(clientKey, (_, existing) ->
                 existing == null || existing.hasExpired(now) ? new Window(now) : existing);
 
         return window.count.incrementAndGet() <= maxAttemptsPerWindow;

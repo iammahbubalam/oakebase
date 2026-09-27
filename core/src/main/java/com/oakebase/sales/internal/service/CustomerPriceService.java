@@ -1,6 +1,7 @@
 package com.oakebase.sales.internal.service;
 
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
@@ -41,10 +42,12 @@ public class CustomerPriceService {
     private final UomConverter units;
     private final AuthorizationService authorization;
     private final IdempotencyGuard idempotency;
+    private final SalesLabels labels;
 
     CustomerPriceService(CustomerPriceRepository prices, SalesPriceBook priceBook,
                          SalesValidation validation, UomConverter units,
-                         AuthorizationService authorization, IdempotencyGuard idempotency) {
+                         AuthorizationService authorization, IdempotencyGuard idempotency, SalesLabels labels) {
+        this.labels = labels;
         this.prices = prices;
         this.priceBook = priceBook;
         this.validation = validation;
@@ -85,9 +88,7 @@ public class CustomerPriceService {
 
     public List<CustomerPriceResponse> history(UUID organizationId, UUID customerId) {
         requireReadableCustomer(organizationId, customerId);
-        return prices.findByCustomerIdOrderByProductIdAscEffectiveFromDesc(customerId).stream()
-                .map(CustomerPriceService::toResponse)
-                .toList();
+        return toResponses(prices.findByCustomerIdOrderByProductIdAscEffectiveFromDesc(customerId));
     }
 
     /** What a new line for this customer, product and unit would be pre-filled with, now. */
@@ -111,9 +112,21 @@ public class CustomerPriceService {
         validation.requireCustomerInOrg(customerId, organizationId);
     }
 
-    private static CustomerPriceResponse toResponse(CustomerPrice price) {
-        return new CustomerPriceResponse(price.getId(), price.getOrganizationId(), price.getCustomerId(),
-                price.getProductId(), price.getUomId(), price.getUnitPrice(), price.getEffectiveFrom(),
-                price.getCreatedAt());
+    private CustomerPriceResponse toResponse(CustomerPrice price) {
+        return toResponses(List.of(price)).getFirst();
+    }
+
+    /** Product and unit names for the whole history at once (core plan 19b). */
+    private List<CustomerPriceResponse> toResponses(List<CustomerPrice> history) {
+        SalesLabels.Request request = labels.request();
+        history.forEach(price -> request.product(price.getProductId()).uom(price.getUomId()));
+        SalesLabels.Labels names = request.resolve();
+        return history.stream().map(price -> {
+            ProductSummary product = names.product(price.getProductId());
+            return new CustomerPriceResponse(price.getId(), price.getOrganizationId(), price.getCustomerId(),
+                    price.getProductId(), product.code(), product.name(), price.getUomId(),
+                    names.uom(price.getUomId()).code(), price.getUnitPrice(), price.getEffectiveFrom(),
+                    price.getCreatedAt());
+        }).toList();
     }
 }

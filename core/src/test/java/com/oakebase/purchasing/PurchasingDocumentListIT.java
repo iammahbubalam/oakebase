@@ -5,6 +5,7 @@ import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,7 +74,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
     private JsonNode purchasePayment;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     private String at(int hours) {

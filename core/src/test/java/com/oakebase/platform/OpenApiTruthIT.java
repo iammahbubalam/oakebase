@@ -4,6 +4,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,7 +67,7 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
     private final List<String> violations = new ArrayList<>();
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @Test
@@ -120,6 +121,26 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         UUID delivery = uuid(sale.get("delivery"), "id");
         UUID invoice = uuid(sale.get("invoice"), "id");
 
+        // ---- plan 19b: an unpriced draft (lineTotal null), a warehouse-scoped assignment, a daily
+        //      template (due today, nothing prepared yet: orderId null), a customer price
+        UUID draft = insert("""
+                INSERT INTO sales.sales_order (organization_id, branch_id, warehouse_id, customer_id, order_no, occurred_at)
+                VALUES (?, ?, ?, ?, ?, now())""", org, branch, warehouse, customer, unique("SO-D"));
+        jdbc.update("""
+                INSERT INTO sales.sales_order_line (sales_order_id, line_no, product_id, uom_id, ordered_quantity, entered_quantity)
+                VALUES (?, 1, ?, ?, 1, 1)""", draft, product, uom);
+        TestIdentities.assign(jdbc, user, TestIdentities.role(jdbc, "STK", "Storekeeper", org, "INVENTORY.READ"),
+                "WAREHOUSE", warehouse);
+        JsonNode template = call("post /api/v1/recurring-order-templates", post("/api/v1/recurring-order-templates"), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","startsOn":"%s",
+                 "slots":[{"kind":"DAILY","productId":"%s","uomId":"%s","quantity":1}]}"""
+                .formatted(org, branch, warehouse, customer, java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")),
+                        product, uom));
+        call("post /api/v1/customer-prices", post("/api/v1/customer-prices")
+                .header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"organizationId":"%s","customerId":"%s","productId":"%s","uomId":"%s","unitPrice":72.5000}"""
+                .formatted(org, customer, product, uom));
+
         // ---- every read, once
         Map<String, String> reads = new LinkedHashMap<>();
         reads.put("/api/v1/me", "/api/v1/me");
@@ -165,6 +186,13 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         reads.put("/api/v1/supplier-payments", "/api/v1/supplier-payments?organizationId=" + org);
         reads.put("/api/v1/goods-receipts", "/api/v1/goods-receipts?organizationId=" + org);
         reads.put("/api/v1/supplier-invoices", "/api/v1/supplier-invoices?organizationId=" + org);
+        reads.put("/api/v1/journal-entries", "/api/v1/journal-entries?organizationId=" + org);
+        reads.put("/api/v1/users/{accountId}/roles", "/api/v1/users/" + user + "/roles?organizationId=" + org);
+        reads.put("/api/v1/recurring-order-templates/{id}", "/api/v1/recurring-order-templates/" + template.get("id").stringValue());
+        reads.put("/api/v1/recurring-order-templates", "/api/v1/recurring-order-templates?organizationId=" + org + "&customerId=" + customer);
+        reads.put("/api/v1/recurring-order-templates/due", "/api/v1/recurring-order-templates/due?organizationId=" + org
+                + "&date=" + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")));
+        reads.put("/api/v1/customer-prices", "/api/v1/customer-prices?organizationId=" + org + "&customerId=" + customer);
         reads.put("/api/v1/customers/{customerId}/statement",
                 "/api/v1/customers/" + customer + "/statement?organizationId=" + org);
         reads.put("/api/v1/purchase-orders", "/api/v1/purchase-orders?organizationId=" + org);
@@ -172,6 +200,8 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         for (Map.Entry<String, String> read : reads.entrySet()) {
             call("get " + read.getKey(), get(read.getValue()), null);
         }
+        // Same template as the priced order's read above, so not in the map: the unpriced draft.
+        call("get /api/v1/sales-orders/{id}", get("/api/v1/sales-orders/" + draft), null);
 
         // ---- errors: a 404 and a 400 with field details
         callExpecting("get /api/v1/products/{id}", get("/api/v1/products/" + UUID.randomUUID()), null, "404");

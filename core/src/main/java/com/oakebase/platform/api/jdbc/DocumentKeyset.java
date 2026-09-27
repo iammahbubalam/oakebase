@@ -7,9 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -37,13 +35,31 @@ public final class DocumentKeyset {
     public record Row(UUID id, Instant occurredAt) {
     }
 
-    /** The filters a list offers, keyed by column; a {@code null} value means "not filtered". */
-    public static Map<String, UUID> filters(Object... columnValuePairs) {
-        Map<String, UUID> filters = new LinkedHashMap<>();
+    /**
+     * One {@code AND} term of the page query, with its bound value. A {@code null} value means "not
+     * filtered" and adds nothing to the SQL.
+     */
+    public record Condition(String sql, @Nullable Object value) {
+    }
+
+    /**
+     * Equality filters, as {@code column, value} pairs: {@code column = ?} for each non-null value.
+     */
+    public static List<Condition> filters(Object... columnValuePairs) {
+        List<Condition> conditions = new ArrayList<>();
         for (int i = 0; i < columnValuePairs.length; i += 2) {
-            filters.put((String) columnValuePairs[i], (UUID) columnValuePairs[i + 1]);
+            conditions.add(new Condition(identifier((String) columnValuePairs[i]) + " = ?", columnValuePairs[i + 1]));
         }
-        return filters;
+        return conditions;
+    }
+
+    /**
+     * A membership filter: {@code id IN (<subquery>)}, the subquery taking the value as its one
+     * parameter — e.g. "entries with a line on this account". The subquery is the calling module's
+     * own SQL over its own tables, never a request's.
+     */
+    public static Condition idIn(String subquery, @Nullable Object value) {
+        return new Condition("id IN (" + subquery + ")", value);
     }
 
     /**
@@ -51,18 +67,18 @@ public final class DocumentKeyset {
      * @param limit rows wanted; {@code limit + 1} are fetched so the extra one proves a next page
      */
     public static List<Row> page(JdbcTemplate jdbc, String table, UUID organizationId,
-                                 Map<String, UUID> filters, @Nullable Instant from, @Nullable Instant to,
+                                 List<Condition> conditions, @Nullable Instant from, @Nullable Instant to,
                                  @Nullable Row after, int limit) {
         identifier(table);
         StringBuilder sql = new StringBuilder("SELECT id, occurred_at FROM ").append(table)
                 .append(" WHERE organization_id = ?");
         List<Object> args = new ArrayList<>(List.of(organizationId));
-        filters.forEach((column, value) -> {
-            if (value != null) {
-                sql.append(" AND ").append(identifier(column)).append(" = ?");
-                args.add(value);
+        for (Condition condition : conditions) {
+            if (condition.value() != null) {
+                sql.append(" AND ").append(condition.sql());
+                args.add(condition.value());
             }
-        });
+        }
         if (from != null) {
             sql.append(" AND occurred_at >= ?");
             args.add(Timestamp.from(from));
@@ -78,7 +94,7 @@ public final class DocumentKeyset {
         }
         sql.append(" ORDER BY occurred_at DESC, id DESC LIMIT ?");
         args.add(limit + 1);
-        return jdbc.query(sql.toString(), (rs, n) -> new Row(rs.getObject("id", UUID.class),
+        return jdbc.query(sql.toString(), (rs, _) -> new Row(rs.getObject("id", UUID.class),
                 rs.getTimestamp("occurred_at").toInstant()), args.toArray());
     }
 

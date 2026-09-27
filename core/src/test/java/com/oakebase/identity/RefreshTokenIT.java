@@ -3,6 +3,7 @@ package com.oakebase.identity;
 import com.jayway.jsonpath.JsonPath;
 import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ class RefreshTokenIT extends AbstractIntegrationTest {
     private PasswordHasher passwords;
 
     private String createAccount() {
-        String username = "user" + (System.nanoTime() % 1000000000L);
+        String username = UniqueCode.username("user");
         jdbc.update("""
                 INSERT INTO identity.account
                     (organization_id, username, password_hash, display_name)

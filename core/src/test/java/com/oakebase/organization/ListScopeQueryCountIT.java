@@ -8,6 +8,7 @@ import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -76,14 +77,14 @@ class ListScopeQueryCountIT extends AbstractIntegrationTest {
         return jdbc.queryForObject("""
                 INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?)
                 RETURNING id
-                """, UUID.class, org, label + (System.nanoTime() % 100000000L), "Branch " + label);
+                """, UUID.class, org, UniqueCode.of(label), "Branch " + label);
     }
 
     private UUID warehouse(UUID org, String label) {
         return jdbc.queryForObject("""
                 INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?)
                 RETURNING id
-                """, UUID.class, org, label + (System.nanoTime() % 100000000L), "Warehouse " + label);
+                """, UUID.class, org, UniqueCode.of(label), "Warehouse " + label);
     }
 
     @Test

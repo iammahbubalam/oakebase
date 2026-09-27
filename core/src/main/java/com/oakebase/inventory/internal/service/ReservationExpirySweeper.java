@@ -62,7 +62,7 @@ class ReservationExpirySweeper {
         int expiredCount = 0;
         try {
             for (int pass = 0; pass < MAX_PASSES_PER_RUN; pass++) {
-                List<UUID> due = transactions.execute(status -> reservations
+                List<UUID> due = transactions.execute(_ -> reservations
                         .findByStatusAndExpiresAtBefore(ReservationStatus.ACTIVE, Instant.now(),
                                 PageRequest.of(0, PAGE_SIZE))
                         .stream().map(Reservation::getId).toList());
@@ -78,7 +78,7 @@ class ReservationExpirySweeper {
                     // the same page 0 and hits it again first. Found by the plan 11 module-auditor
                     // pass. Logged loudly rather than swallowed — this is real drift, not routine.
                     try {
-                        if (Boolean.TRUE.equals(transactions.execute(status -> expireOne(id)))) {
+                        if (Boolean.TRUE.equals(transactions.execute(_ -> expireOne(id)))) {
                             expiredCount++;
                         }
                     } catch (RuntimeException e) {

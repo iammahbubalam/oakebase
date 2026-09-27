@@ -3,6 +3,7 @@ package com.oakebase.accounting.internal.service;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.internal.domain.JournalEntry;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.service.command.ManualJournalCommand;
@@ -10,12 +11,19 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -39,9 +47,14 @@ public class ManualJournalService {
     private final JournalEntryRepository entries;
     private final AuditLog audit;
 
+    private final JournalViews views;
+    private final JdbcTemplate jdbc;
+
     ManualJournalService(PostingService posting, IdempotencyGuard idempotency,
                          AuthorizationService authorization, JournalEntryRepository entries,
-                         AuditLog audit) {
+                         AuditLog audit, JournalViews views, JdbcTemplate jdbc) {
+        this.views = views;
+        this.jdbc = jdbc;
         this.posting = posting;
         this.idempotency = idempotency;
         this.authorization = authorization;
@@ -73,9 +86,39 @@ public class ManualJournalService {
             recordDenial(id, AccountingPermission.READ.code());
             throw DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", id);
         }
-        return PostingServiceImpl.toView(entries.findById(id)
+        return views.of(entries.findById(id)
                 .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", id)));
     }
+
+    /**
+     * The organization's journal, newest first by {@code (occurred_at, id)} (core plan 18e-3) —
+     * every entry, whichever document posted it, reversals included. Filters combine:
+     * {@code sourceDocType} ({@code SALES_INVOICE}, {@code MANUAL}, {@code REVERSAL}…),
+     * {@code accountId} (entries with at least one line on that account), branch, and an inclusive
+     * time window. Out of scope reads as an empty page, indistinguishable from "none yet" (rule 16).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<JournalEntryView> list(UUID organizationId, UUID branchId, String sourceDocType,
+                                             UUID accountId, Instant from, Instant to, String cursor, int limit) {
+        if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Condition> conditions = new ArrayList<>(
+                DocumentKeyset.filters("branch_id", branchId, "source_doc_type", sourceDocType));
+        conditions.add(DocumentKeyset.idIn(
+                "SELECT journal_entry_id FROM accounting.journal_line WHERE account_id = ?", accountId));
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "accounting.journal_entry", organizationId,
+                conditions, from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, JournalEntry> byId = new HashMap<>();
+        entries.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(e -> byId.put(e.getId(), e));
+        List<JournalEntryView> items = views.of(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "journal-entries";
 
     /** {@code sourceDocType} values that must NOT be reversed through this generic endpoint,
      *  because doing so leaves state elsewhere out of sync with the ledger. Two different reasons

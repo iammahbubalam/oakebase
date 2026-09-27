@@ -46,7 +46,7 @@ public final class TestIdentities {
 
     /** An account in a named organization — for tests that need two organizations to differ. */
     public static UUID account(JdbcTemplate jdbc, String prefix, UUID organizationId) {
-        String username = prefix + (System.nanoTime() % 1000000000L);
+        String username = UniqueCode.username(prefix);
         return jdbc.queryForObject("""
                 INSERT INTO identity.account
                     (organization_id, username, password_hash, display_name)
@@ -60,7 +60,7 @@ public final class TestIdentities {
         return jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, ?) RETURNING id
                 """, UUID.class,
-                codePrefix + (System.nanoTime() % 100000000L), "Other Organization");
+                UniqueCode.of(codePrefix), "Other Organization");
     }
 
     public static UUID role(JdbcTemplate jdbc, String codePrefix, String name, String... permissions) {
@@ -70,7 +70,7 @@ public final class TestIdentities {
     /** An ordinary role in a named organization — for tests that need two organizations to differ. */
     public static UUID role(JdbcTemplate jdbc, String codePrefix, String name, UUID organizationId,
                             String... permissions) {
-        String code = codePrefix + (System.nanoTime() % 1000000000L);
+        String code = UniqueCode.of(codePrefix);
         UUID roleId = jdbc.queryForObject("""
                 INSERT INTO identity.role (organization_id, code, name) VALUES (?, ?, ?) RETURNING id
                 """, UUID.class, organizationId, code, name);
@@ -108,7 +108,7 @@ public final class TestIdentities {
      * permission to it changes what a super admin's grant list looks like everywhere else.
      */
     public static UUID systemRole(JdbcTemplate jdbc, String... permissions) {
-        String code = "SYS" + (System.nanoTime() % 1000000000L);
+        String code = UniqueCode.of("SYS");
         UUID roleId = jdbc.queryForObject("""
                 INSERT INTO identity.role (code, name, system_role)
                 VALUES (?, 'Seeded Role', true) RETURNING id

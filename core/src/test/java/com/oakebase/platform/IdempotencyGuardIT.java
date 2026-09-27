@@ -56,7 +56,7 @@ class IdempotencyGuardIT extends AbstractIntegrationTest {
     }
 
     private <T> T inTransaction(Supplier<T> work) {
-        return new TransactionTemplate(transactionManager).execute(status -> work.get());
+        return new TransactionTemplate(transactionManager).execute(_ -> work.get());
     }
 
     private record ProbeBody(String value) {

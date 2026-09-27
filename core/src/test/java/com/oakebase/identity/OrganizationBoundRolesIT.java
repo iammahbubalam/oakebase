@@ -15,6 +15,7 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import com.oakebase.support.TestPermissions;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,7 +98,7 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
 
         authenticateAs(adminOf(orgA));
         UUID roleInA = roleService.create(orgA, new SaveRoleCommand(
-                "CASHIER" + (System.nanoTime() % 100000000L), "Cashier", null,
+                UniqueCode.of("CASHIER"), "Cashier", null,
                 Set.of(TestPermissions.Code.ALPHA.code())));
 
         UUID adminB = adminOf(orgB);
@@ -124,7 +125,7 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
         authenticateAs(adminOf(orgA));
 
         UUID role = roleService.create(orgA, new SaveRoleCommand(
-                "CASHIER" + (System.nanoTime() % 100000000L), "Cashier", null,
+                UniqueCode.of("CASHIER"), "Cashier", null,
                 Set.of(TestPermissions.Code.ALPHA.code())));
         UUID target = TestIdentities.account(jdbc, "target", orgA);
 
@@ -158,7 +159,7 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
     void sameCodeAllowedAcrossOrganizations() {
         UUID orgA = TestIdentities.MAIN_ORGANIZATION;
         UUID orgB = TestIdentities.organization(jdbc, "OTHER");
-        String code = "SHARED" + (System.nanoTime() % 100000000L);
+        String code = UniqueCode.of("SHARED");
 
         authenticateAs(adminOf(orgA));
         assertThatCode(() -> roleService.create(orgA, new SaveRoleCommand(
@@ -175,7 +176,7 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
     @DisplayName("the same code twice in one organization is refused")
     void duplicateCodeWithinOneOrganizationIsRefused() {
         UUID orgA = TestIdentities.MAIN_ORGANIZATION;
-        String code = "ONCE" + (System.nanoTime() % 100000000L);
+        String code = UniqueCode.of("ONCE");
         authenticateAs(adminOf(orgA));
 
         roleService.create(orgA, new SaveRoleCommand(
@@ -198,12 +199,12 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
 
         authenticateAs(adminOf(orgA));
         UUID roleInA = roleService.create(orgA, new SaveRoleCommand(
-                "LISTA" + (System.nanoTime() % 100000000L), "In A", null,
+                UniqueCode.of("LISTA"), "In A", null,
                 Set.of(TestPermissions.Code.ALPHA.code())));
 
         authenticateAs(adminOf(orgB));
         UUID roleInB = roleService.create(orgB, new SaveRoleCommand(
-                "LISTB" + (System.nanoTime() % 100000000L), "In B", null,
+                UniqueCode.of("LISTB"), "In B", null,
                 Set.of(TestPermissions.Code.ALPHA.code())));
 
         authenticateAs(adminOf(orgA));
@@ -227,7 +228,7 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
 
         authenticateAs(adminOf(orgA));
         UUID roleInA = roleService.create(orgA, new SaveRoleCommand(
-                "HIDDEN" + (System.nanoTime() % 100000000L), "Hidden", null,
+                UniqueCode.of("HIDDEN"), "Hidden", null,
                 Set.of(TestPermissions.Code.ALPHA.code())));
 
         UUID adminB = adminOf(orgB);

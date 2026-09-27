@@ -15,6 +15,7 @@ import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import com.oakebase.support.TestPermissions;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -101,7 +102,7 @@ class ScopedGrantIT extends AbstractIntegrationTest {
                 INSERT INTO organization.branch (organization_id, code, name)
                 VALUES (?, ?, ?) RETURNING id
                 """, UUID.class, TestIdentities.MAIN_ORGANIZATION,
-                prefix + (System.nanoTime() % 100000000L), prefix);
+                UniqueCode.of(prefix), prefix);
     }
 
     private void authenticateAs(UUID accountId) {

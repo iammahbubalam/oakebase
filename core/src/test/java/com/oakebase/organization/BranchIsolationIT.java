@@ -1,10 +1,12 @@
 package com.oakebase.organization;
 
+import com.jayway.jsonpath.JsonPath;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,8 +21,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.List;
 import java.util.UUID;
-
-import com.jayway.jsonpath.JsonPath;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -67,14 +67,14 @@ class BranchIsolationIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Test Org')
                 RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
 
         branchA = branch("A");
         branchB = branch("B");
         warehouseB = jdbc.queryForObject("""
                 INSERT INTO organization.warehouse (organization_id, code, name)
                 VALUES (?, ?, 'Warehouse B') RETURNING id
-                """, UUID.class, organization, "W" + (System.nanoTime() % 100000000L));
+                """, UUID.class, organization, UniqueCode.of("W"));
 
         UUID account = TestIdentities.account(jdbc, "manager");
         UUID role = TestIdentities.role(jdbc, "BM", "Branch Manager",
@@ -90,7 +90,7 @@ class BranchIsolationIT extends AbstractIntegrationTest {
         return jdbc.queryForObject("""
                 INSERT INTO organization.branch (organization_id, code, name)
                 VALUES (?, ?, ?) RETURNING id
-                """, UUID.class, organization, label + (System.nanoTime() % 100000000L),
+                """, UUID.class, organization, UniqueCode.of(label),
                 "Branch " + label);
     }
 

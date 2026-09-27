@@ -4,10 +4,8 @@ import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.view.JournalEntryView;
-import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.accounting.internal.domain.FiscalPeriod;
 import com.oakebase.accounting.internal.domain.JournalEntry;
-import com.oakebase.accounting.internal.domain.JournalLine;
 import com.oakebase.accounting.internal.domain.LedgerAccount;
 import com.oakebase.accounting.internal.domain.PostingLine;
 import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
@@ -66,12 +64,14 @@ public class PostingServiceImpl implements PostingService {
     private final AuthorizationService authorization;
     private final JdbcTemplate jdbc;
     private final PaymentAllocationRepository allocations;
+    private final JournalViews views;
 
     PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
                        JournalEntryRepository entries, SequenceService sequences,
                        OrganizationQuery organizations, BranchQuery branches,
                        AuthorizationService authorization, JdbcTemplate jdbc,
-                       PaymentAllocationRepository allocations) {
+                       PaymentAllocationRepository allocations, JournalViews views) {
+        this.views = views;
         this.accounts = accounts;
         this.periods = periods;
         this.entries = entries;
@@ -97,7 +97,7 @@ public class PostingServiceImpl implements PostingService {
         JournalEntry entry = JournalEntry.post(command.organizationId(), command.branchId(), period,
                 command.occurredAt(), command.sourceDocType(), command.sourceDocId(),
                 command.memo(), allocateEntryNo(period), currentActor(), lines);
-        return toView(entries.saveAndFlush(entry));
+        return views.of(entries.saveAndFlush(entry));
     }
 
     @Override
@@ -150,7 +150,7 @@ public class PostingServiceImpl implements PostingService {
         }
         JournalEntry mirror = original.reverse(period, occurredAt, reversalEntryNo, currentActor());
         try {
-            return toView(entries.saveAndFlush(mirror));
+            return views.of(entries.saveAndFlush(mirror));
         } catch (DataIntegrityViolationException e) {
             // existsByReversalOfId above is read-then-write with no lock; two concurrent reverses
             // of the same entry can both pass it. journal_entry_reversal_once_idx is the database
@@ -177,7 +177,7 @@ public class PostingServiceImpl implements PostingService {
         }
         boolean sameOrgAndActive = branches.findById(branchId)
                 .filter(b -> organizationId.equals(b.organizationId()))
-                .filter(b -> branches.existsAndActive(branchId))
+                .filter(_ -> branches.existsAndActive(branchId))
                 .isPresent();
         if (!sameOrgAndActive) {
             throw new DomainException(ACCOUNT_ORGANIZATION_MISMATCH,
@@ -262,37 +262,5 @@ public class PostingServiceImpl implements PostingService {
 
     private UUID currentActor() {
         return authorization.current().id();
-    }
-
-    static JournalEntryView toView(JournalEntry entry) {
-        return new JournalEntryView(
-                entry.getId(),
-                entry.getEntryNo(),
-                entry.getOrganizationId(),
-                entry.getBranchId(),
-                entry.getFiscalPeriodId(),
-                entry.getOccurredAt(),
-                entry.getSourceDocType(),
-                entry.getSourceDocId(),
-                entry.getReversalOfId(),
-                entry.getMemo(),
-                entry.getCreatedAt(),
-                entry.getLines().stream().map(PostingServiceImpl::toView).toList());
-    }
-
-    private static JournalLineView toView(JournalLine line) {
-        return new JournalLineView(
-                line.getId(),
-                line.getLineNo(),
-                line.getAccountId(),
-                line.getDebit(),
-                line.getCredit(),
-                line.getCurrencyCode(),
-                line.getCustomerId(),
-                line.getSupplierId(),
-                line.getProjectId(),
-                line.getCostCenterId(),
-                line.getDimensions(),
-                line.getDescription());
     }
 }

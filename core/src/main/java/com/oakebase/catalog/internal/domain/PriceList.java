@@ -1,7 +1,6 @@
 package com.oakebase.catalog.internal.domain;
 
 import com.oakebase.platform.api.jpa.AuditableEntity;
-import com.oakebase.platform.api.jpa.LifecycleEntity;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.error.CommonError;
 import jakarta.persistence.Column;

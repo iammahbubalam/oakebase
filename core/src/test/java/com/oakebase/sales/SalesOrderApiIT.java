@@ -5,6 +5,7 @@ import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -72,7 +73,7 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     private UUID limitedCustomer;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

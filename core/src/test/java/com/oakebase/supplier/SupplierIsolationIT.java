@@ -2,9 +2,10 @@ package com.oakebase.supplier;
 
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
+import com.oakebase.supplier.internal.permission.SupplierPermission;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
-import com.oakebase.supplier.internal.permission.SupplierPermission;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,7 @@ class SupplierIsolationIT extends AbstractIntegrationTest {
     private String readerOfA;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 100000000L);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach

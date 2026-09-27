@@ -5,6 +5,7 @@ import com.oakebase.identity.internal.service.command.LoginCommand;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +50,7 @@ class LoginRaceIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("every parallel failure answers INVALID_CREDENTIALS and is counted")
     void parallelFailuresAreCountedAndUniform() throws Exception {
-        String username = "race" + (System.nanoTime() % 1000000000L);
+        String username = UniqueCode.username("race");
         jdbc.update("""
                 INSERT INTO identity.account
                     (organization_id, username, password_hash, display_name)

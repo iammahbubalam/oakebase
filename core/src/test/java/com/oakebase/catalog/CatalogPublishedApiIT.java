@@ -15,6 +15,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -68,7 +69,7 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     private UUID batchTrackedProduct;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -297,13 +298,13 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
     void summariesOfProducts() {
-        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        String firstCode = UniqueCode.of("S");
         UUID first = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
                 UUID.class, organization, firstCode, "Product one", activeUom);
-        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        String secondCode = UniqueCode.of("S");
         UUID second = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
                 UUID.class, organization, secondCode, "Product two", activeUom);
-        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        String thirdCode = UniqueCode.of("T");
         UUID third = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
                 UUID.class, organization, thirdCode, "Product three", activeUom);
         UUID unknown = UUID.randomUUID();
@@ -322,13 +323,13 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
     void summariesOfUoms() {
-        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        String firstCode = UniqueCode.of("S");
         UUID first = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
                 UUID.class, firstCode, "Unit one");
-        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        String secondCode = UniqueCode.of("S");
         UUID second = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
                 UUID.class, secondCode, "Unit two");
-        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        String thirdCode = UniqueCode.of("T");
         UUID third = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
                 UUID.class, thirdCode, "Unit three");
         UUID unknown = UUID.randomUUID();

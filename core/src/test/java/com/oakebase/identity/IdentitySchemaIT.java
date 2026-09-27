@@ -3,6 +3,7 @@ package com.oakebase.identity;
 import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.service.PermissionSyncService;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +33,7 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     private PermissionSyncService permissionSync;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     private UUID account(String username) {

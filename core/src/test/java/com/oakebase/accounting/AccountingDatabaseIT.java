@@ -1,6 +1,7 @@
 package com.oakebase.accounting;
 
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
     private UUID period;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -122,7 +123,7 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
     @DisplayName("the deferred trigger fails at COMMIT when an entry has only one line")
     void deferredTriggerRejectsTooFewLines() {
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> tx.executeWithoutResult(_ -> {
             UUID entryId = jdbc.queryForObject("""
                     INSERT INTO accounting.journal_entry
                         (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
@@ -139,7 +140,7 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
     @DisplayName("the deferred trigger fails at COMMIT when debits and credits differ")
     void deferredTriggerRejectsUnbalanced() {
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> tx.executeWithoutResult(_ -> {
             UUID entryId = jdbc.queryForObject("""
                     INSERT INTO accounting.journal_entry
                         (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
@@ -159,7 +160,7 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
         // second aborts it before COMMIT, so the entry header (which alone has zero lines) never
         // reaches the deferred journal_entry_has_lines trigger at all.
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> tx.executeWithoutResult(_ -> {
             UUID entryId = jdbc.queryForObject("""
                     INSERT INTO accounting.journal_entry
                         (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
@@ -176,7 +177,7 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
     @DisplayName("a line tagged with both a customer and a supplier is refused by CHECK")
     void onePartnerCheck() {
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> tx.executeWithoutResult(_ -> {
             UUID entryId = jdbc.queryForObject("""
                     INSERT INTO accounting.journal_entry
                         (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
@@ -272,7 +273,7 @@ class AccountingDatabaseIT extends AbstractIntegrationTest {
         // assert_entry_balanced() fires per journal_line insert and structurally cannot see this
         // case; assert_entry_has_lines() (fired per journal_entry insert) is the twin that does.
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        assertThatThrownBy(() -> tx.executeWithoutResult(status -> jdbc.update("""
+        assertThatThrownBy(() -> tx.executeWithoutResult(_ -> jdbc.update("""
                 INSERT INTO accounting.journal_entry
                     (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type)
                 VALUES ('X-7', ?, ?, now(), 'MANUAL')

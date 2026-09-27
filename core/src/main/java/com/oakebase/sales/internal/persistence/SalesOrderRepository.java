@@ -1,8 +1,6 @@
 package com.oakebase.sales.internal.persistence;
 
 import com.oakebase.sales.api.type.SalesOrderStatus;
-import com.oakebase.sales.internal.domain.DeliveryLine;
-import com.oakebase.sales.internal.domain.SalesInvoiceLine;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Limit;
@@ -10,7 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;

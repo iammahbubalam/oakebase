@@ -1,12 +1,12 @@
 package com.oakebase.sales.internal.service;
 
-import com.oakebase.platform.api.web.CursorPage;
-import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.customer.api.query.CreditPolicyQuery;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.inventory.api.command.ReservationService;
 import com.oakebase.inventory.api.command.ReserveStockCommand;
 import com.oakebase.inventory.api.query.ReservationQuery;
@@ -21,9 +21,11 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.sales.api.type.SalesOrderStatus;
-import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import com.oakebase.sales.internal.domain.DeliverySlot;
+import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
@@ -86,6 +88,7 @@ public class SalesOrderService {
     private final SalesPriceBook priceBook;
     private final OrganizationQuery organizations;
     private final SalesMetrics metrics;
+    private final SalesLabels labels;
 
     SalesOrderService(SalesOrderRepository orders, SalesValidation validation, ProductQuery products,
                       UomConverter uomConverter, CreditPolicyQuery creditPolicy,
@@ -93,7 +96,8 @@ public class SalesOrderService {
                       ReservationQuery reservationQuery, SequenceService sequences,
                       AuthorizationService authorization, AuditLog audit,
                       IdempotencyGuard idempotency, SalesMetrics metrics, SalesPriceBook priceBook,
-                      OrganizationQuery organizations) {
+                      OrganizationQuery organizations, SalesLabels labels) {
+        this.labels = labels;
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -516,10 +520,7 @@ public class SalesOrderService {
         List<UUID> orderedIds = page.stream().map(row -> (UUID) row[0]).toList();
         Map<UUID, SalesOrder> byId = new LinkedHashMap<>();
         orders.findAllWithLinesByIdIn(orderedIds).forEach(o -> byId.put(o.getId(), o));
-        List<SalesOrderResponse> entries = orderedIds.stream()
-                .map(byId::get)
-                .map(SalesOrderService::toResponse)
-                .toList();
+        List<SalesOrderResponse> entries = toResponses(orderedIds.stream().map(byId::get).toList());
 
         if (!hasMore) {
             return new CursorPage<>(entries, null);
@@ -603,19 +604,33 @@ public class SalesOrderService {
     /** Package-visible for {@code QuickSaleService} — builds the response DTO for the order it just
      *  created/confirmed, without a separate authorized read (it already holds {@code SELL} on this
      *  order's own warehouse, established at {@link #doCreate}). */
-    static SalesOrderResponse toResponse(SalesOrder order) {
-        List<SalesOrderLineResponse> lines = order.getLines().stream()
-                .map(SalesOrderService::toResponse).toList();
-        return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),
-                order.getWarehouseId(), order.getCustomerId(), order.getSourceTemplateId(),
-                order.getScheduledFor(), order.getOrderNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(),
-                order.getVersion(), lines);
+    SalesOrderResponse toResponse(SalesOrder order) {
+        return toResponses(List.of(order)).getFirst();
     }
 
-    private static SalesOrderLineResponse toResponse(SalesOrderLine line) {
-        return new SalesOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
-                line.getUomId(), line.getOrderedQuantity(), line.getDeliveredQuantity(),
-                line.getUnitPrice(), line.getEnteredQuantity(), line.getEnteredUnitPrice(),
-                line.isPriced() ? line.lineTotal() : null);
+    /** Codes and names for a whole page at once — one lookup per referenced type (core plan 19b). */
+    List<SalesOrderResponse> toResponses(List<SalesOrder> page) {
+        SalesLabels.Request request = labels.request();
+        for (SalesOrder order : page) {
+            request.branch(order.getBranchId()).warehouse(order.getWarehouseId()).customer(order.getCustomerId());
+            order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
+        }
+        SalesLabels.Labels names = request.resolve();
+        return page.stream().map(order -> {
+            CustomerSummary customer = names.customer(order.getCustomerId());
+            List<SalesOrderLineResponse> lines = order.getLines().stream().map(line -> {
+                ProductSummary product = names.product(line.getProductId());
+                return new SalesOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
+                        product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
+                        line.getOrderedQuantity(), line.getDeliveredQuantity(), line.getUnitPrice(),
+                        line.getEnteredQuantity(), line.getEnteredUnitPrice(),
+                        line.isPriced() ? line.lineTotal() : null);
+            }).toList();
+            return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),
+                    names.branch(order.getBranchId()).code(), order.getWarehouseId(),
+                    names.warehouse(order.getWarehouseId()).code(), order.getCustomerId(), customer.code(),
+                    customer.name(), order.getSourceTemplateId(), order.getScheduledFor(), order.getOrderNo(),
+                    order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(), lines);
+        }).toList();
     }
 }

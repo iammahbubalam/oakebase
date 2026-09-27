@@ -1,10 +1,8 @@
 package com.oakebase.inventory.internal.web;
 
-import com.oakebase.platform.api.web.CursorPage;
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.http.HttpStatus;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.view.StockBalanceView;
+import com.oakebase.inventory.api.view.StockMovementListView;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.inventory.api.view.TransferResultView;
 import com.oakebase.inventory.internal.service.InventoryService;
@@ -13,8 +11,11 @@ import com.oakebase.inventory.internal.service.command.TransferStockCommand;
 import com.oakebase.inventory.internal.web.request.AdjustStockRequest;
 import com.oakebase.inventory.internal.web.request.TransferStockRequest;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -70,7 +71,7 @@ class InventoryController {
     }
 
     @GetMapping("/movements")
-    CursorPage<StockMovementView> movements(@RequestParam UUID warehouseId,
+    CursorPage<StockMovementListView> movements(@RequestParam UUID warehouseId,
                                             @RequestParam(required = false) UUID productId,
                                             @RequestParam(required = false) AdjustmentReason reasonCode,
                                             @RequestParam(required = false) Instant from,

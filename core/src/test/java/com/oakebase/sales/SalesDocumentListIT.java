@@ -5,6 +5,7 @@ import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,7 +74,7 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
     private JsonNode partPaidSale;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -254,10 +255,39 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a page of three costs the same statements as a page of one — names, lines and status are batched")
     void pageCostDoesNotGrowWithRows() throws Exception {
-        for (String path : List.of("/api/v1/deliveries", "/api/v1/sales-invoices", "/api/v1/customer-receipts")) {
+        for (String path : List.of("/api/v1/deliveries", "/api/v1/sales-invoices", "/api/v1/customer-receipts",
+                "/api/v1/sales-orders")) {
             long one = StatementCount.of(entityManagerFactory, () -> listQuietly(path, "1")).statements();
             long three = StatementCount.of(entityManagerFactory, () -> listQuietly(path, "3")).statements();
             assertThat(three).as(path + ": statements for 3 rows vs 1").isEqualTo(one);
+        }
+    }
+
+    @Test
+    @DisplayName("sales orders and stock movements name their products — and a page of three still costs what a page of one does (plan 19b)")
+    void ordersAndMovementsCarryNames() throws Exception {
+        JsonNode order = list("/api/v1/sales-orders", bearer, "organizationId", org.toString(), "limit", "1")
+                .get("items").get(0);
+        assertThat(order.get("customerName").stringValue()).isEqualTo("Corner Shop");
+        assertThat(order.get("warehouseCode").stringValue()).isEqualTo("MAIN");
+        assertThat(order.get("lines").get(0).get("productName").stringValue()).isEqualTo("Fresh Milk");
+        assertThat(order.get("lines").get(0).get("uomCode").stringValue()).isEqualTo(uomCode);
+
+        JsonNode movement = list("/api/v1/inventory/movements", bearer, "warehouseId", warehouse.toString(), "limit", "1")
+                .get("items").get(0);
+        assertThat(movement.get("productCode").stringValue()).isEqualTo(productCode);
+        assertThat(movement.get("productName").stringValue()).isEqualTo("Fresh Milk");
+
+        long one = StatementCount.of(entityManagerFactory, () -> movementsQuietly("1")).statements();
+        long three = StatementCount.of(entityManagerFactory, () -> movementsQuietly("3")).statements();
+        assertThat(three).as("movement statements for 3 rows vs 1").isEqualTo(one);
+    }
+
+    private JsonNode movementsQuietly(String limit) {
+        try {
+            return list("/api/v1/inventory/movements", bearer, "warehouseId", warehouse.toString(), "limit", limit);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
         }
     }
 

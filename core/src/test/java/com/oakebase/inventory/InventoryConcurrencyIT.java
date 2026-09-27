@@ -12,6 +12,7 @@ import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -72,7 +73,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     private CurrentUser currentUser;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @AfterEach
@@ -130,7 +131,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     }
 
     private <T> T inTransaction(java.util.function.Supplier<T> work) {
-        return new TransactionTemplate(transactionManager).execute(status -> work.get());
+        return new TransactionTemplate(transactionManager).execute(_ -> work.get());
     }
 
     /** A distinct idempotency key per call — these tests want the operations to actually race,

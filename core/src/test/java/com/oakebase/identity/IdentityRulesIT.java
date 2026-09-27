@@ -2,9 +2,9 @@ package com.oakebase.identity;
 
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.permission.IdentityPermission;
+import com.oakebase.identity.internal.service.RefreshTokenService;
 import com.oakebase.identity.internal.service.RoleAssignmentService;
 import com.oakebase.identity.internal.service.RoleService;
-import com.oakebase.identity.internal.service.RefreshTokenService;
 import com.oakebase.identity.internal.service.UserService;
 import com.oakebase.identity.internal.service.command.AssignRoleCommand;
 import com.oakebase.platform.api.error.CommonError;
@@ -16,6 +16,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -91,7 +92,7 @@ class IdentityRulesIT extends AbstractIntegrationTest {
                 INSERT INTO organization.branch (organization_id, code, name)
                 VALUES (?, ?, ?) RETURNING id
                 """, UUID.class, organizationId,
-                prefix + (System.nanoTime() % 100000000L), prefix);
+                UniqueCode.of(prefix), prefix);
     }
 
     // ---------------------------------------------------------------- archived roles

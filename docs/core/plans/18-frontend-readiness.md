@@ -17,10 +17,10 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | **done 2026-09-27** |
 | 18e-1 | B — sales: deliveries, sales invoices, customer receipts; batch paid-amount read; list indexes | **done 2026-09-27** |
 | 18e-2 | B — purchasing: goods receipts, supplier invoices, supplier payments, direct purchases | **done 2026-09-27** |
-| 18e-3 | B — journal entries | next |
+| 18e-3 | B — journal entries | **done 2026-09-27** |
 | 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
 | 18g | G — `/me` names the caller's organization (added 2026-09-27) | **done 2026-09-27** |
-| 18h | D — `make demo` | |
+| 18h | D — `make demo` | after plan 19b–e |
 
 18a notes: UoMs and tax codes are global (no organization), so their cursor walks the whole
 catalog; `Cursor.key(value, Code::of)` turns a key its value type refuses into `INVALID_CURSOR`
@@ -158,6 +158,26 @@ envelope reads moved to `items`/`nextCursor` (`SalesOrderApiIT`, `PurchasingApiI
   - `OpenApiTruthIT` now also posts a direct purchase and its payment, and walks the direct-purchase
     read plus all four lists against the spec.
 - **Mutation-checked:** per-row names on direct purchases fails the statement-count test.
+
+18e-3 notes:
+- **List:** `GET /journal-entries` — every entry whichever document posted it, reversals included.
+  Filters: `sourceDocType`, `accountId` (entries with at least one line on that account, as an
+  `id IN (…journal_line…)` subquery), `branchId`, and `from`/`to` inclusive.
+- **Keyset helper:** `DocumentKeyset` now takes a list of conditions — equality filters on any
+  type, plus `idIn(subquery, value)` for the account filter. The seven existing callers are
+  unchanged.
+- **Account names on the published `JournalLineView`:** `accountCode` and `accountName`, one
+  journal shape everywhere (list, detail, post, reverse, and what `sales`/`purchasing` receive).
+  Every view is built by one mapper, `JournalViews`, with a single account query per entry or page.
+  Posting pays one extra primary-key query per entry.
+- **Old idempotent replays:** a journal POST response stored before this change replays without the
+  two names. That affects development databases only.
+- **Tests:**
+  - `JournalEntryListIT` (4, raw-SQL entries): newest-first walk with account names; each filter
+    alone and combined; out of scope = nonexistent = empty; a page of 4 costs the same statements
+    as a page of 1.
+  - `OpenApiTruthIT` walks the list.
+- **Mutation-checked:** per-entry account lookup fails the statement-count test.
 
 ## Goal
 

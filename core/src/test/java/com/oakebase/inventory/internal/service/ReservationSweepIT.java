@@ -3,6 +3,7 @@ package com.oakebase.inventory.internal.service;
 import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ class ReservationSweepIT extends AbstractIntegrationTest {
     private UUID product;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     /** Before/after delta, not a raw count — audit_log is shared across the whole suite, and a

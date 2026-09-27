@@ -1,7 +1,5 @@
 package com.oakebase.accounting;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PaymentAllocationService;
@@ -15,6 +13,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,14 +28,15 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -50,6 +50,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -94,7 +95,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
     private UUID period3;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -614,7 +615,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
                 SecurityContextHolder.getContext().setAuthentication(
                         new UsernamePasswordAuthenticationToken(currentUser, null, List.of()));
                 try {
-                    return tx.execute(status -> {
+                    return tx.execute(_ -> {
                         JournalEntryView receiptEntry = posting.post(new JournalCommand(
                                 organization, null, Instant.parse("2026-09-10T12:00:00Z"), "TEST_RECEIPT",
                                 null, "t", List.of(
@@ -697,7 +698,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
                 new UsernamePasswordAuthenticationToken(currentUser, null, List.of()));
 
         TransactionTemplate tx = new TransactionTemplate(txManager);
-        List<String> readings = tx.execute(status -> {
+        List<String> readings = tx.execute(_ -> {
             String before = jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
             posting.post(new JournalCommand(organization, null, Instant.parse("2026-09-10T10:00:00Z"),
                     "MANUAL", null, "t", List.of(

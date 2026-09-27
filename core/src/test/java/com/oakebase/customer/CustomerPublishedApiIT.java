@@ -15,6 +15,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,7 +65,7 @@ class CustomerPublishedApiIT extends AbstractIntegrationTest {
     private UUID customerWithNoLimit;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -246,13 +247,13 @@ class CustomerPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
     void summariesOf() {
-        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        String firstCode = UniqueCode.of("S");
         UUID first = jdbc.queryForObject("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, organization, firstCode, "Customer one");
-        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        String secondCode = UniqueCode.of("S");
         UUID second = jdbc.queryForObject("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, organization, secondCode, "Customer two");
-        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        String thirdCode = UniqueCode.of("T");
         UUID third = jdbc.queryForObject("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, organization, thirdCode, "Customer three");
         UUID unknown = UUID.randomUUID();

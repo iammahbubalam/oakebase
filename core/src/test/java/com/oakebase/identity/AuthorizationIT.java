@@ -10,6 +10,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -63,21 +64,21 @@ class AuthorizationIT extends AbstractIntegrationTest {
         return jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Test Org')
                 RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
     }
 
     private UUID branch(UUID organizationId) {
         return jdbc.queryForObject("""
                 INSERT INTO organization.branch (organization_id, code, name)
                 VALUES (?, ?, 'Test Branch') RETURNING id
-                """, UUID.class, organizationId, "B" + (System.nanoTime() % 100000000L));
+                """, UUID.class, organizationId, UniqueCode.of("B"));
     }
 
     private UUID warehouse(UUID organizationId) {
         return jdbc.queryForObject("""
                 INSERT INTO organization.warehouse (organization_id, code, name)
                 VALUES (?, ?, 'Test Warehouse') RETURNING id
-                """, UUID.class, organizationId, "W" + (System.nanoTime() % 100000000L));
+                """, UUID.class, organizationId, UniqueCode.of("W"));
     }
 
     private UUID staffHolding(String scopeType, UUID scopeId, IdentityPermission... permissions) {

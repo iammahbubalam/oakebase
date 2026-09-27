@@ -2,6 +2,8 @@ package com.oakebase.sales.internal.service;
 
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.view.ProductSummary;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
@@ -74,12 +76,14 @@ public class RecurringOrderTemplateService {
     private final AuthorizationService authorization;
     private final IdempotencyGuard idempotency;
     private final AuditLog audit;
+    private final SalesLabels labels;
 
     RecurringOrderTemplateService(RecurringOrderTemplateRepository templates, SalesOrderRepository orders,
                                   SalesOrderService salesOrders, SalesPriceBook priceBook,
                                   SalesValidation validation, ProductQuery products, UomConverter units,
                                   OrganizationQuery organizations, AuthorizationService authorization,
-                                  IdempotencyGuard idempotency, AuditLog audit) {
+                                  IdempotencyGuard idempotency, AuditLog audit, SalesLabels labels) {
+        this.labels = labels;
         this.templates = templates;
         this.orders = orders;
         this.salesOrders = salesOrders;
@@ -115,7 +119,9 @@ public class RecurringOrderTemplateService {
                 command.branchId(), command.warehouseId(), command.customerId(), command.everyNWeeks(),
                 command.startsOn(), command.endsOn(), command.memo(),
                 slotSpecs(command.organizationId(), command.slots()));
-        return toResponse(templates.save(template));
+        // saveAndFlush, not save: createdAt/updatedAt are stamped at flush, and the response read them
+        // as null before (found by OpenApiTruthIT, plan 19b) — the updates below already flush.
+        return toResponse(templates.saveAndFlush(template));
     }
 
     @Transactional
@@ -212,8 +218,8 @@ public class RecurringOrderTemplateService {
                     for (SalesOrderService.DraftPlan plan : plans) {
                         byTemplate.put(plan.template().getId(), salesOrders.saveDraft(plan));
                     }
-                    return new PreparedDraftsResponse(ids.stream().map(byTemplate::get)
-                            .map(SalesOrderService::toResponse).toList());
+                    return new PreparedDraftsResponse(salesOrders.toResponses(
+                            ids.stream().map(byTemplate::get).toList()));
                 });
     }
 
@@ -257,8 +263,8 @@ public class RecurringOrderTemplateService {
         Map<UUID, RecurringOrderTemplate> loaded = new HashMap<>();
         templates.findByIdIn(ids).forEach(template -> loaded.put(template.getId(), template));
         List<RecurringOrderTemplate> fetched = ids.stream().map(loaded::get).toList();
-        return CursorPage.of(fetched, size, RecurringOrderTemplateService::toResponse,
-                last -> Cursor.encode("recurring-order-templates", last.getCreatedAt(), last.getId()));
+        return CursorPage.of(toResponses(fetched), size, response -> response,
+                last -> Cursor.encode("recurring-order-templates", last.createdAt(), last.id()));
     }
 
     /**
@@ -287,9 +293,16 @@ public class RecurringOrderTemplateService {
                 .stream().collect(Collectors.toMap(SalesOrder::getSourceTemplateId, Function.identity()));
         Instant pricedAt = SalesPriceBook.momentOn(date, organizations.timezoneOf(organizationId),
                 Instant.now());
+        SalesLabels.Request request = labels.request();
+        for (Due entry : due) {
+            request.customer(entry.template().getCustomerId()).branch(entry.template().getBranchId())
+                    .warehouse(entry.template().getWarehouseId());
+            entry.slots().forEach(slot -> request.product(slot.getProductId()).uom(slot.getUomId()));
+        }
+        SalesLabels.Labels names = request.resolve();
         return due.stream()
                 .map(entry -> toDue(entry.template(), entry.slots(), date, pricedAt,
-                        preparedByTemplate.get(entry.template().getId())))
+                        preparedByTemplate.get(entry.template().getId()), names))
                 .toList();
     }
 
@@ -297,16 +310,20 @@ public class RecurringOrderTemplateService {
     }
 
     private DueDeliveryResponse toDue(RecurringOrderTemplate template, List<DeliverySlot> due,
-                                      LocalDate date, Instant pricedAt, SalesOrder prepared) {
+                                      LocalDate date, Instant pricedAt, SalesOrder prepared,
+                                      SalesLabels.Labels names) {
         List<DueDeliveryResponse.Line> lines = due.stream().map(slot -> {
             var suggestion = priceBook.suggest(template.getOrganizationId(), template.getCustomerId(),
                     slot.getProductId(), slot.getUomId(), pricedAt);
-            return new DueDeliveryResponse.Line(slot.getProductId(), slot.getUomId(),
-                    slot.getQuantity(), suggestion.map(SalesPriceBook.Suggestion::unitPrice).orElse(null),
+            ProductSummary product = names.product(slot.getProductId());
+            return new DueDeliveryResponse.Line(slot.getProductId(), product.code(), product.name(),
+                    slot.getUomId(), names.uom(slot.getUomId()).code(), slot.getQuantity(), suggestion.map(SalesPriceBook.Suggestion::unitPrice).orElse(null),
                     suggestion.map(SalesPriceBook.Suggestion::source).orElse(null));
         }).toList();
-        return new DueDeliveryResponse(template.getId(), template.getCustomerId(), template.getBranchId(),
-                template.getWarehouseId(), date, lines,
+        CustomerSummary customer = names.customer(template.getCustomerId());
+        return new DueDeliveryResponse(template.getId(), template.getCustomerId(), customer.code(), customer.name(),
+                template.getBranchId(), names.branch(template.getBranchId()).code(), template.getWarehouseId(),
+                names.warehouse(template.getWarehouseId()).code(), date, lines,
                 prepared == null ? null : prepared.getId(),
                 prepared == null ? null : prepared.getOrderNo(),
                 prepared == null ? null : prepared.getStatus());
@@ -345,16 +362,33 @@ public class RecurringOrderTemplateService {
                         "recurring order template", id));
     }
 
-    private static RecurringOrderTemplateResponse toResponse(RecurringOrderTemplate template) {
-        List<DeliverySlotResponse> slots = template.getSlots().stream()
-                .map(slot -> new DeliverySlotResponse(slot.getKind(), slot.getWeekday(),
-                        slot.getMonthDay(), slot.getOnDate(), slot.getProductId(), slot.getUomId(),
-                        slot.getQuantity()))
-                .toList();
-        return new RecurringOrderTemplateResponse(template.getId(), template.getOrganizationId(),
-                template.getBranchId(), template.getWarehouseId(), template.getCustomerId(),
-                template.getEveryNWeeks(), template.getStartsOn(), template.getEndsOn(),
-                template.getStatus(), template.getMemo(), slots, template.getCreatedAt(),
-                template.getUpdatedAt(), template.getVersion());
+    private RecurringOrderTemplateResponse toResponse(RecurringOrderTemplate template) {
+        return toResponses(List.of(template)).getFirst();
+    }
+
+    /** Codes and names for a whole page at once — one lookup per referenced type (core plan 19b). */
+    private List<RecurringOrderTemplateResponse> toResponses(List<RecurringOrderTemplate> page) {
+        SalesLabels.Request request = labels.request();
+        for (RecurringOrderTemplate template : page) {
+            request.branch(template.getBranchId()).warehouse(template.getWarehouseId())
+                    .customer(template.getCustomerId());
+            template.getSlots().forEach(slot -> request.product(slot.getProductId()).uom(slot.getUomId()));
+        }
+        SalesLabels.Labels names = request.resolve();
+        return page.stream().map(template -> {
+            List<DeliverySlotResponse> slots = template.getSlots().stream().map(slot -> {
+                ProductSummary product = names.product(slot.getProductId());
+                return new DeliverySlotResponse(slot.getKind(), slot.getWeekday(), slot.getMonthDay(),
+                        slot.getOnDate(), slot.getProductId(), product.code(), product.name(), slot.getUomId(),
+                        names.uom(slot.getUomId()).code(), slot.getQuantity());
+            }).toList();
+            CustomerSummary customer = names.customer(template.getCustomerId());
+            return new RecurringOrderTemplateResponse(template.getId(), template.getOrganizationId(),
+                    template.getBranchId(), names.branch(template.getBranchId()).code(), template.getWarehouseId(),
+                    names.warehouse(template.getWarehouseId()).code(), template.getCustomerId(), customer.code(),
+                    customer.name(), template.getEveryNWeeks(), template.getStartsOn(), template.getEndsOn(),
+                    template.getStatus(), template.getMemo(), slots, template.getCreatedAt(),
+                    template.getUpdatedAt(), template.getVersion());
+        }).toList();
     }
 }

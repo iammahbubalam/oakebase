@@ -8,9 +8,12 @@ import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** @param quantity in {@code uomId}'s unit — converted to the product's base unit by the service. */
-/** {@code unitPrice} optional — omitted, it is filled from the customer's own price or the
- *  catalog's (plan 16); sent, it is used as-is. */
+/**
+ * {@code unitPrice} optional — omitted, it is filled from the customer's own price or the
+ * catalog's (plan 16); sent, it is used as-is.
+ *
+ * @param quantity in {@code uomId}'s unit — converted to the product's base unit by the service.
+ */
 public record SalesOrderLineItemRequest(
         @NotNull UUID productId,
         @NotNull UUID uomId,

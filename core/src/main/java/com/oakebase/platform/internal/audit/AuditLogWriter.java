@@ -58,7 +58,7 @@ class AuditLogWriter implements AuditLog {
     public void record(String action, String entityType, UUID entityId,
                        Map<String, Object> detail) {
         try {
-            ownTransaction.executeWithoutResult(status -> jdbc.update("""
+            ownTransaction.executeWithoutResult(_ -> jdbc.update("""
                     INSERT INTO platform.audit_log
                         (actor_id, action, entity_type, entity_id, after_state, correlation_id)
                     VALUES (?, ?, ?, ?, ?::jsonb, ?)

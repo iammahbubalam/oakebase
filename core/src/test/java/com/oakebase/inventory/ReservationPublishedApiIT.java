@@ -21,6 +21,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -89,7 +90,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     private UUID blockedBatch;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -752,7 +753,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
             second.setAutoCommit(false);
             java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
             java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(_ -> {
                 reservationServiceImpl.lockCandidateBalances(warehouse, trackedProduct);
                 locked.countDown();
                 try {

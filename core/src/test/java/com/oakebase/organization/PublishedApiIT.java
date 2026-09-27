@@ -10,6 +10,7 @@ import com.oakebase.organization.api.view.WarehouseSummary;
 import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.StatementCount;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,7 +62,7 @@ class PublishedApiIT extends AbstractIntegrationTest {
     private UUID permissiveWarehouse;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -197,13 +198,13 @@ class PublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
     void summariesOfWarehouses() {
-        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        String firstCode = UniqueCode.of("S");
         UUID first = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, activeOrg, firstCode, "Warehouse one");
-        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        String secondCode = UniqueCode.of("S");
         UUID second = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, activeOrg, secondCode, "Warehouse two");
-        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        String thirdCode = UniqueCode.of("T");
         UUID third = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, activeOrg, thirdCode, "Warehouse three");
         UUID unknown = UUID.randomUUID();
@@ -222,13 +223,13 @@ class PublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
     void summariesOfBranches() {
-        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        String firstCode = UniqueCode.of("S");
         UUID first = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, activeOrg, firstCode, "Branch one");
-        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        String secondCode = UniqueCode.of("S");
         UUID second = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, activeOrg, secondCode, "Branch two");
-        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        String thirdCode = UniqueCode.of("T");
         UUID third = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
                 UUID.class, activeOrg, thirdCode, "Branch three");
         UUID unknown = UUID.randomUUID();

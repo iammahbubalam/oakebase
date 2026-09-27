@@ -5,6 +5,7 @@ import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import com.oakebase.support.TestPermissions;
+import com.oakebase.support.UniqueCode;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -46,7 +47,7 @@ class ResolverQueryCountIT extends AbstractIntegrationTest {
         UUID accountId = TestIdentities.account(jdbc, "perf");
         UUID organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Org') RETURNING id
-                """, UUID.class, "O" + (System.nanoTime() % 100000000L));
+                """, UUID.class, UniqueCode.of("O"));
 
         for (int i = 0; i < roleCount; i++) {
             UUID role = TestIdentities.role(jdbc, "PERF", "Perf Role",

@@ -81,7 +81,7 @@ class BatchExpirySweeper {
         int strandedCount = 0;
         try {
             for (int pass = 0; pass < MAX_PASSES_PER_RUN; pass++) {
-                List<UUID> due = transactions.execute(status ->
+                List<UUID> due = transactions.execute(_ ->
                         jdbc.queryForList(DUE_BATCH_IDS_SQL, UUID.class, PAGE_SIZE));
                 if (due == null || due.isEmpty()) {
                     break;
@@ -94,7 +94,7 @@ class BatchExpirySweeper {
                     // same fix, as ReservationExpirySweeper — found missing here by the plan 11
                     // definition-of-done pass, which proved it live with an injected failure.
                     try {
-                        Integer stranded = transactions.execute(status -> expireOne(id));
+                        Integer stranded = transactions.execute(_ -> expireOne(id));
                         if (stranded != null) {
                             expiredCount++;
                             strandedCount += stranded;

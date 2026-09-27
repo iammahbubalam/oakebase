@@ -1,5 +1,6 @@
 package com.oakebase.identity.internal.service;
 
+import com.oakebase.identity.internal.domain.PrivilegeRules;
 import com.oakebase.identity.internal.domain.Role;
 import com.oakebase.identity.internal.domain.RoleAssignment;
 import com.oakebase.identity.internal.error.IdentityError;
@@ -11,17 +12,23 @@ import com.oakebase.identity.internal.service.command.AssignRoleCommand;
 import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.query.WarehouseQuery;
-import com.oakebase.identity.internal.domain.PrivilegeRules;
+import com.oakebase.organization.api.view.BranchSummary;
+import com.oakebase.organization.api.view.OrganizationView;
+import com.oakebase.organization.api.view.WarehouseSummary;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
+import com.oakebase.platform.api.security.ScopeType;
+import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -168,6 +175,45 @@ public class RoleAssignmentService {
                 java.util.Map.of("roleId", assignment.getRoleId().toString(),
                         "scopeType", assignment.scope().type().name(),
                         "scopeId", assignment.scope().id().toString()));
+    }
+
+    /**
+     * Assignments with the codes and names a screen shows beside them — the role's code and name, the
+     * scope's code and name (core plan 19b). One role query and at most one lookup per scope type,
+     * however many assignments. A read over rows the caller already obtained through
+     * {@link #assign} or {@link #forAccount}, both of which did the authorization.
+     */
+    @Transactional(readOnly = true)
+    public List<DescribedAssignment> describe(List<RoleAssignment> list) {
+        Map<UUID, Role> rolesById = new HashMap<>();
+        roles.findAllWithPermissions(list.stream().map(RoleAssignment::getRoleId).distinct().toList())
+                .forEach(role -> rolesById.put(role.getId(), role));
+        Map<UUID, BranchSummary> branchNames = branches.summariesOf(idsOf(list, ScopeType.BRANCH));
+        Map<UUID, WarehouseSummary> warehouseNames = warehouses.summariesOf(idsOf(list, ScopeType.WAREHOUSE));
+        Map<UUID, OrganizationView> organizationNames = new HashMap<>();
+        idsOf(list, ScopeType.ORGANIZATION).forEach(id -> organizations.findById(id)
+                .ifPresent(organization -> organizationNames.put(id, organization)));
+        return list.stream().map(assignment -> {
+            Role role = rolesById.get(assignment.getRoleId());
+            UUID scopeId = assignment.scope().id();
+            return switch (assignment.scope().type()) {
+                case ORGANIZATION -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
+                        organizationNames.get(scopeId).code(), organizationNames.get(scopeId).name());
+                case BRANCH -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
+                        branchNames.get(scopeId).code(), branchNames.get(scopeId).name());
+                case WAREHOUSE -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
+                        warehouseNames.get(scopeId).code(), warehouseNames.get(scopeId).name());
+            };
+        }).toList();
+    }
+
+    private static List<UUID> idsOf(List<RoleAssignment> list, ScopeType type) {
+        return list.stream().filter(a -> a.scope().type() == type).map(a -> a.scope().id()).distinct().toList();
+    }
+
+    /** An assignment with its role's and scope's current code and name, for display. */
+    public record DescribedAssignment(RoleAssignment assignment, Code roleCode, String roleName,
+                                      Code scopeCode, String scopeName) {
     }
 
     /**

@@ -1,12 +1,11 @@
 package com.oakebase.sales;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
+import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -74,13 +75,12 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
     private UUID inventoryAccount;
     private UUID grniAccount;
     private UUID apAccount;
-    private UUID bankAccount;
     private UUID cogsAccount;
     private UUID arAccount;
     private UUID revenueAccount;
 
     private static String unique(String prefix) {
-        return prefix + (System.nanoTime() % 1000000);
+        return UniqueCode.of(prefix);
     }
 
     @BeforeEach
@@ -122,7 +122,7 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
         inventoryAccount = account("1300", "Inventory", "ASSET", "DEBIT", "INVENTORY");
         grniAccount = account("2050", "GRNI", "LIABILITY", "CREDIT", "GRNI");
         apAccount = account("2000", "Accounts Payable", "LIABILITY", "CREDIT", "AP_CONTROL");
-        bankAccount = account("1000", "Bank", "ASSET", "DEBIT", "BANK");
+        account("1000", "Bank", "ASSET", "DEBIT", "BANK"); // the settlement account a CASH/BANK payment needs
         cogsAccount = account("5000", "COGS", "EXPENSE", "DEBIT", "COGS");
         arAccount = account("1100", "Accounts Receivable", "ASSET", "DEBIT", "AR_CONTROL");
         revenueAccount = account("4000", "Sales Revenue", "INCOME", "CREDIT", "SALES_REVENUE");

@@ -65,6 +65,33 @@ Additive fields, so nothing that reads today's responses breaks:
 - The rule for every response and every page: collect the referenced ids, **one batch call per
   referenced type**, then map. A 50-row page costs the same number of name queries as one row.
 
+**19b done 2026-09-27.** 18e already did this for the seven document types it listed. 19b did
+the rest:
+- **Sales orders and purchase orders:** header names, and product code/name and unit code on lines.
+- **Due deliveries and recurring templates:** customer, branch and warehouse names, and product and
+  unit names on lines and slots.
+- **Customer prices:** product and unit names.
+- **Role assignments:** `roleCode`/`roleName` and `scopeCode`/`scopeName`. `scopeCode` is added
+  beyond the plan — a branch or warehouse code is what a screen shows. The names come from a
+  read-only `RoleAssignmentService.describe`; `assign`/`forAccount` are unchanged.
+- **Stock-movement list:** a new `StockMovementListView` in `inventory/api/view` — the guide puts a
+  module's HTTP records there once it publishes an `api/view`. The published `StockMovementView`
+  that postings return stays name-free.
+
+The truth test found two real defects, both fixed:
+- `SalesOrderLineResponse.lineTotal` is null on an unpriced line but was not marked `@Nullable`.
+- Creating a recurring template answered `createdAt`/`updatedAt: null`, because the response was
+  built before the flush that stamps them; it now uses `saveAndFlush`.
+
+Tests:
+- `SalesDocumentListIT` covers order and movement names, plus page-cost checks for the order and
+  movement lists.
+- `IdentityApiIT` checks role and scope names on the grant and in the list.
+- `OpenApiTruthIT` now also covers an unpriced draft, a warehouse-scoped assignment, a template and
+  its due list, and a customer price.
+
+Mutation-checked: resolving sales-order names per row fails the page-cost test.
+
 ### 19c. Search on product, customer and supplier lists (handoff item 4 / Q-B04)
 
 Plan 18 put full-text search out of scope ("lists filter on exact fields only"); this is the
