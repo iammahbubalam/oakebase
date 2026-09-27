@@ -899,7 +899,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 .andReturn();
         long statementsForOne = stats.getPrepareStatementCount();
         assertThat(resultForOne.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(resultForOne).get("entries")).hasSize(1);
+        assertThat(body(resultForOne).get("items")).hasSize(1);
 
         for (int i = 0; i < 9; i++) {
             createPurchaseOrder(vatSupplier, BigDecimal.ONE, new BigDecimal("100.0000"), null);
@@ -909,8 +909,8 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 .andReturn();
         long statementsForTen = stats.getPrepareStatementCount();
         assertThat(resultForTen.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(resultForTen).get("entries")).hasSize(10);
-        assertThat(body(resultForTen).get("nextCursorId").isNull()).isTrue();
+        assertThat(body(resultForTen).get("items")).hasSize(10);
+        assertThat(body(resultForTen).get("nextCursor").isNull()).isTrue();
 
         // The proof that matters: statement count is a fixed cost (the id page, then one fetch-joined
         // rows query) that does not scale with row count. An N+1 measured 5 statements for 1 order
@@ -930,25 +930,19 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         }
 
         List<UUID> seen = new ArrayList<>();
-        String cursorOccurredAt = null;
-        String cursorId = null;
-        for (int page = 0; page < 10 && (page == 0 || cursorId != null); page++) {
+        String cursor = null;
+        for (int page = 0; page < 10 && (page == 0 || cursor != null); page++) {
             MockHttpServletRequestBuilder request = get(PURCHASE_ORDERS)
                     .param("organizationId", organization.toString())
                     .param("limit", "2");
-            if (cursorId != null) {
-                request = request.param("cursorOccurredAt", cursorOccurredAt).param("cursorId", cursorId);
+            if (cursor != null) {
+                request = request.param("cursor", cursor);
             }
             JsonNode pageBody = body(perform(request).andReturn());
-            pageBody.get("entries").forEach(entry -> seen.add(UUID.fromString(entry.get("id").stringValue())));
+            pageBody.get("items").forEach(entry -> seen.add(UUID.fromString(entry.get("id").stringValue())));
 
-            JsonNode nextId = pageBody.get("nextCursorId");
-            if (nextId == null || nextId.isNull()) {
-                cursorId = null;
-            } else {
-                cursorId = nextId.stringValue();
-                cursorOccurredAt = pageBody.get("nextCursorOccurredAt").stringValue();
-            }
+            JsonNode next = pageBody.get("nextCursor");
+            cursor = next == null || next.isNull() ? null : next.stringValue();
         }
 
         // Newest first, and every created order visited exactly once — no gap, no duplicate.

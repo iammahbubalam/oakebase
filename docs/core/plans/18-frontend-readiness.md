@@ -14,7 +14,7 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18a | `Cursor`/`CursorPage`, `COMMON.INVALID_CURSOR`; products, categories, UoMs, tax codes paged | **done 2026-09-26** |
 | 18b | C — chart + current fiscal year created with the organization; start-up backfill | **done 2026-09-26** |
 | 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | **done 2026-09-26** |
-| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | next |
+| 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | **done 2026-09-27** |
 | 18e | B — the eight new document lists, indexes, isolation tests | |
 | 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
 | 18g | G — `/me` names the caller's organization (added 2026-09-27) | **done 2026-09-27** |
@@ -91,6 +91,19 @@ then the published `OrganizationQuery.findById`. `CurrentUser` unchanged. Tests 
 `IdentityApiIT`'s existing `/me` class rather than a new `MeApiIT`: a warehouse-only storekeeper
 gets their organization in `/me` while `GET /organizations` is empty for them; a super admin gets
 their own account's organization.
+
+18d notes: sales orders, purchase orders, stock movements, reservations and the audit log now take
+`?cursor=` and return `{items, nextCursor}`. The old two-part cursors (`cursorOccurredAt` +
+`cursorId`, `cursorCreatedAt`, an audit-log `cursor` that was a bare id) and their five page records
+(`SalesOrderPage`, `PurchaseOrderPage`, `MovementPage`, `ReservationPage`, two `Page`s) are gone. The
+keyset queries are unchanged; only the edges moved: an opaque tagged cursor in, `CursorPage` out,
+and the 50/200 limit rule from `Cursor` (the lists had their own clamps, and `AuditLogQuery.MAX_PAGE_SIZE`
+went with them). An old `cursorOccurredAt` parameter is now ignored, not an error — there were no
+clients. `GET /inventory/balances` is unchanged: with its required `productId` it is one product's
+batch rows, bounded; the warehouse-wide page is plan 19d. Tests: the five lists' existing walks and
+envelope reads moved to `items`/`nextCursor` (`SalesOrderApiIT`, `PurchasingApiIT`, `InventoryApiIT`,
+`ReservationPublishedApiIT`, `AuditLogApiIT`); new `SalesOrderApiIT.listRefusesAForeignOrGarbledCursor`;
+`OpenApiTruthIT` now walks all five against the spec.
 
 ## Goal
 

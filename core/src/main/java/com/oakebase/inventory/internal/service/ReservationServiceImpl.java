@@ -2,7 +2,6 @@ package com.oakebase.inventory.internal.service;
 
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.Cursor;
-import org.jspecify.annotations.Nullable;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
 import com.oakebase.inventory.api.command.ReservationService;

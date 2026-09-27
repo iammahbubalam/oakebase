@@ -1,7 +1,6 @@
 package com.oakebase.platform.internal.web;
 
 import com.oakebase.platform.api.web.CursorPage;
-import org.jspecify.annotations.Nullable;
 import com.oakebase.platform.internal.service.AuditLogQuery;
 import com.oakebase.platform.internal.web.view.AuditEntryView;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 /**

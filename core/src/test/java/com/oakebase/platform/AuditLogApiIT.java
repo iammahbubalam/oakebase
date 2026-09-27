@@ -1,11 +1,13 @@
 package com.oakebase.platform;
 
-import com.oakebase.platform.internal.service.AuditLogQuery;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.internal.service.AuditLogQuery;
+import com.oakebase.platform.internal.web.view.AuditEntryView;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.AfterEach;
@@ -85,10 +87,10 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         seedRow("TEST.EVENT", "TEST", UUID.randomUUID(), owner);
         authenticateAs(owner);
 
-        AuditLogQuery.Page page = query.page(null, 50, null, null, null);
+        CursorPage<AuditEntryView> page = query.page(null, 50, null, null, null);
 
-        assertThat(page.entries()).isNotEmpty();
-        assertThat(page.entries().get(0).action()).isNotNull();
+        assertThat(page.items()).isNotEmpty();
+        assertThat(page.items().get(0).action()).isNotNull();
     }
 
     // ---------------------------------------------------------------- pagination
@@ -104,24 +106,24 @@ class AuditLogApiIT extends AbstractIntegrationTest {
             seedRow("TEST.EVENT", marker, UUID.randomUUID(), owner);
         }
 
-        AuditLogQuery.Page first = query.page(null, 2, null, marker, null);
-        assertThat(first.entries()).hasSize(2);
+        CursorPage<AuditEntryView> first = query.page(null, 2, null, marker, null);
+        assertThat(first.items()).hasSize(2);
         assertThat(first.nextCursor()).isNotNull();
 
-        AuditLogQuery.Page second = query.page(first.nextCursor(), 2, null, marker, null);
-        assertThat(second.entries()).hasSize(2);
+        CursorPage<AuditEntryView> second = query.page(first.nextCursor(), 2, null, marker, null);
+        assertThat(second.items()).hasSize(2);
         assertThat(second.nextCursor()).isNotNull();
 
-        AuditLogQuery.Page third = query.page(second.nextCursor(), 2, null, marker, null);
-        assertThat(third.entries()).hasSize(1);
+        CursorPage<AuditEntryView> third = query.page(second.nextCursor(), 2, null, marker, null);
+        assertThat(third.items()).hasSize(1);
         assertThat(third.nextCursor())
                 .as("the last page must not claim there is more")
                 .isNull();
 
         List<UUID> allIds = new java.util.ArrayList<>();
-        first.entries().forEach(e -> allIds.add(e.id()));
-        second.entries().forEach(e -> allIds.add(e.id()));
-        third.entries().forEach(e -> allIds.add(e.id()));
+        first.items().forEach(e -> allIds.add(e.id()));
+        second.items().forEach(e -> allIds.add(e.id()));
+        third.items().forEach(e -> allIds.add(e.id()));
 
         assertThat(allIds).as("no row repeated, none skipped").hasSize(5);
         assertThat(new java.util.HashSet<>(allIds)).hasSize(5);
@@ -141,10 +143,10 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         seedRow("TEST.EVENT", marker, UUID.randomUUID(), actorA);
         seedRow("TEST.EVENT", marker, UUID.randomUUID(), actorB);
 
-        AuditLogQuery.Page page = query.page(null, 50, actorA, marker, null);
+        CursorPage<AuditEntryView> page = query.page(null, 50, actorA, marker, null);
 
-        assertThat(page.entries()).hasSize(1);
-        assertThat(page.entries().get(0).actorId()).isEqualTo(actorA);
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).actorId()).isEqualTo(actorA);
     }
 
     @Test
@@ -161,9 +163,9 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         seedRow(actionMarker, "ALPHA_TYPE", entityIdAlpha, owner);
         seedRow(actionMarker, "BETA_TYPE", UUID.randomUUID(), owner);
 
-        AuditLogQuery.Page page = query.page(null, 50, null, "ALPHA_TYPE", entityIdAlpha);
-        assertThat(page.entries()).hasSize(1);
-        assertThat(page.entries().get(0).entityType()).isEqualTo("ALPHA_TYPE");
+        CursorPage<AuditEntryView> page = query.page(null, 50, null, "ALPHA_TYPE", entityIdAlpha);
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).entityType()).isEqualTo("ALPHA_TYPE");
     }
 
     @Test
@@ -177,9 +179,9 @@ class AuditLogApiIT extends AbstractIntegrationTest {
         String marker = "EXCLTEST" + (System.nanoTime() % 1000000000L);
         seedRow("EXCLTEST", marker, UUID.randomUUID(), owner);
 
-        AuditLogQuery.Page page = query.page(null, 5, null, marker, null);
-        assertThat(page.entries()).hasSize(1);
+        CursorPage<AuditEntryView> page = query.page(null, 5, null, marker, null);
+        assertThat(page.items()).hasSize(1);
         // Compile-time guarantee, exercised so the test is not vacuous about *something* being read.
-        assertThat(page.entries().get(0).action()).isEqualTo("EXCLTEST");
+        assertThat(page.items().get(0).action()).isEqualTo("EXCLTEST");
     }
 }

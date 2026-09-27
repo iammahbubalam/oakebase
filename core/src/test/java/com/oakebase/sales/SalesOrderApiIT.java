@@ -1,9 +1,8 @@
 package com.oakebase.sales;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
+import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import jakarta.persistence.EntityManagerFactory;
@@ -22,8 +21,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -375,7 +377,7 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                 .andReturn();
         long statementsForOne = stats.getPrepareStatementCount();
         assertThat(resultForOne.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(resultForOne).get("entries")).hasSize(1);
+        assertThat(body(resultForOne).get("items")).hasSize(1);
 
         for (int i = 0; i < 9; i++) {
             createOrder(customer, "1", "100.0000");
@@ -385,12 +387,27 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                 .andReturn();
         long statementsForTen = stats.getPrepareStatementCount();
         assertThat(resultForTen.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(resultForTen).get("entries")).hasSize(10);
-        assertThat(body(resultForTen).get("nextCursorId").isNull()).isTrue();
+        assertThat(body(resultForTen).get("items")).hasSize(10);
+        assertThat(body(resultForTen).get("nextCursor").isNull()).isTrue();
 
         // Fixed cost (the id page, then one fetch-joined rows query) that does not scale with row
         // count — mirrors purchasing.PurchasingApiIT.listDoesNotIssueOneQueryPerOrder exactly.
         assertThat(statementsForTen).isEqualTo(statementsForOne);
+    }
+
+    @Test
+    @DisplayName("the list refuses a cursor another list issued, or one whose timestamp does not parse — 400 COMMON.INVALID_CURSOR")
+    void listRefusesAForeignOrGarbledCursor() throws Exception {
+        String purchaseOrderCursor = Cursor.encode("purchase-orders", Instant.now(), UUID.randomUUID());
+        String garbledTimestamp = Cursor.encode("sales-orders", "not-a-time", UUID.randomUUID());
+
+        for (String cursor : List.of(purchaseOrderCursor, garbledTimestamp)) {
+            MvcResult result = perform(get(SALES_ORDERS)
+                    .param("organizationId", organization.toString())
+                    .param("cursor", cursor)).andReturn();
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+            assertThat(body(result).get("code").stringValue()).isEqualTo("COMMON.INVALID_CURSOR");
+        }
     }
 
     @Test
@@ -404,25 +421,19 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         }
 
         List<UUID> seen = new ArrayList<>();
-        String cursorOccurredAt = null;
-        String cursorId = null;
-        for (int page = 0; page < 10 && (page == 0 || cursorId != null); page++) {
+        String cursor = null;
+        for (int page = 0; page < 10 && (page == 0 || cursor != null); page++) {
             MockHttpServletRequestBuilder request = get(SALES_ORDERS)
                     .param("organizationId", organization.toString())
                     .param("limit", "2");
-            if (cursorId != null) {
-                request = request.param("cursorOccurredAt", cursorOccurredAt).param("cursorId", cursorId);
+            if (cursor != null) {
+                request = request.param("cursor", cursor);
             }
             JsonNode pageBody = body(perform(request).andReturn());
-            pageBody.get("entries").forEach(entry -> seen.add(UUID.fromString(entry.get("id").stringValue())));
+            pageBody.get("items").forEach(entry -> seen.add(UUID.fromString(entry.get("id").stringValue())));
 
-            JsonNode nextId = pageBody.get("nextCursorId");
-            if (nextId == null || nextId.isNull()) {
-                cursorId = null;
-            } else {
-                cursorId = nextId.stringValue();
-                cursorOccurredAt = pageBody.get("nextCursorOccurredAt").stringValue();
-            }
+            JsonNode next = pageBody.get("nextCursor");
+            cursor = next == null || next.isNull() ? null : next.stringValue();
         }
 
         List<UUID> expectedNewestFirst = new ArrayList<>(createdIds);
@@ -443,7 +454,7 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                         .param("status", "CONFIRMED"))
                 .andReturn());
         List<UUID> confirmedIds = new ArrayList<>();
-        confirmedOnly.get("entries").forEach(e -> confirmedIds.add(UUID.fromString(e.get("id").stringValue())));
+        confirmedOnly.get("items").forEach(e -> confirmedIds.add(UUID.fromString(e.get("id").stringValue())));
         assertThat(confirmedIds).containsExactly(confirmedId);
 
         JsonNode draftOnly = body(perform(get(SALES_ORDERS)
@@ -451,7 +462,7 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                         .param("status", "DRAFT"))
                 .andReturn());
         List<UUID> draftIds = new ArrayList<>();
-        draftOnly.get("entries").forEach(e -> draftIds.add(UUID.fromString(e.get("id").stringValue())));
+        draftOnly.get("items").forEach(e -> draftIds.add(UUID.fromString(e.get("id").stringValue())));
         assertThat(draftIds).containsExactly(UUID.fromString(draftOrder.get("id").stringValue()));
     }
 

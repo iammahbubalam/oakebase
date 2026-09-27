@@ -1,23 +1,24 @@
 package com.oakebase.inventory;
 
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
-import com.oakebase.inventory.api.type.AdjustmentReason;
-import com.oakebase.inventory.internal.service.InventoryService;
-import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.ReservationService;
 import com.oakebase.inventory.api.command.ReserveStockCommand;
 import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
+import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.inventory.internal.service.InventoryService;
 import com.oakebase.inventory.internal.service.ReservationServiceImpl;
+import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.AfterEach;
@@ -31,7 +32,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -44,6 +44,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -688,20 +689,19 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                     reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
         }
 
-        ReservationServiceImpl.ReservationPage firstPage = reservationServiceImpl.listForWarehouse(
-                warehouse, untrackedProduct, ReservationStatus.ACTIVE, null, null, 3);
-        assertThat(firstPage.entries()).hasSize(3);
-        assertThat(firstPage.nextCursorId()).isNotNull();
+        CursorPage<StockReservationView> firstPage = reservationServiceImpl.listForWarehouse(
+                warehouse, untrackedProduct, ReservationStatus.ACTIVE, null, 3);
+        assertThat(firstPage.items()).hasSize(3);
+        assertThat(firstPage.nextCursor()).isNotNull();
 
-        ReservationServiceImpl.ReservationPage secondPage = reservationServiceImpl.listForWarehouse(
-                warehouse, untrackedProduct, ReservationStatus.ACTIVE,
-                firstPage.nextCursorCreatedAt(), firstPage.nextCursorId(), 3);
-        assertThat(secondPage.entries()).hasSize(2);
-        assertThat(secondPage.nextCursorId()).isNull();
+        CursorPage<StockReservationView> secondPage = reservationServiceImpl.listForWarehouse(
+                warehouse, untrackedProduct, ReservationStatus.ACTIVE, firstPage.nextCursor(), 3);
+        assertThat(secondPage.items()).hasSize(2);
+        assertThat(secondPage.nextCursor()).isNull();
 
         // No overlap between the two pages.
-        List<UUID> firstIds = firstPage.entries().stream().map(StockReservationView::id).toList();
-        List<UUID> secondIds = secondPage.entries().stream().map(StockReservationView::id).toList();
+        List<UUID> firstIds = firstPage.items().stream().map(StockReservationView::id).toList();
+        List<UUID> secondIds = secondPage.items().stream().map(StockReservationView::id).toList();
         assertThat(firstIds).doesNotContainAnyElementsOf(secondIds);
     }
 

@@ -351,7 +351,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("reasonCode", "WASTAGE"))
                     .andReturn().getResponse().getContentAsString();
 
-            JsonNode entries = json.readTree(body).get("entries");
+            JsonNode entries = json.readTree(body).get("items");
             assertThat(entries).hasSize(1);
             assertThat(entries.get(0).get("reasonCode").stringValue()).isEqualTo("WASTAGE");
         }
@@ -367,25 +367,23 @@ class InventoryApiIT extends AbstractIntegrationTest {
             }
 
             java.util.List<String> seen = new java.util.ArrayList<>();
-            String cursorOccurredAt = null;
-            String cursorId = null;
+            String cursor = null;
             for (int page = 0; page < 10; page++) {
                 var request = get(MOVEMENTS)
                         .param("warehouseId", warehouseA.toString())
                         .param("limit", "3");
-                if (cursorId != null) {
-                    request.param("cursorOccurredAt", cursorOccurredAt).param("cursorId", cursorId);
+                if (cursor != null) {
+                    request.param("cursor", cursor);
                 }
                 JsonNode body = json.readTree(perform(request)
                         .andReturn().getResponse().getContentAsString());
-                for (JsonNode entry : body.get("entries")) {
+                for (JsonNode entry : body.get("items")) {
                     seen.add(entry.get("id").stringValue());
                 }
-                if (body.get("nextCursorId").isNull()) {
+                if (body.get("nextCursor").isNull()) {
                     break;
                 }
-                cursorOccurredAt = body.get("nextCursorOccurredAt").stringValue();
-                cursorId = body.get("nextCursorId").stringValue();
+                cursor = body.get("nextCursor").stringValue();
             }
 
             assertThat(seen).as("every movement seen exactly once").hasSize(7).doesNotHaveDuplicates();
@@ -409,8 +407,8 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("to", "2026-12-31T00:00:00Z"))
                     .andReturn().getResponse().getContentAsString());
 
-            assertThat(body.get("entries")).hasSize(1);
-            assertThat(body.get("entries").get(0).get("occurredAt").stringValue())
+            assertThat(body.get("items")).hasSize(1);
+            assertThat(body.get("items").get(0).get("occurredAt").stringValue())
                     .startsWith("2026-06-15");
         }
     }
@@ -442,7 +440,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("warehouseId", warehouseA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString());
-            assertThat(movements.get("entries")).as("only one movement, not two").hasSize(1);
+            assertThat(movements.get("items")).as("only one movement, not two").hasSize(1);
 
             JsonNode balance = json.readTree(perform(get(BALANCES)
                             .param("warehouseId", warehouseA.toString())
