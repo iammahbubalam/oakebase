@@ -1,11 +1,13 @@
 package com.oakebase.organization.internal.persistence;
 
+import com.oakebase.organization.api.view.WarehouseSummary;
 import com.oakebase.organization.internal.domain.Warehouse;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,4 +37,8 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, UUID> {
 
     @Query("select w.allowNegativeStock from Warehouse w where w.id = :id")
     Optional<Boolean> findAllowNegativeStockById(UUID id);
+
+    /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
+    @Query("select new com.oakebase.organization.api.view.WarehouseSummary(e.id, e.code, e.name) from Warehouse e where e.id in :ids")
+    List<WarehouseSummary> summariesByIdIn(Collection<UUID> ids);
 }

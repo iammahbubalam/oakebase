@@ -1,6 +1,7 @@
 package com.oakebase.customer.internal.persistence;
 
 import com.oakebase.customer.api.type.CustomerStage;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.customer.internal.domain.Customer;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,4 +43,8 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
               and (:afterCode is null or c.code > :afterCode or (c.code = :afterCode and c.id > :afterId))
             order by c.code asc, c.id asc""")
     List<Customer> page(UUID organizationId, CustomerStage stage, Code afterCode, UUID afterId, Limit limit);
+
+    /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
+    @Query("select new com.oakebase.customer.api.view.CustomerSummary(e.id, e.code, e.name) from Customer e where e.id in :ids")
+    List<CustomerSummary> summariesByIdIn(Collection<UUID> ids);
 }

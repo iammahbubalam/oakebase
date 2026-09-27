@@ -4,12 +4,16 @@ import com.oakebase.catalog.api.query.PriceQuery;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.query.UomQuery;
 import com.oakebase.catalog.api.view.ConvertedLine;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.ProductView;
-import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.catalog.api.view.TaxCodeView;
+import com.oakebase.catalog.api.view.UomSummary;
 import com.oakebase.catalog.api.view.UomView;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +38,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CatalogPublishedApiIT extends AbstractIntegrationTest {
 
     @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
+
+    @Autowired
     private UomConverter uoms;
 
     @Autowired
@@ -40,6 +48,9 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
 
     @Autowired
     private ProductQuery products;
+
+    @Autowired
+    private UomQuery uomQuery;
 
     @Autowired
     private PriceQuery prices;
@@ -281,5 +292,55 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
                 """, organization, unique("RAW"), activeUom))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
                 .hasMessageContaining("product_shelf_life_required_if_tracked");
+    }
+
+    @Test
+    @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
+    void summariesOfProducts() {
+        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        UUID first = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, firstCode, "Product one", activeUom);
+        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        UUID second = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, secondCode, "Product two", activeUom);
+        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        UUID third = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, thirdCode, "Product three", activeUom);
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, ProductSummary>> counted = StatementCount.of(entityManagerFactory,
+                () -> products.summariesOf(List.of(first, second, third, unknown)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second, third);
+        assertThat(counted.result().get(first).code().value()).isEqualTo(firstCode);
+        assertThat(counted.result().get(first).name()).isEqualTo("Product one");
+        assertThat(counted.statements()).as("one IN query for four ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> products.summariesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
+    }
+
+    @Test
+    @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
+    void summariesOfUoms() {
+        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        UUID first = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
+                UUID.class, firstCode, "Unit one");
+        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        UUID second = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
+                UUID.class, secondCode, "Unit two");
+        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        UUID third = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
+                UUID.class, thirdCode, "Unit three");
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, UomSummary>> counted = StatementCount.of(entityManagerFactory,
+                () -> uomQuery.summariesOf(List.of(first, second, third, unknown)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second, third);
+        assertThat(counted.result().get(first).code().value()).isEqualTo(firstCode);
+        assertThat(counted.result().get(first).name()).isEqualTo("Unit one");
+        assertThat(counted.statements()).as("one IN query for four ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> uomQuery.summariesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
     }
 }

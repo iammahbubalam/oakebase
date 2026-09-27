@@ -1,8 +1,10 @@
 package com.oakebase.supplier;
 
 import com.oakebase.supplier.api.query.SupplierQuery;
+import com.oakebase.supplier.api.view.SupplierSummary;
 import com.oakebase.supplier.api.view.SupplierView;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,6 +26,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @DisplayName("supplier published API")
 class SupplierPublishedApiIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
 
     @Autowired
     private SupplierQuery suppliers;
@@ -120,5 +127,30 @@ class SupplierPublishedApiIT extends AbstractIntegrationTest {
                 """, organization, unique("RAW")))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
                 .hasMessageContaining("supplier_payment_terms_not_negative");
+    }
+
+    @Test
+    @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
+    void summariesOf() {
+        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        UUID first = jdbc.queryForObject("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, organization, firstCode, "Supplier one");
+        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        UUID second = jdbc.queryForObject("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, organization, secondCode, "Supplier two");
+        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        UUID third = jdbc.queryForObject("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, organization, thirdCode, "Supplier three");
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, SupplierSummary>> counted = StatementCount.of(entityManagerFactory,
+                () -> suppliers.summariesOf(List.of(first, second, third, unknown)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second, third);
+        assertThat(counted.result().get(first).code().value()).isEqualTo(firstCode);
+        assertThat(counted.result().get(first).name()).isEqualTo("Supplier one");
+        assertThat(counted.statements()).as("one IN query for four ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> suppliers.summariesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
     }
 }

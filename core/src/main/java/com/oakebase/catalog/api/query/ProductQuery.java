@@ -1,7 +1,10 @@
 package com.oakebase.catalog.api.query;
 
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.ProductView;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,4 +34,13 @@ public interface ProductQuery {
      * Empty for an untracked product, which has no reason to declare one.
      */
     Optional<Integer> shelfLifeDaysOf(UUID productId);
+
+    /**
+     * Code and name for each id that exists — in one query, however many ids (core plan 19a), so a
+     * page of documents costs one lookup per referenced type, not one per row. Ids that do not exist
+     * are simply absent from the map; an empty collection runs no query. No permission check, like
+     * every published query here: the calling service has already authorized its caller for the
+     * document that references these ids.
+     */
+    Map<UUID, ProductSummary> summariesOf(Collection<UUID> ids);
 }

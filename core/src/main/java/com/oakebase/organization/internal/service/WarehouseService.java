@@ -1,28 +1,31 @@
 package com.oakebase.organization.internal.service;
 
+import com.oakebase.organization.api.query.WarehouseQuery;
+import com.oakebase.organization.api.view.WarehouseSummary;
+import com.oakebase.organization.api.view.WarehouseView;
+import com.oakebase.organization.internal.domain.Warehouse;
+import com.oakebase.organization.internal.permission.OrganizationPermission;
+import com.oakebase.organization.internal.persistence.OrganizationRepository;
+import com.oakebase.organization.internal.persistence.WarehouseRepository;
 import com.oakebase.organization.internal.service.command.CreateWarehouseCommand;
 import com.oakebase.organization.internal.service.command.UpdateWarehouseCommand;
-import com.oakebase.organization.api.query.WarehouseQuery;
-import com.oakebase.organization.api.view.WarehouseView;
-import com.oakebase.organization.internal.permission.OrganizationPermission;
 import com.oakebase.platform.api.audit.AuditLog;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
-import com.oakebase.organization.internal.domain.Warehouse;
-import com.oakebase.organization.internal.persistence.OrganizationRepository;
-import com.oakebase.organization.internal.persistence.WarehouseRepository;
-import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_ORGANIZATION_INACTIVE;
 import static com.oakebase.organization.internal.error.OrganizationError.WAREHOUSE_CODE_TAKEN;
@@ -263,5 +266,15 @@ public class WarehouseService implements WarehouseQuery {
                 warehouse.isAllowNegativeStock(),
                 warehouse.getStatus(),
                 warehouse.getVersion());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, WarehouseSummary> summariesOf(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return warehouses.summariesByIdIn(Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(WarehouseSummary::id, summary -> summary));
     }
 }

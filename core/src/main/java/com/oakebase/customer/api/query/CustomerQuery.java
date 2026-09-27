@@ -1,7 +1,10 @@
 package com.oakebase.customer.api.query;
 
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.customer.api.view.CustomerView;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,4 +29,13 @@ public interface CustomerQuery {
      *         {@code CUSTOMER.PHONE_INVALID} if {@code phone} is not a phone number
      */
     Optional<CustomerView> findByPhone(UUID organizationId, String phone);
+
+    /**
+     * Code and name for each id that exists — in one query, however many ids (core plan 19a), so a
+     * page of documents costs one lookup per referenced type, not one per row. Ids that do not exist
+     * are simply absent from the map; an empty collection runs no query. No permission check, like
+     * every published query here: the calling service has already authorized its caller for the
+     * document that references these ids.
+     */
+    Map<UUID, CustomerSummary> summariesOf(Collection<UUID> ids);
 }

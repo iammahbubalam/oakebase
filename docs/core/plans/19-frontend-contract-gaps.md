@@ -35,6 +35,16 @@ The building block 18e and 19b both need. Each owning module publishes one batch
 - Javadoc on each: **current** code and name, for display. Not a legal snapshot: an invoice's
   printed customer name is a later, separate concern (a snapshot column on the document).
 
+**19a done 2026-09-27.** As planned: `ProductQuery`, `CustomerQuery`, `SupplierQuery`,
+`WarehouseQuery`, `BranchQuery` each gained `summariesOf`; `UomQuery` is the new published interface
+(implemented by `UomService` beside `UomConverter`). Per-module `*Summary(id, code, name)` records —
+open question 7's recommendation, taken since it was unanswered and is cheap to reverse. Each is one
+JPQL constructor query over `id IN (:ids)`; empty input returns without a query. Tests: one per
+method in the module's published-API IT (raw-SQL rows; code and name returned, unknown id dropped,
+four ids = one statement, none = zero), via a new `support/StatementCount` helper that 19b's
+page-level check will reuse. Mutation-checked: a per-id `findById` loop fails the one-statement
+assertion.
+
 ### 19b. Names on document responses (handoff item 3, second half)
 
 Additive fields, so nothing that reads today's responses breaks:

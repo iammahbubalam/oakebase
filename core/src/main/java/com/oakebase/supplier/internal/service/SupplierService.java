@@ -11,6 +11,7 @@ import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
 import com.oakebase.supplier.api.query.SupplierQuery;
+import com.oakebase.supplier.api.view.SupplierSummary;
 import com.oakebase.supplier.api.view.SupplierView;
 import com.oakebase.supplier.internal.domain.Supplier;
 import com.oakebase.supplier.internal.permission.SupplierPermission;
@@ -21,11 +22,14 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.supplier.internal.error.SupplierError.BIN_TAKEN;
 import static com.oakebase.supplier.internal.error.SupplierError.CODE_TAKEN;
@@ -268,5 +272,15 @@ public class SupplierService implements SupplierQuery {
                 supplier.getNotes(),
                 supplier.getStatus(),
                 supplier.getVersion());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, SupplierSummary> summariesOf(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return suppliers.summariesByIdIn(Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(SupplierSummary::id, summary -> summary));
     }
 }

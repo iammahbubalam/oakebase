@@ -1,20 +1,22 @@
 package com.oakebase.catalog.internal.service;
 
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.query.UomQuery;
 import com.oakebase.catalog.api.view.ConvertedLine;
+import com.oakebase.catalog.api.view.UomSummary;
 import com.oakebase.catalog.api.view.UomView;
 import com.oakebase.catalog.internal.domain.Uom;
 import com.oakebase.catalog.internal.domain.UomConversion;
 import com.oakebase.catalog.internal.permission.CatalogPermission;
 import com.oakebase.catalog.internal.persistence.UomConversionRepository;
 import com.oakebase.catalog.internal.persistence.UomRepository;
+import com.oakebase.catalog.internal.service.command.CreateUomCommand;
+import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
-import com.oakebase.catalog.internal.service.command.CreateUomCommand;
-import com.oakebase.catalog.internal.service.command.UpdateUomCommand;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
@@ -25,10 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.catalog.internal.error.CatalogError.CONVERSION_NOT_DEFINED;
 import static com.oakebase.catalog.internal.error.CatalogError.UOM_CODE_TAKEN;
@@ -46,7 +51,7 @@ import static com.oakebase.catalog.internal.error.CatalogError.UOM_NOT_FOUND;
  */
 @Service
 @Transactional(readOnly = true)
-public class UomService implements UomConverter {
+public class UomService implements UomConverter, UomQuery {
 
     private static final int QUANTITY_SCALE = 6;
     private static final int COST_SCALE = 4;
@@ -202,5 +207,15 @@ public class UomService implements UomConverter {
 
     private static UomView toView(Uom uom) {
         return new UomView(uom.getId(), uom.getCode(), uom.getName(), uom.getStatus(), uom.getVersion());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, UomSummary> summariesOf(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return uoms.summariesByIdIn(Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(UomSummary::id, summary -> summary));
     }
 }

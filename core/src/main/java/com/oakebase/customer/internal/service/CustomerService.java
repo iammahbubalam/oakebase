@@ -6,6 +6,7 @@ import com.oakebase.customer.api.query.CustomerQuery;
 import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.api.type.PriceCategory;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.customer.api.view.CustomerView;
 import com.oakebase.customer.internal.domain.Customer;
 import com.oakebase.customer.internal.domain.PhoneNumber;
@@ -30,11 +31,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.customer.internal.error.CustomerError.BIN_TAKEN;
 import static com.oakebase.customer.internal.error.CustomerError.CODE_TAKEN;
@@ -368,5 +372,15 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
                 customer.getNotes(),
                 customer.getStatus(),
                 customer.getVersion());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, CustomerSummary> summariesOf(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return customers.summariesByIdIn(Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(CustomerSummary::id, summary -> summary));
     }
 }

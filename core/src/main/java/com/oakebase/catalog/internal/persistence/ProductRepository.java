@@ -1,5 +1,6 @@
 package com.oakebase.catalog.internal.persistence;
 
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.internal.domain.Product;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -7,6 +8,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,4 +60,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
               and (p.code > :code or (p.code = :code and p.id > :id))
             order by p.code asc, p.id asc""")
     List<Product> pageAfter(UUID organizationId, Code code, UUID id, Limit limit);
+
+    /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
+    @Query("select new com.oakebase.catalog.api.view.ProductSummary(e.id, e.code, e.name) from Product e where e.id in :ids")
+    List<ProductSummary> summariesByIdIn(Collection<UUID> ids);
 }

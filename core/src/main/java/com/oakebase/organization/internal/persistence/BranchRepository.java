@@ -1,11 +1,13 @@
 package com.oakebase.organization.internal.persistence;
 
+import com.oakebase.organization.api.view.BranchSummary;
 import com.oakebase.organization.internal.domain.Branch;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,4 +34,8 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
     /** Existence check without loading the aggregate. See OrganizationRepository. */
     boolean existsByIdAndStatus(UUID id, LifecycleStatus status);
+
+    /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
+    @Query("select new com.oakebase.organization.api.view.BranchSummary(e.id, e.code, e.name) from Branch e where e.id in :ids")
+    List<BranchSummary> summariesByIdIn(Collection<UUID> ids);
 }

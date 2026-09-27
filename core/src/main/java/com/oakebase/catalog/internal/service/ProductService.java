@@ -3,6 +3,7 @@ package com.oakebase.catalog.internal.service;
 import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
 import com.oakebase.catalog.api.query.UomConverter;
+import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.ProductView;
 import com.oakebase.catalog.internal.domain.Product;
 import com.oakebase.catalog.internal.permission.CatalogPermission;
@@ -18,16 +19,18 @@ import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
-
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.oakebase.catalog.internal.error.CatalogError.PRODUCT_ALREADY_HAS_VARIANTS;
 import static com.oakebase.catalog.internal.error.CatalogError.PRODUCT_BARCODE_TAKEN;
@@ -373,5 +376,15 @@ public class ProductService implements ProductQuery {
                 product.getShelfLifeDays(),
                 product.getStatus(),
                 product.getVersion());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, ProductSummary> summariesOf(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return products.summariesByIdIn(Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(ProductSummary::id, summary -> summary));
     }
 }

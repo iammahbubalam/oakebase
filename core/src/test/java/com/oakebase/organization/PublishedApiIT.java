@@ -4,9 +4,12 @@ import com.oakebase.organization.api.query.BranchQuery;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.organization.api.type.WarehouseType;
+import com.oakebase.organization.api.view.BranchSummary;
 import com.oakebase.organization.api.view.BranchView;
+import com.oakebase.organization.api.view.WarehouseSummary;
 import com.oakebase.organization.api.view.WarehouseView;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.StatementCount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +37,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @DisplayName("organization published API")
 class PublishedApiIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
 
     @Autowired
     private OrganizationQuery organizations;
@@ -185,5 +192,55 @@ class PublishedApiIT extends AbstractIntegrationTest {
         BranchView branch = branches.findById(activeBranch).orElseThrow();
         assertThat(branch.organizationId()).isEqualTo(activeOrg);
         assertThat(branch.name()).isEqualTo("Active Branch");
+    }
+
+    @Test
+    @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
+    void summariesOfWarehouses() {
+        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        UUID first = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, activeOrg, firstCode, "Warehouse one");
+        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        UUID second = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, activeOrg, secondCode, "Warehouse two");
+        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        UUID third = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, activeOrg, thirdCode, "Warehouse three");
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, WarehouseSummary>> counted = StatementCount.of(entityManagerFactory,
+                () -> warehouses.summariesOf(List.of(first, second, third, unknown)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second, third);
+        assertThat(counted.result().get(first).code().value()).isEqualTo(firstCode);
+        assertThat(counted.result().get(first).name()).isEqualTo("Warehouse one");
+        assertThat(counted.statements()).as("one IN query for four ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> warehouses.summariesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
+    }
+
+    @Test
+    @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
+    void summariesOfBranches() {
+        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        UUID first = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, activeOrg, firstCode, "Branch one");
+        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        UUID second = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, activeOrg, secondCode, "Branch two");
+        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        UUID third = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, activeOrg, thirdCode, "Branch three");
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, BranchSummary>> counted = StatementCount.of(entityManagerFactory,
+                () -> branches.summariesOf(List.of(first, second, third, unknown)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second, third);
+        assertThat(counted.result().get(first).code().value()).isEqualTo(firstCode);
+        assertThat(counted.result().get(first).name()).isEqualTo("Branch one");
+        assertThat(counted.statements()).as("one IN query for four ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> branches.summariesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
     }
 }

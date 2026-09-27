@@ -6,12 +6,14 @@ import com.oakebase.customer.api.query.CustomerQuery;
 import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.api.type.PriceCategory;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.customer.api.view.CustomerView;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.support.AbstractIntegrationTest;
+import com.oakebase.support.StatementCount;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +25,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +39,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @DisplayName("customer published API")
 class CustomerPublishedApiIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
 
     @Autowired
     private CustomerQuery customers;
@@ -235,5 +241,30 @@ class CustomerPublishedApiIT extends AbstractIntegrationTest {
                 .extracting(e -> ((DomainException) e).errorCode().code())
                 .isEqualTo("COMMON.FORBIDDEN");
         assertThat(customers.findByPhone(organization, "01711444555")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
+    void summariesOf() {
+        String firstCode = "S" + (System.nanoTime() % 100000000L);
+        UUID first = jdbc.queryForObject("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, organization, firstCode, "Customer one");
+        String secondCode = "S" + (System.nanoTime() % 100000000L);
+        UUID second = jdbc.queryForObject("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, organization, secondCode, "Customer two");
+        String thirdCode = "T" + (System.nanoTime() % 100000000L);
+        UUID third = jdbc.queryForObject("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, ?) RETURNING id",
+                UUID.class, organization, thirdCode, "Customer three");
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, CustomerSummary>> counted = StatementCount.of(entityManagerFactory,
+                () -> customers.summariesOf(List.of(first, second, third, unknown)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second, third);
+        assertThat(counted.result().get(first).code().value()).isEqualTo(firstCode);
+        assertThat(counted.result().get(first).name()).isEqualTo("Customer one");
+        assertThat(counted.statements()).as("one IN query for four ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> customers.summariesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
     }
 }
