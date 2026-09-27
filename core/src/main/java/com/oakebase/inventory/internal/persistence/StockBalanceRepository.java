@@ -57,8 +57,6 @@ public interface StockBalanceRepository extends JpaRepository<StockBalance, Stoc
     Optional<StockBalance> findByWarehouseIdAndProductIdAndBatchId(
             UUID warehouseId, UUID productId, UUID batchId);
 
-    List<StockBalance> findByWarehouseIdAndProductId(UUID warehouseId, UUID productId);
-
     /**
      * A projection, not {@code List<StockBalance>} — deliberately. {@code ReservationServiceImpl}
      * uses this to decide which candidate batches are even worth locking, <strong>before</strong>

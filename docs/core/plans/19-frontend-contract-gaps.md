@@ -148,6 +148,29 @@ owner's call to bring a small, prefix/contains search in.
 - Rows at zero on hand and zero reserved are left out by default (`stock_balance` keeps a row after
   it empties); `?includeEmpty=true` shows them.
 
+**19d done 2026-09-28.**
+- **Shape corrected (owner, 2026-09-28):** the plan said "with `productId`: unchanged (the array);
+  without: a cursor page", which is one endpoint with two response shapes. `GET
+  /inventory/balances` is now **always** `{items, nextCursor}`, and `productId` (and `batchId`) are
+  optional filters. The old array shape is gone; the web app had not built this screen.
+- **Rows:** a new `StockBalanceListView` carries each row's `productCode` and `productName` — one
+  `ProductQuery.summariesOf` per page — beside the balance fields. The published `StockBalanceView`
+  is unchanged.
+- **Order:** `(product_id, batch_id)`, exactly the primary key; rule 4 keeps catalog's `code` out.
+- **Empty rows:** hidden unless `includeEmpty=true`.
+- **Out of scope:** an out-of-scope warehouse is still 404 `WAREHOUSE_NOT_FOUND`, identical to a
+  nonexistent one, as the movement and reservation lists already answer. For a warehouse-scoped
+  list the warehouse *is* the thing being read, and `InventoryIsolationIT` already asserts this.
+  The plan's "empty page" wording is corrected.
+- **Removed:** the old `balancesFor` / `toBalanceView` and the now-unused
+  `findByWarehouseIdAndProductId`.
+- **Tests:**
+  - `StockOnHandListIT` (3, raw-SQL balances): the walk at `limit=2` with a batch-tracked product,
+    an emptied row and another warehouse; `includeEmpty`; `productId` and `batchId` filters; a page
+    of 3 costs the same statements as a page of 1.
+  - `InventoryApiIT`'s six balance reads moved to `items`.
+- **Mutation-checked:** dropping the empty-row filter fails two tests.
+
 ### 19e. Idempotency on master-data creates (handoff item 6 / Q-B03)
 
 - These creates accept an **optional** `Idempotency-Key`: products, categories, customers,

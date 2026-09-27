@@ -153,7 +153,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                     .andReturn().getResponse().getContentAsString()
                     .transform(s -> {
                         try {
-                            return json.readTree(s).get(0);
+                            return json.readTree(s).get("items").get(0);
                         } catch (Exception e) {
                             throw new RuntimeException(e);
                         }
@@ -171,7 +171,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                     .andReturn().getResponse().getContentAsString()
                     .transform(s -> {
                         try {
-                            return json.readTree(s).get(0);
+                            return json.readTree(s).get("items").get(0);
                         } catch (Exception e) {
                             throw new RuntimeException(e);
                         }
@@ -273,7 +273,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
             JsonNode balance = json.readTree(perform(get(BALANCES)
                             .param("warehouseId", permissive.toString())
                             .param("productId", product.toString()))
-                    .andReturn().getResponse().getContentAsString()).get(0);
+                    .andReturn().getResponse().getContentAsString()).get("items").get(0);
             assertThat(balance.get("quantityOnHand").decimalValue()).isEqualByComparingTo("-15");
         }
     }
@@ -304,14 +304,14 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("warehouseId", warehouseA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString();
-            assertThat(json.readTree(balancesA).get(0).get("quantityOnHand").decimalValue())
+            assertThat(json.readTree(balancesA).get("items").get(0).get("quantityOnHand").decimalValue())
                     .isEqualByComparingTo("400");
 
             String balancesB = perform(get(BALANCES)
                             .param("warehouseId", warehouseB.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString();
-            assertThat(json.readTree(balancesB).get(0).get("quantityOnHand").decimalValue())
+            assertThat(json.readTree(balancesB).get("items").get(0).get("quantityOnHand").decimalValue())
                     .isEqualByComparingTo("100");
         }
 
@@ -446,7 +446,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
             JsonNode balance = json.readTree(perform(get(BALANCES)
                             .param("warehouseId", warehouseA.toString())
                             .param("productId", product.toString()))
-                    .andReturn().getResponse().getContentAsString()).get(0);
+                    .andReturn().getResponse().getContentAsString()).get("items").get(0);
             assertThat(balance.get("quantityOnHand").decimalValue()).isEqualByComparingTo("25");
         }
 

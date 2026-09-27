@@ -7,7 +7,7 @@ import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.type.MovementType;
-import com.oakebase.inventory.api.view.StockBalanceView;
+import com.oakebase.inventory.api.view.StockBalanceListView;
 import com.oakebase.inventory.api.view.StockMovementListView;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.inventory.api.view.TransferResultView;
@@ -42,6 +42,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -392,17 +393,63 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     // ---------------------------------------------------------------- queries
 
     @Transactional(readOnly = true)
-    public List<StockBalanceView> balancesFor(UUID warehouseId, UUID productId, UUID batchId) {
+    public CursorPage<StockBalanceListView> balancesFor(UUID warehouseId, UUID productId, UUID batchId,
+                                                        boolean includeEmpty, String cursor, int limit) {
         requireWarehouseReadable(warehouseId);
-        if (batchId != null) {
-            return balances.findByWarehouseIdAndProductIdAndBatchId(warehouseId, productId, batchId)
-                    .map(InventoryService::toBalanceView)
-                    .map(List::of)
-                    .orElseGet(List::of);
+        int size = Cursor.limit(limit);
+        List<String> after = Cursor.decode(cursor, "stock-balances", 2);
+
+        StringBuilder sql = new StringBuilder("""
+                SELECT warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved, avg_unit_cost,
+                       total_value, version
+                FROM inventory.stock_balance WHERE warehouse_id = ?""");
+        List<Object> args = new ArrayList<>(List.of(warehouseId));
+        if (productId != null) {
+            sql.append(" AND product_id = ?");
+            args.add(productId);
         }
-        return balances.findByWarehouseIdAndProductId(warehouseId, productId).stream()
-                .map(InventoryService::toBalanceView)
-                .toList();
+        if (batchId != null) {
+            sql.append(" AND batch_id = ?");
+            args.add(batchId);
+        }
+        if (!includeEmpty) {
+            // A row stays after it empties (the ledger never deletes); nobody asks to see those.
+            sql.append(" AND (quantity_on_hand <> 0 OR quantity_reserved <> 0)");
+        }
+        if (after != null) {
+            sql.append(" AND (product_id, batch_id) > (?, ?)");
+            args.add(Cursor.uuid(after.get(0)));
+            args.add(Cursor.uuid(after.get(1)));
+        }
+        // The primary key (warehouse_id, product_id, batch_id) is exactly this order. Not product
+        // code: that is catalog's column, and rule 4 keeps catalog's table out of this query.
+        sql.append(" ORDER BY product_id, batch_id LIMIT ?");
+        args.add(size + 1);
+        List<BalanceRow> fetched = jdbc.query(sql.toString(), (rs, _) -> new BalanceRow(
+                rs.getObject("warehouse_id", UUID.class), rs.getObject("product_id", UUID.class),
+                rs.getObject("batch_id", UUID.class), rs.getBigDecimal("quantity_on_hand"),
+                rs.getBigDecimal("quantity_reserved"), rs.getBigDecimal("avg_unit_cost"),
+                rs.getBigDecimal("total_value"), rs.getLong("version")), args.toArray());
+
+        Map<UUID, ProductSummary> names = products.summariesOf(
+                fetched.stream().map(BalanceRow::productId).distinct().toList());
+        return CursorPage.of(fetched, size, row -> row.view(names),
+                last -> Cursor.encode("stock-balances", last.productId(), last.batchId()));
+    }
+
+    /** A balance row as read; {@code batchId} still the internal nil sentinel for an untracked product. */
+    private record BalanceRow(UUID warehouseId, UUID productId, UUID batchId, BigDecimal onHand,
+                              BigDecimal reserved, BigDecimal avgUnitCost, BigDecimal totalValue, long version) {
+
+        StockBalanceListView view(Map<UUID, ProductSummary> names) {
+            ProductSummary product = names.get(productId);
+            if (product == null) {
+                throw new IllegalStateException("stock balance references missing product " + productId);
+            }
+            return new StockBalanceListView(warehouseId, productId, product.code(), product.name(),
+                    StockBalance.NIL_BATCH.equals(batchId) ? null : batchId, onHand, reserved, avgUnitCost,
+                    totalValue, version);
+        }
     }
 
     /**
@@ -560,19 +607,6 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                 movement.getOccurredAt(),
                 movement.getCreatedAt(),
                 movement.getCreatedBy());
-    }
-
-    private static StockBalanceView toBalanceView(StockBalance balance) {
-        UUID batchId = StockBalance.NIL_BATCH.equals(balance.getBatchId()) ? null : balance.getBatchId();
-        return new StockBalanceView(
-                balance.getWarehouseId(),
-                balance.getProductId(),
-                batchId,
-                balance.getQuantityOnHand(),
-                balance.getQuantityReserved(),
-                balance.getAvgUnitCost(),
-                balance.getTotalValue(),
-                balance.getVersion());
     }
 
     private static Timestamp toTimestamp(Instant instant) {

@@ -1,7 +1,7 @@
 package com.oakebase.inventory.internal.web;
 
 import com.oakebase.inventory.api.type.AdjustmentReason;
-import com.oakebase.inventory.api.view.StockBalanceView;
+import com.oakebase.inventory.api.view.StockBalanceListView;
 import com.oakebase.inventory.api.view.StockMovementListView;
 import com.oakebase.inventory.api.view.StockMovementView;
 import com.oakebase.inventory.api.view.TransferResultView;
@@ -20,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 /** HTTP for the stock ledger. Conventions as in {@code WarehouseController}. */
@@ -63,11 +62,19 @@ class InventoryController {
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
+    /**
+     * What is in this warehouse (core plan 19d): a cursor page of balance rows, product by product,
+     * each with the product's code and name. {@code productId} narrows it to one product's rows (one
+     * per batch for a tracked product); empty rows are hidden unless {@code includeEmpty=true}.
+     */
     @GetMapping("/balances")
-    List<StockBalanceView> balances(@RequestParam UUID warehouseId,
-                                    @RequestParam UUID productId,
-                                    @RequestParam(required = false) UUID batchId) {
-        return inventory.balancesFor(warehouseId, productId, batchId);
+    CursorPage<StockBalanceListView> balances(@RequestParam UUID warehouseId,
+                                              @RequestParam(required = false) UUID productId,
+                                              @RequestParam(required = false) UUID batchId,
+                                              @RequestParam(defaultValue = "false") boolean includeEmpty,
+                                              @RequestParam(required = false) String cursor,
+                                              @RequestParam(defaultValue = "50") int limit) {
+        return inventory.balancesFor(warehouseId, productId, batchId, includeEmpty, cursor, limit);
     }
 
     @GetMapping("/movements")
