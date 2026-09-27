@@ -64,12 +64,13 @@ class DirectPurchaseController {
     CursorPage<DirectPurchaseResponse> list(
             @RequestParam UUID organizationId,
             @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID warehouseId,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return purchases.list(organizationId, branchId, supplierId, from, to, cursor, limit);
+        return purchases.list(organizationId, branchId, warehouseId, supplierId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

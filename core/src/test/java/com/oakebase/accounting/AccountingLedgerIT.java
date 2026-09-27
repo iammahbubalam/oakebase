@@ -178,11 +178,11 @@ class AccountingLedgerIT extends AbstractIntegrationTest {
         BigDecimal creditSum = BigDecimal.ZERO;
         BigDecimal founderANet = null;
         for (JsonNode row : rows) {
-            netSum = netSum.add(row.get("net").decimalValue());
-            debitSum = debitSum.add(row.get("debitTotal").decimalValue());
-            creditSum = creditSum.add(row.get("creditTotal").decimalValue());
+            netSum = netSum.add(row.get("net").asDecimal());
+            debitSum = debitSum.add(row.get("debitTotal").asDecimal());
+            creditSum = creditSum.add(row.get("creditTotal").asDecimal());
             if ("3010".equals(row.get("accountCode").stringValue())) {
-                founderANet = row.get("net").decimalValue();
+                founderANet = row.get("net").asDecimal();
             }
         }
         assertThat(netSum).isEqualByComparingTo("0");
@@ -192,7 +192,7 @@ class AccountingLedgerIT extends AbstractIntegrationTest {
         // bank: every touch was a debit — 700000 + 1000000 + 1250000 + 115 + 10
         JsonNode bankBalance = body(perform(get("/api/v1/ledger/accounts/" + acc.get("bank") + "/balance"))
                 .andReturn());
-        assertThat(bankBalance.get("balance").decimalValue()).isEqualByComparingTo("2950125");
+        assertThat(bankBalance.get("balance").asDecimal()).isEqualByComparingTo("2950125");
 
         // the dimension round-trips through the jsonb column
         JsonNode fetched = body(perform(get("/api/v1/journal-entries/" + dimEntry.get("id").stringValue()))

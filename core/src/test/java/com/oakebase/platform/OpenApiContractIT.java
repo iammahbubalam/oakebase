@@ -102,6 +102,12 @@ class OpenApiContractIT extends AbstractIntegrationTest {
         return out;
     }
 
+    /** OpenAPI 3.1 writes one type as a string and several as an array. */
+    private static Set<String> types(JsonNode property) {
+        JsonNode type = property.get("type");
+        return type != null && type.isString() ? Set.of(type.stringValue()) : texts(type);
+    }
+
     private static boolean allowsNull(JsonNode property) {
         JsonNode type = property.get("type");
         if (type != null && type.isArray() && texts(type).contains("null")) {
@@ -163,6 +169,33 @@ class OpenApiContractIT extends AbstractIntegrationTest {
         JsonNode receipt = schema("QuickSaleResponse").at("/properties/receipt");
         assertThat(allowsNull(receipt)).isTrue();
         assertThat(receipt.at("/anyOf/0/$ref").stringValue()).endsWith("/CustomerReceiptResponse");
+    }
+
+    @Test
+    @DisplayName("money and quantities are decimal strings, and no schema anywhere is a JSON number")
+    void decimalsAreStrings() {
+        JsonNode line = schema("SalesOrderLineResponse");
+        JsonNode ordered = line.at("/properties/orderedQuantity");
+        assertThat(types(ordered)).containsExactly("string");
+        assertThat(ordered.get("format").stringValue()).isEqualTo("decimal");
+        assertThat(ordered.get("pattern").stringValue()).isEqualTo("^-?[0-9]+(\\.[0-9]+)?$");
+        // Nullable keeps the decimal shape and adds null.
+        JsonNode price = line.at("/properties/unitPrice");
+        assertThat(types(price)).containsExactlyInAnyOrder("string", "null");
+        assertThat(price.get("format").stringValue()).isEqualTo("decimal");
+
+        List<String> numbers = new ArrayList<>();
+        spec.at("/components/schemas").properties().forEach(model -> {
+            JsonNode properties = model.getValue().get("properties");
+            if (properties != null) {
+                properties.properties().forEach(property -> {
+                    if (property.getValue().toString().contains("\"number\"")) {
+                        numbers.add(model.getKey() + "." + property.getKey());
+                    }
+                });
+            }
+        });
+        assertThat(numbers).as("a JSON number is a float in every browser").isEmpty();
     }
 
     @Test

@@ -152,7 +152,7 @@ class CustomerApiIT extends AbstractIntegrationTest {
                     .as(updated.getResponse().getContentAsString())
                     .isEqualTo(200);
             assertThat(body(updated).get("name").stringValue()).isEqualTo("Rahim Bazar");
-            assertThat(body(updated).get("creditLimit").decimalValue())
+            assertThat(body(updated).get("creditLimit").asDecimal())
                     .isEqualByComparingTo("75000.00");
 
             assertThat(perform(get(CUSTOMERS).param("organizationId", organizationId.toString()))

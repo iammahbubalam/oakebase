@@ -83,13 +83,14 @@ class GoodsReceiptController {
     CursorPage<GoodsReceiptResponse> list(
             @RequestParam UUID organizationId,
             @RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) UUID warehouseId,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) UUID purchaseOrderId,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return receipts.list(organizationId, branchId, supplierId, purchaseOrderId, from, to, cursor, limit);
+        return receipts.list(organizationId, branchId, warehouseId, supplierId, purchaseOrderId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

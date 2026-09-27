@@ -166,13 +166,13 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
         JsonNode response = body(result);
 
         assertThat(response.get("order").get("status").stringValue()).isEqualTo("DELIVERED");
-        assertThat(response.get("delivery").get("lines").get(0).get("quantity").decimalValue())
+        assertThat(response.get("delivery").get("lines").get(0).get("quantity").asDecimal())
                 .isEqualByComparingTo("5");
         assertThat(response.get("invoice").get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(response.get("invoice").get("amountOutstanding").decimalValue())
+        assertThat(response.get("invoice").get("amountOutstanding").asDecimal())
                 .isEqualByComparingTo("0.0000");
         assertThat(response.get("receipt").isNull()).isFalse();
-        assertThat(response.get("receipt").get("amount").decimalValue()).isEqualByComparingTo("375.0000");
+        assertThat(response.get("receipt").get("amount").asDecimal()).isEqualByComparingTo("375.0000");
 
         assertThat(jdbc.queryForObject(
                 "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ?",
@@ -350,16 +350,16 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
                 """.formatted(organization, branch, warehouse, customer, product, baseUom));
         assertThat(sold.getResponse().getStatus()).as(sold.getResponse().getContentAsString()).isEqualTo(201);
         JsonNode invoice = body(sold).get("invoice");
-        assertThat(invoice.get("lines").get(0).get("unitPrice").decimalValue()).isEqualByComparingTo("85");
-        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("170");
+        assertThat(invoice.get("lines").get(0).get("unitPrice").asDecimal()).isEqualByComparingTo("85");
+        assertThat(invoice.get("amountOutstanding").asDecimal()).isEqualByComparingTo("170");
 
         jdbc.update("""
                 INSERT INTO sales.customer_price (organization_id, customer_id, product_id, uom_id, unit_price, effective_from)
                 VALUES (?, ?, ?, ?, 88, TIMESTAMPTZ '2026-09-22 00:00:00+00')
                 """, organization, customer, product, baseUom);
         JsonNode reread = body(perform(get(SALES_INVOICES + "/" + invoice.get("id").stringValue())).andReturn());
-        assertThat(reread.get("lines").get(0).get("unitPrice").decimalValue()).isEqualByComparingTo("85");
-        assertThat(reread.get("amountOutstanding").decimalValue()).isEqualByComparingTo("170");
+        assertThat(reread.get("lines").get(0).get("unitPrice").asDecimal()).isEqualByComparingTo("85");
+        assertThat(reread.get("amountOutstanding").asDecimal()).isEqualByComparingTo("170");
     }
 
     @Test

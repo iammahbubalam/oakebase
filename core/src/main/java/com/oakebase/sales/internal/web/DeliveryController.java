@@ -85,13 +85,14 @@ class DeliveryController {
     @GetMapping
     CursorPage<DeliveryResponse> list(@RequestParam UUID organizationId,
                                       @RequestParam(required = false) UUID branchId,
+                                      @RequestParam(required = false) UUID warehouseId,
                                       @RequestParam(required = false) UUID customerId,
                                       @RequestParam(required = false) UUID salesOrderId,
                                       @RequestParam(required = false) Instant from,
                                       @RequestParam(required = false) Instant to,
                                       @RequestParam(required = false) String cursor,
                                       @RequestParam(defaultValue = "50") int limit) {
-        return deliveries.list(organizationId, branchId, customerId, salesOrderId, from, to, cursor, limit);
+        return deliveries.list(organizationId, branchId, warehouseId, customerId, salesOrderId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

@@ -153,7 +153,7 @@ public class GoodsReceiptService {
         // 404) that it exists in some other organization — the exact oracle rule 16 forbids, and the
         // same defect class WarehouseService.requireRead and InventoryService.requireWarehouseReadable
         // already found and fixed elsewhere in this codebase.
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+        if (!purchaseOrders.canRead(organizationId)) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", command.purchaseOrderId(),
                     Map.of("permission", PurchasingPermission.READ.code(),
                             "scopeType", "ORGANIZATION",
@@ -312,14 +312,16 @@ public class GoodsReceiptService {
      * inclusive.
      */
     @Transactional(readOnly = true)
-    public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID branchId, UUID supplierId, UUID purchaseOrderId, Instant from, Instant to,
-                                   String cursor, int limit) {
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+    public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
+                                   UUID purchaseOrderId, Instant from, Instant to, String cursor, int limit) {
+        // With warehouseId, READ there is enough (core plan 19f.3); without it, the organization's.
+        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
+        if (!authorization.has(PurchasingPermission.READ, scope)) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.goods_receipt", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId, "purchase_order_id", purchaseOrderId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId, "supplier_id", supplierId, "purchase_order_id", purchaseOrderId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, GoodsReceipt> byId = new HashMap<>();
         goodsReceipts.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
@@ -386,15 +388,16 @@ public class GoodsReceiptService {
     }
 
     /** Same READ-then-404 shape as {@code PurchaseOrderService.requireReadable}: confirmed to exist
-     *  only once the caller is known to hold {@code PURCHASING.READ} on its organization, so an
-     *  out-of-scope id and a nonexistent one are indistinguishable (rule 16). */
+     *  only once the caller is known to hold {@code PURCHASING.READ} at its warehouse (an
+     *  organization grant covers it — core plan 19f.3), so an out-of-scope id and a nonexistent one
+     *  are indistinguishable (rule 16). */
     private GoodsReceipt requireReadableGrn(UUID id) {
         GoodsReceipt receipt = goodsReceipts.findById(id)
                 .orElseThrow(() -> DomainException.notFound(GRN_NOT_FOUND, "goods receipt", id));
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(receipt.getOrganizationId()))) {
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.warehouse(receipt.getWarehouseId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", PurchasingPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "WAREHOUSE",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(GRN_NOT_FOUND, "goods receipt", id);
         }

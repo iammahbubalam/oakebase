@@ -161,7 +161,7 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     void createStartsDraft() throws Exception {
         JsonNode order = createOrder(customer, "10", "70.0000");
         assertThat(order.get("status").stringValue()).isEqualTo("DRAFT");
-        assertThat(order.get("lines").get(0).get("orderedQuantity").decimalValue())
+        assertThat(order.get("lines").get(0).get("orderedQuantity").asDecimal())
                 .isEqualByComparingTo("10");
     }
 

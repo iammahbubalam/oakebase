@@ -455,9 +455,9 @@ class SalesIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a caller holding SELL only at a warehouse, with no grant at the order's own "
-            + "organization, cannot tell a real sales order there apart from a nonexistent one")
-    void cannotDeliverWithNoOrganizationVisibilityAtAll() throws Exception {
+    @DisplayName("a caller holding READ and SELL only at another warehouse cannot tell a real sales "
+            + "order apart from a nonexistent one")
+    void cannotDeliverFromAnotherWarehouse() throws Exception {
         UUID orderId = createAndConfirmOrder(organizationA, branchA, warehouseA, customerA);
         String orderJson = asStaff(get(SALES_ORDERS + "/" + orderId)).andReturn()
                 .getResponse().getContentAsString();
@@ -466,10 +466,11 @@ class SalesIsolationIT extends AbstractIntegrationTest {
         UUID blindAccount = TestIdentities.account(jdbc, "blind", organizationA);
         UUID blindRole = TestIdentities.role(jdbc, "SALB", "Blind Sales Staff", organizationA,
                 "SALES.READ", "SALES.SELL");
-        // Warehouse-scoped only — no ORGANIZATION-level assignment at all. doDeliver checks the
-        // order's own organization visibility before it ever checks warehouse-scoped SELL, so this
-        // account fails there first, identically to an order that was never created.
-        TestIdentities.assign(jdbc, blindAccount, blindRole, "WAREHOUSE", warehouseA);
+        // Scoped to the organization's *other* warehouse. A warehouse grant is enough to deliver at
+        // that warehouse (core plan 19f.3), so doDeliver checks READ at the order's own warehouse
+        // before anything else — and this account fails there, identically to an order that was
+        // never created. WarehouseScopedReadIT covers the same account at the right warehouse.
+        TestIdentities.assign(jdbc, blindAccount, blindRole, "WAREHOUSE", warehouseAOther);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
         MvcResult result = mvc.perform(post(DELIVERIES)

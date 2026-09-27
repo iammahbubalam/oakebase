@@ -188,6 +188,17 @@ public class RefreshToken {
     }
 
     /**
+     * Spent by a rotation — not by logout or a family revocation — no longer than {@code grace} ago.
+     *
+     * <p>The only kind of spent token {@code RefreshTokenService} may still honour: a client whose
+     * refresh response was lost, or two tabs refreshing at once, presents the token it just rotated
+     * a few seconds later. A zero grace makes this always false.
+     */
+    public boolean wasRotatedWithin(Duration grace, Instant now) {
+        return replacedBy != null && revokedAt != null && revokedAt.isAfter(now.minus(grace));
+    }
+
+    /**
      * Constant-time comparison. A device id hash is not a secret, but comparing it with
      * {@code equals} makes the check's cost depend on how many leading characters match, and
      * timing oracles are cheap to avoid and tedious to discover.
@@ -228,6 +239,10 @@ public class RefreshToken {
 
     public UUID getFamilyId() {
         return familyId;
+    }
+
+    public UUID getReplacedBy() {
+        return replacedBy;
     }
 
     public String getDeviceLabel() {

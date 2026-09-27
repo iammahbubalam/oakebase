@@ -147,8 +147,14 @@ class AuditLogIT extends AbstractIntegrationTest {
                 {"refreshToken": "%s"}
                 """.formatted(stolen);
 
+        String rotated = mvc.perform(post("/api/v1/auth/refresh").header("X-Device-Id", "device")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse().getContentAsString();
+        // The real client uses its successor, so the replay below is theft even inside the 30-second
+        // retry grace (plan 19f.2), which only covers a successor nobody has used yet.
         mvc.perform(post("/api/v1/auth/refresh").header("X-Device-Id", "device")
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"refreshToken": "%s"}
+                        """.formatted(com.jayway.jsonpath.JsonPath.<String>read(rotated, "$.refreshToken"))));
         mvc.perform(post("/api/v1/auth/refresh").header("X-Device-Id", "device")
                 .contentType(MediaType.APPLICATION_JSON).content(body));
 

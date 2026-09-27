@@ -186,8 +186,8 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         assertThat(firstDelivery.getResponse().getStatus()).isEqualTo(201);
         JsonNode delivery1 = body(firstDelivery);
         JsonNode line1 = delivery1.get("lines").get(0);
-        assertThat(line1.get("quantity").decimalValue()).isEqualByComparingTo("6");
-        assertThat(line1.get("unitCost").decimalValue()).isEqualByComparingTo("50.0000");
+        assertThat(line1.get("quantity").asDecimal()).isEqualByComparingTo("6");
+        assertThat(line1.get("unitCost").asDecimal()).isEqualByComparingTo("50.0000");
         assertThat(line1.get("batchId").isNull()).isTrue();
 
         assertThat(ledger.accountBalance(cogsAccount, null)).isEqualByComparingTo("300.0000");
@@ -201,7 +201,7 @@ class DeliveryApiIT extends AbstractIntegrationTest {
 
         JsonNode afterFirst = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(afterFirst.get("status").stringValue()).isEqualTo("PARTIALLY_DELIVERED");
-        assertThat(afterFirst.get("lines").get(0).get("deliveredQuantity").decimalValue())
+        assertThat(afterFirst.get("lines").get(0).get("deliveredQuantity").asDecimal())
                 .isEqualByComparingTo("6");
 
         MvcResult secondDelivery = deliver(orderId, lineId, "4");
@@ -215,7 +215,7 @@ class DeliveryApiIT extends AbstractIntegrationTest {
 
         JsonNode afterSecond = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(afterSecond.get("status").stringValue()).isEqualTo("DELIVERED");
-        assertThat(afterSecond.get("lines").get(0).get("deliveredQuantity").decimalValue())
+        assertThat(afterSecond.get("lines").get(0).get("deliveredQuantity").asDecimal())
                 .isEqualByComparingTo("10");
 
         assertThat(ledger.trialBalance(organization, null, null).stream()
@@ -258,10 +258,10 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode delivery = body(result);
         assertThat(delivery.get("lines")).hasSize(1);
-        assertThat(delivery.get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("7");
+        assertThat(delivery.get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("7");
 
         JsonNode afterDelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
-        assertThat(afterDelivery.get("lines").get(0).get("deliveredQuantity").decimalValue())
+        assertThat(afterDelivery.get("lines").get(0).get("deliveredQuantity").asDecimal())
                 .isEqualByComparingTo("7");
     }
 
@@ -313,9 +313,9 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         BigDecimal totalQuantity = BigDecimal.ZERO;
         BigDecimal totalCost = BigDecimal.ZERO;
         for (JsonNode line : delivery.get("lines")) {
-            totalQuantity = totalQuantity.add(line.get("quantity").decimalValue());
-            totalCost = totalCost.add(line.get("quantity").decimalValue()
-                    .multiply(line.get("unitCost").decimalValue()));
+            totalQuantity = totalQuantity.add(line.get("quantity").asDecimal());
+            totalCost = totalCost.add(line.get("quantity").asDecimal()
+                    .multiply(line.get("unitCost").asDecimal()));
         }
         assertThat(totalQuantity).isEqualByComparingTo("8");
         // 5 * 200 + 3 * 220 = 1000 + 660 = 1660

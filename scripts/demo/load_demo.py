@@ -30,6 +30,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -215,7 +216,7 @@ def set_price(api, organization, product, price):
         if e.status != 404:
             raise
         current = None
-    if current is not None and float(current["price"]) == float(price):
+    if current is not None and Decimal(str(current["price"])) == Decimal(str(price)):
         return
     api.put(f"/api/v1/products/{product}/price", {"organizationId": organization, "price": price},
             if_match=None if current is None else current["version"])
@@ -365,7 +366,7 @@ def main():
     def deliver(tag, order, fraction, slot):
         return api.post("/api/v1/deliveries", {
             "salesOrderId": order["id"], "occurredAt": tl.at(slot),
-            "lines": [{"salesOrderLineId": line["id"], "quantity": str(round(float(line["orderedQuantity"]) * fraction))}
+            "lines": [{"salesOrderLineId": line["id"], "quantity": str(round(Decimal(line["orderedQuantity"]) * Decimal(str(fraction))))}
                       for line in order["lines"]]}, key=f"delivery:{tag}")
 
     def invoice(tag, customer, delivery, slot):
@@ -385,7 +386,7 @@ def main():
     paid_invoice = invoice("paid", "SHOP-UTTARA", deliver("paid", paid, 1, 9), 10)
     api.post("/api/v1/customer-receipts", {
         "organizationId": o, "branchId": branches["DHK"], "customerId": customers["SHOP-UTTARA"],
-        "amount": str(sum(float(line["quantity"]) * float(line["unitPrice"]) for line in paid_invoice["lines"])),
+        "amount": str(sum(Decimal(line["quantity"]) * Decimal(line["unitPrice"]) for line in paid_invoice["lines"]).quantize(Decimal("0.0001"))),
         "paymentMethod": "MOBILE_BANKING", "reference": "bKash TX8841", "occurredAt": tl.at(11),
         "paidDocumentType": "SALES_INVOICE", "paidDocumentId": paid_invoice["id"]}, key="receipt:paid")
     unpaid = sales_order("unpaid", "REST-KACCHI", [("NOOD-8", 30), ("SALT-1", 40)], 9)
@@ -414,14 +415,16 @@ def main():
     step("sales orders at every stage (draft, confirmed, part-delivered, paid, unpaid, cancelled, closed, dairy) "
          "and 3 counter sales")
 
-    # ---- people: roles scoped the way authorization reads them today
+    # ---- people. Warehouse staff hold their grants at their warehouse only (core plan 19f.3):
+    # they sell, deliver, receive and read documents there, and see no other warehouse's.
     def role(code, name, permissions):
         return api.post(f"/api/v1/roles?organizationId={o}", {"code": code, "name": name, "permissions": permissions},
                         key=f"role:{code}")["id"]
 
     def assign(account, role_id, scope_type, scope_id):
         try:
-            api.post(f"/api/v1/users/{account}/roles", {"roleId": role_id, "scopeType": scope_type, "scopeId": scope_id})
+            api.post(f"/api/v1/users/{account}/roles", {"roleId": role_id, "scopeType": scope_type, "scopeId": scope_id},
+                     key=f"assign:{account}:{role_id}:{scope_id}")
         except ApiError as e:
             if e.code != "IDENTITY.ASSIGNMENT_EXISTS":
                 raise
@@ -432,9 +435,10 @@ def main():
             "CATALOG.CATEGORY_READ", "CATALOG.PRICE_READ", "CATALOG.UOM_READ", "CUSTOMER.READ", "CUSTOMER.MANAGE",
             "SUPPLIER.READ", "SALES.READ", "SALES.MANAGE", "SALES.MANAGE_PRICES", "PURCHASING.READ",
             "PURCHASING.MANAGE", "PURCHASING.APPROVE", "INVENTORY.READ"]),
-        "COUNTER": role("COUNTER", "Counter Sales", ["SALES.SELL", "SALES.RECEIVE", "INVENTORY.READ"]),
+        "COUNTER": role("COUNTER", "Counter Sales", ["SALES.READ", "SALES.SELL", "SALES.RECEIVE", "INVENTORY.READ"]),
         "STOREKEEPER": role("STOREKEEPER", "Storekeeper", [
-            "INVENTORY.READ", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "PURCHASING.RECEIVE"]),
+            "INVENTORY.READ", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "PURCHASING.READ", "PURCHASING.RECEIVE",
+            "SALES.READ", "SALES.SELL"]),
         "ACCOUNTANT": role("ACCOUNTANT", "Accountant", [
             "ACCOUNTING.READ", "ACCOUNTING.POST", "ACCOUNTING.CLOSE_PERIOD", "SALES.READ", "SALES.RECEIVE",
             "PURCHASING.READ", "PURCHASING.INVOICE", "PURCHASING.PAY", "CUSTOMER.READ", "SUPPLIER.READ",

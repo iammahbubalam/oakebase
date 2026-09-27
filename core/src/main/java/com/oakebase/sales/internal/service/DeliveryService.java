@@ -198,10 +198,10 @@ public class DeliveryService {
         // this, a caller holding SELL at their own warehouse could probe any sales order id and
         // learn from a plain 403 that it exists in some other organization — the exact oracle rule
         // 16 forbids, mirrored from GoodsReceiptService.doReceive's identical check.
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(order.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(order.getWarehouseId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", command.salesOrderId(),
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "WAREHOUSE",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", command.salesOrderId());
         }
@@ -605,21 +605,23 @@ public class DeliveryService {
 
     /**
      * The organization's deliveries, newest first by {@code (occurred_at, id)} (core plan 18e).
-     * All-or-nothing by organization scope, like the single read: out of scope reads as an empty
-     * page, indistinguishable from "none yet" (rule 16). Filters combine; {@code from}/{@code to}
-     * are inclusive. Reversals are deliveries too and appear with their {@code reversalOfId}.
+     * With {@code warehouseId}, that warehouse's only, and {@code READ} there is enough; without it,
+     * {@code READ} at the organization (core plan 19f.3). Out of scope reads as an empty page,
+     * indistinguishable from "none yet" (rule 16). Filters combine; {@code from}/{@code to} are
+     * inclusive. Reversals are deliveries too and appear with their {@code reversalOfId}.
      */
     @Transactional(readOnly = true)
-    public CursorPage<DeliveryResponse> list(UUID organizationId, UUID branchId, UUID customerId,
+    public CursorPage<DeliveryResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
                                              UUID salesOrderId, Instant from, Instant to, String cursor,
                                              int limit) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
+        if (!authorization.has(SalesPermission.READ, scope)) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.delivery", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId,
-                        "sales_order_id", salesOrderId),
+                DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId,
+                        "customer_id", customerId, "sales_order_id", salesOrderId),
                 from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, Delivery> byId = new HashMap<>();
@@ -670,15 +672,16 @@ public class DeliveryService {
     }
 
     /** Same READ-then-404 shape as {@code SalesOrderService.requireReadable}: confirmed to exist
-     *  only once the caller is known to hold {@code SALES.READ} on this delivery's organization, so
-     *  an out-of-scope id and a nonexistent one are indistinguishable (rule 16). */
+     *  only once the caller is known to hold {@code SALES.READ} at this delivery's warehouse (an
+     *  organization grant covers it), so an out-of-scope id and a nonexistent one are
+     *  indistinguishable (rule 16). */
     private Delivery requireReadable(UUID id) {
         Delivery delivery = deliveries.findById(id)
                 .orElseThrow(() -> DomainException.notFound(DELIVERY_NOT_FOUND, "delivery", id));
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(delivery.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(delivery.getWarehouseId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "WAREHOUSE",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(DELIVERY_NOT_FOUND, "delivery", id);
         }

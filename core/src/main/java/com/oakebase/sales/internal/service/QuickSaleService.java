@@ -145,7 +145,9 @@ public class QuickSaleService {
 
         // Before any lock is taken — see this class's own javadoc.
         authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));
-        authorization.require(SalesPermission.READ, ScopeRef.organization(command.organizationId()));
+        // READ where the sale happens, not across the organization (core plan 19f.3): a counter
+        // cashier sees their own warehouse's documents, not every branch's.
+        authorization.require(SalesPermission.READ, ScopeRef.warehouse(command.warehouseId()));
         if (paysNow) {
             authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
         }
@@ -179,7 +181,7 @@ public class QuickSaleService {
         List<SalesInvoiceLineCommand> invoiceLines = delivery.getLines().stream()
                 .map(line -> new SalesInvoiceLineCommand(line.getId(), line.getQuantity(), null))
                 .toList();
-        SalesInvoice invoice = invoices.doRecord(new RecordSalesInvoiceCommand(
+        SalesInvoice invoice = invoices.doRecordOwnDelivery(new RecordSalesInvoiceCommand(
                 command.organizationId(), command.branchId(), customerId,
                 command.occurredAt(), command.memo(), invoiceLines), invoiceNo);
 

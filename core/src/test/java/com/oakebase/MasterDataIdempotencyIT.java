@@ -126,6 +126,13 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","startsOn":"2026-10-01","memo":"%s",
                  "slots":[{"kind":"DAILY","productId":"%s","uomId":"%s","quantity":1}]}"""
                 .formatted(o, branch, warehouse, customer, t, product, litre)));
+        // Core plan 19f, open question 8: the company itself, and a role grant.
+        all.add(new Create("organization", "/api/v1/organizations", t -> """
+                {"code":"%s","name":"Company %s"}""".formatted(t, t)));
+        UUID grantee = TestIdentities.account(jdbc, "grantee", org);
+        all.add(new Create("role assignment", "/api/v1/users/" + grantee + "/roles", t -> """
+                {"roleId":"%s","scopeType":"WAREHOUSE","scopeId":"%s"}"""
+                .formatted(TestIdentities.role(jdbc, "AS", "Role " + t, org, "INVENTORY.READ"), warehouse)));
         return all;
     }
 

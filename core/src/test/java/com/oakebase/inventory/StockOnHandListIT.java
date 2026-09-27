@@ -128,7 +128,7 @@ class StockOnHandListIT extends AbstractIntegrationTest {
             JsonNode page = page(params.toArray(String[]::new));
             page.get("items").forEach(item -> rows.add(item.get("productCode").stringValue() + "/"
                     + (item.get("batchId").isNull() ? "-" : item.get("batchId").stringValue().equals(gheeLot1.toString())
-                    ? "LOT-1" : "LOT-2") + " " + item.get("quantityOnHand").decimalValue().stripTrailingZeros().toPlainString()));
+                    ? "LOT-1" : "LOT-2") + " " + item.get("quantityOnHand").asDecimal().stripTrailingZeros().toPlainString()));
             cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").stringValue();
             assertThat(++pages).isLessThan(10);
         } while (cursor != null);
@@ -142,8 +142,8 @@ class StockOnHandListIT extends AbstractIntegrationTest {
 
         JsonNode first = page("limit", "1").get("items").get(0);
         assertThat(first.get("productName").stringValue()).isEqualTo("Fresh Milk");
-        assertThat(first.get("quantityReserved").decimalValue()).isEqualByComparingTo("5");
-        assertThat(first.get("totalValue").decimalValue()).isEqualByComparingTo("2000");
+        assertThat(first.get("quantityReserved").asDecimal()).isEqualByComparingTo("5");
+        assertThat(first.get("totalValue").asDecimal()).isEqualByComparingTo("2000");
     }
 
     @Test

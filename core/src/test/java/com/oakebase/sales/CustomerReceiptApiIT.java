@@ -218,7 +218,7 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
 
         JsonNode invoiceAfter = body(perform(get(SALES_INVOICES + "/" + invoiceId)).andReturn());
         assertThat(invoiceAfter.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(invoiceAfter.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(invoiceAfter.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
 
         assertThat(ledger.trialBalance(organization, null, null).stream()
                         .map(row -> row.net()).reduce(BigDecimal.ZERO, BigDecimal::add))
@@ -234,13 +234,13 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
         JsonNode afterFirst = body(perform(get(SALES_INVOICES + "/" + invoiceId)).andReturn());
         assertThat(afterFirst.get("paymentStatus").stringValue()).isEqualTo("PARTIALLY_PAID");
-        assertThat(afterFirst.get("amountOutstanding").decimalValue()).isEqualByComparingTo("300.0000");
+        assertThat(afterFirst.get("amountOutstanding").asDecimal()).isEqualByComparingTo("300.0000");
 
         MvcResult second = pay(customer, new BigDecimal("300.0000"), invoiceId);
         assertThat(second.getResponse().getStatus()).isEqualTo(201);
         JsonNode afterSecond = body(perform(get(SALES_INVOICES + "/" + invoiceId)).andReturn());
         assertThat(afterSecond.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(afterSecond.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(afterSecond.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
     }
 
     @Test

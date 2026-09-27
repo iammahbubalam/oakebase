@@ -184,7 +184,7 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
         JsonNode lines = body(statement);
         assertThat(lines).hasSize(2);
         assertThat(lines.get(0).get("documentType").stringValue()).isEqualTo("SALES_INVOICE");
-        assertThat(lines.get(0).get("amountOutstanding").decimalValue()).isEqualByComparingTo("400.0000");
+        assertThat(lines.get(0).get("amountOutstanding").asDecimal()).isEqualByComparingTo("400.0000");
         assertThat(lines.get(1).get("documentType").stringValue()).isEqualTo("RECEIPT");
         assertThat(lines.get(1).get("settledDocumentType").stringValue()).isEqualTo("SALES_INVOICE");
     }

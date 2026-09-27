@@ -25,7 +25,7 @@ honest, a false `[test]` buys false confidence. `[test]` build fails · `[db]` d
 10. `[config]` **All schema through Flyway.** `ddl-auto` stays `validate` forever.
 11. `[review]` **Entities are never exposed by controllers.** DTOs are records.
 12. `[plan 02]` **Authorization checks permission AND scope**, at the application service boundary — never only in a controller.
-13. `[plan 03]` **Every state-changing endpoint accepts `Idempotency-Key`.**
+13. `[test]` **Every state-changing endpoint is safe to retry.** Document writes *require* `Idempotency-Key`; master-data creates *accept* it; master-data updates require `If-Match`; lifecycle transitions cannot apply twice.
 14. `[review]` **Every event handler is idempotent.** Delivery is at-least-once.
 15. `[review]` **No secret in any committed file.** No hardcoded fallback signing secret — absent secret means refuse to start.
 16. `[plan 02]` **Out-of-scope entities return 404, not 403** — with the same error code as a nonexistent id, or the pair still reveals which ids are real.

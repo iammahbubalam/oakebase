@@ -6,6 +6,7 @@ import com.oakebase.identity.internal.persistence.RefreshTokenRepository;
 import com.oakebase.identity.internal.security.TokenHashing;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,16 +43,24 @@ public class RefreshTokenService {
      */
     private final Duration maxFamilyLifetime;
 
+    /**
+     * How long a token just rotated may be presented again without reading as theft — see
+     * {@link #retryWithinGrace}. Zero restores the strict rule: any second presentation revokes.
+     */
+    private final Duration reuseGrace;
+
     RefreshTokenService(RefreshTokenRepository tokens, SessionRevocations revocations,
                         AuditLog audit,
                         @Value("${oakebase.security.jwt.refresh-ttl}") Duration ttl,
                         @Value("${oakebase.security.jwt.session-max-lifetime}")
-                        Duration maxFamilyLifetime) {
+                        Duration maxFamilyLifetime,
+                        @Value("${oakebase.security.jwt.refresh-reuse-grace}") Duration reuseGrace) {
         this.tokens = tokens;
         this.revocations = revocations;
         this.audit = audit;
         this.ttl = ttl;
         this.maxFamilyLifetime = maxFamilyLifetime;
+        this.reuseGrace = reuseGrace;
     }
 
     /**
@@ -113,6 +122,11 @@ public class RefreshTokenService {
         // successor. The only way this happens is that a copy was kept, so the whole lineage goes:
         // revoking just this row would leave the thief's copy of the *successor* working.
         if (token.isSpent()) {
+            // Unless it is the client itself retrying seconds later — see retryWithinGrace.
+            RefreshToken retried = retryWithinGrace(token, deviceId);
+            if (retried != null) {
+                return branch(retried, ip);
+            }
             // Committed in its own transaction, precisely so it survives the exception below.
             int revoked = revocations.revokeFamily(token.getFamilyId());
             log.warn("refresh token reuse detected for account {} — revoked {} tokens in family {}",
@@ -166,6 +180,14 @@ public class RefreshTokenService {
         // cannot be won twice. A caller that loses here presented a token another request had
         // already spent between our read and now — which is a reuse, and is treated as one.
         if (tokens.claimForRotation(token.getTokenHash(), Instant.now()) == 0) {
+            // The winner has committed by now — the conditional update waited for its row lock —
+            // so the token re-read here names the successor it was rotated into. Two tabs of the
+            // same browser refreshing at once land here, and are a retry, not a theft.
+            RefreshToken current = tokens.findByTokenHash(token.getTokenHash()).orElse(token);
+            RefreshToken retried = retryWithinGrace(current, deviceId);
+            if (retried != null) {
+                return branch(retried, ip);
+            }
             int revoked = revocations.revokeFamily(token.getFamilyId());
             log.warn("lost the rotation race for account {} — treating as reuse, "
                     + "revoked {} tokens in family {}",
@@ -181,6 +203,47 @@ public class RefreshTokenService {
                 token.successor(TokenHashing.sha256(raw), ip, ttl, maxFamilyLifetime));
         tokens.linkReplacement(token.getId(), successor.getId());
 
+        return new Rotation(token.getAccountId(), raw);
+    }
+
+    /**
+     * The one kind of spent token still honoured: rotated (not revoked) within {@link #reuseGrace},
+     * presented from the same device, and whose successor is <strong>still unused and live</strong>.
+     *
+     * <p>That last condition is what keeps reuse detection intact. A response lost on a mobile
+     * network, or two browser tabs refreshing together, re-present the token before anyone has used
+     * its successor — nobody holds the successor, or the other tab is about to. A thief replaying a
+     * copied token after the real client has moved on finds the successor already spent, and the
+     * family is revoked exactly as before. So is any presentation after logout, which revokes the
+     * successor too. This is the refresh-token "reuse interval" of Auth0 and the rotation grace
+     * period of Okta (30 seconds there too), with the successor check added.
+     *
+     * @return the token to branch from, or {@code null} when the strict rule applies
+     */
+    private @Nullable RefreshToken retryWithinGrace(RefreshToken token, String deviceId) {
+        Instant now = Instant.now();
+        if (!token.wasRotatedWithin(reuseGrace, now) || !token.isFromDevice(TokenHashing.sha256(deviceId))
+                || token.familyLifetimeExceeded(maxFamilyLifetime)) {
+            return null;
+        }
+        boolean successorUnused = tokens.findById(token.getReplacedBy())
+                .filter(successor -> successor.isUsable())
+                .isPresent();
+        return successorUnused ? token : null;
+    }
+
+    /**
+     * A second successor of a token already rotated — the family briefly has two live branches, one
+     * per retry, each single-use from here on. Audited, so a retry that was in fact a theft is still
+     * on record against the family.
+     */
+    private Rotation branch(RefreshToken token, String ip) {
+        String raw = TokenHashing.newToken();
+        tokens.save(token.successor(TokenHashing.sha256(raw), ip, ttl, maxFamilyLifetime));
+        log.info("refresh retried within the grace window for account {} in family {}",
+                token.getAccountId(), token.getFamilyId());
+        audit.record("IDENTITY.REFRESH_RETRY_ACCEPTED", "ACCOUNT", token.getAccountId(),
+                java.util.Map.of("familyId", token.getFamilyId().toString()));
         return new Rotation(token.getAccountId(), raw);
     }
 

@@ -56,7 +56,8 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
   that separately requires `ROLE_READ`. A caller holding `ROLE_MANAGE` but not `ROLE_READ` gets a
   committed write followed by a 403 — looks like failure, wasn't. Fix: return the view without the
   extra permission check, the way `RoleAssignmentService.assign` already does.
-- [ ] No idempotency or grace window on `/auth/refresh`. A dropped response (mobile network hiccup)
+- [x] ~~No idempotency or grace window on `/auth/refresh`.~~ Done 2026-09-28, plan 19f.2: a 30-second
+  retry grace while the successor is unused. Original entry: A dropped response (mobile network hiccup)
   reads as token theft — revokes the whole session family, forces re-login. This is exactly the
   population plan 02 was written for ("field staff work from phones"). **Depends on:** the Phase 3
   platform-wide idempotency mechanism (see `PROGRESS.md`'s Phase 3 checklist) — could also be a

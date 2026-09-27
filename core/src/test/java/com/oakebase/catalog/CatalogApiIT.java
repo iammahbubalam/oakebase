@@ -196,7 +196,7 @@ class CatalogApiIT extends AbstractIntegrationTest {
 
             assertThat(created.getResponse().getStatus()).isEqualTo(201);
             JsonNode view = body(created);
-            assertThat(view.get("rate").decimalValue()).isEqualByComparingTo("15.00");
+            assertThat(view.get("rate").asDecimal()).isEqualByComparingTo("15.00");
             assertThat(view.get("priceInclusive").asBoolean()).isTrue();
 
             UUID id = UUID.fromString(view.get("id").stringValue());
@@ -209,7 +209,7 @@ class CatalogApiIT extends AbstractIntegrationTest {
                     .andReturn();
 
             assertThat(updated.getResponse().getStatus()).isEqualTo(200);
-            assertThat(body(updated).get("rate").decimalValue()).isEqualByComparingTo("10.00");
+            assertThat(body(updated).get("rate").asDecimal()).isEqualByComparingTo("10.00");
         }
 
         @Test
@@ -798,7 +798,7 @@ class CatalogApiIT extends AbstractIntegrationTest {
                                         """.formatted(organizationId)))
                         .andReturn();
                 assertThat(second.getResponse().getStatus()).isEqualTo(200);
-                assertThat(body(second).get("price").decimalValue()).isEqualByComparingTo("12.50");
+                assertThat(body(second).get("price").asDecimal()).isEqualByComparingTo("12.50");
                 assertThat(body(second).get("version").asLong()).isEqualTo(1);
 
                 Integer rowCount = jdbc.queryForObject(

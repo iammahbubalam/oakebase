@@ -261,8 +261,8 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         JsonNode receipt = receive(orderId, lineId, new BigDecimal("10"), new BigDecimal("1200.0000"));
         // 10 cases * 12 = 120 base units; 1200/case / 12 = 100.0000/unit — cost moves opposite quantity.
         JsonNode receiptLine = receipt.get("lines").get(0);
-        assertThat(receiptLine.get("quantity").decimalValue()).isEqualByComparingTo("120");
-        assertThat(receiptLine.get("unitCost").decimalValue()).isEqualByComparingTo("100.0000");
+        assertThat(receiptLine.get("quantity").asDecimal()).isEqualByComparingTo("120");
+        assertThat(receiptLine.get("unitCost").asDecimal()).isEqualByComparingTo("100.0000");
         UUID batchId = UUID.fromString(receiptLine.get("batchId").stringValue());
         // Day-lot derivation: no batchNo was supplied.
         assertThat(jdbc.queryForObject("select batch_no from inventory.batch where id = ?",
@@ -287,14 +287,14 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         JsonNode invoice = body(invoiceResult);
         // dueDate omitted -> derived from the supplier's own 30-day terms.
         assertThat(invoice.get("dueDate").stringValue()).isEqualTo("2026-10-21");
-        assertThat(invoice.get("lines").get(0).get("taxAmount").decimalValue()).isEqualByComparingTo("1800.0000");
+        assertThat(invoice.get("lines").get(0).get("taxAmount").asDecimal()).isEqualByComparingTo("1800.0000");
 
         // GRNI fully cleared: credited 12000 at receipt, debited 12000 by this exactly-matched invoice.
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
         assertThat(ledger.accountBalance(vatInputAccount, null)).isEqualByComparingTo("1800.0000");
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("-13800.0000");
         assertThat(invoice.get("paymentStatus").stringValue()).isEqualTo("UNPAID");
-        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("13800.0000");
+        assertThat(invoice.get("amountOutstanding").asDecimal()).isEqualByComparingTo("13800.0000");
 
         UUID invoiceId = UUID.fromString(invoice.get("id").stringValue());
         MvcResult paymentResult = postJson(SUPPLIER_PAYMENTS, key(), """
@@ -309,7 +309,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         JsonNode invoiceAfterPayment = body(perform(get(SUPPLIER_INVOICES + "/" + invoiceId)).andReturn());
         assertThat(invoiceAfterPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(invoiceAfterPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(invoiceAfterPayment.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
 
         assertThat(ledger.trialBalance(organization, null, null).stream()
                         .map(row -> row.net()).reduce(BigDecimal.ZERO, BigDecimal::add))
@@ -332,9 +332,9 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode purchase = body(result);
-        assertThat(purchase.get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("24");
+        assertThat(purchase.get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("24");
         assertThat(purchase.get("paymentStatus").stringValue()).isEqualTo("UNPAID");
-        assertThat(purchase.get("amountOutstanding").decimalValue()).isEqualByComparingTo("1200.0000");
+        assertThat(purchase.get("amountOutstanding").asDecimal()).isEqualByComparingTo("1200.0000");
 
         assertThat(ledger.accountBalance(inventoryAccount, null))
                 .isEqualByComparingTo(inventoryBefore.add(new BigDecimal("1200.0000")));
@@ -356,7 +356,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         JsonNode afterFirstPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
         assertThat(afterFirstPayment.get("paymentStatus").stringValue()).isEqualTo("PARTIALLY_PAID");
-        assertThat(afterFirstPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("500.0000");
+        assertThat(afterFirstPayment.get("amountOutstanding").asDecimal()).isEqualByComparingTo("500.0000");
 
         // Paying more than what's left is refused outright, nothing written.
         MvcResult overpay = postJson(SUPPLIER_PAYMENTS, key(), """
@@ -378,7 +378,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         JsonNode afterSecondPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
         assertThat(afterSecondPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(afterSecondPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(afterSecondPayment.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
 
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo(apBefore);
         assertThat(ledger.accountBalance(cashAccount, null))
@@ -808,7 +808,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(reversed.getResponse().getStatus()).isEqualTo(201);
         JsonNode mirror = body(reversed);
         assertThat(mirror.get("reversalOfId").stringValue()).isEqualTo(receiptId.toString());
-        assertThat(mirror.get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("-120");
+        assertThat(mirror.get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("-120");
 
         assertThat(jdbc.queryForObject(
                 "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ? and batch_id = ?",
@@ -816,7 +816,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
 
         JsonNode orderAfterReversal = body(perform(get(PURCHASE_ORDERS + "/" + orderId)).andReturn());
-        assertThat(orderAfterReversal.get("lines").get(0).get("receivedQuantity").decimalValue())
+        assertThat(orderAfterReversal.get("lines").get(0).get("receivedQuantity").asDecimal())
                 .isEqualByComparingTo("0");
         assertThat(orderAfterReversal.get("status").stringValue()).isEqualTo("APPROVED");
 
@@ -1012,16 +1012,16 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(statement).hasSize(4);
         assertThat(statement.get(0).get("documentType").stringValue()).isEqualTo("DIRECT_PURCHASE");
         assertThat(statement.get(0).get("documentId").stringValue()).isEqualTo(purchase1.toString());
-        assertThat(statement.get(0).get("amount").decimalValue()).isEqualByComparingTo("1000.0000");
-        assertThat(statement.get(0).get("amountOutstanding").decimalValue()).isEqualByComparingTo("300.0000");
+        assertThat(statement.get(0).get("amount").asDecimal()).isEqualByComparingTo("1000.0000");
+        assertThat(statement.get(0).get("amountOutstanding").asDecimal()).isEqualByComparingTo("300.0000");
         assertThat(statement.get(1).get("documentType").stringValue()).isEqualTo("PAYMENT");
-        assertThat(statement.get(1).get("amount").decimalValue()).isEqualByComparingTo("700.0000");
+        assertThat(statement.get(1).get("amount").asDecimal()).isEqualByComparingTo("700.0000");
         assertThat(statement.get(1).get("settledDocumentType").stringValue()).isEqualTo("DIRECT_PURCHASE");
         assertThat(statement.get(1).get("settledDocumentId").stringValue()).isEqualTo(purchase1.toString());
         assertThat(statement.get(2).get("documentType").stringValue()).isEqualTo("DIRECT_PURCHASE");
         assertThat(statement.get(2).get("documentId").stringValue()).isEqualTo(purchase2.toString());
-        assertThat(statement.get(2).get("amount").decimalValue()).isEqualByComparingTo("300.0000");
-        assertThat(statement.get(2).get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(statement.get(2).get("amount").asDecimal()).isEqualByComparingTo("300.0000");
+        assertThat(statement.get(2).get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
         assertThat(statement.get(3).get("documentType").stringValue()).isEqualTo("PAYMENT");
         assertThat(statement.get(3).get("settledDocumentId").stringValue()).isEqualTo(purchase2.toString());
     }
@@ -1127,7 +1127,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         JsonNode purchase = body(created);
         UUID purchaseId = UUID.fromString(purchase.get("id").stringValue());
         // Rounded once at the source: 1.000001 -> 1.0000, not left as a 10-decimal figure.
-        assertThat(purchase.get("amountOutstanding").decimalValue()).isEqualByComparingTo("1.0000");
+        assertThat(purchase.get("amountOutstanding").asDecimal()).isEqualByComparingTo("1.0000");
 
         MvcResult payment = postJson(SUPPLIER_PAYMENTS, key(), """
                 {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":1.0000,
@@ -1138,6 +1138,6 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         JsonNode afterPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
         assertThat(afterPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(afterPayment.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0.0000");
+        assertThat(afterPayment.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
     }
 }

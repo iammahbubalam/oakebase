@@ -90,6 +90,15 @@ class RefreshTokenIT extends AbstractIntegrationTest {
         return count == null ? 0 : count;
     }
 
+    /** Moves this account's spent tokens a minute into the past — beyond the 30-second grace. */
+    private void pastTheGraceWindow(String username) {
+        jdbc.update("""
+                UPDATE identity.refresh_token t SET revoked_at = t.revoked_at - interval '1 minute'
+                FROM identity.account a
+                WHERE a.id = t.account_id AND a.username = ? AND t.revoked_at IS NOT NULL
+                """, username);
+    }
+
     // ---------------------------------------------------------------- storage
 
     @Nested
@@ -158,12 +167,14 @@ class RefreshTokenIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("the presented token is dead immediately — refresh is single use")
+        @DisplayName("the presented token is dead once the grace window has passed — refresh is single use")
         void isSingleUse() throws Exception {
             // This is what shrinks the window in which any one value is valid from thirty days to
-            // the minutes between two refreshes.
-            String token = createAndLogin();
+            // the minutes between two refreshes — thirty seconds, strictly, for a retry.
+            String username = createAccount();
+            String token = loginAs(username, DEVICE);
             refreshOk(token, DEVICE);
+            pastTheGraceWindow(username);
 
             refresh(token, DEVICE).andExpect(status().isUnauthorized());
         }
@@ -212,7 +223,10 @@ class RefreshTokenIT extends AbstractIntegrationTest {
             // discarded it on receiving a successor — so the only explanation is a kept copy.
             String username = createAccount();
             String stolen = loginAs(username, DEVICE);
-            String live = refreshOk(stolen, DEVICE);
+            String next = refreshOk(stolen, DEVICE);
+            // The real client moves on — its successor is used — so a replay of the copy is theft
+            // even inside the grace window.
+            String live = refreshOk(next, DEVICE);
 
             refresh(stolen, DEVICE).andExpect(status().isUnauthorized());
 
@@ -256,7 +270,7 @@ class RefreshTokenIT extends AbstractIntegrationTest {
         @DisplayName("every failure answers identically")
         void failuresAreIndistinguishable() throws Exception {
             String token = loginAs(createAccount(), DEVICE);
-            refreshOk(token, DEVICE);
+            refreshOk(refreshOk(token, DEVICE), DEVICE);
 
             String spent = code(refresh(token, DEVICE));
             String unknown = code(refresh("a-token-that-never-existed", DEVICE));
@@ -270,6 +284,86 @@ class RefreshTokenIT extends AbstractIntegrationTest {
 
         private String code(ResultActions actions) throws Exception {
             return JsonPath.read(actions.andReturn().getResponse().getContentAsString(), "$.code");
+        }
+    }
+
+    // ---------------------------------------------------------------- grace
+
+    @Nested
+    @DisplayName("a retry within the grace window (plan 19f.2)")
+    class Grace {
+
+        @Test
+        @DisplayName("a refresh whose response was lost can be retried with the same token")
+        void retryAfterALostResponse() throws Exception {
+            // A phone on a weak network: the server rotated, the answer never arrived, the app
+            // tries again with the only token it has. Before 19f.2 this signed the user out.
+            String token = loginAs(createAccount(), DEVICE);
+            refreshOk(token, DEVICE); // response "lost"
+
+            String retried = refreshOk(token, DEVICE);
+
+            assertThat(retried).isNotEqualTo(token);
+            refresh(retried, DEVICE).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("two tabs refreshing the same token both carry on")
+        void twoTabs() throws Exception {
+            String token = loginAs(createAccount(), DEVICE);
+
+            String tabA = refreshOk(token, DEVICE);
+            String tabB = refreshOk(token, DEVICE);
+
+            refresh(tabA, DEVICE).andExpect(status().isOk());
+            refresh(tabB, DEVICE).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("a retry from another device is still theft: the family goes")
+        void otherDevice() throws Exception {
+            String username = createAccount();
+            String token = loginAs(username, DEVICE);
+            String next = refreshOk(token, DEVICE);
+
+            refresh(token, "some-other-device").andExpect(status().isUnauthorized());
+
+            assertThat(liveTokens(username)).isZero();
+            refresh(next, DEVICE).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("after logout the just-rotated token does not bring the session back")
+        void notAfterLogout() throws Exception {
+            String username = createAccount();
+            String token = loginAs(username, DEVICE);
+            String next = refreshOk(token, DEVICE);
+            mvc.perform(post("/api/v1/auth/logout")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"refreshToken": "%s"}
+                                    """.formatted(next)))
+                    .andExpect(status().isNoContent());
+
+            refresh(token, DEVICE).andExpect(status().isUnauthorized());
+
+            assertThat(liveTokens(username)).isZero();
+        }
+
+        @Test
+        @DisplayName("every accepted retry is on the audit log")
+        void audited() throws Exception {
+            String username = createAccount();
+            String token = loginAs(username, DEVICE);
+            refreshOk(token, DEVICE);
+            refreshOk(token, DEVICE);
+
+            Long entries = jdbc.queryForObject("""
+                    SELECT count(*) FROM platform.audit_log l
+                    JOIN identity.account a ON a.id = l.entity_id
+                    WHERE a.username = ? AND l.action = 'IDENTITY.REFRESH_RETRY_ACCEPTED'
+                    """, Long.class, username);
+            assertThat(entries).isEqualTo(1);
         }
     }
 

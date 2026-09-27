@@ -304,14 +304,14 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         JsonNode monday = due(MONDAY);
         assertThat(monday).hasSize(1);
         assertThat(monday.get(0).get("templateId").stringValue()).isEqualTo(id.toString());
-        assertThat(monday.get(0).get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("5");
-        assertThat(monday.get(0).get("lines").get(0).get("suggestedUnitPrice").decimalValue()).isEqualByComparingTo("80");
+        assertThat(monday.get(0).get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("5");
+        assertThat(monday.get(0).get("lines").get(0).get("suggestedUnitPrice").asDecimal()).isEqualByComparingTo("80");
         assertThat(monday.get(0).get("lines").get(0).get("priceSource").stringValue()).isEqualTo("CUSTOMER");
         assertThat(monday.get(0).get("orderId").isNull()).isTrue();
 
         JsonNode thursday = due(THURSDAY);
-        assertThat(thursday.get(0).get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("3");
-        assertThat(thursday.get(0).get("lines").get(0).get("suggestedUnitPrice").decimalValue())
+        assertThat(thursday.get(0).get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("3");
+        assertThat(thursday.get(0).get("lines").get(0).get("suggestedUnitPrice").asDecimal())
                 .as("Thursday's own price, not today's").isEqualByComparingTo("88");
 
         assertThat(due(TUESDAY)).isEmpty();
@@ -329,7 +329,7 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         assertThat(draft.get("sourceTemplateId").stringValue()).isEqualTo(id.toString());
         assertThat(draft.get("occurredAt").stringValue()).as("Monday 00:00 in Dhaka").isEqualTo("2030-01-06T18:00:00Z");
         JsonNode line = draft.get("lines").get(0);
-        assertThat(line.get("enteredQuantity").decimalValue()).isEqualByComparingTo("5");
+        assertThat(line.get("enteredQuantity").asDecimal()).isEqualByComparingTo("5");
         assertThat(line.get("unitPrice").isNull()).as("a draft carries no price").isTrue();
         assertThat(line.get("lineTotal").isNull()).isTrue();
 
@@ -366,8 +366,8 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         MvcResult confirmed = confirm(orderId);
         assertThat(confirmed.getResponse().getStatus()).isEqualTo(200);
         JsonNode line = body(confirmed).get("lines").get(0);
-        assertThat(line.get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("85");
-        assertThat(line.get("lineTotal").decimalValue()).isEqualByComparingTo("425");
+        assertThat(line.get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("85");
+        assertThat(line.get("lineTotal").asDecimal()).isEqualByComparingTo("425");
         assertThat(jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance WHERE warehouse_id = ? AND product_id = ?
                 """, java.math.BigDecimal.class, warehouse, product)).isEqualByComparingTo("5");
@@ -386,10 +386,10 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"unitPrice\":83}")).andReturn();
         assertThat(priced.getResponse().getStatus()).isEqualTo(200);
-        assertThat(body(priced).get("lines").get(0).get("lineTotal").decimalValue()).isEqualByComparingTo("415");
+        assertThat(body(priced).get("lines").get(0).get("lineTotal").asDecimal()).isEqualByComparingTo("415");
 
         JsonNode confirmed = body(confirm(orderId));
-        assertThat(confirmed.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("83");
+        assertThat(confirmed.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("83");
 
         MvcResult afterConfirm = perform(put("/api/v1/sales-orders/" + orderId + "/lines/" + lineId + "/price")
                 .header("Idempotency-Key", UUID.randomUUID().toString())
@@ -473,7 +473,7 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         JsonNode tuesday = due(TUESDAY);
         assertThat(tuesday).hasSize(1);
         assertThat(tuesday.get(0).get("customerId").stringValue()).isEqualTo(daily.toString());
-        assertThat(tuesday.get(0).get("lines").get(0).get("quantity").decimalValue()).isEqualByComparingTo("0.5");
+        assertThat(tuesday.get(0).get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("0.5");
 
         // Both prepared in one call, answered in the order asked.
         UUID weeklyTemplate = UUID.fromString(monday.get(customer.toString().equals(

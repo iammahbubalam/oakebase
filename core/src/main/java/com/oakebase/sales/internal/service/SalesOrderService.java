@@ -17,6 +17,7 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
@@ -36,7 +37,8 @@ import com.oakebase.sales.internal.service.command.PriceSalesOrderLineCommand;
 import com.oakebase.sales.internal.service.command.SalesOrderLineCommand;
 import com.oakebase.sales.internal.web.view.SalesOrderLineResponse;
 import com.oakebase.sales.internal.web.view.SalesOrderResponse;
-import org.springframework.data.domain.Limit;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +47,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,6 +91,7 @@ public class SalesOrderService {
     private final OrganizationQuery organizations;
     private final SalesMetrics metrics;
     private final SalesLabels labels;
+    private final JdbcTemplate jdbc;
 
     SalesOrderService(SalesOrderRepository orders, SalesValidation validation, ProductQuery products,
                       UomConverter uomConverter, CreditPolicyQuery creditPolicy,
@@ -96,8 +99,9 @@ public class SalesOrderService {
                       ReservationQuery reservationQuery, SequenceService sequences,
                       AuthorizationService authorization, AuditLog audit,
                       IdempotencyGuard idempotency, SalesMetrics metrics, SalesPriceBook priceBook,
-                      OrganizationQuery organizations, SalesLabels labels) {
+                      OrganizationQuery organizations, SalesLabels labels, JdbcTemplate jdbc) {
         this.labels = labels;
+        this.jdbc = jdbc;
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -492,44 +496,33 @@ public class SalesOrderService {
         return toResponse(requireReadable(id));
     }
 
-    private static final Instant NO_CURSOR_OCCURRED_AT = Instant.parse("9999-12-31T23:59:59.999999Z");
-    private static final UUID NO_CURSOR_ID = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
-
+    /**
+     * The organization's sales orders, newest first by {@code (occurred_at, id)}. With
+     * {@code warehouseId}, only that warehouse's — and then {@code READ} at that warehouse is enough
+     * (core plan 19f.3: a counter or store works inside its own warehouse); without it, the whole
+     * organization and {@code READ} there. Out of scope reads as an empty page, indistinguishable
+     * from "none yet" (rule 16).
+     */
     @Transactional(readOnly = true)
-    public CursorPage<SalesOrderResponse> listFor(UUID organizationId, SalesOrderStatus status, String cursor, int limit) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+    public CursorPage<SalesOrderResponse> listFor(UUID organizationId, @Nullable UUID warehouseId,
+                                                  @Nullable SalesOrderStatus status, @Nullable String cursor, int limit) {
+        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
+        if (!authorization.has(SalesPermission.READ, scope)) {
             return CursorPage.empty();
         }
-        int capped = Cursor.limit(limit);
-        Limit fetchLimit = Limit.of(capped + 1);
-        List<String> after = Cursor.decode(cursor, "sales-orders", 2);
-        Instant effectiveCursorOccurredAt = after == null ? NO_CURSOR_OCCURRED_AT : Cursor.instant(after.get(0));
-        UUID effectiveCursorId = after == null ? NO_CURSOR_ID : Cursor.uuid(after.get(1));
-        List<Object[]> idPage = status == null
-                ? orders.findIdPageByOrganizationId(organizationId, effectiveCursorOccurredAt,
-                        effectiveCursorId, fetchLimit)
-                : orders.findIdPageByOrganizationIdAndStatus(organizationId, status,
-                        effectiveCursorOccurredAt, effectiveCursorId, fetchLimit);
-
-        boolean hasMore = idPage.size() > capped;
-        List<Object[]> page = hasMore ? idPage.subList(0, capped) : idPage;
-        if (page.isEmpty()) {
-            return CursorPage.empty();
-        }
-
-        List<UUID> orderedIds = page.stream().map(row -> (UUID) row[0]).toList();
-        Map<UUID, SalesOrder> byId = new LinkedHashMap<>();
-        orders.findAllWithLinesByIdIn(orderedIds).forEach(o -> byId.put(o.getId(), o));
-        List<SalesOrderResponse> entries = toResponses(orderedIds.stream().map(byId::get).toList());
-
-        if (!hasMore) {
-            return new CursorPage<>(entries, null);
-        }
-        Object[] lastRow = page.get(page.size() - 1);
-        return new CursorPage<>(entries,
-                Cursor.encode("sales-orders", (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1)));
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.sales_order", organizationId,
+                DocumentKeyset.filters("warehouse_id", warehouseId, "status", status == null ? null : status.name()),
+                null, null, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, SalesOrder> byId = new HashMap<>();
+        orders.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(o -> byId.put(o.getId(), o));
+        List<SalesOrderResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
     }
 
+    private static final String LIST_TAG = "sales-orders";
 
     // ---------------------------------------------------------------- helpers
 
@@ -552,10 +545,10 @@ public class SalesOrderService {
     private SalesOrder requireReadable(UUID id) {
         SalesOrder order = orders.findById(id)
                 .orElseThrow(() -> DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id));
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(order.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(order.getWarehouseId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "WAREHOUSE",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id);
         }
@@ -588,10 +581,10 @@ public class SalesOrderService {
     }
 
     private void requireReadVisible(SalesOrder order, UUID id) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(order.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(order.getWarehouseId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "WAREHOUSE",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id);
         }

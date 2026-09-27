@@ -1,21 +1,24 @@
 package com.oakebase.organization.internal.service;
 
-import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
-import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
 import com.oakebase.organization.api.event.OrganizationCreated;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.view.OrganizationView;
-import com.oakebase.organization.internal.permission.OrganizationPermission;
-import com.oakebase.platform.api.audit.AuditLog;
-import com.oakebase.platform.api.security.AuthorizationService;
-import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.organization.internal.domain.Organization;
+import com.oakebase.organization.internal.permission.OrganizationPermission;
 import com.oakebase.organization.internal.persistence.BranchRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
 import com.oakebase.organization.internal.persistence.WarehouseRepository;
+import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
+import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
+import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,14 +55,17 @@ public class OrganizationService implements OrganizationQuery {
     private final BranchRepository branches;
     private final WarehouseRepository warehouses;
     private final ApplicationEventPublisher events;
+    private final IdempotencyGuard idempotency;
 
     OrganizationService(OrganizationRepository organizations,
                         BranchRepository branches,
                         WarehouseRepository warehouses,
                         AuthorizationService authorization,
                         AuditLog audit,
-                        ApplicationEventPublisher events) {
+                        ApplicationEventPublisher events,
+                        IdempotencyGuard idempotency) {
         this.events = events;
+        this.idempotency = idempotency;
         this.authorization = authorization;
         this.audit = audit;
         this.organizations = organizations;
@@ -101,6 +107,17 @@ public class OrganizationService implements OrganizationQuery {
     }
 
     // ---------------------------------------------------------------- commands
+
+    /**
+     * {@link #create(CreateOrganizationCommand)} accepting an optional {@code Idempotency-Key} (core
+     * plan 19f, open question 8): a retried "create company" replays the first response rather than
+     * answering that the code is taken — and never makes a second chart of accounts.
+     */
+    @Transactional
+    public IdempotentResult<OrganizationView> create(@Nullable String idempotencyKey, CreateOrganizationCommand command) {
+        return idempotency.executeOptional("organization.organization.create", idempotencyKey,
+                authorization.current().id(), command, 201, OrganizationView.class, () -> create(command));
+    }
 
     @Transactional
     public OrganizationView create(CreateOrganizationCommand command) {

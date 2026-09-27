@@ -1,17 +1,16 @@
 package com.oakebase.organization.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
-import com.oakebase.organization.internal.web.request.CreateOrganizationRequest;
-import com.oakebase.organization.internal.web.request.UpdateOrganizationRequest;
-import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
-import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
 import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.organization.internal.service.OrganizationService;
+import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
+import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
+import com.oakebase.organization.internal.web.request.CreateOrganizationRequest;
+import com.oakebase.organization.internal.web.request.UpdateOrganizationRequest;
 import com.oakebase.platform.api.web.ETag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +19,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -61,16 +61,17 @@ class OrganizationController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<OrganizationView> create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateOrganizationRequest request) {
 
-        OrganizationView created = organizations.create(new CreateOrganizationCommand(
+        OrganizationView created = organizations.create(idempotencyKey, new CreateOrganizationCommand(
                 request.code(),
                 request.name(),
                 request.legalName(),
                 request.bin(),
                 request.currencyOrDefault(),
                 request.fiscalMonthOrDefault(),
-                request.timezoneOrDefault()));
+                request.timezoneOrDefault())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/organizations/{id}")

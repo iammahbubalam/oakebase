@@ -203,10 +203,10 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
         MvcResult invoiceResult = invoice(deliveryLineId, "10", "70.0000");
         assertThat(invoiceResult.getResponse().getStatus()).isEqualTo(201);
         JsonNode invoiceBody = body(invoiceResult);
-        assertThat(invoiceBody.get("lines").get(0).get("quantity").decimalValue())
+        assertThat(invoiceBody.get("lines").get(0).get("quantity").asDecimal())
                 .isEqualByComparingTo("10");
         assertThat(invoiceBody.get("paymentStatus").stringValue()).isEqualTo("UNPAID");
-        assertThat(invoiceBody.get("amountOutstanding").decimalValue()).isEqualByComparingTo("700.0000");
+        assertThat(invoiceBody.get("amountOutstanding").asDecimal()).isEqualByComparingTo("700.0000");
 
         assertThat(ledger.accountBalance(arAccount, null)).isEqualByComparingTo("700.0000");
         assertThat(ledger.accountBalance(revenueAccount, null)).isEqualByComparingTo("-700.0000");
@@ -267,7 +267,7 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
 
         JsonNode afterReversal = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(afterReversal.get("status").stringValue()).isEqualTo("CONFIRMED");
-        assertThat(afterReversal.get("lines").get(0).get("deliveredQuantity").decimalValue())
+        assertThat(afterReversal.get("lines").get(0).get("deliveredQuantity").asDecimal())
                 .isEqualByComparingTo("0");
 
         MvcResult secondReversal = perform(post(DELIVERIES + "/" + deliveryId + "/reverse")
@@ -337,7 +337,7 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
                 BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
 
         JsonNode secondDelivery = deliver(orderId, lineId, "10");
-        assertThat(secondDelivery.get("lines").get(0).get("quantity").decimalValue())
+        assertThat(secondDelivery.get("lines").get(0).get("quantity").asDecimal())
                 .isEqualByComparingTo("10");
 
         JsonNode afterRedelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
@@ -368,7 +368,7 @@ class SalesInvoiceApiIT extends AbstractIntegrationTest {
         assertThat(reversal.getResponse().getStatus()).isEqualTo(201);
 
         JsonNode secondDelivery = deliver(orderId, lineId, "10");
-        assertThat(secondDelivery.get("lines").get(0).get("quantity").decimalValue())
+        assertThat(secondDelivery.get("lines").get(0).get("quantity").asDecimal())
                 .isEqualByComparingTo("10");
 
         JsonNode afterRedelivery = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());

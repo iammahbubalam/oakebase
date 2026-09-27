@@ -205,14 +205,16 @@ public class DirectPurchaseService {
      * inclusive.
      */
     @Transactional(readOnly = true)
-    public CursorPage<DirectPurchaseResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
-                                   String cursor, int limit) {
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+    public CursorPage<DirectPurchaseResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
+                                                   Instant from, Instant to, String cursor, int limit) {
+        // With warehouseId, READ there is enough (core plan 19f.3); without it, the organization's.
+        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
+        if (!authorization.has(PurchasingPermission.READ, scope)) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.direct_purchase", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, DirectPurchase> byId = new HashMap<>();
         purchases.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
@@ -266,10 +268,11 @@ public class DirectPurchaseService {
     private DirectPurchase requireReadable(UUID id) {
         DirectPurchase purchase = purchases.findById(id)
                 .orElseThrow(() -> DomainException.notFound(DIRECT_PURCHASE_NOT_FOUND, "direct purchase", id));
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(purchase.getOrganizationId()))) {
+        // READ at the purchase's warehouse; an organization grant covers it (core plan 19f.3).
+        if (!authorization.has(PurchasingPermission.READ, ScopeRef.warehouse(purchase.getWarehouseId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", PurchasingPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "WAREHOUSE",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(DIRECT_PURCHASE_NOT_FOUND, "direct purchase", id);
         }

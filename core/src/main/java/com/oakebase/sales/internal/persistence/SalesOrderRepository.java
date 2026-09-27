@@ -3,12 +3,10 @@ package com.oakebase.sales.internal.persistence;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -16,31 +14,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Module-private. Mirrors {@code purchasing.PurchaseOrderRepository} exactly — same keyset
- * pagination shape, same two-query id-then-fetch-join pattern, same row lock reasoning.
+ * Module-private. The list pages ids with {@code DocumentKeyset} (so a warehouse filter needs no
+ * extra query here) and then fetch-joins them with {@link #findAllWithLinesByIdIn}; the row lock
+ * mirrors {@code purchasing.PurchaseOrderRepository}'s reasoning.
  */
 public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
-
-    @Query("""
-            select o.id, o.occurredAt from SalesOrder o
-            where o.organizationId = :organizationId
-              and (o.occurredAt < :cursorOccurredAt
-                   or (o.occurredAt = :cursorOccurredAt and o.id < :cursorId))
-            order by o.occurredAt desc, o.id desc
-            """)
-    List<Object[]> findIdPageByOrganizationId(UUID organizationId, Instant cursorOccurredAt,
-                                             UUID cursorId, Limit limit);
-
-    @Query("""
-            select o.id, o.occurredAt from SalesOrder o
-            where o.organizationId = :organizationId and o.status = :status
-              and (o.occurredAt < :cursorOccurredAt
-                   or (o.occurredAt = :cursorOccurredAt and o.id < :cursorId))
-            order by o.occurredAt desc, o.id desc
-            """)
-    List<Object[]> findIdPageByOrganizationIdAndStatus(UUID organizationId, SalesOrderStatus status,
-                                                       Instant cursorOccurredAt, UUID cursorId,
-                                                       Limit limit);
 
     @Query("select distinct o from SalesOrder o left join fetch o.lines where o.id in :ids")
     List<SalesOrder> findAllWithLinesByIdIn(List<UUID> ids);

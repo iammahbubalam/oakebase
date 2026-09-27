@@ -1,6 +1,5 @@
 package com.oakebase.identity.internal.web;
 
-import com.oakebase.identity.internal.domain.RoleAssignment;
 import com.oakebase.identity.internal.service.RoleAssignmentService;
 import com.oakebase.identity.internal.service.command.AssignRoleCommand;
 import com.oakebase.identity.internal.web.request.AssignRoleRequest;
@@ -14,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -47,15 +47,16 @@ class AssignmentController {
     }
 
     @PostMapping
-    ResponseEntity<AssignmentView> assign(@PathVariable UUID accountId,
+    ResponseEntity<AssignmentView> assign(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                          @PathVariable UUID accountId,
                                           @Valid @RequestBody AssignRoleRequest request) {
 
         // The saved aggregate is returned directly rather than read back: a read-back would go
         // through a USER_READ check at a scope this caller was never asked about, so an assigner
         // without that permission would succeed and then be refused their own result.
-        RoleAssignment assigned = assignments.assign(new AssignRoleCommand(accountId, request.roleId(),
-                new ScopeRef(request.scopeType(), request.scopeId())));
-        return ResponseEntity.status(201).body(AssignmentView.of(assignments.describe(List.of(assigned)).getFirst()));
+        AssignmentView assigned = assignments.assign(idempotencyKey, new AssignRoleCommand(accountId, request.roleId(),
+                new ScopeRef(request.scopeType(), request.scopeId())), AssignmentView.class, AssignmentView::of).body();
+        return ResponseEntity.status(201).body(assigned);
     }
 
     @DeleteMapping("/{assignmentId}")

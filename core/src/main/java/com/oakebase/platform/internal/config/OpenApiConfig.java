@@ -29,6 +29,9 @@ class OpenApiConfig {
                                 + "(orders, receipts, invoices, payments, journal entries, stock "
                                 + "movements) require an Idempotency-Key header; master-data "
                                 + "updates require If-Match with the ETag from the last read. "
+                                + "Master-data creates accept an optional Idempotency-Key. "
+                                + "Money and quantities are decimal strings (\"375.0000\"), never "
+                                + "JSON numbers. "
                                 + "Lists page with ?cursor=&limit= and return {items, nextCursor}. "
                                 + "Every error body is an ErrorResponse; see its code."))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))

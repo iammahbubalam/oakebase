@@ -1,6 +1,7 @@
 package com.oakebase.identity;
 
 import com.oakebase.identity.internal.service.RefreshTokenService;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.TestIdentities;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Two refreshes presenting the same token at the same moment.
@@ -29,6 +31,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>It is not a theoretical window. It is exactly the situation reuse detection exists for: the
  * legitimate client and whoever stole its token both refreshing at once.
+ *
+ * <p>Since core plan 19f.2 it is also what two browser tabs do every fifteen minutes. The claim
+ * still decides a single winner — the conditional update cannot be won twice — and the loser is
+ * then judged like any retry within the grace window: same device, winner's successor unused, so
+ * it gets its own successor instead of signing the user out.
  */
 @DisplayName("concurrent refresh")
 class RefreshRaceIT extends AbstractIntegrationTest {
@@ -40,8 +47,8 @@ class RefreshRaceIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Test
-    @DisplayName("only one of two simultaneous refreshes succeeds")
-    void oneWinsOneLoses() throws Exception {
+    @DisplayName("two simultaneous refreshes from one device: one claims, the other is a retry, both carry on")
+    void oneClaimsOneRetries() throws Exception {
         UUID account = TestIdentities.account(jdbc, "racer");
         String token = sessions.issue(account, "device", "Phone", "127.0.0.1");
 
@@ -72,24 +79,35 @@ class RefreshRaceIT extends AbstractIntegrationTest {
         Long live = jdbc.queryForObject(
                 "SELECT count(*) FROM identity.refresh_token WHERE account_id = ? "
                         + "AND revoked_at IS NULL", Long.class, account);
+        Long rotated = jdbc.queryForObject(
+                "SELECT count(*) FROM identity.refresh_token WHERE account_id = ? "
+                        + "AND replaced_by IS NOT NULL", Long.class, account);
 
-        assertThat(succeeded.get())
-                .as("two successors from one token would mean the family has two live branches, "
-                        + "and a stolen token could be refreshed forever alongside the real client")
-                .isEqualTo(1);
-        assertThat(refused.get()).isEqualTo(1);
+        assertThat(succeeded.get()).isEqualTo(2);
+        assertThat(refused.get()).isZero();
+        // Two live successors of one token — the retry's branch and the claimer's.
+        assertThat(live).isEqualTo(2);
+        // But only one rotation was ever claimed: the conditional update still has one winner, which
+        // is what keeps a thief's later replay (after either successor is used) detectable.
+        assertThat(rotated).isEqualTo(1);
+    }
 
-        // Zero, not one. The caller that loses the claim cannot tell a double-submit from a theft
-        // — both look identical from here — so it applies the same rule as any other reuse and
-        // revokes the family, including the winner's fresh successor.
-        //
-        // That is the strict reading, and it is the one plan 02 §10 chose. Its cost is real and
-        // worth stating: a mobile client that retries a refresh after a dropped response is
-        // signed out. The alternative is a short grace window in which a second rotation of the
-        // same token returns the same successor instead of revoking — the standard remedy, and a
-        // decision to take deliberately rather than discover from a support call.
-        assertThat(live)
-                .as("a lost rotation race is treated as reuse, so the whole family goes")
-                .isZero();
+    @Test
+    @DisplayName("outside the grace window a replay is reuse, and the family goes")
+    void replayOutsideTheWindow() throws Exception {
+        UUID account = TestIdentities.account(jdbc, "strict");
+        String token = sessions.issue(account, "device", "Phone", "127.0.0.1");
+        sessions.rotate(token, "device", "127.0.0.1");
+        // Outside the window — what every retry looked like before 19f.2.
+        jdbc.update("UPDATE identity.refresh_token SET revoked_at = revoked_at - interval '1 minute' "
+                + "WHERE account_id = ? AND revoked_at IS NOT NULL", account);
+
+        assertThatThrownBy(() -> sessions.rotate(token, "device", "127.0.0.1"))
+                .isInstanceOf(DomainException.class);
+
+        Long live = jdbc.queryForObject(
+                "SELECT count(*) FROM identity.refresh_token WHERE account_id = ? "
+                        + "AND revoked_at IS NULL", Long.class, account);
+        assertThat(live).as("a replay outside the window revokes the whole family").isZero();
     }
 }

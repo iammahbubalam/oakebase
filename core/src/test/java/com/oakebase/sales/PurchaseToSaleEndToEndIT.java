@@ -244,7 +244,7 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
         JsonNode delivery = body(deliveryResult);
         UUID deliveryLineId = UUID.fromString(delivery.get("lines").get(0).get("id").stringValue());
         // Bought at 50, so a 60-unit issue should cost exactly 3000 at the moving average.
-        assertThat(delivery.get("lines").get(0).get("unitCost").decimalValue())
+        assertThat(delivery.get("lines").get(0).get("unitCost").asDecimal())
                 .isEqualByComparingTo("50.0000");
 
         assertThat(jdbc.queryForObject(

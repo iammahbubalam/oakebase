@@ -210,7 +210,7 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
         assertThat(byId.get(idOf(unpaidSale, "invoice")).get("paymentStatus").stringValue()).isEqualTo("UNPAID");
         JsonNode partPaid = byId.get(idOf(partPaidSale, "invoice"));
         assertThat(partPaid.get("paymentStatus").stringValue()).isEqualTo("PARTIALLY_PAID");
-        assertThat(partPaid.get("amountOutstanding").decimalValue()).isEqualByComparingTo("50");
+        assertThat(partPaid.get("amountOutstanding").asDecimal()).isEqualByComparingTo("50");
         assertThat(partPaid.get("customerName").stringValue()).isEqualTo("Corner Shop");
         assertThat(partPaid.get("lines").get(0).get("productCode").stringValue()).isEqualTo(productCode);
 

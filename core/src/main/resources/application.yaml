@@ -113,6 +113,12 @@ oakebase:
       # says. Ninety days: long enough that field staff are not signing in monthly, short enough
       # that a session cannot outlive an employment.
       session-max-lifetime: ${JWT_SESSION_MAX_LIFETIME:P90D}
+      # How long a just-rotated refresh token may be presented again and still work — a response
+      # lost on a mobile network, or two browser tabs refreshing at the same moment. Only while
+      # its successor is still unused, from the same device; a replay after the real client moved
+      # on is still theft and still revokes the family. PT0S restores the strict rule. Core plan
+      # 19f.2; the same default as Okta's rotation grace period.
+      refresh-reuse-grace: ${JWT_REFRESH_REUSE_GRACE:PT30S}
 
   # The first administrator, created once at startup if no account exists at all.
   #

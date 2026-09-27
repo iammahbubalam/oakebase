@@ -218,7 +218,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         assertThat(ids(invoices)).containsExactly(idOf(invoice));
         JsonNode first = invoices.getFirst();
         assertThat(first.get("paymentStatus").stringValue()).isEqualTo("PARTIALLY_PAID");
-        assertThat(first.get("amountOutstanding").decimalValue()).isEqualByComparingTo("300");
+        assertThat(first.get("amountOutstanding").asDecimal()).isEqualByComparingTo("300");
         assertThat(first.get("supplierCode").stringValue()).isEqualTo("FARM");
         assertThat(first.get("lines").get(0).get("productName").stringValue()).isEqualTo("Raw Milk");
     }

@@ -4,6 +4,7 @@ import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
 import com.oakebase.catalog.api.view.ProductSummary;
+import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -58,13 +59,15 @@ public class PurchaseOrderService {
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
     private final PurchasingLabels labels;
+    private final WarehouseQuery warehouses;
 
     PurchaseOrderService(PurchaseOrderRepository orders, PurchasingValidation validation,
                         ProductQuery products, UomConverter uomConverter,
                         SequenceService sequences, AuthorizationService authorization,
                         AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics,
-                        PurchasingLabels labels) {
+                        PurchasingLabels labels, WarehouseQuery warehouses) {
         this.labels = labels;
+        this.warehouses = warehouses;
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -157,14 +160,14 @@ public class PurchaseOrderService {
     private static final UUID NO_CURSOR_ID = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
 
     /**
-     * All-or-nothing by organization scope (an unauthorized caller gets an empty page, never a 403 —
+     * All-or-nothing by {@link #canRead} (an unauthorized caller gets an empty page, never a 403 —
      * same reasoning as {@code AccountService.listFor}), keyset-paginated on {@code (occurred_at, id)}
      * the same way {@code InventoryService.movements} already is — a growing document table (guide
      * §7.4) with no bound on rows per organization must never be returned in one unbounded list.
      */
     @Transactional(readOnly = true)
     public CursorPage<PurchaseOrderResponse> listFor(UUID organizationId, PurchaseOrderStatus status, String cursor, int limit) {
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+        if (!canRead(organizationId)) {
             return CursorPage.empty();
         }
         int capped = Cursor.limit(limit);
@@ -202,6 +205,21 @@ public class PurchaseOrderService {
 
     // ---------------------------------------------------------------- helpers
 
+    /**
+     * Whether the caller may see this organization's purchase orders: {@code READ} at the
+     * organization, or {@code READ} at any one of its warehouses (core plan 19f.3). A purchase order
+     * names no warehouse — the goods may be received at any of them — so the storekeeper who
+     * receives against it must be able to open it and see its lines. Package-visible for
+     * {@code GoodsReceiptService}, whose receive path asks the same question.
+     */
+    boolean canRead(UUID organizationId) {
+        if (authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
+            return true;
+        }
+        return warehouses.findByOrganization(organizationId).stream()
+                .anyMatch(warehouse -> authorization.has(PurchasingPermission.READ, ScopeRef.warehouse(warehouse.id())));
+    }
+
     /** For {@code GoodsReceiptService} — locks and returns the PO, having already confirmed it
      *  belongs to {@code organizationId} (the caller's own responsibility to have checked scope). */
     PurchaseOrder lockForReceipt(UUID id) {
@@ -220,7 +238,7 @@ public class PurchaseOrderService {
     private PurchaseOrder requireReadable(UUID id) {
         PurchaseOrder order = orders.findById(id)
                 .orElseThrow(() -> DomainException.notFound(PURCHASE_ORDER_NOT_FOUND, "purchase order", id));
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(order.getOrganizationId()))) {
+        if (!canRead(order.getOrganizationId())) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", PurchasingPermission.READ.code(),
                             "scopeType", "ORGANIZATION",
@@ -238,7 +256,7 @@ public class PurchaseOrderService {
     private PurchaseOrder requireLockedFor(UUID id, PurchasingPermission action) {
         PurchaseOrder order = orders.findForUpdate(id)
                 .orElseThrow(() -> DomainException.notFound(PURCHASE_ORDER_NOT_FOUND, "purchase order", id));
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(order.getOrganizationId()))) {
+        if (!canRead(order.getOrganizationId())) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", PurchasingPermission.READ.code(),
                             "scopeType", "ORGANIZATION",

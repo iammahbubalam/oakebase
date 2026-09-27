@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -41,6 +42,11 @@ import java.util.Set;
  *       the JSON instead — they are optional there, not nullable.</li>
  * </ul>
  * {@code OpenApiTruthIT} checks the result against real responses.
+ *
+ * <p><strong>Decimals are strings.</strong> Every {@link BigDecimal} is written as a JSON string
+ * ({@link DecimalJsonConfig}), so its schema is {@code type: string, format: decimal} with the
+ * pattern it always matches — not swagger-core's default {@code type: number}, which would tell a
+ * generated client to parse money into a float.
  */
 @Component
 class RecordSchemaConverter implements ModelConverter {
@@ -50,6 +56,9 @@ class RecordSchemaConverter implements ModelConverter {
     @Override
     public @Nullable Schema<?> resolve(AnnotatedType type, ModelConverterContext context,
                                        Iterator<ModelConverter> chain) {
+        if (rawClass(type) == BigDecimal.class) {
+            return decimal();
+        }
         if (!chain.hasNext()) {
             return null;
         }
@@ -138,6 +147,16 @@ class RecordSchemaConverter implements ModelConverter {
         types.add("null");
         property.setTypes(types);
         return property;
+    }
+
+    /** Plain notation, optional sign, optional fraction: exactly what {@code DecimalJsonConfig} writes. */
+    private static Schema<?> decimal() {
+        Schema<?> schema = new Schema<>();
+        schema.setTypes(new LinkedHashSet<>(Set.of("string")));
+        schema.setFormat("decimal");
+        schema.setPattern("^-?[0-9]+(\\.[0-9]+)?$");
+        schema.setExample("375.0000");
+        return schema;
     }
 
     /** The context holds the full definition; the resolver may hand back only a {@code $ref} to it. */

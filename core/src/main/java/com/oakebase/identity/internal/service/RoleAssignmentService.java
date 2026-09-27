@@ -17,12 +17,15 @@ import com.oakebase.organization.api.view.OrganizationView;
 import com.oakebase.organization.api.view.WarehouseSummary;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.idempotency.IdempotencyGuard;
+import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.security.ScopeType;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Granting and revoking roles.
@@ -54,12 +58,14 @@ public class RoleAssignmentService {
     private final OrganizationQuery organizations;
     private final BranchQuery branches;
     private final WarehouseQuery warehouses;
+    private final IdempotencyGuard idempotency;
 
     RoleAssignmentService(RoleAssignmentRepository assignments, RoleRepository roles,
                           AccountRepository accounts, AuthorizationService authorization,
                           AuditLog audit,
                           OrganizationQuery organizations,
-                          BranchQuery branches, WarehouseQuery warehouses) {
+                          BranchQuery branches, WarehouseQuery warehouses, IdempotencyGuard idempotency) {
+        this.idempotency = idempotency;
         this.assignments = assignments;
         this.roles = roles;
         this.accounts = accounts;
@@ -77,6 +83,20 @@ public class RoleAssignmentService {
      * {@code ROLE_ASSIGN} <em>at this scope</em> (R1), must not be granting to themselves (R3), and
      * must be allowed to hand out what the role carries (R2 and R4, in {@code requireMayAssign}).
      */
+    /**
+     * {@link #assign(AssignRoleCommand)} accepting an optional {@code Idempotency-Key} (core plan 19f,
+     * open question 8): a retried grant replays the first response instead of failing as a
+     * duplicate. The stored response is whatever {@code toResponse} makes of the described
+     * assignment — the controller's view.
+     */
+    @Transactional
+    public <T> IdempotentResult<T> assign(@Nullable String idempotencyKey, AssignRoleCommand command,
+                                          Class<T> responseType, Function<DescribedAssignment, T> toResponse) {
+        return idempotency.executeOptional("identity.roleAssignment.assign", idempotencyKey,
+                authorization.current().id(), command, 201, responseType,
+                () -> toResponse.apply(describe(List.of(assign(command))).getFirst()));
+    }
+
     @Transactional
     public RoleAssignment assign(AssignRoleCommand command) {
         // R1, and the scope check: authority over this branch, not over roles in general.

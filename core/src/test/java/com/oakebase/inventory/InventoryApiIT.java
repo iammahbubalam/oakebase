@@ -158,7 +158,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             throw new RuntimeException(e);
                         }
                     });
-            assertThat(balance.get("avgUnitCost").decimalValue()).isEqualByComparingTo("45.5000");
+            assertThat(balance.get("avgUnitCost").asDecimal()).isEqualByComparingTo("45.5000");
 
             adjust("""
                     {"warehouseId":"%s","productId":"%s","quantity":500,"unitCost":47.50,
@@ -176,8 +176,8 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             throw new RuntimeException(e);
                         }
                     });
-            assertThat(found.get("avgUnitCost").decimalValue()).isEqualByComparingTo("46.5000");
-            assertThat(found.get("quantityOnHand").decimalValue()).isEqualByComparingTo("1000");
+            assertThat(found.get("avgUnitCost").asDecimal()).isEqualByComparingTo("46.5000");
+            assertThat(found.get("quantityOnHand").asDecimal()).isEqualByComparingTo("1000");
         }
 
         @Test
@@ -233,7 +233,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                      "reasonCode":"WASTAGE"}
                     """.formatted(warehouseA, product));
 
-            assertThat(wastage.get("unitCost").decimalValue()).isEqualByComparingTo("5.0000");
+            assertThat(wastage.get("unitCost").asDecimal()).isEqualByComparingTo("5.0000");
         }
 
         @Test
@@ -274,7 +274,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("warehouseId", permissive.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString()).get("items").get(0);
-            assertThat(balance.get("quantityOnHand").decimalValue()).isEqualByComparingTo("-15");
+            assertThat(balance.get("quantityOnHand").asDecimal()).isEqualByComparingTo("-15");
         }
     }
 
@@ -304,14 +304,14 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("warehouseId", warehouseA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString();
-            assertThat(json.readTree(balancesA).get("items").get(0).get("quantityOnHand").decimalValue())
+            assertThat(json.readTree(balancesA).get("items").get(0).get("quantityOnHand").asDecimal())
                     .isEqualByComparingTo("400");
 
             String balancesB = perform(get(BALANCES)
                             .param("warehouseId", warehouseB.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString();
-            assertThat(json.readTree(balancesB).get("items").get(0).get("quantityOnHand").decimalValue())
+            assertThat(json.readTree(balancesB).get("items").get(0).get("quantityOnHand").asDecimal())
                     .isEqualByComparingTo("100");
         }
 
@@ -447,7 +447,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .param("warehouseId", warehouseA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString()).get("items").get(0);
-            assertThat(balance.get("quantityOnHand").decimalValue()).isEqualByComparingTo("25");
+            assertThat(balance.get("quantityOnHand").asDecimal()).isEqualByComparingTo("25");
         }
 
         @Test

@@ -318,17 +318,18 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a caller holding RECEIVE only at a warehouse, with no grant at the order's own "
-            + "organization, cannot tell a real purchase order there apart from a nonexistent one")
-    void cannotReceiveWithNoOrganizationVisibilityAtAll() throws Exception {
-        UUID blindAccount = TestIdentities.account(jdbc, "blind", organizationA);
-        UUID blindRole = TestIdentities.role(jdbc, "PURB", "Blind Purchasing Staff", organizationA,
+    @DisplayName("a caller holding READ and RECEIVE only at another organization's warehouse cannot "
+            + "tell a real purchase order apart from a nonexistent one")
+    void cannotReceiveWithNoVisibilityInTheOrdersOrganization() throws Exception {
+        UUID blindAccount = TestIdentities.account(jdbc, "blind", organizationB);
+        UUID blindRole = TestIdentities.role(jdbc, "PURB", "Blind Purchasing Staff", organizationB,
                 "PURCHASING.READ", "PURCHASING.RECEIVE");
-        // Warehouse-scoped only — no ORGANIZATION-level assignment at all. doReceive checks the PO's
-        // own organization visibility before it ever looks at the warehouse (the fix this suite's
-        // crossOrganizationReceiveIsIndistinguishableFromNonexistent test also covers), so this
-        // account fails there first, identically to a purchase order that was never created.
-        TestIdentities.assign(jdbc, blindAccount, blindRole, "WAREHOUSE", warehouseA);
+        // READ at any one warehouse of the order's organization would open it (core plan 19f.3: a
+        // purchase order names no warehouse). This account's only grant is in organization B, so
+        // doReceive's visibility check fails first — before the warehouse is even looked at (the fix
+        // crossOrganizationReceiveIsIndistinguishableFromNonexistent also covers) — identically to
+        // a purchase order that was never created.
+        TestIdentities.assign(jdbc, blindAccount, blindRole, "WAREHOUSE", warehouseB);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
         UUID orderId = createAndApproveOrder(organizationA, branchA, supplierA);

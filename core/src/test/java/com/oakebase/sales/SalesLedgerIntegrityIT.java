@@ -235,7 +235,7 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         assertThat(invoiced.getResponse().getStatus()).isEqualTo(201);
         JsonNode invoice = body(invoiced);
         assertThat(invoice.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0");
+        assertThat(invoice.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0");
         assertThat(entriesFor("SALES_INVOICE", UUID.fromString(invoice.get("id").stringValue()))).isZero();
         // The delivery itself still carried real cost, so COGS did post.
         assertThat(entriesFor("DELIVERY", UUID.fromString(body(delivered).get("id").stringValue()))).isOne();
@@ -506,8 +506,8 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT sum(line_total) FROM sales.sales_invoice_line WHERE sales_invoice_id = ?",
                 BigDecimal.class, UUID.fromString(invoice.get("id").stringValue()))).isEqualByComparingTo("300.0000");
         assertThat(invoice.get("paymentStatus").stringValue()).isEqualTo("PAID");
-        assertThat(invoice.get("amountOutstanding").decimalValue()).isEqualByComparingTo("0");
-        assertThat(body(result).get("order").get("lines").get(0).get("lineTotal").decimalValue())
+        assertThat(invoice.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0");
+        assertThat(body(result).get("order").get("lines").get(0).get("lineTotal").asDecimal())
                 .isEqualByComparingTo("300.0000");
         assertThat(trialBalance()).isEqualByComparingTo("0");
     }

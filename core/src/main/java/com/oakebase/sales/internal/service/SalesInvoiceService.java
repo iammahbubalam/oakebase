@@ -155,6 +155,21 @@ public class SalesInvoiceService {
         // matches the module's own two-tier grant convention (every legitimate account holds
         // organization-level READ alongside its narrower, warehouse-scoped SELL).
         authorization.require(SalesPermission.READ, ScopeRef.organization(command.organizationId()));
+        return recordUngated(command, preAllocatedInvoiceNo);
+    }
+
+    /**
+     * For {@code QuickSaleService} only: bills the delivery that same call just made, so the
+     * organization-wide {@code READ} gate above has nothing to protect — every line was created a
+     * moment ago, in one warehouse, by a caller already holding {@code READ} and {@code SELL} there
+     * (core plan 19f.3: a counter cashier works inside their own warehouse). {@code SELL} at every
+     * touched warehouse is still checked below, as for any invoice.
+     */
+    SalesInvoice doRecordOwnDelivery(RecordSalesInvoiceCommand command, String preAllocatedInvoiceNo) {
+        return recordUngated(command, preAllocatedInvoiceNo);
+    }
+
+    private SalesInvoice recordUngated(RecordSalesInvoiceCommand command, String preAllocatedInvoiceNo) {
         validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireCustomerInOrg(command.customerId(), command.organizationId());
 

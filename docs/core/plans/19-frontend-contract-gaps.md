@@ -1,6 +1,6 @@
 # Plan 19 — close the frontend's contract gaps
 
-Status: **approved 2026-09-27** (owner), with the order of work below. The 19f decisions and open questions 2–9 still need explicit answers before the slices they affect. Source: the web app's API audit
+Status: **approved 2026-09-27** (owner), with the order of work below. **Complete 2026-09-28** — the owner asked for the 19f decisions and open questions 2–9 to be decided on the business and on industry practice rather than put back to them; each decision and its reasoning is under "19f" and "Open questions" below. Source: the web app's API audit
 (`docs/web/backend-handoff.md` items 3–7; evidence in `docs/web/architecture/api-inventory.md`
 "Gaps and surprises" and `docs/web/open-questions.md` Q-B03…Q-B09). Items 1–2 of the same handoff
 are in plan 18 (slices 18f, 18g).
@@ -214,7 +214,65 @@ owner's call to bring a small, prefix/contains search in.
   document writes *require* `Idempotency-Key`, master-data creates *accept* it, master-data updates
   are guarded by `If-Match`, and lifecycle transitions cannot apply twice.
 
-### 19f. Owner decisions — presented, not implemented (handoff item 7)
+### 19f. Decisions (handoff item 7) — decided and built 2026-09-28
+
+The owner's instruction (2026-09-28): decide these from the business and from how established
+systems solve them, and build the result. What was decided, and why:
+
+**19f.1 Money and quantities are JSON strings — built.** Every `BigDecimal` is written as a plain
+string (`"375.0000"`, never `"3.75E+2"`) by one Jackson setting (`DecimalJsonConfig`), and the
+OpenAPI schema says `type: string, format: decimal` with its pattern (`RecordSchemaConverter`).
+Requests accept either a string or a number. *Why:* this is what ledger and payment APIs do
+(PayPal amounts, OData decimals); a browser parses a JSON number into a double and loses digits
+before any code sees them. With one unbuilt client it cost one slice; later it would be a
+breaking change. Tests: `DecimalJsonIT` (19-digit exactness, plain notation, both input forms);
+`OpenApiContractIT.decimalsAreStrings` (no schema anywhere is a JSON number); `OpenApiTruthIT`
+checks real responses against it. Test JSON reads moved from `decimalValue()` to `asDecimal()`.
+
+**19f.2 Refresh-token retry grace window — built, 30 seconds.** Plan 02 was written for field
+staff on phones; on Bangladeshi mobile data a refresh whose response is lost used to read as token
+theft and sign the user out, and so did two browser tabs refreshing at once. Now a spent token is
+still honoured when it was **rotated** (not revoked) within `oakebase.security.jwt.refresh-reuse-grace`
+(`PT30S`, `PT0S` restores the strict rule), from the **same device**, and its successor is **still
+unused and live**. The last condition keeps theft detection: a replay after the real client has
+used its successor still revokes the family, and so does anything after logout. Each accepted
+retry issues a new branch token and is audited (`IDENTITY.REFRESH_RETRY_ACCEPTED`). Industry
+precedent: Auth0's refresh-token reuse interval, Okta's rotation grace period (30 s default).
+Tests: `RefreshTokenIT` "grace" (lost response, two tabs, other device, after logout, audited);
+`RefreshRaceIT` (two simultaneous refreshes both carry on, one claim; outside the window the
+family goes). Mutation-checked: dropping the successor-unused condition fails three tests.
+
+**19f.3 Warehouse staff work inside their warehouse — built.** Before: every sales/purchasing
+read demanded `READ` at the organization, so a counter cashier or storekeeper holding `SELL` or
+`RECEIVE` at their own warehouse could do nothing without also seeing every branch's documents —
+contradicting the permissions' own javadoc ("a storekeeper is not an accountant"). SAP (plant
+authorization) and Odoo (warehouse-restricted users) scope logistics documents by site. Now:
+
+| Document | Readable with `READ` at |
+|---|---|
+| sales order, delivery, goods receipt, direct purchase | the organization **or the document's warehouse** |
+| purchase order (names no warehouse) | the organization **or any warehouse of its organization** — the storekeeper must open it to receive against it |
+| sales invoice, customer receipt, supplier invoice, supplier payment, statements, prices, templates | the organization only — money documents are the office's |
+
+- Lists of sales orders, deliveries, goods receipts and direct purchases take `?warehouseId=`;
+  with it, `READ` at that warehouse is enough; without it, the organization's (else an empty page,
+  rule 16 as before). The web app passes the warehouse the user works in.
+- Quick sale needs `READ` + `SELL` at its warehouse (`RECEIVE` at the organization still, when it
+  takes payment); its invoice step no longer asks for organization `READ` — it bills the delivery
+  the same call just made (`SalesInvoiceService.doRecordOwnDelivery`). A staged invoice is still
+  office work and still needs organization `READ`.
+- No new index: `V15`'s rule — a filter earns its own index when measured hot — stands.
+- Tests: `WarehouseScopedReadIT` (cashier sells, delivers and lists at MAIN, 404 at COLD with the
+  same code as a random id, invoices hidden; storekeeper opens a PO, receives, sees only MAIN's
+  receipts; a warehouse grant opens nothing in another organization). Two isolation tests that
+  pinned the old rule were re-aimed at the case the rule still forbids (another warehouse; another
+  organization).
+
+**Rule 13 (open question 5) — edited.** `CLAUDE.md` rule 13 now reads "Every state-changing
+endpoint is safe to retry", with the four mechanisms, and is tagged `[test]`.
+
+**Organizations and role assignments (open question 8) — built.** Both creates accept an optional
+`Idempotency-Key` like the other master-data creates; `MasterDataIdempotencyIT` covers them.
 
 1. **Money and quantities as JSON strings? (Q-B06)** Today `BigDecimal` is written as a JSON number
    (`375.0000`). A JavaScript number is exact only to ~15–16 significant digits; `NUMERIC(19,4)`
@@ -346,19 +404,20 @@ from the start:
 
 Item 7 (19f) answers can land anywhere; the money-as-strings one is cheapest before 5.
 
-## Open questions
+## Open questions — all answered 2026-09-28
 
-1. **Order of work** above — confirm or reorder.
-2. **Money/quantities as strings** (19f.1) — recommendation: yes, now.
-3. **Warehouse-scoped document reads** (19f.3) — recommendation: `READ` at organization **or** the
-   document's warehouse, both modules.
-4. **Refresh grace window** (19f.2) — recommendation: not now.
-5. **`CLAUDE.md` rule 13** — may this plan edit it (outside `core/` + `docs/core/`)?
-6. **Customer search on phone too?** Today there is a separate exact phone lookup; `q` could also
-   match the phone. Recommendation: no — keep `q` to code and name, the lookup already exists.
-7. **Per-module `*Summary` records vs one shared `NamedRef(id, code, name)` in `shared`.**
-   Recommendation: per module — `shared` holds value types, and a customer summary may grow a
-   field (phone) a product summary never will.
-8. **Organizations and role assignments** in 19e's idempotent creates — in or out?
-9. **Stock list order** (19d) — `(product, batch)` is what rule 4 allows; is that acceptable for
-   the web's warehouse screen?
+1. **Order of work** — confirmed and followed.
+2. **Money/quantities as strings** — yes, built (19f.1).
+3. **Warehouse-scoped document reads** — yes, built (19f.3), purchase orders via any warehouse of
+   their organization, money documents organization-only.
+4. **Refresh grace window** — yes, built (19f.2); the original "not now" underrated the phone case
+   plan 02 was written for.
+5. **`CLAUDE.md` rule 13** — edited.
+6. **Customer search on phone too?** — no. The exact phone lookup already exists
+   (`GET /customers/lookup?organizationId=&phone=`); the web app sends a digits-only query there and anything else to
+   `q`. One box, two precise reads, no ambiguity between "017" the phone prefix and a code.
+7. **Per-module `*Summary` records** — kept per module (built in 19a).
+8. **Organizations and role assignments in 19e** — in, built.
+9. **Stock list order** — kept `(product, batch)`. Sorting by product code would need a join into
+   `catalog`'s tables (rule 4); a warehouse screen finds a product with the product search (19c)
+   and `productId`, and pages through the rest.

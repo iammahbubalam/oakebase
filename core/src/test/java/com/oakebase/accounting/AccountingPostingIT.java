@@ -327,8 +327,8 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         assertThat(mirror.get("reversalOfId").stringValue()).isEqualTo(id);
         assertThat(mirror.get("entryNo").stringValue()).isEqualTo("JE-2026-000002");
         // the first line was Dr Bank 115 → now Cr Bank 115
-        assertThat(mirror.get("lines").get(0).get("credit").decimalValue()).isEqualByComparingTo("115");
-        assertThat(mirror.get("lines").get(0).get("debit").decimalValue()).isEqualByComparingTo("0");
+        assertThat(mirror.get("lines").get(0).get("credit").asDecimal()).isEqualByComparingTo("115");
+        assertThat(mirror.get("lines").get(0).get("debit").asDecimal()).isEqualByComparingTo("0");
 
         MvcResult again = perform(post(ENTRIES + "/" + id + "/reverse")
                         .header("Idempotency-Key", UUID.randomUUID().toString())

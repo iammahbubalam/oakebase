@@ -130,14 +130,14 @@ class CustomerPricingIT extends AbstractIntegrationTest {
         assertThat(setPrice("85", "2026-09-01T00:00:00Z").getResponse().getStatus()).isEqualTo(201);
 
         JsonNode filled = body(orderAt("2026-09-22T09:00:00Z", ""));
-        assertThat(filled.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("85");
-        assertThat(filled.get("lines").get(0).get("lineTotal").decimalValue()).isEqualByComparingTo("850");
+        assertThat(filled.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("85");
+        assertThat(filled.get("lines").get(0).get("lineTotal").asDecimal()).isEqualByComparingTo("850");
 
         JsonNode overridden = body(orderAt("2026-09-22T09:00:00Z", ",\"unitPrice\":83"));
-        assertThat(overridden.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("83");
+        assertThat(overridden.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("83");
 
         JsonNode suggestion = body(suggest());
-        assertThat(suggestion.get("unitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(suggestion.get("unitPrice").asDecimal()).isEqualByComparingTo("85");
         assertThat(suggestion.get("source").stringValue()).isEqualTo("CUSTOMER");
     }
 
@@ -151,16 +151,16 @@ class CustomerPricingIT extends AbstractIntegrationTest {
 
         JsonNode datedBefore = body(orderAt("2026-09-20T12:00:00Z", ""));
         JsonNode datedAfter = body(orderAt("2026-09-22T09:00:00Z", ""));
-        assertThat(datedBefore.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("85");
-        assertThat(datedAfter.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("88");
+        assertThat(datedBefore.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("85");
+        assertThat(datedAfter.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("88");
 
         JsonNode reread = body(getWith(get(SALES_ORDERS + "/" + before.get("id").stringValue())));
-        assertThat(reread.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(reread.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("85");
 
         JsonNode history = body(getWith(get(PRICES).param("organizationId", organization.toString())
                 .param("customerId", customer.toString())));
         assertThat(history).hasSize(2);
-        assertThat(history.get(0).get("unitPrice").decimalValue()).isEqualByComparingTo("88");
+        assertThat(history.get(0).get("unitPrice").asDecimal()).isEqualByComparingTo("88");
     }
 
     @Test
@@ -176,7 +176,7 @@ class CustomerPricingIT extends AbstractIntegrationTest {
         jdbc.update("INSERT INTO catalog.price_list (organization_id, product_id, price) VALUES (?, ?, 95)",
                 organization, milk);
         JsonNode catalog = body(suggest());
-        assertThat(catalog.get("unitPrice").decimalValue()).isEqualByComparingTo("95");
+        assertThat(catalog.get("unitPrice").asDecimal()).isEqualByComparingTo("95");
         assertThat(catalog.get("source").stringValue()).isEqualTo("CATALOG");
     }
 
@@ -242,9 +242,9 @@ class CustomerPricingIT extends AbstractIntegrationTest {
         setPrice("85", "2026-09-01T00:00:00Z");
 
         JsonNode filled = body(orderAt("2026-09-22T09:00:00Z", ""));
-        assertThat(filled.get("lines").get(0).get("enteredUnitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(filled.get("lines").get(0).get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("85");
         JsonNode suggestion = body(suggest());
-        assertThat(suggestion.get("unitPrice").decimalValue()).isEqualByComparingTo("85");
+        assertThat(suggestion.get("unitPrice").asDecimal()).isEqualByComparingTo("85");
         assertThat(suggestion.get("source").stringValue()).isEqualTo("CUSTOMER");
     }
 
