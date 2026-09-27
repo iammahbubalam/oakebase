@@ -31,9 +31,10 @@ class SupplierController {
 
     @GetMapping
     CursorPage<SupplierView> list(@RequestParam UUID organizationId,
+                                  @RequestParam(required = false) String q,
                                   @RequestParam(required = false) String cursor,
                                   @RequestParam(defaultValue = "50") int limit) {
-        return suppliers.listFor(organizationId, cursor, limit);
+        return suppliers.listFor(organizationId, q, cursor, limit);
     }
 
     @GetMapping("/{id}")

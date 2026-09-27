@@ -119,6 +119,22 @@ owner's call to bring a small, prefix/contains search in.
   because the database collation is not `C`, and a plain btree cannot serve `LIKE 'x%'` under it.
   Codes are stored upper case (`Code` normalizes), so the query and the index both use `lower()`.
 
+**19c done 2026-09-28.**
+- **`?q=`** on `GET /products`, `/customers`, `/suppliers`. Code starts with it or name contains it,
+  case-insensitive; `%`, `_` and `\` match themselves. Combines with `stage` on customers. A blank
+  `q` is no filter; longer than 100 characters is 400 `COMMON.VALIDATION_FAILED`.
+- **`platform/api/web/SearchText`** turns the parameter into the two patterns. Each module runs a
+  **native** search query only when `q` is given, and the unfiltered lists are untouched.
+- **Why native:** `lower(code)` must be written exactly as the index expression, and JPQL over the
+  converted `Code` attribute would need a cast that no longer matches it.
+- **`V16__search_indexes.sql`** as designed.
+- **Re-measured after writing the code**, on 100 000 rows with the exact SQL sent (`ESCAPE`
+  included): a rare term uses a BitmapOr of both new indexes, 0.37 ms; a common term walks the code
+  index, 0.5 ms.
+- **Tests:** `SearchTextTest` (3, unit), and `ListSearchIT` (4, raw SQL) — prefix vs contains, case,
+  a literal `%` and `_`, `q` + `stage`, suppliers, blank and too long, all walked at `limit=2`.
+- **Mutation-checked:** disabling the escaping fails the literal-wildcard test.
+
 ### 19d. Stock on hand for a warehouse (handoff item 5 / Q-B05)
 
 - `GET /api/v1/inventory/balances?warehouseId=` with `productId` now optional. With `productId`:

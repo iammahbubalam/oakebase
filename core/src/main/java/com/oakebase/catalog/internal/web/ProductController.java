@@ -32,9 +32,10 @@ class ProductController {
 
     @GetMapping
     CursorPage<ProductView> list(@RequestParam UUID organizationId,
+                                 @RequestParam(required = false) String q,
                                 @RequestParam(required = false) String cursor,
                                 @RequestParam(defaultValue = "50") int limit) {
-        return products.listFor(organizationId, cursor, limit);
+        return products.listFor(organizationId, q, cursor, limit);
     }
 
     @GetMapping("/{id}")

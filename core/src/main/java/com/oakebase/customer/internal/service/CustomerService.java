@@ -23,6 +23,7 @@ import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
@@ -221,15 +222,21 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
 
     /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
     @Transactional(readOnly = true)
-    public CursorPage<CustomerView> listFor(UUID organizationId, CustomerStage stage, String cursor, int limit) {
+    public CursorPage<CustomerView> listFor(UUID organizationId, CustomerStage stage, String q, String cursor,
+                                            int limit) {
         if (!authorization.has(CustomerPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "customers", 2);
-        List<Customer> fetched = customers.page(organizationId, stage,
-                after == null ? null : Cursor.key(after.get(0), Code::of),
-                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        String search = SearchText.normalize(q);
+        List<Customer> fetched = search != null
+                ? customers.search(organizationId, stage == null ? null : stage.name(), SearchText.prefix(search),
+                        SearchText.contains(search), after == null ? null : Cursor.key(after.get(0), Code::of).value(),
+                        after == null ? null : Cursor.uuid(after.get(1)), size + 1)
+                : customers.page(organizationId, stage,
+                        after == null ? null : Cursor.key(after.get(0), Code::of),
+                        after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
         return CursorPage.of(fetched, size, CustomerService::toView,
                 last -> Cursor.encode("customers", last.getCode(), last.getId()));
     }

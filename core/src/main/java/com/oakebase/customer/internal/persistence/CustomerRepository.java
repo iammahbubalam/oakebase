@@ -47,4 +47,22 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
     @Query("select new com.oakebase.customer.api.view.CustomerSummary(e.id, e.code, e.name) from Customer e where e.id in :ids")
     List<CustomerSummary> summariesByIdIn(Collection<UUID> ids);
+
+    /**
+     * One page of the {@code ?q=} search (core plan 19c): code starts with {@code prefix} or name
+     * contains {@code contains} (both already lower-cased and escaped by {@code SearchText}),
+     * keyset-ordered by (code, id) like the unfiltered list, and combines with {@code stage} (its name, or null). Native SQL on purpose: {@code lower(code)}
+     * and {@code lower(name)} must be written exactly as the {@code V16} indexes are, which JPQL over
+     * the converted {@code Code} attribute cannot do. {@code afterCode} null = first page.
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM customer.customer
+            WHERE organization_id = :organizationId
+              AND (CAST(:stage AS varchar) IS NULL OR stage = CAST(:stage AS varchar))
+              AND (lower(code) LIKE :prefix ESCAPE '\\' OR lower(name) LIKE :contains ESCAPE '\\')
+              AND (CAST(:afterCode AS varchar) IS NULL OR (code, id) > (CAST(:afterCode AS varchar), CAST(:afterId AS uuid)))
+            ORDER BY code, id
+            LIMIT :limit""")
+    List<Customer> search(UUID organizationId, String stage, String prefix, String contains, String afterCode,
+                          UUID afterId, int limit);
 }

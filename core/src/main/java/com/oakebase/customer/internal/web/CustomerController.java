@@ -36,9 +36,10 @@ class CustomerController {
     @GetMapping
     CursorPage<CustomerView> list(@RequestParam UUID organizationId,
                                   @RequestParam(required = false) CustomerStage stage,
+                                  @RequestParam(required = false) String q,
                                   @RequestParam(required = false) String cursor,
                                   @RequestParam(defaultValue = "50") int limit) {
-        return customers.listFor(organizationId, stage, cursor, limit);
+        return customers.listFor(organizationId, stage, q, cursor, limit);
     }
 
     /** The counter's phone lookup (plan 16): 200 with the customer, or 404 {@code CUSTOMER.NOT_FOUND}. */

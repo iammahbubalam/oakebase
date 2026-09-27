@@ -17,6 +17,7 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.data.domain.Limit;
@@ -181,13 +182,18 @@ public class ProductService implements ProductQuery {
 
     /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
     @Transactional(readOnly = true)
-    public CursorPage<ProductView> listFor(UUID organizationId, String cursor, int limit) {
+    public CursorPage<ProductView> listFor(UUID organizationId, String q, String cursor, int limit) {
         if (!authorization.has(CatalogPermission.PRODUCT_READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "products", 2);
-        List<Product> fetched = after == null
+        String search = SearchText.normalize(q);
+        List<Product> fetched = search != null
+                ? products.search(organizationId, SearchText.prefix(search), SearchText.contains(search),
+                        after == null ? null : Cursor.key(after.get(0), Code::of).value(),
+                        after == null ? null : Cursor.uuid(after.get(1)), size + 1)
+                : after == null
                 ? products.firstPage(organizationId, Limit.of(size + 1))
                 : products.pageAfter(organizationId, Cursor.key(after.get(0), Code::of),
                         Cursor.uuid(after.get(1)), Limit.of(size + 1));

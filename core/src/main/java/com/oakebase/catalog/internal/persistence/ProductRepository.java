@@ -64,4 +64,21 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
     @Query("select new com.oakebase.catalog.api.view.ProductSummary(e.id, e.code, e.name) from Product e where e.id in :ids")
     List<ProductSummary> summariesByIdIn(Collection<UUID> ids);
+
+    /**
+     * One page of the {@code ?q=} search (core plan 19c): code starts with {@code prefix} or name
+     * contains {@code contains} (both already lower-cased and escaped by {@code SearchText}),
+     * keyset-ordered by (code, id) like the unfiltered list. Native SQL on purpose: {@code lower(code)}
+     * and {@code lower(name)} must be written exactly as the {@code V16} indexes are, which JPQL over
+     * the converted {@code Code} attribute cannot do. {@code afterCode} null = first page.
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM catalog.product
+            WHERE organization_id = :organizationId
+              AND (lower(code) LIKE :prefix ESCAPE '\\' OR lower(name) LIKE :contains ESCAPE '\\')
+              AND (CAST(:afterCode AS varchar) IS NULL OR (code, id) > (CAST(:afterCode AS varchar), CAST(:afterId AS uuid)))
+            ORDER BY code, id
+            LIMIT :limit""")
+    List<Product> search(UUID organizationId, String prefix, String contains, String afterCode, UUID afterId,
+                         int limit);
 }

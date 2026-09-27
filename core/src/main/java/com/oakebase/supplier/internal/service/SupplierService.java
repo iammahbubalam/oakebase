@@ -7,6 +7,7 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import com.oakebase.shared.Text;
@@ -180,15 +181,20 @@ public class SupplierService implements SupplierQuery {
 
     /** Same reasoning as {@code CategoryService.listFor}: all-or-nothing, one shared scope. */
     @Transactional(readOnly = true)
-    public CursorPage<SupplierView> listFor(UUID organizationId, String cursor, int limit) {
+    public CursorPage<SupplierView> listFor(UUID organizationId, String q, String cursor, int limit) {
         if (!authorization.has(SupplierPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "suppliers", 2);
-        List<Supplier> fetched = suppliers.page(organizationId,
-                after == null ? null : Cursor.key(after.get(0), Code::of),
-                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        String search = SearchText.normalize(q);
+        List<Supplier> fetched = search != null
+                ? suppliers.search(organizationId, SearchText.prefix(search), SearchText.contains(search),
+                        after == null ? null : Cursor.key(after.get(0), Code::of).value(),
+                        after == null ? null : Cursor.uuid(after.get(1)), size + 1)
+                : suppliers.page(organizationId,
+                        after == null ? null : Cursor.key(after.get(0), Code::of),
+                        after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
         return CursorPage.of(fetched, size, SupplierService::toView,
                 last -> Cursor.encode("suppliers", last.getCode(), last.getId()));
     }
