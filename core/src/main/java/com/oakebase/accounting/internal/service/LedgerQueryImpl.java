@@ -10,6 +10,7 @@ import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.domain.PaymentAllocation;
@@ -20,14 +21,19 @@ import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -293,6 +299,51 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
         return allocations.findByPaymentJournalEntryId(paymentJournalEntryId)
                 .flatMap(a -> entries.findById(a.getInvoiceJournalEntryId()))
                 .map(PostingServiceImpl::toView);
+    }
+
+    private static final String AMOUNTS_PAID_SQL = """
+            SELECT je.source_doc_id, SUM(pa.amount) AS paid
+            FROM accounting.journal_entry je
+            JOIN accounting.payment_allocation pa ON pa.invoice_journal_entry_id = je.id
+            WHERE je.source_doc_type = :type AND je.source_doc_id IN (:ids)
+            GROUP BY je.source_doc_id
+            """;
+
+    private static final String PAID_DOCUMENTS_SQL = """
+            SELECT pe.source_doc_id AS payment_doc_id, ie.source_doc_type, ie.source_doc_id
+            FROM accounting.journal_entry pe
+            JOIN accounting.payment_allocation pa ON pa.payment_journal_entry_id = pe.id
+            JOIN accounting.journal_entry ie      ON ie.id = pa.invoice_journal_entry_id
+            WHERE pe.source_doc_type = :type AND pe.source_doc_id IN (:ids)
+            """;
+
+    @Override
+    public Map<UUID, BigDecimal> amountsPaid(String sourceDocType, Collection<UUID> sourceDocIds) {
+        if (sourceDocIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, BigDecimal> paid = new HashMap<>();
+        new NamedParameterJdbcTemplate(jdbc).query(AMOUNTS_PAID_SQL,
+                Map.of("type", sourceDocType, "ids", Set.copyOf(sourceDocIds)),
+                rs -> {
+                    paid.put(rs.getObject("source_doc_id", UUID.class), rs.getBigDecimal("paid"));
+                });
+        return paid;
+    }
+
+    @Override
+    public Map<UUID, PaidDocumentView> paidDocuments(String paymentSourceDocType, Collection<UUID> paymentDocIds) {
+        if (paymentDocIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, PaidDocumentView> paid = new HashMap<>();
+        new NamedParameterJdbcTemplate(jdbc).query(PAID_DOCUMENTS_SQL,
+                Map.of("type", paymentSourceDocType, "ids", Set.copyOf(paymentDocIds)),
+                rs -> {
+                    paid.put(rs.getObject("payment_doc_id", UUID.class), new PaidDocumentView(
+                            rs.getString("source_doc_type"), rs.getObject("source_doc_id", UUID.class)));
+                });
+        return paid;
     }
 
     private static AllocationView toView(PaymentAllocation allocation) {

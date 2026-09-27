@@ -199,7 +199,7 @@ public class QuickSaleService {
         // paymentStatus live, so calling it before the receipt exists would show UNPAID for an
         // invoice this same request just paid in full.
         return new QuickSaleResponse(SalesOrderService.toResponse(order),
-                DeliveryService.toResponse(delivery), invoices.toResponse(invoice), receipt);
+                deliveries.toResponse(delivery), invoices.toResponse(invoice), receipt);
     }
 
     /**

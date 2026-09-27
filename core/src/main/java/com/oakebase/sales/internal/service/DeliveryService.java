@@ -7,6 +7,8 @@ import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.catalog.api.view.ProductSummary;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.inventory.api.command.ConsumeReservationCommand;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.ReservationService;
@@ -22,10 +24,13 @@ import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.sales.internal.domain.Delivery;
 import com.oakebase.sales.internal.domain.DeliveryLine;
 import com.oakebase.sales.internal.domain.SalesOrder;
@@ -41,6 +46,7 @@ import com.oakebase.sales.internal.web.view.DeliveryResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +54,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +104,8 @@ public class DeliveryService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
+    private final SalesLabels labels;
+    private final JdbcTemplate jdbc;
 
     DeliveryService(DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
                     SalesOrderService salesOrders, ReservationQuery reservationQuery,
@@ -104,7 +113,10 @@ public class DeliveryService {
                     StockLedger stockLedger, PostingService posting, LedgerQuery ledger,
                     SalesRequiredAccounts requiredAccounts, SalesInvoiceLineRepository invoiceLines,
                     SequenceService sequences, AuthorizationService authorization, AuditLog audit,
-                    IdempotencyGuard idempotency, SalesMetrics metrics) {
+                    IdempotencyGuard idempotency, SalesMetrics metrics, SalesLabels labels,
+                    JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.deliveries = deliveries;
         this.deliveryLines = deliveryLines;
         this.salesOrders = salesOrders;
@@ -591,6 +603,34 @@ public class DeliveryService {
         return toResponse(requireReadable(id));
     }
 
+    /**
+     * The organization's deliveries, newest first by {@code (occurred_at, id)} (core plan 18e).
+     * All-or-nothing by organization scope, like the single read: out of scope reads as an empty
+     * page, indistinguishable from "none yet" (rule 16). Filters combine; {@code from}/{@code to}
+     * are inclusive. Reversals are deliveries too and appear with their {@code reversalOfId}.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<DeliveryResponse> list(UUID organizationId, UUID branchId, UUID customerId,
+                                             UUID salesOrderId, Instant from, Instant to, String cursor,
+                                             int limit) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.delivery", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId,
+                        "sales_order_id", salesOrderId),
+                from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, Delivery> byId = new HashMap<>();
+        deliveries.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(d -> byId.put(d.getId(), d));
+        List<DeliveryResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "deliveries";
+
     // ---------------------------------------------------------------- helpers
 
     /** Dr COGS / Cr Inventory, one entry per delivery, at the cost each consumed reservation's own
@@ -651,18 +691,39 @@ public class DeliveryService {
 
     /** Package-visible for {@code QuickSaleService} — same reasoning as
      *  {@code SalesOrderService.toResponse}. */
-    static DeliveryResponse toResponse(Delivery delivery) {
+    DeliveryResponse toResponse(Delivery delivery) {
+        return toResponses(List.of(delivery)).getFirst();
+    }
+
+    /** Every code and name the page shows, resolved once for the whole page (one lookup per type). */
+    private List<DeliveryResponse> toResponses(List<Delivery> page) {
+        SalesLabels.Request request = labels.request();
+        for (Delivery delivery : page) {
+            request.branch(delivery.getBranchId()).warehouse(delivery.getWarehouseId())
+                    .customer(delivery.getCustomerId());
+            delivery.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
+        }
+        SalesLabels.Labels names = request.resolve();
+        return page.stream().map(delivery -> toResponse(delivery, names)).toList();
+    }
+
+    private static DeliveryResponse toResponse(Delivery delivery, SalesLabels.Labels names) {
         List<DeliveryLineResponse> lines = delivery.getLines().stream()
-                .map(DeliveryService::toResponse).toList();
+                .map(line -> toResponse(line, names)).toList();
+        CustomerSummary customer = names.customer(delivery.getCustomerId());
         return new DeliveryResponse(delivery.getId(), delivery.getOrganizationId(),
-                delivery.getBranchId(), delivery.getWarehouseId(), delivery.getCustomerId(),
+                delivery.getBranchId(), names.branch(delivery.getBranchId()).code(),
+                delivery.getWarehouseId(), names.warehouse(delivery.getWarehouseId()).code(),
+                delivery.getCustomerId(), customer.code(), customer.name(),
                 delivery.getSalesOrderId(), delivery.getDeliveryNo(), delivery.getReversalOfId(),
                 delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(), lines);
     }
 
-    private static DeliveryLineResponse toResponse(DeliveryLine line) {
+    private static DeliveryLineResponse toResponse(DeliveryLine line, SalesLabels.Labels names) {
+        ProductSummary product = names.product(line.getProductId());
         return new DeliveryLineResponse(line.getId(), line.getSalesOrderLineId(), line.getLineNo(),
-                line.getProductId(), line.getUomId(), resolvedBatchId(line), line.getQuantity(),
+                line.getProductId(), product.code(), product.name(), line.getUomId(),
+                names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(),
                 line.getUnitCost());
     }
 

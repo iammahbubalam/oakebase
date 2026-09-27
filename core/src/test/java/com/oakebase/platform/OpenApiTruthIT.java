@@ -147,6 +147,9 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         reads.put("/api/v1/sales-orders/{id}", "/api/v1/sales-orders/" + order);
         reads.put("/api/v1/deliveries/{id}", "/api/v1/deliveries/" + delivery);
         reads.put("/api/v1/sales-invoices/{id}", "/api/v1/sales-invoices/" + invoice);
+        reads.put("/api/v1/deliveries", "/api/v1/deliveries?organizationId=" + org);
+        reads.put("/api/v1/sales-invoices", "/api/v1/sales-invoices?organizationId=" + org);
+        reads.put("/api/v1/customer-receipts", "/api/v1/customer-receipts?organizationId=" + org);
         reads.put("/api/v1/customers/{customerId}/statement",
                 "/api/v1/customers/" + customer + "/statement?organizationId=" + org);
         reads.put("/api/v1/purchase-orders", "/api/v1/purchase-orders?organizationId=" + org);

@@ -1,6 +1,7 @@
 package com.oakebase.sales.internal.web.view;
 
 import org.jspecify.annotations.Nullable;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;

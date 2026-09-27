@@ -5,17 +5,22 @@ import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
+import com.oakebase.catalog.api.view.ProductSummary;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.sales.internal.domain.DeliveryLine;
-import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesInvoice.SalesInvoiceLineSpec;
+import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.domain.SalesInvoiceLine;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.permission.SalesPermission;
@@ -30,12 +35,15 @@ import com.oakebase.sales.internal.service.command.RecordSalesInvoiceCommand;
 import com.oakebase.sales.internal.service.command.SalesInvoiceLineCommand;
 import com.oakebase.sales.internal.web.view.SalesInvoiceLineResponse;
 import com.oakebase.sales.internal.web.view.SalesInvoiceResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -82,13 +90,18 @@ public class SalesInvoiceService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
+    private final SalesLabels labels;
+    private final JdbcTemplate jdbc;
 
     SalesInvoiceService(SalesInvoiceRepository invoices, SalesInvoiceLineRepository invoiceLines,
                        DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
                        SalesOrderRepository orders, SalesValidation validation, SalesRequiredAccounts requiredAccounts,
                        SalesPaymentStatusReader paymentStatusReader, PostingService posting,
                        SequenceService sequences, AuthorizationService authorization, AuditLog audit,
-                       IdempotencyGuard idempotency, SalesMetrics metrics) {
+                       IdempotencyGuard idempotency, SalesMetrics metrics, SalesLabels labels,
+                       JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.invoices = invoices;
         this.invoiceLines = invoiceLines;
         this.deliveries = deliveries;
@@ -233,6 +246,32 @@ public class SalesInvoiceService {
         return toResponse(requireReadable(id));
     }
 
+    /**
+     * The organization's sales invoices, newest first by {@code (occurred_at, id)} (core plan 18e),
+     * each with its live payment status — one ledger read for the whole page. Out of scope reads as
+     * an empty page (rule 16). No {@code paymentStatus} filter: the status is computed from
+     * {@code accounting}, not a column this query can see (owner, 2026-09-27; backlog).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<SalesInvoiceResponse> list(UUID organizationId, UUID branchId, UUID customerId,
+                                                 Instant from, Instant to, String cursor, int limit) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.sales_invoice", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId),
+                from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, SalesInvoice> byId = new HashMap<>();
+        invoices.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(i -> byId.put(i.getId(), i));
+        List<SalesInvoiceResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "sales-invoices";
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -310,19 +349,46 @@ public class SalesInvoiceService {
     /** Package-visible for {@code QuickSaleService} — called a second time, after a
      *  {@code CustomerReceipt} has posted, so the response it builds reflects that payment. */
     SalesInvoiceResponse toResponse(SalesInvoice invoice) {
-        List<SalesInvoiceLineResponse> lines = invoice.getLines().stream()
-                .map(SalesInvoiceService::toResponse).toList();
-        BigDecimal total = invoice.postedTotal();
-        PaymentSummary summary = paymentStatusReader.summarize(SOURCE_DOC_TYPE, invoice.getId(),
-                invoice.getCustomerId(), total);
-        return new SalesInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
-                invoice.getBranchId(), invoice.getCustomerId(), invoice.getInvoiceNo(),
-                invoice.getOccurredAt(), invoice.getMemo(), invoice.getCreatedAt(), summary.status(),
-                summary.amountOutstanding(), lines);
+        return toResponses(List.of(invoice)).getFirst();
     }
 
-    private static SalesInvoiceLineResponse toResponse(SalesInvoiceLine line) {
-        return new SalesInvoiceLineResponse(line.getId(), line.getDeliveryLineId(), line.getLineNo(),
-                line.getQuantity(), line.getUnitPrice());
+    /**
+     * A page of invoices with one lookup per referenced type: payment status (one ledger read), the
+     * delivery lines behind the invoice lines (for their products), then codes and names.
+     */
+    private List<SalesInvoiceResponse> toResponses(List<SalesInvoice> page) {
+        Map<UUID, BigDecimal> totals = new HashMap<>();
+        page.forEach(invoice -> totals.put(invoice.getId(), invoice.postedTotal()));
+        Map<UUID, PaymentSummary> payments = paymentStatusReader.summarizeAll(SOURCE_DOC_TYPE, totals);
+
+        Map<UUID, UUID> productByDeliveryLine = new HashMap<>();
+        deliveryLines.findAllById(page.stream().flatMap(i -> i.getLines().stream())
+                        .map(SalesInvoiceLine::getDeliveryLineId).distinct().toList())
+                .forEach(line -> productByDeliveryLine.put(line.getId(), line.getProductId()));
+
+        SalesLabels.Request request = labels.request();
+        page.forEach(invoice -> request.branch(invoice.getBranchId()).customer(invoice.getCustomerId()));
+        productByDeliveryLine.values().forEach(request::product);
+        SalesLabels.Labels names = request.resolve();
+
+        return page.stream().map(invoice -> {
+            CustomerSummary customer = names.customer(invoice.getCustomerId());
+            PaymentSummary summary = payments.get(invoice.getId());
+            List<SalesInvoiceLineResponse> lines = invoice.getLines().stream()
+                    .map(line -> toResponse(line, productByDeliveryLine.get(line.getDeliveryLineId()), names))
+                    .toList();
+            return new SalesInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
+                    invoice.getBranchId(), names.branch(invoice.getBranchId()).code(), invoice.getCustomerId(),
+                    customer.code(), customer.name(), invoice.getInvoiceNo(), invoice.getOccurredAt(),
+                    invoice.getMemo(), invoice.getCreatedAt(), summary.status(), summary.amountOutstanding(),
+                    lines);
+        }).toList();
+    }
+
+    private static SalesInvoiceLineResponse toResponse(SalesInvoiceLine line, UUID productId,
+                                                       SalesLabels.Labels names) {
+        ProductSummary product = names.product(productId);
+        return new SalesInvoiceLineResponse(line.getId(), line.getDeliveryLineId(), productId, product.code(),
+                product.name(), line.getLineNo(), line.getQuantity(), line.getUnitPrice());
     }
 }

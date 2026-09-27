@@ -1,12 +1,12 @@
 package com.oakebase.sales.internal.service;
 
 import com.oakebase.accounting.api.query.LedgerQuery;
-import com.oakebase.accounting.api.view.AllocationView;
-import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.sales.api.type.PaymentStatus;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -33,17 +33,26 @@ class SalesPaymentStatusReader {
         this.ledger = ledger;
     }
 
-    PaymentSummary summarize(String sourceDocType, UUID documentId, UUID customerId, BigDecimal totalAmount) {
-        BigDecimal amountPaid = BigDecimal.ZERO;
-        for (JournalEntryView entry : ledger.entriesForDocument(sourceDocType, documentId)) {
-            boolean qualifies = entry.lines().stream()
-                    .anyMatch(line -> customerId.equals(line.customerId()) && line.debit().signum() > 0);
-            if (qualifies) {
-                for (AllocationView allocation : ledger.allocationsFor(entry.id())) {
-                    amountPaid = amountPaid.add(allocation.amount());
-                }
-            }
-        }
+    PaymentSummary summarize(String sourceDocType, UUID documentId, BigDecimal totalAmount) {
+        return summarizeAll(sourceDocType, Map.of(documentId, totalAmount)).get(documentId);
+    }
+
+    /**
+     * Payment status for a whole page of documents with one ledger read (core plan 18e) —
+     * {@code LedgerQuery.amountsPaid}, the sum of allocations against each document's entries.
+     * Allocations only ever land on the customer's own control line (the allocation service checks
+     * it), so no per-line customer test is needed here; the single-document form above is this with
+     * one entry, so every existing payment-status test exercises this path.
+     */
+    Map<UUID, PaymentSummary> summarizeAll(String sourceDocType, Map<UUID, BigDecimal> totalsByDocument) {
+        Map<UUID, BigDecimal> paid = ledger.amountsPaid(sourceDocType, totalsByDocument.keySet());
+        Map<UUID, PaymentSummary> summaries = new HashMap<>();
+        totalsByDocument.forEach((documentId, total) ->
+                summaries.put(documentId, summaryOf(total, paid.getOrDefault(documentId, BigDecimal.ZERO))));
+        return summaries;
+    }
+
+    private static PaymentSummary summaryOf(BigDecimal totalAmount, BigDecimal amountPaid) {
         BigDecimal outstanding = totalAmount.subtract(amountPaid);
         // Settled is checked first so a zero-total document (nothing owed, nothing paid) reads PAID.
         PaymentStatus status = outstanding.signum() <= 0 ? PaymentStatus.PAID

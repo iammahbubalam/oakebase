@@ -9,6 +9,7 @@ import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.platform.api.error.DomainException;
@@ -22,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -485,5 +487,56 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM accounting.journal_entry WHERE organization_id = ?",
                 Integer.class, organization)).isZero();
+    }
+
+    // ---------------------------------------------------------------- plan 18e: batch reads
+
+    private void allocate(UUID paymentEntry, UUID invoiceEntry, String amount) {
+        jdbc.update("""
+                INSERT INTO accounting.payment_allocation (payment_journal_entry_id, invoice_journal_entry_id, amount)
+                VALUES (?, ?, ?::numeric)
+                """, paymentEntry, invoiceEntry, amount);
+    }
+
+    @Test
+    @DisplayName("amountsPaid sums every allocation against each document, omits unpaid ones, and reads nothing for none")
+    void amountsPaidPerDocument() {
+        UUID customer = UUID.randomUUID();
+        UUID paidTwice = UUID.randomUUID();
+        UUID paidOnce = UUID.randomUUID();
+        UUID unpaid = UUID.randomUUID();
+        UUID twiceEntry = post(unique("SI"), "SALES_INVOICE", paidTwice, ar, customer, null, revenue, null, null, "1000");
+        UUID onceEntry = post(unique("SI"), "SALES_INVOICE", paidOnce, ar, customer, null, revenue, null, null, "500");
+        post(unique("SI"), "SALES_INVOICE", unpaid, ar, customer, null, revenue, null, null, "200");
+        allocate(post(unique("RC"), "RECEIPT", UUID.randomUUID(), bank, null, null, ar, customer, null, "300"), twiceEntry, "300");
+        allocate(post(unique("RC"), "RECEIPT", UUID.randomUUID(), bank, null, null, ar, customer, null, "450"), twiceEntry, "450");
+        allocate(post(unique("RC"), "RECEIPT", UUID.randomUUID(), bank, null, null, ar, customer, null, "500"), onceEntry, "500");
+
+        Map<UUID, BigDecimal> paid = ledger.amountsPaid("SALES_INVOICE", List.of(paidTwice, paidOnce, unpaid));
+
+        assertThat(paid).containsOnlyKeys(paidTwice, paidOnce);
+        assertThat(paid.get(paidTwice)).isEqualByComparingTo("750");
+        assertThat(paid.get(paidOnce)).isEqualByComparingTo("500");
+        // Same document id under another type is another document.
+        assertThat(ledger.amountsPaid("DIRECT_PURCHASE", List.of(paidTwice))).isEmpty();
+        assertThat(ledger.amountsPaid("SALES_INVOICE", List.of())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("paidDocuments names the document each payment settled, and omits a payment with no allocation")
+    void paidDocumentsPerPayment() {
+        UUID customer = UUID.randomUUID();
+        UUID invoice = UUID.randomUUID();
+        UUID invoiceEntry = post(unique("SI"), "SALES_INVOICE", invoice, ar, customer, null, revenue, null, null, "900");
+        UUID receipt = UUID.randomUUID();
+        allocate(post(unique("RC"), "RECEIPT", receipt, bank, null, null, ar, customer, null, "900"), invoiceEntry, "900");
+        UUID unallocated = UUID.randomUUID();
+        post(unique("RC"), "RECEIPT", unallocated, bank, null, null, ar, customer, null, "10");
+
+        Map<UUID, PaidDocumentView> paid = ledger.paidDocuments("RECEIPT", List.of(receipt, unallocated));
+
+        assertThat(paid).containsOnlyKeys(receipt);
+        assertThat(paid.get(receipt)).isEqualTo(new PaidDocumentView("SALES_INVOICE", invoice));
+        assertThat(ledger.paidDocuments("RECEIPT", List.of())).isEmpty();
     }
 }

@@ -9,14 +9,19 @@ import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
+import com.oakebase.accounting.api.view.PaidDocumentView;
+import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.sales.api.type.PaidDocumentType;
 import com.oakebase.sales.internal.domain.CustomerReceipt;
 import com.oakebase.sales.internal.domain.SalesInvoice;
@@ -25,10 +30,13 @@ import com.oakebase.sales.internal.persistence.CustomerReceiptRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
 import com.oakebase.sales.internal.service.command.RecordCustomerReceiptCommand;
 import com.oakebase.sales.internal.web.view.CustomerReceiptResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -69,13 +77,18 @@ public class CustomerReceiptService {
     private final AuditLog audit;
     private final IdempotencyGuard idempotency;
     private final SalesMetrics metrics;
+    private final SalesLabels labels;
+    private final JdbcTemplate jdbc;
 
     CustomerReceiptService(CustomerReceiptRepository receipts, SalesInvoiceRepository invoices,
                           SalesValidation validation,
                           SalesRequiredAccounts requiredAccounts, PostingService posting,
                           LedgerQuery ledger, PaymentAllocationService allocations,
                           SequenceService sequences, AuthorizationService authorization,
-                          AuditLog audit, IdempotencyGuard idempotency, SalesMetrics metrics) {
+                          AuditLog audit, IdempotencyGuard idempotency, SalesMetrics metrics,
+                          SalesLabels labels, JdbcTemplate jdbc) {
+        this.labels = labels;
+        this.jdbc = jdbc;
         this.receipts = receipts;
         this.invoices = invoices;
         this.validation = validation;
@@ -128,7 +141,8 @@ public class CustomerReceiptService {
         allocations.allocate(receiptEntry.id(), invoiceEntryId, command.customerId(), null,
                 receipt.getAmount(), authorization.current().id());
         metrics.documentPosted("customer_receipt");
-        return toResponse(receipt, command.paidDocumentType(), command.paidDocumentId());
+        return toResponses(List.of(receipt), Map.of(receipt.getId(),
+                new PaidDocumentView(command.paidDocumentType().name(), command.paidDocumentId()))).getFirst();
     }
 
     /** Resolves {@code paidDocumentType}/{@code paidDocumentId} to the one journal entry it posted,
@@ -172,16 +186,61 @@ public class CustomerReceiptService {
     // ---------------------------------------------------------------- queries
 
     public CustomerReceiptResponse getById(UUID id) {
-        CustomerReceipt receipt = requireReadable(id);
-        JournalEntryView receiptEntry = ledger.entriesForDocument(SOURCE_DOC_TYPE, receipt.getId())
-                .stream().findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "customer receipt " + id + " was never posted to the ledger"));
-        JournalEntryView invoiceEntry = ledger.entryForPayment(receiptEntry.id())
-                .orElseThrow(() -> new IllegalStateException(
-                        "customer receipt " + id + " has no allocation recorded against it"));
-        return toResponse(receipt, PaidDocumentType.valueOf(invoiceEntry.sourceDocType()),
-                invoiceEntry.sourceDocId());
+        return toResponses(List.of(requireReadable(id))).getFirst();
+    }
+
+    /**
+     * The organization's customer receipts, newest first by {@code (occurred_at, id)} (core plan
+     * 18e), each naming the document it paid — one ledger read for the whole page. Out of scope
+     * reads as an empty page (rule 16).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<CustomerReceiptResponse> list(UUID organizationId, UUID branchId, UUID customerId,
+                                                    Instant from, Instant to, String cursor, int limit) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+            return CursorPage.empty();
+        }
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.customer_receipt", organizationId,
+                DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId),
+                from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        Map<UUID, CustomerReceipt> byId = new HashMap<>();
+        receipts.findAllById(kept.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(r -> byId.put(r.getId(), r));
+        List<CustomerReceiptResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
+        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private static final String LIST_TAG = "customer-receipts";
+
+    /** Every receipt writes its allocation in the same transaction as its posting (rule 6), so a
+     *  receipt the ledger cannot name a paid document for is a data-integrity fault. */
+    private List<CustomerReceiptResponse> toResponses(List<CustomerReceipt> page) {
+        Map<UUID, PaidDocumentView> paid = ledger.paidDocuments(SOURCE_DOC_TYPE,
+                page.stream().map(CustomerReceipt::getId).toList());
+        return toResponses(page, paid);
+    }
+
+    private List<CustomerReceiptResponse> toResponses(List<CustomerReceipt> page,
+                                                      Map<UUID, PaidDocumentView> paid) {
+        SalesLabels.Request request = labels.request();
+        page.forEach(receipt -> request.branch(receipt.getBranchId()).customer(receipt.getCustomerId()));
+        SalesLabels.Labels names = request.resolve();
+        return page.stream().map(receipt -> {
+            PaidDocumentView document = paid.get(receipt.getId());
+            if (document == null) {
+                throw new IllegalStateException("customer receipt " + receipt.getId()
+                        + " has no allocation recorded against it");
+            }
+            CustomerSummary customer = names.customer(receipt.getCustomerId());
+            return new CustomerReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
+                    receipt.getBranchId(), names.branch(receipt.getBranchId()).code(), receipt.getCustomerId(),
+                    customer.code(), customer.name(), receipt.getReceiptNo(), receipt.getAmount(),
+                    receipt.getPaymentMethod(), receipt.getReference(), receipt.getOccurredAt(),
+                    receipt.getMemo(), receipt.getCreatedAt(),
+                    PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
+        }).toList();
     }
 
     // ---------------------------------------------------------------- helpers
@@ -220,15 +279,5 @@ public class CustomerReceiptService {
 
     private String scopedKey(String idempotencyKey) {
         return authorization.current().id() + ":" + idempotencyKey;
-    }
-
-    private static CustomerReceiptResponse toResponse(CustomerReceipt receipt,
-                                                       PaidDocumentType paidDocumentType,
-                                                       UUID paidDocumentId) {
-        return new CustomerReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
-                receipt.getBranchId(), receipt.getCustomerId(), receipt.getReceiptNo(),
-                receipt.getAmount(), receipt.getPaymentMethod(), receipt.getReference(),
-                receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(),
-                paidDocumentType, paidDocumentId);
     }
 }

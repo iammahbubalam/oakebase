@@ -1,14 +1,14 @@
 package com.oakebase.sales.internal.web;
 
-import io.swagger.v3.oas.annotations.Parameter;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
+import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.SalesInvoiceService;
 import com.oakebase.sales.internal.web.request.RecordSalesInvoiceRequest;
 import com.oakebase.sales.internal.web.view.SalesInvoiceResponse;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,9 +16,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -55,6 +58,19 @@ class SalesInvoiceController {
                 .location(UriComponentsBuilder.fromPath("/api/v1/sales-invoices/{id}")
                         .buildAndExpand(result.body().id()).toUri())
                 .body(result.body());
+    }
+
+    /** Newest first, with live payment status; every filter optional, {@code from}/{@code to}
+     *  inclusive (core plan 18e). */
+    @GetMapping
+    CursorPage<SalesInvoiceResponse> list(@RequestParam UUID organizationId,
+                                          @RequestParam(required = false) UUID branchId,
+                                          @RequestParam(required = false) UUID customerId,
+                                          @RequestParam(required = false) Instant from,
+                                          @RequestParam(required = false) Instant to,
+                                          @RequestParam(required = false) String cursor,
+                                          @RequestParam(defaultValue = "50") int limit) {
+        return invoices.list(organizationId, branchId, customerId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

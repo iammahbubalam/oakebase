@@ -410,6 +410,16 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   customers with the same phone, or two prices for the same moment, at the same instant) gets the generic `409 COMMON.VALIDATION_FAILED`
   from the unique index rather than the named code — the same accepted pattern as code/BIN races.
 
+- [ ] **Filter document lists by payment status** (from core plan 18e, owner 2026-09-27).
+  `GET /sales-invoices`, `/supplier-invoices`, `/direct-purchases` show each row's live
+  `paymentStatus`/`amountOutstanding`, but cannot filter on it: the status is computed from
+  `accounting.payment_allocation` (rule 1 — never stored), so the list's keyset query on the
+  document table cannot see it, and joining `accounting`'s tables from `sales`/`purchasing` breaks
+  rule 4. Filtering in memory would return short, unpredictable pages. The real need ("what is
+  still unpaid?") is an AR/AP aging read, which belongs with reporting: `accounting` publishing
+  "open documents for this party/type" is the likely shape. Until then the web filters the page it
+  has, and the customer/supplier statements already list what is outstanding.
+
 ## Repo-wide (not any one module's fault)
 
 - [ ] No dependency-vulnerability scanning configured anywhere — no OWASP dependency-check plugin,

@@ -3,11 +3,14 @@ package com.oakebase.accounting.api.query;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
+import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,4 +56,19 @@ public interface LedgerQuery {
      *  posting (rule 6), so a real payment with no allocation row is a data-integrity bug, not a
      *  legitimate case a caller should expect to handle. */
     Optional<JournalEntryView> entryForPayment(UUID paymentJournalEntryId);
+
+    /**
+     * For each document, the sum of payment allocations against its journal entries — what has been
+     * paid on it so far (core plan 18e). One query for the whole collection, so a page of invoices
+     * costs one ledger read, not two per row; {@link #allocationsFor} is the per-entry form. A
+     * document with nothing paid is absent from the map; an empty collection runs no query.
+     */
+    Map<UUID, BigDecimal> amountsPaid(String sourceDocType, Collection<UUID> sourceDocIds);
+
+    /**
+     * For each payment document ({@code RECEIPT}, {@code PAYMENT}), the document its allocation
+     * settled — the batch form of {@link #entryForPayment} (core plan 18e). A payment with no
+     * allocation is absent; an empty collection runs no query.
+     */
+    Map<UUID, PaidDocumentView> paidDocuments(String paymentSourceDocType, Collection<UUID> paymentDocIds);
 }

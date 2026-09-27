@@ -15,7 +15,9 @@ Too big for one sitting, so it lands in six reviewable slices, in this order:
 | 18b | C — chart + current fiscal year created with the organization; start-up backfill | **done 2026-09-26** |
 | 18c | A — remaining master lists (customers, interactions, suppliers, batches, accounts, roles, recurring templates, users) | **done 2026-09-26** |
 | 18d | A — existing cursor endpoints move to the envelope (sales/purchase orders, movements, reservations, audit log) | **done 2026-09-27** |
-| 18e | B — the eight new document lists, indexes, isolation tests | |
+| 18e-1 | B — sales: deliveries, sales invoices, customer receipts; batch paid-amount read; list indexes | **done 2026-09-27** |
+| 18e-2 | B — purchasing: goods receipts, supplier invoices, supplier payments, direct purchases | next |
+| 18e-3 | B — journal entries | |
 | 18f | E — OpenAPI that tells the truth: springdoc upgrade, ids/tags, nullability, real statuses, error schema, required headers (amended 2026-09-27) | **done 2026-09-27** |
 | 18g | G — `/me` names the caller's organization (added 2026-09-27) | **done 2026-09-27** |
 | 18h | D — `make demo` | |
@@ -105,6 +107,36 @@ envelope reads moved to `items`/`nextCursor` (`SalesOrderApiIT`, `PurchasingApiI
 `ReservationPublishedApiIT`, `AuditLogApiIT`); new `SalesOrderApiIT.listRefusesAForeignOrGarbledCursor`;
 `OpenApiTruthIT` now walks all five against the spec.
 
+18e-1 notes:
+- **Lists:** `GET /deliveries` (filters `branchId`, `customerId`, `salesOrderId`, `from`, `to`),
+  `GET /sales-invoices` and `GET /customer-receipts` (`branchId`, `customerId`, `from`, `to`).
+  Newest first by `(occurred_at, id)`; `from`/`to` inclusive, like the movement list. Each page is
+  two steps: a keyset id page, then the documents with their lines in one query.
+- **Keyset SQL:** a new `platform/api/jdbc/DocumentKeyset` builds the id page from only the filters
+  actually given — no `? IS NULL OR` (Postgres cannot type a null timestamp there, and the index
+  cannot use it). Values are bound; identifiers come from code and are pattern-checked.
+- **Names built in, detail and list alike:** delivery (`branchCode`, `warehouseCode`,
+  `customerCode`/`Name`; lines `productCode`/`Name`, `uomCode`), sales invoice (`branchCode`,
+  `customerCode`/`Name`; lines gained `productId` + `productCode`/`Name`, through their delivery
+  line), customer receipt (`branchCode`, `customerCode`/`Name`). Resolved by `SalesLabels`, one 19a
+  lookup per referenced type per response or page. So plan 19b's work for these three documents is
+  done here; 19b keeps the rest.
+- **Batch ledger reads:** two new published methods on `LedgerQuery`. `amountsPaid(type, ids)`
+  gives payment status for a page, and the single-invoice status now delegates to it, so every
+  existing payment test exercises the new SQL. `paidDocuments(type, ids)` gives a receipt's paid
+  document, replacing two ledger queries per receipt.
+- **`V15__document_list_indexes.sql`:** `(organization_id, occurred_at DESC, id DESC)` on all ten
+  document tables. That covers these lists, 18e-2/3's, and the 18d sales/purchase-order lists,
+  which had none. The journal's older `(organization_id, occurred_at)` index is dropped as a prefix
+  duplicate.
+- **Tests:**
+  - `SalesDocumentListIT` (7): three quick sales, walked at `limit=2`; names; filters; paid /
+    unpaid / part-paid status; receipts naming their invoice; out of scope = nonexistent = empty
+    page; page of 3 costs the same statements as a page of 1; foreign cursor → 400.
+  - `AccountingPublishedApiIT` +2, raw SQL, for the two batch reads.
+  - `OpenApiTruthIT` now walks the three lists.
+- **Mutation-checked:** resolving names per row fails the statement-count test.
+
 ## Goal
 
 Make V1's API something a frontend can be built on without rework: every list is listable and
@@ -148,8 +180,15 @@ Eight document types can today only be fetched by id. Each gets
 | Journal entry | `GET /journal-entries` | `sourceDocType`, `accountId` |
 
 Authorization exactly like the existing single-document reads: the module's READ permission,
-checked in the service at organization/branch scope (rule 12); an out-of-scope `organizationId` is a
-404, not 403 (rule 16). Each gets the index its query actually uses.
+checked in the service at organization scope (rule 12). **Corrected 2026-09-27 (owner):** an
+out-of-scope `organizationId` gets an **empty page**, not a 404 — the answer every other list gives
+(18a–18d), and indistinguishable from a company with no documents, so rule 16 still holds. Each gets
+the index its query actually uses.
+
+**`paymentStatus` filter moved to the backlog (owner, 2026-09-27).** Payment status is computed from
+`accounting` allocations (rule 1), so no document-table query can filter on it without reading
+`accounting`'s tables (rule 4). Rows still *show* `paymentStatus` and `amountOutstanding`, computed for
+the whole page with one ledger read (`LedgerQuery.amountsPaid`). `docs/core/BACKLOG.md` → sales.
 
 ### C. Company setup without raw SQL — automatic (owner, 2026-09-26)
 

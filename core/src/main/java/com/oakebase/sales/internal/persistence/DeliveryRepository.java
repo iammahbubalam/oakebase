@@ -26,4 +26,8 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      *  reversal pair may be billed. */
     @Query("select d.reversalOfId from Delivery d where d.reversalOfId in :ids")
     Set<UUID> findReversedAmong(Collection<UUID> ids);
+
+    /** A page's documents with their lines in one query — the list endpoint's second step (core plan 18e). */
+    @Query("select distinct d from Delivery d left join fetch d.lines where d.id in :ids")
+    List<Delivery> findAllWithLinesByIdIn(Collection<UUID> ids);
 }

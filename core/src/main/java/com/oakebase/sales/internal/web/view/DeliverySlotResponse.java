@@ -1,7 +1,7 @@
 package com.oakebase.sales.internal.web.view;
 
-import org.jspecify.annotations.Nullable;
 import com.oakebase.sales.api.type.DeliverySlotKind;
+import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
