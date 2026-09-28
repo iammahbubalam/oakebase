@@ -1,7 +1,7 @@
 # W-020 — Formatters: money, quantity, dates in the organization's timezone
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Design system
@@ -76,4 +76,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `domain/decimal.ts` (scaled BigInt: parse/format at scale 4/6, add, compare, `lineTotal`
+quantity × price rounded half-up — `"2.500000" × "70.0000" = "175.0000"`), `domain/money.ts`
+(`৳1,23,456.50`: `Intl` en-IN with the narrow symbol, formatting the **string** exactly — proven on
+an amount a float would round up), `domain/quantity.ts` (`2.5 kg`), `domain/datetime.ts`
+(`28 Sep 2026, 00:30` in the organization's zone, built from `Intl` parts because newer locale data
+writes "Sept"; date-time input ↔ instant, DST-safe; unknown zone → shown in UTC and labelled), patterns
+`money-text.tsx` (currency code spelled out for screen readers) and `datetime-text.tsx`. `tsconfig`
+target raised to ES2020 for BigInt literals (type-check only; Next compiles with its own targets).

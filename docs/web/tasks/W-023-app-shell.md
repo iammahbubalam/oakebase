@@ -1,7 +1,7 @@
 # W-023 — App shell, server-first
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Application architecture
@@ -77,4 +77,10 @@ Q-06 → decided, ADR-013
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Top bar is a Server Component (`topbar.tsx`) with two client leaves:
+`sign-out-button.client.tsx` (revokes, then a full `location.replace("/login")` — Back cannot show data)
+and `mobile-menu.client.tsx` (the same menu in a left panel below the `md` breakpoint, closes on
+navigation). Skip-to-content link; `main#content`. "No modules are available to your account yet"
+when the menu is empty. Only the most specific menu entry is marked current (fixes Products +
+Catalog setup both lit). **Kept the sidebar one client component** rather than one client leaf per
+link: marking the most specific entry needs the whole menu. Checked at 390 px and 1280 px wide.

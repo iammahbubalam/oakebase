@@ -92,4 +92,19 @@ describe("refreshOnce", () => {
     await refreshOnce("r-y", "d");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("answers 502 instead of crashing when Spring is down at sign-in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    );
+    const { login } = await import("./backend-auth");
+    expect(await login("admin", "pw", "d", null)).toMatchObject({
+      ok: false,
+      status: 502,
+      body: { code: "WEB.UNREACHABLE" },
+    });
+  });
 });

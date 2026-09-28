@@ -1,7 +1,7 @@
 # W-029 — Create product
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -78,4 +78,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `new/page.tsx` + `product-form.client.tsx` + `schemas.ts` (`zod/mini`, ADR-019, mirroring
+the backend `Code` type and Bean Validation) + `mutations.ts` (`useCreateProduct`, Idempotency-Key per
+open form). Unit, category and tax code selects come from the server (active ones). **Not done:
+choosing a parent product** — it needs a searchable product picker (Combobox, design-system.md),
+which does not exist yet; the form keeps an existing parent unchanged on edit. Checked live: empty
+name/unit → client messages; existing code → "Another product in this organization already uses this
+code." under *Code*, focused; batch tracked without shelf life → message under *Shelf life*; saved →
+detail page, and the list shows it.

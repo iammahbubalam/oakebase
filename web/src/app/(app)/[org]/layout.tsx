@@ -1,9 +1,11 @@
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { OrganizationSwitcher } from "@/components/shell/organization-switcher.client";
 import { QueryProvider } from "@/components/shell/query-provider.client";
 import { Sidebar } from "@/components/shell/sidebar.client";
-import { Topbar } from "@/components/shell/topbar.client";
-import { requireSession } from "@/data/session/get-session";
-import { resolveOrganization, visibleOrganizations } from "@/data/session/resolve-organization";
+import { MobileMenu } from "@/components/shell/mobile-menu.client";
+import { Topbar } from "@/components/shell/topbar";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
 import { visibleMenu } from "@/features/registry";
 
 /**
@@ -12,14 +14,34 @@ import { visibleMenu } from "@/features/registry";
  * client leaves receive plain props — the menu is already filtered here, on the server.
  */
 export default async function OrganizationLayout({ children, params }: LayoutProps<"/[org]">) {
-  const [{ org }, session] = await Promise.all([params, requireSession()]);
-  const [organization, organizations] = await Promise.all([resolveOrganization(org), visibleOrganizations()]);
+  const { org } = await params;
+  const loaded = await attempt(() => loadWorkspace(org));
+  // The backend is unreachable or failing: no shell to draw — say so, with "Try again".
+  if (!loaded.ok) {
+    return (
+      <main className="mx-auto w-full max-w-lg p-6 pt-24">
+        <ErrorState error={loaded.error} />
+      </main>
+    );
+  }
+  const { session, organization, organizations } = loaded.data;
   const options = organizations.map((o) => ({ slug: o.slug, name: o.name }));
+
+  const menu = visibleMenu(session, organization.id);
 
   return (
     <QueryProvider>
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2"
+      >
+        Skip to content
+      </a>
       <div className="flex min-h-screen flex-col">
-        <Topbar displayName={session.displayName}>
+        <Topbar
+          displayName={session.displayName}
+          menu={<MobileMenu entries={menu} orgSlug={organization.slug} />}
+        >
           <OrganizationSwitcher
             current={{ slug: organization.slug, name: organization.name }}
             options={options}
@@ -27,9 +49,11 @@ export default async function OrganizationLayout({ children, params }: LayoutPro
         </Topbar>
         <div className="flex flex-1">
           <aside className="hidden w-56 shrink-0 border-r md:block">
-            <Sidebar entries={visibleMenu(session, organization.id)} orgSlug={organization.slug} />
+            <Sidebar entries={menu} orgSlug={organization.slug} />
           </aside>
-          <main className="min-w-0 flex-1 p-6">{children}</main>
+          <main id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6">
+            {children}
+          </main>
         </div>
       </div>
     </QueryProvider>

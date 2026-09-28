@@ -47,7 +47,7 @@ action}`) with a unit test per row (rule L2).
 
 | Where it fails | Mechanism |
 |---|---|
-| Server loader while rendering a page | throws → nearest `error.tsx` for the segment; `not-found.tsx` for 404 via `notFound()` |
+| Server loader while rendering a page | through `attempt()` (ADR-031): 404 → `not-found.tsx`, 401 → /login, any other ApiError → the page renders `ErrorState` itself; only a bug reaches `error.tsx` (generic words + digest) |
 | A section inside a page | its own error boundary (`catchError` from `next/error`, or a segment) so the rest of the page stays usable |
 | Client query (load more, filter) | inline in the component: keep loaded rows, show the error + retry in the footer (rule G4) |
 | Mutation | inline in the form or dialog; field errors onto fields; never a silent failure |

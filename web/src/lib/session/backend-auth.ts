@@ -66,17 +66,31 @@ export async function login(
   deviceId: string,
   userAgent: string | null,
 ): Promise<{ ok: true; tokens: Tokens; displayName: string } | { ok: false; status: number; body: unknown }> {
-  const res = await fetch(`${apiBaseUrl()}/api/v1/auth/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Device-Id": deviceId,
-      ...(userAgent ? { "User-Agent": userAgent } : {}),
-    },
-    body: JSON.stringify({ username, password }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${apiBaseUrl()}/api/v1/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Device-Id": deviceId,
+        ...(userAgent ? { "User-Agent": userAgent } : {}),
+      },
+      body: JSON.stringify({ username, password }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+    });
+  } catch (cause) {
+    // Spring did not answer: the same 502/504 the proxy route gives (ADR-028), not a crash.
+    const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
+    return {
+      ok: false,
+      status: timedOut ? 504 : 502,
+      body: {
+        code: timedOut ? "WEB.TIMEOUT" : "WEB.UNREACHABLE",
+        message: "Can't reach the server right now. Try again in a moment.",
+      },
+    };
+  }
   if (!res.ok) {
     return { ok: false, status: res.status, body: await res.json().catch(() => null) };
   }

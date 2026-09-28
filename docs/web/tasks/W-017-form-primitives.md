@@ -1,7 +1,7 @@
 # W-017 — Form primitives and field wiring (incl. backend field errors)
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Design system
@@ -73,4 +73,12 @@ Q-12 → decided, ADR-019
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `components/patterns/form-field.tsx` (label, control via render function, hint, error — linked
+with `aria-describedby`/`aria-invalid`; "(required)" in text), `patterns/form-error.tsx` (form-level
+area: `describe()` title, messages without a field, reference when it is our fault),
+`data/api/field-errors.ts` (`applyBackendFieldErrors`: `lines[0].quantity` → `lines.0.quantity`, first
+error per field, focuses the first, returns the rest). **Select, Textarea, Checkbox are native elements**
+styled like `Input` (ADR-032) rather than shadcn/Base UI widgets. Business-rule errors without a field
+(`PRODUCT.CODE_TAKEN`) are mapped per form to their field with the catalog's wording. Fields stay
+enabled while saving (only the submit button is disabled) — disabling them stopped focus moving to
+the field the backend rejected.

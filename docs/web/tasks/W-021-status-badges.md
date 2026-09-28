@@ -1,7 +1,7 @@
 # W-021 — Status badges with exhaustive status meta
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Design system
@@ -69,4 +69,7 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `domain/status.ts` (`StatusTone`, `StatusMeta`), `domain/lifecycle-status.ts`
+(`LIFECYCLE_STATUS … satisfies Record<LifecycleStatus, StatusMeta>` — a missing status is a type error,
+proven with `@ts-expect-error`), `components/patterns/status-badge.tsx` (text always present, tone
+colours from W-016). Seen on the Products list: *Active* green, *Archived* grey.

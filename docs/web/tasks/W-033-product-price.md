@@ -1,7 +1,7 @@
 # W-033 — Product selling price
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -72,4 +72,8 @@ Q-11 → decided, ADR-018
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `product-price.tsx` + `set-price-form.client.tsx`; section only with `CATALOG.PRICE_READ`,
+form only with `PRICE_MANAGE`. `PRODUCT.PRICE_NOT_FOUND` → "No price set." (not an error). A change
+sends `If-Match` with the price's version; 412 → "changed meanwhile" + *Show the latest*. Amount shown
+with the organization's base currency (`৳75.50`, read aloud "75.50 BDT"). Checked live on TEST-03:
+no price → set 75.50 → `৳75.50` → change to 1234567.5 → `৳12,34,567.50`; "12,5" → field message.

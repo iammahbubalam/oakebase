@@ -42,14 +42,18 @@ export function nextCursorOf<T>(last: CursorPage<T>): string | undefined {
   return last.nextCursor ?? undefined;
 }
 
-/** Server side: page 1 into the given client, to be dehydrated with `prefetched()` (W-012). */
-export function prefetchCursorList<T>(
+/**
+ * Server side: page 1 into the given client, to be dehydrated with `prefetched()` (W-012). It
+ * **throws** when the page cannot be loaded (TanStack's `prefetch*` would swallow the error and the
+ * list would look empty), so the page's `attempt()` shows the error instead.
+ */
+export async function prefetchCursorList<T>(
   client: QueryClient,
   queryKey: AppQueryKey,
   fetchPage: FetchPage<T>,
   limit: number = PAGE_SIZE,
-) {
-  return client.prefetchInfiniteQuery(cursorListOptions(queryKey, fetchPage, limit));
+): Promise<void> {
+  await client.fetchInfiniteQuery(cursorListOptions(queryKey, fetchPage, limit));
 }
 
 /**

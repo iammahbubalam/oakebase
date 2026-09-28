@@ -1,7 +1,7 @@
 # W-031 — Archive and activate a product
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -71,4 +71,7 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `product-status-button.client.tsx`: *Archive* behind the confirm dialog naming the product;
+*Activate* directly; `COMMON.ALREADY_ARCHIVED/ALREADY_ACTIVE` → the page refreshes and a toast says so.
+Checked live: archive → banner and only *Activate*; archive in tab B after A → "It was already
+archived." and B updates; activate → *Edit* back.

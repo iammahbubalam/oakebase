@@ -1,7 +1,7 @@
 # W-018 — Table pattern with load-more footer and all states
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Design system
@@ -70,4 +70,8 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `components/patterns/load-more-footer.client.tsx`: "Load more <noun>" while the backend has
+more, a spinner while loading, the error with *Try again* when a page fails (rows stay), a polite
+announcement of how many rows arrived; renders nothing at the end of the list. Empty and error states
+reuse `EmptyState` / `ErrorState`. Tables are composed per screen from `Table` parts — no column
+config. First user: Products (W-027); it counts as a proven pattern once Categories (W-039) uses it too.

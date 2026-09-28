@@ -1,7 +1,7 @@
 # W-030 — Edit product with optimistic locking (If-Match / 412)
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -73,4 +73,9 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `[id]/edit/page.tsx` reuses the form (code shown, not editable). `useUpdateProduct` sends
+`If-Match: "<version>"` and **every editable field** (the request type makes a forgotten field a compile
+error; `parentProductId`/`attributes` carried over). 412 → warning banner scrolled into view, input kept,
+*Reload*. Archived products redirect to their page (edits are refused while archived). Checked live
+with two tabs: A saves the name; B's save → banner, B's brand still in the field; *Reload* shows A's
+name; shelf life, category and country survived the edit.

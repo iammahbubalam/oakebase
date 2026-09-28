@@ -237,3 +237,22 @@ the scaffold's design (MASTER_PROMPT §0.1).
   `DOMException`) and rethrow everything else unchanged. Tested with a Next-style signal.
 - **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-007, reported to the owner.
 
+## ADR-031 — Expected backend failures are values, not thrown into `error.tsx` (W-019)
+- **Context:** in production Next.js replaces a Server Component's error message with a generic one
+  before it reaches `error.tsx`, so the boundary cannot tell "can't reach the server" from a bug. Next
+  keeps a pre-set `digest`, but that is undocumented behaviour.
+- **Decision:** loaders run through `attempt()` (`data/api/attempt.ts`): 404 → the not-found page,
+  401 → /login, any other `ApiError` → a plain snapshot the page renders with `ErrorState` (category
+  message, correlation id, the right recovery). `error.tsx` is left for bugs and shows the digest.
+  This is the Next docs' own model: expected errors are return values, uncaught ones are exceptions.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-019, reported to the owner.
+
+## ADR-032 — Native select, textarea and checkbox (W-017)
+- **Context:** forms need Select, Textarea and Checkbox. shadcn would add Base UI widgets (portals,
+  custom listbox) that re-implement what the browser already does.
+- **Decision:** native `<select>`, `<textarea>`, `<input type="checkbox">`, styled like `Input`, in
+  `components/ui`. Keyboard, screen readers and phones handle them with no JavaScript, and ERP option
+  lists (units, categories, tax codes) are short. Long lists (products, customers) get a searchable
+  Combobox when the first screen needs one (sales order lines).
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-017, reported to the owner.
+

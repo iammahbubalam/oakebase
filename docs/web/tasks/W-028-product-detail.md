@@ -1,7 +1,7 @@
 # W-028 — Product detail
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -76,4 +76,9 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `[id]/page.tsx` + `product-detail.tsx`: identity, classification, stock settings, variants
+(parent and children linked), attributes (read-only); breadcrumb; archived banner. Loader fetches
+product, variants, conversions and reference lists in parallel; a product of another organization is
+"not found" (rule F5). List codes link to the detail. Checked live: click MILK-1L → detail; a changed
+id → "Not found, or not available to you" inside the shell; archived product → banner, only
+*Activate*.

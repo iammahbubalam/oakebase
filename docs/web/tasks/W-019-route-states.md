@@ -1,7 +1,7 @@
 # W-019 — Route-level states: error, not found, loading, global error, no permission
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Reliability & security
@@ -72,4 +72,14 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `app/not-found.tsx` and `app/(app)/[org]/not-found.tsx` ("Not found, or not available to
+you" — no hint of existence), `app/global-error.tsx`, `app/(app)/[org]/error.tsx`, `[org]/loading.tsx`,
+`patterns/{error-state.client,no-permission}.tsx`. **Design decision (ADR-031):** production builds hide
+a Server Component's error message, so `error.tsx` could never say "Can't reach the server". Expected
+backend failures are therefore handled as values: `data/api/attempt.ts` sends 404 to the not-found page,
+401 to /login, and returns any other ApiError as a plain snapshot the page renders with `ErrorState`;
+`error.tsx` is for bugs (generic text + digest as reference). Layout and page share
+`loadWorkspace()` (once per request). Found and fixed while checking: signing in with the backend down
+answered 500 — the login route now answers `502 WEB.UNREACHABLE` with a readable message. Checked live:
+backend stopped → "Can't reach the server" + *Try again*; backend started → *Try again* loads the page;
+`/main/catalog/products/<random uuid>` → not-found inside the shell.

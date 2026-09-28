@@ -186,7 +186,7 @@ function report(result) {
 Next:
   1. ${hasEntry ? `In ${manifest}, set ready: true on the "${vars.route}" entry.` : `Add the menu entry to ${manifest}:\n       { href: "${vars.route}", label: "${vars.title}", icon: "…", permission: "…", ready: true, description: "…" }`}
   2. mappers.ts: the columns the screen shows (and a test line for each).
-  3. pnpm check, then open ${vars.route} in the browser.`);
+  3. pnpm check, then open /<organization>${vars.route} in the browser.`);
 }
 
 /** Undoes generate() exactly: removes new files and directories, restores the area's index.ts. */

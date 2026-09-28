@@ -1,0 +1,27 @@
+import { SignOutButton } from "./sign-out-button.client";
+
+/**
+ * The top bar, rendered on the server. `menu` is the small-screen menu button and `children` the
+ * organization switcher — the two client leaves, handed in by the layout.
+ */
+export function Topbar({
+  displayName,
+  menu,
+  children,
+}: {
+  displayName: string;
+  menu?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <header className="flex h-14 items-center gap-3 border-b px-4">
+      {menu}
+      <span className="font-semibold">Oakebase</span>
+      {children}
+      <div className="ml-auto flex items-center gap-2">
+        <span className="hidden text-sm text-muted-foreground sm:inline">{displayName}</span>
+        <SignOutButton />
+      </div>
+    </header>
+  );
+}

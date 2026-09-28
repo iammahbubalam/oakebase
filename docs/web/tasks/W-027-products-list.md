@@ -1,7 +1,7 @@
 # W-027 — Products list (reference feature, part 1)
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -81,4 +81,16 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Built with `pnpm new:object catalog/products --view ProductView` (its first real use), then
+`loaders.ts` (page 1 + unit/category names in parallel; a user who may not read units or categories
+gets dashes), `queries.ts` (browser pages mapped identically), `schemas.ts` (`?q=`), `policies.ts`
+(`canManageProducts`), `components/{products-page,products-table.client,products-search.client}.tsx`,
+`catalog/server.ts`. Only `ProductRow` columns reach the browser. W-014's server prefetch now uses
+`fetchInfiniteQuery`, which throws — `prefetchInfiniteQuery` swallowed errors and would have shown a
+failure as an empty list (tested). **The "New product" button is shown to managers but disabled until
+W-029** and codes are not links yet (the detail screen is W-028). Checked live on the throwaway DB:
+20 demo products on first view with **no** browser API request; `milk` → 2 rows, survives refresh;
+no match → message; with 65 products, *Load more* → exactly one request, 15 rows, button gone,
+"15 products loaded" announced; archived badge; storekeeper (no product permission) → "No products you
+can see yet". **Test data added to `oakebase_web_fe`:** 45 products `TEST-01`…`TEST-45` in the Demo
+organization (category Grocery, unit PCS), `TEST-07` archived.

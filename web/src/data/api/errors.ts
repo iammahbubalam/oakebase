@@ -1,4 +1,8 @@
 import { categorize, isTransient, NO_RESPONSE, type ErrorCategory } from "@/lib/errors/category";
+import type { DescribableError } from "@/lib/errors/describe";
+
+/** An ApiError as plain data (see `toSnapshot`). */
+export type ErrorSnapshot = DescribableError;
 
 /**
  * The backend's one error shape (docs/core/api/error-catalog.md). Branch on `category` or `code`,
@@ -71,6 +75,21 @@ export class ApiError extends Error {
   /** Worth retrying a read automatically (never a write — rule E5). */
   get isTransient(): boolean {
     return isTransient(this.category);
+  }
+
+  /**
+   * A plain copy that can cross from a Server Component to a Client Component (a class instance
+   * cannot) and that `describe()` understands.
+   */
+  toSnapshot(): ErrorSnapshot {
+    return {
+      category: this.category,
+      code: this.code,
+      message: this.message,
+      correlationId: this.correlationId,
+      retryAfter: this.retryAfter,
+      hasFieldErrors: this.hasFieldErrors,
+    };
   }
 
   /** Field errors keyed by field name — feed straight into react-hook-form's `setError`. */

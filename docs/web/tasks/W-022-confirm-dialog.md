@@ -1,7 +1,7 @@
 # W-022 — Confirmation dialog for irreversible business commands
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Design system
@@ -68,4 +68,8 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `components/patterns/confirm-dialog.client.tsx` on Base UI's AlertDialog
+(`role="alertdialog"`, focus trapped): title, consequence as children, verb button, Cancel focused
+first for destructive commands, both buttons disabled while running, error shown in the dialog (it
+stays open), cannot be closed mid-command. Used by archive product and remove conversion; counts as
+a proven pattern once a second area uses it. Tests: focus, Escape, pending, error.

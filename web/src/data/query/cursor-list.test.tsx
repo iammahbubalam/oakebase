@@ -101,4 +101,13 @@ describe("useCursorList", () => {
     expect(result.current.rows).toEqual(["a1", "a2"]);
     expect(result.current.loadMoreError).toBeNull();
   });
+
+  it("a server prefetch that fails throws — an empty list must never stand in for an error", async () => {
+    const failing: FetchPage<string> = async () => {
+      throw ApiError.network(new TypeError("fetch failed"));
+    };
+    await expect(prefetched((client) => prefetchCursorList(client, key, failing))).rejects.toMatchObject({
+      category: "network",
+    });
+  });
 });

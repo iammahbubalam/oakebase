@@ -1,7 +1,7 @@
 # W-032 — Product unit conversions
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -71,4 +71,8 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `product-conversions.tsx` (server list, "1 CRATE = 24 PCS" — direction verified in
+`UomService.convert`), `add-conversion-form.client.tsx`, `delete-conversion-button.client.tsx` (confirm
+dialog). Errors: same unit / factor ≤ 0 caught before sending; `CONVERSION_EXISTS` shown in the form.
+Checked live on WATER-2: add CRATE → PCS × 24 → row; add again → "already has a conversion between
+these two units"; same unit + 0 → both field errors; delete → "Only the base unit".

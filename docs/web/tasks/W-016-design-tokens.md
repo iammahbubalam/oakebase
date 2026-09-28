@@ -1,7 +1,7 @@
 # W-016 — Design tokens and typography
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Design system
@@ -76,4 +76,10 @@ Q-15 → decided, ADR-022
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. System font stack in `globals.css` (`--font-sans` no longer points at itself); `next/font/google`
+Geist removed from the root layout, so the build needs no network. The unused `.dark` token block is
+gone (dark mode deferred). Semantic status tokens (neutral, info, success, warning, danger) as
+background/foreground pairs — contrast computed from the OKLCH values: 6.6:1 to 8.9:1 (muted text on
+white 4.7:1). `num` utility for numeric columns (tabular figures, right-aligned). Controls were already
+32 px and rows 36 px; table headers made compact (36 px, small muted labels). `table.tsx` lost its
+needless `"use client"`. Checked: computed `font-family` on `body` is the system stack.

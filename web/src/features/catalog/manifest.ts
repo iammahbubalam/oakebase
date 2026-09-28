@@ -10,6 +10,7 @@ export const manifest: AreaManifest = {
       icon: "products",
       permission: "CATALOG.PRODUCT_READ",
       description: "Products, units and conversions",
+      ready: true,
     }),
     menuEntry({
       href: "/catalog",
