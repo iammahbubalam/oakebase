@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | Owner hand-checks the first slice (W-001 … W-011, W-003b, W-084 — all REVIEW). Then **W-012** (query client + hydration), **W-013** (mutation helper), **W-014** (cursor list). |
+| Next action | Owner hand-checks the first slice (W-001 … W-015, W-003b, W-084 — all REVIEW). Then **W-016** (design tokens), **W-017** (form primitives), **W-018** (load-more table), **W-019** (route states). |
 | Last updated | 2026-09-28 |
 | Blocked on | Nothing now. Backend items to carry: Q-B10 (`AccountBalanceView.asOf` nullability), Q-B11 (`/me.organization` without timezone/currency — needed by W-020 for warehouse/branch staff). |
-| Build | `pnpm check` ✓ — lint (boundary + own rules), 33 lint fixtures, generator self-test, typecheck, 139 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ |
+| Build | `pnpm check` ✓ — lint (boundary + own rules), 33 lint fixtures, generator self-test, typecheck, 164 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ |
 
 ## Phase status
 
@@ -37,7 +37,8 @@ W-002 folder layout, W-003 lint-enforced boundaries, W-003b area/object structur
 manifests and the `pnpm new:object` generator (owner-approved design), W-084 inventory generator,
 W-004 README and AGENTS.md; then the foundation W-005 → W-011: config and headers, error model,
 server API client, proxy hardening, one refresh point in `proxy.ts`, server session + `can()`, the
-organization in the URL. Per task: re-read the task and its endpoints → smallest correct
+organization in the URL; then the data layer W-012 → W-015: query client + hydration, mutation
+helper with intent keys, cursor lists, URL state. Per task: re-read the task and its endpoints → smallest correct
 change → `pnpm check`, drift check, build, browser check against the backend on the throwaway DB →
 self-review → update task, tracker, this file, decisions → report with manual steps → stop servers →
 propose the commit → wait.

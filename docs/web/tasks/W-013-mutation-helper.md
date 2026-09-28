@@ -1,7 +1,7 @@
 # W-013 — Mutation helper: Idempotency-Key per intent, If-Match, invalidation
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Data architecture
@@ -71,4 +71,11 @@ Q-01 → decided, ADR-008
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `data/query/intent-key.ts` (`useIntentKey`: a key per mount, `renew()` after success)
+and `mutation.ts` (`useApiMutation({ call, invalidates, refresh })` — `invalidates` is required,
+never retried, renews the intent on success, leaves the form alone on error; `ifMatch(version)`).
+**No hand-kept list of which endpoints need which header:** the generated types already require
+`Idempotency-Key` on the 25 document writes and `If-Match` on the 17 master-data PUTs — proven with
+a probe that fails to compile without them. Tests: same key after a network failure, new key after
+success and on a new mount, exactly the declared keys invalidated, `router.refresh()` when asked,
+a 412 surfaces as `stale` with the intent kept.

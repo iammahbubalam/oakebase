@@ -1,7 +1,7 @@
 # W-015 — URL state: parse search parameters with a schema
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Data architecture
@@ -70,4 +70,9 @@ Q-12 → decided, ADR-019
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `lib/url/search-params.ts`: `parseSearchParams(fields, raw)` — one zod/mini schema per
+parameter, unknown parameters dropped, first of repeated values, malformed → the field's default;
+`toSearchString` (sorted keys, empties dropped, so the same filters always make the same URL and
+key). `lib/url/use-update-search-params.ts`: replaces the history entry and keeps the other
+parameters and the scroll position. Tests: the task's two examples, repeated values, length limits,
+encoding, the hook's replace-not-push.

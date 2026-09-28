@@ -1,0 +1,62 @@
+import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import type { ApiError } from "@/data/api/errors";
+import { useIntentKey } from "./intent-key";
+
+/** What `call` receives besides the variables. */
+export type MutationContext = {
+  /**
+   * This intent's key. Put it in `params.header["Idempotency-Key"]`: the generated types already
+   * *require* the header on the 25 document writes and accept it on the 22 master-data creates, so
+   * forgetting it where it is needed does not compile.
+   */
+  idempotencyKey: string;
+};
+
+export type ApiMutationOptions<TVariables, TData> = {
+  /** The one API call, through the browser client and `unwrap` (so failures are ApiErrors). */
+  call: (variables: TVariables, context: MutationContext) => Promise<TData>;
+  /**
+   * What this write made stale — required, so every mutation states it (rule E6). `() => []` is a
+   * visible decision, not an omission.
+   */
+  invalidates: (data: TData, variables: TVariables) => readonly QueryKey[];
+  /** Also re-render the server-rendered parts of the page (`router.refresh()`). */
+  refresh?: boolean;
+  onSuccess?: (data: TData, variables: TVariables) => void;
+};
+
+/**
+ * The one way to write (ADR-008). Never retried (the client's default); an error comes back as an
+ * ApiError for the form to show (`describe()`), and the form keeps its values — nothing here resets
+ * it. On success: the declared keys are invalidated, the page refreshed if asked, and the intent key
+ * renewed so the next submission is a new intent.
+ *
+ * `If-Match` for master-data `PUT`s: pass `ifMatch(record.version)` in `params.header` inside
+ * `call` — the generated types require it on those 17 endpoints.
+ */
+export function useApiMutation<TVariables, TData>(options: ApiMutationOptions<TVariables, TData>) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const intent = useIntentKey();
+
+  const mutation = useMutation<TData, ApiError, TVariables>({
+    mutationFn: (variables) => options.call(variables, { idempotencyKey: intent.key }),
+    retry: false,
+    onSuccess: async (data, variables) => {
+      intent.renew();
+      await Promise.all(
+        options.invalidates(data, variables).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
+      if (options.refresh) router.refresh();
+      options.onSuccess?.(data, variables);
+    },
+  });
+
+  return Object.assign(mutation, { intentKey: intent.key });
+}
+
+/** The `If-Match` value for a record's `version` — the backend's ETag is the quoted version. */
+export function ifMatch(version: number): string {
+  return `"${version}"`;
+}

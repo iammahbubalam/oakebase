@@ -110,9 +110,11 @@ and how hard it is for a future engineer to introduce a bug by accident.
   to the component that owns it. Lift it only as far as it is truly shared.
 - **D4** `[review]` Filters, search, sort and the selected tab — anything a user would
   want to refresh, bookmark or share live in the **URL**, parsed with a schema.
-- **D5** `[review]` Query keys are built by one factory per feature and start
+- **D5** `[type]` `[review]` Query keys are built by one factory per feature and start
   `["org", organizationId, …]` for organization-scoped data (`["global", …]` otherwise).
-  Cache identity = organization + resource + params. A wrong key is a data-isolation bug.
+  Cache identity = organization + resource + params. A wrong key is a data-isolation bug. The
+  query helpers take only `orgKey(…)`/`globalKey(…)` keys (`AppQueryKey`); what goes after the
+  prefix is review.
 - **D6** `[review]` The whole query cache is dropped on sign-out (full page reload) and cleared on
   organization switch (`queryClient.clear()` + navigation).
 - **D7** `[review]` Independent requests run in parallel. A request waits for another only when it
@@ -131,15 +133,18 @@ and how hard it is for a future engineer to introduce a bug by accident.
 
 ## E. Mutations and concurrency
 
-- **E1** `[review]` Every write the backend makes idempotent (all document writes — orders,
+- **E1** `[type]` `[test]` Every write the backend makes idempotent (all document writes — orders,
   receipts, invoices, payments, journal, stock; 25 endpoints, `api-inventory.md`) carries an
   `Idempotency-Key` created **once per user intent** (when the form or action starts) and reused on
   every retry of that intent. The proxy never invents one (a per-request key turns a retry into a
   second document). Master-data creates **accept** an optional key (core plan 19e) — send one per
-  intent there too, so a retried create replays instead of answering `…CODE_TAKEN`.
-- **E2** `[review]` Master-data `PUT`s send `If-Match: "<version>"` (the ETag is the quoted
+  intent there too, so a retried create replays instead of answering `…CODE_TAKEN`. The generated
+  types require the header on those 25 endpoints; `useIntentKey`/`useApiMutation` keep one key per
+  intent (tested: same key on retry, new key on a new intent).
+- **E2** `[type]` Master-data `PUT`s send `If-Match: "<version>"` (the ETag is the quoted
   `version` field of the view). **412 `COMMON.VERSION_CONFLICT`** shows "this record was changed by
-  someone else — reload" and never silently overwrites; a missing header is a 428 = our bug.
+  someone else — reload" and never silently overwrites; a missing header is a 428 = our bug. The
+  generated types require `If-Match` on those 17 endpoints (`ifMatch(version)` formats it).
 - **E3** `[review]` Submit buttons are disabled while a submission is in flight; double-click,
   Enter-twice and two-tab resubmits must be safe (E1 makes the backend safe; this makes the UI
   honest).
@@ -328,3 +333,11 @@ and how hard it is for a future engineer to introduce a bug by accident.
 | C5 | `[build]` → `[lint]` `[build]` | The build only catches a *missing* guard once someone imports the file from the client; the lint catches the missing import itself. |
 | C10, E7, F13, F14 | new, `[lint]` | Rules 5–11 of the approved structure; each has a fixture in `pnpm lint:fixtures`, each mutation-checked (rule off → its fixtures fail). |
 | D1, C3 | now `oakebase/no-fetch` / `oakebase/client-boundary` instead of `no-restricted-syntax` | Flat-config options do not merge across overrides, so several `no-restricted-syntax` scopes silently replaced each other; one rule id per rule removes that trap. |
+
+## Changes in v1.3 (W-012 … W-015, 2026-09-28)
+
+| Rule | Change | Reason |
+|---|---|---|
+| E1, E2 | `[review]` → `[type]` | The OpenAPI spec now marks the headers required, so openapi-fetch refuses the call without them (proven with a probe); the intent-key lifecycle is tested. |
+| D5 | + `[type]` | `useCursorList`/`cursorListOptions` accept only `AppQueryKey` (`["org", id, …]` or `["global", …]`). |
+

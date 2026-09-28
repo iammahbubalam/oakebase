@@ -1,9 +1,11 @@
+import { orgKey } from "@/data/query/keys";
+
 /**
- * Cache keys for {{title}}. Every key starts with the organization, so switching company can never
- * show another company's rows (rule D5).
+ * Cache keys for {{title}}. Every key starts with the organization (`orgKey`), so switching company
+ * can never show another company's rows (rule D5).
  */
 export const {{objectCamel}}Keys = {
-  all: (organizationId: string) => ["{{area}}", "{{object}}", organizationId] as const,
+  all: (organizationId: string) => orgKey(organizationId, "{{area}}", "{{object}}"),
   list: (organizationId: string, filters: Record<string, string> = {}) =>
     [...{{objectCamel}}Keys.all(organizationId), "list", filters] as const,
   detail: (organizationId: string, id: string) => [...{{objectCamel}}Keys.all(organizationId), "detail", id] as const,

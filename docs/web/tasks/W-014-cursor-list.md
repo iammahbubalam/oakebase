@@ -1,7 +1,7 @@
 # W-014 — Cursor list pattern: server first page + load more
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Data architecture
@@ -72,4 +72,10 @@ Q-01 → decided, ADR-008
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `data/query/cursor-list.ts` replaces `use-cursor-list.ts`: `cursorListOptions` (same
+options on server and browser, only `AppQueryKey`), `prefetchCursorList` (page 1 on the server),
+`useCursorList` (rows, `hasMore`, `loadMore`, `lastPageSize` for the announcement, first-page
+`error` vs `loadMoreError`). `COMMON.INVALID_CURSOR` resets the list to the top. Tests over three
+pages: load more to the end; server page 1 hydrates with no browser request and "load more" makes
+exactly one; a failed load-more keeps the rows (after one automatic retry, it is transient); an
+invalid cursor restarts cleanly.

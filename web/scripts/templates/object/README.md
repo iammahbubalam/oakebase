@@ -5,17 +5,18 @@ What `pnpm new:object <area>/<object> --view <XxxView>` writes. `feature/` lands
 `features.config.mjs`). Placeholders: `{{area}}`, `{{object}}`, `{{Object}}`, `{{objectCamel}}`,
 `{{title}}`, `{{View}}`, `{{Entity}}`, `{{route}}`, `{{routeDir}}`.
 
-Each template here compiles against what exists today. The task that builds a piece of shared
-infrastructure adds its template next to these, so every new object gets it from then on:
+Each template here compiles against what exists today, and is proven on a real screen before it
+becomes a template (rule B7). The shared pieces they build on exist already — `serverApi` (W-007),
+`can()` (W-010), `orgKey`/`prefetched` (W-012), `useApiMutation` (W-013), `useCursorList`
+(W-014), `parseSearchParams` (W-015). The Products reference feature uses them first, and its files
+become the next templates:
 
-| Template                                               | Added by                          |
-| ------------------------------------------------------ | --------------------------------- |
-| `feature/loaders.ts` (server API client)               | W-007                             |
-| `feature/policies.ts` (`can()`)                        | W-010                             |
-| `feature/queries.ts` (cursor lists on the key factory) | W-012 / W-014                     |
-| `feature/mutations.ts` (Idempotency-Key, If-Match)     | W-013                             |
-| `feature/schemas.ts` (form and URL filter schemas)     | W-015 / W-017                     |
-| `route/[id]/page.tsx`, `route/new/page.tsx`            | W-028 / W-029 (reference feature) |
+| Template                                                                   | From                                                         |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `feature/loaders.ts`, `feature/queries.ts`, `route/page.tsx` with prefetch | W-027 (products list)                                        |
+| `route/[id]/page.tsx`                                                      | W-028 (product detail)                                       |
+| `feature/schemas.ts`, `feature/mutations.ts`, `route/new/page.tsx`         | W-029 (create product)                                       |
+| `feature/policies.ts`                                                      | W-029 / W-031 (the permission pairs are verified per object) |
 
 `pnpm new:object:check` generates a probe object, lints and type-checks it, and removes it — so a
 template that breaks a rule fails `pnpm check`.

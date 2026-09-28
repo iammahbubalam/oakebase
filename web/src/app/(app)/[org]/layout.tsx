@@ -1,4 +1,5 @@
 import { OrganizationSwitcher } from "@/components/shell/organization-switcher.client";
+import { QueryProvider } from "@/components/shell/query-provider.client";
 import { Sidebar } from "@/components/shell/sidebar.client";
 import { Topbar } from "@/components/shell/topbar.client";
 import { requireSession } from "@/data/session/get-session";
@@ -16,19 +17,21 @@ export default async function OrganizationLayout({ children, params }: LayoutPro
   const options = organizations.map((o) => ({ slug: o.slug, name: o.name }));
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Topbar displayName={session.displayName}>
-        <OrganizationSwitcher
-          current={{ slug: organization.slug, name: organization.name }}
-          options={options}
-        />
-      </Topbar>
-      <div className="flex flex-1">
-        <aside className="hidden w-56 shrink-0 border-r md:block">
-          <Sidebar entries={visibleMenu(session, organization.id)} orgSlug={organization.slug} />
-        </aside>
-        <main className="min-w-0 flex-1 p-6">{children}</main>
+    <QueryProvider>
+      <div className="flex min-h-screen flex-col">
+        <Topbar displayName={session.displayName}>
+          <OrganizationSwitcher
+            current={{ slug: organization.slug, name: organization.name }}
+            options={options}
+          />
+        </Topbar>
+        <div className="flex flex-1">
+          <aside className="hidden w-56 shrink-0 border-r md:block">
+            <Sidebar entries={visibleMenu(session, organization.id)} orgSlug={organization.slug} />
+          </aside>
+          <main className="min-w-0 flex-1 p-6">{children}</main>
+        </div>
       </div>
-    </div>
+    </QueryProvider>
   );
 }

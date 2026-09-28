@@ -1,7 +1,7 @@
 # W-012 — Query client, key conventions and server-to-client hydration
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Data architecture
@@ -74,4 +74,13 @@ Q-01 → decided, ADR-008
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `data/query/client.ts` (`makeQueryClient` defaults: 30 s fresh, one retry only for
+transient errors, no focus refetch, mutations never retry, pending queries dehydrate;
+`getQueryClient`: new per server render, one per tab), `keys.ts` (`orgKey`, `globalKey`,
+`AppQueryKey` — a bare key does not type-check, proven), `hydrate.ts` (`prefetched()`, server-only,
+own client per call). The provider moved into the signed-in layout
+(`components/shell/query-provider.client.tsx`); the toaster stays in the root layout
+(`toaster.client.tsx`); `app-providers.client.tsx` removed. Tests: hydrated data renders without
+calling the browser's query function; another organization's prefetch is not served under this
+key. The Network-tab check comes with W-027 (first real prefetched list). The shell's JS was not
+measured: Next 16's build output no longer prints route sizes — W-077 adds the budget script.

@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 13 | 73 | 0 | 0 |
+| 86 | 0 | 0 | 17 | 69 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -24,10 +24,10 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-009](W-009-session-refresh-proxy.md) | One refresh point: session refresh in proxy.ts | Auth & authorization | P0 | W-007, W-008 | REVIEW | src/proxy.ts | Unit: `exp` decoding, single-flight under concurrency (fa… |
 | [W-010](W-010-current-user-can.md) | Current user on the server, permission constants and can(permission, scope) | Auth & authorization | P0 | W-007 | REVIEW | src/data/session/get-session.ts | Unit: `can()` table (super admin, org grant, branch grant… |
 | [W-011](W-011-organization-context.md) | Organization context: resolve, switch, isolate | Auth & authorization | P0 | W-010 | REVIEW | src/data/session/resolve-organization.ts | Unit: code resolution; component test: switcher clears th… |
-| [W-012](W-012-query-client-hydration.md) | Query client, key conventions and server-to-client hydration | Data architecture | P0 | W-007 | BACKLOG | src/data/query/{client,keys,hydrate}.ts | Unit: key builders; a component test that hydrated data r… |
-| [W-013](W-013-mutation-helper.md) | Mutation helper: Idempotency-Key per intent, If-Match, invalidation | Data architecture | P0 | W-006, W-008, W-012 | BACKLOG | src/data/query/{intent-key,mutation}.ts | Component tests with a stubbed client: same key across re… |
-| [W-014](W-014-cursor-list.md) | Cursor list pattern: server first page + load more | Data architecture | P0 | W-012 | BACKLOG | src/data/query/use-cursor-list.ts | Unit: page-param logic; component test with a stubbed lis… |
-| [W-015](W-015-url-state.md) | URL state: parse search parameters with a schema | Data architecture | P0 | W-002 | BACKLOG | src/lib/url/search-params.ts | Unit |
+| [W-012](W-012-query-client-hydration.md) | Query client, key conventions and server-to-client hydration | Data architecture | P0 | W-007 | REVIEW | src/data/query/{client,keys,hydrate}.ts | Unit: key builders; a component test that hydrated data r… |
+| [W-013](W-013-mutation-helper.md) | Mutation helper: Idempotency-Key per intent, If-Match, invalidation | Data architecture | P0 | W-006, W-008, W-012 | REVIEW | src/data/query/{intent-key,mutation}.ts | Component tests with a stubbed client: same key across re… |
+| [W-014](W-014-cursor-list.md) | Cursor list pattern: server first page + load more | Data architecture | P0 | W-012 | REVIEW | src/data/query/cursor-list.ts | Unit: page-param logic; component test with a stubbed lis… |
+| [W-015](W-015-url-state.md) | URL state: parse search parameters with a schema | Data architecture | P0 | W-002 | REVIEW | src/lib/url/search-params.ts | Unit |
 | [W-016](W-016-design-tokens.md) | Design tokens and typography | Design system | P0 | W-005 | BACKLOG | src/app/globals.css | n/a — visual; checked by hand |
 | [W-017](W-017-form-primitives.md) | Form primitives and field wiring (incl. backend field errors) | Design system | P0 | W-006 | BACKLOG | src/components/patterns/form-field.tsx | Unit: field-path mapping |
 | [W-018](W-018-load-more-table.md) | Table pattern with load-more footer and all states | Design system | P0 | W-014, W-016 | BACKLOG | src/components/patterns/{load-more-footer.client,table- | Component: footer states |

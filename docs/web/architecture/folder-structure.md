@@ -90,11 +90,12 @@ Tests sit next to the file they test. End-to-end tests live in `web/e2e/`, outsi
 4. `pnpm check` — rules, tests, API drift, and that the templates still pass.
 5. Open the page in the browser.
 
-The generator writes what compiles today: `keys.ts`, `mappers.ts` + test, the page component, and
-the route's `page` / `loading` / `error`. The tasks that build shared infrastructure add their
-template (`loaders.ts` with W-007, `policies.ts` with W-010, `queries.ts` with W-012/W-014,
-`mutations.ts` with W-013, `schemas.ts` with W-015/W-017, detail and create routes with
-W-028/W-029) — see `web/scripts/templates/object/README.md`. `pnpm new:object:check` generates a
+The generator writes what compiles today: `keys.ts` (on `orgKey`), `mappers.ts` + test, the page
+component, and the route's `page` / `loading` / `error`. The shared helpers the other files use
+all exist (`serverApi`, `can()`, `prefetched`, `useApiMutation`, `useCursorList`,
+`parseSearchParams`); the Products reference feature (W-027 … W-031) uses them first, and its files
+become the `loaders` / `queries` / `schemas` / `mutations` / `policies` templates — see
+`web/scripts/templates/object/README.md`. `pnpm new:object:check` generates a
 probe object, lints, type-checks, tests and format-checks it, and removes it, so a broken template
 fails `pnpm check`.
 
