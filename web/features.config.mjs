@@ -22,8 +22,5 @@ export const FEATURE_DEPENDENCIES = {
 
 export const AREAS = Object.keys(FEATURE_DEPENDENCIES);
 
-/**
- * Where generated routes go. Becomes "src/app/(app)/[org]" when the organization moves into the
- * URL (W-011 / W-023, ADR-013) — change it here and the generator follows.
- */
-export const ROUTE_ROOT = "src/app/(app)";
+/** Where generated routes go: every signed-in page lives under the organization's code (ADR-012). */
+export const ROUTE_ROOT = "src/app/(app)/[org]";

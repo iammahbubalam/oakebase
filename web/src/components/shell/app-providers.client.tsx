@@ -13,7 +13,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           queries: {
             staleTime: 30_000,
             // A 4xx will not fix itself on retry; only retry network/5xx failures, once.
-            retry: (count, error) => count < 1 && !(isApiError(error) && error.status < 500),
+            retry: (count, error) => count < 1 && (!isApiError(error) || error.isTransient),
             refetchOnWindowFocus: false,
           },
         },

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FEATURE_DEPENDENCIES } from "../../features.config.mjs";
 import type { AreaManifest } from "@/components/shell/menu";
-import { AREAS, MENU, findMenuEntry } from "./registry";
+import { AREAS, MENU, findMenuEntry, visibleMenu } from "./registry";
 
 // Every area folder with a manifest on disk — so an area added without a registry line fails here.
 const folders = readdirSync(__dirname, { withFileTypes: true })
@@ -37,5 +37,25 @@ describe("feature registry", () => {
   it("finds entries by href", () => {
     expect(findMenuEntry("/sales")?.label).toBe("Sales");
     expect(findMenuEntry("/nope")).toBeUndefined();
+  });
+});
+
+describe("visibleMenu", () => {
+  const base = { userId: "u", displayName: "U", organization: { id: "o1", code: "DEMO", name: "Demo" } };
+
+  it("shows a warehouse clerk only what they hold somewhere, plus Home", () => {
+    const hrefs = visibleMenu(
+      {
+        ...base,
+        superAdmin: false,
+        grants: [{ permission: "INVENTORY.READ", scopeType: "WAREHOUSE", scopeId: "w1" }],
+      },
+      "o1",
+    ).map((e) => e.href);
+    expect(hrefs).toEqual(["/", "/inventory"]);
+  });
+
+  it("shows a super admin everything", () => {
+    expect(visibleMenu({ ...base, superAdmin: true, grants: [] }, "o-any")).toEqual(MENU);
   });
 });

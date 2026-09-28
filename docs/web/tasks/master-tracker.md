@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 5 | 81 | 0 | 0 |
+| 86 | 0 | 0 | 13 | 73 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -16,14 +16,14 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-002](W-002-folder-restructure.md) | Move the scaffold into the approved folder layout (moves only) | Application architecture | P0 | W-001 | REVIEW | components.json | Existing tests move with their files and pass |
 | [W-003](W-003-lint-boundaries.md) | Enforce the folder boundaries with ESLint | Application architecture | P0 | W-002 | REVIEW | web/eslint.config.mjs | A small script (`pnpm lint:fixtures`) runs ESLint on the … |
 | [W-003b](W-003b-structure-hardening.md) | Area/object structure, manifests, `new:object` generator, remaining lint rules | Application architecture | P0 | W-003 | REVIEW | web/features.config.mjs | `pnpm lint:fixtures` (33), `pnpm new:object:check`, `registry.test.ts` |
-| [W-004](W-004-readme-agents.md) | README and AGENTS.md: how to run, where things go | Application architecture | P0 | W-002 | BACKLOG | web/README.md | n/a — documentation |
-| [W-005](W-005-config-hardening.md) | Configuration hardening and dependency cleanup | Reliability & security | P0 | W-002 | BACKLOG | next.config.ts | A unit test is not the right level; the curl check is par… |
-| [W-006](W-006-error-model.md) | Error model: categories and user-facing mapping | Reliability & security | P0 | W-002 | BACKLOG | src/data/api/errors.ts | Unit (pure functions) — the right level for a mapping table |
-| [W-007](W-007-server-api-client.md) | Server API client (server-only) with timeouts and correlation ids | Data architecture | P0 | W-002, W-006 | BACKLOG | src/data/api/server.ts | Unit with stubbed `fetch`: headers set, 401/404/500 → `Ap… |
-| [W-008](W-008-proxy-route-hardening.md) | Harden the browser proxy route | Reliability & security | P0 | W-002, W-006 | BACKLOG | src/app/api/backend/[...path]/route.ts | Unit tests on the pure rules; one route test with stubbed… |
-| [W-009](W-009-session-refresh-proxy.md) | One refresh point: session refresh in proxy.ts | Auth & authorization | P0 | W-007, W-008 | BACKLOG | src/proxy.ts | Unit: `exp` decoding, single-flight under concurrency (fa… |
-| [W-010](W-010-current-user-can.md) | Current user on the server, permission constants and can(permission, scope) | Auth & authorization | P0 | W-007 | BACKLOG | src/data/session/get-session.ts | Unit: `can()` table (super admin, org grant, branch grant… |
-| [W-011](W-011-organization-context.md) | Organization context: resolve, switch, isolate | Auth & authorization | P0 | W-010 | BACKLOG | src/data/session/resolve-organization.ts | Unit: code resolution; component test: switcher clears th… |
+| [W-004](W-004-readme-agents.md) | README and AGENTS.md: how to run, where things go | Application architecture | P0 | W-002 | REVIEW | web/README.md | n/a — documentation |
+| [W-005](W-005-config-hardening.md) | Configuration hardening and dependency cleanup | Reliability & security | P0 | W-002 | REVIEW | next.config.ts | A unit test is not the right level; the curl check is par… |
+| [W-006](W-006-error-model.md) | Error model: categories and user-facing mapping | Reliability & security | P0 | W-002 | REVIEW | src/data/api/errors.ts | Unit (pure functions) — the right level for a mapping table |
+| [W-007](W-007-server-api-client.md) | Server API client (server-only) with timeouts and correlation ids | Data architecture | P0 | W-002, W-006 | REVIEW | src/data/api/server.ts | Unit with stubbed `fetch`: headers set, 401/404/500 → `Ap… |
+| [W-008](W-008-proxy-route-hardening.md) | Harden the browser proxy route | Reliability & security | P0 | W-002, W-006 | REVIEW | src/app/api/backend/[...path]/route.ts | Unit tests on the pure rules; one route test with stubbed… |
+| [W-009](W-009-session-refresh-proxy.md) | One refresh point: session refresh in proxy.ts | Auth & authorization | P0 | W-007, W-008 | REVIEW | src/proxy.ts | Unit: `exp` decoding, single-flight under concurrency (fa… |
+| [W-010](W-010-current-user-can.md) | Current user on the server, permission constants and can(permission, scope) | Auth & authorization | P0 | W-007 | REVIEW | src/data/session/get-session.ts | Unit: `can()` table (super admin, org grant, branch grant… |
+| [W-011](W-011-organization-context.md) | Organization context: resolve, switch, isolate | Auth & authorization | P0 | W-010 | REVIEW | src/data/session/resolve-organization.ts | Unit: code resolution; component test: switcher clears th… |
 | [W-012](W-012-query-client-hydration.md) | Query client, key conventions and server-to-client hydration | Data architecture | P0 | W-007 | BACKLOG | src/data/query/{client,keys,hydrate}.ts | Unit: key builders; a component test that hydrated data r… |
 | [W-013](W-013-mutation-helper.md) | Mutation helper: Idempotency-Key per intent, If-Match, invalidation | Data architecture | P0 | W-006, W-008, W-012 | BACKLOG | src/data/query/{intent-key,mutation}.ts | Component tests with a stubbed client: same key across re… |
 | [W-014](W-014-cursor-list.md) | Cursor list pattern: server first page + load more | Data architecture | P0 | W-012 | BACKLOG | src/data/query/use-cursor-list.ts | Unit: page-param logic; component test with a stubbed lis… |

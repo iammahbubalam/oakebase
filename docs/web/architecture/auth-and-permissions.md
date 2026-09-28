@@ -111,9 +111,9 @@ Rules, mirroring the backend exactly:
 4. Otherwise false. A branch grant does **not** cover warehouses (warehouses hang off the
    organization, not a branch).
 
-- **Permission codes are generated constants** (`domain/permissions.ts`, from
+- **Permission codes are generated constants** (`generated/permissions.ts` via `pnpm gen:permissions`, from
   `docs/core/api/permission-catalog.md`): `Permission.SALES_SELL`. A typo is a type error, not a
-  silently hidden menu (rule F4). Today's area manifests (`features/<area>/manifest.ts`) use free strings.
+  silently hidden menu (rule F4). The area manifests' `permission` is typed with them (W-010).
 - **Menu items** use "held anywhere in this organization" (e.g. show *Sales* if the user may
   `SALES.READ` at the organization or at any of its branches/warehouses).
 - **Buttons** use the exact scope of the record. Since core plan 19f.3, logistics documents (sales

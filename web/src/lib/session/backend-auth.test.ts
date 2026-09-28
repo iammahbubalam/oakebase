@@ -35,7 +35,7 @@ describe("refreshOnce", () => {
       vi.fn(async () => new Response("{}", { status: 401 })),
     );
     const { refreshOnce } = await import("./backend-auth");
-    await expect(refreshOnce("dead", "dev")).resolves.toEqual({ ok: false });
+    await expect(refreshOnce("dead", "dev")).resolves.toEqual({ ok: false, reason: "rejected" });
   });
 
   it("sends the device id the backend binds the session to", async () => {
@@ -45,8 +45,51 @@ describe("refreshOnce", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { refreshOnce } = await import("./backend-auth");
     await refreshOnce("r-dev", "device-42");
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe("http://api.test/api/v1/auth/refresh");
     expect(new Headers(init?.headers).get("X-Device-Id")).toBe("device-42");
+  });
+
+  it("tells a refused refresh token apart from a backend that did not answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 401 })),
+    );
+    const { refreshOnce } = await import("./backend-auth");
+    expect(await refreshOnce("r-401", "d")).toEqual({ ok: false, reason: "rejected" });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 503 })),
+    );
+    expect(await refreshOnce("r-503", "d")).toEqual({ ok: false, reason: "unavailable" });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    );
+    expect(await refreshOnce("r-down", "d")).toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("does not remember an unavailable backend: the next request tries again", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { refreshOnce } = await import("./backend-auth");
+    await refreshOnce("r-x", "d");
+    await refreshOnce("r-x", "d");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("remembers a real answer briefly, so a request still carrying the old token reuses it", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ accessToken: "a", refreshToken: "r" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { refreshOnce } = await import("./backend-auth");
+    await refreshOnce("r-y", "d");
+    await refreshOnce("r-y", "d");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

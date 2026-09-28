@@ -1,7 +1,7 @@
 # W-007 — Server API client (server-only) with timeouts and correlation ids
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Data architecture
@@ -74,4 +74,12 @@ Q-02 → decided, ADR-009
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `data/api/server.ts`: `serverApi` (openapi-fetch) + `unwrap`. Calls Spring directly
+with the token from `lib/session/access-token.ts` (`next/headers` stays in session code — rule
+F14), a fresh `X-Correlation-Id`, `cache: "no-store"` and a 10 s timeout
+(`BACKEND_TIMEOUT_MS` in `lib/config`); `backend-auth.ts` calls got the same timeout. Failures log one
+line with method, path, status and correlation id — never the token (tested). The browser client's
+base URL is now relative, so server-side misuse fails at once. `pnpm build` found that wrapping
+every thrown error hid Next's dynamic-rendering signal; only fetch failures are wrapped now
+(ADR-030, tested). Checked: a client file importing `serverApi` fails `pnpm build`; the signed-in
+home page carries the user's name in the server HTML.

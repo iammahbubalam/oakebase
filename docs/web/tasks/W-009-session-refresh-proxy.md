@@ -1,7 +1,7 @@
 # W-009 — One refresh point: session refresh in proxy.ts
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Auth & authorization
@@ -77,4 +77,12 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `proxy.ts` runs for pages and `/api/backend/*` and is the only refresh point:
+`lib/session/jwt-exp.ts` reads `exp` (decode only), `lib/session/refresh.ts` decides
+(none / fresh / rotated / lost / unavailable). New tokens reach the request through its cookie
+header and the browser through `Set-Cookie`. The refresh outcome now tells a refused token
+(sign out) from a backend that did not answer (keep the session; not remembered, so the next request
+retries). The route handler no longer refreshes. Checked live on the throwaway DB: `oke_at` deleted
+→ page 200 and new cookies, one new refresh row; 10 parallel API calls without an access token →
+all 200, one refresh row, one new refresh token handed to all; a bad refresh token → `/login?next=…`
+with cookies cleared (API: 401); backend stopped → the session is kept and the API answers 502.

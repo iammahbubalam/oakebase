@@ -32,8 +32,8 @@ web/
     │   │                            the area's component. No business rules, no data shaping, no fetch.
     │   ├── layout.tsx               <html>, root providers
     │   ├── (auth)/login/page.tsx
-    │   ├── (app)/[org]/             signed-in pages (`[org]` = organization code, ADR-012; arrives
-    │   │   │                        with W-011/W-023 — until then routes sit directly under (app)/)
+    │   ├── (app)/page.tsx           `/` → redirect to the user's organization
+    │   ├── (app)/[org]/             signed-in pages (`[org]` = organization code in lower case, ADR-012)
     │   │   ├── layout.tsx           the shell: collects every area's menu from features/registry.ts
     │   │   ├── page.tsx             home
     │   │   ├── [...section]/        placeholder for menu entries without a screen yet
@@ -74,8 +74,8 @@ web/
     │   ├── errors/                  error category → message and recovery action
     │   └── cn.ts
     ├── domain/                      pure Oakebase vocabulary: money, quantity, dates, can()
-    └── generated/                   API types, OpenAPI spec (later: permission codes). Scripts write
-                                     it; nobody edits it (`pnpm gen:api:check` catches drift).
+    └── generated/                   API types, OpenAPI spec, permission codes. Scripts write it;
+                                     nobody edits it (`gen:api:check`, `gen:permissions:check`).
 ```
 
 Tests sit next to the file they test. End-to-end tests live in `web/e2e/`, outside `src/`.
@@ -175,7 +175,7 @@ case. Rule codes refer to `rules.md`.
 | 10 | `next/headers` and `document.cookie` only in session code — F14 | `oakebase/no-cookie-access` |
 | 11 | No `"use server"` (one way to write) — E7 | `oakebase/no-server-actions` |
 | 12 | No `dangerouslySetInnerHTML` — F6 | `react/no-danger` |
-| 13 | `generated/` is script output only — A2 | `pnpm gen:api:check`, `pnpm api:inventory:check` |
+| 13 | `generated/` is script output only — A2 | `pnpm gen:api:check`, `pnpm gen:permissions:check`, `pnpm api:inventory:check` |
 | + | An area's `index.ts` stays browser-safe — B8 | `oakebase/browser-safe-entry` |
 | + | Every manifest is registered, named after its folder, hrefs unique — B9 | `src/features/registry.test.ts` |
 | + | Generated objects pass every rule — B10 | `pnpm new:object:check` |

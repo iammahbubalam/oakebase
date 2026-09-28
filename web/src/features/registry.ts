@@ -1,4 +1,5 @@
 import { HOME_ENTRY, type AreaManifest, type MenuEntry } from "@/components/shell/menu";
+import { canAnywhere, type Session } from "@/domain/access";
 import { manifest as sales } from "@/features/sales/manifest";
 import { manifest as purchasing } from "@/features/purchasing/manifest";
 import { manifest as inventory } from "@/features/inventory/manifest";
@@ -31,4 +32,12 @@ export const MENU: MenuEntry[] = [HOME_ENTRY, ...AREAS.flatMap((a) => a.menu)];
 
 export function findMenuEntry(href: string): MenuEntry | undefined {
   return MENU.find((entry) => entry.href === href);
+}
+
+/**
+ * The menu entries this user may see in this organization: those without a permission, and those
+ * whose permission they hold anywhere in it. Hiding only — the backend decides (rule F3).
+ */
+export function visibleMenu(session: Session, organizationId: string): MenuEntry[] {
+  return MENU.filter((entry) => !entry.permission || canAnywhere(session, entry.permission, organizationId));
 }

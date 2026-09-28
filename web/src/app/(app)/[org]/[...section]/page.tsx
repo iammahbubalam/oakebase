@@ -8,7 +8,7 @@ import { findMenuEntry } from "@/features/registry";
  * A real screen is a static route (created by `pnpm new:object`), which wins over this catch-all;
  * flip `ready: true` in the area's `manifest.ts` when it lands.
  */
-export default async function SectionPlaceholder({ params }: PageProps<"/[...section]">) {
+export default async function SectionPlaceholder({ params }: PageProps<"/[org]/[...section]">) {
   const { section } = await params;
   const item = findMenuEntry("/" + section.join("/"));
   if (!item) notFound();

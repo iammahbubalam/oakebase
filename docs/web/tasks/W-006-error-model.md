@@ -1,7 +1,7 @@
 # W-006 — Error model: categories and user-facing mapping
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Reliability & security
@@ -75,4 +75,10 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Categories and `isTransient` live in `lib/errors/category.ts`, the user-facing table in
+`lib/errors/describe.ts` — in `lib` because `lib` sits below `data`; `describe()` takes a plain shape
+that `ApiError` fits. `ApiError` gained `category`, `retryAfter` (seconds or HTTP date),
+`hasFieldErrors`, `isTransient`, `ApiError.network()` (`WEB.TIMEOUT` / `WEB.UNREACHABLE`) and
+`ApiError.fromResponse()` (also reads `X-Correlation-Id`). 502/504 are `network` (ADR-028: only our
+proxy answers them). Queries retry once only on transient errors. Tests: one per status the backend
+returns and one per table row (every code used exists in the error catalog).

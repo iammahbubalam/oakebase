@@ -13,6 +13,8 @@ A server-rendered home page that shows only what the backend provides, per Q-09.
 Today `app/(app)/page.tsx` is a client page listing module cards.
 
 ## Scope
+**Already done by W-010/W-011 (2026-09-28):** the home page is a Server Component at `app/(app)/[org]/page.tsx` with the user's name and shortcuts filtered by `visibleMenu`. What remains: today's due deliveries (ADR-021) and the first-run prompt.
+
 - Server Component
 - module shortcuts filtered by permission (ADR-013 menu order)
 - first-run banner while the organization still carries the seeded name "Main Organization" (ADR-015)

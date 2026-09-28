@@ -1,98 +1,78 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { apiBaseUrl } from "@/lib/config/server-env";
+import { apiBaseUrl, BACKEND_TIMEOUT_MS } from "@/lib/config/server-env";
+import { ACCESS_COOKIE, clearSessionCookies } from "@/lib/session/cookies";
 import { isSameOrigin } from "@/lib/session/origin";
 import {
-  ACCESS_COOKIE,
-  DEVICE_COOKIE,
-  REFRESH_COOKIE,
-  clearSessionCookies,
-  setSessionCookies,
-  type Tokens,
-} from "@/lib/session/cookies";
-import { refreshOnce } from "@/lib/session/backend-auth";
+  FORWARDED_REQUEST_HEADERS,
+  FORWARDED_RESPONSE_HEADERS,
+  correlationIdFor,
+  isWrite,
+  pickHeaders,
+  proxiedPath,
+} from "@/lib/session/proxy-rules";
 
 /**
- * The only way the browser reaches the Spring API. `/api/backend/api/v1/...` → `${API}/api/v1/...`.
+ * The browser's only way to Spring: `/api/backend/api/v1/...` → `${API}/api/v1/...` (rules in
+ * `lib/session/proxy-rules.ts`, W-008).
  *
- * - Adds `Authorization: Bearer <access token>` from the httpOnly cookie.
- * - No access token (expired cookie) or a 401 → refreshes once (shared across concurrent requests)
- *   and retries; if refresh fails, the session cookies are cleared and the 401 passes through.
- * - Adds an `Idempotency-Key` to every POST that lacks one (rule 13). A client that may retry the
- *   same logical command should send its own key so the retry replays instead of duplicating.
- * - Refuses cross-origin writes.
+ * - `proxy.ts` has already refreshed the session (ADR-009); this adds the access token from the
+ *   httpOnly cookie and never refreshes itself. A 401 from Spring means the session is over: the
+ *   cookies are cleared and the browser goes to /login.
+ * - Only `/api/v1/…`, never `/api/v1/auth/…`. Cross-origin writes are refused.
+ * - Forwards the client's `Idempotency-Key` and `If-Match` as they are — never invents a key, so a
+ *   missing one surfaces as Spring's 428 (our bug) instead of hiding it (rule E1).
+ * - `X-Correlation-Id` both ways; a timeout; the upstream call is cancelled if the browser leaves.
  */
-const FORWARDED_REQUEST_HEADERS = ["content-type", "accept", "if-match", "idempotency-key"];
-const FORWARDED_RESPONSE_HEADERS = ["content-type", "etag", "location", "retry-after"];
-
 async function handle(request: NextRequest, ctx: RouteContext<"/api/backend/[...path]">) {
-  if (request.method !== "GET" && request.method !== "HEAD" && !isSameOrigin(request)) {
+  if (isWrite(request.method) && !isSameOrigin(request)) {
     return NextResponse.json(
       { code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" },
       { status: 403 },
     );
   }
-  const { path } = await ctx.params;
-  if (path[0] !== "api") {
+  const path = proxiedPath((await ctx.params).path);
+  if (!path) {
     return NextResponse.json({ code: "COMMON.ENDPOINT_NOT_FOUND", message: "Unknown path" }, { status: 404 });
   }
-  const target = `${apiBaseUrl()}/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`;
 
-  const headers = new Headers();
-  for (const name of FORWARDED_REQUEST_HEADERS) {
-    const value = request.headers.get(name);
-    if (value) headers.set(name, value);
-  }
-  if (request.method === "POST" && !headers.has("idempotency-key")) {
-    headers.set("idempotency-key", crypto.randomUUID());
-  }
-  const body =
-    request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
+  const correlationId = correlationIdFor(request.headers.get("x-correlation-id"));
+  const headers = pickHeaders(request.headers, FORWARDED_REQUEST_HEADERS);
+  headers.set("x-correlation-id", correlationId);
+  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+  if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
 
-  const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
-  const deviceId = request.cookies.get(DEVICE_COOKIE)?.value ?? "";
-  let accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
-  let rotated: Tokens | null = null;
-  let sessionLost = false;
-
-  const tryRefresh = async () => {
-    if (!refreshToken) return false;
-    const outcome = await refreshOnce(refreshToken, deviceId);
-    if (!outcome.ok) {
-      sessionLost = true;
-      return false;
-    }
-    rotated = outcome.tokens;
-    accessToken = outcome.tokens.accessToken;
-    return true;
-  };
-
-  if (!accessToken) await tryRefresh();
-
-  const send = () =>
-    fetch(target, {
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${apiBaseUrl()}${path}${request.nextUrl.search}`, {
       method: request.method,
-      headers: accessToken ? new Headers([...headers, ["authorization", `Bearer ${accessToken}`]]) : headers,
-      body,
+      headers,
+      body: isWrite(request.method) ? await request.arrayBuffer() : undefined,
       cache: "no-store",
       redirect: "manual",
+      // Give up after the timeout, and stop Spring's work as soon as the browser goes away.
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(BACKEND_TIMEOUT_MS)]),
     });
-
-  let upstream = await send();
-  if (upstream.status === 401 && !rotated && (await tryRefresh())) {
-    upstream = await send();
+  } catch (cause) {
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 }); // nobody is listening
+    const timedOut = cause instanceof DOMException && cause.name === "TimeoutError";
+    console.error(
+      `[proxy] ${request.method} ${path} → ${timedOut ? "timeout" : "no answer"} (correlationId ${correlationId})`,
+    );
+    return NextResponse.json(
+      {
+        code: timedOut ? "WEB.TIMEOUT" : "WEB.UNREACHABLE",
+        message: timedOut ? "The server did not answer in time." : "The server could not be reached.",
+        correlationId,
+      },
+      { status: timedOut ? 504 : 502, headers: { "x-correlation-id": correlationId } },
+    );
   }
 
-  const responseHeaders = new Headers();
-  for (const name of FORWARDED_RESPONSE_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value) responseHeaders.set(name, value);
-  }
   const response = new NextResponse(upstream.status === 204 ? null : upstream.body, {
     status: upstream.status,
-    headers: responseHeaders,
+    headers: pickHeaders(upstream.headers, FORWARDED_RESPONSE_HEADERS),
   });
-  if (rotated) setSessionCookies(response, rotated);
-  if (sessionLost || upstream.status === 401) clearSessionCookies(response);
+  if (upstream.status === 401) clearSessionCookies(response);
   return response;
 }
 

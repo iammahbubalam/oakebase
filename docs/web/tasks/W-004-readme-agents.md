@@ -1,7 +1,7 @@
 # W-004 — README and AGENTS.md: how to run, where things go
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Application architecture
@@ -68,4 +68,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. README rewritten: what the app is, prerequisites, a two-part "run it" (backend on a
+throwaway database from the repo root, then `web/`), every `pnpm` command, the 4-step "adding a
+screen", and a docs map. AGENTS.md keeps the `nextjs-agent-rules` block and adds 14 lines: read
+first, plan-and-approval, `pnpm new:object`, the "never" list, `pnpm check`. Checked by following
+the README in a fresh `git clone` (with a new throwaway database `oakebase_web_readme`, dropped
+afterwards): `pnpm install` → `pnpm dev` → sign-in 200 → shell 200 → `/me` answers; `pnpm check`
+passes in the clone. Ports 8081/3100 were used instead of 8080/3000 because the owner's own
+`next dev` was on :3000.

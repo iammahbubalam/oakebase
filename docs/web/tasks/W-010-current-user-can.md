@@ -1,7 +1,7 @@
 # W-010 — Current user on the server, permission constants and can(permission, scope)
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Auth & authorization
@@ -74,4 +74,12 @@ none — `/me` now carries `organization {id, code, name}` (core plan 19, Q-B01 
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `data/session/get-session.ts`: `getSession()` (`React.cache`, `null` on 401) and
+`requireSession()` (redirects). The session keeps `grants` and drops the scope-blind `permissions`
+list. Permission codes are generated into **`src/generated/permissions.ts`** (not
+`domain/permissions.ts`: generated files live in `generated/`, folder-structure.md) by
+`pnpm gen:permissions`, with `--check` in `pnpm check`; 46 codes. `domain/access.ts`: `can()`
+mirrors `AuthorizationServiceImpl` + the organization scope hierarchy — verified in the backend
+code that a branch grant does not cover warehouses — and `canAnywhere()` for menus. Manifests'
+`permission` is typed (all valid). The home page is server-rendered from the session;
+`features/registry.ts` gained `visibleMenu(session, organizationId)`.

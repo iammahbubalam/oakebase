@@ -13,6 +13,8 @@ Render the shell on the server: menu filtered by permission, organization name, 
 Today sidebar and top bar are whole client components fed by a client provider.
 
 ## Scope
+**Already done by W-010/W-011 (2026-09-28):** the shell layout is server-rendered under `[org]`, the menu is filtered on the server (`visibleMenu`), the client `WorkspaceProvider` is gone, the organization switcher exists. What remains: active-link and sign-out leaves, the small-screen menu (Sheet), menu-filtering component test.
+
 - server `app-sidebar.tsx` filtered with `canAnywhere()`; client `active-link.client.tsx`
 - server `top-bar.tsx`; client `organization-switcher.client.tsx` (W-011), `sign-out-button.client.tsx` (full reload)
 - menu definition with generated permission constants and the backend module order

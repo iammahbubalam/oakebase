@@ -11,6 +11,8 @@ import {
   WarehouseIcon,
   type LucideIcon,
 } from "lucide-react";
+import type { Route } from "next";
+import type { PermissionCode } from "@/generated/permissions";
 
 /**
  * The menu contract between the shell and the business areas. Each area declares its own entries in
@@ -37,16 +39,25 @@ export const MENU_ICONS = {
 export type MenuIconName = keyof typeof MENU_ICONS;
 
 export type MenuEntry = {
-  /** URL path, e.g. `/sales` or `/catalog/products`. */
-  href: string;
+  /** URL path, e.g. `/sales` or `/catalog/products`. Built with `menuEntry()`, which checks it. */
+  href: Route;
   label: string;
   icon: MenuIconName;
-  /** Shown only to users holding this permission somewhere (docs/core/api/permission-catalog.md). */
-  permission?: string;
+  /** Shown only to users holding this permission somewhere in the organization (`canAnywhere`). */
+  permission?: PermissionCode;
   /** `true` once the screen exists; until then the route shows a "coming soon" placeholder. */
   ready?: boolean;
   description: string;
 };
+
+/**
+ * Builds a menu entry. `href` is checked at compile time against the app's real routes
+ * (`typedRoutes`), so a typo in a manifest is a type error, not a dead link.
+ */
+export function menuEntry<H extends string>(entry: Omit<MenuEntry, "href"> & { href: Route<H> }): MenuEntry {
+  // Route<H> has just been checked; widening it to the stored Route type is all this does.
+  return { ...entry, href: entry.href as string as Route };
+}
 
 /** What every `features/<area>/manifest.ts` exports. */
 export type AreaManifest = {
@@ -56,10 +67,10 @@ export type AreaManifest = {
 };
 
 /** Home is part of the shell, not of any area. */
-export const HOME_ENTRY: MenuEntry = {
+export const HOME_ENTRY: MenuEntry = menuEntry({
   href: "/",
   label: "Home",
   icon: "home",
   ready: true,
   description: "Overview",
-};
+});

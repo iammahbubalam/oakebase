@@ -1,7 +1,7 @@
 # W-011 — Organization context: resolve, switch, isolate
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Auth & authorization
@@ -75,4 +75,14 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Signed-in routes live under `app/(app)/[org]/`; `/` redirects to the user's own
+organization (or shows "No organization yet"). `data/session/resolve-organization.ts`: visible =
+`GET /organizations` (backend-filtered) plus the user's own organization from `/me`; unknown code →
+404; codes are matched case-insensitively. The shell layout resolves everything on the server and
+passes plain props; the client `WorkspaceProvider` (browser `/me`, `localStorage` organization) is
+removed. `organization-switcher.client.tsx` clears the query cache, then navigates to the same page
+in the other organization — from a record page, to its list (ADR-029). Generator `ROUTE_ROOT` moved
+to `[org]`. **Backend gap Q-B11:** `/me.organization` has no timezone/currency, so for staff without
+`ORGANIZATION.READ` they are `null`. Checked live: admin `/` → `/main`, switcher lists DEMO and
+MAIN; storekeeper → `/demo`, no switcher, menu = inventory, purchasing, sales (matches their
+warehouse grants), `/main` → 404; two tabs on two organizations stay independent; `/nope` → 404.

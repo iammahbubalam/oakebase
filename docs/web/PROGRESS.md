@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | Owner hand-checks the first slice (W-001, W-002, W-003, W-003b, W-084 — all REVIEW). Then **W-004** (README/AGENTS), **W-005** (config hardening), **W-006** (error model). |
+| Next action | Owner hand-checks the first slice (W-001 … W-011, W-003b, W-084 — all REVIEW). Then **W-012** (query client + hydration), **W-013** (mutation helper), **W-014** (cursor list). |
 | Last updated | 2026-09-28 |
-| Blocked on | Nothing. One small backend item carried over: Q-B10 (`AccountBalanceView.asOf` nullability). |
-| Build | `pnpm check` ✓ — lint (boundary + own rules), 33 lint fixtures, generator self-test, typecheck, 17 tests, format, API drift, inventory drift · `pnpm build` ✓ |
+| Blocked on | Nothing now. Backend items to carry: Q-B10 (`AccountBalanceView.asOf` nullability), Q-B11 (`/me.organization` without timezone/currency — needed by W-020 for warehouse/branch staff). |
+| Build | `pnpm check` ✓ — lint (boundary + own rules), 33 lint fixtures, generator self-test, typecheck, 139 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ |
 
 ## Phase status
 
@@ -34,7 +34,10 @@ operations), re-ran the runtime truth check (68 GETs, 1 626 values, one mismatch
 regenerated `api-inventory.md`, decided Q-01 … Q-20 (ADR-007 … ADR-027, per the owner's
 "decide, don't ask" instruction), refreshed all 85 tasks. First slice built: W-001 formatting,
 W-002 folder layout, W-003 lint-enforced boundaries, W-003b area/object structure with
-manifests and the `pnpm new:object` generator (owner-approved design), W-084 inventory generator. Per task: re-read the task and its endpoints → smallest correct
+manifests and the `pnpm new:object` generator (owner-approved design), W-084 inventory generator,
+W-004 README and AGENTS.md; then the foundation W-005 → W-011: config and headers, error model,
+server API client, proxy hardening, one refresh point in `proxy.ts`, server session + `can()`, the
+organization in the URL. Per task: re-read the task and its endpoints → smallest correct
 change → `pnpm check`, drift check, build, browser check against the backend on the throwaway DB →
 self-review → update task, tracker, this file, decisions → report with manual steps → stop servers →
 propose the commit → wait.

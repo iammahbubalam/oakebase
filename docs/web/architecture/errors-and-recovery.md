@@ -25,7 +25,7 @@ The statuses are the ones Spring really returns (`GlobalExceptionHandler.statusF
 
 | Category | Status / code | User sees | Recovery |
 |---|---|---|---|
-| `network` | no response / timeout | "Can't reach the server." | Retry button; form input kept. Queries retry once on their own. |
+| `network` | no response / timeout; 502 `WEB.UNREACHABLE` / 504 `WEB.TIMEOUT` from our proxy (ADR-028) | "Can't reach the server." | Retry button; form input kept. Queries retry once on their own. |
 | `unauthenticated` | 401 `COMMON.UNAUTHENTICATED`, `IDENTITY.INVALID_SESSION` | nothing — full reload to `/login?next=…` | sign in again |
 | `forbidden` | 403 `COMMON.FORBIDDEN`, `IDENTITY.CANNOT_ASSIGN_TO_SELF`, … | "You don't have permission to do this." | none; the button should have been hidden — report it (a `can()` mismatch) |
 | `not_found` | 404 | "Not found, or not available to you." | back to the list |

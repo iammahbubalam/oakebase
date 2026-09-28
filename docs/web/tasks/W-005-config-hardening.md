@@ -1,7 +1,7 @@
 # W-005 — Configuration hardening and dependency cleanup
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Reliability & security
@@ -76,4 +76,12 @@ ADR-006 (React Compiler) is PROPOSED in `decisions.md`.
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `next.config.ts`: `typedRoutes`, `poweredByHeader: false`, the four baseline headers
+on every route (`Permissions-Policy` also turns off payment and USB). `tsconfig`:
+`noUncheckedIndexedAccess` on. **`allowJs` stays**: `next build` re-adds it on its own, and
+`registry.test.ts` imports `features.config.mjs`. `next-themes` removed (the toaster is light-only
+until dark mode exists); the `shadcn` CLI moved to devDependencies. `typedRoutes` flagged the menu
+hrefs and the login redirect: menu entries are now built with `menuEntry()`, which checks each href
+against the real routes at compile time (a bad href is a type error, proven); `safeNext` returns a
+`Route` after its check. ADR-006 was already accepted. Checked: `curl -sI /login` shows the four
+headers and no `X-Powered-By` (production build).

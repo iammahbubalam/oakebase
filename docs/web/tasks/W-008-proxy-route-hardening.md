@@ -1,7 +1,7 @@
 # W-008 — Harden the browser proxy route
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Reliability & security
@@ -77,4 +77,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Rules in `lib/session/proxy-rules.ts` (tested): only `/api/v1/…`, never
+`/api/v1/auth/…`, no dot segments; allowlisted request/response headers; a well-formed
+`X-Correlation-Id` is kept, anything else replaced. The route no longer invents an
+`Idempotency-Key`, has a timeout, cancels Spring's work when the browser leaves, and answers
+`502 WEB.UNREACHABLE` / `504 WEB.TIMEOUT` when Spring does not answer. Checked live: auth paths and
+actuator → 404; `X-Correlation-Id` returned (and a caller's own id echoed by Spring); a document
+command without a key now gets Spring's `428 COMMON.IDEMPOTENCY_KEY_REQUIRED` instead of a hidden
+invented key.

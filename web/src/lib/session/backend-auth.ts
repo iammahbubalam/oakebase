@@ -1,5 +1,5 @@
 import "server-only";
-import { apiBaseUrl } from "@/lib/config/server-env";
+import { apiBaseUrl, BACKEND_TIMEOUT_MS } from "@/lib/config/server-env";
 import type { Tokens } from "./cookies";
 
 type TokenResponse = {
@@ -10,37 +10,52 @@ type TokenResponse = {
   displayName: string;
 };
 
-export type RefreshOutcome = { ok: true; tokens: Tokens } | { ok: false };
+/**
+ * `rejected`: the backend refused the refresh token (expired, revoked, reused) — the session is over.
+ * `unavailable`: no usable answer (network, timeout, 5xx) — the session may be fine; keep the cookies.
+ */
+export type RefreshOutcome = { ok: true; tokens: Tokens } | { ok: false; reason: "rejected" | "unavailable" };
 
 /**
  * One refresh per refresh token at a time. The backend rotates refresh tokens and treats a reused
  * one as theft — it revokes the whole session. Two requests that hit an expired access token at
  * the same moment must therefore share one refresh, not each send the same token.
  *
- * In-process only: correct for a single Next.js server. Running several instances needs a shared
- * lock or the backend's refresh grace window (docs/core/BACKLOG.md → identity).
+ * In-process only: correct for the single Next.js server we run (ADR-026). A retry from another
+ * process within 30 s is accepted by the backend's refresh grace window (core plan 19f.2).
  */
 const inFlight = new Map<string, Promise<RefreshOutcome>>();
 
 export function refreshOnce(refreshToken: string, deviceId: string): Promise<RefreshOutcome> {
   const existing = inFlight.get(refreshToken);
   if (existing) return existing;
-  const attempt = doRefresh(refreshToken, deviceId).finally(() => {
-    // Keep the settled result briefly so a request that arrives just after still reuses it.
-    setTimeout(() => inFlight.delete(refreshToken), 10_000);
+  const attempt = doRefresh(refreshToken, deviceId).then((outcome) => {
+    // Keep a settled answer briefly, so a request that still carries the old token (sent before the
+    // browser received the new cookies) reuses it instead of presenting a rotated token again.
+    // A backend that did not answer is not an answer: the next request may try again at once.
+    if (!outcome.ok && outcome.reason === "unavailable") inFlight.delete(refreshToken);
+    else setTimeout(() => inFlight.delete(refreshToken), 10_000);
+    return outcome;
   });
   inFlight.set(refreshToken, attempt);
   return attempt;
 }
 
 async function doRefresh(refreshToken: string, deviceId: string): Promise<RefreshOutcome> {
-  const res = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Device-Id": deviceId },
-    body: JSON.stringify({ refreshToken }),
-    cache: "no-store",
-  });
-  if (!res.ok) return { ok: false };
+  let res: Response;
+  try {
+    res = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Device-Id": deviceId },
+      body: JSON.stringify({ refreshToken }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+    });
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (res.status >= 500) return { ok: false, reason: "unavailable" };
+  if (!res.ok) return { ok: false, reason: "rejected" };
   const body = (await res.json()) as TokenResponse;
   return { ok: true, tokens: { accessToken: body.accessToken, refreshToken: body.refreshToken } };
 }
@@ -60,6 +75,7 @@ export async function login(
     },
     body: JSON.stringify({ username, password }),
     cache: "no-store",
+    signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
   });
   if (!res.ok) {
     return { ok: false, status: res.status, body: await res.json().catch(() => null) };
@@ -78,5 +94,6 @@ export async function logout(refreshToken: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
     cache: "no-store",
+    signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
   }).catch(() => undefined);
 }

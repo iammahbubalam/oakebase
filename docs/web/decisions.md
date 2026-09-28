@@ -212,3 +212,28 @@ the scaffold's design (MASTER_PROMPT §0.1).
   feature screen is built (W-027); accessibility is covered by the component tests and the owner's
   manual checks until a third agent earns its place.
 - **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
+
+## ADR-028 — A proxy 502/504 is a network failure (W-006, W-008)
+- **Context:** when Spring does not answer, the browser still gets an answer — from our own proxy
+  route. Treating that as a generic server fault would tell the user "something went wrong on our
+  side" when the truth is "the server can't be reached, retry".
+- **Decision:** the proxy answers `502 WEB.UNREACHABLE` / `504 WEB.TIMEOUT` (with a correlation id);
+  `categorize()` maps 502 and 504 to `network`. Spring itself never returns either.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-008, reported to the owner.
+
+## ADR-029 — Switching organization from a record page goes to its list (W-011)
+- **Context:** a record belongs to one organization; "the same page in the other organization" for
+  `/demo/catalog/products/<id>` is a guaranteed 404.
+- **Decision:** the switcher keeps the path up to the first record id and drops the query string
+  there (`/main/catalog/products`); list pages keep their filters. Odoo and NetSuite do the same:
+  a company switch lands on the module, not on a foreign record.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-011, reported to the owner.
+
+## ADR-030 — Only fetch failures become network errors; no `unstable_rethrow` (W-007)
+- **Context:** Next.js signals dynamic rendering, `redirect()` and `notFound()` by throwing. A
+  client that wraps every thrown error hides those signals (found by `pnpm build`: `/` failed to
+  prerender). Next offers `unstable_rethrow`, but rule K3 keeps unstable APIs out without approval.
+- **Decision:** the API clients wrap only what `fetch` itself throws on failure (`TypeError`,
+  `DOMException`) and rethrow everything else unchanged. Tested with a Next-style signal.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-007, reported to the owner.
+

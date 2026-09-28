@@ -10,3 +10,9 @@ export function apiBaseUrl(): string {
 }
 
 export const isProduction = process.env.NODE_ENV === "production";
+
+/**
+ * How long any server-side call to Spring may take before we give up (W-007). A hung backend must
+ * not hang page renders; 10 s is far above a healthy response and short enough to show an error.
+ */
+export const BACKEND_TIMEOUT_MS = 10_000;

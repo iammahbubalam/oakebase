@@ -1,26 +1,27 @@
-"use client"; // reads the current path for the active link and the client-side session context (server-rendered in W-023)
+"use client"; // highlights the current page, which only the browser's path knows
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { useWorkspace } from "@/data/session/workspace-provider.client";
+import { orgPath } from "@/lib/url/org-path";
 import { MENU_ICONS, type MenuEntry } from "./menu";
 
-/** Renders the menu entries the areas declared (`features/registry.ts`), filtered by permission. */
-export function Sidebar({ entries }: { entries: MenuEntry[] }) {
+/** The main menu. `entries` arrive already filtered for this user and organization, on the server. */
+export function Sidebar({ entries, orgSlug }: { entries: MenuEntry[]; orgSlug: string }) {
   const pathname = usePathname();
-  const { can } = useWorkspace();
-  const items = entries.filter((item) => !item.permission || can(item.permission));
+  const home = orgPath(orgSlug);
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
-      {items.map((item) => {
-        const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+      {entries.map((item) => {
+        const href = orgPath(orgSlug, item.href);
+        const active =
+          href === home ? pathname === home : pathname === href || pathname.startsWith(`${href}/`);
         const Icon = MENU_ICONS[item.icon];
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
