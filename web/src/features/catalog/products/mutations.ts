@@ -1,5 +1,6 @@
 import { api, unwrap } from "@/data/api/browser";
 import { ifMatch, useApiMutation } from "@/data/query/mutation";
+import { normalizeCode } from "@/domain/code";
 import { productsKeys } from "./keys";
 import type { ProductFormValues } from "./schemas";
 import { toProductRequest } from "./schemas";
@@ -14,7 +15,7 @@ export function useCreateProduct(organizationId: string) {
       unwrap(
         api.POST("/api/v1/products", {
           params: { header: { "Idempotency-Key": idempotencyKey } },
-          body: { ...toProductRequest(values), organizationId, code: values.code.trim().toUpperCase() },
+          body: { ...toProductRequest(values), organizationId, code: normalizeCode(values.code) },
         }),
       ),
     invalidates: () => [productsKeys.all(organizationId)],

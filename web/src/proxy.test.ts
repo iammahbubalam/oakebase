@@ -36,11 +36,12 @@ describe("proxy (route guard + the one refresh point)", () => {
     const res = await proxy(request("/", "oke_at=a1; oke_rt=r1; oke_dev=d1"));
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.cookies.getAll()).toEqual([]);
-    expect(ensureFreshSession).toHaveBeenCalledWith({
-      accessToken: "a1",
-      refreshToken: "r1",
-      deviceId: "d1",
-    });
+    expect(ensureFreshSession).toHaveBeenCalledWith(
+      { accessToken: "a1", refreshToken: "r1", deviceId: "d1" },
+      expect.any(Number),
+      undefined,
+      { forwardedFor: undefined, userAgent: undefined },
+    );
   });
 
   it("hands rotated tokens to this request and to the browser", async () => {

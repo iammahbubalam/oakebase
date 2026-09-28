@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeQueryClient } from "@/data/query/client";
+import { testQueryClient } from "@test/query-client";
 import { ProductPrice } from "./product-price";
 import { ProductStatusButton } from "./product-status-button.client";
 import { AddConversionForm } from "./add-conversion-form.client";
@@ -20,7 +20,7 @@ vi.mock("@/data/api/browser", async () => {
 });
 const fail = (status: number, body: object) => ({ error: body, response: new Response(null, { status }) });
 const wrap = (ui: React.ReactNode) =>
-  render(<QueryClientProvider client={makeQueryClient()}>{ui}</QueryClientProvider>);
+  render(<QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>);
 
 describe("product sections", () => {
   afterEach(() => {

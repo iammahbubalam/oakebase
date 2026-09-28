@@ -1,0 +1,66 @@
+import { request, type APIRequestContext } from "@playwright/test";
+import type { components } from "../../src/generated/schema";
+import { AUTH_STATE, e2eEnv } from "./env";
+
+type OrganizationView = components["schemas"]["OrganizationView"];
+type UomView = components["schemas"]["UomView"];
+type CategoryView = components["schemas"]["CategoryView"];
+type ProductView = components["schemas"]["ProductView"];
+
+/**
+ * Creates the data a test owns, through the same door the browser uses (our `/api/backend` proxy,
+ * with the signed-in cookies) — so the proxy, cookies and backend are exercised too. Every code is
+ * unique per run: tests never depend on seed data and never collide with an earlier run (W-026).
+ */
+export class Backend {
+  private constructor(private readonly http: APIRequestContext) {}
+
+  static async signedIn(): Promise<Backend> {
+    const http = await request.newContext({
+      baseURL: e2eEnv.baseURL,
+      storageState: AUTH_STATE,
+      // Our proxy refuses cross-origin writes; a real browser sends Origin on every POST.
+      extraHTTPHeaders: { Origin: e2eEnv.baseURL },
+    });
+    return new Backend(http);
+  }
+
+  async dispose() {
+    await this.http.dispose();
+  }
+
+  /** A new organization for this test, with the country's usual settings. */
+  async createOrganization(code: string, name: string): Promise<OrganizationView> {
+    return this.post("/api/v1/organizations", { code, name, baseCurrency: "BDT", timezone: "Asia/Dhaka" });
+  }
+
+  async createUom(organizationId: string, code: string, name: string): Promise<UomView> {
+    return this.post("/api/v1/uoms", { organizationId, code, name });
+  }
+
+  async createCategory(organizationId: string, code: string, name: string): Promise<CategoryView> {
+    return this.post("/api/v1/categories", { organizationId, code, name });
+  }
+
+  async createProduct(organizationId: string, fields: { code: string; name: string; baseUomId: string }) {
+    return this.post<ProductView>("/api/v1/products", { organizationId, ...fields });
+  }
+
+  private async post<T>(path: string, body: unknown): Promise<T> {
+    const response = await this.http.post(`/api/backend${path}`, {
+      data: body,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    if (!response.ok()) {
+      throw new Error(`POST ${path} → ${response.status()} ${await response.text()}`);
+    }
+    return (await response.json()) as T;
+  }
+}
+
+/** A code no earlier run used: `E2E` + base-36 time + 2 random characters, within the 20-character limit. */
+export function uniqueCode(prefix = "E2E"): string {
+  const time = Date.now().toString(36).toUpperCase();
+  const random = Math.random().toString(36).slice(2, 4).toUpperCase();
+  return `${prefix}${time}${random}`.slice(0, 20);
+}

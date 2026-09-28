@@ -1,7 +1,7 @@
 # W-024 — Login page review
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Auth & authorization
@@ -72,4 +72,18 @@ Q-12 → decided, ADR-019
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `signIn()` returns the app's `ApiError`; our login route passes on `Retry-After`. The form:
+wrong credentials → "The username or password is incorrect." under *Password*, password cleared and
+focused, username kept; rate limited → "wait N seconds" counting down the backend's `Retry-After`,
+button disabled until then; server down → "Can't reach the server."; anything else → `describe()` +
+reference; success → full page load to `safeNext(next)`. **No schema library on this page** —
+react-hook-form's own rules for two required fields (zod was the biggest thing on it).
+**Found and fixed (ADR-033):** every user shared one sign-in rate-limit bucket because our server did
+not forward the caller's address; now all server-to-Spring calls forward `X-Forwarded-For` and
+`User-Agent`. Verified live: 22 wrong sign-ins from one address → 429 + `Retry-After: 55`; another
+address at the same moment → 200. **Budgets (ADR-034):** measured on a production build — framework
+floor ≈157 KiB gzip; login 224 → **215 KiB** (29 KiB own) after removing zod and moving the toast host
+into the signed-in layout; `"sideEffects": ["*.css"]` also cut the Products list 292 → 254 KiB. The
+original 150 KiB login budget was below the framework floor; budgets now cap page-specific code.
+Tests: 6 component tests (states, countdown, full navigation); the e2e smoke checks the wrong-password
+behaviour.

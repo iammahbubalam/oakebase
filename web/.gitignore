@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# end-to-end runs (W-026): signed-in state holds session cookies — never commit it
+/e2e/.auth/
+/e2e/.results/
+/e2e/.report/

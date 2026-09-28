@@ -3,6 +3,7 @@ import { OrganizationSwitcher } from "@/components/shell/organization-switcher.c
 import { QueryProvider } from "@/components/shell/query-provider.client";
 import { Sidebar } from "@/components/shell/sidebar.client";
 import { MobileMenu } from "@/components/shell/mobile-menu.client";
+import { Toaster } from "@/components/shell/toaster.client";
 import { Topbar } from "@/components/shell/topbar";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
@@ -56,6 +57,8 @@ export default async function OrganizationLayout({ children, params }: LayoutPro
           </main>
         </div>
       </div>
+      {/* Toasts exist only for signed-in actions; the login page does not pay for them. */}
+      <Toaster />
     </QueryProvider>
   );
 }

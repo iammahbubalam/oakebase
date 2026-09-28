@@ -2,7 +2,8 @@ import "server-only";
 import createClient from "openapi-fetch";
 import type { paths } from "@/generated/schema";
 import { apiBaseUrl, BACKEND_TIMEOUT_MS } from "@/lib/config/server-env";
-import { readAccessToken } from "@/lib/session/access-token";
+import { readAccessToken, readClientContext } from "@/lib/session/access-token";
+import { clientHeaders } from "@/lib/session/client-address";
 import { ApiError, isFetchFailure } from "./errors";
 import { dataOrThrow, type FetchResult } from "./result";
 
@@ -31,7 +32,8 @@ async function serverFetch(request: Request): Promise<Response> {
   const correlationId = crypto.randomUUID();
   const headers = new Headers(request.headers);
   headers.set("X-Correlation-Id", correlationId);
-  const token = await readAccessToken();
+  const [token, client] = await Promise.all([readAccessToken(), readClientContext()]);
+  for (const [name, value] of Object.entries(clientHeaders(client))) headers.set(name, value);
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const target = `${apiBaseUrl()}${url.pathname}${url.search}`;

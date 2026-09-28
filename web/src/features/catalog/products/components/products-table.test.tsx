@@ -2,7 +2,7 @@ import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/data/api/errors";
-import { makeQueryClient } from "@/data/query/client";
+import { testQueryClient } from "@test/query-client";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
 import { productsKeys } from "../keys";
@@ -30,7 +30,7 @@ async function renderWith(firstPage: CursorPage<ProductRow>, filters = {}) {
     prefetchCursorList(client, productsKeys.list("o1", filters), async () => firstPage),
   );
   render(
-    <QueryClientProvider client={makeQueryClient()}>
+    <QueryClientProvider client={testQueryClient()}>
       <HydrationBoundary state={state}>
         <ProductsTable organizationId="o1" orgSlug="demo" filters={filters} lookups={lookups} />
       </HydrationBoundary>
@@ -65,7 +65,7 @@ describe("ProductsTable", () => {
     browserPage.mockRejectedValue(new ApiError(500, { code: "COMMON.UNEXPECTED" }));
     await renderWith({ items: [row("A-1")], nextCursor: "opaque" });
     fireEvent.click(screen.getByRole("button", { name: "Load more products" }));
-    expect(await screen.findByRole("button", { name: "Try again" }, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.getByText("A-1")).toBeTruthy();
   });
 

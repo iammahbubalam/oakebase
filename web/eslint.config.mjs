@@ -175,6 +175,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated.
     "src/generated/**",
+    // End-to-end run output (reports, traces, signed-in state).
+    "e2e/.report/**",
+    "e2e/.results/**",
+    "e2e/.auth/**",
   ]),
 ]);
 

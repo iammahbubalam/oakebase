@@ -44,6 +44,23 @@ secret belongs in any committed file.
 | `pnpm api:inventory`                               | regenerate the endpoint tables in `docs/web/architecture/api-inventory.md`                                                                                                |
 | `pnpm new:object <area>/<object> --view <XxxView>` | start a new screen in the standard shape (see below)                                                                                                                      |
 
+## End-to-end tests
+
+Playwright drives a real browser through the real proxy, cookies and backend (rule L3 — never
+mocks). Each run creates its own organization, unit and products with unique codes, so runs never
+depend on seed data or on each other.
+
+```bash
+# backend on a throwaway database + pnpm dev, as in "Run it"; then, once per machine:
+pnpm exec playwright install chromium
+OAKEBASE_E2E_PASSWORD=<the bootstrap admin password you chose> pnpm e2e
+```
+
+`OAKEBASE_E2E_BASE_URL` (default `http://localhost:3000`) and `OAKEBASE_E2E_USERNAME` (default
+`admin`) are optional. A failed run leaves a trace and a screenshot in `e2e/.results/` and a report
+in `e2e/.report/` (`pnpm exec playwright show-report e2e/.report`). Signed-in state is saved to
+`e2e/.auth/` — git-ignored, never commit it.
+
 ## Adding a screen
 
 1. `pnpm new:object catalog/categories --view CategoryView` (`--dry-run` to preview first)

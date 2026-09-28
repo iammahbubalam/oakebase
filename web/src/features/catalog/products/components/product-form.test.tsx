@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/data/api/errors";
-import { makeQueryClient } from "@/data/query/client";
+import { testQueryClient } from "@test/query-client";
 import { productFormDefaults } from "../schemas";
 import { ProductForm } from "./product-form.client";
 
@@ -28,7 +28,7 @@ const ok = (data: object) => ({ data, response: new Response(null, { status: 200
 
 function renderForm(edit = false) {
   render(
-    <QueryClientProvider client={makeQueryClient()}>
+    <QueryClientProvider client={testQueryClient()}>
       <ProductForm
         organizationId="o1"
         orgSlug="demo"

@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "@test": fileURLToPath(new URL("./test", import.meta.url)),
       // `server-only` throws when imported outside a React Server environment; tests run in Node.
       "server-only": fileURLToPath(new URL("./test/server-only-stub.ts", import.meta.url)),
     },

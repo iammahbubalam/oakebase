@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { apiBaseUrl, BACKEND_TIMEOUT_MS } from "@/lib/config/server-env";
 import { ACCESS_COOKIE, clearSessionCookies } from "@/lib/session/cookies";
+import { clientContext, clientHeaders } from "@/lib/session/client-address";
 import { isSameOrigin } from "@/lib/session/origin";
 import {
   FORWARDED_REQUEST_HEADERS,
@@ -38,6 +39,8 @@ async function handle(request: NextRequest, ctx: RouteContext<"/api/backend/[...
   const correlationId = correlationIdFor(request.headers.get("x-correlation-id"));
   const headers = pickHeaders(request.headers, FORWARDED_REQUEST_HEADERS);
   headers.set("x-correlation-id", correlationId);
+  for (const [name, value] of Object.entries(clientHeaders(clientContext(request.headers))))
+    headers.set(name, value);
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
 

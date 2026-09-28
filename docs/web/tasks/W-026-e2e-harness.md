@@ -1,7 +1,7 @@
 # W-026 — End-to-end test harness against the real backend
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Quality system
@@ -71,4 +71,14 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `web/playwright.config.ts` (one worker, 60 s per test, trace + screenshot on failure, HTML
+report), `e2e/auth.setup.ts` (signs in through the real login page once; storage state reused),
+`e2e/support/env.ts` (password only from `OAKEBASE_E2E_PASSWORD`, fails fast without it),
+`e2e/support/backend.ts` (creates test data through our `/api/backend` proxy with the signed-in
+cookies — organization, unit, category, product — and `uniqueCode()`), `e2e/smoke.spec.ts` (sign in →
+organization home → sign out → the old page redirects to /login; wrong password refused). Output
+folders git-ignored and excluded from ESLint/Prettier. README → "End-to-end tests". Playwright's
+matching Chromium was downloaded to `~/.cache/ms-playwright` (a machine download, not a project
+dependency). Also: unit tests no longer wait on TanStack's real 1 s retry delay
+(`test/query-client.ts`, `@test` alias) — one flaky run under full-check load traced to it.
+Setup + smoke: 3 tests, ~5 s.

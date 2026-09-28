@@ -7,6 +7,7 @@ import {
   setSessionCookies,
   type Tokens,
 } from "@/lib/session/cookies";
+import { clientContext } from "@/lib/session/client-address";
 import { ensureFreshSession } from "@/lib/session/refresh";
 
 /**
@@ -30,11 +31,16 @@ export async function proxy(request: NextRequest) {
   }
   if (!hasSession) return signedOut(request, isApi, pathname + search);
 
-  const state = await ensureFreshSession({
-    accessToken: request.cookies.get(ACCESS_COOKIE)?.value,
-    refreshToken: request.cookies.get(REFRESH_COOKIE)?.value,
-    deviceId: request.cookies.get(DEVICE_COOKIE)?.value,
-  });
+  const state = await ensureFreshSession(
+    {
+      accessToken: request.cookies.get(ACCESS_COOKIE)?.value,
+      refreshToken: request.cookies.get(REFRESH_COOKIE)?.value,
+      deviceId: request.cookies.get(DEVICE_COOKIE)?.value,
+    },
+    Date.now(),
+    undefined,
+    clientContext(request.headers),
+  );
 
   switch (state.kind) {
     case "rotated":

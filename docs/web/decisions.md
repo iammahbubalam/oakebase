@@ -256,3 +256,27 @@ the scaffold's design (MASTER_PROMPT §0.1).
   Combobox when the first screen needs one (sales order lines).
 - **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-017, reported to the owner.
 
+## ADR-033 — Forward the caller's address to Spring (W-024)
+- **Context:** the backend rate-limits sign-in **per client address** (20 a minute) and trusts
+  `X-Forwarded-For` only from a local or private peer. Our Next.js server called Spring from its own
+  address without forwarding the browser's, so every user shared one bucket — 20 sign-ins a minute
+  for the whole company, and anyone could lock everyone out — and session and audit rows recorded
+  the web server's address for everybody.
+- **Decision:** every call our server makes to Spring on a user's behalf (sign-in, sign-out,
+  refresh, the API proxy, Server Component reads) forwards the incoming `X-Forwarded-For` and
+  `User-Agent` (`lib/session/client-address.ts`). Spring trusts it because our server is local. In
+  production the reverse proxy in front of Next.js must **overwrite** `X-Forwarded-For` with the
+  client address (not append a browser-sent value) — `security.md` → Deployment.
+- **Verified:** 22 wrong sign-ins from one address → 429 with `Retry-After`; a sign-in from another
+  address at the same moment → 200.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — found and fixed while building W-024, reported to the owner.
+
+## ADR-034 — JavaScript budgets cap what each page adds (W-024)
+- **Context:** the Phase 1 budgets (login ≤ 150 KiB) were set before measuring; React 19 + the
+  Next.js 16 runtime alone are ≈ 157 KiB gzip on every page.
+- **Decision:** budgets cap page-specific JavaScript on top of the code shared by all pages (login
+  ≤ 40, simple ≤ 60, list ≤ 80, form ≤ 120 KiB gzip), with the resulting totals in `performance.md`.
+  Levers already pulled: no schema library on the login page, toast host only when signed in,
+  `"sideEffects": ["*.css"]` so area barrels tree-shake.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-024, reported to the owner.
+

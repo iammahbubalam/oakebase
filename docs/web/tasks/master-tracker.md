@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 32 | 54 | 0 | 0 |
+| 86 | 0 | 0 | 35 | 51 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -36,9 +36,9 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-021](W-021-status-badges.md) | Status badges with exhaustive status meta | Design system | P0 | W-016 | REVIEW | src/domain/lifecycle-status.ts | Type-level test (`tsc`) + unit for labels |
 | [W-022](W-022-confirm-dialog.md) | Confirmation dialog for irreversible business commands | Design system | P0 | W-017 | REVIEW | src/components/patterns/confirm-dialog.client.tsx | Component: focus, Escape, pending disables both buttons |
 | [W-023](W-023-app-shell.md) | App shell, server-first | Application architecture | P0 | W-010, W-011, W-016 | REVIEW | src/components/shell/{sidebar,topbar,active-link,sign-o… | Component: menu filtering from a session fixture |
-| [W-024](W-024-login-page.md) | Login page review | Auth & authorization | P0 | W-006, W-017 | BACKLOG | src/app/(auth)/login/* | Component: states |
+| [W-024](W-024-login-page.md) | Login page review | Auth & authorization | P0 | W-006, W-017 | REVIEW | src/app/(auth)/login/* | Component: states |
 | [W-025](W-025-home-page.md) | Home page | Feature modules | P0 | W-023 | BACKLOG | src/app/(app)/[org]/page.tsx | Component: shortcut filtering |
-| [W-026](W-026-e2e-harness.md) | End-to-end test harness against the real backend | Quality system | P0 | W-023 | BACKLOG | web/playwright.config.ts | This task is the test harness |
+| [W-026](W-026-e2e-harness.md) | End-to-end test harness against the real backend | Quality system | P0 | W-023 | REVIEW | web/playwright.config.ts | This task is the test harness |
 | [W-027](W-027-products-list.md) | Products list (reference feature, part 1) | Feature modules | P1 | W-012, W-014, W-018, W-019, W-021, W-023 | REVIEW | src/app/(app)/[org]/catalog/products/{page,loading}.tsx | Unit: mapper, `productKeys` |
 | [W-028](W-028-product-detail.md) | Product detail | Feature modules | P1 | W-027 | REVIEW | src/app/(app)/[org]/catalog/products/[id]/page.tsx | Unit: mapper |
 | [W-029](W-029-product-create.md) | Create product | Feature modules | P1 | W-013, W-017, W-028 | REVIEW | src/app/(app)/[org]/catalog/products/new/page.tsx | Unit: schema |
@@ -46,7 +46,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-031](W-031-product-archive.md) | Archive and activate a product | Feature modules | P1 | W-022, W-028 | REVIEW | src/features/catalog/products/components/archive-product-button. | Component: 409 path |
 | [W-032](W-032-product-conversions.md) | Product unit conversions | Feature modules | P1 | W-022, W-028 | REVIEW | src/features/catalog/products/components/product-conversions.tsx | Component: error mapping |
 | [W-033](W-033-product-price.md) | Product selling price | Feature modules | P1 | W-020, W-028 | REVIEW | src/features/catalog/products/components/product-price.tsx | Component: 404 renders the empty case |
-| [W-034](W-034-products-e2e.md) | Products end to end against the real backend | Quality system | P1 | W-026, W-027, W-033 | BACKLOG | web/e2e/products.spec.ts | This task is the test |
+| [W-034](W-034-products-e2e.md) | Products end to end against the real backend | Quality system | P1 | W-026, W-027, W-033 | REVIEW | web/e2e/products.spec.ts | This task is the test |
 | [W-035](W-035-company-details.md) | Company details (organization) and first-run prompt | Feature modules | P2 | W-013, W-017, W-023 | BACKLOG | src/app/(app)/[org]/organization/page.tsx | Unit: mapper; component: timezone select values; field er… |
 | [W-036](W-036-branches.md) | Branches | Feature modules | P2 | W-035 | BACKLOG | src/app/(app)/[org]/organization/branches/** | Component: list states; mapper |
 | [W-037](W-037-warehouses.md) | Warehouses | Feature modules | P2 | W-035 | BACKLOG | src/app/(app)/[org]/organization/warehouses/** | Component: form; mapper |

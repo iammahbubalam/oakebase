@@ -18,6 +18,7 @@ export const manifest: AreaManifest = {
       icon: "catalog",
       permission: "CATALOG.CATEGORY_READ",
       description: "Categories, units of measure and tax codes",
+      ready: true,
     }),
   ],
 };

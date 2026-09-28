@@ -1,5 +1,6 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { clientContext, type ClientContext } from "./client-address";
 import { ACCESS_COOKIE } from "./cookies";
 
 /**
@@ -8,4 +9,9 @@ import { ACCESS_COOKIE } from "./cookies";
  */
 export async function readAccessToken(): Promise<string | undefined> {
   return (await cookies()).get(ACCESS_COOKIE)?.value;
+}
+
+/** The caller's address and browser, for server-side calls made on their behalf (ADR-033). */
+export async function readClientContext(): Promise<ClientContext> {
+  return clientContext(await headers());
 }

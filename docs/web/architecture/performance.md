@@ -14,16 +14,29 @@ measured.
 Method: sum of the gzip sizes of the `/_next/static/chunks/*.js` files each prerendered HTML
 references. W-077 turns this into a repeatable script and a budget.
 
-## Budget (proposed, to confirm when W-077 lands)
+## Budget (ADR-034, measured 2026-09-28 on a production build)
 
-| Page type | Client JS budget (gzip) |
-|---|---|
-| Login | ≤ 150 KiB |
-| List page | ≤ 250 KiB |
-| Form / document page | ≤ 300 KiB |
+Every page pays a fixed floor: React 19 + the Next.js 16 runtime ≈ **157 KiB gzip** (Turbopack
+build), plus the shared UI primitives. That floor is not ours to shrink page by page, so the budget
+caps **what each page adds on top of the code shared by all pages**, and the totals follow:
 
-A task that pushes a page over budget says so in its completion notes and in the PR — it is not
-silently accepted.
+| Page type | Page-specific JS (gzip) | Total today | Budget total |
+|---|---|---|---|
+| Login | ≤ 40 KiB | 215 KiB (29 own) | ≤ 230 KiB |
+| Home / simple page | ≤ 60 KiB | 238 KiB (51 own) | ≤ 250 KiB |
+| List page | ≤ 80 KiB | 254 KiB (67 own) — Products | ≤ 270 KiB |
+| Form / document page | ≤ 120 KiB | 287 KiB (100 own) — New product | ≤ 310 KiB |
+
+Measured by summing the gzipped `<script>` files a page loads (signed in for app pages); "own" is
+what the page loads beyond the scripts shared by every page. W-077 turns this into a script in
+`pnpm check`. A task that pushes a page over budget says so in its completion notes and in the PR —
+it is not silently accepted.
+
+What moved the numbers so far (W-024): zod removed from the login form (react-hook-form's own rules
+suffice for two fields); the toast host moved from the root layout to the signed-in layout (the login
+page shows no toasts); `"sideEffects": ["*.css"]` in `package.json`, so an area's `index.ts` barrel no
+longer drags every client component it re-exports into every page that imports one of them — the
+Products list went from 292 to 254 KiB.
 
 ## Levers, in order
 

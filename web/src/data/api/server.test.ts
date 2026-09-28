@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/session/access-token", () => ({ readAccessToken: async () => "token-1" }));
+vi.mock("@/lib/session/access-token", () => ({
+  readAccessToken: async () => "token-1",
+  readClientContext: async () => ({ forwardedFor: "203.0.113.9", userAgent: "Firefox" }),
+}));
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -32,6 +35,7 @@ describe("serverApi", () => {
     expect(url).toBe("http://spring.test/api/v1/me");
     const headers = new Headers(init?.headers);
     expect(headers.get("Authorization")).toBe("Bearer token-1");
+    expect(headers.get("X-Forwarded-For")).toBe("203.0.113.9"); // the user's address, not ours (ADR-033)
     expect(headers.get("X-Correlation-Id")).toMatch(/^[0-9a-f-]{36}$/);
     expect(init?.cache).toBe("no-store");
     expect(init?.signal).toBeInstanceOf(AbortSignal);

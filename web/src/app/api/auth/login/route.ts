@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { DEVICE_COOKIE, setDeviceCookie, setSessionCookies } from "@/lib/session/cookies";
 import { login } from "@/lib/session/backend-auth";
+import { clientContext } from "@/lib/session/client-address";
 import { isSameOrigin } from "@/lib/session/origin";
 
 const Body = z.object({
@@ -29,11 +30,14 @@ export async function POST(request: NextRequest) {
     parsed.data.username,
     parsed.data.password,
     deviceId,
-    request.headers.get("user-agent"),
+    clientContext(request.headers),
   );
 
   if (!result.ok) {
-    return NextResponse.json(result.body ?? { code: "COMMON.UNEXPECTED" }, { status: result.status });
+    return NextResponse.json(result.body ?? { code: "COMMON.UNEXPECTED" }, {
+      status: result.status,
+      headers: result.retryAfter ? { "Retry-After": result.retryAfter } : undefined,
+    });
   }
 
   const response = NextResponse.json({ displayName: result.displayName });

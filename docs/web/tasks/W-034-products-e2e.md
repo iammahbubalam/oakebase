@@ -1,7 +1,7 @@
 # W-034 — Products end to end against the real backend
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Quality system
@@ -67,4 +67,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `e2e/products.spec.ts` (serial, 7 tests) in a **fresh organization per run** with its own
+unit and 60 products: first page from the server with **zero** browser list requests, *Load more* →
+exactly one request, 60 rows, button gone; search in the URL survives reload; create refused on
+*Code* (focused, `aria-invalid`) then batch-tracked needs shelf life, then saved → detail; edit keeps
+fields it did not show; concurrent edit in two tabs → stale banner, input kept, *Reload* shows the
+other save; archive via the dialog (Cancel focused) → only *Activate* → activate; unknown id → not
+found. **10 passed, three runs in a row, ~21 s each** (budget 60 s). Runs as the bootstrap admin: a
+dedicated test user needs role assignment (W-045) — to switch once that exists.

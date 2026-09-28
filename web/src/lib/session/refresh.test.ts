@@ -38,7 +38,7 @@ describe("ensureFreshSession", () => {
         refresh,
       ),
     ).toMatchObject({ kind: "rotated" });
-    expect(refresh).toHaveBeenCalledWith("r1", "d1");
+    expect(refresh).toHaveBeenCalledWith("r1", "d1", undefined);
   });
 
   it("the backend refused the refresh token → lost (sign out)", async () => {

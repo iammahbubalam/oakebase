@@ -1,5 +1,6 @@
 import "server-only";
 import { refreshOnce } from "./backend-auth";
+import type { ClientContext } from "./client-address";
 import type { Tokens } from "./cookies";
 import { needsRefresh } from "./jwt-exp";
 
@@ -29,10 +30,11 @@ export async function ensureFreshSession(
   cookies: SessionCookies,
   now: number = Date.now(),
   refresh: typeof refreshOnce = refreshOnce,
+  client?: ClientContext,
 ): Promise<SessionState> {
   if (!cookies.refreshToken) return { kind: "none" };
   if (!needsRefresh(cookies.accessToken, now)) return { kind: "fresh" };
-  const outcome = await refresh(cookies.refreshToken, cookies.deviceId ?? "");
+  const outcome = await refresh(cookies.refreshToken, cookies.deviceId ?? "", client);
   if (outcome.ok) return { kind: "rotated", tokens: outcome.tokens };
   return { kind: outcome.reason === "rejected" ? "lost" : "unavailable" };
 }

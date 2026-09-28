@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { CODE_MAX_LENGTH, CODE_PATTERN, CODE_RULE_MESSAGE } from "@/domain/code";
 import type { components } from "@/generated/schema";
 
 /** The URL parameters of the products list (rule D4): `?q=` searches code prefix or name (core plan 19c). */
@@ -23,11 +24,8 @@ export const productFormSchema = z
       .check(
         z.trim(),
         z.minLength(1, "Enter a code."),
-        z.maxLength(20, "At most 20 characters."),
-        z.regex(
-          /^[A-Za-z0-9][A-Za-z0-9_-]*$/,
-          "Letters, digits, - and _ only, starting with a letter or digit.",
-        ),
+        z.maxLength(CODE_MAX_LENGTH, `At most ${CODE_MAX_LENGTH} characters.`),
+        z.regex(CODE_PATTERN, CODE_RULE_MESSAGE),
       ),
     name: z
       .string()

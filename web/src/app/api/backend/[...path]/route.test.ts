@@ -59,6 +59,14 @@ describe("/api/backend proxy route", () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("passes the caller's address on, so rate limits and audit rows are per user (ADR-033)", async () => {
+    await GET(
+      request("GET", "/api/backend/api/v1/me", { "x-forwarded-for": "203.0.113.9" }),
+      ctx("api", "v1", "me"),
+    );
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("x-forwarded-for")).toBe("203.0.113.9");
+  });
+
   it("sends a POST without an Idempotency-Key exactly as it came — no invented key", async () => {
     const req = request(
       "POST",

@@ -9,3 +9,10 @@ export {
 } from "./products/loaders";
 export { canManagePrice, canManageProducts, canReadPrice } from "./products/policies";
 export { PRODUCT_FILTERS } from "./products/schemas";
+export { catalogSetupLinks } from "./setup/links";
+export { loadCategoriesScreen } from "./categories/loaders";
+export { canManageCategories } from "./categories/policies";
+export { loadUnitsScreen } from "./units/loaders";
+export { canManageUnits } from "./units/policies";
+export { loadTaxCodesScreen } from "./tax-codes/loaders";
+export { canManageTaxCodes } from "./tax-codes/policies";

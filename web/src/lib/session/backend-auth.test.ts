@@ -101,7 +101,7 @@ describe("refreshOnce", () => {
       }),
     );
     const { login } = await import("./backend-auth");
-    expect(await login("admin", "pw", "d", null)).toMatchObject({
+    expect(await login("admin", "pw", "d", {})).toMatchObject({
       ok: false,
       status: 502,
       body: { code: "WEB.UNREACHABLE" },

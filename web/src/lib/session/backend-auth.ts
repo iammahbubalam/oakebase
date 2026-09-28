@@ -1,5 +1,6 @@
 import "server-only";
 import { apiBaseUrl, BACKEND_TIMEOUT_MS } from "@/lib/config/server-env";
+import { clientHeaders, type ClientContext } from "./client-address";
 import type { Tokens } from "./cookies";
 
 type TokenResponse = {
@@ -26,10 +27,14 @@ export type RefreshOutcome = { ok: true; tokens: Tokens } | { ok: false; reason:
  */
 const inFlight = new Map<string, Promise<RefreshOutcome>>();
 
-export function refreshOnce(refreshToken: string, deviceId: string): Promise<RefreshOutcome> {
+export function refreshOnce(
+  refreshToken: string,
+  deviceId: string,
+  client?: ClientContext,
+): Promise<RefreshOutcome> {
   const existing = inFlight.get(refreshToken);
   if (existing) return existing;
-  const attempt = doRefresh(refreshToken, deviceId).then((outcome) => {
+  const attempt = doRefresh(refreshToken, deviceId, client).then((outcome) => {
     // Keep a settled answer briefly, so a request that still carries the old token (sent before the
     // browser received the new cookies) reuses it instead of presenting a rotated token again.
     // A backend that did not answer is not an answer: the next request may try again at once.
@@ -41,12 +46,16 @@ export function refreshOnce(refreshToken: string, deviceId: string): Promise<Ref
   return attempt;
 }
 
-async function doRefresh(refreshToken: string, deviceId: string): Promise<RefreshOutcome> {
+async function doRefresh(
+  refreshToken: string,
+  deviceId: string,
+  client?: ClientContext,
+): Promise<RefreshOutcome> {
   let res: Response;
   try {
     res = await fetch(`${apiBaseUrl()}/api/v1/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Device-Id": deviceId },
+      headers: { ...clientHeaders(client), "Content-Type": "application/json", "X-Device-Id": deviceId },
       body: JSON.stringify({ refreshToken }),
       cache: "no-store",
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
@@ -64,17 +73,16 @@ export async function login(
   username: string,
   password: string,
   deviceId: string,
-  userAgent: string | null,
-): Promise<{ ok: true; tokens: Tokens; displayName: string } | { ok: false; status: number; body: unknown }> {
+  client: ClientContext,
+): Promise<
+  | { ok: true; tokens: Tokens; displayName: string }
+  | { ok: false; status: number; body: unknown; retryAfter?: string }
+> {
   let res: Response;
   try {
     res = await fetch(`${apiBaseUrl()}/api/v1/auth/login`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Device-Id": deviceId,
-        ...(userAgent ? { "User-Agent": userAgent } : {}),
-      },
+      headers: { ...clientHeaders(client), "Content-Type": "application/json", "X-Device-Id": deviceId },
       body: JSON.stringify({ username, password }),
       cache: "no-store",
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
@@ -92,7 +100,13 @@ export async function login(
     };
   }
   if (!res.ok) {
-    return { ok: false, status: res.status, body: await res.json().catch(() => null) };
+    return {
+      ok: false,
+      status: res.status,
+      body: await res.json().catch(() => null),
+      // A rate-limited sign-in says how long to wait; the form counts it down (W-024).
+      retryAfter: res.headers.get("retry-after") ?? undefined,
+    };
   }
   const body = (await res.json()) as TokenResponse;
   return {
@@ -102,10 +116,10 @@ export async function login(
   };
 }
 
-export async function logout(refreshToken: string): Promise<void> {
+export async function logout(refreshToken: string, client?: ClientContext): Promise<void> {
   await fetch(`${apiBaseUrl()}/api/v1/auth/logout`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...clientHeaders(client), "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
     cache: "no-store",
     signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),

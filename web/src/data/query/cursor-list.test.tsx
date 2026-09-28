@@ -2,7 +2,7 @@ import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/data/api/errors";
-import { makeQueryClient } from "./client";
+import { testQueryClient } from "@test/query-client";
 import {
   nextCursorOf,
   prefetchCursorList,
@@ -24,7 +24,7 @@ const pages: Record<string, CursorPage<string>> = {
 const backend: FetchPage<string> = async (cursor) => pages[cursor ?? "start"]!;
 
 function setup(fetchPage: FetchPage<string>, state?: unknown) {
-  const client = makeQueryClient();
+  const client = testQueryClient();
   return renderHook(() => useCursorList(key, fetchPage, 2), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>
@@ -77,7 +77,7 @@ describe("useCursorList", () => {
     });
     const { result } = setup(fetchPage);
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
-    await act(() => result.current.loadMore()); // a transient failure is retried once (~1 s), then shown
+    await act(() => result.current.loadMore()); // a transient failure is retried once, then shown
     await waitFor(() => expect(result.current.loadMoreError).toMatchObject({ category: "network" }));
     expect(result.current.rows).toEqual(["a1", "a2"]);
     expect(result.current.error).toBeNull();

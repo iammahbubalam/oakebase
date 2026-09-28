@@ -44,7 +44,7 @@ of the API layer; never ship a mock implementation in `src/`.
 | Build | `pnpm build` | passes | passes |
 | Client JS budget | script (W-077) | — | per `performance.md` |
 | Dependency audit | `pnpm audit --prod` (W-083) | — | no known high/critical |
-| E2E (local) | `pnpm e2e` | no tests | reference feature + critical flows |
+| E2E (local) | `pnpm e2e` | smoke + the Products reference feature (10 tests, ~21 s) | + critical flows |
 
 `pnpm check` runs lint, typecheck, test and format check; W-001 makes it pass. CI (`web.yml`, ADR-023)
 runs `pnpm check`, the drift check, the build, the budget and the audit on every push touching

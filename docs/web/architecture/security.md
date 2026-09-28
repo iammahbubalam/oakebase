@@ -47,3 +47,11 @@ nonce-based CSP added through `proxy.ts`, report-only for the first release (ADR
 - No client-side encryption, no "hiding" data with CSS — anything sent to the browser is public.
 - No authorization logic in the proxy or in `proxy.ts` beyond "is there a session".
 - No second session store (Redis etc.) — the refresh token *is* the session; the backend owns it.
+
+## Deployment: the reverse proxy and the caller's address (ADR-033)
+
+The web server forwards `X-Forwarded-For` to Spring so rate limits, sessions and audit rows are per
+user. The reverse proxy in front of Next.js must therefore **set** the header to the real client
+address, discarding any value the browser sent — e.g. nginx `proxy_set_header X-Forwarded-For
+$remote_addr;` (not `$proxy_add_x_forwarded_for`). Next.js must not be reachable except through it.
+
