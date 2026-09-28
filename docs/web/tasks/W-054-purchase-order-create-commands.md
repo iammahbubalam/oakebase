@@ -23,10 +23,10 @@ Document writes: `Idempotency-Key` per intent; commands are explicit buttons.
 W-013, W-022, W-043, W-032, W-053 (detail; can ship before the list with a direct link).
 
 ## Backend endpoints
-- `POST /api/v1/purchase-orders` — Create — PURCHASING.MANAGE @ org — `Idempotency-Key` required
-- `POST /api/v1/purchase-orders/{id}/approve` — Approve (commit to buy) — PURCHASING.APPROVE @ org — `Idempotency-Key` required
-- `POST /api/v1/purchase-orders/{id}/cancel` — Cancel — PURCHASING.MANAGE @ org — `Idempotency-Key` required
-- `POST /api/v1/purchase-orders/{id}/close` — Close (stop further fulfilment) — PURCHASING.MANAGE @ org — `Idempotency-Key` required
+- `POST /api/v1/purchase-orders` → 201 `PurchaseOrderResponse` — PURCHASING.MANAGE @ organization — `Idempotency-Key` **required**
+- `POST /api/v1/purchase-orders/{id}/approve` → 200 `PurchaseOrderResponse` — PURCHASING.APPROVE, PURCHASING.READ @ organization or warehouse — `Idempotency-Key` **required**
+- `POST /api/v1/purchase-orders/{id}/cancel` → 200 `PurchaseOrderResponse` — PURCHASING.MANAGE, PURCHASING.READ @ organization or warehouse — `Idempotency-Key` **required**
+- `POST /api/v1/purchase-orders/{id}/close` → 200 `PurchaseOrderResponse` — PURCHASING.MANAGE, PURCHASING.READ @ organization or warehouse — `Idempotency-Key` **required**
 
 ## Business rules
 PO statuses DRAFT → APPROVED → PARTIALLY_RECEIVED → RECEIVED, plus CLOSED and CANCELLED; `PURCHASING.CANNOT_CANCEL_PARTIALLY_RECEIVED`, `…CANNOT_CLOSE_NOTHING_RECEIVED`, `…PURCHASE_ORDER_NOT_DRAFT`/`NOT_APPROVED`/`ALREADY_*`. VAT is deferred: no tax fields in the UI even though some codes exist (`PURCHASING.VAT_REQUIRES_SUPPLIER_BIN`). Line units must have a conversion to the base unit (`PRODUCT.CONVERSION_NOT_DEFINED`).
@@ -35,7 +35,7 @@ PO statuses DRAFT → APPROVED → PARTIALLY_RECEIVED → RECEIVED, plus CLOSED 
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022). The line editor is a client leaf.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -66,7 +66,7 @@ Component: line editor; same key on retry.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-11 (live totals)
+Q-11 → decided, ADR-018 (live totals)
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

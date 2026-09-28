@@ -1,13 +1,13 @@
 # State and cache
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** Assumes Q-01 option (a) and Q-05 URL organization.
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). Assumes ADR-008 option (a) and ADR-012 URL organization.
 
 ## Four kinds of state, four homes
 
 | Kind | Example | Lives in | Never in |
 |---|---|---|---|
 | **Server data** | products, an order, `/me` | the server render (read-only views) **or** the TanStack Query cache (interactive) — one of the two per piece of data | `useState`, context, a global store, `localStorage` (rule D2) |
-| **URL state** | filters, search, sort, tab, date range, the organization (Q-05) | the URL, parsed with a schema | component state (it would be lost on refresh) |
+| **URL state** | filters, search, sort, tab, date range, the organization (ADR-012) | the URL, parsed with a schema | component state (it would be lost on refresh) |
 | **Form state** | the draft of a new order | react-hook-form inside the form component | the query cache, the URL |
 | **UI state** | a dialog is open, a row is expanded | the component that owns it, lifted only as far as it is shared | context (unless shell-wide, e.g. sidebar collapsed) |
 
@@ -15,7 +15,7 @@ There is **no global client store** (no Redux/Zustand). Nothing in Oakebase need
 has the query cache, navigation state has the URL.
 
 Browser storage holds only non-sensitive preferences (rule F12): e.g. "sidebar collapsed". Never
-business data, never tokens, never the organization (Q-05).
+business data, never tokens, never the organization (ADR-012).
 
 ## Query keys
 
@@ -63,7 +63,7 @@ screen should not jump while someone reads it); mutations **never** retry automa
 **None for Oakebase data.** Every read depends on who is asking and must reflect the latest
 committed state. Concretely:
 
-- Cache Components (`cacheComponents`) stays **off** for V1 (Q-17). With it off, server `fetch`
+- Cache Components (`cacheComponents`) stays **off** for V1 (ADR-024). With it off, server `fetch`
   is not cached by default (`caching-without-cache-components.md`: "By default, `fetch` requests are
   not cached"); our clients also pass `cache: "no-store"` explicitly.
 - No `'use cache'`, no `unstable_cache`, no `revalidate` on any authenticated read (rule F9).

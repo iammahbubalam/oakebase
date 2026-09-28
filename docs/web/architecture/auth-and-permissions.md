@@ -1,8 +1,8 @@
 # Authentication and permissions
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** Decided already: tokens live only in httpOnly cookies
-set by the Next.js server (ADR-002). Open: where refresh happens (Q-02), where the selected
-organization lives (Q-05), and one backend gap (Q-B01).
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). Decided already: tokens live only in httpOnly cookies
+set by the Next.js server (ADR-002); refresh happens in `proxy.ts` (ADR-009); the organization
+lives in the URL by code (ADR-012). Backend facts updated for core plans 18/19 (2026-09-28).
 
 ## What the backend gives us (verified)
 
@@ -10,9 +10,9 @@ organization lives (Q-05), and one backend gap (Q-B01).
 |---|---|
 | Sign in | `POST /api/v1/auth/login {username,password}` + `X-Device-Id` → `{accessToken, refreshToken, displayName, accountId}`. Rate-limited (429). |
 | Access token | RS256 JWT, **15 min** (`application.yaml` `access-ttl: PT15M`). |
-| Refresh | `POST /api/v1/auth/refresh {refreshToken}` + `X-Device-Id` → a **new** pair. The old refresh token is dead; **presenting it again revokes the whole session family** (`IDENTITY.INVALID_SESSION`). No grace window (`docs/core/BACKLOG.md` → identity). |
+| Refresh | `POST /api/v1/auth/refresh {refreshToken}` + `X-Device-Id` → a **new** pair. The old token may be retried for **30 s** from the same device while its successor is unused (grace window, audited as `IDENTITY.REFRESH_RETRY_ACCEPTED`, core plan 19f.2); after that, **presenting it again revokes the whole session family** (`IDENTITY.INVALID_SESSION`). |
 | Sign out | `POST /api/v1/auth/logout {refreshToken}` revokes it. |
-| Who am I | `GET /api/v1/me` → `{id, type, displayName, superAdmin, grants[{permission, scopeType, scopeId}], permissions[]}`. `permissions` is flat and **scope-blind by design** (`MeController` javadoc). |
+| Who am I | `GET /api/v1/me` → `{id, type, displayName, superAdmin, organization {id, code, name}, grants[{permission, scopeType, scopeId}], permissions[]}`. `permissions` is flat and **scope-blind by design** (`MeController` javadoc). |
 | Scope hierarchy | A grant at an **organization** covers its branches and warehouses; a grant at a **branch** covers only that branch; a **warehouse** grant only that warehouse (`AuthorizationServiceImpl`, "Scopes that a grant at a higher level would satisfy"). |
 | Out of scope | 404, same code as "does not exist"; lists quietly return only what you may see. |
 
@@ -46,14 +46,14 @@ out**.
 - **Page request** (HTML or RSC navigation/prefetch): `proxy.ts` reads the cookies. No `oke_rt` →
   redirect to `/login?next=…`. Access missing or about to expire → refresh **before** the page
   renders, set the new cookies on the response **and** on the request the page will see.
-- **Proxy-route request** (`/api/backend/…`): same check in `proxy.ts` (Q-02), so the route handler
+- **Proxy-route request** (`/api/backend/…`): same check in `proxy.ts` (ADR-009), so the route handler
   never refreshes.
 - **Refresh fails** (revoked, expired, reused): clear cookies; page requests redirect to `/login`;
   API requests return 401 and the client does a **full reload** to `/login?next=<path>` — a full
   reload, not a client navigation, so no cached data from the old session survives (Next docs,
   `preserving-ui-state.md` → "State and authentication").
 
-### Q-02 — where refresh happens (owner decides)
+### Where refresh happens — decided: `proxy.ts` (ADR-009)
 
 Server Components **cannot set cookies** while rendering (`cookies.md`: "Setting cookies is not
 supported during Server Component rendering"). Once pages load data on the server, an expired
@@ -61,40 +61,37 @@ access token must be refreshed somewhere that *can* set cookies.
 
 | Option | How | Verdict |
 |---|---|---|
-| **1. `proxy.ts` (recommended)** | Proxy runs before every page, RSC navigation, prefetch and — if its matcher includes it — every `/api/backend` call. It checks the access token's `exp`, refreshes through `refreshOnce`, and passes the new token to the render via request-header override and to the browser via `Set-Cookie`. | One refresh point for everything. Proxy runs on the Node.js runtime by default (`proxy.md` → Runtime), so the in-process single-flight map works. Proxy "should not be used for slow data fetching" — a refresh is one fast call, at most once per 14 minutes per session. |
+| **1. `proxy.ts` (chosen)** | Proxy runs before every page, RSC navigation, prefetch and — if its matcher includes it — every `/api/backend` call. It checks the access token's `exp`, refreshes through `refreshOnce`, and passes the new token to the render via request-header override and to the browser via `Set-Cookie`. | One refresh point for everything. Proxy runs on the Node.js runtime by default (`proxy.md` → Runtime), so the in-process single-flight map works. Proxy "should not be used for slow data fetching" — a refresh is one fast call, at most once per 14 minutes per session. |
 | 2. Redirect to a refresh route | A loader that sees an expired token redirects to `/api/auth/refresh?next=…`, which sets cookies and redirects back. | An extra round trip on every expiry; RSC prefetches get redirects; two tabs race. |
 | 3. Leave it in the proxy route only (today) | Server Components never load data. | That is the SPA model we are moving away from. |
 
-**Why one place matters:** the backend kills the whole session if a refresh token is used twice.
+**Why one place matters:** the backend kills the whole session if a refresh token is reused after
+its 30 s grace window.
 Two different modules each doing their own single-flight (proxy.ts and the route handler are
 separate bundles) can both send the same old token at the same moment. With one refresh point,
 one in-memory map sees every concurrent request.
 
 **Limit, stated plainly:** single-flight is per Next.js process. Running more than one web instance
-needs either sticky sessions or the backend's refresh grace window (Q-B09). V1 runs one instance
-(Q-19 confirms).
+is covered by the backend's refresh grace window. V1 runs one instance (ADR-026).
 
-## Where the organization lives — Q-05 (owner decides)
+## Where the organization lives — decided: the URL, by code (ADR-012)
 
 Almost every endpoint takes `organizationId`. The server must know it to load data.
 
 | Option | Pros | Cons |
 |---|---|---|
-| **URL segment, by organization code** — `/main/catalog/products` (recommended) | The server always knows it; links are shareable; two tabs on two organizations cannot interfere; cache keys and the router cache are naturally separated; codes are immutable (`UpdateOrganizationRequest` has no `code`) | One extra path segment on every URL |
+| **URL segment, by organization code** — `/demo/catalog/products` (chosen) | The server always knows it; links are shareable; two tabs on two organizations cannot interfere; cache keys and the router cache are naturally separated; codes are immutable (`UpdateOrganizationRequest` has no `code`) | One extra path segment on every URL |
 | Cookie (`oke_org`) | Server knows it; clean URLs | Last switch in any tab wins for all tabs; a stale tab silently works on a different organization |
 | `localStorage` (today) | — | Server never knows it (forces client-side loading); same two-tab problem |
 
-With a single organization (the common case) the URL is simply `/main/…`, and `/` redirects there.
+`/` redirects to `/<me.organization.code>` (lower case). With a single organization the URL is simply `/demo/…`.
 
-## Backend gap Q-B01 — `/me` does not name the user's organization
+## The user's organization
 
-`GET /organizations` returns only organizations where the caller holds `ORGANIZATION.READ` **at
-organization scope** (`OrganizationService.findAll`). A storekeeper whose grants are all at one
-warehouse gets an **empty list**, and `/me` does not say which organization they belong to — so the
-app cannot build a single organization-scoped request for them. Smallest backend fix: add the
-account's `organizationId` (and code/name) to `MeView`. Until then, only users with an
-organization-level grant (owner, admins, accountants) can use the app; that is enough to build and
-verify the foundations and the Products reference feature.
+`/me` returns the account's own organization (`organization {id, code, name}`, core plan 19 — the
+Phase 1 gap Q-B01 is closed), so a storekeeper whose grants are all at one warehouse still lands in
+their organization. `GET /organizations` (filtered to organization-level `ORGANIZATION.READ`) is
+only needed for the switcher of users who can see more than one.
 
 ## Permissions in the UI — `can(permission, scope)`
 
@@ -119,11 +116,12 @@ Rules, mirroring the backend exactly:
   silently hidden menu (rule F4). Today's `lib/nav.ts` uses free strings.
 - **Menu items** use "held anywhere in this organization" (e.g. show *Sales* if the user may
   `SALES.READ` at the organization or at any of its branches/warehouses).
-- **Buttons** use the exact scope of the record (the order's warehouse) — **and** the read
-  permission at the organization: every sales-order command first checks `SALES.READ` at the
-  organization (`SalesOrderService.requireReadVisible`), then `SALES.SELL` at the order's
-  warehouse. A warehouse-level READ grant does not let a user open an order. So "can confirm this
-  order" = `can(SALES_READ, org) && can(SALES_SELL, order.warehouse)`. Each feature's
+- **Buttons** use the exact scope of the record. Since core plan 19f.3, logistics documents (sales
+  orders, deliveries, goods receipts, direct purchases) are readable with `READ` at the
+  organization **or the document's warehouse**; purchase orders with `READ` at any warehouse of the
+  organization; money documents (invoices, receipts, payments, statements, prices, templates) only
+  at the organization. So "can confirm this order" = `(can(SALES_READ, org) ||
+  can(SALES_READ, order.warehouse)) && can(SALES_SELL, order.warehouse)`. Each feature's
   `policies.ts` encodes these pairs, verified against the service when the task starts.
 - **Out-of-scope record by direct link** → the backend answers 404 → the page shows "Not found or
   not available to you" — never "forbidden", never a hint the record exists (rule F5).

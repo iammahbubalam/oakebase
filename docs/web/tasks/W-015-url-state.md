@@ -1,7 +1,7 @@
 # W-015 — URL state: parse search parameters with a schema
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Data architecture
@@ -21,7 +21,7 @@ Rule D4; `data-security.md`: URL parameters are untrusted input.
 - cursor in the URL (never)
 
 ## Depends on
-W-002; Q-12 (which schema library in the browser).
+W-002 (which schema library in the browser).
 
 ## Backend endpoints
 n/a.
@@ -64,7 +64,7 @@ Covered in W-040 (customers by stage): pick *Lead* → URL shows `?stage=LEAD` �
 none
 
 ## Open questions
-Q-12
+Q-12 → decided, ADR-019
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

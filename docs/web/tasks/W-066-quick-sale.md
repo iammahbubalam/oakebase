@@ -27,9 +27,9 @@ The busiest screen for a sales counter; phone/tablet per Q-07.
 W-013, W-040 (phone lookup), W-067, W-020.
 
 ## Backend endpoints
-- `POST /api/v1/sales-orders/quick-sale` — Quick sale: order → deliver → invoice (→ receipt) in one call — SALES.SELL (+ SALES.RECEIVE when amountPaidNow) @ warehouse — `Idempotency-Key` required
-- `GET /api/v1/customers/lookup?organizationId*&phone*` — Find by phone (counter lookup) — CUSTOMER.READ @ org
-- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` — Suggested price for customer + product + unit — SALES.READ @ org
+- `POST /api/v1/sales-orders/quick-sale` → 201 `QuickSaleResponse` — SALES.READ, SALES.RECEIVE, SALES.SELL @ organization or warehouse — `Idempotency-Key` **required**
+- `GET /api/v1/customers/lookup?organizationId*&phone*` → 200 `CustomerView` — CUSTOMER.READ (filters) @ organization
+- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` → 200 `PriceSuggestionResponse` — SALES.READ (filters) @ organization
 
 ## Business rules
 `SALES.QUICK_SALE_CUSTOMER_REQUIRED`, `…PAYMENT_METHOD_REQUIRED`, `…NOTHING_TO_PAY`, plus every confirm/deliver/invoice rule; one `Idempotency-Key` covers the whole sale. `SALES.SELL` at the warehouse (+ `SALES.RECEIVE` when paid now).
@@ -38,7 +38,7 @@ W-013, W-040 (phone lookup), W-067, W-020.
 Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf. Mostly client (fast entry); keep the page shell server.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -69,7 +69,7 @@ Component: key reuse, line entry by keyboard.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-07, Q-11
+Q-07 → decided, ADR-014, Q-11 → decided, ADR-018
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

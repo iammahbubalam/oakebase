@@ -1,4 +1,4 @@
-"use client";
+"use client"; // TanStack Query hook
 
 import { useInfiniteQuery, type QueryKey } from "@tanstack/react-query";
 

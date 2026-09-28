@@ -28,8 +28,8 @@ Second half of the list/detail pattern; carries the `version` needed for edits.
 W-027.
 
 ## Backend endpoints
-- `GET /api/v1/products/{id}` — Get one — CATALOG.PRODUCT_READ @ org
-- `GET /api/v1/products/{id}/variants` — Variants of a product — CATALOG.PRODUCT_READ (filters) @ org
+- `GET /api/v1/products/{id}` → 200 `ProductView` — CATALOG.PRODUCT_READ (filters) @ organization
+- `GET /api/v1/products/{id}/variants` → 200 `array of ProductView` — CATALOG.PRODUCT_READ (filters) @ organization
 
 ## Business rules
 Out of scope or missing → 404 with `PRODUCT.NOT_FOUND` either way (rule F5). Product `code` is unique per organization and **cannot be changed** after creation (`UpdateProductRequest` has no `code`); `barcode` unique per organization (`PRODUCT.BARCODE_TAKEN`); variants are one level deep (`PRODUCT.PARENT_HAS_PARENT`, `PRODUCT.ALREADY_HAS_VARIANTS`); a batch-tracked product needs `shelfLifeDays` (`PRODUCT.SHELF_LIFE_REQUIRED`); `baseUomId` must be an active unit (`PRODUCT.UOM_NOT_FOUND`). Products are archived/activated, never deleted (rule A7).

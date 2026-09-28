@@ -1,7 +1,7 @@
 # W-070 — Sales document lists (deliveries, invoices, receipts)
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,19 +10,21 @@ Feature modules
 Find sales documents without knowing their id.
 
 ## Context
-No list endpoints exist (G-1).
+Lists added by core plan 18e: deliveries, sales invoices, customer receipts — cursor pages with names; deliveries also filter by warehouse for warehouse staff.
 
 ## Scope
-- one list per document type with the filters core plan 18e provides
+- one list per document type with its backend filters in the URL
 
 ## Non-goals
-- —
+- none
 
 ## Depends on
-**core plan 18e** (Q-B08); Q-B07.
+W-063 … W-065 (their detail pages).
 
 ## Backend endpoints
-To be added by core plan 18e (`GET /deliveries`, `/sales-invoices`, `/customer-receipts`).
+- `GET /api/v1/deliveries?organizationId*&branchId&warehouseId&customerId&salesOrderId&from&to&cursor&limit` → 200 `CursorPageDeliveryResponse` — SALES.READ (filters) @ organization or warehouse
+- `GET /api/v1/sales-invoices?organizationId*&branchId&customerId&from&to&cursor&limit` → 200 `CursorPageSalesInvoiceResponse` — SALES.READ (filters) @ organization
+- `GET /api/v1/customer-receipts?organizationId*&branchId&customerId&from&to&cursor&limit` → 200 `CursorPageCustomerReceiptResponse` — SALES.READ (filters) @ organization
 
 ## Business rules
 `SALES.READ`.
@@ -55,13 +57,13 @@ Labels on every input, errors announced, commands reachable by keyboard, dialogs
 Component.
 
 ## Manual check
-After 18e: *Sales → Invoices* lists W-064's invoice.
+*Sales → Invoices* lists the demo invoices with customer names and payment status; filter by customer → list filtered.
 
 ## Risks
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B07, Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

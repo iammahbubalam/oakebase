@@ -24,9 +24,9 @@ Issues stock and posts COGS; consumes the reservation.
 W-062.
 
 ## Backend endpoints
-- `POST /api/v1/deliveries` — Record a delivery — SALES.SELL @ warehouse — `Idempotency-Key` required
-- `GET /api/v1/deliveries/{id}` — Get one — SALES.READ @ org
-- `POST /api/v1/deliveries/{id}/reverse` — Reverse (creates a reversing document) — SALES.SELL @ warehouse — `Idempotency-Key` required
+- `POST /api/v1/deliveries` → 201 `DeliveryResponse` — SALES.SELL @ warehouse — `Idempotency-Key` **required**
+- `GET /api/v1/deliveries/{id}` → 200 `DeliveryResponse` — SALES.READ (filters) @ warehouse
+- `POST /api/v1/deliveries/{id}/reverse` → 201 `DeliveryResponse` — SALES.SELL @ warehouse — `Idempotency-Key` **required**
 
 ## Business rules
 `SALES.OVER_DELIVERY`, `SALES.DELIVERY_RESERVATION_INSUFFICIENT`, `SALES.DELIVERY_ALREADY_INVOICED` (cannot reverse once invoiced), `…ALREADY_REVERSED`, `…CANNOT_REVERSE_A_REVERSAL`. `SALES.SELL` at the order's warehouse.
@@ -35,7 +35,7 @@ W-062.
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

@@ -23,14 +23,14 @@ Migration V3 seeds `MAIN` "Main Organization"; the admin is meant to rename it t
 - multi-currency (deferred)
 
 ## Depends on
-W-023, W-017, W-013; Q-08.
+W-023, W-017, W-013.
 
 ## Backend endpoints
-- `GET /api/v1/organizations/{id}` — Get one — ORGANIZATION.READ @ org
-- `PUT /api/v1/organizations/{id}` — Update — ORGANIZATION.MANAGE @ org — `If-Match` required
-- `POST /api/v1/organizations` — Create — super admin only
-- `POST /api/v1/organizations/{id}/archive` — Archive — ORGANIZATION.MANAGE @ org
-- `POST /api/v1/organizations/{id}/activate` — Activate — ORGANIZATION.MANAGE @ org
+- `GET /api/v1/organizations/{id}` → 200 `OrganizationView` — ORGANIZATION.READ (filters) @ organization
+- `PUT /api/v1/organizations/{id}` → 200 `OrganizationView` — ORGANIZATION.MANAGE @ organization — `If-Match` **required**
+- `POST /api/v1/organizations` → 201 `OrganizationView` — super admin — `Idempotency-Key` optional
+- `POST /api/v1/organizations/{id}/archive` → 200 `OrganizationView` — ORGANIZATION.MANAGE @ organization
+- `POST /api/v1/organizations/{id}/activate` → 200 `OrganizationView` — ORGANIZATION.MANAGE @ organization
 
 ## Business rules
 `code` is immutable (not in `UpdateOrganizationRequest`); `fiscalYearStartMonth` defaults to 7; `timezone` must be a valid zone; archive refused while it has active branches/warehouses (`ORGANIZATION.HAS_ACTIVE_BRANCHES`/`…WAREHOUSES`). Creating an organization is super-admin only.
@@ -39,7 +39,7 @@ W-023, W-017, W-013; Q-08.
 Pattern *Detail* (`ui-ux-patterns.md` §2): server page; action buttons are client leaves. Form as in *Form*.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -72,7 +72,7 @@ Open *Organization* → *Edit* → name "Rahman Dairy Ltd", timezone Asia/Dhaka 
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-08
+Q-08 → decided, ADR-015
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

@@ -46,14 +46,14 @@ and how hard it is for a future engineer to introduce a bug by accident.
 
 ## B. Architecture and dependency direction
 
-- **B1** `[todo: lint]` Dependencies point one way:
+- **B1** `[lint]` Dependencies point one way:
   `app (routes) → features → components/patterns → components/layout → components/ui`, and
   `data → lib → domain` underneath (everything above may use them). Never the reverse. Enforced
   with ESLint `import/no-restricted-paths` (W-003). Exact direction in `folder-structure.md`.
-- **B2** `[todo: lint]` A feature never imports another feature's internals — only its public
+- **B2** `[lint]` A feature never imports another feature's internals — only its public
   `index.ts` (client-safe) or `server.ts` (server-only), and only in the backend's module direction
   (`sales` → `customer`, `catalog`, `inventory`; never `sales` ↔ `purchasing`).
-- **B3** `[todo: lint]` No import cycles (`import/no-cycle`).
+- **B3** `[lint]` No import cycles (`import/no-cycle`).
 - **B4** `[review]` Route files (`page.tsx`, `layout.tsx`) are thin: read params, call the
   feature's server loader, compose feature components. No business logic, no data shaping.
 - **B5** `[review]` A package or folder is created when its first file exists, never in advance.
@@ -69,14 +69,15 @@ and how hard it is for a future engineer to introduce a bug by accident.
   architectural decision, not a React keyword.
 - **C2** `[review]` Add `"use client"` only when the component itself needs: state, effects, event
   handlers, browser APIs, or a client-only library. Put it on the **smallest leaf** that needs it.
-- **C3** `[todo: lint]` `page.tsx` and `layout.tsx` never carry `"use client"`. A page is never a
+- **C3** `[lint]` `page.tsx` and `layout.tsx` never carry `"use client"`. A page is never a
   Client Component because one button needs `useState`.
 - **C4** `[review]` To put server content inside a client wrapper (a dialog, a tab set), pass it
   as `children`/props from the server — do not convert the content to client.
 - **C5** `[build]` Server-only modules (session, cookies, server API client, anything reading
   secrets) import `server-only`, so importing them into client code fails the build.
 - **C6** `[review]` Every `"use client"` file starts with a one-line comment saying why it must be
-  client. No reason, no directive.
+  client. No reason, no directive. (Exception: the shadcn primitives in `components/ui`, which the
+  shadcn CLI writes and rewrites.)
 - **C7** `[review]` Props crossing from server to client are the minimum the client needs —
   never a whole backend object "just in case" (it is serialized into the page and visible).
 - **C8** `[review]` Do not turn Next.js into a client-side SPA: initial page data, the session,
@@ -88,7 +89,7 @@ and how hard it is for a future engineer to introduce a bug by accident.
 
 ## D. Data, server state and client state
 
-- **D1** `[todo: lint]` No `fetch()` to the backend from components. Server code calls the server
+- **D1** `[lint]` No `fetch()` to the backend from components. Server code calls the server
   API client; client code calls feature query/mutation hooks, which call the typed client.
 - **D2** `[review]` Server data lives in exactly one place: the server render, or TanStack Query on
   the client. Never copy it into `useState`, context or a global store.
@@ -121,7 +122,8 @@ and how hard it is for a future engineer to introduce a bug by accident.
   receipts, invoices, payments, journal, stock; 25 endpoints, `api-inventory.md`) carries an
   `Idempotency-Key` created **once per user intent** (when the form or action starts) and reused on
   every retry of that intent. The proxy never invents one (a per-request key turns a retry into a
-  second document). Master-data writes do not accept a key today (G-3, Q-B03).
+  second document). Master-data creates **accept** an optional key (core plan 19e) — send one per
+  intent there too, so a retried create replays instead of answering `…CODE_TAKEN`.
 - **E2** `[review]` Master-data `PUT`s send `If-Match: "<version>"` (the ETag is the quoted
   `version` field of the view). **412 `COMMON.VERSION_CONFLICT`** shows "this record was changed by
   someone else — reload" and never silently overwrites; a missing header is a 428 = our bug.
@@ -142,7 +144,7 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **F2** `[review]` Session state is an explicit state machine (signed out → active → refreshing →
   active | signed out), handled in one place (`lib/session` + `proxy.ts`) — not `if (token)` checks
   scattered around.
-- **F2a** `[review]` Tokens are refreshed in **exactly one place** (Q-02). The backend revokes the
+- **F2a** `[review]` Tokens are refreshed in **exactly one place** (ADR-009). The backend revokes the
   whole session when a refresh token is presented twice.
 - **F3** `[review]` The frontend never decides authorization. It may **hide** what the user cannot
   do, using one `can(permission, scope)` function fed by `/me`'s **scoped grants** (organization
@@ -153,7 +155,7 @@ and how hard it is for a future engineer to introduce a bug by accident.
   a generated constant). Never invent one.
 - **F5** `[review]` 404 means "not found or not yours". The UI never hints that an out-of-scope
   record exists.
-- **F6** `[review]` No `dangerouslySetInnerHTML`. No rendering of backend strings as HTML.
+- **F6** `[lint]` No `dangerouslySetInnerHTML` (`react/no-danger`). No rendering of backend strings as HTML.
 - **F7** `[test]` Redirect targets are validated (`safeNext`) — no open redirects.
 - **F8** `[review]` Nothing secret in `NEXT_PUBLIC_*` or any client bundle. Assume every byte sent to
   the browser is public.
@@ -224,7 +226,7 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **J2** `[review]` Model states with discriminated unions and exhaustive `switch` (a `never` check),
   especially for backend status enums.
 - **J3** `[lint]` Lint clean; no disabled lint rule without a written reason on the line.
-  `[todo]` Format clean (`pnpm format:check` fails today — no Prettier config; W-001).
+  `[todo: ci]` Format clean — `pnpm check` runs `format:check` (W-001); CI arrives with W-082.
 - **J4** `[review]` Names say what a thing is in Oakebase's language (`SalesOrderStatusBadge`, not
   `StatusThing`).
 
@@ -275,11 +277,11 @@ and how hard it is for a future engineer to introduce a bug by accident.
 | Rule | Change | Reason |
 |---|---|---|
 | A2 | `[ci]` → `[todo: ci]` | There is no CI workflow for `web/` yet; the command exists, the gate does not. |
-| B1 | direction written out, incl. `data → lib → domain` | `lib/session` (cookie names) is needed by the server API client in `data`; see `folder-structure.md` (part of Q-03). |
+| B1 | direction written out, incl. `data → lib → domain` | `lib/session` (cookie names) is needed by the server API client in `data`; see `folder-structure.md` (part of ADR-010). |
 | B2 | two public entry points; backend module direction | One mixed `index.ts` would pull server-only code into client components. |
 | C9 | new | Next 16 docs: Server Components must not fetch our own Route Handlers. |
 | D5, D6 | exact key shape; how the cache is dropped | The scaffold's keys (`["me"]`) had no organization; `invalidateQueries()` on switch showed stale data. |
-| D11 | + no per-row lookups | Documents return only ids (G-13); the tempting fix is an N+1 over HTTP. |
+| D11 | + no per-row lookups | Documents returned only ids in Phase 1; the tempting fix is an N+1 over HTTP (the backend now sends names). |
 | D12 | new | Every Oakebase read is per user and must be fresh. |
 | E1 | scoped to the 25 endpoints that require a key; proxy never invents one | Verified in code: master-data writes do not accept a key; the proxy's random key hides missing per-intent keys. |
 | E2 | `If-Match` from `version` | `ETag.of(version)` is the quoted version; views carry `version`. |
@@ -288,3 +290,11 @@ and how hard it is for a future engineer to introduce a bug by accident.
 | G2 | + 409 idempotency, 422, 428, 503 | These are real statuses in `GlobalExceptionHandler.statusFor`. |
 | J3 | format marked `[todo]` | `pnpm format:check` fails today. |
 | K2 | `[ci]` → `[todo: ci]` | No CI yet. |
+
+## Changes in v1.1 (Phase 2 start, 2026-09-28)
+
+| Rule | Change | Reason |
+|---|---|---|
+| B1, B2, B3, C3, D1, F6 | `[todo: lint]`/`[review]` → `[lint]` | Enforced in `eslint.config.mjs` (W-003); every rule has a fixture in `pnpm lint:fixtures` that proves it fires, mutation-checked. |
+| C6 | shadcn primitives excepted | The CLI writes them; adding comments would be overwritten on the next `shadcn add`. |
+| J3 | format part → `[todo: ci]` | Enforced by `pnpm check` locally (W-001); not a lint rule. |

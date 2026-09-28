@@ -23,7 +23,7 @@ Checked at both warehouses (`INVENTORY.TRANSFER`).
 W-048.
 
 ## Backend endpoints
-- `POST /api/v1/inventory/transfers` — Transfer between warehouses — INVENTORY.TRANSFER @ warehouse — `Idempotency-Key` required
+- `POST /api/v1/inventory/transfers` → 201 `TransferResultView` — INVENTORY.TRANSFER @ warehouse — `Idempotency-Key` **required**
 
 ## Business rules
 `INVENTORY.SAME_WAREHOUSE_TRANSFER`; transfers keep the reserved floor (cannot move reserved stock); EXPIRED/BLOCKED batches cannot be transferred (plan 17); `INVENTORY.INSUFFICIENT_STOCK`.

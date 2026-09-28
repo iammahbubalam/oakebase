@@ -1,0 +1,6 @@
+# Generated — written by scripts/gen-api.mjs (the types are already prettier-formatted there).
+src/data/api/openapi.json
+src/data/api/schema.d.ts
+pnpm-lock.yaml
+.next
+next-env.d.ts

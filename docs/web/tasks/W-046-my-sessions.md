@@ -24,8 +24,8 @@ Needs no permission — it is the user's own account.
 W-023.
 
 ## Backend endpoints
-- `GET /api/v1/me/sessions` — My live sessions — signed in (own sessions)
-- `DELETE /api/v1/me/sessions/{id}` — End one of my sessions — signed in (own sessions)
+- `GET /api/v1/me/sessions` → 200 `array of SessionView` — signed in
+- `DELETE /api/v1/me/sessions/{id}` → 204 `—` — signed in
 
 ## Business rules
 `IDENTITY.SESSION_NOT_FOUND` if already ended.
@@ -34,7 +34,7 @@ W-023.
 Pattern *Detail* (`ui-ux-patterns.md` §2): server page; action buttons are client leaves.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

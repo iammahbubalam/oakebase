@@ -23,7 +23,7 @@ Read-only; server-rendered.
 W-065.
 
 ## Backend endpoints
-- `GET /api/v1/customers/{customerId}/statement?organizationId*&from&to` — Statement (chronological, running balance) — SALES.READ @ org
+- `GET /api/v1/customers/{customerId}/statement?organizationId*&from&to` → 200 `array of CustomerStatementLineResponse` — SALES.READ @ organization
 
 ## Business rules
 `SALES.READ`.

@@ -1,7 +1,7 @@
 # W-076 — Audit log (super admin)
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,7 +10,7 @@ Feature modules
 Let a super admin browse the audit log by actor or entity.
 
 ## Context
-Old cursor shape (`Page`, uuid cursor — G-2); super admin only.
+Cursor list `{items, nextCursor}` (core plan 18d); super admin only.
 
 ## Scope
 - list with actor/entity filters (URL)
@@ -19,10 +19,10 @@ Old cursor shape (`Page`, uuid cursor — G-2); super admin only.
 - exporting
 
 ## Depends on
-**core plan 18d** (Q-B08).
+W-023.
 
 ## Backend endpoints
-- `GET /api/v1/audit-log?cursor&limit&actorId&entityType&entityId` — List — super admin only
+- `GET /api/v1/audit-log?cursor&limit&actorId&entityType&entityId` → 200 `CursorPageAuditEntryView` — super admin
 
 ## Business rules
 Super admin only (`AuditLogQuery`: `authorization.current().superAdmin()`).
@@ -61,7 +61,7 @@ As super admin, *Audit log* → filter entity type PRODUCT → the create/archiv
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

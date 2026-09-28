@@ -1,7 +1,7 @@
 # W-012 — Query client, key conventions and server-to-client hydration
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Data architecture
@@ -23,7 +23,7 @@ Q-01 option (a). The scaffold has a QueryClient but no key convention, no hydrat
 - feature queries (each feature task)
 
 ## Depends on
-W-007; **Q-01**.
+W-007.
 
 ## Backend endpoints
 n/a (infrastructure).
@@ -68,7 +68,7 @@ Covered through W-027 (Products list): open the list → DevTools Network shows 
 If Q-01 = (b), this task is replaced by a Server Actions task.
 
 ## Open questions
-Q-01
+Q-01 → decided, ADR-008
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

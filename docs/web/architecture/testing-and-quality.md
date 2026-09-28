@@ -1,6 +1,6 @@
 # Testing and quality
 
-**Status: PROPOSED (Phase 1, 2026-09-27).**
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`).
 
 ## Test by risk, not by coverage (rule L1)
 
@@ -46,7 +46,7 @@ of the API layer; never ship a mock implementation in `src/`.
 | Dependency audit | `pnpm audit --prod` (W-083) | — | no known high/critical |
 | E2E (local) | `pnpm e2e` | no tests | reference feature + critical flows |
 
-`pnpm check` runs lint, typecheck, test and format check; W-001 makes it pass. CI (`web.yml`, Q-16)
+`pnpm check` runs lint, typecheck, test and format check; W-001 makes it pass. CI (`web.yml`, ADR-023)
 runs `pnpm check`, the drift check, the build, the budget and the audit on every push touching
 `web/`.
 

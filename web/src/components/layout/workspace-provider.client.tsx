@@ -1,9 +1,9 @@
-"use client";
+"use client"; // client-side session context from /me — replaced by the server-side session in W-010/W-023
 
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, useState } from "react";
-import { api, unwrap } from "@/lib/api/client";
-import type { components } from "@/lib/api/schema";
+import { api, unwrap } from "@/data/api/browser";
+import type { components } from "@/data/api/schema";
 
 export type Me = components["schemas"]["MeView"];
 export type Organization = components["schemas"]["OrganizationView"];
@@ -45,8 +45,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<Workspace>(() => {
     const organizations = orgs.data ?? [];
-    const organization =
-      organizations.find((o) => o.id === selectedId) ?? organizations[0];
+    const organization = organizations.find((o) => o.id === selectedId) ?? organizations[0];
     const permissions = new Set(me.data?.permissions ?? []);
     return {
       me: me.data,

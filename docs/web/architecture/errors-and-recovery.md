@@ -1,6 +1,6 @@
 # Errors and recovery
 
-**Status: PROPOSED (Phase 1, 2026-09-27).**
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`).
 
 ## One error model
 

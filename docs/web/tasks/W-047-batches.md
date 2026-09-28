@@ -24,11 +24,11 @@ Cursor list per product, soonest expiry first, no-expiry last (core plan 18c).
 W-028, W-020.
 
 ## Backend endpoints
-- `GET /api/v1/inventory/batches?productId*&includeInactive&cursor&limit` — List — INVENTORY.READ (filters) @ org
-- `GET /api/v1/inventory/batches/{id}` — Get one — INVENTORY.READ @ org
-- `POST /api/v1/inventory/batches` — Create — INVENTORY.ADJUST @ org
-- `POST /api/v1/inventory/batches/{id}/block` — Block a batch — INVENTORY.ADJUST @ org
-- `POST /api/v1/inventory/batches/{id}/activate` — Activate — INVENTORY.ADJUST @ org
+- `GET /api/v1/inventory/batches?productId*&includeInactive&cursor&limit` → 200 `CursorPageBatchView` — INVENTORY.READ (filters) @ organization
+- `GET /api/v1/inventory/batches/{id}` → 200 `BatchView` — INVENTORY.READ (filters) @ organization
+- `POST /api/v1/inventory/batches` → 201 `BatchView` — INVENTORY.ADJUST @ organization — `Idempotency-Key` optional
+- `POST /api/v1/inventory/batches/{id}/block` → 200 `BatchView` — INVENTORY.ADJUST @ organization
+- `POST /api/v1/inventory/batches/{id}/activate` → 200 `BatchView` — INVENTORY.ADJUST @ organization
 
 ## Business rules
 Statuses ACTIVE/EXPIRED/BLOCKED; `INVENTORY.BATCH_NO_TAKEN` (per product); expiry ≥ manufacture date; stock in EXPIRED/BLOCKED batches can still be written off but not transferred or sold (plan 17).
@@ -37,7 +37,7 @@ Statuses ACTIVE/EXPIRED/BLOCKED; `INVENTORY.BATCH_NO_TAKEN` (per product); expir
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

@@ -1,28 +1,29 @@
 # W-011 — Organization context: resolve, switch, isolate
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Auth & authorization
 
 ## Objective
-Make the selected organization something the server knows, every request carries, and a switch cleanly isolates.
+Put the organization in the URL by code (ADR-012), resolve it on the server, and make a switch cleanly isolate data.
 
 ## Context
-Today it lives in `localStorage` (server-blind, shared between tabs). Almost every endpoint takes `organizationId`.
+Almost every endpoint takes `organizationId`. `/me` now returns the user's own organization (`organization {id, code, name}`), so warehouse-only staff work too.
 
 ## Scope
-- per Q-05 (recommended: URL segment by organization code) — `app/(app)/[org]/…` with `resolveOrganization(params)` (loads `GET /organizations`, matches the code, 404 if not visible)
-- `/` redirects to the user's organization (the only one, or the last used — a non-sensitive cookie preference)
-- organization switcher (client leaf) navigates to the same page in the other organization and clears the query cache
-- timezone and base currency exposed to formatters
+- signed-in routes under `app/(app)/[org]/…`, `org` = organization code in lower case (`/demo/…`)
+- `resolveOrganization(params)`: the user's own organization from `/me`; for users who may read more (super admin, `ORGANIZATION.READ` at organization scope) also `GET /organizations`; unknown or not visible → 404
+- `/` redirects to `/<me.organization.code>`
+- organization switcher (client leaf, only when more than one is visible) navigates to the same page in the other organization after `queryClient.clear()`
+- organization timezone and base currency exposed to the formatters (W-020)
 
 ## Non-goals
 - creating organizations (super-admin screen, later)
 
 ## Depends on
-W-010; **Q-05**; Q-B01 for branch/warehouse-only users.
+W-010.
 
 ## Backend endpoints
 `GET /api/v1/organizations` (filters to what you may read) · `GET /api/v1/organizations/{id}`.
@@ -37,7 +38,7 @@ Resolution on the server (layout/page); the switcher is a client leaf.
 The resolved organization id enters every loader and every query key (`["org", orgId, …]`).
 
 ## States
-Unknown code → 404 page; zero visible organizations → a clear "No organization available to your account" page (Q-B01).
+Unknown code → 404 page. A switcher only renders when the user can see more than one organization.
 
 ## Security
 Organization in the URL is untrusted input — resolved against the user's own visible list, never used raw.
@@ -62,13 +63,13 @@ Switcher is a labelled select/menu, keyboard operable.
 Unit: code resolution; component test: switcher clears the cache before navigating.
 
 ## Manual check
-As super admin (throwaway DB has MAIN and HANDCO): open `/main` in tab A and `/handco` in tab B. Switch tab A to HANDCO → the URL changes to `/handco`, tab B unaffected. Type `/nope` → 404 page.
+Sign in as `admin` (sees DEMO, MAIN, …): `/` goes to your organization; open `/demo` in tab A and `/main` in tab B; switch tab A → URL changes, tab B unaffected. Type `/nope` → 404. Sign in as `demo.store` → lands on `/demo` with no switcher.
 
 ## Risks
 Moving routes under `[org]` touches every link — do it before feature screens exist.
 
 ## Open questions
-Q-05, Q-B01
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

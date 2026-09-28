@@ -1,4 +1,4 @@
-"use client";
+"use client"; // form state, submit and error display
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { safeNext } from "@/lib/safe-next";
+import { signIn } from "@/data/api/auth";
+import { safeNext } from "@/lib/url/safe-next";
 
 const Schema = z.object({
   username: z.string().trim().min(1, "Enter your username"),
@@ -26,19 +27,15 @@ export function LoginForm() {
 
   async function onSubmit(values: Values) {
     setError(null);
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(values),
-    });
-    if (res.ok) {
+    const result = await signIn(values.username, values.password);
+    if (result.ok) {
       router.replace(next);
       router.refresh();
       return;
     }
-    const body = await res.json().catch(() => null);
+    const body = result.body as { message?: string } | null;
     setError(
-      res.status === 429
+      result.status === 429
         ? "Too many attempts. Wait a minute and try again."
         : (body?.message ?? "Sign-in failed. Check your username and password."),
     );
@@ -65,7 +62,12 @@ export function LoginForm() {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" autoComplete="current-password" {...form.register("password")} />
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              {...form.register("password")}
+            />
             {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
           </div>
           <Button type="submit" disabled={isSubmitting}>

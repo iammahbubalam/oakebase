@@ -11,8 +11,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get"];
-    put: operations["update"];
+    get: operations["getWarehousesById"];
+    put: operations["putWarehousesById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -27,8 +27,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_1"];
-    put: operations["update_1"];
+    get: operations["getUomsById"];
+    put: operations["putUomsById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -43,8 +43,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_2"];
-    put: operations["update_2"];
+    get: operations["getTaxCodesById"];
+    put: operations["putTaxCodesById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -60,9 +60,9 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["update_3"];
+    put: operations["putSuppliersBySupplierIdContactsByContactId"];
     post?: never;
-    delete: operations["delete"];
+    delete: operations["deleteSuppliersBySupplierIdContactsByContactId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -76,9 +76,9 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["update_4"];
+    put: operations["putSuppliersBySupplierIdAddressesByAddressId"];
     post?: never;
-    delete: operations["delete_1"];
+    delete: operations["deleteSuppliersBySupplierIdAddressesByAddressId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -91,8 +91,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_3"];
-    put: operations["update_5"];
+    get: operations["getSuppliersById"];
+    put: operations["putSuppliersById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -108,7 +108,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["priceLine"];
+    put: operations["putSalesOrdersByIdLinesByLineIdPrice"];
     post?: never;
     delete?: never;
     options?: never;
@@ -123,8 +123,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_4"];
-    put: operations["update_6"];
+    get: operations["getRolesById"];
+    put: operations["putRolesById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -139,8 +139,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_5"];
-    put: operations["update_7"];
+    get: operations["getRecurringOrderTemplatesById"];
+    put: operations["putRecurringOrderTemplatesById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -155,8 +155,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_6"];
-    put: operations["set"];
+    get: operations["getProductsByProductIdPrice"];
+    put: operations["putProductsByProductIdPrice"];
     post?: never;
     delete?: never;
     options?: never;
@@ -171,8 +171,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_7"];
-    put: operations["update_8"];
+    get: operations["getProductsById"];
+    put: operations["putProductsById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -187,8 +187,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_8"];
-    put: operations["update_9"];
+    get: operations["getOrganizationsById"];
+    put: operations["putOrganizationsById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -203,8 +203,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_9"];
-    put: operations["update_10"];
+    get: operations["getCustomersById"];
+    put: operations["putCustomersById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -220,9 +220,9 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["update_11"];
+    put: operations["putCustomersByCustomerIdInteractionsByInteractionId"];
     post?: never;
-    delete: operations["delete_2"];
+    delete: operations["deleteCustomersByCustomerIdInteractionsByInteractionId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -236,9 +236,9 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["update_12"];
+    put: operations["putCustomersByCustomerIdContactsByContactId"];
     post?: never;
-    delete: operations["delete_3"];
+    delete: operations["deleteCustomersByCustomerIdContactsByContactId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -252,9 +252,9 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    put: operations["update_13"];
+    put: operations["putCustomersByCustomerIdAddressesByAddressId"];
     post?: never;
-    delete: operations["delete_4"];
+    delete: operations["deleteCustomersByCustomerIdAddressesByAddressId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -267,8 +267,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_10"];
-    put: operations["update_14"];
+    get: operations["getCategoriesById"];
+    put: operations["putCategoriesById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -283,8 +283,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_11"];
-    put: operations["update_15"];
+    get: operations["getBranchesById"];
+    put: operations["putBranchesById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -299,8 +299,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_12"];
-    put: operations["update_16"];
+    get: operations["getAccountsById"];
+    put: operations["putAccountsById"];
     post?: never;
     delete?: never;
     options?: never;
@@ -317,7 +317,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["create"];
+    post: operations["postWarehouses"];
     delete?: never;
     options?: never;
     head?: never;
@@ -333,7 +333,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive"];
+    post: operations["postWarehousesByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -349,7 +349,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate"];
+    post: operations["postWarehousesByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -363,9 +363,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list"];
+    get: operations["getUsers"];
     put?: never;
-    post: operations["create_1"];
+    post: operations["postUsers"];
     delete?: never;
     options?: never;
     head?: never;
@@ -381,7 +381,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["changePassword"];
+    post: operations["postUsersByIdPassword"];
     delete?: never;
     options?: never;
     head?: never;
@@ -397,7 +397,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["enable"];
+    post: operations["postUsersByIdEnable"];
     delete?: never;
     options?: never;
     head?: never;
@@ -413,7 +413,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["disable"];
+    post: operations["postUsersByIdDisable"];
     delete?: never;
     options?: never;
     head?: never;
@@ -427,9 +427,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_1"];
+    get: operations["getUsersByAccountIdRoles"];
     put?: never;
-    post: operations["assign"];
+    post: operations["postUsersByAccountIdRoles"];
     delete?: never;
     options?: never;
     head?: never;
@@ -445,7 +445,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["revokeSessionsFor"];
+    post: operations["postUsersByAccountIdRevokeSessions"];
     delete?: never;
     options?: never;
     head?: never;
@@ -459,9 +459,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_2"];
+    get: operations["getUoms"];
     put?: never;
-    post: operations["create_2"];
+    post: operations["postUoms"];
     delete?: never;
     options?: never;
     head?: never;
@@ -475,9 +475,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_3"];
+    get: operations["getTaxCodes"];
     put?: never;
-    post: operations["create_3"];
+    post: operations["postTaxCodes"];
     delete?: never;
     options?: never;
     head?: never;
@@ -491,9 +491,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_4"];
+    get: operations["getSuppliers"];
     put?: never;
-    post: operations["create_4"];
+    post: operations["postSuppliers"];
     delete?: never;
     options?: never;
     head?: never;
@@ -507,9 +507,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_5"];
+    get: operations["getSuppliersBySupplierIdContacts"];
     put?: never;
-    post: operations["create_5"];
+    post: operations["postSuppliersBySupplierIdContacts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -523,9 +523,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_6"];
+    get: operations["getSuppliersBySupplierIdAddresses"];
     put?: never;
-    post: operations["create_6"];
+    post: operations["postSuppliersBySupplierIdAddresses"];
     delete?: never;
     options?: never;
     head?: never;
@@ -541,7 +541,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_1"];
+    post: operations["postSuppliersByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -557,7 +557,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_1"];
+    post: operations["postSuppliersByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -571,9 +571,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getSupplierPayments"];
     put?: never;
-    post: operations["record"];
+    post: operations["postSupplierPayments"];
     delete?: never;
     options?: never;
     head?: never;
@@ -587,9 +587,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getSupplierInvoices"];
     put?: never;
-    post: operations["record_1"];
+    post: operations["postSupplierInvoices"];
     delete?: never;
     options?: never;
     head?: never;
@@ -603,9 +603,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_7"];
+    get: operations["getSalesOrders"];
     put?: never;
-    post: operations["create_7"];
+    post: operations["postSalesOrders"];
     delete?: never;
     options?: never;
     head?: never;
@@ -621,7 +621,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["confirm"];
+    post: operations["postSalesOrdersByIdConfirm"];
     delete?: never;
     options?: never;
     head?: never;
@@ -637,7 +637,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["close"];
+    post: operations["postSalesOrdersByIdClose"];
     delete?: never;
     options?: never;
     head?: never;
@@ -653,7 +653,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["cancel"];
+    post: operations["postSalesOrdersByIdCancel"];
     delete?: never;
     options?: never;
     head?: never;
@@ -669,7 +669,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["sell"];
+    post: operations["postSalesOrdersQuickSale"];
     delete?: never;
     options?: never;
     head?: never;
@@ -683,9 +683,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getSalesInvoices"];
     put?: never;
-    post: operations["record_2"];
+    post: operations["postSalesInvoices"];
     delete?: never;
     options?: never;
     head?: never;
@@ -699,9 +699,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_8"];
+    get: operations["getRoles"];
     put?: never;
-    post: operations["create_8"];
+    post: operations["postRoles"];
     delete?: never;
     options?: never;
     head?: never;
@@ -717,7 +717,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_2"];
+    post: operations["postRolesByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -731,9 +731,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["listFor"];
+    get: operations["getRecurringOrderTemplates"];
     put?: never;
-    post: operations["create_9"];
+    post: operations["postRecurringOrderTemplates"];
     delete?: never;
     options?: never;
     head?: never;
@@ -749,7 +749,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["resume"];
+    post: operations["postRecurringOrderTemplatesByIdResume"];
     delete?: never;
     options?: never;
     head?: never;
@@ -765,7 +765,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["pause"];
+    post: operations["postRecurringOrderTemplatesByIdPause"];
     delete?: never;
     options?: never;
     head?: never;
@@ -781,7 +781,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_3"];
+    post: operations["postRecurringOrderTemplatesByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -797,7 +797,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["prepareDrafts"];
+    post: operations["postRecurringOrderTemplatesDueDrafts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -811,9 +811,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_9"];
+    get: operations["getPurchaseOrders"];
     put?: never;
-    post: operations["create_10"];
+    post: operations["postPurchaseOrders"];
     delete?: never;
     options?: never;
     head?: never;
@@ -829,7 +829,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["close_1"];
+    post: operations["postPurchaseOrdersByIdClose"];
     delete?: never;
     options?: never;
     head?: never;
@@ -845,7 +845,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["cancel_1"];
+    post: operations["postPurchaseOrdersByIdCancel"];
     delete?: never;
     options?: never;
     head?: never;
@@ -861,7 +861,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["approve"];
+    post: operations["postPurchaseOrdersByIdApprove"];
     delete?: never;
     options?: never;
     head?: never;
@@ -875,9 +875,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_10"];
+    get: operations["getProducts"];
     put?: never;
-    post: operations["create_11"];
+    post: operations["postProducts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -891,9 +891,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_11"];
+    get: operations["getProductsByProductIdConversions"];
     put?: never;
-    post: operations["create_12"];
+    post: operations["postProductsByProductIdConversions"];
     delete?: never;
     options?: never;
     head?: never;
@@ -909,7 +909,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_4"];
+    post: operations["postProductsByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -925,7 +925,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_2"];
+    post: operations["postProductsByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -939,9 +939,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_12"];
+    get: operations["getOrganizations"];
     put?: never;
-    post: operations["create_13"];
+    post: operations["postOrganizations"];
     delete?: never;
     options?: never;
     head?: never;
@@ -957,7 +957,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_5"];
+    post: operations["postOrganizationsByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -973,7 +973,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_3"];
+    post: operations["postOrganizationsByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -987,9 +987,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getJournalEntries"];
     put?: never;
-    post: operations["post"];
+    post: operations["postJournalEntries"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1005,7 +1005,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["reverse"];
+    post: operations["postJournalEntriesByIdReverse"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1021,7 +1021,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["transfer"];
+    post: operations["postInventoryTransfers"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1035,9 +1035,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_13"];
+    get: operations["getInventoryBatches"];
     put?: never;
-    post: operations["create_14"];
+    post: operations["postInventoryBatches"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1053,7 +1053,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["block"];
+    post: operations["postInventoryBatchesByIdBlock"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1069,7 +1069,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_4"];
+    post: operations["postInventoryBatchesByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1085,7 +1085,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["adjust"];
+    post: operations["postInventoryAdjustments"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1099,9 +1099,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getGoodsReceipts"];
     put?: never;
-    post: operations["receive"];
+    post: operations["postGoodsReceipts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1117,7 +1117,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["reverse_1"];
+    post: operations["postGoodsReceiptsByIdReverse"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1131,9 +1131,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["listYears"];
+    get: operations["getFiscalYears"];
     put?: never;
-    post: operations["createYear"];
+    post: operations["postFiscalYears"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1149,7 +1149,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["reopenPeriod"];
+    post: operations["postFiscalPeriodsByIdReopen"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1165,7 +1165,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["closePeriod"];
+    post: operations["postFiscalPeriodsByIdClose"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1179,9 +1179,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getDirectPurchases"];
     put?: never;
-    post: operations["record_3"];
+    post: operations["postDirectPurchases"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1195,9 +1195,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getDeliveries"];
     put?: never;
-    post: operations["deliver"];
+    post: operations["postDeliveries"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1213,7 +1213,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["reverse_2"];
+    post: operations["postDeliveriesByIdReverse"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1227,9 +1227,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_14"];
+    get: operations["getCustomers"];
     put?: never;
-    post: operations["create_15"];
+    post: operations["postCustomers"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1245,7 +1245,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["reactivate"];
+    post: operations["postCustomersByIdReactivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1261,7 +1261,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["qualify"];
+    post: operations["postCustomersByIdQualify"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1277,7 +1277,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["deactivate"];
+    post: operations["postCustomersByIdDeactivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1293,7 +1293,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["convert"];
+    post: operations["postCustomersByIdConvert"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1309,7 +1309,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_6"];
+    post: operations["postCustomersByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1325,7 +1325,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_5"];
+    post: operations["postCustomersByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1339,9 +1339,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_15"];
+    get: operations["getCustomersByCustomerIdInteractions"];
     put?: never;
-    post: operations["create_16"];
+    post: operations["postCustomersByCustomerIdInteractions"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1355,9 +1355,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_16"];
+    get: operations["getCustomersByCustomerIdContacts"];
     put?: never;
-    post: operations["create_17"];
+    post: operations["postCustomersByCustomerIdContacts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1371,9 +1371,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_17"];
+    get: operations["getCustomersByCustomerIdAddresses"];
     put?: never;
-    post: operations["create_18"];
+    post: operations["postCustomersByCustomerIdAddresses"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1387,9 +1387,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    get: operations["getCustomerReceipts"];
     put?: never;
-    post: operations["record_4"];
+    post: operations["postCustomerReceipts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1403,9 +1403,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["history"];
+    get: operations["getCustomerPrices"];
     put?: never;
-    post: operations["set_1"];
+    post: operations["postCustomerPrices"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1419,9 +1419,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_18"];
+    get: operations["getCategories"];
     put?: never;
-    post: operations["create_19"];
+    post: operations["postCategories"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1437,7 +1437,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_7"];
+    post: operations["postCategoriesByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1453,7 +1453,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_6"];
+    post: operations["postCategoriesByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1469,7 +1469,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["create_20"];
+    post: operations["postBranches"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1485,7 +1485,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_8"];
+    post: operations["postBranchesByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1501,7 +1501,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_7"];
+    post: operations["postBranchesByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1517,7 +1517,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["refresh"];
+    post: operations["postAuthRefresh"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1533,7 +1533,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["logout"];
+    post: operations["postAuthLogout"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1549,7 +1549,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["login"];
+    post: operations["postAuthLogin"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1563,9 +1563,9 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_19"];
+    get: operations["getAccounts"];
     put?: never;
-    post: operations["create_21"];
+    post: operations["postAccounts"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1581,7 +1581,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["archive_9"];
+    post: operations["postAccountsByIdArchive"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1597,7 +1597,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations["activate_8"];
+    post: operations["postAccountsByIdActivate"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1611,7 +1611,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_13"];
+    get: operations["getUsersById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1627,7 +1627,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["statementFor"];
+    get: operations["getSuppliersBySupplierIdStatement"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1643,7 +1643,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_14"];
+    get: operations["getSupplierPaymentsById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1659,7 +1659,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_15"];
+    get: operations["getSupplierInvoicesById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1675,7 +1675,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["suggest"];
+    get: operations["getSalesPricesSuggest"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1691,7 +1691,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_16"];
+    get: operations["getSalesOrdersById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1707,7 +1707,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_17"];
+    get: operations["getSalesInvoicesById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1723,7 +1723,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["due"];
+    get: operations["getRecurringOrderTemplatesDue"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1739,7 +1739,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_18"];
+    get: operations["getPurchaseOrdersById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1755,7 +1755,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["variants"];
+    get: operations["getProductsByIdVariants"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1771,7 +1771,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["listByOrganization"];
+    get: operations["getOrganizationsByOrganizationIdWarehouses"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1787,7 +1787,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["listByOrganization_1"];
+    get: operations["getOrganizationsByOrganizationIdBranches"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1803,7 +1803,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["me"];
+    get: operations["getMe"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1819,7 +1819,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["mySessions"];
+    get: operations["getMeSessions"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1835,7 +1835,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["trialBalance"];
+    get: operations["getLedgerTrialBalance"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1851,7 +1851,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["entriesForDocument"];
+    get: operations["getLedgerEntries"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1867,7 +1867,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["accountBalance"];
+    get: operations["getLedgerAccountsByAccountIdBalance"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1883,7 +1883,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_19"];
+    get: operations["getJournalEntriesById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1899,7 +1899,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_20"];
+    get: operations["getInventoryReservations"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1915,7 +1915,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["movements"];
+    get: operations["getInventoryMovements"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1931,7 +1931,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_20"];
+    get: operations["getInventoryBatchesById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1947,7 +1947,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["balances"];
+    get: operations["getInventoryBalances"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1963,7 +1963,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_21"];
+    get: operations["getGoodsReceiptsById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1979,7 +1979,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["getYear"];
+    get: operations["getFiscalYearsById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1995,7 +1995,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_22"];
+    get: operations["getDirectPurchasesById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2011,7 +2011,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_23"];
+    get: operations["getDeliveriesById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2027,7 +2027,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["statementFor_1"];
+    get: operations["getCustomersByCustomerIdStatement"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2043,7 +2043,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["lookup"];
+    get: operations["getCustomersLookup"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2059,7 +2059,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["get_24"];
+    get: operations["getCustomerReceiptsById"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2075,7 +2075,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["list_21"];
+    get: operations["getAuditLog"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2091,7 +2091,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations["jwks"];
+    get: operations["getWellKnownJwksJson"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2110,7 +2110,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    delete: operations["revoke"];
+    delete: operations["deleteUsersByAccountIdRolesByAssignmentId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -2126,7 +2126,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    delete: operations["delete_5"];
+    delete: operations["deleteProductsByProductIdConversionsByConversionId"];
     options?: never;
     head?: never;
     patch?: never;
@@ -2142,7 +2142,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    delete: operations["endMySession"];
+    delete: operations["deleteMeSessionsById"];
     options?: never;
     head?: never;
     patch?: never;
@@ -2153,7 +2153,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     UpdateWarehouseRequest: {
-      name?: string;
+      name: string;
       /** @enum {string} */
       type?:
         | "MAIN"
@@ -2168,13 +2168,13 @@ export interface components {
     };
     WarehouseView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
+      organizationId: string;
+      code: string;
+      name: string;
       /** @enum {string} */
-      type?:
+      type:
         | "MAIN"
         | "RETAIL"
         | "TRANSIT"
@@ -2183,32 +2183,36 @@ export interface components {
         | "PRODUCTION"
         | "PACKAGING"
         | "COLD_STORAGE";
-      allowNegativeStock?: boolean;
+      allowNegativeStock: boolean;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateUomRequest: {
       /** Format: uuid */
       organizationId: string;
-      name?: string;
+      name: string;
     };
     UomView: {
       /** Format: uuid */
-      id?: string;
-      code?: string;
-      name?: string;
+      id: string;
+      code: string;
+      name: string;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateTaxCodeRequest: {
       /** Format: uuid */
       organizationId: string;
-      name?: string;
-      rate: number;
+      name: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      rate: string;
       priceInclusive?: boolean;
       /** Format: uuid */
       inputAccountId?: string;
@@ -2217,47 +2221,52 @@ export interface components {
     };
     TaxCodeView: {
       /** Format: uuid */
-      id?: string;
-      code?: string;
-      name?: string;
-      rate?: number;
-      priceInclusive?: boolean;
+      id: string;
+      code: string;
+      name: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      rate: string;
+      priceInclusive: boolean;
       /** Format: uuid */
-      inputAccountId?: string;
+      inputAccountId: string | null;
       /** Format: uuid */
-      outputAccountId?: string;
+      outputAccountId: string | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateSupplierContactRequest: {
-      name?: string;
+      name: string;
       designation?: string;
       phone?: string;
+      /** Format: email */
       email?: string;
       primary?: boolean;
     };
     SupplierContactView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      supplierId?: string;
-      name?: string;
-      designation?: string;
-      phone?: string;
-      email?: string;
-      primary?: boolean;
+      supplierId: string;
+      name: string;
+      designation: string | null;
+      phone: string | null;
+      email: string | null;
+      primary: boolean;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     Address: {
-      line1?: string;
-      line2?: string;
-      city?: string;
-      district?: string;
-      postalCode?: string;
-      country?: string;
+      line1?: string | null;
+      line2?: string | null;
+      city?: string | null;
+      district?: string | null;
+      postalCode?: string | null;
+      country?: string | null;
     };
     UpdateSupplierAddressRequest: {
       /** @enum {string} */
@@ -2268,18 +2277,18 @@ export interface components {
     };
     SupplierAddressView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      supplierId?: string;
+      supplierId: string;
       /** @enum {string} */
-      addressType?: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
-      address?: components["schemas"]["Address"];
-      isDefault?: boolean;
+      addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
+      address: components["schemas"]["Address"];
+      isDefault: boolean;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateSupplierRequest: {
-      name?: string;
+      name: string;
       legalName?: string;
       /** @enum {string} */
       supplierKind: "INDIVIDUAL" | "COMPANY";
@@ -2308,78 +2317,113 @@ export interface components {
     };
     SupplierView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
-      legalName?: string;
+      organizationId: string;
+      code: string;
+      name: string;
+      legalName: string | null;
       /** @enum {string} */
-      supplierKind?: "INDIVIDUAL" | "COMPANY";
-      nationalId?: string;
-      bin?: string;
-      tin?: string;
-      tradeLicenseNo?: string;
-      category?: string;
+      supplierKind: "INDIVIDUAL" | "COMPANY";
+      nationalId: string | null;
+      bin: string | null;
+      tin: string | null;
+      tradeLicenseNo: string | null;
+      category: string | null;
       /** Format: int32 */
-      paymentTermsDays?: number;
+      paymentTermsDays: number | null;
       /** Format: int32 */
-      leadTimeDays?: number;
-      preferred?: boolean;
+      leadTimeDays: number | null;
+      preferred: boolean;
+      /** @enum {string|null} */
+      preferredPaymentMethod:
+        "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE" | null;
+      bankName: string | null;
+      bankBranch: string | null;
+      bankAccountNumber: string | null;
+      bankRoutingNumber: string | null;
+      /** @enum {string|null} */
+      mobileBankingProvider: "BKASH" | "NAGAD" | "ROCKET" | "OTHER" | null;
+      mobileBankingNumber: string | null;
+      website: string | null;
+      notes: string | null;
       /** @enum {string} */
-      preferredPaymentMethod?:
-        "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
-      bankName?: string;
-      bankBranch?: string;
-      bankAccountNumber?: string;
-      bankRoutingNumber?: string;
-      /** @enum {string} */
-      mobileBankingProvider?: "BKASH" | "NAGAD" | "ROCKET" | "OTHER";
-      mobileBankingNumber?: string;
-      website?: string;
-      notes?: string;
-      /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     PriceSalesOrderLineRequest: {
-      unitPrice: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice: string;
     };
     SalesOrderLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: int32 */
-      lineNo?: number;
+      lineNo: number;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
-      orderedQuantity?: number;
-      deliveredQuantity?: number;
-      unitPrice?: number;
-      enteredQuantity?: number;
-      enteredUnitPrice?: number;
-      lineTotal?: number;
+      uomId: string;
+      uomCode: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      orderedQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      deliveredQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      enteredQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      enteredUnitPrice: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      lineTotal: string | null;
     };
     SalesOrderResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
+      warehouseCode: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
+      customerCode: string;
+      customerName: string;
       /** Format: uuid */
-      sourceTemplateId?: string;
+      sourceTemplateId: string | null;
       /** Format: date */
-      scheduledFor?: string;
-      orderNo?: string;
+      scheduledFor: string | null;
+      orderNo: string;
       /** @enum {string} */
-      status?:
+      status:
         | "DRAFT"
         | "CONFIRMED"
         | "PARTIALLY_DELIVERED"
@@ -2387,30 +2431,30 @@ export interface components {
         | "CLOSED"
         | "CANCELLED";
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: int64 */
-      version?: number;
-      lines?: components["schemas"]["SalesOrderLineResponse"][];
+      version: number;
+      lines: components["schemas"]["SalesOrderLineResponse"][];
     };
     SaveRoleRequest: {
       code?: string;
-      name?: string;
+      name: string;
       description?: string;
-      permissions?: string[];
+      permissions: string[];
     };
     RoleView: {
       /** Format: uuid */
-      id?: string;
-      code?: string;
-      name?: string;
-      description?: string;
-      systemRole?: boolean;
+      id: string;
+      code: string;
+      name: string;
+      description: string | null;
+      systemRole: boolean;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
-      permissions?: string[];
+      status: "ACTIVE" | "ARCHIVED";
+      permissions: string[];
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     DeliverySlotRequest: {
       /** @enum {string} */
@@ -2425,7 +2469,11 @@ export interface components {
       productId: string;
       /** Format: uuid */
       uomId: string;
-      quantity: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
     };
     UpdateRecurringOrderTemplateRequest: {
       /** Format: int32 */
@@ -2435,69 +2483,88 @@ export interface components {
       /** Format: date */
       endsOn?: string;
       memo?: string;
-      slots?: components["schemas"]["DeliverySlotRequest"][];
+      slots: components["schemas"]["DeliverySlotRequest"][];
     };
     DeliverySlotResponse: {
       /** @enum {string} */
-      kind?: "DAILY" | "WEEKDAY" | "MONTH_DAY" | "DATE";
+      kind: "DAILY" | "WEEKDAY" | "MONTH_DAY" | "DATE";
       /** Format: int32 */
-      weekday?: number;
+      weekday: number | null;
       /** Format: int32 */
-      monthDay?: number;
+      monthDay: number | null;
       /** Format: date */
-      onDate?: string;
+      onDate: string | null;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
-      quantity?: number;
+      uomId: string;
+      uomCode: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
     };
     RecurringOrderTemplateResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
+      warehouseCode: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
+      customerCode: string;
+      customerName: string;
       /** Format: int32 */
-      everyNWeeks?: number;
+      everyNWeeks: number;
       /** Format: date */
-      startsOn?: string;
+      startsOn: string;
       /** Format: date */
-      endsOn?: string;
+      endsOn: string | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "PAUSED" | "ARCHIVED";
-      memo?: string;
-      slots?: components["schemas"]["DeliverySlotResponse"][];
+      status: "ACTIVE" | "PAUSED" | "ARCHIVED";
+      memo: string | null;
+      slots: components["schemas"]["DeliverySlotResponse"][];
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** Format: date-time */
-      updatedAt?: string;
+      updatedAt: string;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     SetPriceRequest: {
       /** Format: uuid */
       organizationId: string;
-      price: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      price: string;
     };
     PriceView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      productId?: string;
-      price?: number;
+      productId: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      price: string;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateProductRequest: {
-      name?: string;
+      name: string;
       description?: string;
       /** Format: uuid */
       categoryId?: string;
@@ -2510,12 +2577,20 @@ export interface components {
       brand?: string;
       barcode?: string;
       manufacturer?: string;
-      netWeight?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      netWeight?: string;
       packSize?: string;
       countryOfOrigin?: string;
-      reorderPoint?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      reorderPoint?: string;
       attributes?: {
-        [key: string]: Record<string, never>;
+        [key: string]: unknown;
       };
       batchTracked?: boolean;
       /** Format: int32 */
@@ -2523,40 +2598,48 @@ export interface components {
     };
     ProductView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
-      description?: string;
+      organizationId: string;
+      code: string;
+      name: string;
+      description: string | null;
       /** Format: uuid */
-      categoryId?: string;
+      categoryId: string | null;
       /** Format: uuid */
-      baseUomId?: string;
+      baseUomId: string;
       /** Format: uuid */
-      taxCodeId?: string;
+      taxCodeId: string | null;
       /** Format: uuid */
-      parentProductId?: string;
-      brand?: string;
-      barcode?: string;
-      manufacturer?: string;
-      netWeight?: number;
-      packSize?: string;
-      countryOfOrigin?: string;
-      reorderPoint?: number;
-      attributes?: {
-        [key: string]: Record<string, never>;
+      parentProductId: string | null;
+      brand: string | null;
+      barcode: string | null;
+      manufacturer: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      netWeight: string | null;
+      packSize: string | null;
+      countryOfOrigin: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      reorderPoint: string | null;
+      attributes: {
+        [key: string]: unknown;
       };
-      batchTracked?: boolean;
+      batchTracked: boolean;
       /** Format: int32 */
-      shelfLifeDays?: number;
+      shelfLifeDays: number | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateOrganizationRequest: {
-      name?: string;
+      name: string;
       legalName?: string;
       bin?: string;
       /** Format: int32 */
@@ -2565,23 +2648,22 @@ export interface components {
     };
     OrganizationView: {
       /** Format: uuid */
-      id?: string;
-      code?: string;
-      name?: string;
-      legalName?: string;
-      bin?: string;
-      baseCurrency?: string;
+      id: string;
+      code: string;
+      name: string;
+      legalName: string | null;
+      bin: string | null;
+      baseCurrency: string;
       /** Format: int32 */
-      fiscalYearStartMonth?: number;
-      /** @example Europe/Paris */
-      timezone?: string;
+      fiscalYearStartMonth: number;
+      timezone: string;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateCustomerRequest: {
-      name?: string;
+      name: string;
       legalName?: string;
       bin?: string;
       /** @enum {string} */
@@ -2594,42 +2676,50 @@ export interface components {
       priceCategory?: "BULK" | "RETAIL" | "KHUCHRA";
       /** Format: uuid */
       assignedTo?: string;
-      creditLimit?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      creditLimit?: string;
       /** Format: int32 */
       paymentTermsDays?: number;
       notes?: string;
     };
     CustomerView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
-      legalName?: string;
-      bin?: string;
+      organizationId: string;
+      code: string;
+      name: string;
+      legalName: string | null;
+      bin: string | null;
       /** @enum {string} */
-      stage?: "LEAD" | "PROSPECT" | "CUSTOMER" | "INACTIVE";
+      stage: "LEAD" | "PROSPECT" | "CUSTOMER" | "INACTIVE";
       /** Format: date-time */
-      convertedAt?: string;
+      convertedAt: string | null;
       /** @enum {string} */
-      source?:
+      source:
         "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
-      externalReference?: string;
-      category?: string;
-      phone?: string;
-      /** @enum {string} */
-      priceCategory?: "BULK" | "RETAIL" | "KHUCHRA";
+      externalReference: string | null;
+      category: string | null;
+      phone: string | null;
+      /** @enum {string|null} */
+      priceCategory: "BULK" | "RETAIL" | "KHUCHRA" | null;
       /** Format: uuid */
-      assignedTo?: string;
-      creditLimit?: number;
+      assignedTo: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      creditLimit: string | null;
       /** Format: int32 */
-      paymentTermsDays?: number;
-      notes?: string;
+      paymentTermsDays: number | null;
+      notes: string | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateCustomerInteractionRequest: {
       /** @enum {string} */
@@ -2640,36 +2730,37 @@ export interface components {
     };
     CustomerInteractionView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
       /** @enum {string} */
-      interactionType?: "VISIT" | "CALL" | "EMAIL" | "MEETING" | "OTHER";
+      interactionType: "VISIT" | "CALL" | "EMAIL" | "MEETING" | "OTHER";
       /** Format: date-time */
-      occurredAt?: string;
-      notes?: string;
+      occurredAt: string;
+      notes: string | null;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateCustomerContactRequest: {
-      name?: string;
+      name: string;
       designation?: string;
       phone?: string;
+      /** Format: email */
       email?: string;
       primary?: boolean;
     };
     CustomerContactView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      customerId?: string;
-      name?: string;
-      designation?: string;
-      phone?: string;
-      email?: string;
-      primary?: boolean;
+      customerId: string;
+      name: string;
+      designation: string | null;
+      phone: string | null;
+      email: string | null;
+      primary: boolean;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateCustomerAddressRequest: {
       /** @enum {string} */
@@ -2680,56 +2771,57 @@ export interface components {
     };
     CustomerAddressView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
       /** @enum {string} */
-      addressType?: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
-      address?: components["schemas"]["Address"];
-      isDefault?: boolean;
+      addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
+      address: components["schemas"]["Address"];
+      isDefault: boolean;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateCategoryRequest: {
-      name?: string;
+      name: string;
       description?: string;
     };
     CategoryView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
-      description?: string;
+      organizationId: string;
+      code: string;
+      name: string;
+      description: string | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateBranchRequest: {
-      name?: string;
+      name: string;
       address?: components["schemas"]["Address"];
       phone?: string;
+      /** Format: email */
       email?: string;
     };
     BranchView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
-      address?: components["schemas"]["Address"];
-      phone?: string;
-      email?: string;
+      organizationId: string;
+      code: string;
+      name: string;
+      address: components["schemas"]["Address"];
+      phone: string | null;
+      email: string | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     UpdateAccountRequest: {
-      name?: string;
+      name: string;
       /** Format: uuid */
       parentId?: string;
       postable: boolean;
@@ -2760,20 +2852,20 @@ export interface components {
     };
     AccountView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      code?: string;
-      name?: string;
+      organizationId: string;
+      code: string;
+      name: string;
       /** @enum {string} */
-      accountType?: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+      accountType: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
       /** @enum {string} */
-      normalBalance?: "DEBIT" | "CREDIT";
+      normalBalance: "DEBIT" | "CREDIT";
       /** Format: uuid */
-      parentId?: string;
-      postable?: boolean;
-      /** @enum {string} */
-      role?:
+      parentId: string | null;
+      postable: boolean;
+      /** @enum {string|null} */
+      role:
         | "AR_CONTROL"
         | "AP_CONTROL"
         | "INVENTORY"
@@ -2795,17 +2887,18 @@ export interface components {
         | "OPENING_BALANCE_EQUITY"
         | "FIXED_ASSETS"
         | "ACCUM_DEPRECIATION"
-        | "DEPRECIATION_EXPENSE";
+        | "DEPRECIATION_EXPENSE"
+        | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "ARCHIVED";
+      status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     CreateWarehouseRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       /** @enum {string} */
       type?:
         | "MAIN"
@@ -2819,24 +2912,24 @@ export interface components {
       allowNegativeStock?: boolean;
     };
     CreateUserRequest: {
-      username?: string;
-      password?: string;
-      displayName?: string;
+      username: string;
+      password: string;
+      displayName: string;
     };
     UserView: {
       /** Format: uuid */
-      id?: string;
-      username?: string;
-      displayName?: string;
+      id: string;
+      username: string;
+      displayName: string;
       /** @enum {string} */
-      status?: "ACTIVE" | "DISABLED" | "LOCKED";
+      status: "ACTIVE" | "DISABLED" | "LOCKED";
       /** Format: date-time */
-      lockedUntil?: string;
+      lockedUntil: string | null;
       /** Format: date-time */
-      lastLoginAt?: string;
+      lastLoginAt: string | null;
     };
     ChangePasswordRequest: {
-      password?: string;
+      password: string;
     };
     AssignRoleRequest: {
       /** Format: uuid */
@@ -2848,36 +2941,44 @@ export interface components {
     };
     AssignmentView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      accountId?: string;
+      accountId: string;
       /** Format: uuid */
-      roleId?: string;
+      roleId: string;
+      roleCode: string;
+      roleName: string;
       /** @enum {string} */
-      scopeType?: "ORGANIZATION" | "BRANCH" | "WAREHOUSE";
+      scopeType: "ORGANIZATION" | "BRANCH" | "WAREHOUSE";
       /** Format: uuid */
-      scopeId?: string;
+      scopeId: string;
+      scopeCode: string;
+      scopeName: string;
       /** Format: uuid */
-      grantedBy?: string;
+      grantedBy: string | null;
       /** Format: date-time */
-      grantedAt?: string;
+      grantedAt: string;
     };
     RevocationView: {
       /** Format: int32 */
-      sessionsEnded?: number;
+      sessionsEnded: number;
     };
     CreateUomRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
     };
     CreateTaxCodeRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
-      rate: number;
+      name: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      rate: string;
       priceInclusive?: boolean;
       /** Format: uuid */
       inputAccountId?: string;
@@ -2888,7 +2989,7 @@ export interface components {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       legalName?: string;
       /** @enum {string} */
       supplierKind?: "INDIVIDUAL" | "COMPANY";
@@ -2916,9 +3017,10 @@ export interface components {
       notes?: string;
     };
     CreateSupplierContactRequest: {
-      name?: string;
+      name: string;
       designation?: string;
       phone?: string;
+      /** Format: email */
       email?: string;
       primary?: boolean;
     };
@@ -2936,7 +3038,11 @@ export interface components {
       branchId: string;
       /** Format: uuid */
       supplierId: string;
-      amount: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
       /** @enum {string} */
       paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
       reference?: string;
@@ -2950,27 +3056,34 @@ export interface components {
     };
     SupplierPaymentResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      supplierId?: string;
-      paymentNo?: string;
-      amount?: number;
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      paymentNo: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
       /** @enum {string} */
-      paymentMethod?: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
-      reference?: string;
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
+      reference: string | null;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** @enum {string} */
-      paidDocumentType?: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE";
+      paidDocumentType: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE";
       /** Format: uuid */
-      paidDocumentId?: string;
+      paidDocumentId: string;
     };
     RecordSupplierInvoiceRequest: {
       /** Format: uuid */
@@ -2979,7 +3092,7 @@ export interface components {
       branchId: string;
       /** Format: uuid */
       supplierId: string;
-      supplierInvoiceNo?: string;
+      supplierInvoiceNo: string;
       /** Format: date */
       invoiceDate: string;
       /** Format: date */
@@ -2987,55 +3100,90 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["SupplierInvoiceLineItemRequest"][];
+      lines: components["schemas"]["SupplierInvoiceLineItemRequest"][];
     };
     SupplierInvoiceLineItemRequest: {
       /** Format: uuid */
       goodsReceiptLineId: string;
-      quantity: number;
-      unitCost: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       /** Format: uuid */
       taxCodeId?: string;
     };
     SupplierInvoiceLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      goodsReceiptLineId?: string;
+      goodsReceiptLineId: string;
+      /** Format: uuid */
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: int32 */
-      lineNo?: number;
-      quantity?: number;
-      unitCost?: number;
+      lineNo: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       /** Format: uuid */
-      taxCodeId?: string;
-      taxRate?: number;
-      priceInclusive?: boolean;
-      taxAmount?: number;
+      taxCodeId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      taxRate: string;
+      priceInclusive: boolean;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      taxAmount: string;
     };
     SupplierInvoiceResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      supplierId?: string;
-      invoiceNo?: string;
-      supplierInvoiceNo?: string;
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      invoiceNo: string;
+      supplierInvoiceNo: string;
       /** Format: date */
-      invoiceDate?: string;
+      invoiceDate: string;
       /** Format: date */
-      dueDate?: string;
+      dueDate: string;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** @enum {string} */
-      paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID";
-      amountOutstanding?: number;
-      lines?: components["schemas"]["SupplierInvoiceLineResponse"][];
+      paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amountOutstanding: string;
+      lines: components["schemas"]["SupplierInvoiceLineResponse"][];
     };
     CreateSalesOrderRequest: {
       /** Format: uuid */
@@ -3051,19 +3199,27 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["SalesOrderLineItemRequest"][];
+      lines: components["schemas"]["SalesOrderLineItemRequest"][];
     };
     SalesOrderLineItemRequest: {
       /** Format: uuid */
       productId: string;
       /** Format: uuid */
       uomId: string;
-      quantity: number;
-      unitPrice?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice?: string;
     };
     NewCustomerRequest: {
-      name?: string;
-      phone?: string;
+      name: string;
+      phone: string;
       /** @enum {string} */
       priceCategory?: "BULK" | "RETAIL" | "KHUCHRA";
     };
@@ -3072,8 +3228,16 @@ export interface components {
       productId: string;
       /** Format: uuid */
       uomId: string;
-      quantity: number;
-      unitPrice?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice?: string;
     };
     QuickSaleRequest: {
       /** Format: uuid */
@@ -3090,110 +3254,155 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["QuickSaleLineItemRequest"][];
-      amountPaidNow?: number;
+      lines: components["schemas"]["QuickSaleLineItemRequest"][];
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amountPaidNow?: string;
       /** @enum {string} */
       paymentMethod?: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
       reference?: string;
     };
     CustomerReceiptResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      customerId?: string;
-      receiptNo?: string;
-      amount?: number;
+      customerId: string;
+      customerCode: string;
+      customerName: string;
+      receiptNo: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
       /** @enum {string} */
-      paymentMethod?: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
-      reference?: string;
+      paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
+      reference: string | null;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** @enum {string} */
-      paidDocumentType?: "SALES_INVOICE";
+      paidDocumentType: "SALES_INVOICE";
       /** Format: uuid */
-      paidDocumentId?: string;
+      paidDocumentId: string;
     };
     DeliveryLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      salesOrderLineId?: string;
+      salesOrderLineId: string;
       /** Format: int32 */
-      lineNo?: number;
+      lineNo: number;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
+      uomId: string;
+      uomCode: string;
       /** Format: uuid */
-      batchId?: string;
-      quantity?: number;
-      unitCost?: number;
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
     };
     DeliveryResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
+      warehouseCode: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
+      customerCode: string;
+      customerName: string;
       /** Format: uuid */
-      salesOrderId?: string;
-      deliveryNo?: string;
+      salesOrderId: string;
+      deliveryNo: string;
       /** Format: uuid */
-      reversalOfId?: string;
+      reversalOfId: string | null;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
-      lines?: components["schemas"]["DeliveryLineResponse"][];
+      createdAt: string;
+      lines: components["schemas"]["DeliveryLineResponse"][];
     };
     QuickSaleResponse: {
-      order?: components["schemas"]["SalesOrderResponse"];
-      delivery?: components["schemas"]["DeliveryResponse"];
-      invoice?: components["schemas"]["SalesInvoiceResponse"];
-      receipt?: components["schemas"]["CustomerReceiptResponse"];
+      order: components["schemas"]["SalesOrderResponse"];
+      delivery: components["schemas"]["DeliveryResponse"];
+      invoice: components["schemas"]["SalesInvoiceResponse"];
+      receipt: components["schemas"]["CustomerReceiptResponse"] | null;
     };
     SalesInvoiceLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      deliveryLineId?: string;
+      deliveryLineId: string;
+      /** Format: uuid */
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: int32 */
-      lineNo?: number;
-      quantity?: number;
-      unitPrice?: number;
+      lineNo: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice: string;
     };
     SalesInvoiceResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      customerId?: string;
-      invoiceNo?: string;
+      customerId: string;
+      customerCode: string;
+      customerName: string;
+      invoiceNo: string;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** @enum {string} */
-      paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID";
-      amountOutstanding?: number;
-      lines?: components["schemas"]["SalesInvoiceLineResponse"][];
+      paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amountOutstanding: string;
+      lines: components["schemas"]["SalesInvoiceLineResponse"][];
     };
     RecordSalesInvoiceRequest: {
       /** Format: uuid */
@@ -3205,13 +3414,21 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["SalesInvoiceLineItemRequest"][];
+      lines: components["schemas"]["SalesInvoiceLineItemRequest"][];
     };
     SalesInvoiceLineItemRequest: {
       /** Format: uuid */
       deliveryLineId: string;
-      quantity: number;
-      unitPrice?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice?: string;
     };
     CreateRecurringOrderTemplateRequest: {
       /** Format: uuid */
@@ -3229,15 +3446,15 @@ export interface components {
       /** Format: date */
       endsOn?: string;
       memo?: string;
-      slots?: components["schemas"]["DeliverySlotRequest"][];
+      slots: components["schemas"]["DeliverySlotRequest"][];
     };
     PrepareDraftsRequest: {
       /** Format: date */
       date: string;
-      templateIds?: string[];
+      templateIds: string[];
     };
     PreparedDraftsResponse: {
-      orders?: components["schemas"]["SalesOrderResponse"][];
+      orders: components["schemas"]["SalesOrderResponse"][];
     };
     CreatePurchaseOrderRequest: {
       /** Format: uuid */
@@ -3249,45 +3466,71 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["PurchaseOrderLineItemRequest"][];
+      lines: components["schemas"]["PurchaseOrderLineItemRequest"][];
     };
     PurchaseOrderLineItemRequest: {
       /** Format: uuid */
       productId: string;
       /** Format: uuid */
       uomId: string;
-      quantity: number;
-      unitCost: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       /** Format: uuid */
       taxCodeId?: string;
     };
     PurchaseOrderLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: int32 */
-      lineNo?: number;
+      lineNo: number;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
-      orderedQuantity?: number;
-      receivedQuantity?: number;
-      unitCost?: number;
+      uomId: string;
+      uomCode: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      orderedQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      receivedQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       /** Format: uuid */
-      taxCodeId?: string;
+      taxCodeId: string | null;
     };
     PurchaseOrderResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      supplierId?: string;
-      poNo?: string;
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      poNo: string;
       /** @enum {string} */
-      status?:
+      status:
         | "DRAFT"
         | "APPROVED"
         | "PARTIALLY_RECEIVED"
@@ -3295,17 +3538,17 @@ export interface components {
         | "CLOSED"
         | "CANCELLED";
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: int64 */
-      version?: number;
-      lines?: components["schemas"]["PurchaseOrderLineResponse"][];
+      version: number;
+      lines: components["schemas"]["PurchaseOrderLineResponse"][];
     };
     CreateProductRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       description?: string;
       /** Format: uuid */
       categoryId?: string;
@@ -3318,12 +3561,20 @@ export interface components {
       brand?: string;
       barcode?: string;
       manufacturer?: string;
-      netWeight?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      netWeight?: string;
       packSize?: string;
       countryOfOrigin?: string;
-      reorderPoint?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      reorderPoint?: string;
       attributes?: {
-        [key: string]: Record<string, never>;
+        [key: string]: unknown;
       };
       batchTracked?: boolean;
       /** Format: int32 */
@@ -3334,22 +3585,30 @@ export interface components {
       fromUomId: string;
       /** Format: uuid */
       toUomId: string;
-      factor: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      factor: string;
     };
     UomConversionView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
       /** Format: uuid */
-      fromUomId?: string;
+      fromUomId: string;
       /** Format: uuid */
-      toUomId?: string;
-      factor?: number;
+      toUomId: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      factor: string;
     };
     CreateOrganizationRequest: {
       code: string;
-      name?: string;
+      name: string;
       legalName?: string;
       bin?: string;
       baseCurrency?: string;
@@ -3367,13 +3626,21 @@ export interface components {
       /** @enum {string} */
       sourceDocType?: "MANUAL" | "OPENING_BALANCE";
       memo?: string;
-      lines?: components["schemas"]["JournalLineRequest"][];
+      lines: components["schemas"]["JournalLineRequest"][];
     };
     JournalLineRequest: {
       /** Format: uuid */
       accountId: string;
-      debit?: number;
-      credit?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      debit?: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      credit?: string;
       /** Format: uuid */
       customerId?: string;
       /** Format: uuid */
@@ -3383,54 +3650,64 @@ export interface components {
       /** Format: uuid */
       costCenterId?: string;
       dimensions?: {
-        [key: string]: Record<string, never>;
+        [key: string]: unknown;
       };
       description?: string;
     };
     JournalEntryView: {
       /** Format: uuid */
-      id?: string;
-      entryNo?: string;
+      id: string;
+      entryNo: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string | null;
       /** Format: uuid */
-      fiscalPeriodId?: string;
+      fiscalPeriodId: string;
       /** Format: date-time */
-      occurredAt?: string;
-      sourceDocType?: string;
+      occurredAt: string;
+      sourceDocType: string;
       /** Format: uuid */
-      sourceDocId?: string;
+      sourceDocId: string | null;
       /** Format: uuid */
-      reversalOfId?: string;
-      memo?: string;
+      reversalOfId: string | null;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
-      lines?: components["schemas"]["JournalLineView"][];
+      createdAt: string;
+      lines: components["schemas"]["JournalLineView"][];
     };
     JournalLineView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: int32 */
-      lineNo?: number;
+      lineNo: number;
       /** Format: uuid */
-      accountId?: string;
-      debit?: number;
-      credit?: number;
-      currencyCode?: string;
+      accountId: string;
+      accountCode: string;
+      accountName: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      debit: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      credit: string;
+      currencyCode: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string | null;
       /** Format: uuid */
-      supplierId?: string;
+      supplierId: string | null;
       /** Format: uuid */
-      projectId?: string;
+      projectId: string | null;
       /** Format: uuid */
-      costCenterId?: string;
-      dimensions?: {
-        [key: string]: Record<string, never>;
+      costCenterId: string | null;
+      dimensions: {
+        [key: string]: unknown;
       };
-      description?: string;
+      description: string | null;
     };
     ReverseJournalEntryRequest: {
       /** Format: date-time */
@@ -3441,7 +3718,11 @@ export interface components {
       productId: string;
       /** Format: uuid */
       batchId?: string;
-      quantity: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
       /** Format: uuid */
       fromWarehouseId: string;
       /** Format: uuid */
@@ -3451,26 +3732,38 @@ export interface components {
     };
     StockMovementView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
       /** Format: uuid */
-      batchId?: string;
-      quantity?: number;
-      unitCost?: number;
-      totalCost?: number;
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      totalCost: string | null;
       /** @enum {string} */
-      movementType?:
+      movementType:
         | "RECEIPT"
         | "ISSUE"
         | "ADJUSTMENT_IN"
         | "ADJUSTMENT_OUT"
         | "TRANSFER_IN"
         | "TRANSFER_OUT";
-      /** @enum {string} */
-      reasonCode?:
+      /** @enum {string|null} */
+      reasonCode:
         | "WASTAGE"
         | "DAMAGE"
         | "PROCESS_LOSS"
@@ -3479,26 +3772,27 @@ export interface components {
         | "OPENING_BALANCE"
         | "CUSTOMER_RETURN"
         | "RECOUNT"
-        | "OTHER";
-      reasonDetail?: string;
-      sourceDocType?: string;
+        | "OTHER"
+        | null;
+      reasonDetail: string | null;
+      sourceDocType: string;
       /** Format: uuid */
-      sourceDocId?: string;
+      sourceDocId: string;
       /** Format: date-time */
-      occurredAt?: string;
+      occurredAt: string;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** Format: uuid */
-      createdBy?: string;
+      createdBy: string | null;
     };
     TransferResultView: {
-      out?: components["schemas"]["StockMovementView"];
-      in?: components["schemas"]["StockMovementView"];
+      out: components["schemas"]["StockMovementView"];
+      in: components["schemas"]["StockMovementView"];
     };
     CreateBatchRequest: {
       /** Format: uuid */
       productId: string;
-      batchNo?: string;
+      batchNo: string;
       /** Format: date */
       manufacturedOn?: string;
       /** Format: date */
@@ -3506,18 +3800,18 @@ export interface components {
     };
     BatchView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      productId?: string;
-      batchNo?: string;
+      productId: string;
+      batchNo: string;
       /** Format: date */
-      manufacturedOn?: string;
+      manufacturedOn: string | null;
       /** Format: date */
-      expiresOn?: string;
+      expiresOn: string | null;
       /** @enum {string} */
-      status?: "ACTIVE" | "EXPIRED" | "BLOCKED";
+      status: "ACTIVE" | "EXPIRED" | "BLOCKED";
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     AdjustStockRequest: {
       /** Format: uuid */
@@ -3526,8 +3820,16 @@ export interface components {
       productId: string;
       /** Format: uuid */
       batchId?: string;
-      quantity: number;
-      unitCost: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       /** @enum {string} */
       reasonCode:
         | "WASTAGE"
@@ -3548,8 +3850,16 @@ export interface components {
       purchaseOrderLineId: string;
       /** Format: uuid */
       uomId: string;
-      quantity: number;
-      unitCost: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       batchNo?: string;
       /** Format: date */
       manufacturedOn?: string;
@@ -3564,46 +3874,61 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["GoodsReceiptLineItemRequest"][];
+      lines: components["schemas"]["GoodsReceiptLineItemRequest"][];
     };
     GoodsReceiptLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      purchaseOrderLineId?: string;
+      purchaseOrderLineId: string;
       /** Format: int32 */
-      lineNo?: number;
+      lineNo: number;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
+      uomId: string;
+      uomCode: string;
       /** Format: uuid */
-      batchId?: string;
-      quantity?: number;
-      unitCost?: number;
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
     };
     GoodsReceiptResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
+      warehouseCode: string;
       /** Format: uuid */
-      supplierId?: string;
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
       /** Format: uuid */
-      purchaseOrderId?: string;
-      grnNo?: string;
+      purchaseOrderId: string;
+      grnNo: string;
       /** Format: uuid */
-      reversalOfId?: string;
+      reversalOfId: string | null;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
-      lines?: components["schemas"]["GoodsReceiptLineResponse"][];
+      createdAt: string;
+      lines: components["schemas"]["GoodsReceiptLineResponse"][];
     };
     ReverseGoodsReceiptRequest: {
       /** Format: date-time */
@@ -3617,47 +3942,55 @@ export interface components {
     };
     FiscalPeriodView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      fiscalYearId?: string;
+      fiscalYearId: string;
       /** Format: int32 */
-      periodNo?: number;
+      periodNo: number;
       /** Format: date */
-      startsOn?: string;
+      startsOn: string;
       /** Format: date */
-      endsOn?: string;
+      endsOn: string;
       /** @enum {string} */
-      status?: "OPEN" | "CLOSED";
+      status: "OPEN" | "CLOSED";
       /** Format: date-time */
-      closedAt?: string;
+      closedAt: string | null;
       /** Format: uuid */
-      closedBy?: string;
+      closedBy: string | null;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
     FiscalYearView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
-      label?: string;
+      organizationId: string;
+      label: string;
       /** Format: date */
-      startsOn?: string;
+      startsOn: string;
       /** Format: date */
-      endsOn?: string;
+      endsOn: string;
       /** @enum {string} */
-      status?: "OPEN" | "CLOSED";
+      status: "OPEN" | "CLOSED";
       /** Format: int64 */
-      version?: number;
-      periods?: components["schemas"]["FiscalPeriodView"][];
+      version: number;
+      periods: components["schemas"]["FiscalPeriodView"][];
     };
     DirectPurchaseLineItemRequest: {
       /** Format: uuid */
       productId: string;
       /** Format: uuid */
       uomId: string;
-      quantity: number;
-      unitCost: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
       batchNo?: string;
       /** Format: date */
       manufacturedOn?: string;
@@ -3676,48 +4009,71 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["DirectPurchaseLineItemRequest"][];
+      lines: components["schemas"]["DirectPurchaseLineItemRequest"][];
     };
     DirectPurchaseLineResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: int32 */
-      lineNo?: number;
+      lineNo: number;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
+      uomId: string;
+      uomCode: string;
       /** Format: uuid */
-      batchId?: string;
-      quantity?: number;
-      unitCost?: number;
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
     };
     DirectPurchaseResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
+      warehouseCode: string;
       /** Format: uuid */
-      supplierId?: string;
-      referenceNo?: string;
+      supplierId: string;
+      supplierCode: string;
+      supplierName: string;
+      referenceNo: string;
       /** Format: date-time */
-      occurredAt?: string;
-      memo?: string;
+      occurredAt: string;
+      memo: string | null;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
       /** @enum {string} */
-      paymentStatus?: "UNPAID" | "PARTIALLY_PAID" | "PAID";
-      amountOutstanding?: number;
-      lines?: components["schemas"]["DirectPurchaseLineResponse"][];
+      paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amountOutstanding: string;
+      lines: components["schemas"]["DirectPurchaseLineResponse"][];
     };
     DeliveryLineItemRequest: {
       /** Format: uuid */
       salesOrderLineId: string;
-      quantity: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
     };
     RecordDeliveryRequest: {
       /** Format: uuid */
@@ -3725,7 +4081,7 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
-      lines?: components["schemas"]["DeliveryLineItemRequest"][];
+      lines: components["schemas"]["DeliveryLineItemRequest"][];
     };
     ReverseDeliveryRequest: {
       /** Format: date-time */
@@ -3735,7 +4091,7 @@ export interface components {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       legalName?: string;
       bin?: string;
       /** @enum {string} */
@@ -3750,7 +4106,11 @@ export interface components {
       priceCategory?: "BULK" | "RETAIL" | "KHUCHRA";
       /** Format: uuid */
       assignedTo?: string;
-      creditLimit?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      creditLimit?: string;
       /** Format: int32 */
       paymentTermsDays?: number;
       notes?: string;
@@ -3763,9 +4123,10 @@ export interface components {
       notes?: string;
     };
     CreateCustomerContactRequest: {
-      name?: string;
+      name: string;
       designation?: string;
       phone?: string;
+      /** Format: email */
       email?: string;
       primary?: boolean;
     };
@@ -3783,7 +4144,11 @@ export interface components {
       branchId: string;
       /** Format: uuid */
       customerId: string;
-      amount: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
       /** @enum {string} */
       paymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
       reference?: string;
@@ -3804,63 +4169,75 @@ export interface components {
       productId: string;
       /** Format: uuid */
       uomId: string;
-      unitPrice: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice: string;
       /** Format: date-time */
       effectiveFrom?: string;
     };
     CustomerPriceResponse: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      organizationId?: string;
+      organizationId: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
-      unitPrice?: number;
+      uomId: string;
+      uomCode: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice: string;
       /** Format: date-time */
-      effectiveFrom?: string;
+      effectiveFrom: string;
       /** Format: date-time */
-      createdAt?: string;
+      createdAt: string;
     };
     CreateCategoryRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       description?: string;
     };
     CreateBranchRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       address?: components["schemas"]["Address"];
       phone?: string;
+      /** Format: email */
       email?: string;
     };
     RefreshRequest: {
-      refreshToken?: string;
+      refreshToken: string;
     };
     TokenResponse: {
-      accessToken?: string;
-      refreshToken?: string;
-      tokenType?: string;
+      accessToken: string;
+      refreshToken: string;
+      tokenType: string;
       /** Format: uuid */
-      accountId?: string;
-      displayName?: string;
+      accountId: string;
+      displayName: string;
     };
     LoginRequest: {
-      username?: string;
-      password?: string;
+      username: string;
+      password: string;
     };
     CreateAccountRequest: {
       /** Format: uuid */
       organizationId: string;
       code: string;
-      name?: string;
+      name: string;
       /** @enum {string} */
       accountType: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
       /** @enum {string} */
@@ -3894,253 +4271,434 @@ export interface components {
         | "DEPRECIATION_EXPENSE";
     };
     CursorPageUserView: {
-      items?: components["schemas"]["UserView"][];
-      nextCursor?: string;
+      items: components["schemas"]["UserView"][];
+      nextCursor: string | null;
     };
     CursorPageUomView: {
-      items?: components["schemas"]["UomView"][];
-      nextCursor?: string;
+      items: components["schemas"]["UomView"][];
+      nextCursor: string | null;
     };
     CursorPageTaxCodeView: {
-      items?: components["schemas"]["TaxCodeView"][];
-      nextCursor?: string;
+      items: components["schemas"]["TaxCodeView"][];
+      nextCursor: string | null;
     };
     CursorPageSupplierView: {
-      items?: components["schemas"]["SupplierView"][];
-      nextCursor?: string;
+      items: components["schemas"]["SupplierView"][];
+      nextCursor: string | null;
     };
     SupplierStatementLineResponse: {
       /** Format: date-time */
-      occurredAt?: string;
-      documentType?: string;
+      occurredAt: string;
+      documentType: string;
       /** Format: uuid */
-      documentId?: string;
-      reference?: string;
-      amount?: number;
-      amountOutstanding?: number;
-      settledDocumentType?: string;
+      documentId: string;
+      reference: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amountOutstanding: string | null;
+      settledDocumentType: string | null;
       /** Format: uuid */
-      settledDocumentId?: string;
+      settledDocumentId: string | null;
+    };
+    CursorPageSupplierPaymentResponse: {
+      items: components["schemas"]["SupplierPaymentResponse"][];
+      nextCursor: string | null;
+    };
+    CursorPageSupplierInvoiceResponse: {
+      items: components["schemas"]["SupplierInvoiceResponse"][];
+      nextCursor: string | null;
     };
     PriceSuggestionResponse: {
-      unitPrice?: number;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitPrice: string;
       /** @enum {string} */
-      source?: "CUSTOMER" | "CATALOG";
+      source: "CUSTOMER" | "CATALOG";
     };
-    SalesOrderPage: {
-      entries?: components["schemas"]["SalesOrderResponse"][];
-      /** Format: date-time */
-      nextCursorOccurredAt?: string;
-      /** Format: uuid */
-      nextCursorId?: string;
+    CursorPageSalesOrderResponse: {
+      items: components["schemas"]["SalesOrderResponse"][];
+      nextCursor: string | null;
+    };
+    CursorPageSalesInvoiceResponse: {
+      items: components["schemas"]["SalesInvoiceResponse"][];
+      nextCursor: string | null;
     };
     CursorPageRoleView: {
-      items?: components["schemas"]["RoleView"][];
-      nextCursor?: string;
+      items: components["schemas"]["RoleView"][];
+      nextCursor: string | null;
     };
     CursorPageRecurringOrderTemplateResponse: {
-      items?: components["schemas"]["RecurringOrderTemplateResponse"][];
-      nextCursor?: string;
+      items: components["schemas"]["RecurringOrderTemplateResponse"][];
+      nextCursor: string | null;
     };
     DueDeliveryResponse: {
       /** Format: uuid */
-      templateId?: string;
+      templateId: string;
       /** Format: uuid */
-      customerId?: string;
+      customerId: string;
+      customerCode: string;
+      customerName: string;
       /** Format: uuid */
-      branchId?: string;
+      branchId: string;
+      branchCode: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
+      warehouseCode: string;
       /** Format: date */
-      date?: string;
-      lines?: components["schemas"]["Line"][];
+      date: string;
+      lines: components["schemas"]["Line"][];
       /** Format: uuid */
-      orderId?: string;
-      orderNo?: string;
-      /** @enum {string} */
-      orderStatus?:
+      orderId: string | null;
+      orderNo: string | null;
+      /** @enum {string|null} */
+      orderStatus:
         | "DRAFT"
         | "CONFIRMED"
         | "PARTIALLY_DELIVERED"
         | "DELIVERED"
         | "CLOSED"
-        | "CANCELLED";
+        | "CANCELLED"
+        | null;
     };
     Line: {
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      uomId?: string;
-      quantity?: number;
-      suggestedUnitPrice?: number;
-      /** @enum {string} */
-      priceSource?: "CUSTOMER" | "CATALOG";
+      uomId: string;
+      uomCode: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      suggestedUnitPrice: string | null;
+      /** @enum {string|null} */
+      priceSource: "CUSTOMER" | "CATALOG" | null;
     };
-    PurchaseOrderPage: {
-      entries?: components["schemas"]["PurchaseOrderResponse"][];
-      /** Format: date-time */
-      nextCursorOccurredAt?: string;
-      /** Format: uuid */
-      nextCursorId?: string;
+    CursorPagePurchaseOrderResponse: {
+      items: components["schemas"]["PurchaseOrderResponse"][];
+      nextCursor: string | null;
     };
     CursorPageProductView: {
-      items?: components["schemas"]["ProductView"][];
-      nextCursor?: string;
+      items: components["schemas"]["ProductView"][];
+      nextCursor: string | null;
     };
     GrantView: {
-      permission?: string;
+      permission: string;
       /** @enum {string} */
-      scopeType?: "ORGANIZATION" | "BRANCH" | "WAREHOUSE";
+      scopeType: "ORGANIZATION" | "BRANCH" | "WAREHOUSE";
       /** Format: uuid */
-      scopeId?: string;
+      scopeId: string;
     };
     MeView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** @enum {string} */
-      type?: "STAFF" | "CUSTOMER" | "PARTNER";
-      displayName?: string;
-      superAdmin?: boolean;
-      grants?: components["schemas"]["GrantView"][];
-      permissions?: string[];
+      type: "STAFF" | "CUSTOMER" | "PARTNER";
+      displayName: string;
+      superAdmin: boolean;
+      organization: components["schemas"]["OrganizationRef"] | null;
+      grants: components["schemas"]["GrantView"][];
+      permissions: string[];
+    };
+    OrganizationRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
     };
     SessionView: {
       /** Format: uuid */
-      id?: string;
-      device?: string;
-      lastSeenFrom?: string;
+      id: string;
+      device: string | null;
+      lastSeenFrom: string | null;
       /** Format: date-time */
-      signedInAt?: string;
+      signedInAt: string;
       /** Format: date-time */
-      lastUsedAt?: string;
+      lastUsedAt: string | null;
       /** Format: date-time */
-      expiresAt?: string;
+      expiresAt: string;
     };
     TrialBalanceRow: {
       /** Format: uuid */
-      accountId?: string;
-      accountCode?: string;
-      accountName?: string;
+      accountId: string;
+      accountCode: string;
+      accountName: string;
       /** @enum {string} */
-      accountType?: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+      accountType: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
       /** @enum {string} */
-      normalBalance?: "DEBIT" | "CREDIT";
-      debitTotal?: number;
-      creditTotal?: number;
-      net?: number;
+      normalBalance: "DEBIT" | "CREDIT";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      debitTotal: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      creditTotal: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      net: string;
     };
     AccountBalanceView: {
       /** Format: uuid */
-      accountId?: string;
+      accountId: string;
       /** Format: date-time */
-      asOf?: string;
-      balance?: number;
+      asOf: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      balance: string;
     };
-    ReservationPage: {
-      entries?: components["schemas"]["StockReservationView"][];
-      /** Format: date-time */
-      nextCursorCreatedAt?: string;
-      /** Format: uuid */
-      nextCursorId?: string;
+    CursorPageJournalEntryView: {
+      items: components["schemas"]["JournalEntryView"][];
+      nextCursor: string | null;
+    };
+    CursorPageStockReservationView: {
+      items: components["schemas"]["StockReservationView"][];
+      nextCursor: string | null;
     };
     StockReservationView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
       /** Format: uuid */
-      batchId?: string;
-      quantity?: number;
-      quantityConsumed?: number;
-      remaining?: number;
-      sourceDocType?: string;
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantityConsumed: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      remaining: string;
+      sourceDocType: string;
       /** Format: uuid */
-      sourceDocId?: string;
+      sourceDocId: string;
       /** Format: uuid */
-      sourceDocLineId?: string;
+      sourceDocLineId: string;
       /** @enum {string} */
-      status?: "ACTIVE" | "CONSUMED" | "RELEASED" | "EXPIRED";
+      status: "ACTIVE" | "CONSUMED" | "RELEASED" | "EXPIRED";
       /** Format: date-time */
-      expiresAt?: string;
+      expiresAt: string;
       /** Format: int64 */
-      version?: number;
+      version: number;
     };
-    MovementPage: {
-      entries?: components["schemas"]["StockMovementView"][];
-      /** Format: date-time */
-      nextCursorOccurredAt?: string;
+    CursorPageStockMovementListView: {
+      items: components["schemas"]["StockMovementListView"][];
+      nextCursor: string | null;
+    };
+    StockMovementListView: {
       /** Format: uuid */
-      nextCursorId?: string;
+      id: string;
+      /** Format: uuid */
+      warehouseId: string;
+      /** Format: uuid */
+      productId: string;
+      productCode: string;
+      productName: string;
+      /** Format: uuid */
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unitCost: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      totalCost: string | null;
+      /** @enum {string} */
+      movementType:
+        | "RECEIPT"
+        | "ISSUE"
+        | "ADJUSTMENT_IN"
+        | "ADJUSTMENT_OUT"
+        | "TRANSFER_IN"
+        | "TRANSFER_OUT";
+      /** @enum {string|null} */
+      reasonCode:
+        | "WASTAGE"
+        | "DAMAGE"
+        | "PROCESS_LOSS"
+        | "EXPIRY"
+        | "THEFT"
+        | "OPENING_BALANCE"
+        | "CUSTOMER_RETURN"
+        | "RECOUNT"
+        | "OTHER"
+        | null;
+      reasonDetail: string | null;
+      sourceDocType: string;
+      /** Format: uuid */
+      sourceDocId: string;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
     };
     CursorPageBatchView: {
-      items?: components["schemas"]["BatchView"][];
-      nextCursor?: string;
+      items: components["schemas"]["BatchView"][];
+      nextCursor: string | null;
     };
-    StockBalanceView: {
+    CursorPageStockBalanceListView: {
+      items: components["schemas"]["StockBalanceListView"][];
+      nextCursor: string | null;
+    };
+    StockBalanceListView: {
       /** Format: uuid */
-      warehouseId?: string;
+      warehouseId: string;
       /** Format: uuid */
-      productId?: string;
+      productId: string;
+      productCode: string;
+      productName: string;
       /** Format: uuid */
-      batchId?: string;
-      quantityOnHand?: number;
-      quantityReserved?: number;
-      avgUnitCost?: number;
-      totalValue?: number;
+      batchId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantityOnHand: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      quantityReserved: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      avgUnitCost: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      totalValue: string | null;
       /** Format: int64 */
-      version?: number;
+      version: number;
+    };
+    CursorPageGoodsReceiptResponse: {
+      items: components["schemas"]["GoodsReceiptResponse"][];
+      nextCursor: string | null;
+    };
+    CursorPageDirectPurchaseResponse: {
+      items: components["schemas"]["DirectPurchaseResponse"][];
+      nextCursor: string | null;
+    };
+    CursorPageDeliveryResponse: {
+      items: components["schemas"]["DeliveryResponse"][];
+      nextCursor: string | null;
     };
     CursorPageCustomerView: {
-      items?: components["schemas"]["CustomerView"][];
-      nextCursor?: string;
+      items: components["schemas"]["CustomerView"][];
+      nextCursor: string | null;
     };
     CustomerStatementLineResponse: {
       /** Format: date-time */
-      occurredAt?: string;
-      documentType?: string;
+      occurredAt: string;
+      documentType: string;
       /** Format: uuid */
-      documentId?: string;
-      reference?: string;
-      amount?: number;
-      amountOutstanding?: number;
-      settledDocumentType?: string;
+      documentId: string;
+      reference: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amountOutstanding: string | null;
+      settledDocumentType: string | null;
       /** Format: uuid */
-      settledDocumentId?: string;
+      settledDocumentId: string | null;
     };
     CursorPageCustomerInteractionView: {
-      items?: components["schemas"]["CustomerInteractionView"][];
-      nextCursor?: string;
+      items: components["schemas"]["CustomerInteractionView"][];
+      nextCursor: string | null;
+    };
+    CursorPageCustomerReceiptResponse: {
+      items: components["schemas"]["CustomerReceiptResponse"][];
+      nextCursor: string | null;
     };
     CursorPageCategoryView: {
-      items?: components["schemas"]["CategoryView"][];
-      nextCursor?: string;
+      items: components["schemas"]["CategoryView"][];
+      nextCursor: string | null;
     };
     AuditEntryView: {
       /** Format: uuid */
-      id?: string;
+      id: string;
       /** Format: date-time */
-      occurredAt?: string;
+      occurredAt: string;
       /** Format: uuid */
-      actorId?: string;
-      action?: string;
-      entityType?: string;
+      actorId: string | null;
+      action: string;
+      entityType: string;
       /** Format: uuid */
-      entityId?: string;
+      entityId: string | null;
       /** Format: uuid */
-      branchId?: string;
-      correlationId?: string;
-      reason?: string;
+      branchId: string | null;
+      correlationId: string | null;
+      reason: string | null;
     };
-    Page: {
-      entries?: components["schemas"]["AuditEntryView"][];
-      /** Format: uuid */
-      nextCursor?: string;
+    CursorPageAuditEntryView: {
+      items: components["schemas"]["AuditEntryView"][];
+      nextCursor: string | null;
     };
     CursorPageAccountView: {
-      items?: components["schemas"]["AccountView"][];
-      nextCursor?: string;
+      items: components["schemas"]["AccountView"][];
+      nextCursor: string | null;
+    };
+    ErrorDetail: {
+      field: string | null;
+      issue: string;
+    };
+    ErrorResponse: {
+      code: string;
+      message: string;
+      correlationId: string;
+      /** Format: date-time */
+      timestamp: string;
+      details?: components["schemas"]["ErrorDetail"][];
     };
   };
   responses: never;
@@ -4151,7 +4709,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  get: {
+  getWarehousesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4171,13 +4729,94 @@ export interface operations {
           "application/json": components["schemas"]["WarehouseView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update: {
+  putWarehousesById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4199,9 +4838,108 @@ export interface operations {
           "application/json": components["schemas"]["WarehouseView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_1: {
+  getUomsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4221,13 +4959,94 @@ export interface operations {
           "application/json": components["schemas"]["UomView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_1: {
+  putUomsById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4249,9 +5068,108 @@ export interface operations {
           "application/json": components["schemas"]["UomView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_2: {
+  getTaxCodesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4271,13 +5189,94 @@ export interface operations {
           "application/json": components["schemas"]["TaxCodeView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_2: {
+  putTaxCodesById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4299,13 +5298,112 @@ export interface operations {
           "application/json": components["schemas"]["TaxCodeView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_3: {
+  putSuppliersBySupplierIdContactsByContactId: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         supplierId: string;
@@ -4328,9 +5426,108 @@ export interface operations {
           "application/json": components["schemas"]["SupplierContactView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  delete: {
+  deleteSuppliersBySupplierIdContactsByContactId: {
     parameters: {
       query?: never;
       header?: never;
@@ -4342,20 +5539,101 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_4: {
+  putSuppliersBySupplierIdAddressesByAddressId: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         supplierId: string;
@@ -4378,9 +5656,108 @@ export interface operations {
           "application/json": components["schemas"]["SupplierAddressView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  delete_1: {
+  deleteSuppliersBySupplierIdAddressesByAddressId: {
     parameters: {
       query?: never;
       header?: never;
@@ -4392,16 +5769,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_3: {
+  getSuppliersById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4421,13 +5879,94 @@ export interface operations {
           "application/json": components["schemas"]["SupplierView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_5: {
+  putSuppliersById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4449,13 +5988,112 @@ export interface operations {
           "application/json": components["schemas"]["SupplierView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  priceLine: {
+  putSalesOrdersByIdLinesByLineIdPrice: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -4478,9 +6116,99 @@ export interface operations {
           "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_4: {
+  getRolesById: {
     parameters: {
       query: {
         organizationId: string;
@@ -4502,15 +6230,96 @@ export interface operations {
           "application/json": components["schemas"]["RoleView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_6: {
+  putRolesById: {
     parameters: {
       query: {
         organizationId: string;
       };
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4532,9 +6341,108 @@ export interface operations {
           "application/json": components["schemas"]["RoleView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_5: {
+  getRecurringOrderTemplatesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4554,13 +6462,94 @@ export interface operations {
           "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_7: {
+  putRecurringOrderTemplatesById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4582,9 +6571,108 @@ export interface operations {
           "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_6: {
+  getProductsByProductIdPrice: {
     parameters: {
       query: {
         organizationId: string;
@@ -4606,9 +6694,90 @@ export interface operations {
           "application/json": components["schemas"]["PriceView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  set: {
+  putProductsByProductIdPrice: {
     parameters: {
       query?: never;
       header?: {
@@ -4634,9 +6803,99 @@ export interface operations {
           "application/json": components["schemas"]["PriceView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_7: {
+  getProductsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4656,13 +6915,94 @@ export interface operations {
           "application/json": components["schemas"]["ProductView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_8: {
+  putProductsById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4684,9 +7024,108 @@ export interface operations {
           "application/json": components["schemas"]["ProductView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_8: {
+  getOrganizationsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4706,13 +7145,94 @@ export interface operations {
           "application/json": components["schemas"]["OrganizationView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_9: {
+  putOrganizationsById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4734,9 +7254,108 @@ export interface operations {
           "application/json": components["schemas"]["OrganizationView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_9: {
+  getCustomersById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4756,13 +7375,94 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_10: {
+  putCustomersById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4784,13 +7484,112 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_11: {
+  putCustomersByCustomerIdInteractionsByInteractionId: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         customerId: string;
@@ -4813,9 +7612,108 @@ export interface operations {
           "application/json": components["schemas"]["CustomerInteractionView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  delete_2: {
+  deleteCustomersByCustomerIdInteractionsByInteractionId: {
     parameters: {
       query?: never;
       header?: never;
@@ -4827,20 +7725,101 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_12: {
+  putCustomersByCustomerIdContactsByContactId: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         customerId: string;
@@ -4863,9 +7842,108 @@ export interface operations {
           "application/json": components["schemas"]["CustomerContactView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  delete_3: {
+  deleteCustomersByCustomerIdContactsByContactId: {
     parameters: {
       query?: never;
       header?: never;
@@ -4877,20 +7955,101 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_13: {
+  putCustomersByCustomerIdAddressesByAddressId: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         customerId: string;
@@ -4913,9 +8072,108 @@ export interface operations {
           "application/json": components["schemas"]["CustomerAddressView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  delete_4: {
+  deleteCustomersByCustomerIdAddressesByAddressId: {
     parameters: {
       query?: never;
       header?: never;
@@ -4927,16 +8185,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_10: {
+  getCategoriesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -4956,13 +8295,94 @@ export interface operations {
           "application/json": components["schemas"]["CategoryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_14: {
+  putCategoriesById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -4984,9 +8404,108 @@ export interface operations {
           "application/json": components["schemas"]["CategoryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_11: {
+  getBranchesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -5006,13 +8525,94 @@ export interface operations {
           "application/json": components["schemas"]["BranchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_15: {
+  putBranchesById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -5034,9 +8634,108 @@ export interface operations {
           "application/json": components["schemas"]["BranchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_12: {
+  getAccountsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -5056,13 +8755,94 @@ export interface operations {
           "application/json": components["schemas"]["AccountView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  update_16: {
+  putAccountsById: {
     parameters: {
       query?: never;
-      header?: {
-        "If-Match"?: string;
+      header: {
+        "If-Match": string;
       };
       path: {
         id: string;
@@ -5084,12 +8864,113 @@ export interface operations {
           "application/json": components["schemas"]["AccountView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create: {
+  postWarehouses: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5099,8 +8980,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5108,9 +8989,90 @@ export interface operations {
           "application/json": components["schemas"]["WarehouseView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive: {
+  postWarehousesByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -5130,9 +9092,90 @@ export interface operations {
           "application/json": components["schemas"]["WarehouseView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate: {
+  postWarehousesByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -5152,9 +9195,90 @@ export interface operations {
           "application/json": components["schemas"]["WarehouseView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list: {
+  getUsers: {
     parameters: {
       query: {
         organizationId: string;
@@ -5176,14 +9300,97 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageUserView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_1: {
+  postUsers: {
     parameters: {
       query: {
         organizationId: string;
       };
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5193,8 +9400,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5202,9 +9409,90 @@ export interface operations {
           "application/json": components["schemas"]["UserView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  changePassword: {
+  postUsersByIdPassword: {
     parameters: {
       query: {
         organizationId: string;
@@ -5221,16 +9509,97 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  enable: {
+  postUsersByIdEnable: {
     parameters: {
       query: {
         organizationId: string;
@@ -5243,16 +9612,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  disable: {
+  postUsersByIdDisable: {
     parameters: {
       query: {
         organizationId: string;
@@ -5265,16 +9715,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_1: {
+  getUsersByAccountIdRoles: {
     parameters: {
       query: {
         organizationId: string;
@@ -5296,12 +9827,95 @@ export interface operations {
           "application/json": components["schemas"]["AssignmentView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  assign: {
+  postUsersByAccountIdRoles: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         accountId: string;
       };
@@ -5322,9 +9936,90 @@ export interface operations {
           "application/json": components["schemas"]["AssignmentView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  revokeSessionsFor: {
+  postUsersByAccountIdRevokeSessions: {
     parameters: {
       query: {
         organizationId: string;
@@ -5346,9 +10041,90 @@ export interface operations {
           "application/json": components["schemas"]["RevocationView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_2: {
+  getUoms: {
     parameters: {
       query?: {
         cursor?: string;
@@ -5369,12 +10145,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageUomView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_2: {
+  postUoms: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5384,8 +10243,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5393,9 +10252,90 @@ export interface operations {
           "application/json": components["schemas"]["UomView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_3: {
+  getTaxCodes: {
     parameters: {
       query?: {
         cursor?: string;
@@ -5416,12 +10356,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageTaxCodeView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_3: {
+  postTaxCodes: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5431,8 +10454,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5440,12 +10463,94 @@ export interface operations {
           "application/json": components["schemas"]["TaxCodeView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_4: {
+  getSuppliers: {
     parameters: {
       query: {
         organizationId: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -5464,12 +10569,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageSupplierView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_4: {
+  postSuppliers: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5479,8 +10667,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5488,9 +10676,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_5: {
+  getSuppliersBySupplierIdContacts: {
     parameters: {
       query?: never;
       header?: never;
@@ -5510,12 +10779,95 @@ export interface operations {
           "application/json": components["schemas"]["SupplierContactView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_5: {
+  postSuppliersBySupplierIdContacts: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         supplierId: string;
       };
@@ -5527,8 +10879,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5536,9 +10888,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierContactView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_6: {
+  getSuppliersBySupplierIdAddresses: {
     parameters: {
       query?: never;
       header?: never;
@@ -5558,12 +10991,95 @@ export interface operations {
           "application/json": components["schemas"]["SupplierAddressView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_6: {
+  postSuppliersBySupplierIdAddresses: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         supplierId: string;
       };
@@ -5575,8 +11091,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5584,9 +11100,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierAddressView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_1: {
+  postSuppliersByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -5606,9 +11203,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_1: {
+  postSuppliersByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -5628,73 +11306,98 @@ export interface operations {
           "application/json": components["schemas"]["SupplierView"];
         };
       };
-    };
-  };
-  record: {
-    parameters: {
-      query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["RecordSupplierPaymentRequest"];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SupplierPaymentResponse"];
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
-    };
-  };
-  record_1: {
-    parameters: {
-      query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
-      };
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["RecordSupplierInvoiceRequest"];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
+      /** @description No valid access token. */
+      401: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SupplierInvoiceResponse"];
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  list_7: {
+  getSupplierPayments: {
     parameters: {
       query: {
         organizationId: string;
-        status?:
-          | "DRAFT"
-          | "CONFIRMED"
-          | "PARTIALLY_DELIVERED"
-          | "DELIVERED"
-          | "CLOSED"
-          | "CANCELLED";
-        cursorOccurredAt?: string;
-        cursorId?: string;
+        branchId?: string;
+        supplierId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
         limit?: number;
       };
       header?: never;
@@ -5709,16 +11412,551 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SalesOrderPage"];
+          "application/json": components["schemas"]["CursorPageSupplierPaymentResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  create_7: {
+  postSupplierPayments: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordSupplierPaymentRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierPaymentResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  getSupplierInvoices: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        supplierId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageSupplierInvoiceResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postSupplierInvoices: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecordSupplierInvoiceRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SupplierInvoiceResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  getSalesOrders: {
+    parameters: {
+      query: {
+        organizationId: string;
+        warehouseId?: string;
+        status?:
+          | "DRAFT"
+          | "CONFIRMED"
+          | "PARTIALLY_DELIVERED"
+          | "DELIVERED"
+          | "CLOSED"
+          | "CANCELLED";
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageSalesOrderResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postSalesOrders: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -5729,8 +11967,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5738,13 +11976,103 @@ export interface operations {
           "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  confirm: {
+  postSalesOrdersByIdConfirm: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -5762,13 +12090,103 @@ export interface operations {
           "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  close: {
+  postSalesOrdersByIdClose: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -5786,13 +12204,103 @@ export interface operations {
           "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  cancel: {
+  postSalesOrdersByIdCancel: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -5810,13 +12318,103 @@ export interface operations {
           "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  sell: {
+  postSalesOrdersQuickSale: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -5827,8 +12425,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5836,13 +12434,212 @@ export interface operations {
           "application/json": components["schemas"]["QuickSaleResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  record_2: {
+  getSalesInvoices: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        customerId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageSalesInvoiceResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postSalesInvoices: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -5853,8 +12650,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5862,9 +12659,99 @@ export interface operations {
           "application/json": components["schemas"]["SalesInvoiceResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_8: {
+  getRoles: {
     parameters: {
       query: {
         organizationId: string;
@@ -5886,14 +12773,97 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageRoleView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_8: {
+  postRoles: {
     parameters: {
       query: {
         organizationId: string;
       };
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5903,8 +12873,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5912,9 +12882,90 @@ export interface operations {
           "application/json": components["schemas"]["RoleView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_2: {
+  postRolesByIdArchive: {
     parameters: {
       query: {
         organizationId: string;
@@ -5927,16 +12978,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  listFor: {
+  getRecurringOrderTemplates: {
     parameters: {
       query: {
         organizationId: string;
@@ -5959,12 +13091,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageRecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_9: {
+  postRecurringOrderTemplates: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -5974,8 +13189,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -5983,9 +13198,90 @@ export interface operations {
           "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  resume: {
+  postRecurringOrderTemplatesByIdResume: {
     parameters: {
       query?: never;
       header?: never;
@@ -6005,9 +13301,90 @@ export interface operations {
           "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  pause: {
+  postRecurringOrderTemplatesByIdPause: {
     parameters: {
       query?: never;
       header?: never;
@@ -6027,9 +13404,90 @@ export interface operations {
           "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_3: {
+  postRecurringOrderTemplatesByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -6049,13 +13507,94 @@ export interface operations {
           "application/json": components["schemas"]["RecurringOrderTemplateResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  prepareDrafts: {
+  postRecurringOrderTemplatesDueDrafts: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6075,9 +13614,99 @@ export interface operations {
           "application/json": components["schemas"]["PreparedDraftsResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_9: {
+  getPurchaseOrders: {
     parameters: {
       query: {
         organizationId: string;
@@ -6088,8 +13717,7 @@ export interface operations {
           | "RECEIVED"
           | "CLOSED"
           | "CANCELLED";
-        cursorOccurredAt?: string;
-        cursorId?: string;
+        cursor?: string;
         limit?: number;
       };
       header?: never;
@@ -6104,16 +13732,97 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["PurchaseOrderPage"];
+          "application/json": components["schemas"]["CursorPagePurchaseOrderResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  create_10: {
+  postPurchaseOrders: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6124,8 +13833,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6133,13 +13842,103 @@ export interface operations {
           "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  close_1: {
+  postPurchaseOrdersByIdClose: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -6157,13 +13956,103 @@ export interface operations {
           "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  cancel_1: {
+  postPurchaseOrdersByIdCancel: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -6181,13 +14070,103 @@ export interface operations {
           "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  approve: {
+  postPurchaseOrdersByIdApprove: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -6205,12 +14184,103 @@ export interface operations {
           "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_10: {
+  getProducts: {
     parameters: {
       query: {
         organizationId: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -6229,12 +14299,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageProductView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_11: {
+  postProducts: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -6244,8 +14397,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6253,9 +14406,90 @@ export interface operations {
           "application/json": components["schemas"]["ProductView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_11: {
+  getProductsByProductIdConversions: {
     parameters: {
       query?: never;
       header?: never;
@@ -6275,12 +14509,95 @@ export interface operations {
           "application/json": components["schemas"]["UomConversionView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_12: {
+  postProductsByProductIdConversions: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         productId: string;
       };
@@ -6292,8 +14609,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6301,9 +14618,90 @@ export interface operations {
           "application/json": components["schemas"]["UomConversionView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_4: {
+  postProductsByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -6323,9 +14721,90 @@ export interface operations {
           "application/json": components["schemas"]["ProductView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_2: {
+  postProductsByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -6345,9 +14824,90 @@ export interface operations {
           "application/json": components["schemas"]["ProductView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_12: {
+  getOrganizations: {
     parameters: {
       query?: never;
       header?: never;
@@ -6365,12 +14925,95 @@ export interface operations {
           "application/json": components["schemas"]["OrganizationView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_13: {
+  postOrganizations: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -6380,8 +15023,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6389,9 +15032,90 @@ export interface operations {
           "application/json": components["schemas"]["OrganizationView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_5: {
+  postOrganizationsByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -6411,9 +15135,90 @@ export interface operations {
           "application/json": components["schemas"]["OrganizationView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_3: {
+  postOrganizationsByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -6433,13 +15238,204 @@ export interface operations {
           "application/json": components["schemas"]["OrganizationView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  post: {
+  getJournalEntries: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        sourceDocType?: string;
+        accountId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageJournalEntryView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postJournalEntries: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6450,8 +15446,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6459,13 +15455,103 @@ export interface operations {
           "application/json": components["schemas"]["JournalEntryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  reverse: {
+  postJournalEntriesByIdReverse: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -6478,8 +15564,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6487,13 +15573,103 @@ export interface operations {
           "application/json": components["schemas"]["JournalEntryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  transfer: {
+  postInventoryTransfers: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6504,8 +15680,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6513,9 +15689,99 @@ export interface operations {
           "application/json": components["schemas"]["TransferResultView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_13: {
+  getInventoryBatches: {
     parameters: {
       query: {
         productId: string;
@@ -6538,12 +15804,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageBatchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_14: {
+  postInventoryBatches: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -6553,8 +15902,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6562,9 +15911,90 @@ export interface operations {
           "application/json": components["schemas"]["BatchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  block: {
+  postInventoryBatchesByIdBlock: {
     parameters: {
       query?: never;
       header?: never;
@@ -6584,9 +16014,90 @@ export interface operations {
           "application/json": components["schemas"]["BatchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_4: {
+  postInventoryBatchesByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -6606,13 +16117,94 @@ export interface operations {
           "application/json": components["schemas"]["BatchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  adjust: {
+  postInventoryAdjustments: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6623,8 +16215,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6632,13 +16224,214 @@ export interface operations {
           "application/json": components["schemas"]["StockMovementView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  receive: {
+  getGoodsReceipts: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        warehouseId?: string;
+        supplierId?: string;
+        purchaseOrderId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageGoodsReceiptResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postGoodsReceipts: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6649,8 +16442,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6658,13 +16451,103 @@ export interface operations {
           "application/json": components["schemas"]["GoodsReceiptResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  reverse_1: {
+  postGoodsReceiptsByIdReverse: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -6677,8 +16560,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6686,9 +16569,99 @@ export interface operations {
           "application/json": components["schemas"]["GoodsReceiptResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  listYears: {
+  getFiscalYears: {
     parameters: {
       query: {
         organizationId: string;
@@ -6708,12 +16681,95 @@ export interface operations {
           "application/json": components["schemas"]["FiscalYearView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  createYear: {
+  postFiscalYears: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -6723,8 +16779,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6732,9 +16788,90 @@ export interface operations {
           "application/json": components["schemas"]["FiscalYearView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  reopenPeriod: {
+  postFiscalPeriodsByIdReopen: {
     parameters: {
       query?: never;
       header?: never;
@@ -6754,9 +16891,90 @@ export interface operations {
           "application/json": components["schemas"]["FiscalPeriodView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  closePeriod: {
+  postFiscalPeriodsByIdClose: {
     parameters: {
       query?: never;
       header?: never;
@@ -6776,13 +16994,204 @@ export interface operations {
           "application/json": components["schemas"]["FiscalPeriodView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  record_3: {
+  getDirectPurchases: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        warehouseId?: string;
+        supplierId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageDirectPurchaseResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postDirectPurchases: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6793,8 +17202,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6802,13 +17211,214 @@ export interface operations {
           "application/json": components["schemas"]["DirectPurchaseResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  deliver: {
+  getDeliveries: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        warehouseId?: string;
+        customerId?: string;
+        salesOrderId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageDeliveryResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postDeliveries: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -6819,8 +17429,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6828,13 +17438,103 @@ export interface operations {
           "application/json": components["schemas"]["DeliveryResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  reverse_2: {
+  postDeliveriesByIdReverse: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path: {
         id: string;
@@ -6847,8 +17547,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6856,13 +17556,104 @@ export interface operations {
           "application/json": components["schemas"]["DeliveryResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_14: {
+  getCustomers: {
     parameters: {
       query: {
         organizationId: string;
         stage?: "LEAD" | "PROSPECT" | "CUSTOMER" | "INACTIVE";
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -6881,12 +17672,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageCustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_15: {
+  postCustomers: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -6896,8 +17770,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -6905,9 +17779,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  reactivate: {
+  postCustomersByIdReactivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -6927,9 +17882,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  qualify: {
+  postCustomersByIdQualify: {
     parameters: {
       query?: never;
       header?: never;
@@ -6949,9 +17985,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  deactivate: {
+  postCustomersByIdDeactivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -6971,9 +18088,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  convert: {
+  postCustomersByIdConvert: {
     parameters: {
       query?: never;
       header?: never;
@@ -6993,9 +18191,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_6: {
+  postCustomersByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -7015,9 +18294,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_5: {
+  postCustomersByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -7037,9 +18397,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_15: {
+  getCustomersByCustomerIdInteractions: {
     parameters: {
       query?: {
         cursor?: string;
@@ -7062,12 +18503,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageCustomerInteractionView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_16: {
+  postCustomersByCustomerIdInteractions: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         customerId: string;
       };
@@ -7079,8 +18603,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7088,9 +18612,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerInteractionView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_16: {
+  getCustomersByCustomerIdContacts: {
     parameters: {
       query?: never;
       header?: never;
@@ -7110,12 +18715,95 @@ export interface operations {
           "application/json": components["schemas"]["CustomerContactView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_17: {
+  postCustomersByCustomerIdContacts: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         customerId: string;
       };
@@ -7127,8 +18815,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7136,9 +18824,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerContactView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_17: {
+  getCustomersByCustomerIdAddresses: {
     parameters: {
       query?: never;
       header?: never;
@@ -7158,12 +18927,95 @@ export interface operations {
           "application/json": components["schemas"]["CustomerAddressView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_18: {
+  postCustomersByCustomerIdAddresses: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path: {
         customerId: string;
       };
@@ -7175,8 +19027,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7184,13 +19036,203 @@ export interface operations {
           "application/json": components["schemas"]["CustomerAddressView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  record_4: {
+  getCustomerReceipts: {
+    parameters: {
+      query: {
+        organizationId: string;
+        branchId?: string;
+        customerId?: string;
+        from?: string;
+        to?: string;
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CursorPageCustomerReceiptResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postCustomerReceipts: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -7201,8 +19243,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7210,9 +19252,99 @@ export interface operations {
           "application/json": components["schemas"]["CustomerReceiptResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  history: {
+  getCustomerPrices: {
     parameters: {
       query: {
         organizationId: string;
@@ -7233,13 +19365,94 @@ export interface operations {
           "application/json": components["schemas"]["CustomerPriceResponse"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  set_1: {
+  postCustomerPrices: {
     parameters: {
       query?: never;
-      header?: {
-        "Idempotency-Key"?: string;
+      header: {
+        "Idempotency-Key": string;
       };
       path?: never;
       cookie?: never;
@@ -7250,8 +19463,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7259,9 +19472,99 @@ export interface operations {
           "application/json": components["schemas"]["CustomerPriceResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_18: {
+  getCategories: {
     parameters: {
       query: {
         organizationId: string;
@@ -7283,12 +19586,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageCategoryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_19: {
+  postCategories: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -7298,8 +19684,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7307,9 +19693,90 @@ export interface operations {
           "application/json": components["schemas"]["CategoryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_7: {
+  postCategoriesByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -7329,9 +19796,90 @@ export interface operations {
           "application/json": components["schemas"]["CategoryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_6: {
+  postCategoriesByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -7351,12 +19899,95 @@ export interface operations {
           "application/json": components["schemas"]["CategoryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_20: {
+  postBranches: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -7366,8 +19997,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7375,9 +20006,90 @@ export interface operations {
           "application/json": components["schemas"]["BranchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_8: {
+  postBranchesByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -7397,9 +20109,90 @@ export interface operations {
           "application/json": components["schemas"]["BranchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_7: {
+  postBranchesByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -7419,9 +20212,90 @@ export interface operations {
           "application/json": components["schemas"]["BranchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  refresh: {
+  postAuthRefresh: {
     parameters: {
       query?: never;
       header?: {
@@ -7445,9 +20319,90 @@ export interface operations {
           "application/json": components["schemas"]["TokenResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  logout: {
+  postAuthLogout: {
     parameters: {
       query?: never;
       header?: never;
@@ -7460,16 +20415,97 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  login: {
+  postAuthLogin: {
     parameters: {
       query?: never;
       header?: {
@@ -7494,9 +20530,90 @@ export interface operations {
           "application/json": components["schemas"]["TokenResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_19: {
+  getAccounts: {
     parameters: {
       query: {
         organizationId: string;
@@ -7519,12 +20636,95 @@ export interface operations {
           "application/json": components["schemas"]["CursorPageAccountView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  create_21: {
+  postAccounts: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        "Idempotency-Key"?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -7534,8 +20734,8 @@ export interface operations {
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description Created */
+      201: {
         headers: {
           [name: string]: unknown;
         };
@@ -7543,9 +20743,90 @@ export interface operations {
           "application/json": components["schemas"]["AccountView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  archive_9: {
+  postAccountsByIdArchive: {
     parameters: {
       query?: never;
       header?: never;
@@ -7565,9 +20846,90 @@ export interface operations {
           "application/json": components["schemas"]["AccountView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  activate_8: {
+  postAccountsByIdActivate: {
     parameters: {
       query?: never;
       header?: never;
@@ -7587,9 +20949,90 @@ export interface operations {
           "application/json": components["schemas"]["AccountView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_13: {
+  getUsersById: {
     parameters: {
       query: {
         organizationId: string;
@@ -7611,9 +21054,90 @@ export interface operations {
           "application/json": components["schemas"]["UserView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  statementFor: {
+  getSuppliersBySupplierIdStatement: {
     parameters: {
       query: {
         organizationId: string;
@@ -7637,9 +21161,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierStatementLineResponse"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_14: {
+  getSupplierPaymentsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -7659,9 +21264,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierPaymentResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_15: {
+  getSupplierInvoicesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -7681,9 +21367,90 @@ export interface operations {
           "application/json": components["schemas"]["SupplierInvoiceResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  suggest: {
+  getSalesPricesSuggest: {
     parameters: {
       query: {
         organizationId: string;
@@ -7706,9 +21473,90 @@ export interface operations {
           "application/json": components["schemas"]["PriceSuggestionResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_16: {
+  getSalesOrdersById: {
     parameters: {
       query?: never;
       header?: never;
@@ -7728,9 +21576,90 @@ export interface operations {
           "application/json": components["schemas"]["SalesOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_17: {
+  getSalesInvoicesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -7750,9 +21679,90 @@ export interface operations {
           "application/json": components["schemas"]["SalesInvoiceResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  due: {
+  getRecurringOrderTemplatesDue: {
     parameters: {
       query: {
         organizationId: string;
@@ -7773,9 +21783,90 @@ export interface operations {
           "application/json": components["schemas"]["DueDeliveryResponse"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_18: {
+  getPurchaseOrdersById: {
     parameters: {
       query?: never;
       header?: never;
@@ -7795,9 +21886,90 @@ export interface operations {
           "application/json": components["schemas"]["PurchaseOrderResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  variants: {
+  getProductsByIdVariants: {
     parameters: {
       query?: never;
       header?: never;
@@ -7817,9 +21989,90 @@ export interface operations {
           "application/json": components["schemas"]["ProductView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  listByOrganization: {
+  getOrganizationsByOrganizationIdWarehouses: {
     parameters: {
       query?: never;
       header?: never;
@@ -7839,9 +22092,90 @@ export interface operations {
           "application/json": components["schemas"]["WarehouseView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  listByOrganization_1: {
+  getOrganizationsByOrganizationIdBranches: {
     parameters: {
       query?: never;
       header?: never;
@@ -7861,9 +22195,90 @@ export interface operations {
           "application/json": components["schemas"]["BranchView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  me: {
+  getMe: {
     parameters: {
       query?: never;
       header?: never;
@@ -7881,9 +22296,90 @@ export interface operations {
           "application/json": components["schemas"]["MeView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  mySessions: {
+  getMeSessions: {
     parameters: {
       query?: never;
       header?: never;
@@ -7901,9 +22397,90 @@ export interface operations {
           "application/json": components["schemas"]["SessionView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  trialBalance: {
+  getLedgerTrialBalance: {
     parameters: {
       query: {
         organizationId: string;
@@ -7925,9 +22502,90 @@ export interface operations {
           "application/json": components["schemas"]["TrialBalanceRow"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  entriesForDocument: {
+  getLedgerEntries: {
     parameters: {
       query: {
         organizationId: string;
@@ -7949,9 +22607,90 @@ export interface operations {
           "application/json": components["schemas"]["JournalEntryView"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  accountBalance: {
+  getLedgerAccountsByAccountIdBalance: {
     parameters: {
       query?: {
         asOf?: string;
@@ -7973,9 +22712,90 @@ export interface operations {
           "application/json": components["schemas"]["AccountBalanceView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_19: {
+  getJournalEntriesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -7995,16 +22815,96 @@ export interface operations {
           "application/json": components["schemas"]["JournalEntryView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_20: {
+  getInventoryReservations: {
     parameters: {
       query: {
         warehouseId: string;
         productId?: string;
         status?: "ACTIVE" | "CONSUMED" | "RELEASED" | "EXPIRED";
-        cursorCreatedAt?: string;
-        cursorId?: string;
+        cursor?: string;
         limit?: number;
       };
       header?: never;
@@ -8019,12 +22919,93 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ReservationPage"];
+          "application/json": components["schemas"]["CursorPageStockReservationView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  movements: {
+  getInventoryMovements: {
     parameters: {
       query: {
         warehouseId: string;
@@ -8041,8 +23022,7 @@ export interface operations {
           | "OTHER";
         from?: string;
         to?: string;
-        cursorOccurredAt?: string;
-        cursorId?: string;
+        cursor?: string;
         limit?: number;
       };
       header?: never;
@@ -8057,12 +23037,93 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["MovementPage"];
+          "application/json": components["schemas"]["CursorPageStockMovementListView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  get_20: {
+  getInventoryBatchesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8082,14 +23143,98 @@ export interface operations {
           "application/json": components["schemas"]["BatchView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  balances: {
+  getInventoryBalances: {
     parameters: {
       query: {
         warehouseId: string;
-        productId: string;
+        productId?: string;
         batchId?: string;
+        includeEmpty?: boolean;
+        cursor?: string;
+        limit?: number;
       };
       header?: never;
       path?: never;
@@ -8103,12 +23248,93 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["StockBalanceView"][];
+          "application/json": components["schemas"]["CursorPageStockBalanceListView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  get_21: {
+  getGoodsReceiptsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8128,9 +23354,90 @@ export interface operations {
           "application/json": components["schemas"]["GoodsReceiptResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  getYear: {
+  getFiscalYearsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8150,9 +23457,90 @@ export interface operations {
           "application/json": components["schemas"]["FiscalYearView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_22: {
+  getDirectPurchasesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8172,9 +23560,90 @@ export interface operations {
           "application/json": components["schemas"]["DirectPurchaseResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_23: {
+  getDeliveriesById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8194,9 +23663,90 @@ export interface operations {
           "application/json": components["schemas"]["DeliveryResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  statementFor_1: {
+  getCustomersByCustomerIdStatement: {
     parameters: {
       query: {
         organizationId: string;
@@ -8220,9 +23770,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerStatementLineResponse"][];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  lookup: {
+  getCustomersLookup: {
     parameters: {
       query: {
         organizationId: string;
@@ -8243,9 +23874,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerView"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  get_24: {
+  getCustomerReceiptsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8265,9 +23977,90 @@ export interface operations {
           "application/json": components["schemas"]["CustomerReceiptResponse"];
         };
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  list_21: {
+  getAuditLog: {
     parameters: {
       query?: {
         cursor?: string;
@@ -8288,12 +24081,93 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Page"];
+          "application/json": components["schemas"]["CursorPageAuditEntryView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  jwks: {
+  getWellKnownJwksJson: {
     parameters: {
       query?: never;
       header?: never;
@@ -8309,13 +24183,94 @@ export interface operations {
         };
         content: {
           "application/json": {
-            [key: string]: Record<string, never>;
+            [key: string]: unknown;
           };
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
         };
       };
     };
   };
-  revoke: {
+  deleteUsersByAccountIdRolesByAssignmentId: {
     parameters: {
       query?: never;
       header?: never;
@@ -8327,16 +24282,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  delete_5: {
+  deleteProductsByProductIdConversionsByConversionId: {
     parameters: {
       query?: never;
       header?: never;
@@ -8348,16 +24384,97 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
     };
   };
-  endMySession: {
+  deleteMeSessionsById: {
     parameters: {
       query?: never;
       header?: never;
@@ -8368,12 +24485,93 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
       };
     };
   };

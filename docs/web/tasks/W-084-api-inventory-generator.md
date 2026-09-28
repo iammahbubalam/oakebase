@@ -1,7 +1,7 @@
 # W-084 — `pnpm api:inventory` — regenerate the API inventory
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Quality system
@@ -13,7 +13,7 @@ Turn the Phase 1 controller scan into a repeatable script so `api-inventory.md` 
 Phase 1 built the inventory with a one-off script (`api-inventory.md` → Regenerating).
 
 ## Scope
-- `web/scripts/api-inventory.mjs` (or Python via `uv`? — Node preferred: no new tool) reading `openapi.json` and `core/**/internal/web/*Controller.java`
+- `web/scripts/api-inventory.py` (Python 3 — already a project tool: `scripts/demo/load_demo.py`) reading `openapi.json` and `core/**/internal/web/*Controller.java`
 - writes the tables section of `docs/web/architecture/api-inventory.md`
 
 ## Non-goals
@@ -47,8 +47,8 @@ n/a.
 n/a.
 
 ## Files
-- add `web/scripts/api-inventory.mjs`
-- change `package.json`
+- add `web/scripts/api-inventory.py`
+- change `package.json`, `docs/web/architecture/api-inventory.md` (markers)
 
 ## Acceptance
 - regenerating on an unchanged backend produces no diff
@@ -69,4 +69,9 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28 (built early, during the backend re-sync — the Phase 1 one-off script had been lost
+with the temp folder). `web/scripts/api-inventory.py` (Python 3, already used by the backend's demo
+loader) joins `openapi.json` with a controller + service scan, detects permission **and** scope
+automatically (follows same-class helpers and other services' `require*` helpers), and rewrites the
+tables between markers in `api-inventory.md`. `pnpm api:inventory` writes, `pnpm api:inventory:check`
+fails when stale (part of `pnpm check`). 183 operations, 0 spec-only, 0 controller-only.

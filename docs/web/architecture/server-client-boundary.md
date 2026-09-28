@@ -1,7 +1,7 @@
 # Server and client boundary
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** The decision procedure below is the rule every
-component goes through. The one open choice at the end (Q-01) is the owner's.
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). The decision procedure below is the rule every
+component goes through. The choice at the end is decided: option (a), ADR-008.
 
 Sources: Next.js 16 docs shipped in `web/node_modules/next/dist/docs/01-app/` —
 `01-getting-started/05-server-and-client-components.md`, `06-fetching-data.md`,
@@ -74,11 +74,11 @@ Watch-outs from the docs:
 | `app/providers.tsx` (QueryClient, Toaster) | client, wraps `<body>` | client, **moved into the signed-in layout** | `/login` needs neither. |
 | `components/ui/*` | mixed (Base UI parts are client) | as shipped | Primitives decide for themselves. |
 
-## Open choice Q-01 — how server data and client interactivity meet
+## How server data and client interactivity meet — decided: (a), ADR-008
 
-The owner decides. My recommendation is first.
+The options that were weighed; (a) was chosen.
 
-### (a) Server loaders + TanStack Query prefetch/hydrate — **recommended, as a hybrid**
+### (a) Server loaders + TanStack Query prefetch/hydrate — **chosen, as a hybrid (ADR-008)**
 
 The server page fetches the first page (or the record) and puts it into a per-request TanStack
 Query cache; `<HydrationBoundary>` hands it to the client, which owns it from then on ("load
@@ -97,7 +97,7 @@ Like (a) without hydration: page 1 arrives as props, later pages live in TanStac
 
 ### Comparison for Oakebase
 
-| | (a) hydrate (recommended) | (b) Server Actions | (c) props + client pages |
+| | (a) hydrate (chosen) | (b) Server Actions | (c) props + client pages |
 |---|---|---|---|
 | **Requests, list page first view** | 1 HTML; server calls Spring in parallel (`/me`, list) | same | same |
 | **"Load more"** | 1 proxy call, rows append | awkward: an action per page (actions are **dispatched one at a time**, and the docs advise against using them to fetch), or a `?cursor=` navigation that re-renders the page and shows only one page | 1 proxy call, but page 1 (props) and pages 2+ (cache) live in two places |
@@ -106,7 +106,7 @@ Like (a) without hydration: page 1 arrives as props, later pages live in TanStac
 | **Idempotency-Key** | created once per intent in the mutation hook, sent as a header through the proxy | created once per intent on the client, passed to the action, sent by the action | same as (a) |
 | **ETag / If-Match** | `version` is in every master-data view (`ETag` = `"<version>"`), passed as a prop; the hook sends `If-Match` | hidden field / action argument | same as (a) |
 | **Errors** | typed `ApiError` through the proxy, same on every call | must be returned as values (`useActionState`); a thrown error hits an error boundary | same as (a) |
-| **Session refresh** | `proxy.ts` refreshes for page loads **and** proxy calls (Q-02) — one place | `proxy.ts` for page loads; actions can also set cookies | same as (a) |
+| **Session refresh** | `proxy.ts` refreshes for page loads **and** proxy calls (ADR-009) — one place | `proxy.ts` for page loads; actions can also set cookies | same as (a) |
 | **Cache isolation per organization** | query keys include `organizationId`; server cache is per request; clear on switch / sign-out | nothing cached on the client except the router's per-URL payloads | same as (a), plus the props copy |
 | **Deploy-time behaviour** | stable | action IDs change between builds → "Failed to find Server Action" for open tabs after a deploy (`server-actions.md` → Deployment) | stable |
 | **What the scaffold needs** | server API client, hydration helper, key conventions | remove TanStack + client mutations; add an actions layer that duplicates the proxy's header handling | server API client, key conventions |

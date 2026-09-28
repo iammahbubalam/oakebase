@@ -1,7 +1,7 @@
 # W-050 — Stock movement ledger
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,7 +10,7 @@ Feature modules
 Browse a warehouse's movements with product, reason and date filters.
 
 ## Context
-Uses the old cursor shape today (`MovementPage`, G-2); core plan 18d moves it to `{items,nextCursor}`.
+Cursor list `{items, nextCursor}` (core plan 18d) of `StockMovementListView` — with product code and name (core plan 19b).
 
 ## Scope
 - list per warehouse; filters product, reason, from/to (URL)
@@ -20,10 +20,10 @@ Uses the old cursor shape today (`MovementPage`, G-2); core plan 18d moves it to
 - editing (append-only)
 
 ## Depends on
-W-048; **core plan 18d** (Q-B08); product names for rows (Q-B07).
+W-048.
 
 ## Backend endpoints
-- `GET /api/v1/inventory/movements?warehouseId*&productId&reasonCode&from&to&cursorOccurredAt&cursorId&limit` — Stock movement ledger — INVENTORY.READ (filters) @ warehouse
+- `GET /api/v1/inventory/movements?warehouseId*&productId&reasonCode&from&to&cursor&limit` → 200 `CursorPageStockMovementListView` — INVENTORY.READ (filters) @ warehouse
 
 ## Business rules
 `INVENTORY.READ` at the warehouse; movement types RECEIPT, ISSUE, ADJUSTMENT_IN/OUT, TRANSFER_IN/OUT.
@@ -62,7 +62,7 @@ After W-048/W-049, *Movements* for WH-MAIN shows the adjustment and the transfer
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B07, Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

@@ -1,6 +1,6 @@
 # Folder structure
 
-**Status: PROPOSED (Phase 1, 2026-09-27) — waiting for the owner's approval (Q-03, Q-04, Q-05).**
+**Status: ACCEPTED 2026-09-28** (ADR-010, ADR-011, ADR-012).
 
 The goal is that **where a file goes is obvious, and a wrong import fails the lint**, not the
 review. Two rules from the backend carry over unchanged (`CLAUDE.md`, guide §1): *one folder, one
@@ -12,7 +12,7 @@ below shows where things **will** go — only folders that have a file are creat
 ```
 web/src/
 ├── proxy.ts                         Next.js request proxy (was "middleware"): route guard and the
-│                                    ONE place a session is refreshed (Q-02). Logic lives in lib/session.
+│                                    ONE place a session is refreshed (ADR-009). Logic lives in lib/session.
 │
 ├── app/                             ROUTES ONLY. Thin files that read params, call a feature's server
 │   │                                loader and compose feature components. No business rules, no data
@@ -28,7 +28,7 @@ web/src/
 │   │   ├── catalog/products/page.tsx            list
 │   │   ├── catalog/products/new/page.tsx        create
 │   │   └── catalog/products/[id]/page.tsx       detail (+ edit in place or /edit)
-│   │                                (`[org]` only if Q-05 chooses the URL; otherwise `(app)/…`)
+│   │                                (`[org]` = organization code, ADR-012)
 │   └── api/                         BFF Route Handlers only
 │       ├── auth/login/route.ts, auth/logout/route.ts
 │       └── backend/[...path]/route.ts   the browser's only way to reach Spring
@@ -66,18 +66,20 @@ web/src/
 │
 ├── data/                            talking to the backend
 │   ├── api/                         generated schema + openapi.json, browser client, server client
-│   │                                [server-only], ApiError normalization, cursor types
+│   │                                [server-only], ApiError normalization, cursor types, the
+│   │                                browser's calls to our own auth routes (`auth.ts`)
 │   ├── query/                       QueryClient factory, key conventions, hydration helper,
 │   │                                mutation helper, idempotency-key hook, cache reset
 │   └── session/                     the current user: getSession() from /me, cached per request
 │                                    [server-only]
 │
 └── lib/                             infrastructure with no knowledge of Oakebase data:
-    ├── session/                     cookie names/options, token refresh, JWT expiry check [server-only]
+    ├── config/                      server-side environment settings (`OAKEBASE_API_URL`) [server-only]
+    ├── session/                     cookie names/options, token refresh, JWT expiry, Origin check [server-only]
     ├── url/                         search-param parsing, safeNext (open-redirect guard)
     ├── errors/                      error category → user-facing message and recovery action
-    ├── cn.ts                        (lib/utils.ts today — the shadcn class helper)
-    └── telemetry/                   error reporting — only if Q-10 approves one
+    ├── cn.ts                        the shadcn class helper
+    └── telemetry/                   client error reporting to our own server log (ADR-017)
 ```
 
 Tests sit next to the file they test (`money.ts` → `money.test.ts`). End-to-end tests live in
@@ -119,7 +121,7 @@ Tests sit next to the file they test (`money.ts` → `money.test.ts`). End-to-en
                                               nothing imports leftwards or upwards)
 ```
 
-- **Deviation from the MASTER_PROMPT sketch, to confirm (part of Q-03):** the sketch draws
+- **Deviation from the MASTER_PROMPT sketch (accepted in ADR-010):** the sketch draws
   `domain ← data ← lib` (lib above data). I propose `data → lib → domain` instead: `lib` holds
   low-level infrastructure (cookie names, URL parsing) that `data` needs — the server API client
   must read the access-token cookie, and the cookie's name belongs to `lib/session`. With the
@@ -138,17 +140,17 @@ Tests sit next to the file they test (`money.ts` → `money.test.ts`). End-to-en
 
 | Rule | Enforced by | Status |
 |---|---|---|
-| Server-only code never reaches the browser | `server-only` import → build error | `[build]` exists (`lib/server/*`) |
-| No import upwards / across layers (the arrows above) | ESLint `import/no-restricted-paths` zones | `[todo: lint]` W-003 |
-| A feature is imported only through `index.ts` / `server.ts` | ESLint `no-restricted-imports` patterns (`@/features/*/*`) | `[todo: lint]` W-003 |
-| Features follow the backend's dependency direction | `import/no-restricted-paths` zones per feature | `[todo: lint]` W-003 |
-| No import cycles | ESLint `import/no-cycle` | `[todo: lint]` W-003 |
-| No `fetch(` outside `data/` and `lib/session` | ESLint `no-restricted-syntax` | `[todo: lint]` W-003 |
-| `page.tsx`/`layout.tsx` never `"use client"` | ESLint `no-restricted-syntax` on the directive in those files | `[todo: lint]` W-003 |
+| Server-only code never reaches the browser | `server-only` import → build error | `[build]` (`lib/session/*`, `lib/config/*`) |
+| No import upwards / across layers (the arrows above) | ESLint `import/no-restricted-paths` zones | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
+| A feature is imported only through `index.ts` / `server.ts` | ESLint `no-restricted-imports` patterns (`@/features/*/*`) | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
+| Features follow the backend's dependency direction | `import/no-restricted-paths` zones per feature | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
+| No import cycles | ESLint `import/no-cycle` | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
+| No `fetch(` outside `data/` and `lib/session` | ESLint `no-restricted-syntax` | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
+| `page.tsx`/`layout.tsx` never `"use client"` | ESLint `no-restricted-syntax` on the directive in those files | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
 | Client files are `*.client.tsx` and start with a reason comment | review; a small lint rule later if it slips | `[review]` |
 | One folder, one kind of thing; folders only when needed | review | `[review]` |
 
-**No new dependency is needed** (Q-04): `eslint-plugin-import` already ships inside
+**No new dependency is needed** (ADR-011): `eslint-plugin-import` already ships inside
 `eslint-config-next@16.3.6` (its `dependencies` list it), which registers the `import/` rules. If the
 owner prefers a dedicated boundaries plugin, that is a new dev dependency and needs a yes.
 
@@ -159,7 +161,7 @@ owner prefers a dedicated boundaries plugin, that is a new dev dependency and ne
 | **Route** | `app/(app)/[org]/catalog/products/page.tsx` (list), `…/new/page.tsx`, `…/[id]/page.tsx`. Each is a Server Component: reads `params`/`searchParams`, calls `features/catalog/server` loaders in parallel, renders feature components. |
 | **Components** | `features/catalog/components/`: `product-table.tsx` (server rows), `products-load-more.client.tsx`, `product-form.client.tsx`, `archive-product-button.client.tsx`. |
 | **Initial data** | `features/catalog/server/products.ts` → `loadProductsPage(org, cursor)` calls the **server API client** (`data/api/server`) → Spring `GET /api/v1/products?organizationId=&limit=`. Result mapped to the columns the table shows. |
-| **Interactive reads** | `features/catalog/queries.ts`: `productKeys.list(orgId)` and `productListOptions(orgId)`; "load more" goes through the browser client → `/api/backend` proxy. The server prefetches page 1 into the same key (Q-01 option a). |
+| **Interactive reads** | `features/catalog/queries.ts`: `productKeys.list(orgId)` and `productListOptions(orgId)`; "load more" goes through the browser client → `/api/backend` proxy. The server prefetches page 1 into the same key (ADR-008 option a). |
 | **Mutations** | `features/catalog/mutations.ts`: `useCreateProduct(orgId)`, `useUpdateProduct(id)` (sends `If-Match: "<version>"`), `useArchiveProduct(id)`. Each invalidates `productKeys.all(orgId)` and calls `router.refresh()` for server-rendered parts. |
 | **Validation** | `features/catalog/schemas.ts`: the form schema (UX only, mirrors `CreateProductRequest`'s Bean Validation); the backend is the authority. Backend `details[].field` errors are mapped onto form fields. |
 | **Domain rules** | None re-implemented. Display rules only: status badge (`domain`), quantity formatting (`domain/quantity`). |

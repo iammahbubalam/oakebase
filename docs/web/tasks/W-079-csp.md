@@ -1,7 +1,7 @@
 # W-079 — Content Security Policy
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Reliability & security
@@ -21,7 +21,7 @@ Add a CSP as a second layer against XSS, per Q-18.
 - third-party scripts (none)
 
 ## Depends on
-W-009; **Q-18**.
+W-009.
 
 ## Backend endpoints
 n/a.
@@ -64,7 +64,7 @@ DevTools → Console on each screen → no CSP reports. Response headers show th
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-18
+Q-18 → decided, ADR-025
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

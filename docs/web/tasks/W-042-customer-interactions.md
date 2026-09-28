@@ -24,10 +24,10 @@ The CRM seed; list is cursor-paged, newest first (core plan 18c).
 W-040, W-020.
 
 ## Backend endpoints
-- `GET /api/v1/customers/{customerId}/interactions?cursor&limit` — List — CUSTOMER.READ @ org
-- `POST /api/v1/customers/{customerId}/interactions` — Create — CUSTOMER.MANAGE @ org
-- `PUT /api/v1/customers/{customerId}/interactions/{interactionId}` — Update — CUSTOMER.MANAGE @ org — `If-Match` required
-- `DELETE /api/v1/customers/{customerId}/interactions/{interactionId}` — Delete (child row) — CUSTOMER.MANAGE @ org
+- `GET /api/v1/customers/{customerId}/interactions?cursor&limit` → 200 `CursorPageCustomerInteractionView` — CUSTOMER.READ (filters) @ organization
+- `POST /api/v1/customers/{customerId}/interactions` → 201 `CustomerInteractionView` — CUSTOMER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/customers/{customerId}/interactions/{interactionId}` → 200 `CustomerInteractionView` — CUSTOMER.MANAGE @ organization — `If-Match` **required**
+- `DELETE /api/v1/customers/{customerId}/interactions/{interactionId}` → 204 `—` — CUSTOMER.MANAGE @ organization
 
 ## Business rules
 Types VISIT/CALL/EMAIL/MEETING/OTHER; `occurredAt` is business time in the organization's timezone.
@@ -36,7 +36,7 @@ Types VISIT/CALL/EMAIL/MEETING/OTHER; `occurredAt` is business time in the organ
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

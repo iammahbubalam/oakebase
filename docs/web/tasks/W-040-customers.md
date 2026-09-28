@@ -13,7 +13,7 @@ The customer master with its sales pipeline stages.
 `customer` is the buyer side and the base of a future CRM (`CLAUDE.md` module map).
 
 ## Scope
-- list (cursor) with stage filter in the URL
+- list (cursor) with a search box (`?q=` in the URL, core plan 19c) with stage filter in the URL
 - detail
 - create/edit (`If-Match`)
 - archive/activate
@@ -21,7 +21,6 @@ The customer master with its sales pipeline stages.
 - phone lookup box (`/customers/lookup`) for the counter
 
 ## Non-goals
-- search by name (Q-B04)
 - statement (W-069)
 - prices (W-067)
 
@@ -29,17 +28,17 @@ The customer master with its sales pipeline stages.
 W-027, W-015.
 
 ## Backend endpoints
-- `GET /api/v1/customers?organizationId*&stage&cursor&limit` — List — CUSTOMER.READ (filters) @ org
-- `GET /api/v1/customers/lookup?organizationId*&phone*` — Find by phone (counter lookup) — CUSTOMER.READ @ org
-- `GET /api/v1/customers/{id}` — Get one — CUSTOMER.READ @ org
-- `POST /api/v1/customers` — Create — CUSTOMER.MANAGE @ org
-- `PUT /api/v1/customers/{id}` — Update — CUSTOMER.MANAGE @ org — `If-Match` required
-- `POST /api/v1/customers/{id}/archive` — Archive — CUSTOMER.MANAGE @ org
-- `POST /api/v1/customers/{id}/activate` — Activate — CUSTOMER.MANAGE @ org
-- `POST /api/v1/customers/{id}/qualify` — Stage: LEAD → PROSPECT — CUSTOMER.MANAGE @ org
-- `POST /api/v1/customers/{id}/convert` — Stage: PROSPECT → CUSTOMER — CUSTOMER.MANAGE @ org
-- `POST /api/v1/customers/{id}/deactivate` — Stage: → INACTIVE — CUSTOMER.MANAGE @ org
-- `POST /api/v1/customers/{id}/reactivate` — Stage: INACTIVE → CUSTOMER — CUSTOMER.MANAGE @ org
+- `GET /api/v1/customers?organizationId*&stage&q&cursor&limit` → 200 `CursorPageCustomerView` — CUSTOMER.READ (filters) @ organization
+- `GET /api/v1/customers/lookup?organizationId*&phone*` → 200 `CustomerView` — CUSTOMER.READ (filters) @ organization
+- `GET /api/v1/customers/{id}` → 200 `CustomerView` — CUSTOMER.READ (filters) @ organization
+- `POST /api/v1/customers` → 201 `CustomerView` — CUSTOMER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/customers/{id}` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization — `If-Match` **required**
+- `POST /api/v1/customers/{id}/archive` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization
+- `POST /api/v1/customers/{id}/activate` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization
+- `POST /api/v1/customers/{id}/qualify` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization
+- `POST /api/v1/customers/{id}/convert` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization
+- `POST /api/v1/customers/{id}/deactivate` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization
+- `POST /api/v1/customers/{id}/reactivate` → 200 `CustomerView` — CUSTOMER.MANAGE @ organization
 
 ## Business rules
 Stages LEAD/PROSPECT/CUSTOMER/INACTIVE; illegal transitions → `CUSTOMER.INVALID_STAGE_TRANSITION`. Unique per organization: code, BIN, external reference, phone (`CUSTOMER.*_TAKEN`); phone normalised (`CUSTOMER.PHONE_INVALID`). `creditLimit` is money (enforced at sales-order confirm, `SALES.CREDIT_LIMIT_EXCEEDED`). Price categories BULK/RETAIL/KHUCHRA.
@@ -48,7 +47,7 @@ Stages LEAD/PROSPECT/CUSTOMER/INACTIVE; illegal transitions → `CUSTOMER.INVALI
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts. Stage filter is a URL param (W-015).
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts. Stage filter is a URL param (W-015).
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -81,7 +80,7 @@ Unit: stage → allowed commands (pure, mirrors the backend's transitions); comp
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B04
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

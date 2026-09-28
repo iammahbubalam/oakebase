@@ -1,7 +1,7 @@
 # W-003 — Enforce the folder boundaries with ESLint
 
 ## Status
-BLOCKED
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Application architecture
@@ -25,7 +25,7 @@ Rules B1–B3, C3, D1, F6 are `[todo: lint]`. "If an engineer has to remember 40
 - a new dependency (unless Q-04 chooses one)
 
 ## Depends on
-W-002 (rules are written for the target layout); **Q-04** (mechanism).
+W-002. Mechanism decided in ADR-011 (bundled `import/` rules, no new dependency).
 
 ## Backend endpoints
 n/a.
@@ -71,10 +71,19 @@ In `web/`, add `import { x } from "@/features/catalog/server/products"` to `comp
 Over-strict zones block legitimate imports — start with the documented arrows only; widen by ADR, not by disabling rules.
 
 ## Open questions
-Q-04
+Q-04 → decided, ADR-011
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. `eslint.config.mjs` now enforces: layer direction (`import/no-restricted-paths`),
+feature direction from the backend module map, public feature entry points
+(`no-restricted-imports` regex), `import/no-cycle`, no `fetch()` outside `data/`, `lib/session/`
+and route handlers, no `"use client"` in `page.tsx`/`layout.tsx`, `react/no-danger`. No new
+dependency (ADR-011). `pnpm lint:fixtures` (12 cases incl. a real two-file cycle) proves each rule
+fires; mutation-checked (dropping the feature zones fails 2 fixtures). To keep the new rules green
+without exceptions: the two raw `fetch` calls moved into `data/api/auth.ts` (`signIn`, `signOut`),
+and the client home page became a Server Component rendering
+`features/organization/components/home-shortcuts.client.tsx`. `rules.md` tags updated (v1.1).
+`pnpm lint` takes ~12 s (was ~5 s) — `import/no-cycle` is the cost.

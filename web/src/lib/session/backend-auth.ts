@@ -1,6 +1,6 @@
 import "server-only";
-import { apiBaseUrl } from "./config";
-import type { Tokens } from "./session";
+import { apiBaseUrl } from "@/lib/config/server-env";
+import type { Tokens } from "./cookies";
 
 type TokenResponse = {
   accessToken: string;

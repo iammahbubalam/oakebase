@@ -23,7 +23,7 @@ Read-only; pure Server Components (no client cache).
 W-057.
 
 ## Backend endpoints
-- `GET /api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` — Statement (chronological, running balance) — PURCHASING.READ @ org
+- `GET /api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` → 200 `array of SupplierStatementLineResponse` — PURCHASING.READ @ organization
 
 ## Business rules
 `PURCHASING.READ`; amounts are backend values.

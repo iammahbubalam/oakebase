@@ -26,21 +26,21 @@ The heart of order-to-cash; proves the idempotency helper on a money document.
 W-013, W-022, W-040, W-032, W-067 (suggested prices; optional), W-061 (detail; can ship before the list).
 
 ## Backend endpoints
-- `POST /api/v1/sales-orders` — Create — SALES.SELL @ warehouse — `Idempotency-Key` required
-- `PUT /api/v1/sales-orders/{id}/lines/{lineId}/price` — Price a DRAFT line — SALES.SELL @ warehouse — `Idempotency-Key` required
-- `POST /api/v1/sales-orders/{id}/confirm` — Confirm (credit check + stock reservation) — SALES.SELL @ warehouse — `Idempotency-Key` required
-- `POST /api/v1/sales-orders/{id}/cancel` — Cancel — SALES.MANAGE @ org — `Idempotency-Key` required
-- `POST /api/v1/sales-orders/{id}/close` — Close (stop further fulfilment) — SALES.MANAGE @ org — `Idempotency-Key` required
-- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` — Suggested price for customer + product + unit — SALES.READ @ org
+- `POST /api/v1/sales-orders` → 201 `SalesOrderResponse` — SALES.SELL @ warehouse — `Idempotency-Key` **required**
+- `PUT /api/v1/sales-orders/{id}/lines/{lineId}/price` → 200 `SalesOrderResponse` — SALES.SELL @ warehouse — `Idempotency-Key` **required**
+- `POST /api/v1/sales-orders/{id}/confirm` → 200 `SalesOrderResponse` — SALES.SELL @ warehouse — `Idempotency-Key` **required**
+- `POST /api/v1/sales-orders/{id}/cancel` → 200 `SalesOrderResponse` — SALES.MANAGE @ organization or warehouse — `Idempotency-Key` **required**
+- `POST /api/v1/sales-orders/{id}/close` → 200 `SalesOrderResponse` — SALES.MANAGE @ organization or warehouse — `Idempotency-Key` **required**
+- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` → 200 `PriceSuggestionResponse` — SALES.READ (filters) @ organization
 
 ## Business rules
-SO statuses DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED, plus CLOSED and CANCELLED. Confirm = credit check (`SALES.CREDIT_LIMIT_EXCEEDED`) + stock reservation, synchronous (`CLAUDE.md` rule 2). `SALES.SELL` is checked at the **selling warehouse**; cancel/close need `SALES.MANAGE`. `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED`, `…CANNOT_CLOSE_NOTHING_DELIVERED`, `…SALES_ORDER_NOT_DRAFT`/`NOT_CONFIRMED`/`ALREADY_*`, `SALES.PRICE_REQUIRED`. Every order command first checks `SALES.READ` **at the organization** (`SalesOrderService.requireReadVisible`) — a warehouse-level READ grant is not enough to act on an order. `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION`; line units need a conversion.
+SO statuses DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED, plus CLOSED and CANCELLED. Confirm = credit check (`SALES.CREDIT_LIMIT_EXCEEDED`) + stock reservation, synchronous (`CLAUDE.md` rule 2). `SALES.SELL` is checked at the **selling warehouse**; cancel/close need `SALES.MANAGE` at the organization. An order is readable with `SALES.READ` at the organization **or at its warehouse** (core plan 19f.3), and the list takes `?warehouseId=` for warehouse staff. `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED`, `…CANNOT_CLOSE_NOTHING_DELIVERED`, `…SALES_ORDER_NOT_DRAFT`/`NOT_CONFIRMED`/`ALREADY_*`, `SALES.PRICE_REQUIRED`. `SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION`; line units need a conversion.
 
 ## Server / client
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022). Line editor client leaf.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -72,7 +72,7 @@ Component: key reuse; confirm error paths.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-11 (live totals)
+Q-11 → decided, ADR-018 (live totals)
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

@@ -23,8 +23,8 @@ Settles AP through payment allocation.
 W-056.
 
 ## Backend endpoints
-- `POST /api/v1/supplier-payments` — Record — PURCHASING.PAY @ org — `Idempotency-Key` required
-- `GET /api/v1/supplier-payments/{id}` — Get one — PURCHASING.READ @ org
+- `POST /api/v1/supplier-payments` → 201 `SupplierPaymentResponse` — PURCHASING.PAY @ organization — `Idempotency-Key` **required**
+- `GET /api/v1/supplier-payments/{id}` → 200 `SupplierPaymentResponse` — PURCHASING.READ (filters) @ organization
 
 ## Business rules
 Methods CASH, BANK_TRANSFER, MOBILE_BANKING, CHEQUE; paid document SUPPLIER_INVOICE or DIRECT_PURCHASE; `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE`; `PURCHASING.PAID_DOCUMENT_NOT_FOUND` (also for out-of-scope).
@@ -33,7 +33,7 @@ Methods CASH, BANK_TRANSFER, MOBILE_BANKING, CHEQUE; paid document SUPPLIER_INVO
 Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

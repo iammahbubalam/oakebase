@@ -25,12 +25,12 @@ Documents carry a `branchId`; branch-scoped grants exist.
 W-035.
 
 ## Backend endpoints
-- `GET /api/v1/organizations/{organizationId}/branches` — List for an organization — ORGANIZATION.BRANCH_READ (filters) @ branch
-- `GET /api/v1/branches/{id}` — Get one — ORGANIZATION.BRANCH_READ @ branch
-- `POST /api/v1/branches` — Create — ORGANIZATION.BRANCH_MANAGE @ org
-- `PUT /api/v1/branches/{id}` — Update — ORGANIZATION.BRANCH_MANAGE @ branch — `If-Match` required
-- `POST /api/v1/branches/{id}/archive` — Archive — ORGANIZATION.BRANCH_MANAGE @ branch
-- `POST /api/v1/branches/{id}/activate` — Activate — ORGANIZATION.BRANCH_MANAGE @ branch
+- `GET /api/v1/organizations/{organizationId}/branches` → 200 `array of BranchView` — ORGANIZATION.BRANCH_READ (filters) @ organization or branch
+- `GET /api/v1/branches/{id}` → 200 `BranchView` — ORGANIZATION.BRANCH_READ (filters) @ branch
+- `POST /api/v1/branches` → 201 `BranchView` — ORGANIZATION.BRANCH_MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/branches/{id}` → 200 `BranchView` — ORGANIZATION.BRANCH_MANAGE @ branch — `If-Match` **required**
+- `POST /api/v1/branches/{id}/archive` → 200 `BranchView` — ORGANIZATION.BRANCH_MANAGE @ branch
+- `POST /api/v1/branches/{id}/activate` → 200 `BranchView` — ORGANIZATION.BRANCH_MANAGE @ branch
 
 ## Business rules
 `BRANCH.CODE_TAKEN`; reads are filtered per branch (a branch-scoped user sees only their branch); archived branches cannot be used on new documents (`SALES.BRANCH_INACTIVE`, `PURCHASING.BRANCH_INACTIVE`).
@@ -39,7 +39,7 @@ W-035.
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

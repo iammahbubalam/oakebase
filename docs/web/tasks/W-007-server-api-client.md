@@ -1,7 +1,7 @@
 # W-007 — Server API client (server-only) with timeouts and correlation ids
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Data architecture
@@ -23,7 +23,7 @@ The only client today points at `http://localhost/api/backend` on the server (`c
 - the session DAL (W-010)
 
 ## Depends on
-W-002, W-006; **Q-02** (so the client can assume the token was refreshed before render).
+W-002, W-006 (so the client can assume the token was refreshed before render).
 
 ## Backend endpoints
 All `/api/v1/*`, called server-side.
@@ -68,7 +68,7 @@ Temporary page (removed before commit) or the W-010 home page: sign in, open `/`
 Reading `cookies()` makes routes dynamic — expected for every signed-in page.
 
 ## Open questions
-Q-02
+Q-02 → decided, ADR-009
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

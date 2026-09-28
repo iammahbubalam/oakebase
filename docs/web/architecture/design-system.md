@@ -1,7 +1,7 @@
 # Design system
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** Visual direction (density, colours, logo) is the
-owner's call — Q-15. The structure below does not depend on it.
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). Visual direction: compact,
+neutral, system font (ADR-022).
 
 ## Three layers
 
@@ -21,16 +21,16 @@ Feature-specific UI (`SalesOrderLinesEditor`) stays in its feature until a secon
   semantic tokens in W-021, not as ad-hoc classes.
 - **Typography:** one sans family. **Bug today:** `globals.css:10` maps `--font-sans` to itself, so
   the Geist font the layout loads is never used. Also `next/font/google` needs the internet at build
-  time. W-016 fixes both (self-hosted or system font — part of Q-15).
+  time. W-016 fixes both with the system font stack (ADR-022).
 - **Numbers:** tabular figures (`font-variant-numeric: tabular-nums`) for every money, quantity and
   date column, right-aligned, so columns line up.
-- **Density:** ERP screens are read and scanned all day; the proposal is a compact default
-  (32 px controls, 36–40 px table rows) — Q-15.
+- **Density:** ERP screens are read and scanned all day; compact default
+  (32 px controls, 36 px table rows) — ADR-022.
 
 ## Primitives to add, when a task first needs them
 
 Select, Textarea, Checkbox, Radio group, Tabs, Tooltip, Popover, Combobox (searchable picker for
-products/customers — needs backend search, Q-B04), Date input (Q-13), Sheet (the sidebar on
+products/customers, on the backend's `?q=` search), Date input (ADR-020), Sheet (the sidebar on
 small screens). Added with `pnpm dlx shadcn add <name>` into `components/ui`, reviewed like our own
 code.
 
@@ -40,7 +40,7 @@ code.
   composed from `Table` parts per screen; the shared piece is only the load-more footer and the
   loading/empty/error rows.
 - A "universal form" or form generator from the OpenAPI schema. Forms are written per screen with
-  `FormField` wiring; the schema is too thin (no labels, no required flags — G-5) to drive UI.
+  `FormField` wiring; the schema is too thin (no labels, no field order) to drive UI.
 - A workflow/state-machine component. Document commands are explicit buttons per status.
 - Wrappers that only rename a primitive (`<AppButton>` around `<Button>`).
 - Anything with more than ~8 props or a `mode` flag — discuss first (rule H3).

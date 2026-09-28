@@ -1,299 +1,290 @@
 # API inventory — what the backend offers the web app
 
-**Generated 2026-09-27** from the backend's own OpenAPI spec (`GET /v3/api-docs`, backend at commit
-`9a4cbd4`, which includes core plans 18a–18c) joined with a scan of every `*Controller.java` and the
-service method it calls. Permissions were read from the `authorization.require/has(...)` calls in
-the services; the ones that live in another service (addresses, contacts, conversions,
-reservations, templates' draft preparation) were checked by hand. **If this file and the code
-disagree, the code wins** — regenerate it (see the end) and fix this file.
-
-The committed spec is `web/src/lib/api/openapi.json`; the types generated from it are
-`web/src/lib/api/schema.d.ts` (`pnpm gen:api`, drift check `pnpm gen:api:check`).
+**Regenerated 2026-09-28** after core plans 18 and 19 (backend commit `953c775`). The tables are
+written by `web/scripts/api-inventory.py` (`pnpm api:inventory`; `pnpm api:inventory:check` fails
+when they are stale): it joins the backend's OpenAPI spec (`web/src/data/api/openapi.json`,
+`pnpm gen:api`) with a scan of every `*Controller.java` and the service methods it calls, for the
+permission and scope. **If this file and the code disagree, the code wins** — regenerate.
 
 ## Summary
 
 | | |
 |---|---|
-| Operations | **175** in 45 controllers, 9 modules + platform |
-| Lists | 31 cursor `{items,nextCursor}` · **5 old cursor shape** (moving in core plan 18d) · rest unpaged but bounded by a parent |
-| Reads by id | 31 |
-| Creates / commands / updates / deletes | 35 / 46 / 19 / 8 |
-| `Idempotency-Key` **required** (428 without it) | 25 — every **document** write (orders, receipts, invoices, payments, journal, stock) |
-| `If-Match` **required** (428 without it, 412 when stale) | 18 — every master-data `PUT` |
+| Operations | **183** in 10 modules; every one has a unique `operationId` and a module tag |
+| Lists | **26** cursor lists `{items, nextCursor}`; the rest are bounded by a parent (addresses, contacts, conversions, variants, assignments, sessions, fiscal years, organizations, branches, warehouses, statements, trial balance) |
+| `Idempotency-Key` | **required** on 25 document writes (428 without it); **accepted** on 22 master-data creates |
+| `If-Match` | **required** on 17 master-data `PUT`s (428 without it, 412 when stale) |
+| Truth check | 2026-09-28: every `GET` (68) called against the demo company on a running backend; **1 626 JSON values compared with the schema — 1 mismatch** (G-1 below) |
 
-## Conventions the whole API follows (verified in code)
+## Conventions the whole API follows (verified)
 
-| Topic | What the backend does | Where |
-|---|---|---|
-| Base path | `/api/v1/…`; state changes are commands `POST /{id}/confirm`, never `PATCH status` | spec §13.1 |
-| Auth | `Authorization: Bearer <access JWT>` (RS256, 15 min). Refresh tokens rotate; **reusing an old one revokes the whole session family** (`IDENTITY.INVALID_SESSION`). `X-Device-Id` required on login/refresh | `AuthController`, `application.yaml` `access-ttl: PT15M`, `refresh-ttl: P30D` |
-| Error body | `{code, message, correlationId, timestamp, details[{field?, issue}]}` — branch on `code` only | `docs/core/api/error-catalog.md` (208 codes) |
-| Statuses used | 400 validation · 401 unauthenticated · 403 forbidden · 404 not found **or out of scope** · 405 · 406 · 409 conflict · **412** version conflict · 415 · **422** unprocessable (e.g. closed period) · **428** missing `If-Match`/`Idempotency-Key` · 429 rate limited (`Retry-After`) · 500 · **503** `COMMON.CONCURRENT_CONTENTION` (lock wait) | `GlobalExceptionHandler.statusFor` |
-| Out of scope | 404 with the same code as a missing id; **lists out of scope return an empty page**, not 403 | `Problem.NOT_FOUND`, `*Service.listFor` |
-| Idempotency | Document writes require `Idempotency-Key`; replay returns the stored response; same key + different body → 409 `COMMON.IDEMPOTENCY_KEY_CONFLICT` ("or still being processed — wait and retry with the same key") | `IdempotencyKey.require`, `IdempotencyGuardImpl` |
-| Optimistic locking | Master-data reads return `ETag: "<version>"`; `PUT` requires `If-Match`; stale → 412 `COMMON.VERSION_CONFLICT` | `ETag.require`, `withETag` |
-| Pagination (new) | `?cursor=&limit=` (default 50, max 200); response `{items, nextCursor}`; opaque, tagged cursor; foreign/garbled → 400 `COMMON.INVALID_CURSOR`; no total count | `platform/api/web/Cursor.java` |
-| Correlation | Accepts and returns `X-Correlation-Id`; also in every error body | `CorrelationIdFilter` |
-| Money / quantity | `NUMERIC(19,4)` / `NUMERIC(19,6)` serialized as **JSON numbers** (not strings) | OpenAPI `type: number` |
-| Business time | `occurredAt` (ISO instant) on every document; organization carries `timezone` and `fiscalYearStartMonth` | `OrganizationView` |
+| Topic | What the backend does |
+|---|---|
+| Base path, commands | `/api/v1/…`; state changes are `POST /{id}/<verb>`, never `PATCH status` |
+| Auth | `Authorization: Bearer <access JWT>` (15 min). Refresh tokens rotate; a just-rotated token may be retried for **30 s** from the same device while its successor is unused (plan 19f.2) — reuse after that still revokes the family. `X-Device-Id` on login/refresh |
+| Who am I | `GET /api/v1/me` → `{id, type, displayName, superAdmin, organization:{id, code, name}, grants[], permissions[]}` |
+| Errors | one `ErrorResponse {code, message, correlationId, timestamp, details[]}` documented on every operation for 400, 401, 403, 404, 409, 412, 422, 428, 429, 500, 503 |
+| Status codes | creates `201`, commands `200`, empty bodies `204` — as documented |
+| Nullability | OpenAPI **3.1**: nullable fields are `type: [T, "null"]`, always-present fields are `required` — the generated types say `string \| null` where the backend can send `null` |
+| Money / quantity | **decimal strings** (`"375.0000"`, `type: string, format: decimal`, pattern `^-?[0-9]+(\.[0-9]+)?$`); requests accept string or number (plan 19f.1) |
+| Names | documents carry `customerCode/Name`, `supplierCode/Name`, `warehouseCode`, `branchCode`; lines `productCode/Name`, `uomCode`; assignments `roleCode/Name`, `scopeCode/Name` — resolved in batches by the backend |
+| Search | `?q=` on products, customers, suppliers (code prefix or name contains, case-insensitive) |
+| Warehouse staff | sales orders, deliveries, goods receipts, direct purchases are readable with `READ` at the **document's warehouse**; their lists take `?warehouseId=`. Purchase orders: `READ` at any warehouse of the organization. Money documents (invoices, receipts, payments, statements, prices, templates) stay organization-only (plan 19f.3) |
+| Out of scope | 404 with the same code as a missing id; lists out of scope return an empty page |
+| Pagination | `?cursor=&limit=` (50 default, 200 max); opaque cursor; foreign/garbled → 400 `COMMON.INVALID_CURSOR`; no total count |
+| Correlation | `X-Correlation-Id` accepted and returned; also in every error body |
 
-## Gaps and surprises the frontend must know
+## Open gaps
 
-Each is also an entry in `docs/web/open-questions.md` where a decision or a backend change is needed.
-
-| # | Finding | Evidence | Effect on the web app |
+| # | Finding | Evidence | Effect |
 |---|---|---|---|
-| G-1 | **No list endpoint** for deliveries, sales invoices, customer receipts, goods receipts, supplier invoices, supplier payments, direct purchases, journal entries — only `GET /{id}` | this file; core plan 18 slice **18e** (not built) | Their list screens are **BLOCKED** until 18e. Detail and create screens are not. |
-| G-2 | Sales orders, purchase orders, stock movements, reservations and the audit log still use the **old cursor** (`entries`, `nextCursorOccurredAt`+`nextCursorId`, or `nextCursor` uuid) | `SalesOrderPage`, `PurchaseOrderPage`, `MovementPage`, `ReservationPage`, `Page` | Wait for core plan **18d** rather than build against a shape that is about to change. |
-| G-3 | Master-data creates/commands (products, customers, suppliers, branches, warehouses, users, roles, accounts, fiscal years, templates, batches…) **do not accept `Idempotency-Key`** | `idempotency` column below; `CLAUDE.md` rule 13 is tagged `[plan 03]` | A retried create can hit `…CODE_TAKEN` (409) instead of replaying. UI treats "already exists" after a retry as a probable duplicate, not a failure. Backend decision needed → Q-B03. |
-| G-4 | `/me` does **not say which organization the user belongs to**; `GET /organizations` only lists organizations where the user holds `ORGANIZATION.READ` at organization scope | `MeController.MeView`, `OrganizationService.findAll` | A branch- or warehouse-only user (a storekeeper) gets **no organization at all**, so the app cannot build any organization-scoped request. Backend change needed → Q-B01. |
-| G-5 | Response views have **no `required` and no `nullable` markers**; request bodies mark only `@NotNull` fields as required (`@NotBlank` fields such as `name` are not). **Checked against the running backend (2026-09-27, 609 response fields over 27 endpoints): names and types all match, but 96 fields come back as `null` while the generated type says `string`/`number`** (e.g. `ProductView.brand`, `CustomerView.creditLimit`, `CursorPage*.nextCursor`) | `ProductView` etc. have no `required` array; `CreateCategoryRequest.required = [code, organizationId]`; runtime check script in the Phase 1 notes | Types say `name?: string` for fields that are never null. Weakens type safety across the app → Q-B02 (springdoc can mark record components required). |
-| G-6 | `operationId`s are not unique (`get`, `update`, `list` repeat); tags are controller class names | spec | Harmless for `openapi-fetch` (it keys by path); core plan 18 slice **18f** fixes it. |
-| G-7 | `If-Match` and `Idempotency-Key` are declared `required: false` in the spec but are required at runtime (428) | spec vs `ETag.require`/`IdempotencyKey.require` | Types will not force us to send them — the web's mutation helper must (see `data-flow.md`). |
-| G-8 | Products list has **no search and no status filter** (only `organizationId` + cursor); customers filter by `stage` only; no list offers sort options | spec query params | A product picker over hundreds of products cannot search. Needs `?q=` (code/name) at least on products, customers, suppliers → Q-B04. |
-| G-9 | `GET /inventory/balances` requires `warehouseId` **and** `productId` — there is no "stock on hand in this warehouse" list | spec | A stock overview screen is impossible today → Q-B05. |
-| G-10 | Money travels as JSON numbers | spec `type: number` | Exact up to ~15–16 significant digits in JS. Safe for display at realistic SME amounts; the web never does money arithmetic (rule H7). Q-B06 asks whether to switch to strings before there are more clients. |
-| G-11 | Some child rows are **hard-deleted** (`DELETE` customer/supplier address, contact, interaction; product UoM conversion; role assignment; my session) | this file | These are the only deletes in the UI, and only where the backend offers them (rule A7 applies to master data, not to these children). |
-| G-12 | Document detail responses carry `version` but **no `ETag`**, and commands on documents take no `If-Match` | `SalesOrderController.get` etc. | Document state races surface as business 409s (`…NOT_DRAFT`, `…ALREADY_CANCELLED`); the UI reloads the document and shows the message. |
-| G-13 | Documents carry **only ids** of what they reference — `SalesOrderResponse.customerId`, lines' `productId`/`uomId`, `DeliveryResponse.warehouseId`, `DueDeliveryResponse.customerId`, `StockMovementView.productId`, `AssignmentView.roleId`/`scopeId` — never a code or name, and there is **no batch lookup** (`GET /products?ids=…`) | `components.schemas.*Response` | A sales-order list of 50 rows needs up to 50 customer lookups; an order with 10 lines needs 10 product lookups. Doing that in the browser is an N+1 over HTTP (rule D11). Backend change needed → Q-B07. |
-| G-14 | The spec documents **only `200`** for every operation: creates really return **201** (e.g. `POST /categories`), deletes/logout return 204, and **no error response (4xx/5xx) is described** | runtime check: `POST /api/v1/categories` → 201; `GET /products/{random}` → 404, spec lists only 200 | The generated client cannot type error bodies; `ApiError` (`data/api/errors.ts`) is the hand-written contract for them, matching `error-catalog.md`. Status checks use `response.ok`, never `=== 200`. |
+| G-1 | `AccountBalanceView.asOf` is `null` at runtime but not declared nullable | truth check, `GET /api/v1/ledger/accounts/{id}/balance` without `asOf` | Only field in 1 626 that lies. Mapper treats it as nullable; carried to the backend as Q-B10. |
+
+**Closed by core plans 18 and 19 (2026-09-27/28)** — the gaps the Phase 1 audit found: document
+lists (18e), one cursor shape everywhere (18d), OpenAPI truth — nullability, statuses, errors,
+headers, operationIds (18f/18g), `/me` organization (Q-B01), names without N+1 (Q-B07), search
+(Q-B04), stock on hand per warehouse (Q-B05), idempotent master-data creates (Q-B03), money as
+strings (Q-B06), refresh grace window (Q-B09), warehouse-scoped reads.
 
 ## Endpoints by module
 
-Column meanings: **Kind** — list/read/create/update/command/delete; **Permission** — what the
-backend checks, and at which scope (`@ org` organization, `@ branch`, `@ warehouse`, `(global)` held
-anywhere); "(filters)" means a list quietly returns only what you may see. `*` after a query
-parameter means required.
+**Permission @ scope** lists the permission(s) the call checks and every scope it checks them at —
+read visibility and the action together (e.g. "`SALES.MANAGE` @ organization or warehouse" means
+the order is *readable* at its warehouse, and *cancelling* needs `MANAGE` at the organization).
+"(filters)" means a list quietly returns only what the caller may see. The exact pairing for a
+button is written in the feature's `policies.ts` after reading the service.
 
+<!-- tables:start -->
 ### identity — sign-in, users, roles, sessions (21)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/users/{accountId}/roles?organizationId*` | List | list · unpaged | IDENTITY.USER_READ @ org | — | — |
-| POST | `/api/v1/users/{accountId}/roles` | Assign a role at a scope | create | IDENTITY.ROLE_ASSIGN @ org | — | — |
-| DELETE | `/api/v1/users/{accountId}/roles/{assignmentId}` | Revoke | delete | IDENTITY.ROLE_ASSIGN @ org | — | — |
-| POST | `/api/v1/auth/login` | Sign in | command | public (rate-limited) | — | — |
-| POST | `/api/v1/auth/refresh` | Refresh tokens (rotates) | command | public (refresh token) | — | — |
-| POST | `/api/v1/auth/logout` | Sign out (revoke refresh token) | command | public (refresh token) | — | — |
-| GET | `/api/v1/me` | Who am I: grants, permissions | read | signed in | — | — |
-| GET | `/api/v1/roles?organizationId*&cursor&limit` | List | list · cursor `{items,nextCursor}` | IDENTITY.ROLE_READ @ org | — | — |
-| GET | `/api/v1/roles/{id}?organizationId*` | Get one | read | IDENTITY.ROLE_READ @ org | — | returns ETag |
-| POST | `/api/v1/roles?organizationId*` | Create | create | IDENTITY.ROLE_MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/roles/{id}?organizationId*` | Update | update | IDENTITY.ROLE_MANAGE @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/roles/{id}/archive?organizationId*` | Archive | command | IDENTITY.ROLE_MANAGE @ org | — | — |
-| GET | `/api/v1/me/sessions` | My live sessions | list · unpaged | signed in (own sessions) | — | — |
-| DELETE | `/api/v1/me/sessions/{id}` | End one of my sessions | delete | signed in (own sessions) | — | — |
-| POST | `/api/v1/users/{accountId}/revoke-sessions?organizationId*` | End all of a user's sessions | command | IDENTITY.SESSION_REVOKE @ org | — | — |
-| GET | `/api/v1/users?organizationId*&cursor&limit` | List | list · cursor `{items,nextCursor}` | IDENTITY.USER_READ @ org | — | — |
-| GET | `/api/v1/users/{id}?organizationId*` | Get one | read | IDENTITY.USER_READ @ org | — | — |
-| POST | `/api/v1/users?organizationId*` | Create | create | IDENTITY.USER_MANAGE @ org | — | — |
-| POST | `/api/v1/users/{id}/password?organizationId*` | Reset a user's password | command | IDENTITY.USER_MANAGE @ org | — | — |
-| POST | `/api/v1/users/{id}/disable?organizationId*` | Disable account | command | IDENTITY.USER_MANAGE @ org | — | — |
-| POST | `/api/v1/users/{id}/enable?organizationId*` | Enable account | command | IDENTITY.USER_MANAGE @ org | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/users/{accountId}/roles?organizationId*` | `getUsersByAccountIdRoles` | 200 | `array of AssignmentView` | IDENTITY.USER_READ @ organization | — | — |
+| POST | `/api/v1/users/{accountId}/roles` | `postUsersByAccountIdRoles` | 200 | `AssignmentView` | IDENTITY.ROLE_ASSIGN | optional | — |
+| DELETE | `/api/v1/users/{accountId}/roles/{assignmentId}` | `deleteUsersByAccountIdRolesByAssignmentId` | 204 | `—` | IDENTITY.ROLE_ASSIGN (filters) | — | — |
+| POST | `/api/v1/auth/login` | `postAuthLogin` | 200 | `TokenResponse` | public (rate-limited) | — | — |
+| POST | `/api/v1/auth/refresh` | `postAuthRefresh` | 200 | `TokenResponse` | public (refresh token) | — | — |
+| POST | `/api/v1/auth/logout` | `postAuthLogout` | 204 | `—` | public (refresh token) | — | — |
+| GET | `/api/v1/me` | `getMe` | 200 | `MeView` | signed in | — | — |
+| GET | `/api/v1/roles?organizationId*&cursor&limit` | `getRoles` | 200 | `CursorPageRoleView` | IDENTITY.ROLE_READ @ organization | — | — |
+| GET | `/api/v1/roles/{id}?organizationId*` | `getRolesById` | 200 | `RoleView` | IDENTITY.ROLE_READ @ organization | — | — |
+| POST | `/api/v1/roles?organizationId*` | `postRoles` | 201 | `RoleView` | IDENTITY.ROLE_MANAGE, IDENTITY.ROLE_READ @ organization | optional | — |
+| PUT | `/api/v1/roles/{id}?organizationId*` | `putRolesById` | 200 | `RoleView` | IDENTITY.ROLE_MANAGE, IDENTITY.ROLE_READ @ organization | — | **required** |
+| POST | `/api/v1/roles/{id}/archive?organizationId*` | `postRolesByIdArchive` | 204 | `—` | IDENTITY.ROLE_MANAGE @ organization | — | — |
+| GET | `/api/v1/me/sessions` | `getMeSessions` | 200 | `array of SessionView` | signed in | — | — |
+| DELETE | `/api/v1/me/sessions/{id}` | `deleteMeSessionsById` | 204 | `—` | signed in | — | — |
+| POST | `/api/v1/users/{accountId}/revoke-sessions?organizationId*` | `postUsersByAccountIdRevokeSessions` | 200 | `RevocationView` | IDENTITY.SESSION_REVOKE @ organization | — | — |
+| GET | `/api/v1/users?organizationId*&cursor&limit` | `getUsers` | 200 | `CursorPageUserView` | IDENTITY.USER_READ @ organization | — | — |
+| GET | `/api/v1/users/{id}?organizationId*` | `getUsersById` | 200 | `UserView` | IDENTITY.USER_READ @ organization | — | — |
+| POST | `/api/v1/users?organizationId*` | `postUsers` | 201 | `UserView` | IDENTITY.USER_MANAGE @ organization | optional | — |
+| POST | `/api/v1/users/{id}/password?organizationId*` | `postUsersByIdPassword` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |
+| POST | `/api/v1/users/{id}/disable?organizationId*` | `postUsersByIdDisable` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |
+| POST | `/api/v1/users/{id}/enable?organizationId*` | `postUsersByIdEnable` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |
 
 ### organization — organizations, branches, warehouses (18)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/organizations/{organizationId}/branches` | List for an organization | list · unpaged | ORGANIZATION.BRANCH_READ (filters) @ branch | — | — |
-| GET | `/api/v1/branches/{id}` | Get one | read | ORGANIZATION.BRANCH_READ @ branch | — | returns ETag |
-| POST | `/api/v1/branches` | Create | create | ORGANIZATION.BRANCH_MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/branches/{id}` | Update | update | ORGANIZATION.BRANCH_MANAGE @ branch | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/branches/{id}/archive` | Archive | command | ORGANIZATION.BRANCH_MANAGE @ branch | — | returns ETag |
-| POST | `/api/v1/branches/{id}/activate` | Activate | command | ORGANIZATION.BRANCH_MANAGE @ branch | — | returns ETag |
-| GET | `/api/v1/organizations` | List | list · unpaged | ORGANIZATION.READ (filters) @ org | — | — |
-| GET | `/api/v1/organizations/{id}` | Get one | read | ORGANIZATION.READ @ org | — | returns ETag |
-| POST | `/api/v1/organizations` | Create | create | super admin only | — | returns ETag |
-| PUT | `/api/v1/organizations/{id}` | Update | update | ORGANIZATION.MANAGE @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/organizations/{id}/archive` | Archive | command | ORGANIZATION.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/organizations/{id}/activate` | Activate | command | ORGANIZATION.MANAGE @ org | — | returns ETag |
-| GET | `/api/v1/organizations/{organizationId}/warehouses` | List for an organization | list · unpaged | ORGANIZATION.WAREHOUSE_READ (filters) @ warehouse | — | — |
-| GET | `/api/v1/warehouses/{id}` | Get one | read | ORGANIZATION.WAREHOUSE_READ @ warehouse | — | returns ETag |
-| POST | `/api/v1/warehouses` | Create | create | ORGANIZATION.WAREHOUSE_MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/warehouses/{id}` | Update | update | ORGANIZATION.WAREHOUSE_MANAGE @ warehouse | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/warehouses/{id}/archive` | Archive | command | ORGANIZATION.WAREHOUSE_MANAGE @ warehouse | — | returns ETag |
-| POST | `/api/v1/warehouses/{id}/activate` | Activate | command | ORGANIZATION.WAREHOUSE_MANAGE @ warehouse | — | returns ETag |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/organizations/{organizationId}/branches` | `getOrganizationsByOrganizationIdBranches` | 200 | `array of BranchView` | ORGANIZATION.BRANCH_READ (filters) @ organization or branch | — | — |
+| GET | `/api/v1/branches/{id}` | `getBranchesById` | 200 | `BranchView` | ORGANIZATION.BRANCH_READ (filters) @ branch | — | — |
+| POST | `/api/v1/branches` | `postBranches` | 201 | `BranchView` | ORGANIZATION.BRANCH_MANAGE @ organization | optional | — |
+| PUT | `/api/v1/branches/{id}` | `putBranchesById` | 200 | `BranchView` | ORGANIZATION.BRANCH_MANAGE @ branch | — | **required** |
+| POST | `/api/v1/branches/{id}/archive` | `postBranchesByIdArchive` | 200 | `BranchView` | ORGANIZATION.BRANCH_MANAGE @ branch | — | — |
+| POST | `/api/v1/branches/{id}/activate` | `postBranchesByIdActivate` | 200 | `BranchView` | ORGANIZATION.BRANCH_MANAGE @ branch | — | — |
+| GET | `/api/v1/organizations` | `getOrganizations` | 200 | `array of OrganizationView` | ORGANIZATION.READ (filters) @ organization | — | — |
+| GET | `/api/v1/organizations/{id}` | `getOrganizationsById` | 200 | `OrganizationView` | ORGANIZATION.READ (filters) @ organization | — | — |
+| POST | `/api/v1/organizations` | `postOrganizations` | 201 | `OrganizationView` | super admin | optional | — |
+| PUT | `/api/v1/organizations/{id}` | `putOrganizationsById` | 200 | `OrganizationView` | ORGANIZATION.MANAGE @ organization | — | **required** |
+| POST | `/api/v1/organizations/{id}/archive` | `postOrganizationsByIdArchive` | 200 | `OrganizationView` | ORGANIZATION.MANAGE @ organization | — | — |
+| POST | `/api/v1/organizations/{id}/activate` | `postOrganizationsByIdActivate` | 200 | `OrganizationView` | ORGANIZATION.MANAGE @ organization | — | — |
+| GET | `/api/v1/organizations/{organizationId}/warehouses` | `getOrganizationsByOrganizationIdWarehouses` | 200 | `array of WarehouseView` | ORGANIZATION.WAREHOUSE_READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/warehouses/{id}` | `getWarehousesById` | 200 | `WarehouseView` | ORGANIZATION.WAREHOUSE_READ (filters) @ warehouse | — | — |
+| POST | `/api/v1/warehouses` | `postWarehouses` | 201 | `WarehouseView` | ORGANIZATION.WAREHOUSE_MANAGE @ organization | optional | — |
+| PUT | `/api/v1/warehouses/{id}` | `putWarehousesById` | 200 | `WarehouseView` | ORGANIZATION.WAREHOUSE_MANAGE @ warehouse | — | **required** |
+| POST | `/api/v1/warehouses/{id}/archive` | `postWarehousesByIdArchive` | 200 | `WarehouseView` | ORGANIZATION.WAREHOUSE_MANAGE @ warehouse | — | — |
+| POST | `/api/v1/warehouses/{id}/activate` | `postWarehousesByIdActivate` | 200 | `WarehouseView` | ORGANIZATION.WAREHOUSE_MANAGE @ warehouse | — | — |
 
 ### catalog — products, categories, units, tax codes, prices (26)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/categories?organizationId*&cursor&limit` | List | list · cursor `{items,nextCursor}` | CATALOG.CATEGORY_READ (filters) @ org | — | — |
-| GET | `/api/v1/categories/{id}` | Get one | read | CATALOG.CATEGORY_READ @ org | — | returns ETag |
-| POST | `/api/v1/categories` | Create | create | CATALOG.CATEGORY_MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/categories/{id}` | Update | update | CATALOG.CATEGORY_MANAGE @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/categories/{id}/archive` | Archive | command | CATALOG.CATEGORY_MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/categories/{id}/activate` | Activate | command | CATALOG.CATEGORY_MANAGE @ org | — | returns ETag |
-| GET | `/api/v1/products/{productId}/price?organizationId*` | Get one | read | CATALOG.PRICE_READ @ org | — | returns ETag |
-| PUT | `/api/v1/products/{productId}/price` | Set current price | update | CATALOG.PRICE_MANAGE @ org | — | **If-Match required** · returns ETag |
-| GET | `/api/v1/products?organizationId*&cursor&limit` | List | list · cursor `{items,nextCursor}` | CATALOG.PRODUCT_READ (filters) @ org | — | — |
-| GET | `/api/v1/products/{id}` | Get one | read | CATALOG.PRODUCT_READ @ org | — | returns ETag |
-| GET | `/api/v1/products/{id}/variants` | Variants of a product | list · unpaged | CATALOG.PRODUCT_READ (filters) @ org | — | — |
-| POST | `/api/v1/products` | Create | create | CATALOG.PRODUCT_MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/products/{id}` | Update | update | CATALOG.PRODUCT_MANAGE @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/products/{id}/archive` | Archive | command | CATALOG.PRODUCT_MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/products/{id}/activate` | Activate | command | CATALOG.PRODUCT_MANAGE @ org | — | returns ETag |
-| GET | `/api/v1/tax-codes?cursor&limit` | List | list · cursor `{items,nextCursor}` | CATALOG.TAX_CODE_READ (global) | — | — |
-| GET | `/api/v1/tax-codes/{id}` | Get one | read | CATALOG.TAX_CODE_READ (global) | — | returns ETag |
-| POST | `/api/v1/tax-codes` | Create | create | CATALOG.TAX_CODE_MANAGE (global) | — | returns ETag |
-| PUT | `/api/v1/tax-codes/{id}` | Update | update | CATALOG.TAX_CODE_MANAGE (global) | — | **If-Match required** · returns ETag |
-| GET | `/api/v1/uoms?cursor&limit` | List | list · cursor `{items,nextCursor}` | CATALOG.UOM_READ (global) | — | — |
-| GET | `/api/v1/uoms/{id}` | Get one | read | CATALOG.UOM_READ (global) | — | returns ETag |
-| POST | `/api/v1/uoms` | Create | create | CATALOG.UOM_MANAGE (global) | — | returns ETag |
-| PUT | `/api/v1/uoms/{id}` | Update | update | CATALOG.UOM_MANAGE (global) | — | **If-Match required** · returns ETag |
-| GET | `/api/v1/products/{productId}/conversions` | List | list · unpaged | CATALOG.PRODUCT_READ @ org | — | — |
-| POST | `/api/v1/products/{productId}/conversions` | Create | create | CATALOG.PRODUCT_MANAGE @ org | — | — |
-| DELETE | `/api/v1/products/{productId}/conversions/{conversionId}` | Delete (child row) | delete | CATALOG.PRODUCT_MANAGE @ org | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/categories?organizationId*&cursor&limit` | `getCategories` | 200 | `CursorPageCategoryView` | CATALOG.CATEGORY_READ (filters) @ organization | — | — |
+| GET | `/api/v1/categories/{id}` | `getCategoriesById` | 200 | `CategoryView` | CATALOG.CATEGORY_READ (filters) @ organization | — | — |
+| POST | `/api/v1/categories` | `postCategories` | 201 | `CategoryView` | CATALOG.CATEGORY_MANAGE @ organization | optional | — |
+| PUT | `/api/v1/categories/{id}` | `putCategoriesById` | 200 | `CategoryView` | CATALOG.CATEGORY_MANAGE @ organization | — | **required** |
+| POST | `/api/v1/categories/{id}/archive` | `postCategoriesByIdArchive` | 200 | `CategoryView` | CATALOG.CATEGORY_MANAGE @ organization | — | — |
+| POST | `/api/v1/categories/{id}/activate` | `postCategoriesByIdActivate` | 200 | `CategoryView` | CATALOG.CATEGORY_MANAGE @ organization | — | — |
+| GET | `/api/v1/products/{productId}/price?organizationId*` | `getProductsByProductIdPrice` | 200 | `PriceView` | CATALOG.PRICE_READ @ organization | — | — |
+| PUT | `/api/v1/products/{productId}/price` | `putProductsByProductIdPrice` | 200 | `PriceView` | CATALOG.PRICE_MANAGE @ organization | — | optional |
+| GET | `/api/v1/products?organizationId*&q&cursor&limit` | `getProducts` | 200 | `CursorPageProductView` | CATALOG.PRODUCT_READ (filters) @ organization | — | — |
+| GET | `/api/v1/products/{id}` | `getProductsById` | 200 | `ProductView` | CATALOG.PRODUCT_READ (filters) @ organization | — | — |
+| GET | `/api/v1/products/{id}/variants` | `getProductsByIdVariants` | 200 | `array of ProductView` | CATALOG.PRODUCT_READ (filters) @ organization | — | — |
+| POST | `/api/v1/products` | `postProducts` | 201 | `ProductView` | CATALOG.PRODUCT_MANAGE @ organization | optional | — |
+| PUT | `/api/v1/products/{id}` | `putProductsById` | 200 | `ProductView` | CATALOG.PRODUCT_MANAGE @ organization | — | **required** |
+| POST | `/api/v1/products/{id}/archive` | `postProductsByIdArchive` | 200 | `ProductView` | CATALOG.PRODUCT_MANAGE @ organization | — | — |
+| POST | `/api/v1/products/{id}/activate` | `postProductsByIdActivate` | 200 | `ProductView` | CATALOG.PRODUCT_MANAGE @ organization | — | — |
+| GET | `/api/v1/tax-codes?cursor&limit` | `getTaxCodes` | 200 | `CursorPageTaxCodeView` | CATALOG.TAX_CODE_READ, super admin (global) | — | — |
+| GET | `/api/v1/tax-codes/{id}` | `getTaxCodesById` | 200 | `TaxCodeView` | CATALOG.TAX_CODE_READ, super admin (global) | — | — |
+| POST | `/api/v1/tax-codes` | `postTaxCodes` | 201 | `TaxCodeView` | CATALOG.TAX_CODE_MANAGE (global) | optional | — |
+| PUT | `/api/v1/tax-codes/{id}` | `putTaxCodesById` | 200 | `TaxCodeView` | CATALOG.TAX_CODE_MANAGE (global) | — | **required** |
+| GET | `/api/v1/uoms?cursor&limit` | `getUoms` | 200 | `CursorPageUomView` | CATALOG.UOM_READ, super admin (global) | — | — |
+| GET | `/api/v1/uoms/{id}` | `getUomsById` | 200 | `UomView` | CATALOG.UOM_READ, super admin (global) | — | — |
+| POST | `/api/v1/uoms` | `postUoms` | 201 | `UomView` | CATALOG.UOM_MANAGE (global) | optional | — |
+| PUT | `/api/v1/uoms/{id}` | `putUomsById` | 200 | `UomView` | CATALOG.UOM_MANAGE (global) | — | **required** |
+| GET | `/api/v1/products/{productId}/conversions` | `getProductsByProductIdConversions` | 200 | `array of UomConversionView` | CATALOG.PRODUCT_READ (filters) @ organization | — | — |
+| POST | `/api/v1/products/{productId}/conversions` | `postProductsByProductIdConversions` | 201 | `UomConversionView` | CATALOG.PRODUCT_MANAGE @ organization | optional | — |
+| DELETE | `/api/v1/products/{productId}/conversions/{conversionId}` | `deleteProductsByProductIdConversionsByConversionId` | 204 | `—` | CATALOG.PRODUCT_MANAGE @ organization | — | — |
 
 ### customer — customers, addresses, contacts, interactions (23)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/customers/{customerId}/addresses` | List | list · unpaged | CUSTOMER.READ @ org | — | — |
-| POST | `/api/v1/customers/{customerId}/addresses` | Create | create | CUSTOMER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/customers/{customerId}/addresses/{addressId}` | Update | update | CUSTOMER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| DELETE | `/api/v1/customers/{customerId}/addresses/{addressId}` | Delete (child row) | delete | CUSTOMER.MANAGE @ org | — | — |
-| GET | `/api/v1/customers/{customerId}/contacts` | List | list · unpaged | CUSTOMER.READ @ org | — | — |
-| POST | `/api/v1/customers/{customerId}/contacts` | Create | create | CUSTOMER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/customers/{customerId}/contacts/{contactId}` | Update | update | CUSTOMER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| DELETE | `/api/v1/customers/{customerId}/contacts/{contactId}` | Delete (child row) | delete | CUSTOMER.MANAGE @ org | — | — |
-| GET | `/api/v1/customers?organizationId*&stage&cursor&limit` | List | list · cursor `{items,nextCursor}` | CUSTOMER.READ (filters) @ org | — | — |
-| GET | `/api/v1/customers/lookup?organizationId*&phone*` | Find by phone (counter lookup) | read | CUSTOMER.READ @ org | — | returns ETag |
-| GET | `/api/v1/customers/{id}` | Get one | read | CUSTOMER.READ @ org | — | returns ETag |
-| POST | `/api/v1/customers` | Create | create | CUSTOMER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/customers/{id}` | Update | update | CUSTOMER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/customers/{id}/archive` | Archive | command | CUSTOMER.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/customers/{id}/activate` | Activate | command | CUSTOMER.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/customers/{id}/qualify` | Stage: LEAD → PROSPECT | command | CUSTOMER.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/customers/{id}/convert` | Stage: PROSPECT → CUSTOMER | command | CUSTOMER.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/customers/{id}/deactivate` | Stage: → INACTIVE | command | CUSTOMER.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/customers/{id}/reactivate` | Stage: INACTIVE → CUSTOMER | command | CUSTOMER.MANAGE @ org | — | returns ETag |
-| GET | `/api/v1/customers/{customerId}/interactions?cursor&limit` | List | list · cursor `{items,nextCursor}` | CUSTOMER.READ @ org | — | — |
-| POST | `/api/v1/customers/{customerId}/interactions` | Create | create | CUSTOMER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/customers/{customerId}/interactions/{interactionId}` | Update | update | CUSTOMER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| DELETE | `/api/v1/customers/{customerId}/interactions/{interactionId}` | Delete (child row) | delete | CUSTOMER.MANAGE @ org | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/customers/{customerId}/addresses` | `getCustomersByCustomerIdAddresses` | 200 | `array of CustomerAddressView` | CUSTOMER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/customers/{customerId}/addresses` | `postCustomersByCustomerIdAddresses` | 201 | `CustomerAddressView` | CUSTOMER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/customers/{customerId}/addresses/{addressId}` | `putCustomersByCustomerIdAddressesByAddressId` | 200 | `CustomerAddressView` | CUSTOMER.MANAGE @ organization | — | **required** |
+| DELETE | `/api/v1/customers/{customerId}/addresses/{addressId}` | `deleteCustomersByCustomerIdAddressesByAddressId` | 204 | `—` | CUSTOMER.MANAGE @ organization | — | — |
+| GET | `/api/v1/customers/{customerId}/contacts` | `getCustomersByCustomerIdContacts` | 200 | `array of CustomerContactView` | CUSTOMER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/customers/{customerId}/contacts` | `postCustomersByCustomerIdContacts` | 201 | `CustomerContactView` | CUSTOMER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/customers/{customerId}/contacts/{contactId}` | `putCustomersByCustomerIdContactsByContactId` | 200 | `CustomerContactView` | CUSTOMER.MANAGE @ organization | — | **required** |
+| DELETE | `/api/v1/customers/{customerId}/contacts/{contactId}` | `deleteCustomersByCustomerIdContactsByContactId` | 204 | `—` | CUSTOMER.MANAGE @ organization | — | — |
+| GET | `/api/v1/customers?organizationId*&stage&q&cursor&limit` | `getCustomers` | 200 | `CursorPageCustomerView` | CUSTOMER.READ (filters) @ organization | — | — |
+| GET | `/api/v1/customers/lookup?organizationId*&phone*` | `getCustomersLookup` | 200 | `CustomerView` | CUSTOMER.READ (filters) @ organization | — | — |
+| GET | `/api/v1/customers/{id}` | `getCustomersById` | 200 | `CustomerView` | CUSTOMER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/customers` | `postCustomers` | 201 | `CustomerView` | CUSTOMER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/customers/{id}` | `putCustomersById` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | **required** |
+| POST | `/api/v1/customers/{id}/archive` | `postCustomersByIdArchive` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | — |
+| POST | `/api/v1/customers/{id}/activate` | `postCustomersByIdActivate` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | — |
+| POST | `/api/v1/customers/{id}/qualify` | `postCustomersByIdQualify` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | — |
+| POST | `/api/v1/customers/{id}/convert` | `postCustomersByIdConvert` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | — |
+| POST | `/api/v1/customers/{id}/deactivate` | `postCustomersByIdDeactivate` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | — |
+| POST | `/api/v1/customers/{id}/reactivate` | `postCustomersByIdReactivate` | 200 | `CustomerView` | CUSTOMER.MANAGE @ organization | — | — |
+| GET | `/api/v1/customers/{customerId}/interactions?cursor&limit` | `getCustomersByCustomerIdInteractions` | 200 | `CursorPageCustomerInteractionView` | CUSTOMER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/customers/{customerId}/interactions` | `postCustomersByCustomerIdInteractions` | 201 | `CustomerInteractionView` | CUSTOMER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/customers/{customerId}/interactions/{interactionId}` | `putCustomersByCustomerIdInteractionsByInteractionId` | 200 | `CustomerInteractionView` | CUSTOMER.MANAGE @ organization | — | **required** |
+| DELETE | `/api/v1/customers/{customerId}/interactions/{interactionId}` | `deleteCustomersByCustomerIdInteractionsByInteractionId` | 204 | `—` | CUSTOMER.MANAGE @ organization | — | — |
 
 ### supplier — suppliers, addresses, contacts (14)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/suppliers/{supplierId}/addresses` | List | list · unpaged | SUPPLIER.READ @ org | — | — |
-| POST | `/api/v1/suppliers/{supplierId}/addresses` | Create | create | SUPPLIER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/suppliers/{supplierId}/addresses/{addressId}` | Update | update | SUPPLIER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| DELETE | `/api/v1/suppliers/{supplierId}/addresses/{addressId}` | Delete (child row) | delete | SUPPLIER.MANAGE @ org | — | — |
-| GET | `/api/v1/suppliers/{supplierId}/contacts` | List | list · unpaged | SUPPLIER.READ @ org | — | — |
-| POST | `/api/v1/suppliers/{supplierId}/contacts` | Create | create | SUPPLIER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/suppliers/{supplierId}/contacts/{contactId}` | Update | update | SUPPLIER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| DELETE | `/api/v1/suppliers/{supplierId}/contacts/{contactId}` | Delete (child row) | delete | SUPPLIER.MANAGE @ org | — | — |
-| GET | `/api/v1/suppliers?organizationId*&cursor&limit` | List | list · cursor `{items,nextCursor}` | SUPPLIER.READ (filters) @ org | — | — |
-| GET | `/api/v1/suppliers/{id}` | Get one | read | SUPPLIER.READ @ org | — | returns ETag |
-| POST | `/api/v1/suppliers` | Create | create | SUPPLIER.MANAGE @ org | — | returns ETag |
-| PUT | `/api/v1/suppliers/{id}` | Update | update | SUPPLIER.MANAGE @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/suppliers/{id}/archive` | Archive | command | SUPPLIER.MANAGE @ org | — | returns ETag |
-| POST | `/api/v1/suppliers/{id}/activate` | Activate | command | SUPPLIER.MANAGE @ org | — | returns ETag |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/suppliers/{supplierId}/addresses` | `getSuppliersBySupplierIdAddresses` | 200 | `array of SupplierAddressView` | SUPPLIER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/suppliers/{supplierId}/addresses` | `postSuppliersBySupplierIdAddresses` | 201 | `SupplierAddressView` | SUPPLIER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/suppliers/{supplierId}/addresses/{addressId}` | `putSuppliersBySupplierIdAddressesByAddressId` | 200 | `SupplierAddressView` | SUPPLIER.MANAGE @ organization | — | **required** |
+| DELETE | `/api/v1/suppliers/{supplierId}/addresses/{addressId}` | `deleteSuppliersBySupplierIdAddressesByAddressId` | 204 | `—` | SUPPLIER.MANAGE @ organization | — | — |
+| GET | `/api/v1/suppliers/{supplierId}/contacts` | `getSuppliersBySupplierIdContacts` | 200 | `array of SupplierContactView` | SUPPLIER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/suppliers/{supplierId}/contacts` | `postSuppliersBySupplierIdContacts` | 201 | `SupplierContactView` | SUPPLIER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/suppliers/{supplierId}/contacts/{contactId}` | `putSuppliersBySupplierIdContactsByContactId` | 200 | `SupplierContactView` | SUPPLIER.MANAGE @ organization | — | **required** |
+| DELETE | `/api/v1/suppliers/{supplierId}/contacts/{contactId}` | `deleteSuppliersBySupplierIdContactsByContactId` | 204 | `—` | SUPPLIER.MANAGE @ organization | — | — |
+| GET | `/api/v1/suppliers?organizationId*&q&cursor&limit` | `getSuppliers` | 200 | `CursorPageSupplierView` | SUPPLIER.READ (filters) @ organization | — | — |
+| GET | `/api/v1/suppliers/{id}` | `getSuppliersById` | 200 | `SupplierView` | SUPPLIER.READ (filters) @ organization | — | — |
+| POST | `/api/v1/suppliers` | `postSuppliers` | 201 | `SupplierView` | SUPPLIER.MANAGE @ organization | optional | — |
+| PUT | `/api/v1/suppliers/{id}` | `putSuppliersById` | 200 | `SupplierView` | SUPPLIER.MANAGE @ organization | — | **required** |
+| POST | `/api/v1/suppliers/{id}/archive` | `postSuppliersByIdArchive` | 200 | `SupplierView` | SUPPLIER.MANAGE @ organization | — | — |
+| POST | `/api/v1/suppliers/{id}/activate` | `postSuppliersByIdActivate` | 200 | `SupplierView` | SUPPLIER.MANAGE @ organization | — | — |
 
 ### inventory — stock, batches, adjustments, transfers, reservations (10)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/inventory/batches?productId*&includeInactive&cursor&limit` | List | list · cursor `{items,nextCursor}` | INVENTORY.READ (filters) @ org | — | — |
-| GET | `/api/v1/inventory/batches/{id}` | Get one | read | INVENTORY.READ @ org | — | — |
-| POST | `/api/v1/inventory/batches` | Create | create | INVENTORY.ADJUST @ org | — | — |
-| POST | `/api/v1/inventory/batches/{id}/block` | Block a batch | command | INVENTORY.ADJUST @ org | — | — |
-| POST | `/api/v1/inventory/batches/{id}/activate` | Activate | command | INVENTORY.ADJUST @ org | — | — |
-| POST | `/api/v1/inventory/adjustments` | Stock adjustment (in/out, reason) | create | INVENTORY.ADJUST @ warehouse | **required** | — |
-| POST | `/api/v1/inventory/transfers` | Transfer between warehouses | create | INVENTORY.TRANSFER @ warehouse | **required** | — |
-| GET | `/api/v1/inventory/balances?warehouseId*&productId*&batchId` | Stock balances (warehouse + product) | list · unpaged | INVENTORY.READ (filters) @ warehouse | — | — |
-| GET | `/api/v1/inventory/movements?warehouseId*&productId&reasonCode&from&to&cursorOccurredAt&cursorId&limit` | Stock movement ledger | list · **old cursor shape** (18d) | INVENTORY.READ (filters) @ warehouse | — | — |
-| GET | `/api/v1/inventory/reservations?warehouseId*&productId&status&cursorCreatedAt&cursorId&limit` | List | list · **old cursor shape** (18d) | INVENTORY.READ @ warehouse | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/inventory/batches?productId*&includeInactive&cursor&limit` | `getInventoryBatches` | 200 | `CursorPageBatchView` | INVENTORY.READ (filters) @ organization | — | — |
+| GET | `/api/v1/inventory/batches/{id}` | `getInventoryBatchesById` | 200 | `BatchView` | INVENTORY.READ (filters) @ organization | — | — |
+| POST | `/api/v1/inventory/batches` | `postInventoryBatches` | 201 | `BatchView` | INVENTORY.ADJUST @ organization | optional | — |
+| POST | `/api/v1/inventory/batches/{id}/block` | `postInventoryBatchesByIdBlock` | 200 | `BatchView` | INVENTORY.ADJUST @ organization | — | — |
+| POST | `/api/v1/inventory/batches/{id}/activate` | `postInventoryBatchesByIdActivate` | 200 | `BatchView` | INVENTORY.ADJUST @ organization | — | — |
+| POST | `/api/v1/inventory/adjustments` | `postInventoryAdjustments` | 201 | `StockMovementView` | INVENTORY.ADJUST @ warehouse | **required** | — |
+| POST | `/api/v1/inventory/transfers` | `postInventoryTransfers` | 201 | `TransferResultView` | INVENTORY.TRANSFER @ warehouse | **required** | — |
+| GET | `/api/v1/inventory/balances?warehouseId*&productId&batchId&includeEmpty&cursor&limit` | `getInventoryBalances` | 200 | `CursorPageStockBalanceListView` | INVENTORY.READ (filters) @ warehouse | — | — |
+| GET | `/api/v1/inventory/movements?warehouseId*&productId&reasonCode&from&to&cursor&limit` | `getInventoryMovements` | 200 | `CursorPageStockMovementListView` | INVENTORY.READ (filters) @ warehouse | — | — |
+| GET | `/api/v1/inventory/reservations?warehouseId*&productId&status&cursor&limit` | `getInventoryReservations` | 200 | `CursorPageStockReservationView` | INVENTORY.READ (filters) @ warehouse | — | — |
 
-### purchasing — PO → receipt → invoice → payment, direct purchase (16)
+### purchasing — PO → receipt → invoice → payment, direct purchase (20)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| POST | `/api/v1/direct-purchases` | Record | create | PURCHASING.DIRECT_PURCHASE @ warehouse | **required** | — |
-| GET | `/api/v1/direct-purchases/{id}` | Get one | read | PURCHASING.READ @ org | — | — |
-| POST | `/api/v1/goods-receipts` | Receive goods against a PO | create | PURCHASING.RECEIVE @ warehouse | **required** | — |
-| POST | `/api/v1/goods-receipts/{id}/reverse` | Reverse (creates a reversing document) | command | PURCHASING.RECEIVE @ warehouse | **required** | — |
-| GET | `/api/v1/goods-receipts/{id}` | Get one | read | PURCHASING.READ @ org | — | — |
-| POST | `/api/v1/purchase-orders` | Create | create | PURCHASING.MANAGE @ org | **required** | — |
-| POST | `/api/v1/purchase-orders/{id}/approve` | Approve (commit to buy) | command | PURCHASING.APPROVE @ org | **required** | — |
-| POST | `/api/v1/purchase-orders/{id}/cancel` | Cancel | command | PURCHASING.MANAGE @ org | **required** | — |
-| POST | `/api/v1/purchase-orders/{id}/close` | Close (stop further fulfilment) | command | PURCHASING.MANAGE @ org | **required** | — |
-| GET | `/api/v1/purchase-orders/{id}` | Get one | read | PURCHASING.READ @ org | — | — |
-| GET | `/api/v1/purchase-orders?organizationId*&status&cursorOccurredAt&cursorId&limit` | List | list · **old cursor shape** (18d) | PURCHASING.READ (filters) @ org | — | — |
-| POST | `/api/v1/supplier-invoices` | Record | create | PURCHASING.INVOICE @ org | **required** | — |
-| GET | `/api/v1/supplier-invoices/{id}` | Get one | read | PURCHASING.READ @ org | — | — |
-| POST | `/api/v1/supplier-payments` | Record | create | PURCHASING.PAY @ org | **required** | — |
-| GET | `/api/v1/supplier-payments/{id}` | Get one | read | PURCHASING.READ @ org | — | — |
-| GET | `/api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` | Statement (chronological, running balance) | list · unpaged | PURCHASING.READ @ org | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| POST | `/api/v1/direct-purchases` | `postDirectPurchases` | 201 | `DirectPurchaseResponse` | PURCHASING.DIRECT_PURCHASE @ warehouse | **required** | — |
+| GET | `/api/v1/direct-purchases?organizationId*&branchId&warehouseId&supplierId&from&to&cursor&limit` | `getDirectPurchases` | 200 | `CursorPageDirectPurchaseResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/direct-purchases/{id}` | `getDirectPurchasesById` | 200 | `DirectPurchaseResponse` | PURCHASING.READ (filters) @ warehouse | — | — |
+| POST | `/api/v1/goods-receipts` | `postGoodsReceipts` | 201 | `GoodsReceiptResponse` | PURCHASING.READ, PURCHASING.RECEIVE @ warehouse | **required** | — |
+| POST | `/api/v1/goods-receipts/{id}/reverse` | `postGoodsReceiptsByIdReverse` | 201 | `GoodsReceiptResponse` | PURCHASING.RECEIVE @ warehouse | **required** | — |
+| GET | `/api/v1/goods-receipts?organizationId*&branchId&warehouseId&supplierId&purchaseOrderId&from&to&cursor&limit` | `getGoodsReceipts` | 200 | `CursorPageGoodsReceiptResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/goods-receipts/{id}` | `getGoodsReceiptsById` | 200 | `GoodsReceiptResponse` | PURCHASING.READ (filters) @ warehouse | — | — |
+| POST | `/api/v1/purchase-orders` | `postPurchaseOrders` | 201 | `PurchaseOrderResponse` | PURCHASING.MANAGE @ organization | **required** | — |
+| POST | `/api/v1/purchase-orders/{id}/approve` | `postPurchaseOrdersByIdApprove` | 200 | `PurchaseOrderResponse` | PURCHASING.APPROVE, PURCHASING.READ @ organization or warehouse | **required** | — |
+| POST | `/api/v1/purchase-orders/{id}/cancel` | `postPurchaseOrdersByIdCancel` | 200 | `PurchaseOrderResponse` | PURCHASING.MANAGE, PURCHASING.READ @ organization or warehouse | **required** | — |
+| POST | `/api/v1/purchase-orders/{id}/close` | `postPurchaseOrdersByIdClose` | 200 | `PurchaseOrderResponse` | PURCHASING.MANAGE, PURCHASING.READ @ organization or warehouse | **required** | — |
+| GET | `/api/v1/purchase-orders/{id}` | `getPurchaseOrdersById` | 200 | `PurchaseOrderResponse` | PURCHASING.READ @ organization or warehouse | — | — |
+| GET | `/api/v1/purchase-orders?organizationId*&status&cursor&limit` | `getPurchaseOrders` | 200 | `CursorPagePurchaseOrderResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
+| POST | `/api/v1/supplier-invoices` | `postSupplierInvoices` | 201 | `SupplierInvoiceResponse` | PURCHASING.INVOICE @ organization | **required** | — |
+| GET | `/api/v1/supplier-invoices?organizationId*&branchId&supplierId&from&to&cursor&limit` | `getSupplierInvoices` | 200 | `CursorPageSupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/supplier-invoices/{id}` | `getSupplierInvoicesById` | 200 | `SupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
+| POST | `/api/v1/supplier-payments` | `postSupplierPayments` | 201 | `SupplierPaymentResponse` | PURCHASING.PAY @ organization | **required** | — |
+| GET | `/api/v1/supplier-payments?organizationId*&branchId&supplierId&from&to&cursor&limit` | `getSupplierPayments` | 200 | `CursorPageSupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/supplier-payments/{id}` | `getSupplierPaymentsById` | 200 | `SupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` | `getSuppliersBySupplierIdStatement` | 200 | `array of SupplierStatementLineResponse` | PURCHASING.READ @ organization | — | — |
 
-### sales — order → delivery → invoice → receipt, quick sale, templates, prices (28)
+### sales — order → delivery → invoice → receipt, quick sale, templates, prices (31)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| POST | `/api/v1/customer-prices` | Set current price | create | SALES.MANAGE_PRICES @ org | **required** | — |
-| GET | `/api/v1/customer-prices?organizationId*&customerId*` | Price history for a customer | list · unpaged | SALES.READ (filters) @ org | — | — |
-| GET | `/api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` | Suggested price for customer + product + unit | read | SALES.READ @ org | — | — |
-| POST | `/api/v1/customer-receipts` | Record | create | SALES.RECEIVE @ org | **required** | — |
-| GET | `/api/v1/customer-receipts/{id}` | Get one | read | SALES.READ @ org | — | — |
-| GET | `/api/v1/customers/{customerId}/statement?organizationId*&from&to` | Statement (chronological, running balance) | list · unpaged | SALES.READ @ org | — | — |
-| POST | `/api/v1/deliveries` | Record a delivery | create | SALES.SELL @ warehouse | **required** | — |
-| POST | `/api/v1/deliveries/{id}/reverse` | Reverse (creates a reversing document) | command | SALES.SELL @ warehouse | **required** | — |
-| GET | `/api/v1/deliveries/{id}` | Get one | read | SALES.READ @ org | — | — |
-| POST | `/api/v1/sales-orders/quick-sale` | Quick sale: order → deliver → invoice (→ receipt) in one call | command | SALES.SELL (+ SALES.RECEIVE when amountPaidNow) @ warehouse | **required** | — |
-| POST | `/api/v1/recurring-order-templates` | Create | create | SALES.MANAGE_TEMPLATES @ org | — | returns ETag |
-| PUT | `/api/v1/recurring-order-templates/{id}` | Update | update | SALES.MANAGE_TEMPLATES @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/recurring-order-templates/{id}/pause` | Pause | command | SALES.MANAGE_TEMPLATES @ org | — | returns ETag |
-| POST | `/api/v1/recurring-order-templates/{id}/resume` | Resume | command | SALES.MANAGE_TEMPLATES @ org | — | returns ETag |
-| POST | `/api/v1/recurring-order-templates/{id}/archive` | Archive | command | SALES.MANAGE_TEMPLATES @ org | — | returns ETag |
-| GET | `/api/v1/recurring-order-templates/due?organizationId*&date*` | Customers due a delivery on a date | list · unpaged | SALES.READ (filters) @ org | — | — |
-| POST | `/api/v1/recurring-order-templates/due/drafts` | Prepare draft orders for due templates | command | SALES.SELL (via SalesOrderService, per template warehouse) @ warehouse | **required** | — |
-| GET | `/api/v1/recurring-order-templates/{id}` | Get one | read | SALES.READ @ org | — | returns ETag |
-| GET | `/api/v1/recurring-order-templates?organizationId*&customerId*&cursor&limit` | List | list · cursor `{items,nextCursor}` | SALES.READ (filters) @ org | — | — |
-| POST | `/api/v1/sales-invoices` | Record | create | SALES.SELL @ warehouse | **required** | — |
-| GET | `/api/v1/sales-invoices/{id}` | Get one | read | SALES.READ @ org | — | — |
-| POST | `/api/v1/sales-orders` | Create | create | SALES.SELL @ warehouse | **required** | — |
-| POST | `/api/v1/sales-orders/{id}/confirm` | Confirm (credit check + stock reservation) | command | SALES.SELL @ warehouse | **required** | — |
-| PUT | `/api/v1/sales-orders/{id}/lines/{lineId}/price` | Price a DRAFT line | update | SALES.SELL @ warehouse | **required** | — |
-| POST | `/api/v1/sales-orders/{id}/cancel` | Cancel | command | SALES.MANAGE @ org | **required** | — |
-| POST | `/api/v1/sales-orders/{id}/close` | Close (stop further fulfilment) | command | SALES.MANAGE @ org | **required** | — |
-| GET | `/api/v1/sales-orders/{id}` | Get one | read | SALES.READ @ org | — | — |
-| GET | `/api/v1/sales-orders?organizationId*&status&cursorOccurredAt&cursorId&limit` | List | list · **old cursor shape** (18d) | SALES.READ (filters) @ org | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| POST | `/api/v1/customer-prices` | `postCustomerPrices` | 201 | `CustomerPriceResponse` | SALES.MANAGE_PRICES @ organization | **required** | — |
+| GET | `/api/v1/customer-prices?organizationId*&customerId*` | `getCustomerPrices` | 200 | `array of CustomerPriceResponse` | SALES.READ (filters) @ organization | — | — |
+| GET | `/api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` | `getSalesPricesSuggest` | 200 | `PriceSuggestionResponse` | SALES.READ (filters) @ organization | — | — |
+| POST | `/api/v1/customer-receipts` | `postCustomerReceipts` | 201 | `CustomerReceiptResponse` | SALES.RECEIVE @ organization | **required** | — |
+| GET | `/api/v1/customer-receipts?organizationId*&branchId&customerId&from&to&cursor&limit` | `getCustomerReceipts` | 200 | `CursorPageCustomerReceiptResponse` | SALES.READ (filters) @ organization | — | — |
+| GET | `/api/v1/customer-receipts/{id}` | `getCustomerReceiptsById` | 200 | `CustomerReceiptResponse` | SALES.READ (filters) @ organization | — | — |
+| GET | `/api/v1/customers/{customerId}/statement?organizationId*&from&to` | `getCustomersByCustomerIdStatement` | 200 | `array of CustomerStatementLineResponse` | SALES.READ @ organization | — | — |
+| POST | `/api/v1/deliveries` | `postDeliveries` | 201 | `DeliveryResponse` | SALES.SELL @ warehouse | **required** | — |
+| POST | `/api/v1/deliveries/{id}/reverse` | `postDeliveriesByIdReverse` | 201 | `DeliveryResponse` | SALES.SELL @ warehouse | **required** | — |
+| GET | `/api/v1/deliveries?organizationId*&branchId&warehouseId&customerId&salesOrderId&from&to&cursor&limit` | `getDeliveries` | 200 | `CursorPageDeliveryResponse` | SALES.READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/deliveries/{id}` | `getDeliveriesById` | 200 | `DeliveryResponse` | SALES.READ (filters) @ warehouse | — | — |
+| POST | `/api/v1/sales-orders/quick-sale` | `postSalesOrdersQuickSale` | 201 | `QuickSaleResponse` | SALES.READ, SALES.RECEIVE, SALES.SELL @ organization or warehouse | **required** | — |
+| POST | `/api/v1/recurring-order-templates` | `postRecurringOrderTemplates` | 201 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES @ organization | optional | — |
+| PUT | `/api/v1/recurring-order-templates/{id}` | `putRecurringOrderTemplatesById` | 200 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES @ organization | — | **required** |
+| POST | `/api/v1/recurring-order-templates/{id}/pause` | `postRecurringOrderTemplatesByIdPause` | 200 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES @ organization | — | — |
+| POST | `/api/v1/recurring-order-templates/{id}/resume` | `postRecurringOrderTemplatesByIdResume` | 200 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES @ organization | — | — |
+| POST | `/api/v1/recurring-order-templates/{id}/archive` | `postRecurringOrderTemplatesByIdArchive` | 200 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES @ organization | — | — |
+| GET | `/api/v1/recurring-order-templates/due?organizationId*&date*` | `getRecurringOrderTemplatesDue` | 200 | `array of DueDeliveryResponse` | SALES.READ (filters) @ organization | — | — |
+| POST | `/api/v1/recurring-order-templates/due/drafts` | `postRecurringOrderTemplatesDueDrafts` | 200 | `PreparedDraftsResponse` | SALES.SELL @ each template's warehouse (checked in `SalesOrderService.planDraft`) | **required** | — |
+| GET | `/api/v1/recurring-order-templates/{id}` | `getRecurringOrderTemplatesById` | 200 | `RecurringOrderTemplateResponse` | SALES.READ (filters) @ organization | — | — |
+| GET | `/api/v1/recurring-order-templates?organizationId*&customerId*&cursor&limit` | `getRecurringOrderTemplates` | 200 | `CursorPageRecurringOrderTemplateResponse` | SALES.READ (filters) @ organization | — | — |
+| POST | `/api/v1/sales-invoices` | `postSalesInvoices` | 201 | `SalesInvoiceResponse` | SALES.READ, SALES.SELL @ organization or warehouse | **required** | — |
+| GET | `/api/v1/sales-invoices?organizationId*&branchId&customerId&from&to&cursor&limit` | `getSalesInvoices` | 200 | `CursorPageSalesInvoiceResponse` | SALES.READ (filters) @ organization | — | — |
+| GET | `/api/v1/sales-invoices/{id}` | `getSalesInvoicesById` | 200 | `SalesInvoiceResponse` | SALES.READ (filters) @ organization | — | — |
+| POST | `/api/v1/sales-orders` | `postSalesOrders` | 201 | `SalesOrderResponse` | SALES.SELL @ warehouse | **required** | — |
+| POST | `/api/v1/sales-orders/{id}/confirm` | `postSalesOrdersByIdConfirm` | 200 | `SalesOrderResponse` | SALES.SELL @ warehouse | **required** | — |
+| PUT | `/api/v1/sales-orders/{id}/lines/{lineId}/price` | `putSalesOrdersByIdLinesByLineIdPrice` | 200 | `SalesOrderResponse` | SALES.SELL @ warehouse | **required** | — |
+| POST | `/api/v1/sales-orders/{id}/cancel` | `postSalesOrdersByIdCancel` | 200 | `SalesOrderResponse` | SALES.MANAGE @ organization or warehouse | **required** | — |
+| POST | `/api/v1/sales-orders/{id}/close` | `postSalesOrdersByIdClose` | 200 | `SalesOrderResponse` | SALES.MANAGE @ organization or warehouse | **required** | — |
+| GET | `/api/v1/sales-orders/{id}` | `getSalesOrdersById` | 200 | `SalesOrderResponse` | SALES.READ (filters) @ warehouse | — | — |
+| GET | `/api/v1/sales-orders?organizationId*&warehouseId&status&cursor&limit` | `getSalesOrders` | 200 | `CursorPageSalesOrderResponse` | SALES.READ (filters) @ organization or warehouse | — | — |
 
-### accounting — chart, fiscal calendar, journal, ledger reads (17)
+### accounting — chart, fiscal calendar, journal, ledger reads (18)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/accounts?organizationId*&status&cursor&limit` | List | list · cursor `{items,nextCursor}` | ACCOUNTING.READ (filters) @ org | — | — |
-| GET | `/api/v1/accounts/{id}` | Get one | read | ACCOUNTING.READ @ org | — | returns ETag |
-| POST | `/api/v1/accounts` | Create | create | ACCOUNTING.MANAGE_ACCOUNTS @ org | — | returns ETag |
-| PUT | `/api/v1/accounts/{id}` | Update | update | ACCOUNTING.MANAGE_ACCOUNTS @ org | — | **If-Match required** · returns ETag |
-| POST | `/api/v1/accounts/{id}/archive` | Archive | command | ACCOUNTING.MANAGE_ACCOUNTS @ org | — | returns ETag |
-| POST | `/api/v1/accounts/{id}/activate` | Activate | command | ACCOUNTING.MANAGE_ACCOUNTS @ org | — | returns ETag |
-| GET | `/api/v1/fiscal-years?organizationId*` | List fiscal years | list · unpaged | ACCOUNTING.READ (filters) @ org | — | — |
-| GET | `/api/v1/fiscal-years/{id}` | Get one fiscal year (with periods) | read | ACCOUNTING.READ @ org | — | returns ETag |
-| POST | `/api/v1/fiscal-years` | Create a fiscal year (12 periods) | create | ACCOUNTING.MANAGE_ACCOUNTS @ org | — | returns ETag |
-| POST | `/api/v1/fiscal-periods/{id}/close` | Close a fiscal period | command | ACCOUNTING.CLOSE_PERIOD @ org | — | returns ETag |
-| POST | `/api/v1/fiscal-periods/{id}/reopen` | Reopen a closed period | command | ACCOUNTING.CLOSE_PERIOD @ org | — | returns ETag |
-| POST | `/api/v1/journal-entries` | Post a manual journal entry | create | ACCOUNTING.POST @ org | **required** | — |
-| GET | `/api/v1/journal-entries/{id}` | Get one | read | ACCOUNTING.READ @ org | — | — |
-| POST | `/api/v1/journal-entries/{id}/reverse` | Reverse (creates a reversing document) | command | ACCOUNTING.POST @ org | **required** | — |
-| GET | `/api/v1/ledger/trial-balance?organizationId*&fiscalYearId*&asOf` | Trial balance | list · unpaged | ACCOUNTING.READ @ org | — | — |
-| GET | `/api/v1/ledger/accounts/{accountId}/balance?asOf` | One account's balance | read | ACCOUNTING.READ @ org | — | — |
-| GET | `/api/v1/ledger/entries?organizationId*&sourceDocType*&sourceDocId*` | Journal entries for a source document | list · unpaged | ACCOUNTING.READ @ org | — | — |
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/accounts?organizationId*&status&cursor&limit` | `getAccounts` | 200 | `CursorPageAccountView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/accounts/{id}` | `getAccountsById` | 200 | `AccountView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| POST | `/api/v1/accounts` | `postAccounts` | 201 | `AccountView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | optional | — |
+| PUT | `/api/v1/accounts/{id}` | `putAccountsById` | 200 | `AccountView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | — | **required** |
+| POST | `/api/v1/accounts/{id}/archive` | `postAccountsByIdArchive` | 200 | `AccountView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | — | — |
+| POST | `/api/v1/accounts/{id}/activate` | `postAccountsByIdActivate` | 200 | `AccountView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | — | — |
+| GET | `/api/v1/fiscal-years?organizationId*` | `getFiscalYears` | 200 | `array of FiscalYearView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/fiscal-years/{id}` | `getFiscalYearsById` | 200 | `FiscalYearView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| POST | `/api/v1/fiscal-years` | `postFiscalYears` | 201 | `FiscalYearView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | optional | — |
+| POST | `/api/v1/fiscal-periods/{id}/close` | `postFiscalPeriodsByIdClose` | 200 | `FiscalPeriodView` | ACCOUNTING.CLOSE_PERIOD @ organization | — | — |
+| POST | `/api/v1/fiscal-periods/{id}/reopen` | `postFiscalPeriodsByIdReopen` | 200 | `FiscalPeriodView` | ACCOUNTING.CLOSE_PERIOD @ organization | — | — |
+| POST | `/api/v1/journal-entries` | `postJournalEntries` | 201 | `JournalEntryView` | ACCOUNTING.POST @ organization | **required** | — |
+| GET | `/api/v1/journal-entries?organizationId*&branchId&sourceDocType&accountId&from&to&cursor&limit` | `getJournalEntries` | 200 | `CursorPageJournalEntryView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/journal-entries/{id}` | `getJournalEntriesById` | 200 | `JournalEntryView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| POST | `/api/v1/journal-entries/{id}/reverse` | `postJournalEntriesByIdReverse` | 201 | `JournalEntryView` | ACCOUNTING.POST @ organization | **required** | — |
+| GET | `/api/v1/ledger/trial-balance?organizationId*&fiscalYearId*&asOf` | `getLedgerTrialBalance` | 200 | `array of TrialBalanceRow` | ACCOUNTING.READ @ organization | — | — |
+| GET | `/api/v1/ledger/accounts/{accountId}/balance?asOf` | `getLedgerAccountsByAccountIdBalance` | 200 | `AccountBalanceView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/ledger/entries?organizationId*&sourceDocType*&sourceDocId*` | `getLedgerEntries` | 200 | `array of JournalEntryView` | ACCOUNTING.READ @ organization | — | — |
 
 ### platform — audit log, signing keys (2)
 
-| Method | Path | What | Kind | Permission (checked by backend) | Idempotency-Key | If-Match / ETag |
-|---|---|---|---|---|---|---|
-| GET | `/api/v1/audit-log?cursor&limit&actorId&entityType&entityId` | List | list · **old cursor shape** (18d) | super admin only | — | — |
-| GET | `/.well-known/jwks.json` | Public signing keys | read | public | — | — |
-
-## Regenerating this file
-
-1. Start the backend on the throwaway database: `POSTGRES_DB=oakebase_web make run`.
-2. `cd web && pnpm gen:api` (writes `src/lib/api/openapi.json` + `schema.d.ts`), then stop the backend.
-3. Re-run the controller scan (a small Python script kept with the Phase 1 working notes; task
-   W-084 turns it into `pnpm api:inventory`) and replace the tables above. Hand-verified entries are
-   the ones listed as "checked by hand" at the top — re-check them.
+| Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
+|---|---|---|---|---|---|---|---|
+| GET | `/api/v1/audit-log?cursor&limit&actorId&entityType&entityId` | `getAuditLog` | 200 | `CursorPageAuditEntryView` | super admin | — | — |
+| GET | `/.well-known/jwks.json` | `getWellKnownJwksJson` | 200 | `—` | public | — | — |
+<!-- tables:end -->

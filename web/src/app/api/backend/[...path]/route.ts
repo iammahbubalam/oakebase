@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { apiBaseUrl } from "@/lib/server/config";
-import { isSameOrigin } from "@/lib/server/origin";
+import { apiBaseUrl } from "@/lib/config/server-env";
+import { isSameOrigin } from "@/lib/session/origin";
 import {
   ACCESS_COOKIE,
   DEVICE_COOKIE,
@@ -8,8 +8,8 @@ import {
   clearSessionCookies,
   setSessionCookies,
   type Tokens,
-} from "@/lib/server/session";
-import { refreshOnce } from "@/lib/server/spring";
+} from "@/lib/session/cookies";
+import { refreshOnce } from "@/lib/session/backend-auth";
 
 /**
  * The only way the browser reaches the Spring API. `/api/backend/api/v1/...` → `${API}/api/v1/...`.
@@ -26,7 +26,10 @@ const FORWARDED_RESPONSE_HEADERS = ["content-type", "etag", "location", "retry-a
 
 async function handle(request: NextRequest, ctx: RouteContext<"/api/backend/[...path]">) {
   if (request.method !== "GET" && request.method !== "HEAD" && !isSameOrigin(request)) {
-    return NextResponse.json({ code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" }, { status: 403 });
+    return NextResponse.json(
+      { code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" },
+      { status: 403 },
+    );
   }
   const { path } = await ctx.params;
   if (path[0] !== "api") {

@@ -1,7 +1,7 @@
 # W-052 — Stock on hand
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,20 +10,20 @@ Feature modules
 Show what is in a warehouse (quantity on hand, reserved, available, value).
 
 ## Context
-`GET /inventory/balances` needs both warehouse **and** product today (G-9).
+`GET /inventory/balances?warehouseId=` without `productId` now returns a cursor page of the warehouse's balances with product names (core plan 19d); `includeEmpty` shows zero rows too.
 
 ## Scope
-- per-warehouse list once Q-B05 lands
-- until then: a single-product lookup on the product page ("stock in each warehouse") is possible only one warehouse at a time — not built
+- per-warehouse stock list (product, batch, on hand, reserved, available, average cost, value) with search by product in the URL if the backend filter allows, else by scrolling
+- phone-capable (ADR-014)
 
 ## Non-goals
 - valuation reports (deferred)
 
 ## Depends on
-**Q-B05**; W-047.
+W-047.
 
 ## Backend endpoints
-- `GET /api/v1/inventory/balances?warehouseId*&productId*&batchId` — Stock balances (warehouse + product) — INVENTORY.READ (filters) @ warehouse
+- `GET /api/v1/inventory/balances?warehouseId*&productId&batchId&includeEmpty&cursor&limit` → 200 `CursorPageStockBalanceListView` — INVENTORY.READ (filters) @ warehouse
 
 ## Business rules
 Available = on hand − reserved, never below 0 (plan 17: `GREATEST(on_hand − reserved, 0)`); moving weighted average cost.
@@ -56,13 +56,13 @@ Labels on every input, errors announced, commands reachable by keyboard, dialogs
 Component.
 
 ## Manual check
-After Q-B05: *Stock* for WH-MAIN lists the adjusted product with on hand 100.
+As `demo.store`, open *Inventory → Stock* → the demo warehouse's dairy stock with batches; values match `GET /api/v1/inventory/balances?warehouseId=…` exactly.
 
 ## Risks
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B05, Q-07
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

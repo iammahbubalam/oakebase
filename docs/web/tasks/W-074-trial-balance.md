@@ -23,8 +23,8 @@ Read-only; test 3 in `CLAUDE.md` guarantees it sums to zero.
 W-071, W-072.
 
 ## Backend endpoints
-- `GET /api/v1/ledger/trial-balance?organizationId*&fiscalYearId*&asOf` — Trial balance — ACCOUNTING.READ @ org
-- `GET /api/v1/ledger/accounts/{accountId}/balance?asOf` — One account's balance — ACCOUNTING.READ @ org
+- `GET /api/v1/ledger/trial-balance?organizationId*&fiscalYearId*&asOf` → 200 `array of TrialBalanceRow` — ACCOUNTING.READ @ organization
+- `GET /api/v1/ledger/accounts/{accountId}/balance?asOf` → 200 `AccountBalanceView` — ACCOUNTING.READ (filters) @ organization
 
 ## Business rules
 `ACCOUNTING.READ`; totals are backend values.

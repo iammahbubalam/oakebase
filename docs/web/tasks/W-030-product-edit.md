@@ -26,7 +26,7 @@ Rule E2. `PUT /products/{id}` requires `If-Match` (428 without it) and replaces 
 W-029.
 
 ## Backend endpoints
-- `PUT /api/v1/products/{id}` — Update — CATALOG.PRODUCT_MANAGE @ org — `If-Match` required
+- `PUT /api/v1/products/{id}` → 200 `ProductView` — CATALOG.PRODUCT_MANAGE @ organization — `If-Match` **required**
 
 ## Business rules
 Product `code` is unique per organization and **cannot be changed** after creation (`UpdateProductRequest` has no `code`); `barcode` unique per organization (`PRODUCT.BARCODE_TAKEN`); variants are one level deep (`PRODUCT.PARENT_HAS_PARENT`, `PRODUCT.ALREADY_HAS_VARIANTS`); a batch-tracked product needs `shelfLifeDays` (`PRODUCT.SHELF_LIFE_REQUIRED`); `baseUomId` must be an active unit (`PRODUCT.UOM_NOT_FOUND`). Products are archived/activated, never deleted (rule A7). Stale `If-Match` → 412 `COMMON.VERSION_CONFLICT`; missing → 428 `COMMON.PRECONDITION_REQUIRED`.

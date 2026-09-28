@@ -1,6 +1,6 @@
-import { Sidebar } from "@/components/app-shell/sidebar";
-import { Topbar } from "@/components/app-shell/topbar";
-import { WorkspaceProvider } from "@/lib/session/workspace";
+import { Sidebar } from "@/components/layout/sidebar.client";
+import { Topbar } from "@/components/layout/topbar.client";
+import { WorkspaceProvider } from "@/components/layout/workspace-provider.client";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (

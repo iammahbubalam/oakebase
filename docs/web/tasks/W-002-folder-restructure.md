@@ -1,7 +1,7 @@
 # W-002 — Move the scaffold into the approved folder layout (moves only)
 
 ## Status
-BLOCKED
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Application architecture
@@ -30,7 +30,7 @@ The scaffold uses `lib/api`, `lib/server`, `lib/session`, `components/app-shell`
 - lint rules (W-003)
 
 ## Depends on
-W-001 (clean formatting baseline); **owner approval of `folder-structure.md` — Q-03**.
+W-001. Structure decided in ADR-010.
 
 ## Backend endpoints
 n/a.
@@ -75,10 +75,19 @@ Start backend (`POSTGRES_DB=oakebase_web make run`) and `pnpm dev`. Open http://
 Git may show moves as delete+add; reviewer uses `git diff -M`.
 
 ## Open questions
-Q-03
+Q-03 → decided, ADR-010
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Moved every scaffold file into the ADR-010 layout with `git mv` (history kept):
+`lib/server/*` → `lib/session/{cookies,origin,backend-auth}.ts` + `lib/config/server-env.ts`;
+`lib/api/*` → `data/api/{browser,errors,schema.d.ts,openapi.json}` + `data/query/use-cursor-list.ts`;
+shell → `components/layout/*.client.tsx`; states → `components/patterns/{empty-state,error-state,page-header}.tsx`;
+login form → `features/identity/components/login-form.client.tsx` (public `features/identity/index.ts`);
+`lib/utils.ts` → `lib/cn.ts`; `safe-next` → `lib/url/`. **One addition beyond pure moves:**
+`lib/config/` (the API base URL is neither session nor URL logic) — added to `folder-structure.md`.
+Every `"use client"` file got its one-line reason (rule C6). Paths updated in `gen-api.mjs`,
+`.prettierignore`, `components.json`. Smoke-tested against the backend: redirect, sign-in, cookies,
+home, `/me`, placeholder, cross-origin refusal, sign-out — unchanged.

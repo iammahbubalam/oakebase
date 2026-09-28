@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { REFRESH_COOKIE, clearSessionCookies } from "@/lib/server/session";
-import { logout } from "@/lib/server/spring";
-import { isSameOrigin } from "@/lib/server/origin";
+import { REFRESH_COOKIE, clearSessionCookies } from "@/lib/session/cookies";
+import { logout } from "@/lib/session/backend-auth";
+import { isSameOrigin } from "@/lib/session/origin";
 
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) {
-    return NextResponse.json({ code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" }, { status: 403 });
+    return NextResponse.json(
+      { code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" },
+      { status: 403 },
+    );
   }
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   if (refreshToken) {

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { DEVICE_COOKIE, setDeviceCookie, setSessionCookies } from "@/lib/server/session";
-import { login } from "@/lib/server/spring";
-import { isSameOrigin } from "@/lib/server/origin";
+import { DEVICE_COOKIE, setDeviceCookie, setSessionCookies } from "@/lib/session/cookies";
+import { login } from "@/lib/session/backend-auth";
+import { isSameOrigin } from "@/lib/session/origin";
 
 const Body = z.object({
   username: z.string().min(1).max(50),
@@ -11,7 +11,10 @@ const Body = z.object({
 
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) {
-    return NextResponse.json({ code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" }, { status: 403 });
+    return NextResponse.json(
+      { code: "WEB.CROSS_ORIGIN", message: "Cross-origin request refused" },
+      { status: 403 },
+    );
   }
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

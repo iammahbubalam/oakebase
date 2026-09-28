@@ -25,9 +25,9 @@ Ledgers are append-only; corrections are reversing entries (rule A6).
 W-071, W-013, W-022.
 
 ## Backend endpoints
-- `POST /api/v1/journal-entries` — Post a manual journal entry — ACCOUNTING.POST @ org — `Idempotency-Key` required
-- `GET /api/v1/journal-entries/{id}` — Get one — ACCOUNTING.READ @ org
-- `POST /api/v1/journal-entries/{id}/reverse` — Reverse (creates a reversing document) — ACCOUNTING.POST @ org — `Idempotency-Key` required
+- `POST /api/v1/journal-entries` → 201 `JournalEntryView` — ACCOUNTING.POST @ organization — `Idempotency-Key` **required**
+- `GET /api/v1/journal-entries/{id}` → 200 `JournalEntryView` — ACCOUNTING.READ (filters) @ organization
+- `POST /api/v1/journal-entries/{id}/reverse` → 201 `JournalEntryView` — ACCOUNTING.POST @ organization — `Idempotency-Key` **required**
 
 ## Business rules
 Debits = credits (backend enforces); `ACCOUNTING.ACCOUNT_NOT_POSTABLE`, `…ALREADY_REVERSED`, `…CANNOT_REVERSE_A_REVERSAL`, `…ENTRY_HAS_ALLOCATIONS`, `…ENTRY_OWNED_BY_DOCUMENT`. Balance shown as backend feedback — no client arithmetic unless Q-11 approves a decimal library.
@@ -36,7 +36,7 @@ Debits = credits (backend enforces); `ACCOUNTING.ACCOUNT_NOT_POSTABLE`, `…ALRE
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -66,7 +66,7 @@ Component: line editor.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-11
+Q-11 → decided, ADR-018
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

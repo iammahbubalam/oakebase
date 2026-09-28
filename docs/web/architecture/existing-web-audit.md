@@ -50,10 +50,10 @@ Consequences for Oakebase specifically:
 5. **Session refresh happens only in the `/api/backend` route handler.** A Server Component cannot
    set cookies during render (Next docs, `cookies.md`: "Setting cookies is not supported during
    Server Component rendering"), so once pages load data on the server, an expired access token has
-   nowhere to be refreshed. See `auth-and-permissions.md` → Q-02.
+   nowhere to be refreshed. See `auth-and-permissions.md` → ADR-009.
 
 The fix is a design decision, not a patch: `server-client-boundary.md` and `data-flow.md`
-propose it, and Q-01/Q-02/Q-05 in `open-questions.md` ask the owner to choose.
+propose it, and ADR-008/ADR-009/ADR-012 in `open-questions.md` ask the owner to choose.
 
 ## Piece by piece
 
@@ -64,7 +64,7 @@ propose it, and Q-01/Q-02/Q-05 in `open-questions.md` ask the owner to choose.
 | `package.json` scripts | **Keep**, change `check` | Scripts are right; `check` fails on formatting only because there is no Prettier config (W-001). |
 | `shadcn` in `dependencies` | **Change** → `devDependencies` | `package.json:34`. It is the CLI plus the `shadcn/tailwind.css` import used at build time (`globals.css:3`); nothing imports it at runtime. |
 | `next-themes` | **Remove** | `package.json:28`; only used by `components/ui/sonner.tsx:3,8`, with no `ThemeProvider` anywhere, so it always reads "system". Dark mode is deferred (`BACKLOG.md`). |
-| `zod` in client bundles | **Change** (decision) | 110 KiB gzip on `/login` for a two-field form. Options in Q-12: `zod/mini` on the client, or client forms without a schema library. |
+| `zod` in client bundles | **Change** (decision) | 110 KiB gzip on `/login` for a two-field form. Options in ADR-019: `zod/mini` on the client, or client forms without a schema library. |
 | `@playwright/test` | **Keep**, wire later | In `devDependencies` but there is no config and no test (W-026). |
 | `reactCompiler: true` + `babel-plugin-react-compiler` | **Keep**, record | `next.config.ts:5`. Stable in Next 16 (`reactCompiler.md`), removes most hand-written memoization. Needs an ADR because it was chosen without review (ADR-006 proposed). |
 | `next.config.ts` | **Change** | No `typedRoutes` (stable: links become type-checked), no `poweredByHeader: false`, no security headers. W-005. |
@@ -83,9 +83,9 @@ propose it, and Q-01/Q-02/Q-05 in `open-questions.md` ask the owner to choose.
 | Piece | Verdict | Evidence and reason |
 |---|---|---|
 | httpOnly cookies `oke_at` / `oke_rt` / `oke_dev` | **Keep** | `lib/server/session.ts:10-23`: httpOnly, `SameSite=Lax`, `Secure` in production. Matches the approved BFF decision (ADR-002). |
-| `refreshOnce` single-flight | **Keep** | `lib/server/spring.ts:23-34`, tested (`spring.test.ts`). The backend revokes the whole session on a reused refresh token, so this matters. **Move** its call site: see Q-02. |
+| `refreshOnce` single-flight | **Keep** | `lib/server/spring.ts:23-34`, tested (`spring.test.ts`). The backend revokes the whole session on a reused refresh token, so this matters. **Move** its call site: see ADR-009. |
 | No timeout on calls to Spring | **Change** | `spring.ts:37`, `:54`, proxy `route.ts:69` — a hung backend hangs the request forever. Add `AbortSignal.timeout`. W-007. |
-| `proxy.ts` route guard | **Keep + change** | `:9-23` is an optimistic cookie check (what the Next docs recommend). Its matcher excludes `/api` (`:26`), and it does not refresh. Q-02 proposes making it the **one** place a refresh happens. |
+| `proxy.ts` route guard | **Keep + change** | `:9-23` is an optimistic cookie check (what the Next docs recommend). Its matcher excludes `/api` (`:26`), and it does not refresh. ADR-009 proposes making it the **one** place a refresh happens. |
 | `/api/auth/login`, `/api/auth/logout` | **Keep** | Same-origin check, zod-validated body, backend error passed through, device cookie set. |
 | `/api/backend/[...path]` proxy | **Keep + change** | Right idea (the browser never sees a token). Changes: (1) **stop inventing an `Idempotency-Key`** for every POST (`route.ts:42-44`) — it hides a missing per-intent key, so a client retry becomes a **second document** instead of a replay (rule E1); (2) allow only `api/v1/…` and refuse `api/v1/auth/*` (`:32` accepts any `api/…`); (3) forward `X-Correlation-Id` both ways (`:24-25` drop it); (4) timeout. W-008, W-013. |
 | `lib/server/origin.ts` | **Keep** | Origin vs Host check on writes; trusts `X-Forwarded-Host` (`:12`) — fine behind a proxy we control; noted in `security.md`. |
@@ -112,7 +112,7 @@ propose it, and Q-01/Q-02/Q-05 in `open-questions.md` ask the owner to choose.
 | `app/(app)/layout.tsx` | **Change** | Server layout ✔, but everything it renders depends on client-side fetching. |
 | `app/(app)/page.tsx` | **Change** | Client page (`:1`). Becomes a Server Component. |
 | `app/(app)/[...section]/page.tsx` | **Keep for now** | Server Component, `notFound()` for unknown paths (`:13`). Delete when the last module has a real screen. |
-| `app/(auth)/login/*` | **Keep + small changes** | Right split: server page, client form leaf. Change: show `correlationId` on unexpected errors; zod size (Q-12). |
+| `app/(auth)/login/*` | **Keep + small changes** | Right split: server page, client form leaf. Change: show `correlationId` on unexpected errors; zod size (ADR-019). |
 | `components/app-shell/sidebar.tsx`, `topbar.tsx` | **Change** | Server-render the menu; keep only the active-link highlight, the organization switcher and sign-out as client leaves. Sign-out must be a **full reload** (Next docs, `preserving-ui-state.md`: "using `window.location.href` … clears all client-side state"); today it is `router.replace` (`topbar.tsx:17`). |
 | `components/states/states.tsx` | **Keep content, split** | `EmptyState`, `ErrorState` (shows code + correlationId ✔) and `PageHeader` — a header is not a "state". Moves to `components/patterns`. |
 | `components/ui/*` (12 shadcn primitives) | **Keep** | Owned code on Base UI. Missing primitives (select, textarea, tabs, checkbox, combobox, date input, sheet) are added per task, not in advance (rule B5). |

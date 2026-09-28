@@ -1,7 +1,7 @@
 # W-001 — Formatting baseline: Prettier config and one-time format
 
 ## Status
-READY
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Quality system
@@ -74,4 +74,7 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-28. Added `web/.prettierrc.json` (width 110, double quotes, semicolons, trailing commas)
+and `.prettierignore` (generated API files, lockfile, `.next`); formatted once (23 files, whitespace
+and semicolons only — the shadcn primitives gained semicolons). Fixed the two lint warnings in the
+refresh test by typing the mock as `vi.fn<typeof fetch>`. `pnpm check` passes.

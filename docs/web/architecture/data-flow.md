@@ -1,6 +1,6 @@
 # Data flow
 
-**Status: PROPOSED (Phase 1, 2026-09-27)** — written for option (a) of Q-01
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`) — written for option (a) of ADR-008
 (`server-client-boundary.md`). If the owner picks (b) or (c), the "interactive read" and "write"
 paths change; the rest stands.
 
@@ -26,7 +26,7 @@ Browser                      Next.js server (web/)                          Spri
 
 ```
 page.tsx (server)
-  ├─ const org = await resolveOrganization(params)          ← Q-05
+  ├─ const org = await resolveOrganization(params)          ← ADR-012
   ├─ start in parallel:  getSession()  loadProductsPage(org)  loadCategories(org)
   │                        │                 │
   │                        ▼                 ▼
@@ -84,7 +84,7 @@ response instead of creating a second order (spec §13.2). A key per request wou
 | Concern | Server API client | Browser API client | `/api/backend` proxy route |
 |---|---|---|---|
 | Auth | reads `oke_at` cookie, sets `Authorization` | none (cookies travel automatically) | reads `oke_at`, sets `Authorization`; never exposes it |
-| Session refresh | no — done by `proxy.ts` before render (Q-02) | no | no — done by `proxy.ts` (Q-02) |
+| Session refresh | no — done by `proxy.ts` before render (ADR-009) | no | no — done by `proxy.ts` (ADR-009) |
 | Correlation id | generates/forwards `X-Correlation-Id` | reads it from error bodies | forwards both ways |
 | Error normalization | non-2xx → `ApiError` (`data/api/errors.ts`) | same | passes status + body through unchanged |
 | Serialization | JSON; types from `schema.d.ts` | same | streams the body |
@@ -92,7 +92,7 @@ response instead of creating a second order (spec §13.2). A key per request wou
 | Retry | none (a render fails fast into `error.tsx`) | queries: once on network/5xx, never on 4xx; mutations: never | none |
 | Timeout | yes (`AbortSignal.timeout`, value in W-007) | browser default | yes, to Spring |
 | De-duplication | `React.cache` per request (e.g. one `/me`) | TanStack de-duplicates by key | — |
-| Telemetry | logs correlation id + status on failure (no tokens, no personal data) | reports per Q-10 | — |
+| Telemetry | logs correlation id + status on failure (no tokens, no personal data) | reports per ADR-017 | — |
 
 ## Cache identity
 
@@ -113,7 +113,7 @@ organization B's screen can show organization A's rows.
 
 | Situation | Policy |
 |---|---|
-| List after someone else created a row | Fresh for 30 s; refetch on remount and after our own mutations. No polling (none is needed for V1 — Q-09 may change it for a counter screen). |
+| List after someone else created a row | Fresh for 30 s; refetch on remount and after our own mutations. No polling (none is needed for V1 — ADR-016 may change it for a counter screen). |
 | Editing a master-data record someone else changed | `If-Match` → 412 → "changed by someone else — reload"; the form keeps the user's input until they choose. Never overwrite silently (rule E2). |
 | Command on a document that changed state (order already confirmed) | Business 409 (`SALES.SALES_ORDER_NOT_DRAFT`…); show the message and reload the document. |
 | Replayed Idempotency-Key still in flight | 409 `COMMON.IDEMPOTENCY_KEY_CONFLICT` → wait and retry **with the same key**. |
@@ -127,7 +127,7 @@ organization B's screen can show organization A's rows.
 | Route change mid-request | Server: the navigation abandons the old render. Client: queries unmount/abort. |
 | Double submit (double-click, Enter twice) | Submit disabled while pending **and** one Idempotency-Key per intent — the second request, if it escapes, replays. |
 | Two tabs submitting the same form | Each tab opened its own form → its own key → two documents. That is two intents; the backend's business rules (stock, credit, remaining quantity) protect correctness. Shown in the UI as two documents. |
-| Two tabs, different organizations | Q-05: with the organization in the URL, each tab is isolated; with a cookie/localStorage, the last switch wins for both — which is why the URL is recommended. |
+| Two tabs, different organizations | ADR-012: with the organization in the URL, each tab is isolated; with a cookie/localStorage, the last switch wins for both — which is why the URL is recommended. |
 | Organization switch while a request is in flight | The switch clears the cache and navigates; late responses land in a cache that no longer has their key. |
 
 ## Waterfalls vs parallel
@@ -136,9 +136,8 @@ organization B's screen can show organization A's rows.
   `<Suspense>` boundaries). Only true dependencies wait (the sales-order **lines** need the order).
 - Session and organization resolution are the only things every page awaits first; both are one
   cheap `/me` (cached per request) and a param read.
-- Names for ids (customer name on an order) are a **backend gap** (G-13, Q-B07). Until it is
-  closed, a page may batch-resolve ids through lists it already loads; it must never issue one
-  request per row.
+- Names for ids (customer name on an order, product name on a line) come **with** the documents
+  (core plan 19b, resolved in batches by the backend). A page never issues one request per row.
 
 ## Streaming
 

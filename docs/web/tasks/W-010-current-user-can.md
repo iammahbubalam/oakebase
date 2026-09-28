@@ -68,7 +68,7 @@ Unit: `can()` table (super admin, org grant, branch grant vs warehouse, other or
 Backend adds a permission → drift check fails until regenerated (intended).
 
 ## Open questions
-Q-B01 (warehouse-only users have no organization yet).
+none — `/me` now carries `organization {id, code, name}` (core plan 19, Q-B01 closed).
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

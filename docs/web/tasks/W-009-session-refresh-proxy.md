@@ -1,7 +1,7 @@
 # W-009 — One refresh point: session refresh in proxy.ts
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Auth & authorization
@@ -10,7 +10,7 @@ Auth & authorization
 Refresh expired access tokens before any page renders or proxy call runs, in exactly one place.
 
 ## Context
-Server Components cannot set cookies (`cookies.md`); the backend revokes the whole session if a refresh token is used twice (`auth-and-permissions.md`).
+Server Components cannot set cookies (`cookies.md`); the backend revokes the whole session family if a refresh token is reused **after** its 30 s retry grace (core plan 19f.2). One refresh point (ADR-009) keeps the web app inside that rule; the grace window is the backend's safety net for the rare cross-process race.
 
 ## Scope
 - `proxy.ts` matcher includes pages **and** `/api/backend/*`
@@ -21,17 +21,17 @@ Server Components cannot set cookies (`cookies.md`); the backend revokes the who
 - tests: concurrent requests share one refresh
 
 ## Non-goals
-- multi-instance support (Q-19/Q-B09)
+- multi-instance support (the backend grace window covers cross-process retries — ADR-026)
 - `/me` (W-010)
 
 ## Depends on
-W-007, W-008; **Q-02**.
+W-007, W-008.
 
 ## Backend endpoints
 `POST /api/v1/auth/refresh` (public, refresh token + `X-Device-Id`).
 
 ## Business rules
-Refresh tokens rotate; reuse → `IDENTITY.INVALID_SESSION` and the whole family is revoked.
+Refresh tokens rotate. A just-rotated token may be retried for 30 s from the same device while its successor is unused (`IDENTITY.REFRESH_RETRY_ACCEPTED` is audited); reuse after that → `IDENTITY.INVALID_SESSION` and the family is revoked.
 
 ## Server / client
 `proxy.ts` (Node.js runtime by default in Next 16) + `lib/session`.
@@ -71,7 +71,7 @@ Sign in. DevTools → Application → Cookies → delete `oke_at`. Reload `/` �
 Prefetches of many links at once all hit `proxy.ts` — single-flight covers them; watch the log.
 
 ## Open questions
-Q-02, Q-19
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

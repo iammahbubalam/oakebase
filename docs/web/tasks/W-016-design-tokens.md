@@ -1,30 +1,31 @@
 # W-016 — Design tokens and typography
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Design system
 
 ## Objective
-Fix the font bug, settle density, and give statuses semantic colour tokens.
+Compact density, neutral palette with one accent, system font stack (ADR-022) — and fix the font bug.
 
 ## Context
 `globals.css:10` maps `--font-sans` to itself — the loaded Geist font is never used; `next/font/google` needs internet at build time.
 
 ## Scope
-- font: self-hosted (`next/font/local`) or system stack — per Q-15
-- density scale (control and row heights) per Q-15
+- replace `next/font/google` Geist with the system font stack (no download; builds offline)
+- fix `globals.css:10` (`--font-sans` referenced itself)
+- compact scale: 32 px controls, 36 px table rows
 - tabular figures utility for numeric columns
 - semantic status tokens (neutral, info, success, warning, danger)
-- remove unused dark-mode block or keep it isolated (dark mode deferred)
+- remove the unused `.dark` block (dark mode deferred, ADR-021)
 
 ## Non-goals
 - dark mode
 - new components
 
 ## Depends on
-W-005; **Q-15**.
+W-005.
 
 ## Backend endpoints
 n/a.
@@ -69,7 +70,7 @@ Open `/login` → DevTools → Elements → `body` → Computed → `font-family
 none
 
 ## Open questions
-Q-15
+Q-15 → decided, ADR-022
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

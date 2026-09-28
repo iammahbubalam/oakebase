@@ -1,6 +1,6 @@
 # System design — the overview
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** Read this first; the other files go deeper. Decisions
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). Read this first; the other files go deeper. Decisions
 still open are marked with their question number in `docs/web/open-questions.md`.
 
 ## What the web app is
@@ -27,7 +27,7 @@ the user's commands. It never invents a business rule, a field or a calculation 
   finished HTML plus small interactive islands.
 - **Interactive reads and all writes** go through one door, `/api/backend/…`, which adds the token
   and forwards to Spring unchanged.
-- **One Next.js instance** in V1 (single-flight refresh depends on it — Q-19).
+- **One Next.js instance** in V1 (single-flight refresh depends on it — ADR-026).
 
 ## Layers
 
@@ -58,7 +58,7 @@ Dependencies point one way (`folder-structure.md` → Dependency direction) and 
 | Question | File |
 |---|---|
 | Where does a file go, what may import what? | `folder-structure.md` |
-| Server or client component? The open data-model choice (Q-01) | `server-client-boundary.md` |
+| Server or client component? The open data-model choice (ADR-008) | `server-client-boundary.md` |
 | How data moves, cache keys, races | `data-flow.md`, `state-and-cache.md` |
 | Sessions, refresh, `can()`, the organization in the URL | `auth-and-permissions.md` |
 | What the user sees when something fails | `errors-and-recovery.md` |

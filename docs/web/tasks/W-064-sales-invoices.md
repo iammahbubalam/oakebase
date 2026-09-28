@@ -23,8 +23,8 @@ Creates the receivable (AR).
 W-063.
 
 ## Backend endpoints
-- `POST /api/v1/sales-invoices` — Record — SALES.SELL @ warehouse — `Idempotency-Key` required
-- `GET /api/v1/sales-invoices/{id}` — Get one — SALES.READ @ org
+- `POST /api/v1/sales-invoices` → 201 `SalesInvoiceResponse` — SALES.READ, SALES.SELL @ organization or warehouse — `Idempotency-Key` **required**
+- `GET /api/v1/sales-invoices/{id}` → 200 `SalesInvoiceResponse` — SALES.READ (filters) @ organization
 
 ## Business rules
 `SALES.INVOICE_EXCEEDS_DELIVERY`, `SALES.DELIVERY_LINE_NOT_INVOICEABLE`; payment status UNPAID/PARTIALLY_PAID/PAID.
@@ -33,7 +33,7 @@ W-063.
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

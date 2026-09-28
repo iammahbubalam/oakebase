@@ -15,7 +15,7 @@ Sales and purchasing lines can be entered in any unit that has a conversion (`PR
 ## Scope
 - section on the product detail: list of conversions (from unit, to unit, factor)
 - add form (two unit selects + factor)
-- delete with confirmation (child row — hard delete is what the backend offers, G-11)
+- delete with confirmation (child row — hard delete is what the backend offers)
 
 ## Non-goals
 - editing a conversion (the backend has no update — delete and re-add)
@@ -24,9 +24,9 @@ Sales and purchasing lines can be entered in any unit that has a conversion (`PR
 W-028, W-022.
 
 ## Backend endpoints
-- `GET /api/v1/products/{productId}/conversions` — List — CATALOG.PRODUCT_READ @ org
-- `POST /api/v1/products/{productId}/conversions` — Create — CATALOG.PRODUCT_MANAGE @ org
-- `DELETE /api/v1/products/{productId}/conversions/{conversionId}` — Delete (child row) — CATALOG.PRODUCT_MANAGE @ org
+- `GET /api/v1/products/{productId}/conversions` → 200 `array of UomConversionView` — CATALOG.PRODUCT_READ (filters) @ organization
+- `POST /api/v1/products/{productId}/conversions` → 201 `UomConversionView` — CATALOG.PRODUCT_MANAGE @ organization — `Idempotency-Key` optional
+- `DELETE /api/v1/products/{productId}/conversions/{conversionId}` → 204 `—` — CATALOG.PRODUCT_MANAGE @ organization
 
 ## Business rules
 `PRODUCT.CONVERSION_EXISTS` (one per unit pair), `PRODUCT.CONVERSION_SAME_UNIT`, `PRODUCT.CONVERSION_FACTOR_NOT_POSITIVE`.

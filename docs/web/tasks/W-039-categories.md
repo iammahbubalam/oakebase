@@ -24,12 +24,12 @@ Second list using the table pattern (W-018 becomes a real pattern).
 W-027.
 
 ## Backend endpoints
-- `GET /api/v1/categories?organizationId*&cursor&limit` — List — CATALOG.CATEGORY_READ (filters) @ org
-- `GET /api/v1/categories/{id}` — Get one — CATALOG.CATEGORY_READ @ org
-- `POST /api/v1/categories` — Create — CATALOG.CATEGORY_MANAGE @ org
-- `PUT /api/v1/categories/{id}` — Update — CATALOG.CATEGORY_MANAGE @ org — `If-Match` required
-- `POST /api/v1/categories/{id}/archive` — Archive — CATALOG.CATEGORY_MANAGE @ org
-- `POST /api/v1/categories/{id}/activate` — Activate — CATALOG.CATEGORY_MANAGE @ org
+- `GET /api/v1/categories?organizationId*&cursor&limit` → 200 `CursorPageCategoryView` — CATALOG.CATEGORY_READ (filters) @ organization
+- `GET /api/v1/categories/{id}` → 200 `CategoryView` — CATALOG.CATEGORY_READ (filters) @ organization
+- `POST /api/v1/categories` → 201 `CategoryView` — CATALOG.CATEGORY_MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/categories/{id}` → 200 `CategoryView` — CATALOG.CATEGORY_MANAGE @ organization — `If-Match` **required**
+- `POST /api/v1/categories/{id}/archive` → 200 `CategoryView` — CATALOG.CATEGORY_MANAGE @ organization
+- `POST /api/v1/categories/{id}/activate` → 200 `CategoryView` — CATALOG.CATEGORY_MANAGE @ organization
 
 ## Business rules
 `CATALOG.CATEGORY_CODE_TAKEN`; archived categories cannot be chosen for products (`PRODUCT.CATEGORY_NOT_FOUND`).
@@ -38,7 +38,7 @@ W-027.
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

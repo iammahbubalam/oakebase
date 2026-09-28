@@ -24,12 +24,12 @@ Stock, sales and purchasing are checked at warehouse scope.
 W-035.
 
 ## Backend endpoints
-- `GET /api/v1/organizations/{organizationId}/warehouses` — List for an organization — ORGANIZATION.WAREHOUSE_READ (filters) @ warehouse
-- `GET /api/v1/warehouses/{id}` — Get one — ORGANIZATION.WAREHOUSE_READ @ warehouse
-- `POST /api/v1/warehouses` — Create — ORGANIZATION.WAREHOUSE_MANAGE @ org
-- `PUT /api/v1/warehouses/{id}` — Update — ORGANIZATION.WAREHOUSE_MANAGE @ warehouse — `If-Match` required
-- `POST /api/v1/warehouses/{id}/archive` — Archive — ORGANIZATION.WAREHOUSE_MANAGE @ warehouse
-- `POST /api/v1/warehouses/{id}/activate` — Activate — ORGANIZATION.WAREHOUSE_MANAGE @ warehouse
+- `GET /api/v1/organizations/{organizationId}/warehouses` → 200 `array of WarehouseView` — ORGANIZATION.WAREHOUSE_READ (filters) @ organization or warehouse
+- `GET /api/v1/warehouses/{id}` → 200 `WarehouseView` — ORGANIZATION.WAREHOUSE_READ (filters) @ warehouse
+- `POST /api/v1/warehouses` → 201 `WarehouseView` — ORGANIZATION.WAREHOUSE_MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/warehouses/{id}` → 200 `WarehouseView` — ORGANIZATION.WAREHOUSE_MANAGE @ warehouse — `If-Match` **required**
+- `POST /api/v1/warehouses/{id}/archive` → 200 `WarehouseView` — ORGANIZATION.WAREHOUSE_MANAGE @ warehouse
+- `POST /api/v1/warehouses/{id}/activate` → 200 `WarehouseView` — ORGANIZATION.WAREHOUSE_MANAGE @ warehouse
 
 ## Business rules
 Types: MAIN, RETAIL, TRANSIT, QUARANTINE, COLLECTION_POINT, PRODUCTION, PACKAGING, COLD_STORAGE. Warehouses belong to the organization, not a branch. `WAREHOUSE.CODE_TAKEN`. Reads filtered per warehouse scope.
@@ -38,7 +38,7 @@ Types: MAIN, RETAIL, TRANSIT, QUARANTINE, COLLECTION_POINT, PRODUCTION, PACKAGIN
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

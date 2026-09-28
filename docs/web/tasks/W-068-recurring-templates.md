@@ -24,15 +24,15 @@ Plan 14/16: one live template per customer; drafts prepared on demand.
 W-062, W-040.
 
 ## Backend endpoints
-- `GET /api/v1/recurring-order-templates?organizationId*&customerId*&cursor&limit` — List — SALES.READ (filters) @ org
-- `GET /api/v1/recurring-order-templates/{id}` — Get one — SALES.READ @ org
-- `POST /api/v1/recurring-order-templates` — Create — SALES.MANAGE_TEMPLATES @ org
-- `PUT /api/v1/recurring-order-templates/{id}` — Update — SALES.MANAGE_TEMPLATES @ org — `If-Match` required
-- `POST /api/v1/recurring-order-templates/{id}/pause` — Pause — SALES.MANAGE_TEMPLATES @ org
-- `POST /api/v1/recurring-order-templates/{id}/resume` — Resume — SALES.MANAGE_TEMPLATES @ org
-- `POST /api/v1/recurring-order-templates/{id}/archive` — Archive — SALES.MANAGE_TEMPLATES @ org
-- `GET /api/v1/recurring-order-templates/due?organizationId*&date*` — Customers due a delivery on a date — SALES.READ (filters) @ org
-- `POST /api/v1/recurring-order-templates/due/drafts` — Prepare draft orders for due templates — SALES.SELL (via SalesOrderService, per template warehouse) @ warehouse — `Idempotency-Key` required
+- `GET /api/v1/recurring-order-templates?organizationId*&customerId*&cursor&limit` → 200 `CursorPageRecurringOrderTemplateResponse` — SALES.READ (filters) @ organization
+- `GET /api/v1/recurring-order-templates/{id}` → 200 `RecurringOrderTemplateResponse` — SALES.READ (filters) @ organization
+- `POST /api/v1/recurring-order-templates` → 201 `RecurringOrderTemplateResponse` — SALES.MANAGE_TEMPLATES @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/recurring-order-templates/{id}` → 200 `RecurringOrderTemplateResponse` — SALES.MANAGE_TEMPLATES @ organization — `If-Match` **required**
+- `POST /api/v1/recurring-order-templates/{id}/pause` → 200 `RecurringOrderTemplateResponse` — SALES.MANAGE_TEMPLATES @ organization
+- `POST /api/v1/recurring-order-templates/{id}/resume` → 200 `RecurringOrderTemplateResponse` — SALES.MANAGE_TEMPLATES @ organization
+- `POST /api/v1/recurring-order-templates/{id}/archive` → 200 `RecurringOrderTemplateResponse` — SALES.MANAGE_TEMPLATES @ organization
+- `GET /api/v1/recurring-order-templates/due?organizationId*&date*` → 200 `array of DueDeliveryResponse` — SALES.READ (filters) @ organization
+- `POST /api/v1/recurring-order-templates/due/drafts` → 200 `PreparedDraftsResponse` — SALES.SELL @ each template's warehouse (checked in `SalesOrderService.planDraft`) — `Idempotency-Key` **required**
 
 ## Business rules
 `SALES.RECURRING_ORDER_TEMPLATE_EXISTS` (one live per customer), `…NOT_ACTIVE`, `…NOT_PAUSED`, `…ARCHIVED`, `…NOT_DUE`, `SALES.TEMPLATE_SCHEDULE_INVALID`; `SALES.MANAGE_TEMPLATES`; preparing drafts needs `SALES.SELL` at each template's warehouse.
@@ -41,7 +41,7 @@ W-062, W-040.
 Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts. *Prepare drafts* is idempotent (key required).
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts. *Prepare drafts* is idempotent (key required).
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

@@ -1,6 +1,6 @@
 # Dependencies
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** What `web/package.json` contains, why, and what to do
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). What `web/package.json` contains, why, and what to do
 with each. Versions from `web/package.json` at `1a161c5`.
 
 ## Runtime dependencies
@@ -14,10 +14,10 @@ with each. Versions from `web/package.json` at `1a161c5`.
 | `lucide-react` | ^1.48.0 | icons (shadcn default) | keep |
 | `sonner` | ^2.0.8 | toasts (shadcn's toast) | keep |
 | `tw-animate-css` | ^1.4.0 | shadcn animations (CSS only) | keep |
-| `@tanstack/react-query` | ^5.103.2 | client server-state cache | **keep if Q-01 = (a) or (c)**; remove if (b) |
+| `@tanstack/react-query` | ^5.103.2 | client server-state cache | keep (ADR-008) |
 | `openapi-fetch` | ^0.17.0 | typed fetch over the generated `paths` | keep |
 | `react-hook-form`, `@hookform/resolvers` | ^7.88.0, ^5.9.1 | form state, field errors | keep |
-| `zod` | ^4.6.5 | form/URL/route-body schemas | **decide (Q-12)**: 110 KiB gzip on the login page. Options: `zod/mini` in client code (same package, tree-shakable API), or client forms without a schema library and zod on the server only |
+| `zod` | ^4.6.5 | form/URL/route-body schemas | keep; **`zod/mini` in client code** (ADR-019) — the full API cost 110 KiB gzip on the login page |
 | `server-only` | ^0.0.1 | build error if server code reaches the client | keep |
 | `next-themes` | ^0.4.6 | only read by `sonner.tsx`; no provider; dark mode deferred | **remove** (W-005) |
 | `shadcn` | ^4.21.0 | the CLI + `shadcn/tailwind.css` imported at build time | **move to devDependencies** (W-005) |
@@ -27,10 +27,10 @@ with each. Versions from `web/package.json` at `1a161c5`.
 | Package | Why | Verdict |
 |---|---|---|
 | `typescript`, `@types/*` | types | keep |
-| `eslint`, `eslint-config-next` | lint; brings `eslint-plugin-import`, `jsx-a11y`, `react`, `react-hooks`, `typescript-eslint` | keep; boundary rules use the bundled `import/` plugin (Q-04) |
+| `eslint`, `eslint-config-next` | lint; brings `eslint-plugin-import`, `jsx-a11y`, `react`, `react-hooks`, `typescript-eslint` | keep; boundary rules use the bundled `import/` plugin (ADR-011) |
 | `prettier` | formatting | keep; add a config (W-001) |
 | `tailwindcss`, `@tailwindcss/postcss` | styling | keep |
-| `babel-plugin-react-compiler` | React Compiler (`reactCompiler: true`) | keep; record as ADR-006 |
+| `babel-plugin-react-compiler` | React Compiler (`reactCompiler: true`) | keep (ADR-006) |
 | `openapi-typescript` | generates `schema.d.ts` | keep |
 | `vitest`, `@vitejs/plugin-react`, `jsdom`, `@testing-library/*` | unit/component tests | keep |
 | `@playwright/test` | E2E | keep; first used in W-026 |
@@ -46,5 +46,5 @@ Write the answers in the task file and ask the owner before adding any **runtime
 4. **Overlap** — does it duplicate something we have (two date libraries, two form libraries)?
 5. **Exit** — how hard is it to remove later; is it isolated behind one module?
 
-Likely future candidates, each needing that answer: a decimal library (only if Q-11 wants live
-totals in forms), a date library (only if `Intl` + `Temporal` polyfill are not enough — Q-13).
+Not needed, by decision: a decimal library (`BigInt` fixed-point in `domain/decimal.ts`, ADR-018)
+and a date library (`Intl` with the organization timezone, ADR-020).

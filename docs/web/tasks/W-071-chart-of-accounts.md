@@ -25,12 +25,12 @@ Core plan 18b gives every organization a 29-account standard chart; roles map au
 W-027.
 
 ## Backend endpoints
-- `GET /api/v1/accounts?organizationId*&status&cursor&limit` — List — ACCOUNTING.READ (filters) @ org
-- `GET /api/v1/accounts/{id}` — Get one — ACCOUNTING.READ @ org
-- `POST /api/v1/accounts` — Create — ACCOUNTING.MANAGE_ACCOUNTS @ org
-- `PUT /api/v1/accounts/{id}` — Update — ACCOUNTING.MANAGE_ACCOUNTS @ org — `If-Match` required
-- `POST /api/v1/accounts/{id}/archive` — Archive — ACCOUNTING.MANAGE_ACCOUNTS @ org
-- `POST /api/v1/accounts/{id}/activate` — Activate — ACCOUNTING.MANAGE_ACCOUNTS @ org
+- `GET /api/v1/accounts?organizationId*&status&cursor&limit` → 200 `CursorPageAccountView` — ACCOUNTING.READ (filters) @ organization
+- `GET /api/v1/accounts/{id}` → 200 `AccountView` — ACCOUNTING.READ (filters) @ organization
+- `POST /api/v1/accounts` → 201 `AccountView` — ACCOUNTING.MANAGE_ACCOUNTS @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/accounts/{id}` → 200 `AccountView` — ACCOUNTING.MANAGE_ACCOUNTS @ organization — `If-Match` **required**
+- `POST /api/v1/accounts/{id}/archive` → 200 `AccountView` — ACCOUNTING.MANAGE_ACCOUNTS @ organization
+- `POST /api/v1/accounts/{id}/activate` → 200 `AccountView` — ACCOUNTING.MANAGE_ACCOUNTS @ organization
 
 ## Business rules
 `ACCOUNTING.ACCOUNT_CODE_TAKEN` (codes immutable), `…ACCOUNT_ROLE_TAKEN` (one account per role), `…ACCOUNT_PARENT_INVALID` (no cycles), `…ACCOUNT_IN_USE` (cannot archive with postings). Headings are not postable.
@@ -39,7 +39,7 @@ W-027.
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

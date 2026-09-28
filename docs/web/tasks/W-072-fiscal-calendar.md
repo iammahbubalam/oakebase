@@ -24,11 +24,11 @@ Posting into a closed period is refused (test 8 in `CLAUDE.md`).
 W-022.
 
 ## Backend endpoints
-- `GET /api/v1/fiscal-years?organizationId*` — List fiscal years — ACCOUNTING.READ (filters) @ org
-- `GET /api/v1/fiscal-years/{id}` — Get one fiscal year (with periods) — ACCOUNTING.READ @ org
-- `POST /api/v1/fiscal-years` — Create a fiscal year (12 periods) — ACCOUNTING.MANAGE_ACCOUNTS @ org
-- `POST /api/v1/fiscal-periods/{id}/close` — Close a fiscal period — ACCOUNTING.CLOSE_PERIOD @ org
-- `POST /api/v1/fiscal-periods/{id}/reopen` — Reopen a closed period — ACCOUNTING.CLOSE_PERIOD @ org
+- `GET /api/v1/fiscal-years?organizationId*` → 200 `array of FiscalYearView` — ACCOUNTING.READ (filters) @ organization
+- `GET /api/v1/fiscal-years/{id}` → 200 `FiscalYearView` — ACCOUNTING.READ (filters) @ organization
+- `POST /api/v1/fiscal-years` → 201 `FiscalYearView` — ACCOUNTING.MANAGE_ACCOUNTS @ organization — `Idempotency-Key` optional
+- `POST /api/v1/fiscal-periods/{id}/close` → 200 `FiscalPeriodView` — ACCOUNTING.CLOSE_PERIOD @ organization
+- `POST /api/v1/fiscal-periods/{id}/reopen` → 200 `FiscalPeriodView` — ACCOUNTING.CLOSE_PERIOD @ organization
 
 ## Business rules
 Periods OPEN/CLOSED; posting into a closed period → 422 on every document write — the UI must show that message clearly.
@@ -37,7 +37,7 @@ Periods OPEN/CLOSED; posting into a closed period → 422 on every document writ
 Pattern *Detail* (`ui-ux-patterns.md` §2): server page; action buttons are client leaves.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

@@ -25,8 +25,8 @@ Show and set the organization's current selling price for a product.
 W-028, W-020 (money format).
 
 ## Backend endpoints
-- `GET /api/v1/products/{productId}/price?organizationId*` — Get one — CATALOG.PRICE_READ @ org
-- `PUT /api/v1/products/{productId}/price` — Set current price — CATALOG.PRICE_MANAGE @ org — `If-Match` required
+- `GET /api/v1/products/{productId}/price?organizationId*` → 200 `PriceView` — CATALOG.PRICE_READ @ organization
+- `PUT /api/v1/products/{productId}/price` → 200 `PriceView` — CATALOG.PRICE_MANAGE @ organization — `If-Match` optional
 
 ## Business rules
 Money is `NUMERIC(19,4)`; displayed from the backend value, never computed (rule H7).
@@ -66,7 +66,7 @@ Product without price → "No price set" → *Set price* `75.50` → shows `৳7
 The PUT's `If-Match` for a first price — verify against the backend when starting (the spec marks it optional).
 
 ## Open questions
-Q-11
+Q-11 → decided, ADR-018
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

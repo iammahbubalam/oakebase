@@ -66,7 +66,7 @@ Covered in W-027: create 60 products (API or UI) → the list shows 50 → *Load
 none
 
 ## Open questions
-Q-01
+Q-01 → decided, ADR-008
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

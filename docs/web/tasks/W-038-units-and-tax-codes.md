@@ -24,14 +24,14 @@ Both are global (not per organization); reads need the permission held anywhere.
 W-027 (list pattern proven).
 
 ## Backend endpoints
-- `GET /api/v1/uoms?cursor&limit` — List — CATALOG.UOM_READ (global)
-- `GET /api/v1/uoms/{id}` — Get one — CATALOG.UOM_READ (global)
-- `POST /api/v1/uoms` — Create — CATALOG.UOM_MANAGE (global)
-- `PUT /api/v1/uoms/{id}` — Update — CATALOG.UOM_MANAGE (global) — `If-Match` required
-- `GET /api/v1/tax-codes?cursor&limit` — List — CATALOG.TAX_CODE_READ (global)
-- `GET /api/v1/tax-codes/{id}` — Get one — CATALOG.TAX_CODE_READ (global)
-- `POST /api/v1/tax-codes` — Create — CATALOG.TAX_CODE_MANAGE (global)
-- `PUT /api/v1/tax-codes/{id}` — Update — CATALOG.TAX_CODE_MANAGE (global) — `If-Match` required
+- `GET /api/v1/uoms?cursor&limit` → 200 `CursorPageUomView` — CATALOG.UOM_READ, super admin (global)
+- `GET /api/v1/uoms/{id}` → 200 `UomView` — CATALOG.UOM_READ, super admin (global)
+- `POST /api/v1/uoms` → 201 `UomView` — CATALOG.UOM_MANAGE (global) — `Idempotency-Key` optional
+- `PUT /api/v1/uoms/{id}` → 200 `UomView` — CATALOG.UOM_MANAGE (global) — `If-Match` **required**
+- `GET /api/v1/tax-codes?cursor&limit` → 200 `CursorPageTaxCodeView` — CATALOG.TAX_CODE_READ, super admin (global)
+- `GET /api/v1/tax-codes/{id}` → 200 `TaxCodeView` — CATALOG.TAX_CODE_READ, super admin (global)
+- `POST /api/v1/tax-codes` → 201 `TaxCodeView` — CATALOG.TAX_CODE_MANAGE (global) — `Idempotency-Key` optional
+- `PUT /api/v1/tax-codes/{id}` → 200 `TaxCodeView` — CATALOG.TAX_CODE_MANAGE (global) — `If-Match` **required**
 
 ## Business rules
 Codes unique across the deployment (`CATALOG.UOM_CODE_TAKEN`, `CATALOG.TAX_CODE_TAKEN`). Global keys (`["global", …]`). Tax codes exist in the backend but VAT is a deferred phase (rule A8) — ask the owner before showing tax codes to anyone but admins.
@@ -40,7 +40,7 @@ Codes unique across the deployment (`CATALOG.UOM_CODE_TAKEN`, `CATALOG.TAX_CODE_
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -70,7 +70,7 @@ Component: list/form.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-14 (confirm VAT stays hidden)
+Q-14 → decided, ADR-021 (confirm VAT stays hidden)
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

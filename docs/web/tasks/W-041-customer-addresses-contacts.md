@@ -10,7 +10,7 @@ Feature modules
 Manage a customer's addresses and contacts on the customer page.
 
 ## Context
-Child rows; the backend offers hard delete for these (G-11).
+Child rows; the backend offers hard delete for these (the backend offers hard delete only for child rows).
 
 ## Scope
 - addresses: list, add, edit (`If-Match`), delete (confirm)
@@ -23,14 +23,14 @@ Child rows; the backend offers hard delete for these (G-11).
 W-040, W-022.
 
 ## Backend endpoints
-- `GET /api/v1/customers/{customerId}/addresses` — List — CUSTOMER.READ @ org
-- `POST /api/v1/customers/{customerId}/addresses` — Create — CUSTOMER.MANAGE @ org
-- `PUT /api/v1/customers/{customerId}/addresses/{addressId}` — Update — CUSTOMER.MANAGE @ org — `If-Match` required
-- `DELETE /api/v1/customers/{customerId}/addresses/{addressId}` — Delete (child row) — CUSTOMER.MANAGE @ org
-- `GET /api/v1/customers/{customerId}/contacts` — List — CUSTOMER.READ @ org
-- `POST /api/v1/customers/{customerId}/contacts` — Create — CUSTOMER.MANAGE @ org
-- `PUT /api/v1/customers/{customerId}/contacts/{contactId}` — Update — CUSTOMER.MANAGE @ org — `If-Match` required
-- `DELETE /api/v1/customers/{customerId}/contacts/{contactId}` — Delete (child row) — CUSTOMER.MANAGE @ org
+- `GET /api/v1/customers/{customerId}/addresses` → 200 `array of CustomerAddressView` — CUSTOMER.READ (filters) @ organization
+- `POST /api/v1/customers/{customerId}/addresses` → 201 `CustomerAddressView` — CUSTOMER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/customers/{customerId}/addresses/{addressId}` → 200 `CustomerAddressView` — CUSTOMER.MANAGE @ organization — `If-Match` **required**
+- `DELETE /api/v1/customers/{customerId}/addresses/{addressId}` → 204 `—` — CUSTOMER.MANAGE @ organization
+- `GET /api/v1/customers/{customerId}/contacts` → 200 `array of CustomerContactView` — CUSTOMER.READ (filters) @ organization
+- `POST /api/v1/customers/{customerId}/contacts` → 201 `CustomerContactView` — CUSTOMER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/customers/{customerId}/contacts/{contactId}` → 200 `CustomerContactView` — CUSTOMER.MANAGE @ organization — `If-Match` **required**
+- `DELETE /api/v1/customers/{customerId}/contacts/{contactId}` → 204 `—` — CUSTOMER.MANAGE @ organization
 
 ## Business rules
 Permission follows the parent customer (`CUSTOMER.READ`/`MANAGE`); address types from the shared `AddressType`.
@@ -39,7 +39,7 @@ Permission follows the parent customer (`CUSTOMER.READ`/`MANAGE`); address types
 Pattern *Detail* (`ui-ux-patterns.md` §2): server page; action buttons are client leaves.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

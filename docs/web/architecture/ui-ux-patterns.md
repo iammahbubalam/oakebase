@@ -1,6 +1,6 @@
 # UI / UX patterns
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** Four screen types cover almost every Oakebase screen.
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). Four screen types cover almost every Oakebase screen.
 Each follows the same states and the same rules for commands.
 
 ## Screen types
@@ -80,17 +80,17 @@ No "Are you sure?" on harmless actions (opening, filtering, saving a draft).
 
 ## Responsive rules per device class
 
-Desktop-first ERP (Q-07 decides which screens must also work on a phone/tablet):
+Desktop-first ERP; phone-capable screens are quick sale, stock on hand, record delivery and receive goods (ADR-014):
 
 | Class | Width | Rule |
 |---|---|---|
 | Desktop | ≥ 1024 px | full shell: sidebar + content |
 | Tablet | 640–1023 px | sidebar collapses to a sheet; tables scroll horizontally inside their card, never the page |
-| Phone | < 640 px | only screens Q-07 marks as mobile (e.g. quick sale, stock check) are designed for it; others must not break (no horizontal page scroll) |
+| Phone | < 640 px | only the ADR-014 screens are designed for it; others must not break (no horizontal page scroll) |
 
 ## Dates, money, quantities
 
 - Business time (`occurredAt`) in the **organization's timezone** (from `OrganizationView.timezone`)
-  with one formatter (rule H8); forms ask for business date (and time — Q-13).
-- Money shown from the backend value with one formatter (Q-11 decides the format, e.g.
+  with one formatter (rule H8); forms ask for business date **and time**, defaulting to now (ADR-020).
+- Money shown from the backend value with one formatter (ADR-018: lakh/crore grouping, e.g.
   `৳ 1,23,456.00`); quantities with the unit code; right-aligned, tabular figures.

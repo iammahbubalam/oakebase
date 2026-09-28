@@ -28,13 +28,13 @@ Users belong to an organization (`POST /users?organizationId`). Usernames are un
 W-027.
 
 ## Backend endpoints
-- `GET /api/v1/users?organizationId*&cursor&limit` — List — IDENTITY.USER_READ @ org
-- `GET /api/v1/users/{id}?organizationId*` — Get one — IDENTITY.USER_READ @ org
-- `POST /api/v1/users?organizationId*` — Create — IDENTITY.USER_MANAGE @ org
-- `POST /api/v1/users/{id}/password?organizationId*` — Reset a user's password — IDENTITY.USER_MANAGE @ org
-- `POST /api/v1/users/{id}/disable?organizationId*` — Disable account — IDENTITY.USER_MANAGE @ org
-- `POST /api/v1/users/{id}/enable?organizationId*` — Enable account — IDENTITY.USER_MANAGE @ org
-- `POST /api/v1/users/{accountId}/revoke-sessions?organizationId*` — End all of a user's sessions — IDENTITY.SESSION_REVOKE @ org
+- `GET /api/v1/users?organizationId*&cursor&limit` → 200 `CursorPageUserView` — IDENTITY.USER_READ @ organization
+- `GET /api/v1/users/{id}?organizationId*` → 200 `UserView` — IDENTITY.USER_READ @ organization
+- `POST /api/v1/users?organizationId*` → 201 `UserView` — IDENTITY.USER_MANAGE @ organization — `Idempotency-Key` optional
+- `POST /api/v1/users/{id}/password?organizationId*` → 204 `—` — IDENTITY.USER_MANAGE @ organization
+- `POST /api/v1/users/{id}/disable?organizationId*` → 204 `—` — IDENTITY.USER_MANAGE @ organization
+- `POST /api/v1/users/{id}/enable?organizationId*` → 204 `—` — IDENTITY.USER_MANAGE @ organization
+- `POST /api/v1/users/{accountId}/revoke-sessions?organizationId*` → 200 `RevocationView` — IDENTITY.SESSION_REVOKE @ organization
 
 ## Business rules
 `IDENTITY.USERNAME_TAKEN` (unique, immutable — appears in audit entries); statuses ACTIVE/DISABLED/LOCKED; a user cannot assign roles to themself (`IDENTITY.CANNOT_ASSIGN_TO_SELF`).
@@ -43,7 +43,7 @@ W-027.
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

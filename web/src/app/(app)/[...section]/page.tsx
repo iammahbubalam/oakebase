@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { EmptyState, PageHeader } from "@/components/states/states";
-import { findNav } from "@/lib/nav";
+import { EmptyState } from "@/components/patterns/empty-state";
+import { PageHeader } from "@/components/patterns/page-header";
+import { findNav } from "@/components/layout/nav";
 
 /**
  * Placeholder for every sidebar module that has no screen yet, so navigation is complete from day

@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextResponse } from "next/server";
-import { isProduction } from "./config";
+import { isProduction } from "@/lib/config/server-env";
 
 /**
  * Cookie names. All httpOnly: no script on the page can read a token. The access token is

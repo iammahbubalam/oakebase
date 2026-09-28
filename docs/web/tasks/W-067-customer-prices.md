@@ -24,9 +24,9 @@ Customer-specific pricing (plan 16).
 W-040, W-027.
 
 ## Backend endpoints
-- `GET /api/v1/customer-prices?organizationId*&customerId*` — Price history for a customer — SALES.READ (filters) @ org
-- `POST /api/v1/customer-prices` — Set current price — SALES.MANAGE_PRICES @ org — `Idempotency-Key` required
-- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` — Suggested price for customer + product + unit — SALES.READ @ org
+- `GET /api/v1/customer-prices?organizationId*&customerId*` → 200 `array of CustomerPriceResponse` — SALES.READ (filters) @ organization
+- `POST /api/v1/customer-prices` → 201 `CustomerPriceResponse` — SALES.MANAGE_PRICES @ organization — `Idempotency-Key` **required**
+- `GET /api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` → 200 `PriceSuggestionResponse` — SALES.READ (filters) @ organization
 
 ## Business rules
 `SALES.CUSTOMER_PRICE_EXISTS`; `SALES.MANAGE_PRICES`; idempotent write (key required).
@@ -35,7 +35,7 @@ W-040, W-027.
 Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the customer's price history and suggestions.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the customer's price history and suggestions.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

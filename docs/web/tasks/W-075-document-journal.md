@@ -7,24 +7,25 @@ BACKLOG
 Feature modules
 
 ## Objective
-From any posted document, show the journal entries it produced.
+Show the journal entries a document produced, and the journal as a list.
 
 ## Context
-`GET /ledger/entries?sourceDocType&sourceDocId` exists; a journal **list** does not (G-1).
+`GET /ledger/entries?sourceDocType&sourceDocId` gives a document's entries; `GET /journal-entries` (core plan 18e) lists the journal with account codes and names on lines (core plan 19b).
 
 ## Scope
-- "Accounting" section on document pages (deliveries, invoices, receipts, payments, receipts of goods, direct purchases)
-- journal list page once core plan 18e adds it
+- "Accounting" section on document pages (deliveries, invoices, receipts, payments, goods receipts, direct purchases)
+- journal list page with its backend filters
 
 ## Non-goals
 - —
 
 ## Depends on
-W-063 … W-065 or W-055 … W-058 (a document page to hang it on); journal list part **BLOCKED on 18e**.
+W-063 … W-065 or W-055 … W-058 (a document page to hang it on).
 
 ## Backend endpoints
-- `GET /api/v1/ledger/entries?organizationId*&sourceDocType*&sourceDocId*` — Journal entries for a source document — ACCOUNTING.READ @ org
-- `GET /api/v1/journal-entries/{id}` — Get one — ACCOUNTING.READ @ org
+- `GET /api/v1/ledger/entries?organizationId*&sourceDocType*&sourceDocId*` → 200 `array of JournalEntryView` — ACCOUNTING.READ @ organization
+- `GET /api/v1/journal-entries?organizationId*&branchId&sourceDocType&accountId&from&to&cursor&limit` → 200 `CursorPageJournalEntryView` — ACCOUNTING.READ (filters) @ organization
+- `GET /api/v1/journal-entries/{id}` → 200 `JournalEntryView` — ACCOUNTING.READ (filters) @ organization
 
 ## Business rules
 `ACCOUNTING.READ`; source doc types from `SourceDocType`.
@@ -63,7 +64,7 @@ Open a delivery → *Accounting* section → COGS and Inventory lines with equal
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

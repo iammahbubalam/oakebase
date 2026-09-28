@@ -1,30 +1,29 @@
 # W-020 — Formatters: money, quantity, dates in the organization's timezone
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Design system
 
 ## Objective
-One formatter per kind so every screen shows money, quantities and business dates the same way.
+One formatter per kind so every screen shows money, quantities and business dates the same way — and exact live totals without floating point.
 
 ## Context
-Rules H7, H8. Money and quantities arrive as JSON numbers (G-10); `occurredAt` is an instant; the organization has a `timezone`.
+The backend sends money and quantities as **decimal strings** (`"375.0000"`, core plan 19f.1); `occurredAt` is an instant; the organization has a `timezone`. Decisions: ADR-018 (money), ADR-020 (dates).
 
 ## Scope
-- `domain/money.ts`: format per Q-11 (e.g. `Intl.NumberFormat("en-IN", {style:"currency", currency:"BDT"})`)
-- `domain/quantity.ts`: up to 6 decimals, trailing zeros trimmed, unit code appended
-- `domain/datetime.ts`: instant → organization timezone (`Intl.DateTimeFormat` with `timeZone`), and the reverse for date/time inputs
+- `domain/decimal.ts`: parse a decimal string to a scaled `BigInt` (scale 4 money, 6 quantity), `add`, `multiply` (quantity × price → money, round half-up), `compare`, back to a string — no JS `number` anywhere
+- `domain/money.ts`: `৳ 1,23,456.50` — `Intl.NumberFormat("en-IN", {style: "currency", currency: "BDT"})` formatting the **string** (exact), 2 decimals; a variant without the symbol for table columns
+- `domain/quantity.ts`: trailing zeros trimmed, up to 6 decimals, unit code appended
+- `domain/datetime.ts`: instant → `27 Sep 2026, 14:05` in the organization timezone; date+time input value ↔ instant
 - `components/patterns/{money-text,datetime-text}.tsx`
-- date/time input per Q-13
 
 ## Non-goals
-- arithmetic on money (never)
-- a date library unless Q-13 needs one (dependency checklist)
+- a decimal or date library (none needed — `BigInt` and `Intl` are built in)
 
 ## Depends on
-W-011 (timezone); **Q-11, Q-13**.
+W-011 (timezone).
 
 ## Backend endpoints
 n/a.
@@ -55,7 +54,9 @@ Money text readable by screen readers (currency not only a symbol).
 - add the two pattern components
 
 ## Acceptance
-- `123456.5` → `৳1,23,456.50` (if Q-11 = Indian grouping)
+- `"123456.5000"` → `৳1,23,456.50`
+- `"999999999999999.9999"` formats exactly (no float rounding)
+- `"2.500000" × "70.0000"` = `"175.0000"`
 - `2026-09-27T18:30:00Z` in `Asia/Dhaka` → `28 Sep 2026, 00:30`
 - entering 28 Sep 00:30 in Dhaka sends `2026-09-27T18:30:00Z`
 
@@ -69,7 +70,7 @@ Unit with fixed timezones (never the machine's).
 Machine-timezone leaks into tests — always pass the timezone explicitly.
 
 ## Open questions
-Q-11, Q-13
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

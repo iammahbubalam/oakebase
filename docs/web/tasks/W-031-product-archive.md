@@ -24,8 +24,8 @@ Rule A7 (never delete master data); command endpoints, no `If-Match`.
 W-022, W-028.
 
 ## Backend endpoints
-- `POST /api/v1/products/{id}/archive` — Archive — CATALOG.PRODUCT_MANAGE @ org
-- `POST /api/v1/products/{id}/activate` — Activate — CATALOG.PRODUCT_MANAGE @ org
+- `POST /api/v1/products/{id}/archive` → 200 `ProductView` — CATALOG.PRODUCT_MANAGE @ organization
+- `POST /api/v1/products/{id}/activate` → 200 `ProductView` — CATALOG.PRODUCT_MANAGE @ organization
 
 ## Business rules
 Archived records cannot be modified (`COMMON.ARCHIVED`) — edit is hidden while archived.

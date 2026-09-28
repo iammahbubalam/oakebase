@@ -1,6 +1,6 @@
 # Performance
 
-**Status: PROPOSED (Phase 1, 2026-09-27).** Performance comes from the architecture first (rule I1):
+**Status: ACCEPTED 2026-09-28** (decisions in `../decisions.md`). Performance comes from the architecture first (rule I1):
 fewer requests, less client JavaScript, server rendering, streaming. Memoization last, and only
 measured.
 
@@ -34,8 +34,8 @@ silently accepted.
    with skeletons of the right size (no layout shift).
 4. **Small client leaves** — only the interactive part is client; heavy, rarely used client code
    (a date picker, a permission-matrix editor) is loaded with `next/dynamic` when opened (rule I3).
-5. **Fewer requests** — `/me` once per request (`React.cache`); no per-row lookups (the names-for-ids
-   gap G-13 is a backend fix, Q-B07).
+5. **Fewer requests** — `/me` once per request (`React.cache`); no per-row lookups (documents
+   already carry the names — core plan 19b).
 6. **Prefetch** — `<Link>` prefetches visible links automatically; keep that working by not making
    whole trees client-side (rule I5).
 7. **React Compiler** — already on (`reactCompiler: true`); hand-written `useMemo`/`memo` only with a

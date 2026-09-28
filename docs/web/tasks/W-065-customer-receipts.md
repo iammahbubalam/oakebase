@@ -23,8 +23,8 @@ Settles AR through payment allocation.
 W-064.
 
 ## Backend endpoints
-- `POST /api/v1/customer-receipts` — Record — SALES.RECEIVE @ org — `Idempotency-Key` required
-- `GET /api/v1/customer-receipts/{id}` — Get one — SALES.READ @ org
+- `POST /api/v1/customer-receipts` → 201 `CustomerReceiptResponse` — SALES.RECEIVE @ organization — `Idempotency-Key` **required**
+- `GET /api/v1/customer-receipts/{id}` → 200 `CustomerReceiptResponse` — SALES.READ (filters) @ organization
 
 ## Business rules
 Methods CASH, BANK_TRANSFER, MOBILE_BANKING, CHEQUE; `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE`; `SALES.PAID_DOCUMENT_NOT_PAYABLE`; `SALES.RECEIVE` at the organization.
@@ -33,7 +33,7 @@ Methods CASH, BANK_TRANSFER, MOBILE_BANKING, CHEQUE; `ACCOUNTING.ALLOCATION_EXCE
 Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).

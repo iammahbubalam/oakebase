@@ -1,7 +1,7 @@
 # W-060 — Purchasing document lists (receipts, invoices, payments, direct purchases)
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,19 +10,22 @@ Feature modules
 Find purchasing documents without knowing their id.
 
 ## Context
-No list endpoints exist (G-1).
+Lists added by core plan 18e: goods receipts, supplier invoices, supplier payments, direct purchases — cursor pages with names.
 
 ## Scope
-- one list per document type with the filters core plan 18e provides
+- one list per document type with its backend filters (branch, warehouse, supplier, order, date range — see the endpoints) in the URL
 
 ## Non-goals
-- —
+- none
 
 ## Depends on
-**core plan 18e** (Q-B08); Q-B07.
+W-055 … W-058 (their detail pages).
 
 ## Backend endpoints
-To be added by core plan 18e (`GET /goods-receipts`, `/supplier-invoices`, `/supplier-payments`, `/direct-purchases`).
+- `GET /api/v1/goods-receipts?organizationId*&branchId&warehouseId&supplierId&purchaseOrderId&from&to&cursor&limit` → 200 `CursorPageGoodsReceiptResponse` — PURCHASING.READ (filters) @ organization or warehouse
+- `GET /api/v1/supplier-invoices?organizationId*&branchId&supplierId&from&to&cursor&limit` → 200 `CursorPageSupplierInvoiceResponse` — PURCHASING.READ (filters) @ organization
+- `GET /api/v1/supplier-payments?organizationId*&branchId&supplierId&from&to&cursor&limit` → 200 `CursorPageSupplierPaymentResponse` — PURCHASING.READ (filters) @ organization
+- `GET /api/v1/direct-purchases?organizationId*&branchId&warehouseId&supplierId&from&to&cursor&limit` → 200 `CursorPageDirectPurchaseResponse` — PURCHASING.READ (filters) @ organization or warehouse
 
 ## Business rules
 `PURCHASING.READ`; 404/empty for out-of-scope organizations.
@@ -55,13 +58,13 @@ Labels on every input, errors announced, commands reachable by keyboard, dialogs
 Component.
 
 ## Manual check
-After 18e: *Purchasing → Receipts* lists the receipts created in W-055.
+*Purchasing → Receipts* lists the demo company's receipts; filter by supplier → URL updated, list filtered; open one → its detail.
 
 ## Risks
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B07, Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

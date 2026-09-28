@@ -1,7 +1,7 @@
 # W-061 — Sales orders: list and detail
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,31 +10,31 @@ Feature modules
 Find sales orders and read one with lines, delivered quantities, status and commands.
 
 ## Context
-Old cursor shape (G-2); ids only (G-13).
+Cursor list `{items, nextCursor}` with status and warehouse filters (core plan 18d); header and lines carry customer, warehouse, product and unit codes and names (core plan 19b).
 
 ## Scope
-- list with status filter (URL)
+- list with status filter and, for warehouse staff, their warehouse (both in the URL)
 - detail with lines (ordered/delivered), totals from the backend, commands per status and scope
-- links to deliveries/invoices when the backend lists them
+- links to deliveries/invoices of the order (their lists filter by order)
 
 ## Non-goals
 - create (W-062)
 
 ## Depends on
-W-040, W-027; **core plan 18d; Q-B07**.
+W-040, W-027.
 
 ## Backend endpoints
-- `GET /api/v1/sales-orders?organizationId*&status&cursorOccurredAt&cursorId&limit` — List — SALES.READ (filters) @ org
-- `GET /api/v1/sales-orders/{id}` — Get one — SALES.READ @ org
+- `GET /api/v1/sales-orders?organizationId*&warehouseId&status&cursor&limit` → 200 `CursorPageSalesOrderResponse` — SALES.READ (filters) @ organization or warehouse
+- `GET /api/v1/sales-orders/{id}` → 200 `SalesOrderResponse` — SALES.READ (filters) @ warehouse
 
 ## Business rules
-SO statuses DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED, plus CLOSED and CANCELLED. Confirm = credit check (`SALES.CREDIT_LIMIT_EXCEEDED`) + stock reservation, synchronous (`CLAUDE.md` rule 2). `SALES.SELL` is checked at the **selling warehouse**; cancel/close need `SALES.MANAGE`. `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED`, `…CANNOT_CLOSE_NOTHING_DELIVERED`, `…SALES_ORDER_NOT_DRAFT`/`NOT_CONFIRMED`/`ALREADY_*`, `SALES.PRICE_REQUIRED`. Every order command first checks `SALES.READ` **at the organization** (`SalesOrderService.requireReadVisible`) — a warehouse-level READ grant is not enough to act on an order.
+SO statuses DRAFT → CONFIRMED → PARTIALLY_DELIVERED → DELIVERED, plus CLOSED and CANCELLED. Confirm = credit check (`SALES.CREDIT_LIMIT_EXCEEDED`) + stock reservation, synchronous (`CLAUDE.md` rule 2). `SALES.SELL` is checked at the **selling warehouse**; cancel/close need `SALES.MANAGE` at the organization. An order is readable with `SALES.READ` at the organization **or at its warehouse** (core plan 19f.3), and the list takes `?warehouseId=` for warehouse staff. `SALES.CANNOT_CANCEL_PARTIALLY_DELIVERED`, `…CANNOT_CLOSE_NOTHING_DELIVERED`, `…SALES_ORDER_NOT_DRAFT`/`NOT_CONFIRMED`/`ALREADY_*`, `SALES.PRICE_REQUIRED`.
 
 ## Server / client
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -66,7 +66,7 @@ After W-062: *Sales → Orders* → filter *Confirmed* → open → *Deliver* vi
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B07, Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

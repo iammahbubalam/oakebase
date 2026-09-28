@@ -1,7 +1,7 @@
 # W-013 — Mutation helper: Idempotency-Key per intent, If-Match, invalidation
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Data architecture
@@ -21,7 +21,7 @@ Rules E1–E6. The proxy used to invent a key per request (removed in W-008), wh
 - optimistic updates (rule E4 — none on business data)
 
 ## Depends on
-W-006, W-008, W-012; **Q-01**.
+W-006, W-008, W-012.
 
 ## Backend endpoints
 All writes; which ones require `Idempotency-Key` / `If-Match` is listed per endpoint in `api-inventory.md`.
@@ -65,7 +65,7 @@ Covered in W-062 (create sales order): DevTools → Network → throttle to Offl
 Forgetting to mark an endpoint idempotent → 428 in development (loud, good).
 
 ## Open questions
-Q-01, Q-B03
+Q-01 → decided, ADR-008
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

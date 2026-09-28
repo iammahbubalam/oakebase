@@ -1,10 +1,10 @@
-"use client";
+"use client"; // reads the current path for the active link and the client-side session context (server-rendered in W-023)
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { NAV } from "@/lib/nav";
-import { useWorkspace } from "@/lib/session/workspace";
+import { cn } from "@/lib/cn";
+import { NAV } from "@/components/layout/nav";
+import { useWorkspace } from "@/components/layout/workspace-provider.client";
 
 export function Sidebar() {
   const pathname = usePathname();

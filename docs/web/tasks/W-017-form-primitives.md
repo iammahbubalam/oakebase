@@ -1,7 +1,7 @@
 # W-017 — Form primitives and field wiring (incl. backend field errors)
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Design system
@@ -23,7 +23,7 @@ Login wires errors by hand (`login-form.tsx:61-70`). Every form screen needs the
 - date input (with W-020)
 
 ## Depends on
-W-006; **Q-12** (schema library in the browser).
+W-006.
 
 ## Backend endpoints
 n/a.
@@ -67,7 +67,7 @@ Covered in W-029: create a product with an empty name (bypass client check via d
 none
 
 ## Open questions
-Q-12
+Q-12 → decided, ADR-019
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

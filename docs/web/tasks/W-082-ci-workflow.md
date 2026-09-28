@@ -1,7 +1,7 @@
 # W-082 — CI workflow for the web app
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Quality system
@@ -20,7 +20,7 @@ Rules A2, K2, L5 are `[todo: ci]`.
 - E2E in CI (needs Java + Docker — BACKLOG)
 
 ## Depends on
-W-001, W-077, W-083; **Q-16**.
+W-001, W-077, W-083, W-084.
 
 ## Backend endpoints
 n/a.
@@ -62,7 +62,7 @@ Open a PR with a deliberate lint error → CI red → fix → green.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-16
+Q-16 → decided, ADR-023
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

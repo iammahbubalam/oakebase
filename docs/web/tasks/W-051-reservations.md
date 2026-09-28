@@ -1,7 +1,7 @@
 # W-051 — Reservations view
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -10,7 +10,7 @@ Feature modules
 See stock held for confirmed sales orders in a warehouse.
 
 ## Context
-Ops visibility only — reservations are created/consumed by sales, never by hand. Old cursor shape (G-2).
+Ops visibility only — reservations are created/consumed by sales, never by hand. Cursor list (core plan 18d).
 
 ## Scope
 - list per warehouse; filters product, status
@@ -19,10 +19,10 @@ Ops visibility only — reservations are created/consumed by sales, never by han
 - creating/releasing reservations (no endpoint by design)
 
 ## Depends on
-W-061; **core plan 18d**.
+W-061.
 
 ## Backend endpoints
-- `GET /api/v1/inventory/reservations?warehouseId*&productId&status&cursorCreatedAt&cursorId&limit` — List — INVENTORY.READ @ warehouse
+- `GET /api/v1/inventory/reservations?warehouseId*&productId&status&cursor&limit` → 200 `CursorPageStockReservationView` — INVENTORY.READ (filters) @ warehouse
 
 ## Business rules
 `INVENTORY.READ` at the warehouse.
@@ -61,7 +61,7 @@ Confirm a sales order (W-062) → *Reservations* for its warehouse lists the hol
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B08
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

@@ -13,7 +13,7 @@ The supplier master: list, detail, create, edit, archive, addresses, contacts.
 `supplier` stays a lean vendor master (`CLAUDE.md`).
 
 ## Scope
-- list (cursor)
+- list (cursor) with a search box (`?q=` in the URL, core plan 19c)
 - detail
 - create/edit
 - archive/activate
@@ -21,26 +21,25 @@ The supplier master: list, detail, create, edit, archive, addresses, contacts.
 
 ## Non-goals
 - statement (W-059)
-- search (Q-B04)
 
 ## Depends on
 W-027, W-041 (same child-row pattern).
 
 ## Backend endpoints
-- `GET /api/v1/suppliers?organizationId*&cursor&limit` — List — SUPPLIER.READ (filters) @ org
-- `GET /api/v1/suppliers/{id}` — Get one — SUPPLIER.READ @ org
-- `POST /api/v1/suppliers` — Create — SUPPLIER.MANAGE @ org
-- `PUT /api/v1/suppliers/{id}` — Update — SUPPLIER.MANAGE @ org — `If-Match` required
-- `POST /api/v1/suppliers/{id}/archive` — Archive — SUPPLIER.MANAGE @ org
-- `POST /api/v1/suppliers/{id}/activate` — Activate — SUPPLIER.MANAGE @ org
-- `GET /api/v1/suppliers/{supplierId}/addresses` — List — SUPPLIER.READ @ org
-- `POST /api/v1/suppliers/{supplierId}/addresses` — Create — SUPPLIER.MANAGE @ org
-- `PUT /api/v1/suppliers/{supplierId}/addresses/{addressId}` — Update — SUPPLIER.MANAGE @ org — `If-Match` required
-- `DELETE /api/v1/suppliers/{supplierId}/addresses/{addressId}` — Delete (child row) — SUPPLIER.MANAGE @ org
-- `GET /api/v1/suppliers/{supplierId}/contacts` — List — SUPPLIER.READ @ org
-- `POST /api/v1/suppliers/{supplierId}/contacts` — Create — SUPPLIER.MANAGE @ org
-- `PUT /api/v1/suppliers/{supplierId}/contacts/{contactId}` — Update — SUPPLIER.MANAGE @ org — `If-Match` required
-- `DELETE /api/v1/suppliers/{supplierId}/contacts/{contactId}` — Delete (child row) — SUPPLIER.MANAGE @ org
+- `GET /api/v1/suppliers?organizationId*&q&cursor&limit` → 200 `CursorPageSupplierView` — SUPPLIER.READ (filters) @ organization
+- `GET /api/v1/suppliers/{id}` → 200 `SupplierView` — SUPPLIER.READ (filters) @ organization
+- `POST /api/v1/suppliers` → 201 `SupplierView` — SUPPLIER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/suppliers/{id}` → 200 `SupplierView` — SUPPLIER.MANAGE @ organization — `If-Match` **required**
+- `POST /api/v1/suppliers/{id}/archive` → 200 `SupplierView` — SUPPLIER.MANAGE @ organization
+- `POST /api/v1/suppliers/{id}/activate` → 200 `SupplierView` — SUPPLIER.MANAGE @ organization
+- `GET /api/v1/suppliers/{supplierId}/addresses` → 200 `array of SupplierAddressView` — SUPPLIER.READ (filters) @ organization
+- `POST /api/v1/suppliers/{supplierId}/addresses` → 201 `SupplierAddressView` — SUPPLIER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/suppliers/{supplierId}/addresses/{addressId}` → 200 `SupplierAddressView` — SUPPLIER.MANAGE @ organization — `If-Match` **required**
+- `DELETE /api/v1/suppliers/{supplierId}/addresses/{addressId}` → 204 `—` — SUPPLIER.MANAGE @ organization
+- `GET /api/v1/suppliers/{supplierId}/contacts` → 200 `array of SupplierContactView` — SUPPLIER.READ (filters) @ organization
+- `POST /api/v1/suppliers/{supplierId}/contacts` → 201 `SupplierContactView` — SUPPLIER.MANAGE @ organization — `Idempotency-Key` optional
+- `PUT /api/v1/suppliers/{supplierId}/contacts/{contactId}` → 200 `SupplierContactView` — SUPPLIER.MANAGE @ organization — `If-Match` **required**
+- `DELETE /api/v1/suppliers/{supplierId}/contacts/{contactId}` → 204 `—` — SUPPLIER.MANAGE @ organization
 
 ## Business rules
 `SUPPLIER.CODE_TAKEN`, `SUPPLIER.BIN_TAKEN`; archived suppliers cannot be used on new purchases (`PURCHASING.SUPPLIER_INACTIVE`).
@@ -49,7 +48,7 @@ W-027, W-041 (same child-row pattern).
 Pattern *List* (`ui-ux-patterns.md` §1): server page + rows; client load-more footer and any filter control.
 
 ## Data flow
-Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates take no `Idempotency-Key` (G-3). Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
+Door 1 for reads (hydrated where interactive); door 3 for writes via W-013 — master-data `PUT` sends `If-Match: "<version>"`; creates send an optional `Idempotency-Key` per intent (accepted since core plan 19e), so a retried create replays instead of failing with `…CODE_TAKEN`. Invalidate the feature's list and detail keys; `router.refresh()` for server-rendered parts.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -81,7 +80,7 @@ Component + mapper.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-B04
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

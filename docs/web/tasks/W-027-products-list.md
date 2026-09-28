@@ -15,23 +15,23 @@ Reference feature (MASTER_PROMPT §7). Proves W-007, W-010–W-014, W-018–W-02
 ## Scope
 - route `app/(app)/[org]/catalog/products/page.tsx`
 - `features/catalog/server/products.ts` loader + mapper to the columns shown: code, name, base unit, category, status
-- `features/catalog/queries.ts` `productKeys`, list options
+- **search box** (`?q=` in the URL, code prefix or name contains — core plan 19c)
+- `features/catalog/queries.ts` `productKeys`, list options (the key includes `q`)
 - table (server rows) + load-more footer (client)
-- unit and category names resolved from their own lists (UoMs global ≤ 200; categories per organization) — **not per row**
+- unit and category names from their own lists (units global, categories per organization) — not per row
 - *New product* button when `can(CATALOG.PRODUCT_MANAGE, org)`
 - empty state with the *New product* action
 
 ## Non-goals
-- search/filter (backend has none — Q-B04)
 - product detail (W-028)
 
 ## Depends on
 W-012, W-014, W-018, W-019, W-021, W-023.
 
 ## Backend endpoints
-- `GET /api/v1/products?organizationId*&cursor&limit` — List — CATALOG.PRODUCT_READ (filters) @ org
-- `GET /api/v1/uoms?cursor&limit` — List — CATALOG.UOM_READ (global)
-- `GET /api/v1/categories?organizationId*&cursor&limit` — List — CATALOG.CATEGORY_READ (filters) @ org
+- `GET /api/v1/products?organizationId*&q&cursor&limit` → 200 `CursorPageProductView` — CATALOG.PRODUCT_READ (filters) @ organization
+- `GET /api/v1/uoms?cursor&limit` → 200 `CursorPageUomView` — CATALOG.UOM_READ, super admin (global)
+- `GET /api/v1/categories?organizationId*&cursor&limit` → 200 `CursorPageCategoryView` — CATALOG.CATEGORY_READ (filters) @ organization
 
 ## Business rules
 Lists out of scope return an empty page, not 403. No total count. Product `code` is unique per organization and **cannot be changed** after creation (`UpdateProductRequest` has no `code`); `barcode` unique per organization (`PRODUCT.BARCODE_TAKEN`); variants are one level deep (`PRODUCT.PARENT_HAS_PARENT`, `PRODUCT.ALREADY_HAS_VARIANTS`); a batch-tracked product needs `shelfLifeDays` (`PRODUCT.SHELF_LIFE_REQUIRED`); `baseUomId` must be an active unit (`PRODUCT.UOM_NOT_FOUND`). Products are archived/activated, never deleted (rule A7).
@@ -69,13 +69,13 @@ Table with header cells; code column links to the detail; *Load more* announces 
 Unit: mapper, `productKeys`. Component: table states. E2E in W-034.
 
 ## Manual check
-On the throwaway DB, create 60 products (e.g. a loop of `curl` against `/api/v1/products`, or later the form). Open http://localhost:3000/main/catalog/products → 50 rows, DevTools Network shows no `/api/backend/…/products` request → *Load more* → 10 more, one request, button gone.
+Open http://localhost:3000/demo/catalog/products (demo company: 20 products) → rows render with no `/api/backend/…/products` request in DevTools → type `milk` in search → URL shows `?q=milk`, only matching rows → refresh → still filtered. With more than 50 products, *Load more* appends the next page with exactly one request.
 
 ## Risks
-Without search (Q-B04) the list is only usable for small catalogues — acceptable for the reference feature.
+none
 
 ## Open questions
-Q-B04
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

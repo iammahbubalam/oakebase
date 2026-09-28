@@ -6,11 +6,11 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 
 | | |
 |---|---|
-| Current phase | **Phase 1 — audit and design: documents written, waiting for the owner's review and answers.** |
-| Next action | Owner answers the design questions (Q-01, Q-02, Q-03, Q-04, Q-05 first — they unblock the foundation tasks) and approves `rules.md` v1 and `folder-structure.md`. Then Phase 2 starts with **W-001** (the only READY task). |
-| Last updated | 2026-09-27 |
-| Blocked on | Owner decisions: `open-questions.md` Q-01 … Q-20. Backend: Q-B01 … Q-B09 (carried to the backend chat), core plans 18d/18e for 8 document lists and 5 list shapes. |
-| Build | `pnpm lint` ✓ (2 warnings) · `pnpm typecheck` ✓ · `pnpm test` ✓ 13 · `pnpm gen:api:check` ✓ · `pnpm build` ✓ · **`pnpm format:check` ✗** (no Prettier config — W-001) |
+| Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
+| Next action | Owner hand-checks the first slice (W-001, W-002, W-003, W-084 — all REVIEW). Then **W-004** (README/AGENTS), **W-005** (config hardening), **W-006** (error model). |
+| Last updated | 2026-09-28 |
+| Blocked on | Nothing. One small backend item carried over: Q-B10 (`AccountBalanceView.asOf` nullability). |
+| Build | `pnpm check` ✓ — lint (with boundary rules), 12 lint fixtures, typecheck, 13 tests, format, API drift, inventory drift · `pnpm build` ✓ |
 
 ## Phase status
 
@@ -22,14 +22,18 @@ shadcn primitives and the login split; it changes where data loads (server first
 organization lives, how permissions are checked (scope-aware), and where refresh happens.
 `plans/01-scaffold.md` is kept as history.
 
-### Phase 1 — audit and design (2026-09-27) — in review
+### Phase 1 — audit and design (2026-09-27) — done
 Read the Next.js 16 docs, the backend (controllers, services, catalogs, spec §12–15) and every file
 in `web/`. Regenerated the API types from the current backend (plans 18a–18c). Produced the API
 inventory (175 operations, 13 gaps), the scaffold audit, 16 architecture documents, `rules.md` v1,
 20 owner questions + 9 backend gaps, and 85 tasks in dependency order. No hand-written code changed.
 
-### Phase 2 — one task at a time — not started
-Starts after the owner's answers. Per task: re-read the task and its endpoints → smallest correct
+### Phase 2 — one task at a time — started 2026-09-28
+Re-synced with the backend after core plans 18/19: regenerated the client (OpenAPI 3.1, 183
+operations), re-ran the runtime truth check (68 GETs, 1 626 values, one mismatch → Q-B10),
+regenerated `api-inventory.md`, decided Q-01 … Q-20 (ADR-007 … ADR-027, per the owner's
+"decide, don't ask" instruction), refreshed all 85 tasks. First slice built: W-001 formatting,
+W-002 folder layout, W-003 lint-enforced boundaries, W-084 inventory generator. Per task: re-read the task and its endpoints → smallest correct
 change → `pnpm check`, drift check, build, browser check against the backend on the throwaway DB →
 self-review → update task, tracker, this file, decisions → report with manual steps → stop servers →
 propose the commit → wait.

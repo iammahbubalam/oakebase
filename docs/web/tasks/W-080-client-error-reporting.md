@@ -1,7 +1,7 @@
 # W-080 — Client error reporting
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Reliability & security
@@ -13,13 +13,14 @@ Report unexpected client errors with route, category, correlation id and app ver
 Rule M2.
 
 ## Scope
-- per Q-10: console only, or a small route writing to the server log, or a service
+- `app/api/client-errors/route.ts`: same-origin POST, size-limited, allow-listed fields (route, category, code, correlationId, app version) → one structured server log line (ADR-017)
+- `error.tsx`/`global-error.tsx` report through it
 
 ## Non-goals
 - analytics
 
 ## Depends on
-W-019; **Q-10**.
+W-019.
 
 ## Backend endpoints
 n/a (or our own route).
@@ -61,7 +62,7 @@ Trigger a test error (dev-only button) → it appears where Q-10 said.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-10
+Q-10 → decided, ADR-017
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

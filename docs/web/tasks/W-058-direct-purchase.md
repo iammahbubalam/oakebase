@@ -23,8 +23,8 @@ Creates stock and a payable in one act; settled later by W-057.
 W-043, W-048.
 
 ## Backend endpoints
-- `POST /api/v1/direct-purchases` — Record — PURCHASING.DIRECT_PURCHASE @ warehouse — `Idempotency-Key` required
-- `GET /api/v1/direct-purchases/{id}` — Get one — PURCHASING.READ @ org
+- `POST /api/v1/direct-purchases` → 201 `DirectPurchaseResponse` — PURCHASING.DIRECT_PURCHASE @ warehouse — `Idempotency-Key` **required**
+- `GET /api/v1/direct-purchases/{id}` → 200 `DirectPurchaseResponse` — PURCHASING.READ (filters) @ warehouse
 
 ## Business rules
 `PURCHASING.DIRECT_PURCHASE` at the receiving warehouse; supplier and products must be active.
@@ -33,7 +33,7 @@ W-043, W-048.
 Pattern *Form* (`ui-ux-patterns.md` §3): server page loads options (id + label only); the form is a client leaf.
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
@@ -63,7 +63,7 @@ Component.
 Re-read the backend controller and request record when starting — this task was planned from the 2026-09-27 spec.
 
 ## Open questions
-Q-07
+Q-07 → decided, ADR-014
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

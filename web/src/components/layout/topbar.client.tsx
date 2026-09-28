@@ -1,18 +1,19 @@
-"use client";
+"use client"; // organization switcher and sign-out are interactive (server-rendered shell in W-023)
 
 import { useQueryClient } from "@tanstack/react-query";
 import { LogOutIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { useWorkspace } from "@/lib/session/workspace";
+import { signOut } from "@/data/api/auth";
+import { useWorkspace } from "@/components/layout/workspace-provider.client";
 
 export function Topbar() {
   const { me, organizations, organization, setOrganizationId } = useWorkspace();
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+  async function handleSignOut() {
+    await signOut();
     queryClient.clear();
     router.replace("/login");
     router.refresh();
@@ -42,7 +43,7 @@ export function Topbar() {
       )}
       <div className="ml-auto flex items-center gap-2">
         {me && <span className="text-sm text-muted-foreground">{me.displayName}</span>}
-        <Button variant="ghost" size="sm" onClick={signOut}>
+        <Button variant="ghost" size="sm" onClick={handleSignOut}>
           <LogOutIcon data-icon="inline-start" />
           Sign out
         </Button>

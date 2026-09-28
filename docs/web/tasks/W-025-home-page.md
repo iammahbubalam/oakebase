@@ -1,7 +1,7 @@
 # W-025 — Home page
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Feature modules
@@ -14,15 +14,16 @@ Today `app/(app)/page.tsx` is a client page listing module cards.
 
 ## Scope
 - Server Component
-- module shortcuts filtered by permission
-- per Q-08: banner "Complete your company details" while the organization still has the seeded name
-- per Q-09: optionally today's due deliveries for users with SALES.READ
+- module shortcuts filtered by permission (ADR-013 menu order)
+- first-run banner while the organization still carries the seeded name "Main Organization" (ADR-015)
+- today's due deliveries for users with `SALES.READ` (ADR-016)
+- a user whose only capability is selling at one warehouse is redirected to Quick sale (ADR-013)
 
 ## Non-goals
 - dashboards or metrics the backend does not compute
 
 ## Depends on
-W-023; **Q-06, Q-08, Q-09**.
+W-023.
 
 ## Backend endpoints
 (if Q-09) `GET /api/v1/recurring-order-templates/due?organizationId&date` — SALES.READ @ org.
@@ -66,7 +67,7 @@ Sign in → home shows your modules. With the seeded name, the banner shows; ren
 none
 
 ## Open questions
-Q-06, Q-08, Q-09
+Q-06 → decided, ADR-013, Q-08 → decided, ADR-015, Q-09 → decided, ADR-016
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

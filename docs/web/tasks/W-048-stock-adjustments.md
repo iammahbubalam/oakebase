@@ -23,7 +23,7 @@ A stock-ledger write: idempotent, append-only, posts to the ledger.
 W-013, W-020, W-037, W-047.
 
 ## Backend endpoints
-- `POST /api/v1/inventory/adjustments` — Stock adjustment (in/out, reason) — INVENTORY.ADJUST @ warehouse — `Idempotency-Key` required
+- `POST /api/v1/inventory/adjustments` → 201 `StockMovementView` — INVENTORY.ADJUST @ warehouse — `Idempotency-Key` **required**
 
 ## Business rules
 Reasons: WASTAGE, DAMAGE, PROCESS_LOSS, EXPIRY, THEFT, OPENING_BALANCE, CUSTOMER_RETURN, RECOUNT, OTHER; `INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION`; `INVENTORY.BATCH_REQUIRED` for batch-tracked products; `INVENTORY.INSUFFICIENT_STOCK` (409) in deny-negative warehouses; a loss may drop on-hand below reserved (plan 17). `INVENTORY.ADJUST` at the **warehouse**.

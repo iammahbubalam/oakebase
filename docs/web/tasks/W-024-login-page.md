@@ -1,7 +1,7 @@
 # W-024 — Login page review
 
 ## Status
-BLOCKED
+BACKLOG
 
 ## System
 Auth & authorization
@@ -23,7 +23,7 @@ Audit: shows backend message but no correlation id on unexpected errors; zod cos
 - password reset (not in the backend for self-service)
 
 ## Depends on
-W-006, W-017; **Q-12**.
+W-006, W-017.
 
 ## Backend endpoints
 `POST /api/auth/login` (our route) → `POST /api/v1/auth/login` (rate-limited, `IDENTITY.INVALID_CREDENTIALS`, 429 `COMMON.RATE_LIMITED`).
@@ -66,7 +66,7 @@ Component: states.
 none
 
 ## Open questions
-Q-12
+Q-12 → decided, ADR-019
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

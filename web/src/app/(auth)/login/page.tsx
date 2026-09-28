@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LoginForm } from "./login-form";
+import { LoginForm } from "@/features/identity";
 
 export const metadata: Metadata = { title: "Sign in" };
 

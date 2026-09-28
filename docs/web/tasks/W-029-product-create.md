@@ -15,9 +15,9 @@ First write in the app: proves W-013 and W-017.
 ## Scope
 - route `…/catalog/products/new/page.tsx` (server) + `product-form.client.tsx`
 - fields per `CreateProductRequest`; unit, category, tax code as selects from their lists
-- client schema mirrors the Bean Validation (name ≤ 200, code format, positive net weight, ISO country code)
+- client schema (`zod/mini`, ADR-019) mirrors the Bean Validation (name ≤ 200, code format, positive net weight, ISO country code)
+- an `Idempotency-Key` per open form (accepted since core plan 19e) — a retried *Save* replays the first result
 - after success: invalidate `productKeys.all(orgId)`, go to the new product's detail
-- `PRODUCT.CODE_TAKEN` after a retry → "A product with this code already exists — it may have been saved by your first attempt" with a link to search/list (G-3)
 
 ## Non-goals
 - variants UI beyond choosing a parent
@@ -27,13 +27,13 @@ First write in the app: proves W-013 and W-017.
 W-013, W-017, W-028.
 
 ## Backend endpoints
-- `POST /api/v1/products` — Create — CATALOG.PRODUCT_MANAGE @ org
-- `GET /api/v1/uoms?cursor&limit` — List — CATALOG.UOM_READ (global)
-- `GET /api/v1/categories?organizationId*&cursor&limit` — List — CATALOG.CATEGORY_READ (filters) @ org
-- `GET /api/v1/tax-codes?cursor&limit` — List — CATALOG.TAX_CODE_READ (global)
+- `POST /api/v1/products` → 201 `ProductView` — CATALOG.PRODUCT_MANAGE @ organization — `Idempotency-Key` optional
+- `GET /api/v1/uoms?cursor&limit` → 200 `CursorPageUomView` — CATALOG.UOM_READ, super admin (global)
+- `GET /api/v1/categories?organizationId*&cursor&limit` → 200 `CursorPageCategoryView` — CATALOG.CATEGORY_READ (filters) @ organization
+- `GET /api/v1/tax-codes?cursor&limit` → 200 `CursorPageTaxCodeView` — CATALOG.TAX_CODE_READ, super admin (global)
 
 ## Business rules
-Product `code` is unique per organization and **cannot be changed** after creation (`UpdateProductRequest` has no `code`); `barcode` unique per organization (`PRODUCT.BARCODE_TAKEN`); variants are one level deep (`PRODUCT.PARENT_HAS_PARENT`, `PRODUCT.ALREADY_HAS_VARIANTS`); a batch-tracked product needs `shelfLifeDays` (`PRODUCT.SHELF_LIFE_REQUIRED`); `baseUomId` must be an active unit (`PRODUCT.UOM_NOT_FOUND`). Products are archived/activated, never deleted (rule A7). Master-data creates take **no** `Idempotency-Key` (G-3, Q-B03).
+Product `code` is unique per organization and **cannot be changed** after creation (`UpdateProductRequest` has no `code`); `barcode` unique per organization (`PRODUCT.BARCODE_TAKEN`); variants are one level deep (`PRODUCT.PARENT_HAS_PARENT`, `PRODUCT.ALREADY_HAS_VARIANTS`); a batch-tracked product needs `shelfLifeDays` (`PRODUCT.SHELF_LIFE_REQUIRED`); `baseUomId` must be an active unit (`PRODUCT.UOM_NOT_FOUND`). Products are archived/activated, never deleted (rule A7). Master-data creates accept an optional `Idempotency-Key` (core plan 19e) — send one per intent so a retry replays.
 
 ## Server / client
 Page and select options loaded on the server; the form is a client leaf receiving only the option lists (id + label).
@@ -72,7 +72,7 @@ Unit: schema. Component: backend field errors land on fields; submit disabled wh
 none
 
 ## Open questions
-Q-B03
+none
 
 ## Definition of done
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.

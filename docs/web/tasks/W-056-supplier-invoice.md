@@ -23,8 +23,8 @@ Creates the payable (AP).
 W-055.
 
 ## Backend endpoints
-- `POST /api/v1/supplier-invoices` — Record — PURCHASING.INVOICE @ org — `Idempotency-Key` required
-- `GET /api/v1/supplier-invoices/{id}` — Get one — PURCHASING.READ @ org
+- `POST /api/v1/supplier-invoices` → 201 `SupplierInvoiceResponse` — PURCHASING.INVOICE @ organization — `Idempotency-Key` **required**
+- `GET /api/v1/supplier-invoices/{id}` → 200 `SupplierInvoiceResponse` — PURCHASING.READ (filters) @ organization
 
 ## Business rules
 `PURCHASING.INVOICE_EXCEEDS_RECEIPT`, `…INVOICE_COST_MISMATCH`, `…DUPLICATE_SUPPLIER_INVOICE_NO`, `…DUE_DATE_UNRESOLVABLE`, `…REQUIRED_ACCOUNT_NOT_CONFIGURED` (charts are automatic since plan 18b, so rare).
@@ -33,7 +33,7 @@ W-055.
 Pattern *Document with commands* (`ui-ux-patterns.md` §4): server document view; each command is a client button + confirm dialog (W-022).
 
 ## Data flow
-Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). No `If-Match` on documents (G-12): a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
+Door 1 for the document; door 3 for commands via W-013 with an `Idempotency-Key` per intent (required, 428 without). Documents take no `If-Match`: a stale command comes back as a business 409 → reload the document and show the message. Invalidate the document, its list, and linked documents.
 
 ## States
 loading · empty · error (describe + correlation id + retry) · success · refreshing · no-permission (`ui-ux-patterns.md`).
