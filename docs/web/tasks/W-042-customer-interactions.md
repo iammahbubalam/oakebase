@@ -51,7 +51,7 @@ Within the page-type budget (`performance.md`); loaders in parallel.
 Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
 
 ## Files
-- add `src/features/customer/components/interactions*`
+- add `src/features/customer/customers/components/interactions*`
 
 ## Acceptance
 - new entry appears on top; load more for older ones

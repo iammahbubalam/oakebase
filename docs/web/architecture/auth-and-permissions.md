@@ -113,7 +113,7 @@ Rules, mirroring the backend exactly:
 
 - **Permission codes are generated constants** (`domain/permissions.ts`, from
   `docs/core/api/permission-catalog.md`): `Permission.SALES_SELL`. A typo is a type error, not a
-  silently hidden menu (rule F4). Today's `lib/nav.ts` uses free strings.
+  silently hidden menu (rule F4). Today's area manifests (`features/<area>/manifest.ts`) use free strings.
 - **Menu items** use "held anywhere in this organization" (e.g. show *Sales* if the user may
   `SALES.READ` at the organization or at any of its branches/warehouses).
 - **Buttons** use the exact scope of the record. Since core plan 19f.3, logistics documents (sales

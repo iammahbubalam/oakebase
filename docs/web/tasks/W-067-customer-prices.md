@@ -50,7 +50,7 @@ Within the page-type budget (`performance.md`); loaders in parallel.
 Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
 
 ## Files
-- add `src/features/sales/components/customer-prices*`
+- add `src/features/sales/customer-prices/components/*`
 
 ## Acceptance
 - new price appears in history; suggestion returns it for that customer

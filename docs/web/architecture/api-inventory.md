@@ -2,7 +2,7 @@
 
 **Regenerated 2026-09-28** after core plans 18 and 19 (backend commit `953c775`). The tables are
 written by `web/scripts/api-inventory.py` (`pnpm api:inventory`; `pnpm api:inventory:check` fails
-when they are stale): it joins the backend's OpenAPI spec (`web/src/data/api/openapi.json`,
+when they are stale): it joins the backend's OpenAPI spec (`web/src/generated/openapi.json`,
 `pnpm gen:api`) with a scan of every `*Controller.java` and the service methods it calls, for the
 permission and scope. **If this file and the code disagree, the code wins** — regenerate.
 

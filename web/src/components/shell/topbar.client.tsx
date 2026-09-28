@@ -5,7 +5,7 @@ import { LogOutIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/data/api/auth";
-import { useWorkspace } from "@/components/layout/workspace-provider.client";
+import { useWorkspace } from "@/data/session/workspace-provider.client";
 
 export function Topbar() {
   const { me, organizations, organization, setOrganizationId } = useWorkspace();

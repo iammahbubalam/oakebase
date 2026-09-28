@@ -50,7 +50,7 @@ Shell ships only the three leaves' JS — record the signed-in shell's JS size.
 Landmarks (`nav`, `main`, `header`), `aria-current="page"`, skip-to-content link.
 
 ## Files
-- add `src/components/layout/{app-sidebar,top-bar,active-link.client,sign-out-button.client,nav}.tsx`
+- add `src/components/shell/{sidebar.client,topbar.client,active-link.client,sign-out-button.client}.tsx` (the menu itself comes from `features/registry.ts`)
 - change `app/(app)/[org]/layout.tsx`
 - delete `src/lib/session/workspace.tsx`
 

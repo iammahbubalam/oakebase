@@ -3,13 +3,13 @@
     pnpm api:inventory          rewrite the tables between the markers in api-inventory.md
     pnpm api:inventory:check    fail if the tables are out of date
 
-Joins web/src/data/api/openapi.json (paths, params, headers, response shapes) with a scan of
+Joins web/src/generated/openapi.json (paths, params, headers, response shapes) with a scan of
 core/**/internal/web/*Controller.java and the service methods they call (permission + scope).
 """
 import glob, json, os, re, sys, collections
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'core', 'src', 'main', 'java', 'com', 'oakebase')
-SPEC = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'src', 'data', 'api', 'openapi.json')))
+SPEC = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'src', 'generated', 'openapi.json')))
 
 perm_code = {}
 for f in glob.glob(f'{ROOT}/**/*Permission.java', recursive=True):

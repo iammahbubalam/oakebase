@@ -54,7 +54,7 @@ Within the page-type budget (`performance.md`); loaders in parallel.
 Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
 
 ## Files
-- add `src/features/customer/components/{addresses,contacts}*`
+- add `src/features/customer/customers/components/{addresses,contacts}*`
 
 ## Acceptance
 - add/edit/delete each works; stale edit → 412

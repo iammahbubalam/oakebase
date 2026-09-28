@@ -47,12 +47,13 @@ and how hard it is for a future engineer to introduce a bug by accident.
 ## B. Architecture and dependency direction
 
 - **B1** `[lint]` Dependencies point one way:
-  `app (routes) → features → components/patterns → components/layout → components/ui`, and
-  `data → lib → domain` underneath (everything above may use them). Never the reverse. Enforced
-  with ESLint `import/no-restricted-paths` (W-003). Exact direction in `folder-structure.md`.
+  `app (routes) → features → components/patterns → components/shell → components/ui`, and
+  `data → lib → domain → generated` underneath (everything above may use them). Never the reverse.
+  Enforced with ESLint `import/no-restricted-paths` (W-003). Exact direction in `folder-structure.md`.
 - **B2** `[lint]` A feature never imports another feature's internals — only its public
   `index.ts` (client-safe) or `server.ts` (server-only), and only in the backend's module direction
-  (`sales` → `customer`, `catalog`, `inventory`; never `sales` ↔ `purchasing`).
+  (`sales` → `customer`, `catalog`, `inventory`; never `sales` ↔ `purchasing`). The area map lives in
+  `web/features.config.mjs`. Only `features/registry.ts` reads an area's `manifest.ts`.
 - **B3** `[lint]` No import cycles (`import/no-cycle`).
 - **B4** `[review]` Route files (`page.tsx`, `layout.tsx`) are thin: read params, call the
   feature's server loader, compose feature components. No business logic, no data shaping.
@@ -62,6 +63,12 @@ and how hard it is for a future engineer to introduce a bug by accident.
   they hold (`format/`, `url/`, `dates/`).
 - **B7** `[review]` No abstraction until the same pattern exists for real at least twice; extract
   on the third copy of difficult logic. No universal table, form, workflow or component factories.
+- **B8** `[lint]` An area's `index.ts` is browser-safe: it never re-exports loaders, `server.ts` or
+  anything importing `server-only` (`oakebase/browser-safe-entry`).
+- **B9** `[test]` Every area folder with a `manifest.ts` is in `features/registry.ts`, each manifest
+  is named after its folder, and menu hrefs are unique (`registry.test.ts`).
+- **B10** `[test]` A new object starts from `pnpm new:object <area>/<object>`; `pnpm new:object:check`
+  proves the templates pass lint, types, tests and format, so a generated object starts compliant.
 
 ## C. Server and client boundary
 
@@ -73,8 +80,10 @@ and how hard it is for a future engineer to introduce a bug by accident.
   Client Component because one button needs `useState`.
 - **C4** `[review]` To put server content inside a client wrapper (a dialog, a tab set), pass it
   as `children`/props from the server — do not convert the content to client.
-- **C5** `[build]` Server-only modules (session, cookies, server API client, anything reading
-  secrets) import `server-only`, so importing them into client code fails the build.
+- **C5** `[lint]` `[build]` Server-only modules (session, cookies, server API client, anything reading
+  secrets) import `server-only`, so importing them into client code fails the build. The lint
+  (`oakebase/require-server-only`) makes sure the import is there in `loaders.ts`, `server.ts`,
+  `lib/config`, `lib/session`, `data/session` and `data/api/server.ts`.
 - **C6** `[review]` Every `"use client"` file starts with a one-line comment saying why it must be
   client. No reason, no directive. (Exception: the shadcn primitives in `components/ui`, which the
   shadcn CLI writes and rewrites.)
@@ -86,6 +95,10 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **C9** `[review]` Server code calls Spring **directly** through the server API client
   (`data/api/server`), never through our own `/api/backend` route — that would be a second HTTP hop
   and fails at build time (Next docs, `backend-for-frontend.md` → Caveats).
+
+- **C10** `[lint]` `"use client"` appears only in files named `*.client.tsx`/`*.client.ts`, and
+  every such file starts with it; `error.tsx` always carries it (Next's rule). Hooks need no
+  directive. Exception: shadcn primitives in `components/ui` (`oakebase/client-boundary`).
 
 ## D. Data, server state and client state
 
@@ -136,6 +149,8 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **E5** `[review]` Mutations are never retried automatically. Queries may retry, but never on 4xx.
 - **E6** `[review]` After a successful mutation, invalidate or refresh exactly what it made stale
   (D8) — the record, its list, and any document it touched.
+- **E7** `[lint]` No Server Actions (`"use server"`, file-level or inline): writes go one way,
+  through the proxy with the mutation helpers (ADR-008, `oakebase/no-server-actions`).
 
 ## F. Authentication, permissions, security
 
@@ -166,6 +181,10 @@ and how hard it is for a future engineer to introduce a bug by accident.
 - **F11** `[review]` Logs never contain tokens, passwords, or personal data.
 - **F12** `[review]` Browser storage holds only non-sensitive UI preferences (e.g. last selected
   organization id) — never business data.
+- **F13** `[lint]` Environment variables are read only in `lib/config` and imported as typed values
+  (`process.env.NODE_ENV` excepted — Next inlines it; `oakebase/no-process-env`).
+- **F14** `[lint]` `next/headers` (cookies, request headers) only in `lib/session` and
+  `data/session`; the browser never touches `document.cookie` (`oakebase/no-cookie-access`).
 
 ## G. Errors, loading and recovery
 
@@ -298,3 +317,14 @@ and how hard it is for a future engineer to introduce a bug by accident.
 | B1, B2, B3, C3, D1, F6 | `[todo: lint]`/`[review]` → `[lint]` | Enforced in `eslint.config.mjs` (W-003); every rule has a fixture in `pnpm lint:fixtures` that proves it fires, mutation-checked. |
 | C6 | shadcn primitives excepted | The CLI writes them; adding comments would be overwritten on the next `shadcn add`. |
 | J3 | format part → `[todo: ci]` | Enforced by `pnpm check` locally (W-001); not a lint rule. |
+
+## Changes in v1.2 (W-003b structure hardening, 2026-09-28)
+
+| Rule | Change | Reason |
+|---|---|---|
+| B1 | `components/layout` → `components/shell`; `generated` added at the bottom | Area/object structure (`folder-structure.md`), owner approved. |
+| B2 | area map in `features.config.mjs`; manifests read only by the registry | One source for the lint and the generator. |
+| B8, B9, B10 | new | Browser-safe entry points; registry completeness; generated objects start compliant. |
+| C5 | `[build]` → `[lint]` `[build]` | The build only catches a *missing* guard once someone imports the file from the client; the lint catches the missing import itself. |
+| C10, E7, F13, F14 | new, `[lint]` | Rules 5–11 of the approved structure; each has a fixture in `pnpm lint:fixtures`, each mutation-checked (rule off → its fixtures fail). |
+| D1, C3 | now `oakebase/no-fetch` / `oakebase/client-boundary` instead of `no-restricted-syntax` | Flat-config options do not merge across overrides, so several `no-restricted-syntax` scopes silently replaced each other; one rule id per rule removes that trap. |

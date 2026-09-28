@@ -1,3 +1,2 @@
-// Public, client-safe surface of the identity feature (folder-structure.md). Other folders import
-// from here, never from inside the feature.
-export { LoginForm } from "./components/login-form.client";
+// Public, client-safe surface of the identity area (folder-structure.md).
+export { LoginForm } from "./session/components/login-form.client";

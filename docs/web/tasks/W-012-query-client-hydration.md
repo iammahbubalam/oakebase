@@ -51,7 +51,7 @@ n/a.
 
 ## Files
 - add `src/data/query/{client,keys,hydrate}.ts` (+ tests)
-- change `src/app/providers.tsx` → `src/components/layout/query-provider.client.tsx`
+- change `src/app/providers.tsx` → `src/components/shell/query-provider.client.tsx`
 - change signed-in layout
 
 ## Acceptance

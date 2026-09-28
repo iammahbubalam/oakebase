@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Generates src/data/api/schema.d.ts from the backend's OpenAPI spec.
+// Generates src/generated/schema.d.ts from the backend's OpenAPI spec.
 //
 //   pnpm gen:api                 — from a running backend (OAKEBASE_API_URL, default :8080)
 //   pnpm gen:api --from file.json — from a saved spec
 //   pnpm gen:api --check          — fail if the committed file differs from the committed spec
 //
-// The spec is committed as src/data/api/openapi.json next to the types, so CI and anyone without
+// The spec is committed as src/generated/openapi.json next to the types, so CI and anyone without
 // Java running can build the web app and see exactly what changed in the contract.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
@@ -15,8 +15,8 @@ import { join } from "node:path";
 const args = process.argv.slice(2);
 const check = args.includes("--check");
 const fromIdx = args.indexOf("--from");
-const specPath = "src/data/api/openapi.json";
-const typesPath = "src/data/api/schema.d.ts";
+const specPath = "src/generated/openapi.json";
+const typesPath = "src/generated/schema.d.ts";
 
 async function fetchSpec() {
   const base = (process.env.OAKEBASE_API_URL ?? "http://localhost:8080").replace(/\/+$/, "");

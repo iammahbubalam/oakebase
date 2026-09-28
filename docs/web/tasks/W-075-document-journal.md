@@ -49,7 +49,7 @@ Within the page-type budget (`performance.md`); loaders in parallel.
 Labels on every input, errors announced, commands reachable by keyboard, dialogs trap focus.
 
 ## Files
-- add `src/features/accounting/components/document-journal.tsx`
+- add `src/features/accounting/journal/components/document-journal.tsx`
 
 ## Acceptance
 - a delivery shows Dr COGS / Cr Inventory lines

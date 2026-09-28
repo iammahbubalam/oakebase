@@ -54,7 +54,7 @@ Definition-list layout for fields; headings per section.
 
 ## Files
 - add `src/app/(app)/[org]/catalog/products/[id]/page.tsx`
-- add `src/features/catalog/server/product.ts`, `components/product-detail.tsx`
+- add `src/features/catalog/products/loaders.ts` (detail loader), `products/components/product-detail.tsx`
 
 ## Acceptance
 - unknown id → not-found page

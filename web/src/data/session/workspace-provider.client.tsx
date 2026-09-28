@@ -1,9 +1,9 @@
-"use client"; // client-side session context from /me — replaced by the server-side session in W-010/W-023
+"use client"; // browser snapshot of the current user from /me — becomes server-fed in W-010/W-023
 
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, useState } from "react";
 import { api, unwrap } from "@/data/api/browser";
-import type { components } from "@/data/api/schema";
+import type { components } from "@/generated/schema";
 
 export type Me = components["schemas"]["MeView"];
 export type Organization = components["schemas"]["OrganizationView"];

@@ -52,7 +52,7 @@ Switcher is a labelled select/menu, keyboard operable.
 ## Files
 - add `src/data/session/resolve-organization.ts`
 - move signed-in routes under `app/(app)/[org]/`
-- add `src/components/layout/organization-switcher.client.tsx`
+- add `src/components/shell/organization-switcher.client.tsx`
 
 ## Acceptance
 - two tabs on two organizations stay independent

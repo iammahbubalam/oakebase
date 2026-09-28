@@ -3,19 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { NAV } from "@/components/layout/nav";
-import { useWorkspace } from "@/components/layout/workspace-provider.client";
+import { useWorkspace } from "@/data/session/workspace-provider.client";
+import { MENU_ICONS, type MenuEntry } from "./menu";
 
-export function Sidebar() {
+/** Renders the menu entries the areas declared (`features/registry.ts`), filtered by permission. */
+export function Sidebar({ entries }: { entries: MenuEntry[] }) {
   const pathname = usePathname();
   const { can } = useWorkspace();
-  const items = NAV.filter((item) => !item.permission || can(item.permission));
+  const items = entries.filter((item) => !item.permission || can(item.permission));
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
       {items.map((item) => {
         const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-        const Icon = item.icon;
+        const Icon = MENU_ICONS[item.icon];
         return (
           <Link
             key={item.href}

@@ -51,7 +51,7 @@ Headings in order; shortcuts are links.
 
 ## Files
 - change `src/app/(app)/[org]/page.tsx`
-- add `src/features/organization/components/company-details-banner.tsx` (if Q-08)
+- add `src/features/organization/home/components/company-details-banner.tsx` (if Q-08)
 
 ## Acceptance
 - View Source contains the shortcuts

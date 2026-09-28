@@ -1,0 +1,18 @@
+import type { components } from "@/generated/schema";
+
+/** One {{Entity}} as the backend sends it — generated from the OpenAPI spec, never re-declared. */
+export type {{View}} = components["schemas"]["{{View}}"];
+
+/**
+ * One {{Entity}} as the {{title}} screen shows it. Derived here, once: components read rows, never
+ * backend fields (rule A3). Add the columns the screen needs, each with a line in the test.
+ */
+export type {{Entity}}Row = {
+  id: string;
+};
+
+export function to{{Entity}}Row(view: {{View}}): {{Entity}}Row {
+  return {
+    id: view.id,
+  };
+}

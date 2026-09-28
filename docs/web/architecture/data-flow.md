@@ -30,7 +30,7 @@ page.tsx (server)
   ├─ start in parallel:  getSession()  loadProductsPage(org)  loadCategories(org)
   │                        │                 │
   │                        ▼                 ▼
-  │                  data/session       features/catalog/server/products.ts
+  │                  data/session       features/catalog/products/loaders.ts
   │                  (React.cache,        └─ serverApi.GET("/api/v1/products", {organizationId, limit})
   │                   one /me per          └─ map ProductView → ProductRow (only the columns shown)
   │                   request)

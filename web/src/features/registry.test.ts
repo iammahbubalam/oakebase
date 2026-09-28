@@ -1,0 +1,41 @@
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FEATURE_DEPENDENCIES } from "../../features.config.mjs";
+import type { AreaManifest } from "@/components/shell/menu";
+import { AREAS, MENU, findMenuEntry } from "./registry";
+
+// Every area folder with a manifest on disk — so an area added without a registry line fails here.
+const folders = readdirSync(__dirname, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(join(__dirname, entry.name, "manifest.ts")))
+  .map((entry) => entry.name)
+  .sort();
+const load = async (area: string) =>
+  ((await import(`./${area}/manifest.ts`)) as { manifest: AreaManifest }).manifest;
+
+describe("feature registry", () => {
+  it("lists every area that has a manifest", () => {
+    expect(folders.length).toBeGreaterThan(0);
+    expect(AREAS.map((a) => a.area).sort()).toEqual(folders);
+  });
+
+  it("names each manifest after its folder, and only areas features.config.mjs knows", async () => {
+    for (const folder of folders) {
+      const manifest = await load(folder);
+      expect(manifest.area).toBe(folder);
+      expect(AREAS).toContain(manifest);
+      expect(Object.keys(FEATURE_DEPENDENCIES)).toContain(folder);
+    }
+  });
+
+  it("gives every menu entry a unique absolute href", () => {
+    const hrefs = MENU.map((e) => e.href);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    for (const href of hrefs) expect(href).toMatch(/^\/[a-z0-9/-]*$/);
+  });
+
+  it("finds entries by href", () => {
+    expect(findMenuEntry("/sales")?.label).toBe("Sales");
+    expect(findMenuEntry("/nope")).toBeUndefined();
+  });
+});

@@ -1,0 +1,11 @@
+import { describe, expect, it } from "vitest";
+import { to{{Entity}}Row, type {{View}} } from "./mappers";
+
+// A backend payload as the API returns it. Fill in the fields the mapper reads.
+const view = { id: "0192a000-0000-7000-8000-000000000001" } as {{View}};
+
+describe("to{{Entity}}Row", () => {
+  it("keeps the id", () => {
+    expect(to{{Entity}}Row(view).id).toBe(view.id);
+  });
+});

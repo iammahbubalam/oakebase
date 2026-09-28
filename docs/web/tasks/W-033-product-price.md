@@ -50,7 +50,7 @@ n/a.
 Currency announced with the amount.
 
 ## Files
-- add `src/features/catalog/components/product-price.tsx`, `set-price-form.client.tsx`
+- add `src/features/catalog/products/components/product-price.tsx`, `set-price-form.client.tsx`
 
 ## Acceptance
 - no price → "No price set" + *Set price* if allowed

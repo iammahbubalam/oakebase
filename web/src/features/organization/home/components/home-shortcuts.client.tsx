@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { NAV } from "@/components/layout/nav";
-import { useWorkspace } from "@/components/layout/workspace-provider.client";
+import type { MenuEntry } from "@/components/shell/menu";
+import { useWorkspace } from "@/data/session/workspace-provider.client";
 
-export function HomeShortcuts() {
+/** One card per menu entry the user may open — the entries come from `features/registry.ts` via the page. */
+export function HomeShortcuts({ entries }: { entries: MenuEntry[] }) {
   const { me, can } = useWorkspace();
-  const modules = NAV.filter((n) => n.href !== "/" && (!n.permission || can(n.permission)));
+  const modules = entries.filter((n) => n.href !== "/" && (!n.permission || can(n.permission)));
   return (
     <>
       <PageHeader

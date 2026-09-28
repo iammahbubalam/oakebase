@@ -51,7 +51,7 @@ The stale banner is `role="alert"` and keeps focus in the form.
 
 ## Files
 - add `src/app/(app)/[org]/catalog/products/[id]/edit/page.tsx`
-- change `src/features/catalog/mutations.ts`
+- change `src/features/catalog/products/mutations.ts`
 
 ## Acceptance
 - two tabs editing the same product: the second save gets the stale banner, input kept

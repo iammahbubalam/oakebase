@@ -8,13 +8,14 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 85 | 0 | 0 | 4 | 81 | 0 | 0 |
+| 86 | 0 | 0 | 5 | 81 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
 | [W-001](W-001-formatting-baseline.md) | Formatting baseline: Prettier config and one-time format | Quality system | P0 | — | REVIEW | web/.prettierrc.json | No new tests; the existing 13 must still pass |
 | [W-002](W-002-folder-restructure.md) | Move the scaffold into the approved folder layout (moves only) | Application architecture | P0 | W-001 | REVIEW | components.json | Existing tests move with their files and pass |
 | [W-003](W-003-lint-boundaries.md) | Enforce the folder boundaries with ESLint | Application architecture | P0 | W-002 | REVIEW | web/eslint.config.mjs | A small script (`pnpm lint:fixtures`) runs ESLint on the … |
+| [W-003b](W-003b-structure-hardening.md) | Area/object structure, manifests, `new:object` generator, remaining lint rules | Application architecture | P0 | W-003 | REVIEW | web/features.config.mjs | `pnpm lint:fixtures` (33), `pnpm new:object:check`, `registry.test.ts` |
 | [W-004](W-004-readme-agents.md) | README and AGENTS.md: how to run, where things go | Application architecture | P0 | W-002 | BACKLOG | web/README.md | n/a — documentation |
 | [W-005](W-005-config-hardening.md) | Configuration hardening and dependency cleanup | Reliability & security | P0 | W-002 | BACKLOG | next.config.ts | A unit test is not the right level; the curl check is par… |
 | [W-006](W-006-error-model.md) | Error model: categories and user-facing mapping | Reliability & security | P0 | W-002 | BACKLOG | src/data/api/errors.ts | Unit (pure functions) — the right level for a mapping table |
@@ -34,7 +35,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-020](W-020-domain-formatters.md) | Formatters: money, quantity, dates in the organization's timezone | Design system | P0 | W-011 | BACKLOG | src/domain/{money,quantity,datetime}.ts | Unit with fixed timezones (never the machine's) |
 | [W-021](W-021-status-badges.md) | Status badges with exhaustive status meta | Design system | P0 | W-016 | BACKLOG | src/domain/lifecycle-status.ts | Type-level test (`tsc`) + unit for labels |
 | [W-022](W-022-confirm-dialog.md) | Confirmation dialog for irreversible business commands | Design system | P0 | W-017 | BACKLOG | src/components/patterns/confirm-dialog.client.tsx | Component: focus, Escape, pending disables both buttons |
-| [W-023](W-023-app-shell.md) | App shell, server-first | Application architecture | P0 | W-010, W-011, W-016 | BACKLOG | src/components/layout/{app-sidebar,top-bar,active-link. | Component: menu filtering from a session fixture |
+| [W-023](W-023-app-shell.md) | App shell, server-first | Application architecture | P0 | W-010, W-011, W-016 | BACKLOG | src/components/shell/{sidebar,topbar,active-link,sign-o… | Component: menu filtering from a session fixture |
 | [W-024](W-024-login-page.md) | Login page review | Auth & authorization | P0 | W-006, W-017 | BACKLOG | src/app/(auth)/login/* | Component: states |
 | [W-025](W-025-home-page.md) | Home page | Feature modules | P0 | W-023 | BACKLOG | src/app/(app)/[org]/page.tsx | Component: shortcut filtering |
 | [W-026](W-026-e2e-harness.md) | End-to-end test harness against the real backend | Quality system | P0 | W-023 | BACKLOG | web/playwright.config.ts | This task is the test harness |
@@ -42,9 +43,9 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-028](W-028-product-detail.md) | Product detail | Feature modules | P1 | W-027 | BACKLOG | src/app/(app)/[org]/catalog/products/[id]/page.tsx | Unit: mapper |
 | [W-029](W-029-product-create.md) | Create product | Feature modules | P1 | W-013, W-017, W-028 | BACKLOG | src/app/(app)/[org]/catalog/products/new/page.tsx | Unit: schema |
 | [W-030](W-030-product-edit.md) | Edit product with optimistic locking (If-Match / 412) | Feature modules | P1 | W-029 | BACKLOG | src/app/(app)/[org]/catalog/products/[id]/edit/page.tsx | Component: 412 keeps values and shows the banner; payload… |
-| [W-031](W-031-product-archive.md) | Archive and activate a product | Feature modules | P1 | W-022, W-028 | BACKLOG | src/features/catalog/components/archive-product-button. | Component: 409 path |
-| [W-032](W-032-product-conversions.md) | Product unit conversions | Feature modules | P1 | W-022, W-028 | BACKLOG | src/features/catalog/components/product-conversions.tsx | Component: error mapping |
-| [W-033](W-033-product-price.md) | Product selling price | Feature modules | P1 | W-020, W-028 | BACKLOG | src/features/catalog/components/product-price.tsx | Component: 404 renders the empty case |
+| [W-031](W-031-product-archive.md) | Archive and activate a product | Feature modules | P1 | W-022, W-028 | BACKLOG | src/features/catalog/products/components/archive-product-button. | Component: 409 path |
+| [W-032](W-032-product-conversions.md) | Product unit conversions | Feature modules | P1 | W-022, W-028 | BACKLOG | src/features/catalog/products/components/product-conversions.tsx | Component: error mapping |
+| [W-033](W-033-product-price.md) | Product selling price | Feature modules | P1 | W-020, W-028 | BACKLOG | src/features/catalog/products/components/product-price.tsx | Component: 404 renders the empty case |
 | [W-034](W-034-products-e2e.md) | Products end to end against the real backend | Quality system | P1 | W-026, W-027, W-033 | BACKLOG | web/e2e/products.spec.ts | This task is the test |
 | [W-035](W-035-company-details.md) | Company details (organization) and first-run prompt | Feature modules | P2 | W-013, W-017, W-023 | BACKLOG | src/app/(app)/[org]/organization/page.tsx | Unit: mapper; component: timezone select values; field er… |
 | [W-036](W-036-branches.md) | Branches | Feature modules | P2 | W-035 | BACKLOG | src/app/(app)/[org]/organization/branches/** | Component: list states; mapper |
@@ -52,8 +53,8 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-038](W-038-units-and-tax-codes.md) | Units of measure and tax codes (global lists) | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/catalog/{units,tax-codes}/** | Component: list/form |
 | [W-039](W-039-categories.md) | Categories | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/catalog/categories/** | Component: list/form |
 | [W-040](W-040-customers.md) | Customers: list, detail, create, edit, archive, pipeline stage | Feature modules | P2 | W-015, W-027 | BACKLOG | src/app/(app)/[org]/customers/** | Unit: stage → allowed commands (pure, mirrors the backend… |
-| [W-041](W-041-customer-addresses-contacts.md) | Customer addresses and contacts | Feature modules | P2 | W-022, W-040 | BACKLOG | src/features/customer/components/{addresses,contacts}* | Component: forms |
-| [W-042](W-042-customer-interactions.md) | Customer interaction timeline | Feature modules | P2 | W-020, W-040 | BACKLOG | src/features/customer/components/interactions* | Component: timeline states |
+| [W-041](W-041-customer-addresses-contacts.md) | Customer addresses and contacts | Feature modules | P2 | W-022, W-040 | BACKLOG | src/features/customer/customers/components/{addresses,contacts}* | Component: forms |
+| [W-042](W-042-customer-interactions.md) | Customer interaction timeline | Feature modules | P2 | W-020, W-040 | BACKLOG | src/features/customer/customers/components/interactions* | Component: timeline states |
 | [W-043](W-043-suppliers.md) | Suppliers with addresses and contacts | Feature modules | P2 | W-027, W-041 | BACKLOG | src/app/(app)/[org]/suppliers/** | Component + mapper |
 | [W-044](W-044-users.md) | Users: list, create, disable/enable, reset password, end sessions | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/users/** | Component: forms; password field never pre-filled |
 | [W-045](W-045-roles-assignments.md) | Roles and role assignments | Feature modules | P2 | W-010, W-044 | BACKLOG | src/app/(app)/[org]/users/roles/** | Unit: picker grouping from the generated constants; compo… |
@@ -78,7 +79,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-064](W-064-sales-invoices.md) | Sales invoices: record against deliveries, view | Feature modules | P2 | W-063 | BACKLOG | src/app/(app)/[org]/sales/invoices/** | Component |
 | [W-065](W-065-customer-receipts.md) | Customer receipts | Feature modules | P2 | W-064 | BACKLOG | src/app/(app)/[org]/sales/receipts/** | Component |
 | [W-066](W-066-quick-sale.md) | Quick sale (counter) | Feature modules | P2 | W-013, W-020, W-040, W-067 | BACKLOG | src/app/(app)/[org]/sales/quick-sale/page.tsx | Component: key reuse, line entry by keyboard |
-| [W-067](W-067-customer-prices.md) | Customer prices | Feature modules | P2 | W-027, W-040 | BACKLOG | src/features/sales/components/customer-prices* | Component |
+| [W-067](W-067-customer-prices.md) | Customer prices | Feature modules | P2 | W-027, W-040 | BACKLOG | src/features/sales/customer-prices/components/* | Component |
 | [W-068](W-068-recurring-templates.md) | Recurring order templates and today's due deliveries | Feature modules | P2 | W-040, W-062 | BACKLOG | src/app/(app)/[org]/sales/templates/** | Unit: slot validation mirror; component: slot editor |
 | [W-069](W-069-customer-statement.md) | Customer statement | Feature modules | P2 | W-065 | BACKLOG | src/app/(app)/[org]/customers/[id]/statement/page.tsx | Mapper |
 | [W-070](W-070-sales-document-lists.md) | Sales document lists (deliveries, invoices, receipts) | Feature modules | P2 | W-063, W-065 | BACKLOG | src/app/(app)/[org]/sales/* | Component |
@@ -86,7 +87,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-072](W-072-fiscal-calendar.md) | Fiscal years and periods | Feature modules | P2 | W-022 | BACKLOG | src/app/(app)/[org]/accounting/fiscal-years/** | Component |
 | [W-073](W-073-manual-journal.md) | Manual journal entries: post, view, reverse | Feature modules | P2 | W-013, W-022, W-071 | BACKLOG | src/app/(app)/[org]/accounting/journal/** | Component: line editor |
 | [W-074](W-074-trial-balance.md) | Trial balance and account balance | Feature modules | P2 | W-071, W-072 | BACKLOG | src/app/(app)/[org]/accounting/trial-balance/page.tsx | Mapper |
-| [W-075](W-075-document-journal.md) | Journal entries of a document (+ journal list when available) | Feature modules | P2 | W-055, W-058, W-063, W-065 | BACKLOG | src/features/accounting/components/document-journal.tsx | Mapper |
+| [W-075](W-075-document-journal.md) | Journal entries of a document (+ journal list when available) | Feature modules | P2 | W-055, W-058, W-063, W-065 | BACKLOG | src/features/accounting/journal/components/document-journal.tsx | Mapper |
 | [W-076](W-076-audit-log.md) | Audit log (super admin) | Feature modules | P2 | W-023 | BACKLOG | src/app/(app)/[org]/audit/page.tsx | Component |
 | [W-077](W-077-js-budget.md) | Client JavaScript budget check | Performance | P2 | W-001 | BACKLOG | web/scripts/js-budget.mjs | Run against the current build |
 | [W-078](W-078-streaming-prefetch-review.md) | Streaming and prefetch review of the reference feature | Performance | P2 | W-034 | BACKLOG | docs/web/architecture/performance.md | n/a — measurement |

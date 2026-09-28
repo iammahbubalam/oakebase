@@ -1,2 +1,2 @@
-// Public, client-safe surface of the organization feature (folder-structure.md).
-export { HomeShortcuts } from "./components/home-shortcuts.client";
+// Public, client-safe surface of the organization area (folder-structure.md).
+export { HomeShortcuts } from "./home/components/home-shortcuts.client";

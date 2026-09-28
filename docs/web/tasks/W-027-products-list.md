@@ -14,9 +14,9 @@ Reference feature (MASTER_PROMPT §7). Proves W-007, W-010–W-014, W-018–W-02
 
 ## Scope
 - route `app/(app)/[org]/catalog/products/page.tsx`
-- `features/catalog/server/products.ts` loader + mapper to the columns shown: code, name, base unit, category, status
+- `features/catalog/products/loaders.ts` loader + mapper to the columns shown: code, name, base unit, category, status
 - **search box** (`?q=` in the URL, code prefix or name contains — core plan 19c)
-- `features/catalog/queries.ts` `productKeys`, list options (the key includes `q`)
+- `features/catalog/products/keys.ts` `productsKeys` and `products/queries.ts` list options (the key includes `q`)
 - table (server rows) + load-more footer (client)
 - unit and category names from their own lists (units global, categories per organization) — not per row
 - *New product* button when `can(CATALOG.PRODUCT_MANAGE, org)`
@@ -55,9 +55,9 @@ Only the columns shown cross to the client; the full `ProductView` stays on the 
 Table with header cells; code column links to the detail; *Load more* announces how many rows were added.
 
 ## Files
-- add `src/app/(app)/[org]/catalog/products/{page,loading}.tsx`
-- add `src/features/catalog/{index,server,queries,mappers}.ts`, `server/products.ts`, `components/product-table.tsx`
-- change `components/layout/nav.ts` (`ready`)
+- start with `pnpm new:object catalog/products --view ProductView` (routes, `keys.ts`, `mappers.ts` + test, page component)
+- add `src/features/catalog/server.ts`, `products/{loaders,queries}.ts`, `products/components/product-table.tsx`
+- change `src/features/catalog/manifest.ts` (`ready: true` on `/catalog/products`)
 
 ## Acceptance
 - first view shows up to 50 products with no client request for them

@@ -49,7 +49,7 @@ n/a.
 Dialog focus rules (W-022).
 
 ## Files
-- add `src/features/catalog/components/archive-product-button.client.tsx`
+- add `src/features/catalog/products/components/archive-product-button.client.tsx`
 
 ## Acceptance
 - archive → banner + *Activate*; activate → back to normal

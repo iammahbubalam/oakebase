@@ -8,7 +8,7 @@
 - `strict: true` (exists). Add `noUncheckedIndexedAccess` (W-005) — `rows[0].name` on an empty list
   then fails to compile instead of crashing a screen.
 - No `any`. Use `unknown` and narrow. No non-null `!` without a comment proving it.
-- Backend types come from `data/api/schema.d.ts` only: `type ProductView = components["schemas"]["ProductView"]`.
+- Backend types come from `generated/schema.d.ts` only: `type ProductView = components["schemas"]["ProductView"]`.
   Never re-declare a backend shape by hand (rule A2).
 - Backend enums (order status…) are modelled as the generated string unions; UI meta per status uses
   an exhaustive `switch` with a `never` check, so a new backend status breaks the build instead of

@@ -15,10 +15,12 @@
     "e2e": "playwright test",
     "gen:api": "node scripts/gen-api.mjs",
     "gen:api:check": "node scripts/gen-api.mjs --check",
-    "check": "pnpm lint && pnpm lint:fixtures && pnpm typecheck && pnpm test && pnpm format:check && pnpm gen:api:check && pnpm api:inventory:check",
+    "check": "pnpm lint && pnpm lint:fixtures && pnpm new:object:check && pnpm typecheck && pnpm test && pnpm format:check && pnpm gen:api:check && pnpm api:inventory:check",
     "api:inventory": "python3 scripts/api-inventory.py --write",
     "api:inventory:check": "python3 scripts/api-inventory.py --check",
-    "lint:fixtures": "node scripts/lint-fixtures.mjs"
+    "lint:fixtures": "node scripts/lint-fixtures.mjs",
+    "new:object": "node scripts/new-object.mjs",
+    "new:object:check": "node scripts/new-object.mjs --check"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

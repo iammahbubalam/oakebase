@@ -1,109 +1,133 @@
 # Folder structure
 
-**Status: ACCEPTED 2026-09-28** (ADR-010, ADR-011, ADR-012).
+**Status: ACCEPTED 2026-09-28** (ADR-010, ADR-011, ADR-012). Area/object shape, manifests and the
+generator added in W-003b, owner approved 2026-09-28.
 
-The goal is that **where a file goes is obvious, and a wrong import fails the lint**, not the
-review. Two rules from the backend carry over unchanged (`CLAUDE.md`, guide §1): *one folder, one
-kind of thing*; *create a folder when its first file exists, never in advance* (rule B5). The tree
-below shows where things **will** go — only folders that have a file are created.
+The goal is that **where a file goes is obvious, adding a screen is mechanical, and a wrong import
+fails the lint** — not the review. Two rules from the backend carry over unchanged (`CLAUDE.md`,
+guide §1): *one folder, one kind of thing*; *create a folder when its first file exists, never in
+advance* (rule B5). The tree shows where things **will** go; only folders with a file exist.
+
+## Area → object
+
+- **Area** = a backend module: `organization`, `identity`, `catalog`, `customer`, `supplier`,
+  `inventory`, `accounting`, `purchasing`, `sales`, `audit`. Areas decide who may depend on whom
+  (`web/features.config.mjs`, mirroring `CLAUDE.md`'s module map).
+- **Object** = one thing a user works with inside an area: `sales/orders`, `sales/deliveries`,
+  `catalog/products`, `catalog/categories`. **Every object has the same file names**, so
+  `orders/mutations.ts` is always where order saving lives.
 
 ## The tree
 
 ```
-web/src/
-├── proxy.ts                         Next.js request proxy (was "middleware"): route guard and the
-│                                    ONE place a session is refreshed (ADR-009). Logic lives in lib/session.
-│
-├── app/                             ROUTES ONLY. Thin files that read params, call a feature's server
-│   │                                loader and compose feature components. No business rules, no data
-│   │                                shaping, no fetch.
-│   ├── layout.tsx                   <html>, fonts, root providers that every page needs (none today)
-│   ├── global-error.tsx             last-resort error UI (its own <html>)
-│   ├── not-found.tsx
-│   ├── (auth)/login/page.tsx        public pages
-│   ├── (app)/[org]/…                signed-in pages, one folder per Oakebase area, e.g.
-│   │   ├── layout.tsx                 the app shell (server): session, organization, menu
-│   │   ├── page.tsx                   home
-│   │   ├── error.tsx  loading.tsx     segment-level states
-│   │   ├── catalog/products/page.tsx            list
-│   │   ├── catalog/products/new/page.tsx        create
-│   │   └── catalog/products/[id]/page.tsx       detail (+ edit in place or /edit)
-│   │                                (`[org]` = organization code, ADR-012)
-│   └── api/                         BFF Route Handlers only
-│       ├── auth/login/route.ts, auth/logout/route.ts
-│       └── backend/[...path]/route.ts   the browser's only way to reach Spring
-│
-├── features/                        ONE FOLDER PER OAKEBASE AREA — everything that area owns.
-│   │                                Names match the backend modules, so a backend change maps 1:1:
-│   │                                organization, identity, catalog, customer, supplier, inventory,
-│   │                                purchasing, sales, accounting, audit.
-│   └── catalog/
-│       ├── index.ts                 PUBLIC, client-safe: components and types other code may use
-│       ├── server.ts                PUBLIC, server-only: loaders a page may call     [server-only]
-│       ├── server/                  loaders: call the server API client, map, return the minimum
-│       │   └── products.ts                                                           [server-only]
-│       ├── components/              feature UI. Server by default; client leaves are *.client.tsx
-│       │   ├── product-table.tsx
-│       │   └── product-form.client.tsx
-│       ├── queries.ts               query-key factory + query options for this feature's client reads
-│       ├── mutations.ts             mutation hooks: Idempotency-Key per intent, If-Match, invalidation
-│       ├── schemas.ts               form and URL-parameter schemas
-│       ├── mappers.ts               backend type → view shape, one named function per shape
-│       └── policies.ts              UI capability decisions ("can this user archive this product?")
-│                                    — pure functions over can(), unit-tested
-│
-├── components/
-│   ├── ui/                          primitives (shadcn on Base UI): Button, Input, Dialog, Table…
-│   │                                Know nothing about Oakebase.
-│   ├── layout/                      the app shell: sidebar, top bar, organization switcher, page frame
-│   └── patterns/                    proven cross-feature patterns: PageHeader, EmptyState, ErrorState,
-│                                    NoPermission, LoadMoreTable, FormField, ConfirmDialog
-│
-├── domain/                          Oakebase vocabulary, framework-free, pure TypeScript, unit-tested:
-│                                    money and quantity formatting, dates in the organization's
-│                                    timezone, permission codes (generated), can(permission, scope),
-│                                    shared status meta (ACTIVE/ARCHIVED)
-│
-├── data/                            talking to the backend
-│   ├── api/                         generated schema + openapi.json, browser client, server client
-│   │                                [server-only], ApiError normalization, cursor types, the
-│   │                                browser's calls to our own auth routes (`auth.ts`)
-│   ├── query/                       QueryClient factory, key conventions, hydration helper,
-│   │                                mutation helper, idempotency-key hook, cache reset
-│   └── session/                     the current user: getSession() from /me, cached per request
-│                                    [server-only]
-│
-└── lib/                             infrastructure with no knowledge of Oakebase data:
-    ├── config/                      server-side environment settings (`OAKEBASE_API_URL`) [server-only]
-    ├── session/                     cookie names/options, token refresh, JWT expiry, Origin check [server-only]
-    ├── url/                         search-param parsing, safeNext (open-redirect guard)
-    ├── errors/                      error category → user-facing message and recovery action
-    ├── cn.ts                        the shadcn class helper
-    └── telemetry/                   client error reporting to our own server log (ADR-017)
+web/
+├── features.config.mjs              the area map + route root — read by ESLint AND the generator
+├── eslint/oakebase-plugin.mjs       our own lint rules (local file, no dependency)
+├── scripts/new-object.mjs           pnpm new:object <area>/<object> --view <XxxView>
+├── scripts/templates/object/        what the generator writes (grows as infrastructure lands)
+└── src/
+    ├── proxy.ts                     request guard + the ONE place a session is refreshed (ADR-009)
+    │
+    ├── app/                         ROUTES ONLY. Thin: read params, call the area's loader, render
+    │   │                            the area's component. No business rules, no data shaping, no fetch.
+    │   ├── layout.tsx               <html>, root providers
+    │   ├── (auth)/login/page.tsx
+    │   ├── (app)/[org]/             signed-in pages (`[org]` = organization code, ADR-012; arrives
+    │   │   │                        with W-011/W-023 — until then routes sit directly under (app)/)
+    │   │   ├── layout.tsx           the shell: collects every area's menu from features/registry.ts
+    │   │   ├── page.tsx             home
+    │   │   ├── [...section]/        placeholder for menu entries without a screen yet
+    │   │   └── <route>/             one folder per object, created by the generator:
+    │   │         page.tsx · loading.tsx · error.tsx · new/page.tsx · [id]/page.tsx
+    │   └── api/                     BFF route handlers only: auth/login, auth/logout, backend/[...path]
+    │
+    ├── features/
+    │   ├── registry.ts              every area's manifest, in business order (one line per area)
+    │   └── <area>/                  e.g. sales
+    │       ├── manifest.ts          menu entries + required permission — plain data
+    │       ├── index.ts             PUBLIC, browser-safe exports
+    │       ├── server.ts            PUBLIC, server-only exports                    [server-only]
+    │       └── <object>/            e.g. orders
+    │           ├── loaders.ts       page data from Spring via the server client     [server-only]
+    │           ├── mappers.ts       backend view → what the screen shows (one function per shape)
+    │           ├── keys.ts          cache keys, organization first
+    │           ├── queries.ts       browser reads: load more, search
+    │           ├── mutations.ts     create / edit / commands (Idempotency-Key, If-Match built in)
+    │           ├── schemas.ts       form and URL-filter schemas
+    │           ├── policies.ts      "may this user do X here" — pure, over can()
+    │           ├── components/      *.tsx server · *.client.tsx browser
+    │           └── *.test.ts        next to what they test
+    │
+    ├── components/
+    │   ├── ui/                      primitives (shadcn on Base UI). Know nothing of Oakebase.
+    │   ├── shell/                   sidebar, top bar, organization switcher, menu types
+    │   └── patterns/                proven cross-area patterns: PageHeader, EmptyState, ErrorState,
+    │                                LoadMoreTable, FormField, ConfirmDialog, MoneyText, DateTimeText
+    ├── data/
+    │   ├── api/                     browser client · server client [server-only] · errors · auth calls
+    │   ├── query/                   QueryClient factory, key helpers, hydration, mutation helper
+    │   └── session/                 current user: server getSession() [server-only] + browser snapshot
+    ├── lib/                         infrastructure that knows no Oakebase data:
+    │   ├── config/                  the ONLY place environment variables are read     [server-only]
+    │   ├── session/                 cookie names/options, refresh, Origin check        [server-only]
+    │   ├── url/                     search params, safeNext
+    │   ├── errors/                  error category → message and recovery action
+    │   └── cn.ts
+    ├── domain/                      pure Oakebase vocabulary: money, quantity, dates, can()
+    └── generated/                   API types, OpenAPI spec (later: permission codes). Scripts write
+                                     it; nobody edits it (`pnpm gen:api:check` catches drift).
 ```
 
-Tests sit next to the file they test (`money.ts` → `money.test.ts`). End-to-end tests live in
-`web/e2e/`, outside `src/`.
+Tests sit next to the file they test. End-to-end tests live in `web/e2e/`, outside `src/`.
+
+## Adding a screen
+
+1. `pnpm new:object catalog/categories --view CategoryView`
+   (`--route /customers` when the mirrored URL reads badly; `--dry-run` to preview). It refuses an
+   unknown area, a view the spec does not have, a view without `id`, and any existing file.
+2. `mappers.ts`: the columns the screen shows, a test line for each.
+3. The area's `manifest.ts`: add the menu entry (or set `ready: true` on the existing one).
+4. `pnpm check` — rules, tests, API drift, and that the templates still pass.
+5. Open the page in the browser.
+
+The generator writes what compiles today: `keys.ts`, `mappers.ts` + test, the page component, and
+the route's `page` / `loading` / `error`. The tasks that build shared infrastructure add their
+template (`loaders.ts` with W-007, `policies.ts` with W-010, `queries.ts` with W-012/W-014,
+`mutations.ts` with W-013, `schemas.ts` with W-015/W-017, detail and create routes with
+W-028/W-029) — see `web/scripts/templates/object/README.md`. `pnpm new:object:check` generates a
+probe object, lints, type-checks, tests and format-checks it, and removes it, so a broken template
+fails `pnpm check`.
+
+## Adding an area
+
+1. Add it to `features.config.mjs` with the areas it may use — the backend's module map decides.
+2. Create `features/<area>/manifest.ts` and add one line to `features/registry.ts`
+   (`registry.test.ts` fails if a manifest on disk is missing from the registry).
+3. `pnpm new:object <area>/<object>` for its first screen.
 
 ## One rule per folder
 
 | Folder | Holds | Never holds |
 |---|---|---|
-| `app/**/page.tsx`, `layout.tsx` | params reading, one loader call per feature (in parallel), composition | business rules, `fetch`, data shaping, `"use client"` |
-| `app/api/**` | the BFF Route Handlers (auth, backend proxy) | UI; per-feature endpoints (the proxy covers them) |
+| `app/**/page.tsx`, `layout.tsx` | params, one loader call per area (in parallel), composition | business rules, `fetch`, data shaping, `"use client"` |
+| `app/**/error.tsx` | the segment's error boundary (`"use client"`, Next's rule) | recovery logic beyond `ErrorState` |
+| `app/api/**` | the BFF route handlers | UI; per-area endpoints (the proxy covers them) |
 | `proxy.ts` | route guard + session refresh (via `lib/session`) | data fetching, authorization decisions |
-| `features/<x>/server/` | loaders: call the server API client, map, return minimal props | client code, React state |
-| `features/<x>/components/` | the feature's UI | calls to the API client (use queries/mutations/loaders) |
-| `features/<x>/queries.ts`, `mutations.ts` | the feature's client reads/writes and their keys | UI |
-| `features/<x>/index.ts`, `server.ts` | the only two things other folders may import from a feature | implementation |
-| `components/ui/` | generic primitives | anything Oakebase-specific; imports from `features`, `data`, `domain` |
-| `components/layout/` | the shell | feature logic |
-| `components/patterns/` | a pattern that exists for real in ≥ 2 features (rule B7) | a pattern used once |
+| `features/registry.ts` | the list of area manifests | anything else |
+| `features/<area>/manifest.ts` | menu entries: href, label, icon name, permission, description | components, functions |
+| `features/<area>/index.ts`, `server.ts` | the only two things other folders may import from an area | implementation |
+| `features/<area>/<object>/loaders.ts` | server client call, map, return the minimum | client code, React state |
+| `features/<area>/<object>/components/` | the object's UI | API calls (use loaders/queries/mutations) |
+| `features/<area>/<object>/queries.ts`, `mutations.ts` | the object's browser reads/writes | UI |
+| `components/ui/` | generic primitives | anything Oakebase-specific |
+| `components/shell/` | the app frame and menu types | area logic, area imports (the menu arrives as props) |
+| `components/patterns/` | a pattern used for real in ≥ 2 areas (rule B7) | a pattern used once |
+| `data/api/` | typed clients, error normalization | UI, session decisions |
+| `data/query/` | TanStack Query setup and helpers | object keys (those live in the object) |
+| `data/session/` | who is signed in, what they may do | cookie handling (`lib/session`) |
+| `lib/<x>/` | one piece of infrastructure per folder | Oakebase data; `utils/`/`helpers/` junk drawers |
 | `domain/` | pure functions and types about Oakebase concepts | React, Next.js, `fetch`, `window` |
-| `data/api/` | the typed clients and error normalization | UI, session decisions |
-| `data/query/` | TanStack Query setup and helpers | feature-specific keys (those live in the feature) |
-| `data/session/` | who is signed in, what they may do | cookies (that is `lib/session`) |
-| `lib/<x>/` | one piece of infrastructure per folder | Oakebase data, `utils/`/`helpers/`/`common/` junk drawers |
+| `generated/` | script output | hand edits |
 
 ## Dependency direction
 
@@ -111,64 +135,68 @@ Tests sit next to the file they test (`money.ts` → `money.test.ts`). End-to-en
             app (routes, route handlers, proxy.ts)
               │
               ▼
-          features  ──(public index/server only)──►  other features, in the backend's direction
+          features  ──(index.ts / server.ts only)──►  other areas, in the backend's direction
               │                                        (sales → customer, catalog, inventory …)
               ▼
-     components/patterns ──► components/layout ──► components/ui
+     components/patterns ──► components/shell ──► components/ui
               │
               ▼
-        data  ──►  lib  ──►  domain          (each layer may use the ones to its right;
-                                              nothing imports leftwards or upwards)
+        data  ──►  lib  ──►  domain  ──►  generated     (each layer may use the ones to its right)
 ```
 
-- **Deviation from the MASTER_PROMPT sketch (accepted in ADR-010):** the sketch draws
-  `domain ← data ← lib` (lib above data). I propose `data → lib → domain` instead: `lib` holds
-  low-level infrastructure (cookie names, URL parsing) that `data` needs — the server API client
-  must read the access-token cookie, and the cookie's name belongs to `lib/session`. With the
-  sketch's direction that import would point upwards. The "current user" (`/me`) is backend data,
-  so it moves to `data/session`.
-- **Features depend on each other only in the backend's direction** — the same rule as
-  `CLAUDE.md`'s module map: `sales` may use `customer`, `catalog`, `inventory`, `organization`;
-  `purchasing` may use `supplier`, `catalog`, `inventory`, `organization`; `sales` and
-  `purchasing` never use each other.
-- **Server-only files** start with `import "server-only"`; importing one into client code fails
-  `next build` (Next docs, "Preventing environment poisoning"). Each feature has two public entry
-  points because one mixed `index.ts` would drag server code into any client component that
-  imports it.
+- **`data → lib → domain`** (ADR-010) rather than the MASTER_PROMPT sketch's `domain ← data ← lib`:
+  `lib/session` owns the cookie names the server API client in `data` needs.
+- **The shell never imports areas.** The layout passes `MENU` from `features/registry.ts` into the
+  sidebar and the home page as props; the shell only knows the `MenuEntry` type and the icon map.
+- **Areas depend on each other only in the backend's direction**: `sales` may use `customer`,
+  `catalog`, `inventory`, `accounting`, `organization`; `purchasing` the same with `supplier`;
+  `sales` and `purchasing` never meet.
+- **Two public entry points per area** because one mixed `index.ts` would drag server code into
+  every client component that imports it.
 
 ## What enforces what
 
-| Rule | Enforced by | Status |
+All `[lint]` rules are in `web/eslint.config.mjs` (import direction through the `import/` plugin
+eslint-config-next already ships; the rest in `web/eslint/oakebase-plugin.mjs`), and every one has
+a case in `pnpm lint:fixtures` that proves it fires — the script also fails if a plugin rule has no
+case. Rule codes refer to `rules.md`.
+
+| # | Rule | Enforced by |
 |---|---|---|
-| Server-only code never reaches the browser | `server-only` import → build error | `[build]` (`lib/session/*`, `lib/config/*`) |
-| No import upwards / across layers (the arrows above) | ESLint `import/no-restricted-paths` zones | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
-| A feature is imported only through `index.ts` / `server.ts` | ESLint `no-restricted-imports` patterns (`@/features/*/*`) | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
-| Features follow the backend's dependency direction | `import/no-restricted-paths` zones per feature | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
-| No import cycles | ESLint `import/no-cycle` | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
-| No `fetch(` outside `data/` and `lib/session` | ESLint `no-restricted-syntax` | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
-| `page.tsx`/`layout.tsx` never `"use client"` | ESLint `no-restricted-syntax` on the directive in those files | `[lint]` — `eslint.config.mjs`, proven by `pnpm lint:fixtures` |
-| Client files are `*.client.tsx` and start with a reason comment | review; a small lint rule later if it slips | `[review]` |
-| One folder, one kind of thing; folders only when needed | review | `[review]` |
+| 1 | Layers import only downwards (arrows above) — B1 | `import/no-restricted-paths` |
+| 2 | Areas follow the backend's module direction — B2 | `import/no-restricted-paths`, zones from `features.config.mjs` |
+| 3 | Outside an area, only `index.ts` / `server.ts`; only the registry reads `manifest.ts` — B2 | `no-restricted-imports` |
+| 4 | No import cycles — B3 | `import/no-cycle` |
+| 5 | `import "server-only"` in `loaders.ts`, `server.ts`, `lib/config`, `lib/session`, `data/session` (non-client), `data/api/server.ts` — C5 | `oakebase/require-server-only`, then `next build` |
+| 6 | `"use client"` ⇔ `*.client.tsx`; `error.tsx` always has it — C10 | `oakebase/client-boundary` |
+| 7 | Pages and layouts are never Client Components — C3 | `oakebase/client-boundary` |
+| 8 | No `fetch()` outside `data/`, `lib/session`, `app/api` — D1 | `oakebase/no-fetch` |
+| 9 | `process.env` only in `lib/config` (`NODE_ENV` excepted) — F13 | `oakebase/no-process-env` |
+| 10 | `next/headers` and `document.cookie` only in session code — F14 | `oakebase/no-cookie-access` |
+| 11 | No `"use server"` (one way to write) — E7 | `oakebase/no-server-actions` |
+| 12 | No `dangerouslySetInnerHTML` — F6 | `react/no-danger` |
+| 13 | `generated/` is script output only — A2 | `pnpm gen:api:check`, `pnpm api:inventory:check` |
+| + | An area's `index.ts` stays browser-safe — B8 | `oakebase/browser-safe-entry` |
+| + | Every manifest is registered, named after its folder, hrefs unique — B9 | `src/features/registry.test.ts` |
+| + | Generated objects pass every rule — B10 | `pnpm new:object:check` |
 
-**No new dependency is needed** (ADR-011): `eslint-plugin-import` already ships inside
-`eslint-config-next@16.3.6` (its `dependencies` list it), which registers the `import/` rules. If the
-owner prefers a dedicated boundaries plugin, that is a new dev dependency and needs a yes.
+Still `[review]`: one folder, one kind of thing (B6); folders only when needed (B5); thin routes (B4).
 
-## The feature lifecycle, walked through for Products
+## The object lifecycle, walked through for Products
 
 | Question | Answer |
 |---|---|
-| **Route** | `app/(app)/[org]/catalog/products/page.tsx` (list), `…/new/page.tsx`, `…/[id]/page.tsx`. Each is a Server Component: reads `params`/`searchParams`, calls `features/catalog/server` loaders in parallel, renders feature components. |
-| **Components** | `features/catalog/components/`: `product-table.tsx` (server rows), `products-load-more.client.tsx`, `product-form.client.tsx`, `archive-product-button.client.tsx`. |
-| **Initial data** | `features/catalog/server/products.ts` → `loadProductsPage(org, cursor)` calls the **server API client** (`data/api/server`) → Spring `GET /api/v1/products?organizationId=&limit=`. Result mapped to the columns the table shows. |
-| **Interactive reads** | `features/catalog/queries.ts`: `productKeys.list(orgId)` and `productListOptions(orgId)`; "load more" goes through the browser client → `/api/backend` proxy. The server prefetches page 1 into the same key (ADR-008 option a). |
-| **Mutations** | `features/catalog/mutations.ts`: `useCreateProduct(orgId)`, `useUpdateProduct(id)` (sends `If-Match: "<version>"`), `useArchiveProduct(id)`. Each invalidates `productKeys.all(orgId)` and calls `router.refresh()` for server-rendered parts. |
-| **Validation** | `features/catalog/schemas.ts`: the form schema (UX only, mirrors `CreateProductRequest`'s Bean Validation); the backend is the authority. Backend `details[].field` errors are mapped onto form fields. |
-| **Domain rules** | None re-implemented. Display rules only: status badge (`domain`), quantity formatting (`domain/quantity`). |
-| **Types** | From `data/api/schema.d.ts` (`components["schemas"]["ProductView"]`); view shapes derived in `mappers.ts` — never re-declared field by field. |
-| **Cache policy** | List: fresh 30 s, invalidated by any product mutation in the same organization; cleared on organization switch and sign-out. Detail: fresh until a mutation on it. |
-| **Permissions** | `features/catalog/policies.ts`: `canManageProducts(session, org)` = `can(CATALOG.PRODUCT_MANAGE, org)`. Hides buttons only; the backend decides. |
-| **Tests** | `mappers.test.ts`, `policies.test.ts`, `schemas.test.ts` (unit); the form's field-error mapping (component test); list → create → edit → 412 → archive (E2E against the real backend, W-034). |
-| **API fails** | Loader throws an `ApiError` → the segment's `error.tsx` shows category-specific recovery with the `correlationId`; a failed "load more" keeps loaded rows and shows retry in the table footer. |
-| **Data is stale** | Edit with an old `If-Match` → 412 → "This product was changed by someone else — reload to see the latest" (form keeps the user's input until they choose). |
-| **Session expires** | Page load: `proxy.ts` refreshes before render. Mid-session call: the proxy route refreshes once and retries; if refresh fails → 401 → full reload to `/login?next=<current path>`. |
+| **Create** | `pnpm new:object catalog/products --view ProductView`. |
+| **Route** | `app/(app)/[org]/catalog/products/page.tsx` (list), `new/page.tsx`, `[id]/page.tsx`. Server Components: read `params`/`searchParams`, call `@/features/catalog/server` loaders in parallel, render. |
+| **Components** | `features/catalog/products/components/`: `product-table.tsx`, `products-load-more.client.tsx`, `product-form.client.tsx`, `archive-product-button.client.tsx`. |
+| **Initial data** | `products/loaders.ts` → `loadProductsPage(org, cursor)` → server API client (`data/api/server`) → Spring `GET /api/v1/products?organizationId=&limit=`; mapped to the columns the table shows. |
+| **Interactive reads** | `products/queries.ts` on `productsKeys.list(orgId, filters)` from `products/keys.ts`; "load more" goes through the browser client → `/api/backend`. The server prefetches page 1 into the same key. |
+| **Mutations** | `products/mutations.ts`: create (optional Idempotency-Key), update (`If-Match: "<version>"`), archive. Each invalidates `productsKeys.all(orgId)` and refreshes server-rendered parts. |
+| **Validation** | `products/schemas.ts`: UX-only form schema mirroring `CreateProductRequest`; backend `details[].field` errors mapped onto fields. |
+| **Types** | `generated/schema.d.ts` (`components["schemas"]["ProductView"]`); screen shapes derived in `mappers.ts`, never re-declared field by field. |
+| **Permissions** | `products/policies.ts`: `canManageProducts(session, org)` = `can(CATALOG.PRODUCT_MANAGE, org)`. Hides buttons only; the backend decides. |
+| **Menu** | `features/catalog/manifest.ts`: the `/catalog/products` entry with `permission: "CATALOG.PRODUCT_READ"`, `ready: true`. |
+| **Tests** | `mappers.test.ts`, `policies.test.ts`, `schemas.test.ts` next to their files; list → create → edit → 412 → archive end to end (W-034). |
+| **API fails** | Loader throws `ApiError` → the segment's `error.tsx` shows `ErrorState` with the code and `correlationId`; a failed "load more" keeps loaded rows. |
+| **Stale edit** | Old `If-Match` → 412 → "changed by someone else — reload to see the latest", the form keeps the user's input. |
+| **Session expires** | Page load: `proxy.ts` refreshes before render. Mid-session: the proxy route refreshes once and retries; if that fails → 401 → reload to `/login?next=…`. |

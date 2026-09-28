@@ -50,7 +50,7 @@ n/a.
 Factor input with unit labels on both sides.
 
 ## Files
-- add `src/features/catalog/components/product-conversions.tsx`, `add-conversion-form.client.tsx`
+- add `src/features/catalog/products/components/product-conversions.tsx`, `add-conversion-form.client.tsx`
 
 ## Acceptance
 - same unit twice → error; duplicate pair → error; delete removes the row
