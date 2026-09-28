@@ -58,7 +58,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Options:** keep · turn off and memoize by hand when measured.
 - **Proposal:** keep. It is a stable, documented option in Next 16 (`reactCompiler.md`) that makes
   most hand-written `useMemo`/`useCallback` unnecessary (rule I2); cost is slightly slower builds.
-- **Date:** 2026-09-27 · **Status:** ACCEPTED 2026-09-28 (decided under ADR-007's rule).
+- **Date:** 2026-09-27 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ---
 
@@ -70,7 +70,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
   business, and irreversible actions go back to the owner.
 - **Consequences:** Q-01 … Q-20 are decided below (ADR-008 … ADR-027). Any of them can be reversed by
   a later ADR if the owner disagrees after seeing it built.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-008 — Data model: server-rendered pages, TanStack Query for interactive lists, writes through the proxy (Q-01)
 - **Options:** (a) server loaders + TanStack prefetch/hydrate · (b) Server Actions + refresh · (c) props + client pages.
@@ -82,7 +82,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
   gain (less JS for forms) is small in an ERP where every form is interactive, and whose action IDs
   break open tabs on each deploy. Odoo, SAP Fiori and most modern ERP front ends keep writes on an
   explicit API for the same reason.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-009 — One refresh point: `proxy.ts` (Q-02)
 - **Decision:** `proxy.ts` refreshes an expiring access token for every page request, RSC request
@@ -91,19 +91,19 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Reasoning:** Server Components cannot set cookies; one refresh point means one single-flight map.
   The backend's 30 s retry grace (plan 19f.2) now covers the rare race across processes as a second
   safety net — the same layered design as Auth0/Okta rotation with a reuse interval.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-010 — Folder structure as proposed; client files are `*.client.tsx` (Q-03)
 - **Decision:** `folder-structure.md` as written, including `data → lib → domain`; client
   components are named `*.client.tsx` and start with `"use client"; // <reason>`.
 - **Reasoning:** the suffix shows the boundary in every import and file list, so a reviewer sees
   client code without opening files.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-011 — Boundaries enforced with the lint rules already installed (Q-04)
 - **Decision:** `import/no-restricted-paths`, `import/no-cycle` (bundled in `eslint-config-next`)
   plus core `no-restricted-imports` / `no-restricted-syntax`. No new dependency.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-012 — The organization lives in the URL, by code (Q-05)
 - **Decision:** signed-in routes are `/[org]/…` with the organization **code** in lower case
@@ -111,7 +111,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Reasoning:** the server always knows it; links are shareable; two tabs cannot interfere; cache
   keys separate naturally. Codes are immutable. Same pattern as Shopify admin (`/store/<handle>`) and
   GitHub (`/<org>/…`).
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-013 — Screens by role, menu order (Q-06)
 - **Context:** the demo company models the real roles: owner/admin, branch manager, storekeeper,
@@ -120,7 +120,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
   follows the business day: Sales, Purchasing, Inventory, Customers, Suppliers, Catalog,
   Accounting, Organization, Users. After sign-in everyone lands on Home (ADR-016); a user whose only
   capability is selling at one warehouse lands on Quick sale.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-014 — Phone-capable screens (Q-07)
 - **Decision:** desktop-first. Built to work on a phone as well: **quick sale**, **stock on hand**,
@@ -128,18 +128,18 @@ the scaffold's design (MASTER_PROMPT §0.1).
   not break on a phone (no horizontal page scroll) but is not optimised for it.
 - **Reasoning:** Bangladeshi distribution runs on phones at the counter and in the field (plan 02 was
   written for "field staff work from phones"); back-office work stays at a desk.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-015 — First run: a banner, not a wizard (Q-08)
 - **Decision:** while the organization still carries the seeded name "Main Organization", Home shows
   a non-blocking banner linking to the company-details form.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-016 — Home screen (Q-09)
 - **Decision:** module shortcuts filtered by permission, plus **today's due deliveries**
   (`GET /recurring-order-templates/due`) for users with `SALES.READ` — real, actionable, and already
   computed by the backend. No invented metrics (reporting is deferred).
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-017 — Client error reporting to our own server log (Q-10)
 - **Decision:** unexpected client errors are posted to a small Next.js route that writes one
@@ -147,7 +147,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
   no personal data). No external service in V1.
 - **Reasoning:** the data never leaves the business's machine; the backend already logs every
   server-side failure with the same correlation id, so support can join the two.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-018 — Money: Bangladeshi grouping, BigInt fixed-point for live totals (Q-11)
 - **Decision:** money is shown with lakh/crore grouping and two decimals (`৳ 1,23,456.50`, via
@@ -158,13 +158,13 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Reasoning:** lakh/crore grouping is what Bangladeshi businesses read (Tally, bank statements).
   The backend now sends exact decimal strings (plan 19f.1); `BigInt` is built into every browser, so
   exact arithmetic needs no new dependency.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-019 — `zod/mini` in client code (Q-12)
 - **Decision:** client components import schemas from `zod/mini`; full `zod` only in server code.
 - **Reasoning:** the full library is 110 KiB gzip of the login page; `zod/mini` is the same package's
   tree-shakable API, so no new dependency and the same validation semantics.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-020 — Dates and business time (Q-13)
 - **Decision:** display `27 Sep 2026, 14:05` (day-month-year with a month name — never an ambiguous
@@ -173,42 +173,42 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Reasoning:** the backend orders two movements on the same afternoon by time
   (`CLAUDE.md` conventions); a month name removes the day/month confusion between British and US
   habits common in Bangladesh.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-021 — Bangla and dark mode stay deferred (Q-14)
 - **Decision:** both stay in `BACKLOG.md`. Strings stay inside the component that owns them, so
   translation later is a sweep.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-022 — Visual direction: compact, neutral, system font (Q-15)
 - **Decision:** compact density (32 px controls, 36 px table rows), neutral palette with one accent,
   **system font stack** (no web-font download; builds offline; Bangla fonts come from the OS later).
 - **Reasoning:** ERP screens are scanned all day — density wins (SAP Fiori "compact", Odoo). No
   brand was given; neutral is easy to rebrand with one token.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-023 — CI for the web app (Q-16)
 - **Decision:** `.github/workflows/web.yml` runs `pnpm check`, the API drift and inventory checks,
   the build, the JS budget and the dependency audit on changes under `web/` and on API changes.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-024 — Cache Components stay off (Q-17)
 - **Decision:** `cacheComponents` off for V1. Every Oakebase page is per user and must be fresh.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-025 — Content Security Policy with nonces, report-only first (Q-18)
 - **Decision:** nonce-based CSP set in `proxy.ts`; report-only for the first release, enforcing after.
 - **Reasoning:** our pages are dynamic anyway (nonces require it); it is the Next.js-documented way
   and blocks injected scripts without `'unsafe-inline'`.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-026 — Deployment: one web instance, same host as the API (Q-19)
 - **Decision:** V1 runs one Next.js instance behind the same reverse proxy as Spring, TLS at the
   proxy. More instances later are safe thanks to the backend's refresh grace window.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
 
 ## ADR-027 — Frontend review agents (Q-20)
 - **Decision:** create `web-architecture-reviewer` and `web-security-reviewer` when the first
   feature screen is built (W-027); accessibility is covered by the component tests and the owner's
   manual checks until a third agent earns its place.
-- **Date:** 2026-09-28 · **Status:** ACCEPTED.
+- **Date:** 2026-09-28 · **Status:** ACCEPTED — owner approved 2026-09-28.
