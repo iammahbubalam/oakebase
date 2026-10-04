@@ -37,23 +37,7 @@ Q-B03 (idempotent master-data creates), Q-B04 (search), Q-B05 (stock on hand), Q
 strings), Q-B07 (names without N+1), Q-B08 (18d/18e lists), Q-B09 (refresh grace window). Details in
 `docs/core/plans/18-frontend-readiness.md` and `19-frontend-contract-gaps.md`.
 
-### Q-B10 — `AccountBalanceView.asOf` is null but not declared nullable
-- **Found:** the 2026-09-28 truth check (68 `GET`s, 1 626 values) found one mismatch:
-  `GET /api/v1/ledger/accounts/{id}/balance` without `asOf` returns `"asOf": null`, while the schema
-  says `string` (required, not nullable).
-- **Why it matters:** the generated type promises a string; code trusting it would crash. Tiny.
-- **Smallest change:** mark the record component `@Nullable` (or always fill it with "now").
-- **Until then:** the accounting mapper treats it as nullable (W-074).
-- **Status:** OPEN — carry to the backend chat.
-
-### Q-B11 — `/me.organization` lacks `timezone` and `baseCurrency`
-- **Found:** W-011 (2026-09-28). `MeView.organization` is `{id, code, name}`. Staff without
-  `ORGANIZATION.READ` (warehouse and branch roles, e.g. the demo storekeeper) cannot read
-  `GET /organizations/{id}`, so the web app cannot learn their organization's timezone or currency.
-- **Why it matters:** every date must be shown in the organization's timezone (ADR-020) and money
-  in its base currency (W-020). Guessing `Asia/Dhaka` would be faking data (rule A9).
-- **Smallest change:** add `timezone` and `baseCurrency` to `OrganizationRef` in `MeView` (both
-  are already on the organization row; no new permission is needed to know where you work).
-- **Until then:** `OrganizationContext.timezone`/`baseCurrency` are `null` for such users; W-020
-  must decide the display when they are null (it is blocked on this for those users only).
-- **Status:** OPEN — carry to the backend chat.
+**Since 2026-10-05 backend gaps live in the shared channel, `docs/shared/` (read `BOARD.md`),** so
+the backend sessions see them too. Open there: Q-B10 → [F-001](../shared/threads/F-001-account-balance-asof-nullable.md)
+(`AccountBalanceView.asOf` nullability), Q-B11 → [F-002](../shared/threads/F-002-me-organization-timezone-currency.md)
+(`/me.organization` without timezone/currency). Do not add new backend gaps here.

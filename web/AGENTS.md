@@ -10,14 +10,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Oakebase web — for AI helpers
 
-Read `../docs/web/PROGRESS.md` (what is next) and `../docs/web/architecture/rules.md` (the rules)
-before any change. Where code goes: `../docs/web/architecture/folder-structure.md`; how data moves:
-`../docs/web/architecture/data-flow.md`.
+**Start at `../docs/web/HANDBOOK.md`** — the single entry point: what the product is, how to run
+it, how we work, the code's shape, recipes for every kind of screen, quality gates and known traps.
+Then `../docs/shared/BOARD.md` (backend ⇄ frontend channel — act on threads addressed to
+`frontend`), then `../docs/web/PROGRESS.md` (what is next). Rules: `../docs/web/architecture/coding-standards.md`;
+components and configuration: `../docs/web/architecture/component-design.md`.
 
 - Plan first and wait for the owner's approval; one task at a time. Never commit unasked, and no
-  AI attribution in commit messages.
+  AI attribution in commit messages. Edit only `web/`, `docs/web/`, `docs/shared/`.
 - A new screen starts with `pnpm new:object <area>/<object> --view <XxxView>`, never by copying.
+- Use the shared building blocks (catalog in `component-design.md` §5) instead of writing the thing again.
 - Never: tokens or session data in browser storage · `fetch()` in components · a Client Component
   page or layout · `"use server"` · `process.env` outside `src/lib/config` · hand edits in
-  `src/generated/`. The lint catches most of these; do not disable a rule to get past it.
-- `pnpm check` must pass before anything is called done; the owner verifies by hand.
+  `src/generated/` · `Number()` maths on money. The lint catches most of these; do not disable a
+  rule to get past it.
+- Backend missing something → a thread in `../docs/shared/`, never fake data.
+- `pnpm check`, `pnpm build` and `pnpm e2e` must pass before anything is called done; the owner verifies by hand.

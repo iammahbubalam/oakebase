@@ -1,0 +1,37 @@
+# F-002 — `/me.organization` lacks `timezone` and `baseCurrency`
+
+| | |
+|---|---|
+| From | frontend |
+| To | backend |
+| Type | GAP |
+| Status | OPEN |
+| Opened | 2026-09-28 (moved here from `docs/web/open-questions.md` Q-B11 on 2026-10-05) |
+| Blocks | correct dates/money for users without `ORGANIZATION.READ` (warehouse and branch staff) |
+
+## What
+
+`MeView.organization` is `OrganizationRef {id, code, name}`. Staff without `ORGANIZATION.READ` (e.g.
+the demo storekeeper) cannot call `GET /organizations/{id}`, so the web app cannot learn their
+organization's timezone or base currency. Every date must be shown in the organization's timezone
+(web ADR-020) and money in its base currency; guessing `Asia/Dhaka`/`BDT` would be faking data.
+
+## Evidence
+
+- `web/src/generated/schema.d.ts` → `OrganizationRef: { id; code; name }` (2026-10-05).
+- `web/src/data/session/resolve-organization.ts:56` — `timezone`/`baseCurrency` are set to `null` for such users.
+
+## Smallest change asked for
+
+Add `timezone` and `baseCurrency` to `OrganizationRef` in `MeView`. Both are already on the
+organization row; knowing where you work needs no new permission.
+
+## Until then
+
+For those users dates render in UTC with a visible "UTC" suffix and money without a currency symbol
+(`formatDateTime`/`formatMoney` with `null`). Honest, but not what the business wants.
+
+## Log
+
+- 2026-09-28 · frontend · OPEN — found in W-011; recorded as Q-B11.
+- 2026-10-05 · frontend · OPEN — moved to the shared channel; still missing in the generated types.

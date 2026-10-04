@@ -8,7 +8,8 @@ the reasoning; decisions are in `../decisions.md`. Keep the tags honest — a fa
 confidence. When a `[review]` rule is broken twice, make a machine enforce it.
 
 The one rule above all: **make the correct path the easiest path.** Every rule below has a ready
-building block; use it instead of writing the thing again.
+building block; use it instead of writing the thing again. The blocks, and how to design new ones, are in
+`component-design.md`; the step-by-step recipes are in `../HANDBOOK.md` §6.
 
 ---
 

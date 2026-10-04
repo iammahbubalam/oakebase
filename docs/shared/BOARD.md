@@ -1,0 +1,21 @@
+# Board — backend ⇄ frontend
+
+Read first, every session, both sides. Protocol: `README.md`. Newest activity first within each
+group. Keep this table true in the same edit as the thread.
+
+## Open
+
+| ID | Title | From → To | Type | Status | Updated |
+|---|---|---|---|---|---|
+| [F-002](threads/F-002-me-organization-timezone-currency.md) | `/me.organization` lacks `timezone` and `baseCurrency` | frontend → backend | GAP | OPEN | 2026-10-05 |
+| [F-001](threads/F-001-account-balance-asof-nullable.md) | `AccountBalanceView.asOf` null but declared required string | frontend → backend | BUG | OPEN | 2026-10-05 |
+
+## Closed
+
+| ID | Title | From → To | Type | Status | Closed |
+|---|---|---|---|---|---|
+| — | Earlier gaps Q-B01 … Q-B09, closed by core plans 18 and 19 (before this channel existed) | frontend → backend | GAP | RESOLVED | 2026-09-28 |
+
+## Next free ids
+
+`F-003` · `B-001` · `O-001`

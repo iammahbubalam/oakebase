@@ -65,7 +65,7 @@ web/
     │                                LoadMoreFooter, FormField, FormActions, FormError, StaleBanner,
     │                                CodeInput, CheckboxField, FormDialog, ConfirmDialog, LifecycleButton,
     │                                StatusBadge, MoneyText, DateTimeText, SearchBox,
-    │                                DetailSection/DetailField
+    │                                DetailSection/DetailField  (catalog: component-design.md §5)
     ├── data/
     │   ├── api/                     browser client · server client [server-only] · errors · auth calls
     │   ├── query/                   QueryClient factory, key helpers, hydration, mutation helper

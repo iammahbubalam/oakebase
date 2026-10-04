@@ -3,6 +3,8 @@
 Single-tenant, multi-branch ERP. Spring Boot 4.1.1 · Java 25 · PostgreSQL 18. One deployment per business, configured not modified. Solo developer.
 
 **Read `docs/core/PROGRESS.md` first, every session** — phase, next slice, decision log.
+**Frontend sessions (`web/`, `docs/web/`) start at `docs/web/HANDBOOK.md` instead.** Both sides
+talk through `docs/shared/` (read `docs/shared/BOARD.md` first).
 Before writing a module: `docs/core/architecture/03-implementation-guide.md` — §1 structure · §2 how
 modules connect · §5 order of work · **§6 traps**, every entry a defect that shipped green here.
 `docs/core/architecture/02-architecture-specification.md` is authoritative for design detail.
@@ -142,6 +144,10 @@ published under the human's name.
 
 ## Session protocol
 
+0. **Read `docs/shared/BOARD.md`** — the backend ⇄ frontend channel (protocol in
+   `docs/shared/README.md`). Answer every open thread addressed to `backend`; verify and close
+   answered ones you opened. Changing anything the web app consumes (OpenAPI, an error code, a
+   permission, a behaviour) → open a `CONTRACT` thread (`B-NNN`) before the session ends.
 1. Read `docs/core/PROGRESS.md` — phase, and what is next.
 2. Read the spec section for the area before implementing it.
 3. Check `docs/core/plans/` for an approved plan. None means the next action is to write one.

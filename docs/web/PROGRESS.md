@@ -1,6 +1,6 @@
 # Oakebase Web — Progress
 
-**Read this first every session that touches `web/`.** The process is `docs/web/MASTER_PROMPT.md`;
+**Read this first every session that touches `web/`** (new to the project? `HANDBOOK.md` first). The process is `docs/web/MASTER_PROMPT.md`;
 the rules are `docs/web/architecture/rules.md`; the work is `docs/web/tasks/master-tracker.md`.
 The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 
@@ -9,7 +9,7 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
 | Next action | Owner hand-checks the first slice (W-001 … W-034, W-003b, W-084 except W-024/W-025 — all REVIEW). **The Products feature is complete** (list, detail, create, edit, archive, conversions, price). End-to-end tests run against the real backend (`pnpm e2e`, 23 tests). Catalog setup, Organization (company, branches, warehouses) and **Customers (W-040)** done. Next: **customer addresses/contacts (W-041), interactions (W-042)**, then suppliers (W-043), then inventory and the sales/purchasing flows. |
 | Last updated | 2026-10-05 |
-| Blocked on | Nothing now. Backend items to carry: Q-B10 (`AccountBalanceView.asOf` nullability), Q-B11 (`/me.organization` without timezone/currency — needed by W-020 for warehouse/branch staff). |
+| Blocked on | Nothing now. Backend items open in the shared channel: F-001 (`AccountBalanceView.asOf` nullability), F-002 (`/me.organization` without timezone/currency — warehouse/branch staff). |
 | Build | `pnpm check` ✓ — lint (boundary + own rules), 35 lint fixtures, generator self-test, typecheck, 282 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ · `pnpm e2e` 23 ✓ |
 
 ## Phase status
@@ -49,7 +49,10 @@ propose the commit → wait.
 
 | | |
 |---|---|
+| **Start here** | `HANDBOOK.md` — onboarding, run, workflow, recipes, traps |
+| Backend ⇄ frontend channel | `../shared/BOARD.md` (protocol `../shared/README.md`) |
 | Process | `MASTER_PROMPT.md` |
+| Component design + building-block catalog | `architecture/component-design.md` |
 | Rules | `architecture/rules.md` |
 | Architecture | `architecture/system-design.md` (start here) and the files it links |
 | Endpoints | `architecture/api-inventory.md` |

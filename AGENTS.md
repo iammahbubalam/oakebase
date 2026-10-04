@@ -142,6 +142,11 @@ published under the human's name.
 
 ## Session protocol
 
+**Frontend work (`web/`, `docs/web/`) has its own entry point: `docs/web/HANDBOOK.md`.**
+
+0. **Read `docs/shared/BOARD.md`** — the backend ⇄ frontend channel (protocol in
+   `docs/shared/README.md`). Answer every open thread addressed to your side; verify and close
+   answered ones you opened. Changing anything the other side consumes → open a `CONTRACT` thread.
 1. Read `docs/core/PROGRESS.md` — phase, and what is next.
 2. Read the spec section for the area before implementing it.
 3. Check `docs/core/plans/` for an approved plan. None means the next action is to write one.
