@@ -1,7 +1,7 @@
 # W-035 — Company details (organization) and first-run prompt
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -78,4 +78,12 @@ Q-08 → decided, ADR-015
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-10-04. `features/organization/company/**`, route `/[org]/organization`: company details (code,
+legal name, BIN, base currency, fiscal-year start, timezone, status) and links to branches and
+warehouses (by permission). Edit in a dialog with `If-Match`: name, legal name, BIN, fiscal-year
+month, timezone (every IANA zone the browser knows; the current one always kept). Code and base
+currency are read-only (not in `UpdateOrganizationRequest`; multi-currency deferred). After saving the
+page refreshes, so the shell's switcher shows the new name. Users without `ORGANIZATION.READ` still get
+the branch/warehouse links. **Not built:** super-admin "create organization" and archiving the
+organization (optional / non-goal) — the e2e helper creates organizations through the API.
+Checked by `e2e/organization.spec.ts`.

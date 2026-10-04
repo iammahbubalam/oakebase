@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { CODE_MAX_LENGTH, CODE_PATTERN, CODE_RULE_MESSAGE } from "@/domain/code";
+import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import type { components } from "@/generated/schema";
 
 /** The URL parameters of the products list (rule D4): `?q=` searches code prefix or name (core plan 19c). */
@@ -135,7 +136,7 @@ function trimZeros(value: string): string {
  * Business-rule errors (409/422 without a field) that still belong to one field of the form, with
  * the error catalog's wording (docs/core/api/error-catalog.md). Shown under that field.
  */
-export const PRODUCT_ERROR_FIELDS: Record<string, { field: keyof ProductFormValues; message: string }> = {
+export const PRODUCT_ERROR_FIELDS: Record<string, FieldErrorRule<ProductFormValues>> = {
   "PRODUCT.CODE_TAKEN": {
     field: "code",
     message: "Another product in this organization already uses this code.",

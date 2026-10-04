@@ -8,7 +8,8 @@ What `pnpm new:object <area>/<object> --view <XxxView>` writes. `feature/` lands
 Each template here compiles against what exists today, and is proven on a real screen before it
 becomes a template (rule B7). The shared pieces they build on exist already — `serverApi` (W-007),
 `can()` (W-010), `orgKey`/`prefetched` (W-012), `useApiMutation` (W-013), `useCursorList`
-(W-014), `parseSearchParams` (W-015). The Products reference feature uses them first, and its files
+(W-014), `parseSearchParams` (W-015), and for forms `useSubmitForm` + `data/forms/fields.ts` with
+`FormField`, `FormActions`, `StaleBanner`, `CodeInput` (`docs/web/architecture/ui-ux-patterns.md` → Forms). The Products reference feature uses them first, and its files
 become the next templates:
 
 | Template                                                                   | From                                                         |

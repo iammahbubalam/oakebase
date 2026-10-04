@@ -1,7 +1,6 @@
 "use client"; // a small form: state, validation, submit
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod/mini";
 import { FormError } from "@/components/patterns/form-error";
@@ -9,7 +8,8 @@ import { FormField } from "@/components/patterns/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { isApiError } from "@/data/api/errors";
+import type { FieldErrorRule } from "@/data/forms/use-submit-form";
+import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { useAddConversion } from "../mutations";
 import type { ReferenceOption } from "../reference-option";
 
@@ -31,8 +31,8 @@ const schema = z
   );
 type Values = z.infer<typeof schema>;
 
-/** Business errors of `POST …/conversions` and where they belong (error catalog wording). */
-const KNOWN: Record<string, { field: keyof Values; message: string } | { form: string }> = {
+/** Business errors of `POST …/conversions` that belong to a field (error catalog wording). */
+const ERROR_FIELDS: Record<string, FieldErrorRule<Values>> = {
   "PRODUCT.CONVERSION_SAME_UNIT": {
     field: "toUomId",
     message: "A conversion must be between two different units.",
@@ -41,7 +41,10 @@ const KNOWN: Record<string, { field: keyof Values; message: string } | { form: s
     field: "factor",
     message: "A conversion factor must be greater than zero.",
   },
-  "PRODUCT.CONVERSION_EXISTS": { form: "This product already has a conversion between these two units." },
+  "PRODUCT.CONVERSION_EXISTS": {
+    field: "toUomId",
+    message: "This product already has a conversion between these two units.",
+  },
 };
 
 /** Add `1 <from> = <factor> <to>` (W-032). */
@@ -59,37 +62,19 @@ export function AddConversionForm({
     defaultValues: { fromUomId: "", toUomId: baseUomId, factor: "" },
   });
   const add = useAddConversion(productId);
-  const [error, setError] = useState<unknown>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const { onSubmit, formError, messages } = useSubmitForm({
+    form,
+    submit: (values) => add.mutateAsync({ ...values, factor: values.factor.trim() }),
+    fields: ["fromUomId", "toUomId", "factor"],
+    errorFields: ERROR_FIELDS,
+    onSuccess: () => form.reset({ fromUomId: "", toUomId: baseUomId, factor: "" }),
+  });
   const { errors } = form.formState;
 
-  async function onSubmit(values: Values) {
-    setError(null);
-    setMessage(null);
-    try {
-      await add.mutateAsync({ ...values, factor: values.factor.trim() });
-      form.reset({ fromUomId: "", toUomId: baseUomId, factor: "" });
-    } catch (e) {
-      const known = isApiError(e) ? KNOWN[e.code] : undefined;
-      if (known && "field" in known) {
-        form.setError(known.field, { type: "server", message: known.message }, { shouldFocus: true });
-      } else if (known) {
-        setMessage(known.form);
-      } else {
-        setError(isApiError(e) ? e.toSnapshot() : e);
-      }
-    }
-  }
-
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="grid gap-3">
+    <form onSubmit={onSubmit} noValidate className="grid gap-3">
       <p className="text-sm font-medium">Add a conversion</p>
-      {message && (
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
-      <FormError error={error} />
+      <FormError error={formError} messages={messages} />
       <div className="grid items-start gap-3 sm:grid-cols-[1fr_auto_1fr]">
         <FormField label="1 of this unit" error={errors.fromUomId?.message}>
           {(field) => (

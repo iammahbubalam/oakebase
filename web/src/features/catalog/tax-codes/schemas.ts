@@ -1,19 +1,11 @@
 import * as z from "zod/mini";
-import { CODE_MAX_LENGTH, CODE_PATTERN, CODE_RULE_MESSAGE } from "@/domain/code";
+import { codeField, requiredText } from "@/data/forms/fields";
+import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 
 /** Mirrors `CreateTaxCodeRequest`: code, name ≤ 100, a rate from 0 to 100 with at most 2 decimals. */
 export const taxCodeFormSchema = z.object({
-  code: z
-    .string()
-    .check(
-      z.trim(),
-      z.minLength(1, "Enter a code."),
-      z.maxLength(CODE_MAX_LENGTH, `At most ${CODE_MAX_LENGTH} characters.`),
-      z.regex(CODE_PATTERN, CODE_RULE_MESSAGE),
-    ),
-  name: z
-    .string()
-    .check(z.trim(), z.minLength(1, "Enter a name."), z.maxLength(100, "At most 100 characters.")),
+  code: codeField(),
+  name: requiredText(100, "Enter a name."),
   rate: z
     .string()
     .check(
@@ -27,7 +19,9 @@ export const taxCodeFormSchema = z.object({
 
 export type TaxCodeFormValues = z.infer<typeof taxCodeFormSchema>;
 
-export const TAX_CODE_ERROR_FIELDS: Record<string, { field: keyof TaxCodeFormValues; message: string }> = {
+export const TAX_CODE_FORM_FIELDS = ["code", "name", "rate", "priceInclusive"] as const;
+
+export const TAX_CODE_ERROR_FIELDS: Record<string, FieldErrorRule<TaxCodeFormValues>> = {
   "CATALOG.TAX_CODE_TAKEN": {
     field: "code",
     message: "Another tax code already uses this code — codes are shared by every organization.",

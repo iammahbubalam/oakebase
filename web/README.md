@@ -54,6 +54,8 @@ depend on seed data or on each other.
 # backend on a throwaway database + pnpm dev, as in "Run it"; then, once per machine:
 pnpm exec playwright install chromium
 OAKEBASE_E2E_PASSWORD=<the bootstrap admin password you chose> pnpm e2e
+# or, if you keep it in the git-ignored file the agent uses:
+OAKEBASE_E2E_PASSWORD=$(cat e2e/.auth/throwaway-admin.pw) pnpm e2e
 ```
 
 `OAKEBASE_E2E_BASE_URL` (default `http://localhost:3000`) and `OAKEBASE_E2E_USERNAME` (default

@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 35 | 51 | 0 | 0 |
+| 86 | 0 | 0 | 40 | 46 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -47,11 +47,11 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-032](W-032-product-conversions.md) | Product unit conversions | Feature modules | P1 | W-022, W-028 | REVIEW | src/features/catalog/products/components/product-conversions.tsx | Component: error mapping |
 | [W-033](W-033-product-price.md) | Product selling price | Feature modules | P1 | W-020, W-028 | REVIEW | src/features/catalog/products/components/product-price.tsx | Component: 404 renders the empty case |
 | [W-034](W-034-products-e2e.md) | Products end to end against the real backend | Quality system | P1 | W-026, W-027, W-033 | REVIEW | web/e2e/products.spec.ts | This task is the test |
-| [W-035](W-035-company-details.md) | Company details (organization) and first-run prompt | Feature modules | P2 | W-013, W-017, W-023 | BACKLOG | src/app/(app)/[org]/organization/page.tsx | Unit: mapper; component: timezone select values; field er… |
-| [W-036](W-036-branches.md) | Branches | Feature modules | P2 | W-035 | BACKLOG | src/app/(app)/[org]/organization/branches/** | Component: list states; mapper |
-| [W-037](W-037-warehouses.md) | Warehouses | Feature modules | P2 | W-035 | BACKLOG | src/app/(app)/[org]/organization/warehouses/** | Component: form; mapper |
-| [W-038](W-038-units-and-tax-codes.md) | Units of measure and tax codes (global lists) | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/catalog/{units,tax-codes}/** | Component: list/form |
-| [W-039](W-039-categories.md) | Categories | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/catalog/categories/** | Component: list/form |
+| [W-035](W-035-company-details.md) | Company details (organization) and first-run prompt | Feature modules | P2 | W-013, W-017, W-023 | REVIEW | src/app/(app)/[org]/organization/page.tsx | Unit: mapper; component: timezone select values; field er… |
+| [W-036](W-036-branches.md) | Branches | Feature modules | P2 | W-035 | REVIEW | src/app/(app)/[org]/organization/branches/** | Component: list states; mapper |
+| [W-037](W-037-warehouses.md) | Warehouses | Feature modules | P2 | W-035 | REVIEW | src/app/(app)/[org]/organization/warehouses/** | Component: form; mapper |
+| [W-038](W-038-units-and-tax-codes.md) | Units of measure and tax codes (global lists) | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/catalog/{units,tax-codes}/** | Component: list/form |
+| [W-039](W-039-categories.md) | Categories | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/catalog/categories/** | Component: list/form |
 | [W-040](W-040-customers.md) | Customers: list, detail, create, edit, archive, pipeline stage | Feature modules | P2 | W-015, W-027 | BACKLOG | src/app/(app)/[org]/customers/** | Unit: stage → allowed commands (pure, mirrors the backend… |
 | [W-041](W-041-customer-addresses-contacts.md) | Customer addresses and contacts | Feature modules | P2 | W-022, W-040 | BACKLOG | src/features/customer/customers/components/{addresses,contacts}* | Component: forms |
 | [W-042](W-042-customer-interactions.md) | Customer interaction timeline | Feature modules | P2 | W-020, W-040 | BACKLOG | src/features/customer/customers/components/interactions* | Component: timeline states |

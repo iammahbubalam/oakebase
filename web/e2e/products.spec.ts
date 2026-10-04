@@ -122,7 +122,9 @@ test("a concurrent edit is refused with the user's input kept", async ({ page, c
 
   await other.getByLabel("Brand").fill("Milk Vita");
   await other.getByRole("button", { name: "Save changes" }).click();
-  await expect(other.getByRole("alert").filter({ hasText: "changed by someone else" })).toBeVisible();
+  await expect(
+    other.getByRole("alert").filter({ hasText: "Someone else changed this product" }),
+  ).toBeVisible();
   await expect(other.getByLabel("Brand")).toHaveValue("Milk Vita");
 
   await other.getByRole("button", { name: "Reload" }).click();

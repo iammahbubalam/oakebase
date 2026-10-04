@@ -104,7 +104,7 @@ describe("ProductForm", () => {
     renderForm(true);
     fill("brand", "Milk Vita");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("changed by someone else");
+    expect((await screen.findByRole("alert")).textContent).toContain("Someone else changed this product");
     expect((document.querySelector('[name="brand"]') as HTMLInputElement).value).toBe("Milk Vita");
     expect(PUT.mock.calls[0]?.[1].params.header["If-Match"]).toBe('"3"');
     expect(Object.keys(PUT.mock.calls[0]?.[1].body)).toHaveLength(16);

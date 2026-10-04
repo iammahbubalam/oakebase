@@ -1,7 +1,7 @@
 # W-039 — Categories
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -74,4 +74,15 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-29. `features/catalog/categories/**` (generated with `pnpm new:object`), route
+`/[org]/catalog/categories`. Pattern for small master data (decided here): **one list page, create and
+edit in a dialog, archive/activate as row actions** — new shared patterns
+`components/patterns/form-dialog.client.tsx` (the form mounts per opening, so each opening is a new
+intent with a fresh Idempotency-Key) and `lifecycle-button.client.tsx` (confirm, pending, 409
+ALREADY_* → refresh + toast; Products now use it too — second real use, rule B7). The code rule moved
+to `domain/code.ts`, shared by product and category forms. `CATALOG.CATEGORY_CODE_TAKEN` lands under
+*Code*; edits send `If-Match`; a 412 keeps the text and offers "Close and show the latest". The
+*Catalog setup* menu entry is now a hub (`/[org]/catalog`) linking categories, units and tax codes,
+filtered by permission. With this second list, the load-more footer (W-018) is a proven pattern.
+Checked by `e2e/catalog-setup.spec.ts` in a fresh organization: create, taken code refused on the
+field, rename, archive → no longer offered in the product form, activate.

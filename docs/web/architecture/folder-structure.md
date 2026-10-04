@@ -62,10 +62,13 @@ web/
     │   ├── ui/                      primitives (shadcn on Base UI). Know nothing of Oakebase.
     │   ├── shell/                   sidebar, top bar, organization switcher, menu types
     │   └── patterns/                proven cross-area patterns: PageHeader, EmptyState, ErrorState,
-    │                                LoadMoreTable, FormField, ConfirmDialog, MoneyText, DateTimeText
+    │                                LoadMoreFooter, FormField, FormActions, FormError, StaleBanner,
+    │                                CodeInput, CheckboxField, FormDialog, ConfirmDialog, LifecycleButton,
+    │                                StatusBadge, MoneyText, DateTimeText
     ├── data/
     │   ├── api/                     browser client · server client [server-only] · errors · auth calls
     │   ├── query/                   QueryClient factory, key helpers, hydration, mutation helper
+    │   ├── forms/                   useSubmitForm (one submit lifecycle) + zod field builders
     │   └── session/                 current user: server getSession() [server-only] + browser snapshot
     ├── lib/                         infrastructure that knows no Oakebase data:
     │   ├── config/                  the ONLY place environment variables are read     [server-only]

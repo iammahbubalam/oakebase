@@ -2,22 +2,26 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { CheckboxField } from "@/components/patterns/checkbox-field";
+import { CodeInput, FixedCode } from "@/components/patterns/code-input";
+import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { StaleBanner } from "@/components/patterns/stale-banner";
 import { Input } from "@/components/ui/input";
-import { isApiError } from "@/data/api/errors";
-import { applyBackendFieldErrors } from "@/data/api/field-errors";
+import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { taxCodesKeys } from "../keys";
 import type { TaxCodeRow } from "../mappers";
 import { useCreateTaxCode, useUpdateTaxCode } from "../mutations";
-import { TAX_CODE_ERROR_FIELDS, taxCodeFormSchema, type TaxCodeFormValues } from "../schemas";
+import {
+  TAX_CODE_ERROR_FIELDS,
+  TAX_CODE_FORM_FIELDS,
+  taxCodeFormSchema,
+  type TaxCodeFormValues,
+} from "../schemas";
 
-const FIELDS = ["code", "name", "rate", "priceInclusive"] as const;
 const EMPTY: TaxCodeRow = {
   id: "",
   code: "",
@@ -30,6 +34,7 @@ const EMPTY: TaxCodeRow = {
   outputAccountId: null,
 };
 
+/** Create a tax code, or edit its name, rate and inclusivity. Lives in a FormDialog. */
 export function TaxCodeForm({
   organizationId,
   taxCode,
@@ -52,67 +57,36 @@ export function TaxCodeForm({
   const create = useCreateTaxCode(organizationId);
   const update = useUpdateTaxCode(organizationId, taxCode ?? EMPTY);
   const mutation = taxCode ? update : create;
-  const [error, setError] = useState<unknown>(null);
-  const [stale, setStale] = useState(false);
-  const { errors } = form.formState;
-
-  async function onSubmit(values: TaxCodeFormValues) {
-    setError(null);
-    try {
-      const saved = await mutation.mutateAsync(values);
+  const { onSubmit, formError, messages, stale } = useSubmitForm({
+    form,
+    submit: mutation.mutateAsync,
+    fields: TAX_CODE_FORM_FIELDS,
+    errorFields: TAX_CODE_ERROR_FIELDS,
+    onSuccess: (saved) => {
       toast.success(taxCode ? `${saved.code} saved` : `${saved.code} created`);
       onDone();
-    } catch (e) {
-      if (!isApiError(e)) return setError(e);
-      if (e.category === "stale") return setStale(true);
-      const known = TAX_CODE_ERROR_FIELDS[e.code];
-      if (known) {
-        form.setError(known.field, { type: "server", message: known.message }, { shouldFocus: true });
-        return;
-      }
-      if (e.hasFieldErrors && applyBackendFieldErrors(form.setError, e.details, FIELDS).length === 0) return;
-      setError(e.toSnapshot());
-    }
-  }
+    },
+  });
+  const { errors } = form.formState;
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="grid gap-4">
+    <form onSubmit={onSubmit} noValidate className="grid gap-4">
       {stale && (
-        <div
-          role="alert"
-          className="rounded-lg bg-status-warning px-3 py-2 text-sm text-status-warning-foreground"
-        >
-          <p>Someone else changed this tax code meanwhile. Your changes are still below.</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="mt-2"
-            onClick={async () => {
-              await queryClient.invalidateQueries({ queryKey: taxCodesKeys.all() });
-              onDone();
-            }}
-          >
-            Close and show the latest
-          </Button>
-        </div>
+        <StaleBanner
+          what="this tax code"
+          actionLabel="Close and show the latest"
+          onAction={async () => {
+            await queryClient.invalidateQueries({ queryKey: taxCodesKeys.all() });
+            onDone();
+          }}
+        />
       )}
-      <FormError error={error} />
+      <FormError error={formError} messages={messages} />
       {taxCode ? (
-        <p className="text-sm">
-          Code <span className="font-mono">{taxCode.code}</span>
-        </p>
+        <FixedCode code={taxCode.code} />
       ) : (
         <FormField label="Code" required description="E.g. VAT15." error={errors.code?.message}>
-          {(field) => (
-            <Input
-              {...field}
-              className="font-mono uppercase"
-              autoFocus
-              autoComplete="off"
-              {...form.register("code")}
-            />
-          )}
+          {(field) => <CodeInput {...field} autoFocus {...form.register("code")} />}
         </FormField>
       )}
       <FormField label="Name" required error={errors.name?.message}>
@@ -121,23 +95,16 @@ export function TaxCodeForm({
       <FormField label="Rate (%)" required description="From 0 to 100." error={errors.rate?.message}>
         {(field) => <Input {...field} inputMode="decimal" className="w-32" {...form.register("rate")} />}
       </FormField>
-      <div className="flex items-start gap-2">
-        <Checkbox id="priceInclusive" className="mt-0.5" {...form.register("priceInclusive")} />
-        <label htmlFor="priceInclusive" className="text-sm">
-          <span className="font-medium">Prices include this tax</span>
-          <span className="block text-xs text-muted-foreground">
-            Leave off if prices are quoted before tax.
-          </span>
-        </label>
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
-          {taxCode ? "Save" : "Create tax code"}
-        </Button>
-      </div>
+      <CheckboxField
+        label="Prices include this tax"
+        hint="Leave off if prices are quoted before tax."
+        {...form.register("priceInclusive")}
+      />
+      <FormActions
+        submitLabel={taxCode ? "Save" : "Create tax code"}
+        pending={mutation.isPending}
+        onCancel={onDone}
+      />
     </form>
   );
 }

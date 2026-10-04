@@ -1,7 +1,7 @@
 # W-036 — Branches
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -77,4 +77,10 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-10-04. `features/organization/branches/**`, route `/[org]/organization/branches`: server-rendered list
+(the backend returns all, bounded), create / edit (name, phone, email, address) in a dialog,
+archive/activate via `LifecycleButton`. Edit and archive buttons per row only where the user holds
+`ORGANIZATION.BRANCH_MANAGE` at that branch or the organization (the backend's own scope). The
+address's country is not on the form: an edit keeps the branch's own. `BRANCH.CODE_TAKEN` lands under
+*Code*. Checked by `e2e/organization.spec.ts`: create DHK, DHK again refused, edit address, archive,
+activate.

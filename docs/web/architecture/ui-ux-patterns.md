@@ -94,3 +94,26 @@ Desktop-first ERP; phone-capable screens are quick sale, stock on hand, record d
   with one formatter (rule H8); forms ask for business date **and time**, defaulting to now (ADR-020).
 - Money shown from the backend value with one formatter (ADR-018: lakh/crore grouping, e.g.
   `৳ 1,23,456.00`); quantities with the unit code; right-aligned, tabular figures.
+
+## Small master data: list + dialog (W-039)
+
+For records with a handful of fields (categories, units, tax codes; later branches, warehouses):
+one list page; **New** and **Edit** open `FormDialog`; **Archive/Activate** are row actions through
+`LifecycleButton`. No separate create/edit pages — they would be heavier than the task. Records with
+many fields or sections (products, customers, documents) keep list → detail → edit pages.
+
+## Forms: one submit lifecycle (2026-10-04)
+
+Every form is the same five parts, so a new form is its fields and nothing else:
+
+| Part | Where | Owns |
+|---|---|---|
+| Schema | `features/<area>/<object>/schemas.ts` built from `data/forms/fields.ts` (`codeField`, `requiredText`, `optionalText`, `optionalEmail`) | client validation mirroring Bean Validation; `*_FORM_FIELDS`; `*_ERROR_FIELDS` (business codes → field, catalog wording) |
+| Submit | `useSubmitForm({ form, submit, fields, errorFields, onSuccess })` (`data/forms/use-submit-form.ts`) | clear → save → route the failure: 412 → `stale`; known code → its field (focused); `details[].field` → fields; rest → `formError` + `messages` |
+| Feedback | `<StaleBanner>`, `<FormError>` | "someone else changed it" with the way to the latest; category message + reference |
+| Fields | `<FormField>`, `<CodeInput>` / `<FixedCode>`, `<CheckboxField>` | label, hint, error, `aria-*` wiring; codes editable only on create |
+| End | `<FormActions>` | Save (spinner, `aria-busy`, disabled while saving) + Cancel (button in dialogs, link on pages) |
+
+The user's input survives every failure. Small inline forms (set price, add conversion) use the
+same hook and keep their single inline button.
+

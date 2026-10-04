@@ -2,14 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod/mini";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { StaleBanner } from "@/components/patterns/stale-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { isApiError } from "@/data/api/errors";
+import { useSubmitForm } from "@/data/forms/use-submit-form";
 import type { PriceShown } from "../mappers";
 import { useSetPrice } from "../mutations";
 
@@ -35,36 +35,18 @@ export function SetPriceForm({
   const router = useRouter();
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { price: "" } });
   const setPrice = useSetPrice(organizationId, productId, current?.version ?? null);
-  const [error, setError] = useState<unknown>(null);
-  const [stale, setStale] = useState(false);
+  const { onSubmit, formError, messages, stale } = useSubmitForm({
+    form,
+    submit: (values) => setPrice.mutateAsync(values.price.trim()),
+    fields: ["price"],
+    onSuccess: () => form.reset({ price: "" }),
+  });
   const { errors } = form.formState;
 
-  async function onSubmit(values: Values) {
-    setError(null);
-    setStale(false);
-    try {
-      await setPrice.mutateAsync(values.price.trim());
-      form.reset({ price: "" });
-    } catch (e) {
-      if (isApiError(e) && e.category === "stale") setStale(true);
-      else setError(isApiError(e) ? e.toSnapshot() : e);
-    }
-  }
-
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="grid gap-3">
-      {stale && (
-        <div
-          role="alert"
-          className="flex items-center gap-3 rounded-lg bg-status-warning px-3 py-2 text-sm text-status-warning-foreground"
-        >
-          <p className="flex-1">Someone else changed the price meanwhile.</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => router.refresh()}>
-            Show the latest
-          </Button>
-        </div>
-      )}
-      <FormError error={error} />
+    <form onSubmit={onSubmit} noValidate className="grid gap-3">
+      {stale && <StaleBanner what="the price" onAction={() => router.refresh()} />}
+      <FormError error={formError} messages={messages} />
       <div className="flex items-end gap-2">
         <FormField
           label={current ? "New price" : "Price"}

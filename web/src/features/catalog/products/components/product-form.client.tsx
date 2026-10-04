@@ -1,20 +1,18 @@
 "use client"; // form state, validation and submit
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { CheckboxField } from "@/components/patterns/checkbox-field";
+import { CodeInput, FixedCode } from "@/components/patterns/code-input";
+import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { StaleBanner } from "@/components/patterns/stale-banner";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { isApiError } from "@/data/api/errors";
-import { applyBackendFieldErrors } from "@/data/api/field-errors";
+import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
 import { useCreateProduct, useUpdateProduct } from "../mutations";
 import type { ReferenceOption } from "../reference-option";
@@ -70,68 +68,27 @@ export function ProductForm({
     product ?? { id: "", version: 0, parentProductId: null, attributes: {} },
   );
   const mutation = product ? update : create;
-  const [formError, setFormError] = useState<unknown>(null);
-  const [messages, setMessages] = useState<string[]>([]);
-  const [stale, setStale] = useState(false);
+  const { onSubmit, formError, messages, stale } = useSubmitForm({
+    form,
+    submit: mutation.mutateAsync,
+    fields: PRODUCT_FORM_FIELDS,
+    errorFields: PRODUCT_ERROR_FIELDS,
+    onSuccess: (saved) => router.push(orgPath(orgSlug, `/catalog/products/${saved.id}`)),
+  });
   const { errors } = form.formState;
   const batchTracked = useWatch({ control: form.control, name: "batchTracked" });
 
-  async function onSubmit(values: ProductFormValues) {
-    setFormError(null);
-    setMessages([]);
-    setStale(false);
-    try {
-      const saved = await mutation.mutateAsync(values);
-      router.push(orgPath(orgSlug, `/catalog/products/${saved.id}`));
-    } catch (error) {
-      if (!isApiError(error)) return setFormError(error);
-      if (error.category === "stale") return setStale(true);
-      const known = PRODUCT_ERROR_FIELDS[error.code];
-      if (known) {
-        form.setError(known.field, { type: "server", message: known.message }, { shouldFocus: true });
-        return;
-      }
-      if (error.hasFieldErrors) {
-        const rest = applyBackendFieldErrors(form.setError, error.details, PRODUCT_FORM_FIELDS);
-        if (rest.length === 0) return;
-        setMessages(rest);
-      }
-      setFormError(error.toSnapshot());
-    }
-  }
-
-  const pending = mutation.isPending;
-
-  const cancelHref = orgPath(orgSlug, product ? `/catalog/products/${product.id}` : "/catalog/products");
-
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="grid max-w-4xl gap-6">
+    <form onSubmit={onSubmit} noValidate className="grid max-w-4xl gap-6">
       {stale && (
-        <div
-          // Above the fields: bring it into view next to where the user pressed Save.
-          ref={(el) => el?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })}
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-lg bg-status-warning px-4 py-3 text-sm text-status-warning-foreground"
-        >
-          <p className="flex-1">
-            <strong>This product was changed by someone else</strong> since you opened it. Your changes are
-            still below — reload to see the latest version, then apply them again.
-          </p>
-          <Button type="button" size="sm" variant="outline" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        </div>
+        <StaleBanner what="this product" actionLabel="Reload" onAction={() => window.location.reload()} />
       )}
       <FormError error={formError} messages={messages} />
 
       <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Identity</legend>
         {product ? (
-          <div className="grid gap-1.5">
-            <span className="text-sm font-medium">Code</span>
-            <span className="font-mono text-sm leading-8">{product.code}</span>
-            <span className="text-xs text-muted-foreground">A code cannot change: documents quote it.</span>
-          </div>
+          <FixedCode code={product.code} note="A code cannot change: documents quote it." />
         ) : (
           <FormField
             label="Code"
@@ -139,15 +96,7 @@ export function ProductForm({
             description="Letters, digits, - and _. Cannot be changed later."
             error={errors.code?.message}
           >
-            {(field) => (
-              <Input
-                {...field}
-                className="font-mono uppercase"
-                autoComplete="off"
-                autoFocus
-                {...form.register("code")}
-              />
-            )}
+            {(field) => <CodeInput {...field} autoFocus {...form.register("code")} />}
           </FormField>
         )}
         <FormField label="Name" required error={errors.name?.message}>
@@ -228,14 +177,12 @@ export function ProductForm({
 
       <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
         <legend className="px-1 text-sm font-semibold">Stock settings</legend>
-        <div className="flex items-start gap-2 sm:col-span-2">
-          <Checkbox id="batchTracked" className="mt-0.5" {...form.register("batchTracked")} />
-          <label htmlFor="batchTracked" className="text-sm">
-            <span className="font-medium">Batch tracked</span>
-            <span className="block text-xs text-muted-foreground">
-              Stock is kept per batch with an expiry date — for perishables like milk.
-            </span>
-          </label>
+        <div className="sm:col-span-2">
+          <CheckboxField
+            label="Batch tracked"
+            hint="Stock is kept per batch with an expiry date — for perishables like milk."
+            {...form.register("batchTracked")}
+          />
         </div>
         <FormField
           label="Shelf life (days)"
@@ -254,15 +201,12 @@ export function ProductForm({
         </FormField>
       </fieldset>
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending} aria-busy={pending}>
-          {pending && <Loader2Icon className="animate-spin" data-icon="inline-start" />}
-          {product ? "Save changes" : "Create product"}
-        </Button>
-        <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
-          Cancel
-        </Link>
-      </div>
+      <FormActions
+        align="start"
+        submitLabel={product ? "Save changes" : "Create product"}
+        pending={mutation.isPending}
+        cancelHref={orgPath(orgSlug, product ? `/catalog/products/${product.id}` : "/catalog/products")}
+      />
     </form>
   );
 }

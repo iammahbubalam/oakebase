@@ -1,24 +1,18 @@
 import * as z from "zod/mini";
-import { CODE_MAX_LENGTH, CODE_PATTERN, CODE_RULE_MESSAGE } from "@/domain/code";
+import { codeField, requiredText } from "@/data/forms/fields";
+import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 
 /** Mirrors `CreateUomRequest`: a code and a name of at most 50 characters. */
 export const unitFormSchema = z.object({
-  code: z
-    .string()
-    .check(
-      z.trim(),
-      z.minLength(1, "Enter a code."),
-      z.maxLength(CODE_MAX_LENGTH, `At most ${CODE_MAX_LENGTH} characters.`),
-      z.regex(CODE_PATTERN, CODE_RULE_MESSAGE),
-    ),
-  name: z
-    .string()
-    .check(z.trim(), z.minLength(1, "Enter a name."), z.maxLength(50, "At most 50 characters.")),
+  code: codeField(),
+  name: requiredText(50, "Enter a name."),
 });
 
 export type UnitFormValues = z.infer<typeof unitFormSchema>;
 
-export const UNIT_ERROR_FIELDS: Record<string, { field: keyof UnitFormValues; message: string }> = {
+export const UNIT_FORM_FIELDS = ["code", "name"] as const;
+
+export const UNIT_ERROR_FIELDS: Record<string, FieldErrorRule<UnitFormValues>> = {
   "CATALOG.UOM_CODE_TAKEN": {
     field: "code",
     message: "Another unit already uses this code — codes are shared by every organization.",

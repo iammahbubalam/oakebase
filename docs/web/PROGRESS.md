@@ -7,7 +7,7 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | Owner hand-checks the first slice (W-001 … W-034, W-003b, W-084 except W-024/W-025 — all REVIEW). **The Products feature is complete** (list, detail, create, edit, archive, conversions, price). End-to-end tests run against the real backend (`pnpm e2e`, 10 tests). Next: **W-035 … W-039** (organization, branches, warehouses, units, categories), then customers. |
+| Next action | Owner hand-checks the first slice (W-001 … W-034, W-003b, W-084 except W-024/W-025 — all REVIEW). **The Products feature is complete** (list, detail, create, edit, archive, conversions, price). End-to-end tests run against the real backend (`pnpm e2e`, 10 tests). Catalog setup and Organization (company, branches, warehouses) done. Next: **customers (W-040 …)**, then suppliers, then inventory and the sales/purchasing flows. |
 | Last updated | 2026-09-28 |
 | Blocked on | Nothing now. Backend items to carry: Q-B10 (`AccountBalanceView.asOf` nullability), Q-B11 (`/me.organization` without timezone/currency — needed by W-020 for warehouse/branch staff). |
 | Build | `pnpm check` ✓ — lint (boundary + own rules), 33 lint fixtures, generator self-test, typecheck, 239 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ |

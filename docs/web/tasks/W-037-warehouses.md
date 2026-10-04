@@ -1,7 +1,7 @@
 # W-037 — Warehouses
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -75,4 +75,8 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-10-04. `features/organization/warehouses/**`, route `/[org]/organization/warehouses`: list, create /
+edit (name, type, allow negative stock) in a dialog, archive/activate. Types named in business words
+(`WAREHOUSE_TYPES satisfies Record<WarehouseType, …>` — a new backend type is a type error). Turning
+negative stock on shows what it permits and a warning. Per-row manage rights as for branches.
+Checked by `e2e/organization.spec.ts`: create WH-MAIN (Cold storage), then allow negative stock.

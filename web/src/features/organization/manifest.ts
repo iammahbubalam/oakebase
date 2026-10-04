@@ -10,6 +10,7 @@ export const manifest: AreaManifest = {
       icon: "organization",
       permission: "ORGANIZATION.READ",
       description: "Company, branches and warehouses",
+      ready: true,
     }),
   ],
 };

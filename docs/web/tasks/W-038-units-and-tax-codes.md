@@ -1,7 +1,7 @@
 # W-038 — Units of measure and tax codes (global lists)
 
 ## Status
-BACKLOG
+REVIEW — built and checked; waiting for the owner's hand check
 
 ## System
 Feature modules
@@ -76,4 +76,12 @@ Q-14 → decided, ADR-021 (confirm VAT stays hidden)
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-09-29. `features/catalog/units/**` and `tax-codes/**`, routes `/[org]/catalog/units` and
+`/tax-codes`; global keys (`globalKey`) — both lists are deployment-wide. Units: create, rename (no
+archive in the backend). Tax codes: create, edit name / rate (0–100, ≤ 2 decimals — the backend's
+`TaxCode` rule) / price-inclusive; the two ledger accounts are carried over unchanged on edit (the PUT
+replaces them; choosing accounts belongs to the VAT phase). A banner says tax codes are recorded for
+later and no tax is calculated yet (rule A8). Note: this task pointed at ADR-021 for "VAT stays
+hidden", but ADR-021 is about Bangla/dark mode — rule A8 is what applies; the screen is shown only to
+users holding `CATALOG.TAX_CODE_READ`. Checked by `e2e/catalog-setup.spec.ts`: a new unit is offered
+in the product form's base-unit select; rename; tax-code rate validation (150 refused, 7.5 → "7.5%").
