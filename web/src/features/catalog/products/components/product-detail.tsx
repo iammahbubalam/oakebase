@@ -1,5 +1,6 @@
 import { ArchiveIcon } from "lucide-react";
 import Link from "next/link";
+import { DetailField, DetailSection } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { LIFECYCLE_STATUS } from "@/domain/lifecycle-status";
@@ -49,27 +50,27 @@ export function ProductDetail({
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Identity">
-          <Field label="Code" value={product.code} mono />
-          <Field label="Name" value={product.name} />
-          <Field label="Barcode" value={product.barcode} mono />
-          <Field label="Brand" value={product.brand} />
-          <Field label="Manufacturer" value={product.manufacturer} />
-          <Field label="Country of origin" value={product.countryOfOrigin} />
-        </Section>
-        <Section title="Classification">
-          <Field label="Base unit" value={product.unit} />
-          <Field label="Category" value={product.category} />
-          <Field label="Tax code" value={product.taxCode} />
-          <Field label="Net weight" value={product.netWeight} />
-          <Field label="Pack size" value={product.packSize} />
-        </Section>
-        <Section title="Stock settings">
-          <Field
+        <DetailSection title="Identity">
+          <DetailField label="Code" value={product.code} mono />
+          <DetailField label="Name" value={product.name} />
+          <DetailField label="Barcode" value={product.barcode} mono />
+          <DetailField label="Brand" value={product.brand} />
+          <DetailField label="Manufacturer" value={product.manufacturer} />
+          <DetailField label="Country of origin" value={product.countryOfOrigin} />
+        </DetailSection>
+        <DetailSection title="Classification">
+          <DetailField label="Base unit" value={product.unit} />
+          <DetailField label="Category" value={product.category} />
+          <DetailField label="Tax code" value={product.taxCode} />
+          <DetailField label="Net weight" value={product.netWeight} />
+          <DetailField label="Pack size" value={product.packSize} />
+        </DetailSection>
+        <DetailSection title="Stock settings">
+          <DetailField
             label="Batch tracked"
             value={product.batchTracked ? "Yes — stock is kept per batch" : "No"}
           />
-          <Field
+          <DetailField
             label="Shelf life"
             value={
               product.shelfLifeDays === null
@@ -77,14 +78,17 @@ export function ProductDetail({
                 : `${product.shelfLifeDays} day${product.shelfLifeDays === 1 ? "" : "s"}`
             }
           />
-          <Field
+          <DetailField
             label="Reorder point"
             value={product.reorderPoint ? formatQuantity(product.reorderPoint) : null}
           />
-        </Section>
-        <Section title="Variants">
+        </DetailSection>
+        <DetailSection title="Variants">
           {product.parent && (
-            <Field label="Variant of" value={<ProductLinkText link={product.parent} orgSlug={orgSlug} />} />
+            <DetailField
+              label="Variant of"
+              value={<ProductLinkText link={product.parent} orgSlug={orgSlug} />}
+            />
           )}
           {product.variants.length > 0 ? (
             <div className="py-1">
@@ -103,39 +107,17 @@ export function ProductDetail({
           ) : (
             !product.parent && <p className="text-sm text-muted-foreground">No variants.</p>
           )}
-        </Section>
+        </DetailSection>
         {Object.keys(product.attributes).length > 0 && (
-          <Section title="Attributes">
+          <DetailSection title="Attributes">
             {Object.entries(product.attributes).map(([key, value]) => (
-              <Field key={key} label={key} value={value} />
+              <DetailField key={key} label={key} value={value} />
             ))}
-          </Section>
+          </DetailSection>
         )}
       </div>
       {children && <div className="mt-6 grid gap-6 lg:grid-cols-2">{children}</div>}
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-lg border p-4">
-      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      <dl className="divide-y">{children}</dl>
-    </section>
-  );
-}
-
-function Field({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
-  return (
-    <div className="grid grid-cols-[10rem_1fr] gap-2 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      {value === null || value === "" ? (
-        <dd className="text-muted-foreground">—</dd>
-      ) : (
-        <dd className={mono ? "font-mono text-xs leading-5" : undefined}>{value}</dd>
-      )}
-    </div>
   );
 }
 

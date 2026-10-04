@@ -52,7 +52,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-037](W-037-warehouses.md) | Warehouses | Feature modules | P2 | W-035 | REVIEW | src/app/(app)/[org]/organization/warehouses/** | Component: form; mapper |
 | [W-038](W-038-units-and-tax-codes.md) | Units of measure and tax codes (global lists) | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/catalog/{units,tax-codes}/** | Component: list/form |
 | [W-039](W-039-categories.md) | Categories | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/catalog/categories/** | Component: list/form |
-| [W-040](W-040-customers.md) | Customers: list, detail, create, edit, archive, pipeline stage | Feature modules | P2 | W-015, W-027 | BACKLOG | src/app/(app)/[org]/customers/** | Unit: stage → allowed commands (pure, mirrors the backend… |
+| [W-040](W-040-customers.md) | Customers: list, detail, create, edit, archive, pipeline stage | Feature modules | P2 | W-015, W-027 | REVIEW | src/app/(app)/[org]/customers/** | Unit: stage → allowed commands (pure, mirrors the backend… |
 | [W-041](W-041-customer-addresses-contacts.md) | Customer addresses and contacts | Feature modules | P2 | W-022, W-040 | BACKLOG | src/features/customer/customers/components/{addresses,contacts}* | Component: forms |
 | [W-042](W-042-customer-interactions.md) | Customer interaction timeline | Feature modules | P2 | W-020, W-040 | BACKLOG | src/features/customer/customers/components/interactions* | Component: timeline states |
 | [W-043](W-043-suppliers.md) | Suppliers with addresses and contacts | Feature modules | P2 | W-027, W-041 | BACKLOG | src/app/(app)/[org]/suppliers/** | Component + mapper |

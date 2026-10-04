@@ -2,11 +2,11 @@ import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/patterns/page-header";
+import { SearchBox } from "@/components/patterns/search-box.client";
 import { buttonVariants } from "@/components/ui/button";
 import { orgPath } from "@/lib/url/org-path";
 import type { ProductLookups } from "../mappers";
 import type { ProductFilters } from "../schemas";
-import { ProductsSearch } from "./products-search.client";
 import { ProductsTable } from "./products-table.client";
 
 /** The products list screen (W-027): server-rendered header, search and first page. */
@@ -40,7 +40,11 @@ export function ProductsPage({
         }
       />
       <div className="mb-4">
-        <ProductsSearch initial={filters.q} />
+        <SearchBox
+          label="Search products by code or name"
+          placeholder="Search code or name"
+          initial={filters.q}
+        />
       </div>
       <HydrationBoundary state={state}>
         <ProductsTable

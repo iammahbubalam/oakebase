@@ -1,0 +1,40 @@
+import "server-only";
+import { ApiError } from "@/data/api/errors";
+import { serverApi, unwrap } from "@/data/api/server";
+import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
+import { prefetched } from "@/data/query/hydrate";
+import { customersKeys } from "./keys";
+import { toCustomerDetail, toCustomerRow, type CustomerRow } from "./mappers";
+import type { CustomerFilters } from "./schemas";
+
+async function loadCustomersPage(
+  organizationId: string,
+  filters: CustomerFilters,
+  cursor: string | undefined,
+  limit: number,
+): Promise<CursorPage<CustomerRow>> {
+  const page = await unwrap(
+    serverApi.GET("/api/v1/customers", {
+      params: { query: { organizationId, q: filters.q, stage: filters.stage, cursor, limit } },
+    }),
+  );
+  return { items: page.items.map(toCustomerRow), nextCursor: page.nextCursor };
+}
+
+/** The customers list's first page for these filters, prefetched under its key. */
+export async function loadCustomersScreen(organizationId: string, filters: CustomerFilters) {
+  return prefetched((client) =>
+    prefetchCursorList(client, customersKeys.list(organizationId, filters), (cursor, limit) =>
+      loadCustomersPage(organizationId, filters, cursor, limit),
+    ),
+  );
+}
+
+/** One customer; another organization's customer is "not found" here (rule F5). */
+export async function loadCustomer(organizationId: string, id: string) {
+  const view = await unwrap(serverApi.GET("/api/v1/customers/{id}", { params: { path: { id } } }));
+  if (view.organizationId !== organizationId) {
+    throw new ApiError(404, { code: "CUSTOMER.NOT_FOUND", message: "Customer not found" });
+  }
+  return toCustomerDetail(view);
+}

@@ -24,7 +24,7 @@ export function OrganizationSwitcher({
   const queryClient = useQueryClient();
 
   if (options.length <= 1) {
-    return <span className="text-sm text-muted-foreground">{current.name}</span>;
+    return <span className="min-w-0 truncate text-sm text-muted-foreground">{current.name}</span>;
   }
 
   function switchTo(slug: string) {
@@ -37,7 +37,7 @@ export function OrganizationSwitcher({
   return (
     <select
       aria-label="Organization"
-      className="h-8 rounded-md border bg-background px-2 text-sm"
+      className="h-8 min-w-0 flex-1 truncate rounded-md border bg-background px-2 text-sm sm:max-w-xs"
       value={current.slug}
       onChange={(e) => switchTo(e.target.value)}
     >

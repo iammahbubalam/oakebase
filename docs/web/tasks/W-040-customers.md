@@ -1,7 +1,7 @@
 # W-040 — Customers: list, detail, create, edit, archive, pipeline stage
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -86,4 +86,25 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-10-05. `features/customer/customers/**`, routes `/[org]/customers`, `/customers/new`,
+`/customers/[id]`, `/customers/[id]/edit` (big-record pattern: list → detail → edit pages).
+- **List:** cursor list, search (`?q=`) and stage tabs (`?stage=`) as plain server links — Back and
+  refresh keep the filter. The counter's phone lookup is a box on the list (not a separate
+  `/customers/lookup` page): it normalises the number like the backend (`phone.ts`) and opens the
+  customer, or says "No customer with …".
+- **Detail:** identity, commercial terms (credit limit as money in the organization's currency,
+  "No limit" when empty; payment terms, 0 = cash on delivery), pipeline (conversion date in the
+  organization's timezone), notes. Stage buttons only for legal moves (`stageCommands`, a pure mirror
+  of the backend table, unit-tested); if another tab moved the stage first, the backend's
+  `CUSTOMER.INVALID_STAGE_TRANSITION` refreshes the page and says so. Archive/activate via
+  `LifecycleButton`; an archived customer has no Edit and its edit URL redirects to the detail.
+- **Form:** one form for create and edit (`useSubmitForm`); stage chosen only at creation (Lead or
+  Customer); every editable field sent on `PUT` (`EveryField`), `assignedTo` carried over; taken
+  code/BIN/phone/external reference land on their field with the catalog's wording.
+- New shared patterns (second real use): `SearchBox` (products, customers), `DetailSection` /
+  `DetailField` (product, company, customer).
+- Shell fix found while checking at phone width: the organization switcher pushed the top bar to
+  538 px on a 390 px screen on **every** page; it now shrinks and truncates.
+- Checked by `e2e/customers.spec.ts` (5 tests): lead → Qualify → Convert; stage filter survives a
+  refresh; lookup with spaces, and a miss; taken code refused with input kept; edit terms, archive,
+  activate.

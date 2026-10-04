@@ -1,0 +1,13 @@
+import { orgKey } from "@/data/query/keys";
+import type { CustomerFilters } from "./schemas";
+
+/** Cache keys for customers, organization first (rule D5); the list key carries the filters. */
+export const customersKeys = {
+  all: (organizationId: string) => orgKey(organizationId, "customer", "customers"),
+  list: (organizationId: string, filters: CustomerFilters = {}) =>
+    [
+      ...customersKeys.all(organizationId),
+      "list",
+      { ...(filters.q ? { q: filters.q } : {}), ...(filters.stage ? { stage: filters.stage } : {}) },
+    ] as const,
+};

@@ -64,7 +64,8 @@ web/
     │   └── patterns/                proven cross-area patterns: PageHeader, EmptyState, ErrorState,
     │                                LoadMoreFooter, FormField, FormActions, FormError, StaleBanner,
     │                                CodeInput, CheckboxField, FormDialog, ConfirmDialog, LifecycleButton,
-    │                                StatusBadge, MoneyText, DateTimeText
+    │                                StatusBadge, MoneyText, DateTimeText, SearchBox,
+    │                                DetailSection/DetailField
     ├── data/
     │   ├── api/                     browser client · server client [server-only] · errors · auth calls
     │   ├── query/                   QueryClient factory, key helpers, hydration, mutation helper

@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
+import { CustomerDetail } from "@/features/customer";
+import { canManageCustomers, loadCustomer } from "@/features/customer/server";
+
+export const metadata: Metadata = { title: "Customer" };
+
+// Thin on purpose (rule B4): read params, call the area's loader, render its component.
+export default async function CustomerRoute({ params }: PageProps<"/[org]/customers/[id]">) {
+  const { org, id } = await params;
+  const workspace = await attempt(() => loadWorkspace(org));
+  if (!workspace.ok) return null; // the layout shows the error
+  const { session, organization } = workspace.data;
+
+  const customer = await attempt(() => loadCustomer(organization.id, id));
+  if (!customer.ok) return <ErrorState error={customer.error} />;
+  return (
+    <CustomerDetail
+      customer={customer.data}
+      organizationId={organization.id}
+      orgSlug={organization.slug}
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
+      canManage={canManageCustomers(session, organization.id)}
+    />
+  );
+}

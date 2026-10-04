@@ -16,9 +16,9 @@ export function Topbar({
   return (
     <header className="flex h-14 items-center gap-3 border-b px-4">
       {menu}
-      <span className="font-semibold">Oakebase</span>
+      <span className="shrink-0 font-semibold">Oakebase</span>
       {children}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <span className="hidden text-sm text-muted-foreground sm:inline">{displayName}</span>
         <SignOutButton />
       </div>

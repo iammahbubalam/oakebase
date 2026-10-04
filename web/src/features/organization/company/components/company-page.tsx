@@ -1,5 +1,6 @@
 import { Building2Icon, WarehouseIcon } from "lucide-react";
 import Link from "next/link";
+import { DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,15 +38,15 @@ export function CompanyPage({
             <StatusBadge {...LIFECYCLE_STATUS[company.status]} />
           </div>
           <dl className="grid gap-x-6 sm:grid-cols-2">
-            <Field label="Code" value={<span className="font-mono">{company.code}</span>} />
-            <Field label="Legal name" value={company.legalName} />
-            <Field
+            <DetailField label="Code" value={<span className="font-mono">{company.code}</span>} />
+            <DetailField label="Legal name" value={company.legalName} />
+            <DetailField
               label="BIN"
               value={company.bin ? <span className="font-mono">{company.bin}</span> : null}
             />
-            <Field label="Base currency" value={company.baseCurrency} />
-            <Field label="Fiscal year starts" value={monthName(company.fiscalYearStartMonth)} />
-            <Field label="Timezone" value={company.timezone} />
+            <DetailField label="Base currency" value={company.baseCurrency} />
+            <DetailField label="Fiscal year starts" value={monthName(company.fiscalYearStartMonth)} />
+            <DetailField label="Timezone" value={company.timezone} />
           </dl>
         </section>
       )}
@@ -78,14 +79,5 @@ export function CompanyPage({
         )}
       </div>
     </>
-  );
-}
-
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 border-b py-1.5 text-sm last:border-0 sm:[&:nth-last-child(2)]:border-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{value === null || value === "" ? <span className="text-muted-foreground">—</span> : value}</dd>
-    </div>
   );
 }
