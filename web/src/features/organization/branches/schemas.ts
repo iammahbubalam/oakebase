@@ -1,5 +1,13 @@
 import * as z from "zod/mini";
-import { codeField, optionalEmail, optionalText, orNone, requiredText } from "@/data/forms/fields";
+import {
+  codeField,
+  optionalEmail,
+  optionalText,
+  orNone,
+  requiredText,
+  type EveryField,
+} from "@/data/forms/fields";
+import type { components } from "@/generated/schema";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 
 /** Mirrors `CreateBranchRequest` (name ≤ 200, phone ≤ 50, email ≤ 200, address parts). */
@@ -40,7 +48,10 @@ export const BRANCH_ERROR_FIELDS: Record<string, FieldErrorRule<BranchFormValues
  * The request body: every editable field (a PUT replaces the branch); empty means "none". The
  * country is not on the form: an edit keeps the branch's own, a new branch is in Bangladesh.
  */
-export function toBranchRequest(values: BranchFormValues, country: string | null = "BD") {
+export function toBranchRequest(
+  values: BranchFormValues,
+  country: string | null = "BD",
+): EveryField<components["schemas"]["UpdateBranchRequest"]> {
   return {
     name: values.name.trim(),
     phone: orNone(values.phone),

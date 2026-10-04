@@ -202,6 +202,18 @@ const cases = [
     rule: "oakebase/no-cookie-access",
   },
   {
+    name: "a disabled lint rule says why",
+    path: "src/features/sales/orders/__fixture__.ts",
+    code: `// eslint-disable-next-line no-console\nexport const x = 1;\n`,
+    rule: "oakebase/disable-needs-reason",
+  },
+  {
+    name: "control: a disabled lint rule with its reason",
+    path: "src/features/sales/orders/__fixture__.ts",
+    code: `// eslint-disable-next-line no-console -- fixture\nexport const x = 1;\n`,
+    rule: null,
+  },
+  {
     name: "no dangerouslySetInnerHTML",
     path: "src/components/patterns/__fixture__.tsx",
     code: `export function X({ html }: { html: string }) { return <div dangerouslySetInnerHTML={{ __html: html }} />; }\n`,

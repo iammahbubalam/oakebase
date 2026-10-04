@@ -30,7 +30,7 @@ export async function unwrap<T>(promise: Promise<FetchResult<T>>): Promise<T> {
     if (isApiError(error) && error.status === 401 && typeof window !== "undefined") {
       // The session is gone (the proxy already tried to refresh). A full page load, not a client
       // navigation, so every cached query and in-memory state from the old session is dropped.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load is the point: it drops every cached query of the ended session
       window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
     }
     throw error;

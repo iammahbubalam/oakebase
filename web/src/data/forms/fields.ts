@@ -45,3 +45,10 @@ export function optionalEmail(max = 200) {
 export function orNone(value: string): string | undefined {
   return value.trim() || undefined;
 }
+
+/**
+ * A request body that must name **every** field of `T` (values may be `undefined` = "none") — for
+ * `PUT`s, which replace the whole record: forgetting a field is a compile error, not cleared data
+ * (rule W3).
+ */
+export type EveryField<T> = { [K in keyof Required<T>]: T[K] };

@@ -201,6 +201,30 @@ const browserSafeEntry = {
   },
 };
 
+/**
+ * Every `eslint-disable…` comment says why, after ` -- ` (rule J3): a disabled rule without a reason
+ * is a silent hole in the guard rails.
+ */
+const disableNeedsReason = {
+  meta: {
+    type: "problem",
+    messages: { reason: 'Say why the rule is off: "eslint-disable-next-line <rule> -- <reason>" (rule J3).' },
+    schema: [],
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const text = comment.value.trim();
+          if (/^eslint-disable(-next-line|-line)?\b/.test(text) && !/\s--\s*\S/.test(text)) {
+            context.report({ loc: comment.loc, messageId: "reason" });
+          }
+        }
+      },
+    };
+  },
+};
+
 const plugin = {
   meta: { name: "oakebase" },
   rules: {
@@ -211,6 +235,7 @@ const plugin = {
     "no-cookie-access": noCookieAccess,
     "no-server-actions": noServerActions,
     "browser-safe-entry": browserSafeEntry,
+    "disable-needs-reason": disableNeedsReason,
   },
 };
 

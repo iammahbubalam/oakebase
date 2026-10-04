@@ -50,6 +50,6 @@ export function applyBackendFieldErrors(
 function sentence(issue: string): string {
   const text = issue.trim();
   if (!text) return text;
-  const capital = text[0]!.toUpperCase() + text.slice(1);
+  const capital = text.charAt(0).toUpperCase() + text.slice(1);
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }

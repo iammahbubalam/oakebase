@@ -249,7 +249,8 @@ and how hard it is for a future engineer to introduce a bug by accident.
   comment proving it.
 - **J2** `[review]` Model states with discriminated unions and exhaustive `switch` (a `never` check),
   especially for backend status enums.
-- **J3** `[lint]` Lint clean; no disabled lint rule without a written reason on the line.
+- **J3** `[lint]` Lint clean; no disabled lint rule without a written reason on the line
+  (`-- reason`, enforced by `oakebase/disable-needs-reason`).
   `[todo: ci]` Format clean — `pnpm check` runs `format:check` (W-001); CI arrives with W-082.
 - **J4** `[review]` Names say what a thing is in Oakebase's language (`SalesOrderStatusBadge`, not
   `StatusThing`).

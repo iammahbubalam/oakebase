@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { CODE_MAX_LENGTH, CODE_PATTERN, CODE_RULE_MESSAGE } from "@/domain/code";
+import type { EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import type { components } from "@/generated/schema";
 
@@ -72,9 +73,6 @@ export const PRODUCT_FORM_FIELDS = Object.keys(productFormSchema.def.shape) as (
 
 type ProductView = components["schemas"]["ProductView"];
 type UpdateProductRequest = components["schemas"]["UpdateProductRequest"];
-
-/** Every key of `T` must be written (the compiler catches a forgotten field); values may be `undefined`. */
-type EveryField<T> = { [K in keyof Required<T>]: T[K] };
 
 /** An empty form, or one filled from the product being edited. */
 export function productFormDefaults(product?: ProductView): ProductFormValues {

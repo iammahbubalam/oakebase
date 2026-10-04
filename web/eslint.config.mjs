@@ -90,6 +90,7 @@ const boundaries = {
     "no-restricted-imports": entryPointOnly(["server"]),
     "react/no-danger": "error",
     "oakebase/no-server-actions": "error",
+    "oakebase/disable-needs-reason": "error",
   },
 };
 

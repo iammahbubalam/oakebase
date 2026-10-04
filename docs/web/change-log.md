@@ -4,6 +4,7 @@ Newest first. Not a commit log: only changes to structure, process or the contra
 
 | Date | Change | Where |
 |---|---|---|
+| 2026-10-04 | **Engineering rules rewritten** (`architecture/coding-standards.md`): one production rulebook — structure, server/client, reading, writing & forms, errors, security, UI, TypeScript, performance, tests, definition of done — each rule with its enforcement. Audit fixes: a lint-disable without reason, an unproven `!`; new lint rule `oakebase/disable-needs-reason` (J3 now `[lint]`). | `docs/web/architecture/coding-standards.md`, `web/eslint/**` |
 | 2026-10-04 | **Shared form layer.** `useSubmitForm` + `data/forms/fields.ts` + `StaleBanner`, `FormActions`, `CodeInput`/`FixedCode`, `CheckboxField`; all 8 forms moved onto it (−404/+196 lines in the forms, behaviour unchanged: 270 unit + 18 e2e green). | `web/src/**`, `docs/web/architecture/**` |
 | 2026-10-04 | **Organization area (W-035 … W-037).** Company details with timezone/fiscal year, branches with address, warehouses with type and negative stock; per-row manage rights by scope; e2e `organization.spec.ts`. New throwaway DB `oakebase_web_fe2` (demo loaded); its admin password lives in git-ignored `web/e2e/.auth/throwaway-admin.pw`. | `web/**`, `docs/web/**` |
 | 2026-09-29 | **Catalog setup (W-038, W-039).** Categories, units, tax codes; the list + dialog pattern for small master data (`FormDialog`, `LifecycleButton`); shared code rule in `domain/code.ts`; e2e `catalog-setup.spec.ts`. | `web/**`, `docs/web/**` |
