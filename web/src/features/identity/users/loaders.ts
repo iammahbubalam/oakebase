@@ -1,0 +1,37 @@
+import "server-only";
+import type { DehydratedState } from "@tanstack/react-query";
+import { serverApi, unwrap } from "@/data/api/server";
+import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
+import { prefetched } from "@/data/query/hydrate";
+import { usersKeys } from "./keys";
+import { toUserDetail, toUserRow, type UserRow } from "./mappers";
+
+async function loadUsersPage(
+  organizationId: string,
+  cursor: string | undefined,
+  limit: number,
+): Promise<CursorPage<UserRow>> {
+  const page = await unwrap(
+    serverApi.GET("/api/v1/users", {
+      params: { query: { organizationId, cursor, limit } },
+    }),
+  );
+  return { items: page.items.map(toUserRow), nextCursor: page.nextCursor };
+}
+
+export async function loadUsersScreen(organizationId: string): Promise<DehydratedState> {
+  return prefetched((client) =>
+    prefetchCursorList(client, usersKeys.list(organizationId), (cursor, limit) =>
+      loadUsersPage(organizationId, cursor, limit),
+    ),
+  );
+}
+
+export async function loadUser(organizationId: string, id: string): Promise<UserRow> {
+  const view = await unwrap(
+    serverApi.GET("/api/v1/users/{id}", {
+      params: { path: { id }, query: { organizationId } },
+    }),
+  );
+  return toUserDetail(view);
+}

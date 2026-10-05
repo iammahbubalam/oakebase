@@ -10,6 +10,7 @@ export const manifest: AreaManifest = {
       icon: "users",
       permission: "IDENTITY.USER_READ",
       description: "Users, roles and sign-in sessions",
+      ready: true,
     }),
   ],
 };

@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 43 | 43 | 0 | 0 |
+| 86 | 0 | 0 | 44 | 42 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -56,7 +56,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-041](W-041-customer-addresses-contacts.md) | Customer addresses and contacts | Feature modules | P2 | W-022, W-040 | REVIEW | src/features/customer/customers/components/{addresses,contacts}* | Component: forms |
 | [W-042](W-042-customer-interactions.md) | Customer interaction timeline | Feature modules | P2 | W-020, W-040 | REVIEW | src/features/customer/customers/components/interactions* | Component: timeline states |
 | [W-043](W-043-suppliers.md) | Suppliers with addresses and contacts | Feature modules | P2 | W-027, W-041 | REVIEW | src/app/(app)/[org]/suppliers/** | Component + mapper |
-| [W-044](W-044-users.md) | Users: list, create, disable/enable, reset password, end sessions | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/users/** | Component: forms; password field never pre-filled |
+| [W-044](W-044-users.md) | Users: list, create, disable/enable, reset password, end sessions | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/users/** | Component: forms; password field never pre-filled |
 | [W-045](W-045-roles-assignments.md) | Roles and role assignments | Feature modules | P2 | W-010, W-044 | BACKLOG | src/app/(app)/[org]/users/roles/** | Unit: picker grouping from the generated constants; compo… |
 | [W-046](W-046-my-sessions.md) | My sessions | Feature modules | P2 | W-023 | BACKLOG | src/app/(app)/[org]/account/sessions/page.tsx | Component |
 | [W-047](W-047-batches.md) | Batches: list per product, create, block, activate | Feature modules | P2 | W-020, W-028 | BACKLOG | src/features/inventory/** | Component; mapper |

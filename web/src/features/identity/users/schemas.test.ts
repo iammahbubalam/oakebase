@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  changePasswordSchema,
+  createUserDefaults,
+  createUserSchema,
+  toChangePasswordRequest,
+  toCreateUserRequest,
+} from "./schemas";
+
+const valid = { ...createUserDefaults(), username: "jdoe", displayName: "Jane Doe", password: "s3cret!!" };
+
+const firstErrors = (v: typeof valid) => {
+  const out: Record<string, string> = {};
+  for (const i of createUserSchema.safeParse(v).error?.issues ?? []) out[i.path.join(".")] ??= i.message;
+  return out;
+};
+
+describe("createUserSchema", () => {
+  it("accepts valid input", () => {
+    expect(createUserSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("rejects empty username", () => {
+    expect(firstErrors({ ...valid, username: "" }).username).toBe("Enter at least 3 characters.");
+  });
+
+  it("rejects username under 3 chars", () => {
+    expect(firstErrors({ ...valid, username: "ab" }).username).toBe("Enter at least 3 characters.");
+  });
+
+  it("rejects empty displayName", () => {
+    expect(firstErrors({ ...valid, displayName: "" }).displayName).toBe("Enter a display name.");
+  });
+
+  it("rejects empty password", () => {
+    expect(firstErrors({ ...valid, password: "" }).password).toBe("Enter at least 5 characters.");
+  });
+
+  it("rejects password under 5 chars", () => {
+    expect(firstErrors({ ...valid, password: "1234" }).password).toBe("Enter at least 5 characters.");
+  });
+
+  it("rejects username over 50 chars", () => {
+    expect(firstErrors({ ...valid, username: "a".repeat(51) }).username).toBeDefined();
+  });
+});
+
+describe("changePasswordSchema", () => {
+  it("accepts valid input", () => {
+    expect(changePasswordSchema.safeParse({ password: "newpass" }).success).toBe(true);
+  });
+
+  it("rejects empty password", () => {
+    const result = changePasswordSchema.safeParse({ password: "" });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe("toCreateUserRequest", () => {
+  it("trims username and displayName", () => {
+    const body = toCreateUserRequest({
+      username: "  jdoe  ",
+      displayName: "  Jane Doe  ",
+      password: "s3cret!!",
+    });
+    expect(body).toEqual({ username: "jdoe", displayName: "Jane Doe", password: "s3cret!!" });
+  });
+});
+
+describe("toChangePasswordRequest", () => {
+  it("passes password through", () => {
+    expect(toChangePasswordRequest({ password: "newpass" })).toEqual({ password: "newpass" });
+  });
+});
+
+describe("createUserDefaults", () => {
+  it("returns blank values", () => {
+    expect(createUserDefaults()).toEqual({ username: "", displayName: "", password: "" });
+  });
+});

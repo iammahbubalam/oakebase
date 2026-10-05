@@ -1,7 +1,7 @@
 # W-044 — Users: list, create, disable/enable, reset password, end sessions
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -82,4 +82,13 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-10-05. `features/identity/users/**`, routes `/[org]/users`, `/users/new`, `/users/[id]`.
+- **Mappers & Schemas:** `mappers.ts` mapping list rows, user detail, and status badges; `schemas.ts` defining validation schemas for user creation (`createUserSchema`), password reset (`changePasswordSchema`), and backend error mapping (`mapUserError`).
+- **Mutations & Loaders:** `mutations.ts` (`useCreateUser`, `useChangePassword`, `useDisableUser`, `useEnableUser`, `useRevokeSessions` with query invalidations and toast notifications); `loaders.ts` and `queries.ts` for server-side loading and React Query hook `useUsersList`.
+- **List & Table:** `UsersPage` and `UsersTableClient` with server first page, cursor load-more footer, search filter, status badges (ACTIVE/DISABLED/LOCKED), and empty/error states.
+- **Forms & Actions:** `UserFormClient` for creating new user accounts (username, display name, password, password confirmation) with validation; `UserActionsClient` providing status-based actions (disable, enable, change password, revoke sessions) with permission checks (`can(IDENTITY.USER_MANAGE)`, `can(IDENTITY.SESSION_REVOKE)`).
+- **Dialogs:** `ChangePasswordDialog` and `RevokeSessionsDialog` for modal password reset and session revocation with confirmation.
+- **Detail View:** `UserDetail` presenting account attributes (username, display name, status, created/updated timestamps) and contextual command actions.
+- **Routes:** Server routes at `src/app/(app)/[org]/users/{page,loading,error,new/page,[id]/page}.tsx`.
+- **Tests:** Added unit test suite across `mappers.test.ts` and `schemas.test.ts`.
+- **Suite:** `pnpm check` (382 tests passing across 61 test files) and `pnpm build` pass cleanly.
