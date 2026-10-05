@@ -4,6 +4,16 @@ import type { CustomerSource, CustomerStage, PriceCategory } from "./stage";
 
 /** One customer as the backend sends it — generated from the OpenAPI spec, never re-declared. */
 export type CustomerView = components["schemas"]["CustomerView"];
+export type CustomerAddressView = components["schemas"]["CustomerAddressView"];
+export type CustomerContactView = components["schemas"]["CustomerContactView"];
+export type AddressType = components["schemas"]["CreateCustomerAddressRequest"]["addressType"];
+
+export const ADDRESS_TYPE_LABELS: Record<AddressType, string> = {
+  BILLING: "Billing",
+  SHIPPING: "Shipping",
+  REGISTERED: "Registered",
+  OTHER: "Other",
+};
 
 /** One customer as the list shows it. */
 export type CustomerRow = {
@@ -72,5 +82,61 @@ export function toCustomerDetail(view: CustomerView): CustomerDetail {
     status: view.status,
     version: view.version,
     assignedTo: view.assignedTo,
+  };
+}
+
+export type CustomerAddressRow = {
+  id: string;
+  customerId: string;
+  addressType: AddressType;
+  address: components["schemas"]["Address"];
+  formatted: string | null;
+  isDefault: boolean;
+  version: number;
+};
+
+export type CustomerContactRow = {
+  id: string;
+  customerId: string;
+  name: string;
+  designation: string | null;
+  phone: string | null;
+  email: string | null;
+  primary: boolean;
+  version: number;
+};
+
+export function formatCustomerAddress(
+  address: components["schemas"]["Address"] | null | undefined,
+): string | null {
+  if (!address) return null;
+  const parts = [address.line1, address.line2, address.city, address.district, address.postalCode].filter(
+    (p): p is string => Boolean(p && p.trim()),
+  );
+  return parts.length ? parts.join(", ") : null;
+}
+
+export function toCustomerAddressRow(view: CustomerAddressView): CustomerAddressRow {
+  return {
+    id: view.id,
+    customerId: view.customerId,
+    addressType: view.addressType,
+    address: view.address ?? {},
+    formatted: formatCustomerAddress(view.address),
+    isDefault: view.isDefault,
+    version: view.version,
+  };
+}
+
+export function toCustomerContactRow(view: CustomerContactView): CustomerContactRow {
+  return {
+    id: view.id,
+    customerId: view.customerId,
+    name: view.name,
+    designation: view.designation,
+    phone: view.phone,
+    email: view.email,
+    primary: view.primary,
+    version: view.version,
   };
 }

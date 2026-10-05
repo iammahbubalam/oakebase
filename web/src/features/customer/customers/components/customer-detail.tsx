@@ -8,11 +8,13 @@ import { StatusBadge } from "@/components/patterns/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { LIFECYCLE_STATUS } from "@/domain/lifecycle-status";
 import { orgPath } from "@/lib/url/org-path";
-import type { CustomerDetail as Detail } from "../mappers";
+import type { CustomerAddressRow, CustomerContactRow, CustomerDetail as Detail } from "../mappers";
 import { CUSTOMER_SOURCE, CUSTOMER_STAGE, PRICE_CATEGORY } from "../stage";
 import { CustomerActions } from "./customer-actions.client";
+import { CustomerAddresses } from "./customer-addresses";
+import { CustomerContacts } from "./customer-contacts";
 
-/** One customer (W-040): identity, commercial terms, pipeline, notes — and the commands they may use. */
+/** One customer (W-040, W-041): identity, commercial terms, pipeline, notes — and the commands they may use. */
 export function CustomerDetail({
   customer,
   organizationId,
@@ -20,6 +22,8 @@ export function CustomerDetail({
   currency,
   timeZone,
   canManage,
+  addresses = [],
+  contacts = [],
 }: {
   customer: Detail;
   organizationId: string;
@@ -27,6 +31,8 @@ export function CustomerDetail({
   currency: string | null;
   timeZone: string | null;
   canManage: boolean;
+  addresses?: CustomerAddressRow[];
+  contacts?: CustomerContactRow[];
 }) {
   const archived = customer.status === "ARCHIVED";
   return (
@@ -134,6 +140,23 @@ export function CustomerDetail({
             {customer.notes ?? <span className="text-muted-foreground">No notes.</span>}
           </p>
         </DetailSection>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <CustomerAddresses
+          organizationId={organizationId}
+          customerId={customer.id}
+          addresses={addresses}
+          canManage={canManage}
+          archived={archived}
+        />
+        <CustomerContacts
+          organizationId={organizationId}
+          customerId={customer.id}
+          contacts={contacts}
+          canManage={canManage}
+          archived={archived}
+        />
       </div>
     </>
   );

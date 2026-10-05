@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { customerFormDefaults, customerFormSchema, toCustomerRequest } from "./schemas";
+import {
+  CUSTOMER_ADDRESS_FORM_FIELDS,
+  CUSTOMER_CONTACT_FORM_FIELDS,
+  customerAddressFormDefaults,
+  customerAddressFormSchema,
+  customerContactFormDefaults,
+  customerContactFormSchema,
+  customerFormDefaults,
+  customerFormSchema,
+  toCustomerAddressRequest,
+  toCustomerContactRequest,
+  toCustomerRequest,
+} from "./schemas";
 
 const valid = { ...customerFormDefaults(), code: "shop-1", name: "Rahim Store" };
 const firstErrors = (v: typeof valid) => {
@@ -48,5 +60,136 @@ describe("customer form", () => {
       assignedTo: "u9",
       priceCategory: undefined,
     });
+  });
+});
+
+describe("customer address form", () => {
+  it("validates address form and sets defaults", () => {
+    const defaults = customerAddressFormDefaults();
+    expect(defaults).toEqual({
+      addressType: "BILLING",
+      line1: "",
+      line2: "",
+      city: "",
+      district: "",
+      postalCode: "",
+      isDefault: false,
+    });
+    expect(customerAddressFormSchema.safeParse(defaults).success).toBe(true);
+  });
+
+  it("populates defaults from existing address row", () => {
+    const populated = customerAddressFormDefaults({
+      id: "a1",
+      customerId: "c1",
+      addressType: "SHIPPING",
+      address: {
+        line1: "12 Mirpur Road",
+        line2: "Apt 3",
+        city: "Dhaka",
+        district: "Dhaka",
+        postalCode: "1205",
+      },
+      formatted: "12 Mirpur Road, Apt 3, Dhaka, Dhaka, 1205",
+      isDefault: true,
+      version: 1,
+    });
+    expect(populated).toEqual({
+      addressType: "SHIPPING",
+      line1: "12 Mirpur Road",
+      line2: "Apt 3",
+      city: "Dhaka",
+      district: "Dhaka",
+      postalCode: "1205",
+      isDefault: true,
+    });
+  });
+
+  it("builds address request with all required fields", () => {
+    const request = toCustomerAddressRequest({
+      addressType: "SHIPPING",
+      line1: "12 Mirpur Road",
+      line2: "",
+      city: "Dhaka",
+      district: "Dhaka",
+      postalCode: "1205",
+      isDefault: true,
+    });
+    expect(request).toEqual({
+      addressType: "SHIPPING",
+      address: {
+        line1: "12 Mirpur Road",
+        line2: undefined,
+        city: "Dhaka",
+        district: "Dhaka",
+        postalCode: "1205",
+      },
+      isDefault: true,
+      defaultOrFalse: true,
+    });
+    expect(CUSTOMER_ADDRESS_FORM_FIELDS).toContain("addressType");
+  });
+});
+
+describe("customer contact form", () => {
+  it("requires a name", () => {
+    const defaults = customerContactFormDefaults();
+    expect(defaults).toEqual({
+      name: "",
+      designation: "",
+      phone: "",
+      email: "",
+      primary: false,
+    });
+    expect(customerContactFormSchema.safeParse(defaults).success).toBe(false);
+
+    const validContact = { ...defaults, name: "Rahim Uddin" };
+    expect(customerContactFormSchema.safeParse(validContact).success).toBe(true);
+  });
+
+  it("validates phone and email format", () => {
+    const valid = { ...customerContactFormDefaults(), name: "Rahim Uddin" };
+    expect(customerContactFormSchema.safeParse({ ...valid, phone: "123" }).success).toBe(false);
+    expect(customerContactFormSchema.safeParse({ ...valid, phone: "01711-000000" }).success).toBe(true);
+    expect(customerContactFormSchema.safeParse({ ...valid, email: "invalid-email" }).success).toBe(false);
+    expect(customerContactFormSchema.safeParse({ ...valid, email: "rahim@example.com" }).success).toBe(true);
+  });
+
+  it("populates defaults from existing contact row", () => {
+    const populated = customerContactFormDefaults({
+      id: "ct1",
+      customerId: "c1",
+      name: "Rahim Uddin",
+      designation: "Manager",
+      phone: "01711000000",
+      email: "rahim@example.com",
+      primary: true,
+      version: 2,
+    });
+    expect(populated).toEqual({
+      name: "Rahim Uddin",
+      designation: "Manager",
+      phone: "01711000000",
+      email: "rahim@example.com",
+      primary: true,
+    });
+  });
+
+  it("builds contact request with all required fields", () => {
+    const request = toCustomerContactRequest({
+      name: "  Rahim Uddin  ",
+      designation: "Manager",
+      phone: "01711-000 000",
+      email: "",
+      primary: true,
+    });
+    expect(request).toEqual({
+      name: "Rahim Uddin",
+      designation: "Manager",
+      phone: "01711000000",
+      email: undefined,
+      primary: true,
+    });
+    expect(CUSTOMER_CONTACT_FORM_FIELDS).toContain("name");
   });
 });

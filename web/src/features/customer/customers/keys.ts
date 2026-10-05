@@ -10,4 +10,8 @@ export const customersKeys = {
       "list",
       { ...(filters.q ? { q: filters.q } : {}), ...(filters.stage ? { stage: filters.stage } : {}) },
     ] as const,
+  addresses: (organizationId: string, customerId: string) =>
+    [...customersKeys.all(organizationId), customerId, "addresses"] as const,
+  contacts: (organizationId: string, customerId: string) =>
+    [...customersKeys.all(organizationId), customerId, "contacts"] as const,
 };

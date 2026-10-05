@@ -3,7 +3,12 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { CustomerDetail } from "@/features/customer";
-import { canManageCustomers, loadCustomer } from "@/features/customer/server";
+import {
+  canManageCustomers,
+  loadCustomer,
+  loadCustomerAddresses,
+  loadCustomerContacts,
+} from "@/features/customer/server";
 
 export const metadata: Metadata = { title: "Customer" };
 
@@ -14,7 +19,11 @@ export default async function CustomerRoute({ params }: PageProps<"/[org]/custom
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  const customer = await attempt(() => loadCustomer(organization.id, id));
+  const [customer, addresses, contacts] = await Promise.all([
+    attempt(() => loadCustomer(organization.id, id)),
+    attempt(() => loadCustomerAddresses(id)),
+    attempt(() => loadCustomerContacts(id)),
+  ]);
   if (!customer.ok) return <ErrorState error={customer.error} />;
   return (
     <CustomerDetail
@@ -24,6 +33,8 @@ export default async function CustomerRoute({ params }: PageProps<"/[org]/custom
       currency={organization.baseCurrency}
       timeZone={organization.timezone}
       canManage={canManageCustomers(session, organization.id)}
+      addresses={addresses.ok ? addresses.data : []}
+      contacts={contacts.ok ? contacts.data : []}
     />
   );
 }

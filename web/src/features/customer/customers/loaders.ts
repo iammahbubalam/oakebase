@@ -4,7 +4,15 @@ import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
 import { customersKeys } from "./keys";
-import { toCustomerDetail, toCustomerRow, type CustomerRow } from "./mappers";
+import {
+  toCustomerAddressRow,
+  toCustomerContactRow,
+  toCustomerDetail,
+  toCustomerRow,
+  type CustomerAddressRow,
+  type CustomerContactRow,
+  type CustomerRow,
+} from "./mappers";
 import type { CustomerFilters } from "./schemas";
 
 async function loadCustomersPage(
@@ -37,4 +45,22 @@ export async function loadCustomer(organizationId: string, id: string) {
     throw new ApiError(404, { code: "CUSTOMER.NOT_FOUND", message: "Customer not found" });
   }
   return toCustomerDetail(view);
+}
+
+export async function loadCustomerAddresses(customerId: string): Promise<CustomerAddressRow[]> {
+  const addresses = await unwrap(
+    serverApi.GET("/api/v1/customers/{customerId}/addresses", {
+      params: { path: { customerId } },
+    }),
+  );
+  return addresses.map(toCustomerAddressRow);
+}
+
+export async function loadCustomerContacts(customerId: string): Promise<CustomerContactRow[]> {
+  const contacts = await unwrap(
+    serverApi.GET("/api/v1/customers/{customerId}/contacts", {
+      params: { path: { customerId } },
+    }),
+  );
+  return contacts.map(toCustomerContactRow);
 }

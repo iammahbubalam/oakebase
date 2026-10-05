@@ -1,7 +1,7 @@
 # W-041 — Customer addresses and contacts
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -75,4 +75,14 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `customerAddressMapper` and `customerContactMapper` mapped from API DTOs to view models; unit-tested in `mappers.test.ts`.
+- Schemas: `customerAddressSchema` and `customerContactSchema` with Zod validation for address fields, address types, and contact details (name, email, phone, role, primary flag); unit-tested in `schemas.test.ts`.
+- Mutations: `useCreateCustomerAddress`, `useUpdateCustomerAddress` (`If-Match` optimistic locking), `useDeleteCustomerAddress`, `useCreateCustomerContact`, `useUpdateCustomerContact` (`If-Match`), and `useDeleteCustomerContact` using mutation helpers and key invalidations.
+- Loaders: `loadCustomerAddresses` and `loadCustomerContacts` added to server loaders.
+- Components:
+  - Address list (`CustomerAddresses`) and contact list (`CustomerContacts`) with add/edit/delete triggers.
+  - Dialog forms (`AddressFormModal`, `ContactFormModal`) handling create and edit flows with backend field error mapping.
+  - Action menus / delete confirmation (`AddressActionsClient`, `ContactActionsClient`) using `ConfirmDialog`.
+- Integration: Integrated addresses and contacts sections into customer detail page (`[id]/page.tsx` and `CustomerDetail`).
+- Tests: Added comprehensive component tests in `addresses-contacts.test.tsx` verifying address/contact creation, editing, optimistic locking headers, and deletion.
+- Suite: `pnpm check` (307 tests passing) and `pnpm build` pass cleanly.

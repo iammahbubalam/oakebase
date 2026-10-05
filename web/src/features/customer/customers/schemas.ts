@@ -1,7 +1,15 @@
 import * as z from "zod/mini";
-import { codeField, optionalText, orNone, requiredText, type EveryField } from "@/data/forms/fields";
+import {
+  codeField,
+  optionalEmail,
+  optionalText,
+  orNone,
+  requiredText,
+  type EveryField,
+} from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import type { components } from "@/generated/schema";
+import type { CustomerAddressRow, CustomerContactRow } from "./mappers";
 import { isValidPhone, normalizePhone } from "./phone";
 import { CUSTOMER_SOURCE, CUSTOMER_STAGE, PRICE_CATEGORY, type CustomerStage } from "./stage";
 
@@ -143,5 +151,109 @@ export function customerFormDefaults(customer?: {
     creditLimit: customer?.creditLimit ? customer.creditLimit.replace(/\.?0+$/, "") : "",
     paymentTermsDays: customer?.paymentTermsDays != null ? String(customer.paymentTermsDays) : "",
     notes: customer?.notes ?? "",
+  };
+}
+
+const ADDRESS_TYPES = ["BILLING", "SHIPPING", "REGISTERED", "OTHER"] as const;
+
+export const customerAddressFormSchema = z.object({
+  addressType: z.enum(ADDRESS_TYPES),
+  line1: optionalText(200),
+  line2: optionalText(200),
+  city: optionalText(100),
+  district: optionalText(100),
+  postalCode: optionalText(20),
+  isDefault: z.boolean(),
+});
+
+export type CustomerAddressFormValues = z.infer<typeof customerAddressFormSchema>;
+
+export const CUSTOMER_ADDRESS_FORM_FIELDS = [
+  "addressType",
+  "line1",
+  "line2",
+  "city",
+  "district",
+  "postalCode",
+  "isDefault",
+] as const;
+
+export const CUSTOMER_ADDRESS_ERROR_FIELDS: Record<string, FieldErrorRule<CustomerAddressFormValues>> = {};
+
+export function customerAddressFormDefaults(address?: CustomerAddressRow | null): CustomerAddressFormValues {
+  return {
+    addressType: address?.addressType ?? "BILLING",
+    line1: address?.address?.line1 ?? "",
+    line2: address?.address?.line2 ?? "",
+    city: address?.address?.city ?? "",
+    district: address?.address?.district ?? "",
+    postalCode: address?.address?.postalCode ?? "",
+    isDefault: address?.isDefault ?? false,
+  };
+}
+
+type CreateCustomerAddressRequest = components["schemas"]["CreateCustomerAddressRequest"];
+type UpdateCustomerAddressRequest = components["schemas"]["UpdateCustomerAddressRequest"];
+
+export function toCustomerAddressRequest(
+  values: CustomerAddressFormValues,
+): EveryField<CreateCustomerAddressRequest & UpdateCustomerAddressRequest> {
+  return {
+    addressType: values.addressType,
+    address: {
+      line1: orNone(values.line1),
+      line2: orNone(values.line2),
+      city: orNone(values.city),
+      district: orNone(values.district),
+      postalCode: orNone(values.postalCode),
+    },
+    isDefault: values.isDefault,
+    defaultOrFalse: values.isDefault,
+  };
+}
+
+export const customerContactFormSchema = z.object({
+  name: requiredText(200, "Enter a name."),
+  designation: optionalText(100),
+  phone: z
+    .string()
+    .check(z.maxLength(50), z.refine(isValidPhone, "6 to 15 digits, e.g. 01711-000000 or +8801711000000.")),
+  email: optionalEmail(200),
+  primary: z.boolean(),
+});
+
+export type CustomerContactFormValues = z.infer<typeof customerContactFormSchema>;
+
+export const CUSTOMER_CONTACT_FORM_FIELDS = ["name", "designation", "phone", "email", "primary"] as const;
+
+export const CUSTOMER_CONTACT_ERROR_FIELDS: Record<string, FieldErrorRule<CustomerContactFormValues>> = {
+  "CUSTOMER.PHONE_INVALID": {
+    field: "phone",
+    message: "The phone number must be 6 to 15 digits, optionally starting with +.",
+  },
+};
+
+export function customerContactFormDefaults(contact?: CustomerContactRow | null): CustomerContactFormValues {
+  return {
+    name: contact?.name ?? "",
+    designation: contact?.designation ?? "",
+    phone: contact?.phone ?? "",
+    email: contact?.email ?? "",
+    primary: contact?.primary ?? false,
+  };
+}
+
+type CreateCustomerContactRequest = components["schemas"]["CreateCustomerContactRequest"];
+type UpdateCustomerContactRequest = components["schemas"]["UpdateCustomerContactRequest"];
+
+export function toCustomerContactRequest(
+  values: CustomerContactFormValues,
+): EveryField<CreateCustomerContactRequest & UpdateCustomerContactRequest> {
+  return {
+    name: values.name.trim(),
+    designation: orNone(values.designation),
+    phone: normalizePhone(values.phone) ?? undefined,
+    email: orNone(values.email),
+    primary: values.primary,
   };
 }
