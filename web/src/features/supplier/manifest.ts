@@ -10,6 +10,7 @@ export const manifest: AreaManifest = {
       icon: "suppliers",
       permission: "SUPPLIER.READ",
       description: "Suppliers and their statements",
+      ready: true,
     }),
   ],
 };

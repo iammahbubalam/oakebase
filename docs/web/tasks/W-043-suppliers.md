@@ -1,7 +1,7 @@
 # W-043 — Suppliers with addresses and contacts
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -86,4 +86,13 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+2026-10-05. `features/supplier/suppliers/**`, routes `/[org]/suppliers`, `/suppliers/new`, `/suppliers/[id]`, `/suppliers/[id]/edit`.
+- **Mappers & Schemas:** `mappers.ts` mapping list rows, supplier detail, address and contact views, and select options; `schemas.ts` defining validation schemas for supplier create/edit, supplier address, and supplier contact forms with phone normalization and backend error mapping.
+- **Mutations & Loaders:** `mutations.ts` (`useCreateSupplier`, `useUpdateSupplier` with `If-Match`, `useArchiveSupplier`, `useActivateSupplier`, address & contact CRUD mutations with `If-Match` versioning, key invalidations and idempotency support); `loaders.ts` and `queries.ts` for server-side loading and React Query hooks (`useSuppliersList`, `useSupplierAddresses`, `useSupplierContacts`).
+- **List & Table:** `SuppliersPage` and `SuppliersTableClient` with server first page, cursor load-more footer, search box query parameter (`?q=`), status badges, and empty/error states.
+- **Forms & Actions:** `SupplierFormClient` for create and edit flows with optimistic locking and field error integration; `SupplierActionsClient` for archive/activate commands with confirmation.
+- **Addresses & Contacts:** `SupplierAddresses`, `SupplierContacts`, `AddressFormModal`, `ContactFormModal`, `AddressActionsClient`, and `ContactActionsClient` supporting child row CRUD with dialogs and `ConfirmDialog` delete confirmations.
+- **Detail Integration:** Integrated `SupplierDetail` page displaying identity, commercial terms (payment terms, tax number / BIN), notes, actions, addresses, and contacts tabs/sections.
+- **Routes:** Server routes at `src/app/(app)/[org]/suppliers/{page,loading,error,new/page,[id]/page,[id]/edit/page}.tsx`.
+- **Tests:** Added comprehensive test suite across `mappers.test.ts`, `schemas.test.ts`, `suppliers-table.test.tsx`, `supplier-form.test.tsx`, and `addresses-contacts.test.tsx`.
+- **Suite:** `pnpm check` (365 tests passing across 59 test files) and `pnpm build` pass cleanly.
