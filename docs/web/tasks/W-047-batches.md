@@ -1,7 +1,7 @@
 # W-047 — Batches: list per product, create, block, activate
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -73,4 +73,15 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: Added `toBatchRow`, `BATCH_STATUS` (`ACTIVE`, `EXPIRED`, `BLOCKED`) with tone mapping; unit-tested in `mappers.test.ts`.
+- Schemas: Added `batchFormSchema` with date comparison refinement (expiry >= manufacture date) and `INVENTORY.BATCH_NO_TAKEN` error mapping; unit-tested in `schemas.test.ts`.
+- Cache keys & mutations: `batchesKeys.list`, `useCreateBatch` with idempotency key, `useSetBatchStatus` (block/activate).
+- Queries & Loaders: `fetchBatchesPage` with `includeInactive` cursor pagination; `loadBatchesScreen` server prefetch loader.
+- Policies: `canReadInventory`, `canAdjustInventory`.
+- UI Components:
+  - `<BatchForm>`: create batch modal form with batch number, manufacture date, and expiry date.
+  - `<AddBatchButton>` & `<ToggleBatchStatusButton>`: interactive actions with Block confirmation dialog (`ConfirmDialog`) and Activate action.
+  - `<BatchesList>`: cursor list with "Show inactive & blocked" toggle and `<LoadMoreFooter>`.
+  - `<ProductBatches>`: server card with hydration boundary.
+- Integration: Rendered `<ProductBatches>` in `ProductDetail` (`src/app/(app)/[org]/catalog/products/[id]/page.tsx`) when `product.batchTracked && canReadInventory`.
+- Verification: Component tests in `batches.test.tsx`, `pnpm check` (427 tests passing across 71 files), and `pnpm build` passed with zero errors.

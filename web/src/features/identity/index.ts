@@ -7,3 +7,4 @@ export { RolesPage } from "./roles/components/roles-page";
 export { RoleDetail } from "./roles/components/role-detail";
 export { RoleForm } from "./roles/components/role-form.client";
 export { UserAssignments } from "./roles/components/user-assignments";
+export { SessionsPage } from "./sessions/components/sessions-page";

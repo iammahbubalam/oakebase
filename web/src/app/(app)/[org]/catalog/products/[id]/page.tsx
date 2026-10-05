@@ -12,6 +12,8 @@ import {
   canReadPrice,
   loadProductDetail,
 } from "@/features/catalog/server";
+import { ProductBatches } from "@/features/inventory";
+import { canAdjustInventory, canReadInventory, loadBatchesScreen } from "@/features/inventory/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Product" };
@@ -24,8 +26,16 @@ export default async function ProductRoute({ params }: PageProps<"/[org]/catalog
   const { session, organization } = workspace.data;
   const mayManage = canManageProducts(session, organization.id);
   const mayReadPrice = canReadPrice(session, organization.id);
+  const mayReadInventory = canReadInventory(session, organization.id);
 
-  const loaded = await attempt(() => loadProductDetail(organization.id, id, { withPrice: mayReadPrice }));
+  const [loaded, batchesState] = await Promise.all([
+    attempt(() => loadProductDetail(organization.id, id, { withPrice: mayReadPrice })),
+    attempt(async () => {
+      if (!mayReadInventory) return null;
+      return loadBatchesScreen(organization.id, id);
+    }),
+  ]);
+
   if (!loaded.ok) return <ErrorState error={loaded.error} />;
   const { product, conversions, price, units, baseUomId } = loaded.data;
   const archived = product.status === "ARCHIVED";
@@ -67,6 +77,14 @@ export default async function ProductRoute({ params }: PageProps<"/[org]/catalog
           price={price}
           currency={organization.baseCurrency}
           canManage={canManagePrice(session, organization.id) && !archived}
+        />
+      )}
+      {product.batchTracked && mayReadInventory && batchesState.ok && batchesState.data && (
+        <ProductBatches
+          organizationId={organization.id}
+          productId={product.id}
+          state={batchesState.data}
+          canAdjust={canAdjustInventory(session, organization.id) && !archived}
         />
       )}
     </ProductDetail>

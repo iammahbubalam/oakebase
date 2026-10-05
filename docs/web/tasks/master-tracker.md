@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 45 | 41 | 0 | 0 |
+| 86 | 0 | 0 | 47 | 39 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -58,8 +58,8 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-043](W-043-suppliers.md) | Suppliers with addresses and contacts | Feature modules | P2 | W-027, W-041 | REVIEW | src/app/(app)/[org]/suppliers/** | Component + mapper |
 | [W-044](W-044-users.md) | Users: list, create, disable/enable, reset password, end sessions | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/users/** | Component: forms; password field never pre-filled |
 | [W-045](W-045-roles-assignments.md) | Roles and role assignments | Feature modules | P2 | W-010, W-044 | REVIEW | src/app/(app)/[org]/users/roles/** | Unit: picker grouping from the generated constants; compo… |
-| [W-046](W-046-my-sessions.md) | My sessions | Feature modules | P2 | W-023 | BACKLOG | src/app/(app)/[org]/account/sessions/page.tsx | Component |
-| [W-047](W-047-batches.md) | Batches: list per product, create, block, activate | Feature modules | P2 | W-020, W-028 | BACKLOG | src/features/inventory/** | Component; mapper |
+| [W-046](W-046-my-sessions.md) | My sessions | Feature modules | P2 | W-023 | REVIEW | src/app/(app)/[org]/account/sessions/page.tsx | Component |
+| [W-047](W-047-batches.md) | Batches: list per product, create, block, activate | Feature modules | P2 | W-020, W-028 | REVIEW | src/features/inventory/** | Component; mapper |
 | [W-048](W-048-stock-adjustments.md) | Stock adjustment | Feature modules | P2 | W-013, W-020, W-037, W-047 | BACKLOG | src/app/(app)/[org]/inventory/adjustments/new/page.tsx | Component: reason list filtered by direction; same key on… |
 | [W-049](W-049-stock-transfers.md) | Stock transfer between warehouses | Feature modules | P2 | W-048 | BACKLOG | src/app/(app)/[org]/inventory/transfers/new/page.tsx | Component |
 | [W-050](W-050-stock-movements.md) | Stock movement ledger | Feature modules | P2 | W-048 | BACKLOG | src/app/(app)/[org]/inventory/movements/page.tsx | Component |

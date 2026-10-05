@@ -1,7 +1,7 @@
 # W-046 — My sessions
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -70,4 +70,12 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: Implemented `toMySessionRow` and `truncateDeviceId` to safely display user agent devices; unit-tested in `mappers.test.ts`.
+- Cache keys & mutations: `mySessionsKeys.all`, `useEndSession` mutation with cache invalidation and `refresh: true`.
+- Server loader: `loadMySessions` retrieving session list from `/api/v1/me/sessions`.
+- UI Components:
+  - `<EndSessionButton>`: confirmation dialog (`ConfirmDialog`) for terminating a session.
+  - `<SessionsPage>`: server-rendered list of active sessions with device names, IP addresses (`lastSeenFrom`), sign-in time, and last active timestamp.
+- Topbar navigation: Linked user display name in `<Topbar>` directly to `/[org]/account/sessions`.
+- App routes: Created `src/app/(app)/[org]/account/sessions/page.tsx`, `loading.tsx`, `error.tsx`.
+- Verification: Component tests in `sessions.test.tsx`, `pnpm check` (417 tests passing across 68 files), and `pnpm build` passed with zero errors.

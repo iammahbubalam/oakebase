@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { orgPath } from "@/lib/url/org-path";
 import { SignOutButton } from "./sign-out-button.client";
 
 /**
@@ -6,10 +8,12 @@ import { SignOutButton } from "./sign-out-button.client";
  */
 export function Topbar({
   displayName,
+  orgSlug,
   menu,
   children,
 }: {
   displayName: string;
+  orgSlug?: string;
   menu?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -19,7 +23,17 @@ export function Topbar({
       <span className="shrink-0 font-semibold">Oakebase</span>
       {children}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <span className="hidden text-sm text-muted-foreground sm:inline">{displayName}</span>
+        {orgSlug ? (
+          <Link
+            href={orgPath(orgSlug, "/account/sessions")}
+            className="hidden text-sm text-muted-foreground hover:text-foreground hover:underline sm:inline"
+            title="My sessions"
+          >
+            {displayName}
+          </Link>
+        ) : (
+          <span className="hidden text-sm text-muted-foreground sm:inline">{displayName}</span>
+        )}
         <SignOutButton />
       </div>
     </header>

@@ -41,6 +41,7 @@ export default async function OrganizationLayout({ children, params }: LayoutPro
       <div className="flex min-h-screen flex-col">
         <Topbar
           displayName={session.displayName}
+          orgSlug={organization.slug}
           menu={<MobileMenu entries={menu} orgSlug={organization.slug} />}
         >
           <OrganizationSwitcher
