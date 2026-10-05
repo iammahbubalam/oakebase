@@ -14,4 +14,6 @@ export const customersKeys = {
     [...customersKeys.all(organizationId), customerId, "addresses"] as const,
   contacts: (organizationId: string, customerId: string) =>
     [...customersKeys.all(organizationId), customerId, "contacts"] as const,
+  interactions: (organizationId: string, customerId: string) =>
+    [...customersKeys.all(organizationId), customerId, "interactions"] as const,
 };

@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   ADDRESS_TYPE_LABELS,
+  INTERACTION_TYPE_LABELS,
   formatCustomerAddress,
   toCustomerAddressRow,
   toCustomerContactRow,
   toCustomerDetail,
+  toCustomerInteractionRow,
   toCustomerRow,
   type CustomerAddressView,
   type CustomerContactView,
+  type CustomerInteractionView,
   type CustomerView,
 } from "./mappers";
 
@@ -57,6 +60,15 @@ const contactView: CustomerContactView = {
   phone: "01711000000",
   email: "rahim@example.com",
   primary: true,
+  version: 1,
+};
+
+const interactionView: CustomerInteractionView = {
+  id: "i1",
+  customerId: "c1",
+  interactionType: "CALL",
+  occurredAt: "2026-10-05T10:00:00Z",
+  notes: "Discussed order requirements",
   version: 1,
 };
 
@@ -122,6 +134,27 @@ describe("customer mappers", () => {
       BILLING: "Billing",
       SHIPPING: "Shipping",
       REGISTERED: "Registered",
+      OTHER: "Other",
+    });
+  });
+
+  it("maps customer interaction row", () => {
+    expect(toCustomerInteractionRow(interactionView)).toEqual({
+      id: "i1",
+      customerId: "c1",
+      interactionType: "CALL",
+      occurredAt: "2026-10-05T10:00:00Z",
+      notes: "Discussed order requirements",
+      version: 1,
+    });
+  });
+
+  it("has labels for all interaction types", () => {
+    expect(INTERACTION_TYPE_LABELS).toEqual({
+      VISIT: "Visit",
+      CALL: "Call",
+      EMAIL: "Email",
+      MEETING: "Meeting",
       OTHER: "Other",
     });
   });

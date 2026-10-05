@@ -6,8 +6,11 @@ export { AddressForm } from "./customers/components/address-form.client";
 export { CustomerAddresses } from "./customers/components/customer-addresses";
 export { ContactForm } from "./customers/components/contact-form.client";
 export { CustomerContacts } from "./customers/components/customer-contacts";
+export { InteractionForm } from "./customers/components/interaction-form.client";
+export { CustomerInteractions } from "./customers/components/customer-interactions";
 export {
   customerAddressFormDefaults,
   customerContactFormDefaults,
+  customerInteractionFormDefaults,
   customerFormDefaults,
 } from "./customers/schemas";

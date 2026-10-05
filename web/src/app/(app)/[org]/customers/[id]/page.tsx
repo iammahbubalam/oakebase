@@ -8,6 +8,7 @@ import {
   loadCustomer,
   loadCustomerAddresses,
   loadCustomerContacts,
+  loadCustomerInteractions,
 } from "@/features/customer/server";
 
 export const metadata: Metadata = { title: "Customer" };
@@ -19,10 +20,11 @@ export default async function CustomerRoute({ params }: PageProps<"/[org]/custom
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  const [customer, addresses, contacts] = await Promise.all([
+  const [customer, addresses, contacts, interactions] = await Promise.all([
     attempt(() => loadCustomer(organization.id, id)),
     attempt(() => loadCustomerAddresses(id)),
     attempt(() => loadCustomerContacts(id)),
+    attempt(() => loadCustomerInteractions(organization.id, id)),
   ]);
   if (!customer.ok) return <ErrorState error={customer.error} />;
   return (
@@ -35,6 +37,7 @@ export default async function CustomerRoute({ params }: PageProps<"/[org]/custom
       canManage={canManageCustomers(session, organization.id)}
       addresses={addresses.ok ? addresses.data : []}
       contacts={contacts.ok ? contacts.data : []}
+      interactionsState={interactions.ok ? interactions.data : undefined}
     />
   );
 }

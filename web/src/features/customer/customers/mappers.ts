@@ -6,7 +6,17 @@ import type { CustomerSource, CustomerStage, PriceCategory } from "./stage";
 export type CustomerView = components["schemas"]["CustomerView"];
 export type CustomerAddressView = components["schemas"]["CustomerAddressView"];
 export type CustomerContactView = components["schemas"]["CustomerContactView"];
+export type CustomerInteractionView = components["schemas"]["CustomerInteractionView"];
 export type AddressType = components["schemas"]["CreateCustomerAddressRequest"]["addressType"];
+export type InteractionType = components["schemas"]["CreateCustomerInteractionRequest"]["interactionType"];
+
+export const INTERACTION_TYPE_LABELS: Record<InteractionType, string> = {
+  VISIT: "Visit",
+  CALL: "Call",
+  EMAIL: "Email",
+  MEETING: "Meeting",
+  OTHER: "Other",
+};
 
 export const ADDRESS_TYPE_LABELS: Record<AddressType, string> = {
   BILLING: "Billing",
@@ -137,6 +147,26 @@ export function toCustomerContactRow(view: CustomerContactView): CustomerContact
     phone: view.phone,
     email: view.email,
     primary: view.primary,
+    version: view.version,
+  };
+}
+
+export type CustomerInteractionRow = {
+  id: string;
+  customerId: string;
+  interactionType: InteractionType;
+  occurredAt: string;
+  notes: string | null;
+  version: number;
+};
+
+export function toCustomerInteractionRow(view: CustomerInteractionView): CustomerInteractionRow {
+  return {
+    id: view.id,
+    customerId: view.customerId,
+    interactionType: view.interactionType,
+    occurredAt: view.occurredAt,
+    notes: view.notes,
     version: view.version,
   };
 }

@@ -5,9 +5,11 @@ import { customersKeys } from "./keys";
 import {
   toCustomerAddressRequest,
   toCustomerContactRequest,
+  toCustomerInteractionRequest,
   toCustomerRequest,
   type CustomerAddressFormValues,
   type CustomerContactFormValues,
+  type CustomerInteractionFormValues,
   type CustomerFormValues,
 } from "./schemas";
 import type { StageCommand } from "./stage";
@@ -192,6 +194,71 @@ export function useDeleteCustomerContact(organizationId: string, customerId: str
       ),
     invalidates: () => [
       customersKeys.contacts(organizationId, customerId),
+      customersKeys.all(organizationId),
+    ],
+    refresh: true,
+  });
+}
+
+export function useCreateCustomerInteraction(
+  organizationId: string,
+  customerId: string,
+  timeZone: string | null = null,
+) {
+  return useApiMutation({
+    call: (values: CustomerInteractionFormValues, { idempotencyKey }) =>
+      unwrap(
+        api.POST("/api/v1/customers/{customerId}/interactions", {
+          params: {
+            path: { customerId },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          body: toCustomerInteractionRequest(values, timeZone),
+        }),
+      ),
+    invalidates: () => [
+      customersKeys.interactions(organizationId, customerId),
+      customersKeys.all(organizationId),
+    ],
+    refresh: true,
+  });
+}
+
+export function useUpdateCustomerInteraction(
+  organizationId: string,
+  customerId: string,
+  interaction: { id: string; version: number },
+  timeZone: string | null = null,
+) {
+  return useApiMutation({
+    call: (values: CustomerInteractionFormValues) =>
+      unwrap(
+        api.PUT("/api/v1/customers/{customerId}/interactions/{interactionId}", {
+          params: {
+            path: { customerId, interactionId: interaction.id },
+            header: { "If-Match": ifMatch(interaction.version) },
+          },
+          body: toCustomerInteractionRequest(values, timeZone),
+        }),
+      ),
+    invalidates: () => [
+      customersKeys.interactions(organizationId, customerId),
+      customersKeys.all(organizationId),
+    ],
+    refresh: true,
+  });
+}
+
+export function useDeleteCustomerInteraction(organizationId: string, customerId: string) {
+  return useApiMutation({
+    call: (interactionId: string) =>
+      unwrap(
+        api.DELETE("/api/v1/customers/{customerId}/interactions/{interactionId}", {
+          params: { path: { customerId, interactionId } },
+        }),
+      ),
+    invalidates: () => [
+      customersKeys.interactions(organizationId, customerId),
       customersKeys.all(organizationId),
     ],
     refresh: true,

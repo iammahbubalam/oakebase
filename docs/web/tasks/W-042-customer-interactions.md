@@ -1,7 +1,7 @@
 # W-042 — Customer interaction timeline
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -72,4 +72,14 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toCustomerInteractionRow` and `INTERACTION_TYPE_LABELS` mapped from API DTOs to view models; unit-tested in `mappers.test.ts`.
+- Schemas: `customerInteractionSchema`, `CUSTOMER_INTERACTION_FORM_FIELDS`, and `toCustomerInteractionDefaults` with Zod validation, timezone conversion (org local datetime to ISO), and request builder; unit-tested in `schemas.test.ts`.
+- Mutations: `useCreateCustomerInteraction` (with optional `Idempotency-Key`), `useUpdateCustomerInteraction` (`If-Match` optimistic locking), and `useDeleteCustomerInteraction` using mutation helpers and key invalidations.
+- Loaders & Queries: `loadCustomerInteractions` added to server loaders (hydrated prefetch) and `customerInteractionsQuery` in queries for cursor-based pagination.
+- Components:
+  - Timeline component (`InteractionsTimeline`) implementing cursor-paged list, load-more footer, type badges, formatted datetime in organization timezone, and empty states.
+  - Dialog form (`InteractionForm`) handling create and edit flows with timezone-aware datetime picker, interaction type selector, and backend field error mapping.
+  - Action buttons (`LogInteractionButton`, `InteractionActions`) supporting edit dialogs and delete confirmations with `ConfirmDialog`.
+- Integration: Integrated interactions timeline tab/section into customer detail page (`[id]/page.tsx` and `CustomerDetail`).
+- Tests: Added comprehensive component tests in `interactions.test.tsx` verifying interaction creation with Idempotency-Key, editing with If-Match header, deletion, empty state, permission hiding, and cursor pagination / load more.
+- Suite: `pnpm check` (321 tests passing) and `pnpm build` pass cleanly.

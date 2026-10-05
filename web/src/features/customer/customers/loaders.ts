@@ -1,4 +1,5 @@
 import "server-only";
+import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
@@ -8,6 +9,7 @@ import {
   toCustomerAddressRow,
   toCustomerContactRow,
   toCustomerDetail,
+  toCustomerInteractionRow,
   toCustomerRow,
   type CustomerAddressRow,
   type CustomerContactRow,
@@ -63,4 +65,27 @@ export async function loadCustomerContacts(customerId: string): Promise<Customer
     }),
   );
   return contacts.map(toCustomerContactRow);
+}
+
+export async function loadCustomerInteractions(
+  organizationId: string,
+  customerId: string,
+): Promise<DehydratedState> {
+  return prefetched((client) =>
+    prefetchCursorList(
+      client,
+      customersKeys.interactions(organizationId, customerId),
+      async (cursor, limit) => {
+        const page = await unwrap(
+          serverApi.GET("/api/v1/customers/{customerId}/interactions", {
+            params: { path: { customerId }, query: { cursor, limit } },
+          }),
+        );
+        return {
+          items: (page.items ?? []).map(toCustomerInteractionRow),
+          nextCursor: page.nextCursor ?? null,
+        };
+      },
+    ),
+  );
 }

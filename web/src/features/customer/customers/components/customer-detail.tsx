@@ -1,3 +1,4 @@
+import type { DehydratedState } from "@tanstack/react-query";
 import { ArchiveIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { DetailField, DetailSection } from "@/components/patterns/detail-section";
@@ -13,8 +14,9 @@ import { CUSTOMER_SOURCE, CUSTOMER_STAGE, PRICE_CATEGORY } from "../stage";
 import { CustomerActions } from "./customer-actions.client";
 import { CustomerAddresses } from "./customer-addresses";
 import { CustomerContacts } from "./customer-contacts";
+import { CustomerInteractions } from "./customer-interactions";
 
-/** One customer (W-040, W-041): identity, commercial terms, pipeline, notes — and the commands they may use. */
+/** One customer (W-040, W-041, W-042): identity, commercial terms, pipeline, notes — and the commands they may use. */
 export function CustomerDetail({
   customer,
   organizationId,
@@ -24,6 +26,7 @@ export function CustomerDetail({
   canManage,
   addresses = [],
   contacts = [],
+  interactionsState,
 }: {
   customer: Detail;
   organizationId: string;
@@ -33,6 +36,7 @@ export function CustomerDetail({
   canManage: boolean;
   addresses?: CustomerAddressRow[];
   contacts?: CustomerContactRow[];
+  interactionsState?: DehydratedState;
 }) {
   const archived = customer.status === "ARCHIVED";
   return (
@@ -156,6 +160,17 @@ export function CustomerDetail({
           contacts={contacts}
           canManage={canManage}
           archived={archived}
+        />
+      </div>
+
+      <div className="mt-6">
+        <CustomerInteractions
+          organizationId={organizationId}
+          customerId={customer.id}
+          timeZone={timeZone}
+          canManage={canManage}
+          archived={archived}
+          state={interactionsState}
         />
       </div>
     </>

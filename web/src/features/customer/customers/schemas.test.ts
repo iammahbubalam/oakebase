@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   CUSTOMER_ADDRESS_FORM_FIELDS,
   CUSTOMER_CONTACT_FORM_FIELDS,
+  CUSTOMER_INTERACTION_FORM_FIELDS,
   customerAddressFormDefaults,
   customerAddressFormSchema,
   customerContactFormDefaults,
   customerContactFormSchema,
   customerFormDefaults,
   customerFormSchema,
+  customerInteractionFormDefaults,
+  customerInteractionFormSchema,
   toCustomerAddressRequest,
   toCustomerContactRequest,
+  toCustomerInteractionRequest,
   toCustomerRequest,
 } from "./schemas";
 
@@ -191,5 +195,69 @@ describe("customer contact form", () => {
       primary: true,
     });
     expect(CUSTOMER_CONTACT_FORM_FIELDS).toContain("name");
+  });
+});
+
+describe("customer interaction form", () => {
+  it("validates interaction form and sets defaults", () => {
+    const defaults = customerInteractionFormDefaults("UTC", {
+      id: "i1",
+      customerId: "c1",
+      interactionType: "MEETING",
+      occurredAt: "2026-10-05T10:00:00.000Z",
+      notes: "Met with client",
+      version: 1,
+    });
+    expect(defaults).toEqual({
+      interactionType: "MEETING",
+      occurredAt: "2026-10-05T10:00",
+      notes: "Met with client",
+    });
+    expect(customerInteractionFormSchema.safeParse(defaults).success).toBe(true);
+  });
+
+  it("sets fallback defaults when no interaction is provided", () => {
+    const defaults = customerInteractionFormDefaults("Asia/Dhaka");
+    expect(defaults.interactionType).toBe("CALL");
+    expect(defaults.notes).toBe("");
+    expect(defaults.occurredAt).toBeDefined();
+    expect(customerInteractionFormSchema.safeParse(defaults).success).toBe(true);
+  });
+
+  it("requires date and time and validates interaction type", () => {
+    expect(
+      customerInteractionFormSchema.safeParse({
+        interactionType: "CALL",
+        occurredAt: "",
+        notes: "",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      customerInteractionFormSchema.safeParse({
+        interactionType: "INVALID",
+        occurredAt: "2026-10-05T10:00",
+        notes: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("builds interaction request with all required fields", () => {
+    const request = toCustomerInteractionRequest(
+      {
+        interactionType: "EMAIL",
+        occurredAt: "2026-09-28T00:30",
+        notes: "Follow-up email",
+      },
+      "Asia/Dhaka",
+    );
+    expect(request).toEqual({
+      interactionType: "EMAIL",
+      occurredAt: "2026-09-27T18:30:00.000Z",
+      notes: "Follow-up email",
+    });
+    expect(CUSTOMER_INTERACTION_FORM_FIELDS).toContain("interactionType");
+    expect(CUSTOMER_INTERACTION_FORM_FIELDS).toContain("occurredAt");
+    expect(CUSTOMER_INTERACTION_FORM_FIELDS).toContain("notes");
   });
 });

@@ -5,6 +5,7 @@ export {
   loadCustomer,
   loadCustomerAddresses,
   loadCustomerContacts,
+  loadCustomerInteractions,
   loadCustomersScreen,
 } from "./customers/loaders";
 export { canManageCustomers } from "./customers/policies";

@@ -9,7 +9,8 @@ import {
 } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import type { components } from "@/generated/schema";
-import type { CustomerAddressRow, CustomerContactRow } from "./mappers";
+import { fromLocalInput, toLocalInput } from "@/domain/datetime";
+import type { CustomerAddressRow, CustomerContactRow, CustomerInteractionRow } from "./mappers";
 import { isValidPhone, normalizePhone } from "./phone";
 import { CUSTOMER_SOURCE, CUSTOMER_STAGE, PRICE_CATEGORY, type CustomerStage } from "./stage";
 
@@ -255,5 +256,47 @@ export function toCustomerContactRequest(
     phone: normalizePhone(values.phone) ?? undefined,
     email: orNone(values.email),
     primary: values.primary,
+  };
+}
+
+export const INTERACTION_TYPES = ["VISIT", "CALL", "EMAIL", "MEETING", "OTHER"] as const;
+
+export const customerInteractionFormSchema = z.object({
+  interactionType: z.enum(INTERACTION_TYPES),
+  occurredAt: z.string().check(z.minLength(1, "Enter date and time.")),
+  notes: optionalText(2000),
+});
+
+export type CustomerInteractionFormValues = z.infer<typeof customerInteractionFormSchema>;
+
+export const CUSTOMER_INTERACTION_FORM_FIELDS = ["interactionType", "occurredAt", "notes"] as const;
+
+export const CUSTOMER_INTERACTION_ERROR_FIELDS: Record<
+  string,
+  FieldErrorRule<CustomerInteractionFormValues>
+> = {};
+
+export function customerInteractionFormDefaults(
+  timeZone: string | null,
+  interaction?: CustomerInteractionRow | null,
+): CustomerInteractionFormValues {
+  return {
+    interactionType: interaction?.interactionType ?? "CALL",
+    occurredAt: toLocalInput(interaction?.occurredAt ?? new Date().toISOString(), timeZone ?? "UTC"),
+    notes: interaction?.notes ?? "",
+  };
+}
+
+type CreateCustomerInteractionRequest = components["schemas"]["CreateCustomerInteractionRequest"];
+type UpdateCustomerInteractionRequest = components["schemas"]["UpdateCustomerInteractionRequest"];
+
+export function toCustomerInteractionRequest(
+  values: CustomerInteractionFormValues,
+  timeZone: string | null,
+): EveryField<CreateCustomerInteractionRequest & UpdateCustomerInteractionRequest> {
+  return {
+    interactionType: values.interactionType,
+    occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
+    notes: orNone(values.notes),
   };
 }
