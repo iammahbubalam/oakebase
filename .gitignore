@@ -1,5 +1,6 @@
 HELP.md
 target/
+omniroute launch claude --model auto
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

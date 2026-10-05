@@ -1,7 +1,7 @@
 # W-048 — Stock adjustment
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -69,4 +69,10 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: Added `toStockMovementRow`, `REASON_LABELS`, `INCREASE_REASONS`, `DECREASE_REASONS`; unit-tested in `mappers.test.ts`.
+- Schemas: Added `adjustmentFormSchema` with direction/reason compatibility refinement, signed decimal quantity handling (`parseDecimal`, `formatDecimal`), unit cost formatting, and backend error mappings (`INVENTORY.BATCH_REQUIRED`, `INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION`, `INVENTORY.INSUFFICIENT_STOCK`); unit-tested in `schemas.test.ts`.
+- Mutations: Added `useCreateAdjustment` sending required `Idempotency-Key` and invalidating inventory queries.
+- Server loaders: `loadAdjustmentReferences` loading warehouses and active products in parallel.
+- UI Component: Built `<AdjustmentForm>` with warehouse select, product select, dynamic batch select (for batch-tracked items), direction toggle (Stock In / Stock Out), filtered reason codes, quantity input with unit label, conditional unit cost input, and date/time selector.
+- Route: `src/app/(app)/[org]/inventory/adjustments/new/page.tsx` with `loading.tsx` and `error.tsx`.
+- Verification: Component tests in `adjustments.test.tsx`, `pnpm check` (437 tests passing across 74 files), and `pnpm build` passed with zero errors.
