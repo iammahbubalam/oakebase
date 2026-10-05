@@ -24,12 +24,20 @@ export function UsersPage({
       <PageHeader
         title="Users & roles"
         actions={
-          canManage ? (
-            <Link href={orgPath(orgSlug, "/users/new")} className={buttonVariants({ size: "sm" })}>
-              <PlusIcon data-icon="inline-start" />
-              New user
+          <div className="flex items-center gap-2">
+            <Link
+              href={orgPath(orgSlug, "/users/roles")}
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+            >
+              Roles
             </Link>
-          ) : null
+            {canManage && (
+              <Link href={orgPath(orgSlug, "/users/new")} className={buttonVariants({ size: "sm" })}>
+                <PlusIcon data-icon="inline-start" />
+                New user
+              </Link>
+            )}
+          </div>
         }
       />
       <HydrationBoundary state={state}>

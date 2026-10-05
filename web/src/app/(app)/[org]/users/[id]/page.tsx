@@ -4,7 +4,16 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { UserDetail } from "@/features/identity";
-import { canManageUsers, canReadUsers, canRevokeUserSessions, loadUser } from "@/features/identity/server";
+import {
+  canAssignRoles,
+  canManageUsers,
+  canReadUsers,
+  canRevokeUserSessions,
+  loadActiveRoles,
+  loadUser,
+  loadUserAssignments,
+} from "@/features/identity/server";
+import { loadBranches, loadWarehouses } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "User" };
 
@@ -16,7 +25,13 @@ export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]
 
   if (!canReadUsers(session, organization.id)) return <NoPermission what="viewing users" />;
 
-  const user = await attempt(() => loadUser(organization.id, id));
+  const [user, assignments, activeRoles, branches, warehouses] = await Promise.all([
+    attempt(() => loadUser(organization.id, id)),
+    attempt(() => loadUserAssignments(organization.id, id)),
+    attempt(() => loadActiveRoles(organization.id)),
+    attempt(() => loadBranches(organization.id)),
+    attempt(() => loadWarehouses(organization.id)),
+  ]);
   if (!user.ok) return <ErrorState error={user.error} />;
 
   return (
@@ -27,6 +42,11 @@ export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]
       timeZone={organization.timezone}
       canManage={canManageUsers(session, organization.id)}
       canRevoke={canRevokeUserSessions(session, organization.id)}
+      canAssign={canAssignRoles(session, organization.id)}
+      assignments={assignments.ok ? assignments.data : []}
+      roles={activeRoles.ok ? activeRoles.data : []}
+      branches={branches.ok ? branches.data : []}
+      warehouses={warehouses.ok ? warehouses.data : []}
     />
   );
 }

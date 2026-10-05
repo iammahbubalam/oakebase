@@ -1,7 +1,7 @@
 # W-045 — Roles and role assignments
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -78,4 +78,25 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Permission catalog & grouping: Defined `MODULE_PERMISSIONS` grouping all 46 permissions by domain with titles, codes, and catalog descriptions. Unit tested in `permissions.test.ts`.
+- Mappers: Implemented `toRoleRow`, `toRoleDetail`, `toAssignmentRow`, `SCOPE_TYPE_LABELS`; unit-tested in `mappers.test.ts`.
+- Schemas: Implemented `roleFormSchema` (with code, name, description, and permissions array validation), `assignRoleSchema` (with role, scope type, and scope ID validation), defaults, request builders, and error code mappings; unit-tested in `schemas.test.ts`.
+- Cache keys: `rolesKeys.all`, `list`, `detail`, `assignments`.
+- Mutations: Implemented `useCreateRole` (with Idempotency-Key), `useUpdateRole` (with If-Match versioning), `useArchiveRole`, `useAssignRole` (with Idempotency-Key), and `useRevokeRoleAssignment`.
+- Loaders & Queries: Implemented `loadRolesScreen`, `loadRole`, `loadActiveRoles`, `loadUserAssignments`, `fetchRolesPage`, and `fetchUserAssignments`.
+- Policies: Implemented `canReadRoles`, `canManageRoles`, `canAssignRoles`.
+- Components:
+  - `<PermissionPicker>`: interactive module-grouped checkbox tree with "Select all" / "Deselect all" toggles and permission descriptions.
+  - `<RoleForm>`: Create / Edit role form with code (CodeInput/FixedCode), details, and permission picker.
+  - `<RolesTable>` & `<RolesPage>`: cursor-paginated roles list table with code links, permission counts, system role indicators, and status badges.
+  - `<RoleDetail>`: comprehensive role detail view with metadata overview, system role lock notice, and granted permissions categorized by module.
+  - `<RoleActions>`: archive role confirmation dialog.
+  - `<AssignRoleForm>` & `<AssignRoleButton>`: dialog for assigning roles at organization, branch, or warehouse scope with dynamic scope target selectors.
+  - `<UserAssignments>` & `<RevokeAssignmentButton>`: user detail assignments card with role links, scope badges, granted date, and revocation confirmation dialogs.
+- Routes:
+  - `src/app/(app)/[org]/users/roles/page.tsx`
+  - `src/app/(app)/[org]/users/roles/new/page.tsx`
+  - `src/app/(app)/[org]/users/roles/[id]/page.tsx`
+  - `src/app/(app)/[org]/users/roles/[id]/edit/page.tsx`
+  - Integrated assignments, active roles, branches, and warehouses into `src/app/(app)/[org]/users/[id]/page.tsx` and `<UserDetail>`.
+- Verification: Full check suite (`pnpm check` with 411 tests across 66 test files) and Next.js production build (`pnpm build`) pass cleanly.

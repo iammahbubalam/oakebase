@@ -5,6 +5,8 @@ import { DateTimeText } from "@/components/patterns/datetime-text";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { orgPath } from "@/lib/url/org-path";
+import type { AssignmentRow } from "../../roles/mappers";
+import { UserAssignments } from "../../roles/components/user-assignments";
 import type { UserRow } from "../mappers";
 import { USER_STATUS } from "../status";
 import { UserActions } from "./user-actions.client";
@@ -16,6 +18,11 @@ export function UserDetail({
   timeZone,
   canManage,
   canRevoke,
+  canAssign = false,
+  assignments = [],
+  roles = [],
+  branches = [],
+  warehouses = [],
 }: {
   user: UserRow;
   organizationId: string;
@@ -23,6 +30,11 @@ export function UserDetail({
   timeZone: string | null;
   canManage: boolean;
   canRevoke: boolean;
+  canAssign?: boolean;
+  assignments?: AssignmentRow[];
+  roles?: { id: string; code: string; name: string }[];
+  branches?: { id: string; code: string; name: string }[];
+  warehouses?: { id: string; code: string; name: string }[];
 }) {
   const disabled = user.status === "DISABLED";
 
@@ -30,7 +42,7 @@ export function UserDetail({
     <>
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted-foreground">
         <Link href={orgPath(orgSlug, "/users")} className="hover:underline">
-          Users
+          Users & roles
         </Link>
         <span aria-hidden> / </span>
         <span className="font-mono text-xs">{user.username}</span>
@@ -64,21 +76,37 @@ export function UserDetail({
         </div>
       )}
 
-      <DetailSection title="Account">
-        <DetailField label="Username" value={user.username} mono />
-        <DetailField label="Display name" value={user.displayName} />
-        <DetailField label="Status" value={USER_STATUS[user.status].label} />
-        {user.status === "LOCKED" && user.lockedUntil && (
+      <div className="space-y-6">
+        <DetailSection title="Account">
+          <DetailField label="Username" value={user.username} mono />
+          <DetailField label="Display name" value={user.displayName} />
+          <DetailField label="Status" value={USER_STATUS[user.status].label} />
+          {user.status === "LOCKED" && user.lockedUntil && (
+            <DetailField
+              label="Lock expires"
+              value={<DateTimeText instant={user.lockedUntil} timeZone={timeZone} />}
+            />
+          )}
           <DetailField
-            label="Lock expires"
-            value={<DateTimeText instant={user.lockedUntil} timeZone={timeZone} />}
+            label="Last login"
+            value={
+              user.lastLoginAt ? <DateTimeText instant={user.lastLoginAt} timeZone={timeZone} /> : "Never"
+            }
           />
-        )}
-        <DetailField
-          label="Last login"
-          value={user.lastLoginAt ? <DateTimeText instant={user.lastLoginAt} timeZone={timeZone} /> : "Never"}
+        </DetailSection>
+
+        <UserAssignments
+          organizationId={organizationId}
+          accountId={user.id}
+          orgSlug={orgSlug}
+          timeZone={timeZone}
+          assignments={assignments}
+          roles={roles}
+          branches={branches}
+          warehouses={warehouses}
+          canAssign={canAssign}
         />
-      </DetailSection>
+      </div>
     </>
   );
 }
