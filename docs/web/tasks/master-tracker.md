@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 57 | 29 | 0 | 0 |
+| 86 | 0 | 0 | 58 | 28 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -72,8 +72,8 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-057](W-057-supplier-payment.md) | Record a supplier payment | Feature modules | P2 | W-056 | REVIEW | src/app/(app)/[org]/purchasing/payments/** | Component |
 | [W-058](W-058-direct-purchase.md) | Direct purchase (no PO) | Feature modules | P2 | W-043, W-048 | REVIEW | src/app/(app)/[org]/purchasing/direct/** | Component |
 | [W-059](W-059-supplier-statement.md) | Supplier statement | Feature modules | P2 | W-057 | REVIEW | src/app/(app)/[org]/suppliers/[id]/statement/page.tsx | Mapper |
-| [W-060](W-060-purchasing-document-lists.md) | Purchasing document lists (receipts, invoices, payments, direct purchases) | Feature modules | P2 | W-055, W-058 | BACKLOG | src/app/(app)/[org]/purchasing/* | Component |
-| [W-061](W-061-sales-orders-list-detail.md) | Sales orders: list and detail | Feature modules | P2 | W-027, W-040 | BACKLOG | src/app/(app)/[org]/sales/orders/** | Unit: status × permission → commands table |
+| [W-060](W-060-purchasing-document-lists.md) | Purchasing document lists (receipts, invoices, payments, direct purchases) | Feature modules | P2 | W-055, W-058 | REVIEW | src/app/(app)/[org]/purchasing/* | Component |
+| [W-061](W-061-sales-orders-list-detail.md) | Sales orders: list and detail | Feature modules | P2 | W-027, W-040 | REVIEW | src/app/(app)/[org]/sales/orders/** | Unit: status × permission → commands table |
 | [W-062](W-062-sales-order-create-commands.md) | Create a sales order; price lines; confirm, cancel, close | Feature modules | P2 | W-013, W-022, W-032, W-040, W-061, W-067 | BACKLOG | src/app/(app)/[org]/sales/orders/new/page.tsx | Component: key reuse; confirm error paths |
 | [W-063](W-063-deliveries.md) | Deliveries: record against an order, reverse, view | Feature modules | P2 | W-062 | BACKLOG | src/app/(app)/[org]/sales/deliveries/** | Component |
 | [W-064](W-064-sales-invoices.md) | Sales invoices: record against deliveries, view | Feature modules | P2 | W-063 | BACKLOG | src/app/(app)/[org]/sales/invoices/** | Component |

@@ -1,7 +1,7 @@
 # W-060 — Purchasing document lists (receipts, invoices, payments, direct purchases)
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -70,4 +70,9 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Goods Receipts Register: `fetchGoodsReceiptsPage`, `loadGoodsReceiptsScreen`, `<GoodsReceiptsTable>`, `<GoodsReceiptDetailView>` with `<ReverseReceiptButton>`, and routes `/[org]/purchasing/receipts` and `/[org]/purchasing/receipts/[id]`.
+- Supplier Invoices Register: `fetchSupplierInvoicesPage`, `loadSupplierInvoicesScreen`, `<SupplierInvoicesTable>`, `<SupplierInvoiceDetailView>`, and routes `/[org]/purchasing/invoices` and `/[org]/purchasing/invoices/[id]`.
+- Supplier Payments Register: `fetchSupplierPaymentsPage`, `loadSupplierPaymentsScreen`, `<SupplierPaymentsTable>`, `<SupplierPaymentDetailView>`, and routes `/[org]/purchasing/payments` and `/[org]/purchasing/payments/[id]`.
+- Direct Purchases Register: `fetchDirectPurchasesPage`, `loadDirectPurchasesScreen`, `<DirectPurchasesTable>`, `<DirectPurchaseDetailView>`, and routes `/[org]/purchasing/direct` and `/[org]/purchasing/direct/[id]`.
+- Purchasing Hub: `/[org]/purchasing` overview page linking all 5 registers and workflows; `manifest.ts` flipped to `ready: true`.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

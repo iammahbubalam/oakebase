@@ -1,7 +1,7 @@
 # W-061 — Sales orders: list and detail
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -72,4 +72,10 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Data Layer: `salesOrdersKeys`, `fetchSalesOrdersPage`, `loadSalesOrdersScreen`, `loadSalesOrderDetail`, `canReadSales`, `canSellSales`, `canManageSales`.
+- Mappers: `toSalesOrderRow`, `toSalesOrderDetail`, `SO_STATUS` metadata; unit-tested in `mappers.test.ts`.
+- Schemas: `salesOrderFiltersSchema` with optional `status`, `warehouseId`, `customerId`, `from`, `to`.
+- UI Components: `<SalesOrdersTable>` (cursor-paginated list with status badge), `<SalesOrderDetailView>` (header + summary + line table with ordered/delivered quantities and line totals).
+- Routes: `/[org]/sales/orders` (list), `/[org]/sales/orders/[id]` (detail).
+- Sales Manifest: `manifest.ts` flipped to `ready: true` for Sales area.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

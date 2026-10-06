@@ -5,11 +5,12 @@ export const manifest: AreaManifest = {
   area: "sales",
   menu: [
     menuEntry({
-      href: "/sales",
+      href: "/sales/orders",
       label: "Sales",
       icon: "sales",
       permission: "SALES.READ",
-      description: "Orders, quick sale, deliveries, invoices and receipts",
+      description: "Sales orders, deliveries, invoices, customer receipts and quick sales",
+      ready: true,
     }),
   ],
 };
