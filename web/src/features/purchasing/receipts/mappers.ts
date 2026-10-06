@@ -1,25 +1,33 @@
 import type { components } from "@/generated/schema";
 
-export type GoodsReceiptResponse = components["schemas"]["GoodsReceiptResponse"];
+export type GoodsReceipt = components["schemas"]["GoodsReceiptResponse"];
 
 export type GoodsReceiptRow = {
   id: string;
-  poId: string;
+  grnNo: string;
   supplierName: string;
+  warehouseCode: string;
+  purchaseOrderId: string;
   occurredAt: string;
+  isReversal: boolean;
+  itemCount: number;
 };
 
-export function toGoodsReceiptRow(view: GoodsReceiptResponse): GoodsReceiptRow {
+export function toGoodsReceiptRow(view: GoodsReceipt): GoodsReceiptRow {
   return {
     id: view.id,
-    poId: view.purchaseOrderId,
+    grnNo: view.grnNo,
     supplierName: view.supplierName,
+    warehouseCode: view.warehouseCode,
+    purchaseOrderId: view.purchaseOrderId,
     occurredAt: view.occurredAt,
+    isReversal: Boolean(view.reversalOfId),
+    itemCount: view.lines.length,
   };
 }
 
-export type GoodsReceiptDetail = GoodsReceiptResponse;
+export type GoodsReceiptDetail = GoodsReceipt;
 
-export function toGoodsReceiptDetail(view: GoodsReceiptResponse): GoodsReceiptDetail {
+export function toGoodsReceiptDetail(view: GoodsReceipt): GoodsReceiptDetail {
   return view;
 }

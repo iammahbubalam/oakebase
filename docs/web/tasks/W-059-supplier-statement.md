@@ -1,7 +1,7 @@
 # W-059 — Supplier statement
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -68,4 +68,9 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toSupplierStatementRow`, `getStatementDocumentHref` linking to invoices, direct purchases, and payments with typed Next.js Routes; unit-tested in `mappers.test.ts`.
+- Schemas & Loaders: `statementFiltersSchema` (from, to), `loadSupplierStatement`.
+- UI Components: `<SupplierStatementTable>` with scaled decimal running balance calculation and `<MoneyText>`, `<StatementFiltersForm>` managing date range URL search parameters.
+- Detail Integration: Added "Statement" action button on `<SupplierDetail>` linking directly to `/[org]/suppliers/[id]/statement`.
+- Routes: `src/app/(app)/[org]/suppliers/[id]/statement/page.tsx`.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

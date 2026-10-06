@@ -47,15 +47,23 @@ export function SupplierDetail({
       <PageHeader
         title={supplier.name}
         actions={
-          canManage && !archived ? (
+          <div className="flex items-center gap-2">
             <Link
-              href={orgPath(orgSlug, `/suppliers/${supplier.id}/edit`)}
+              href={orgPath(orgSlug, `/suppliers/${supplier.id}/statement`)}
               className={buttonVariants({ size: "sm", variant: "outline" })}
             >
-              <PencilIcon data-icon="inline-start" />
-              Edit
+              Statement
             </Link>
-          ) : null
+            {canManage && !archived ? (
+              <Link
+                href={orgPath(orgSlug, `/suppliers/${supplier.id}/edit`)}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                <PencilIcon data-icon="inline-start" />
+                Edit
+              </Link>
+            ) : null}
+          </div>
         }
       />
       <div className="-mt-4 mb-4 flex items-center gap-2">

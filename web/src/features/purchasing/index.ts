@@ -2,6 +2,8 @@ export { PurchaseOrdersTable } from "./orders/components/orders-table.client";
 export { PurchaseOrderDetail } from "./orders/components/order-detail";
 export { PurchaseOrderForm } from "./orders/components/order-form.client";
 export { poFormDefaults } from "./orders/schemas";
+export { GoodsReceiptsTable } from "./receipts/components/receipts-table.client";
+export { GoodsReceiptDetailView } from "./receipts/components/receipt-detail";
 export { useCreateGoodsReceipt, useReverseGoodsReceipt } from "./receipts/mutations";
 export { canReceivePurchasing } from "./receipts/policies";
 export type { POStatus } from "./orders/mappers";
@@ -22,3 +24,5 @@ export { DirectPurchasesTable } from "./direct/components/direct-purchases-table
 export { DirectPurchaseDetailView } from "./direct/components/direct-purchase-detail";
 export { DirectPurchaseForm } from "./direct/components/direct-purchase-form.client";
 export { useCreateDirectPurchase } from "./direct/mutations";
+
+export { SupplierStatementTable } from "./statement/components/statement-table";

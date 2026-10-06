@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import { NoPermission } from "@/components/patterns/no-permission";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
+import { GoodsReceiptDetailView } from "@/features/purchasing";
+import {
+  canReadPurchasing,
+  canReceivePurchasing,
+  loadGoodsReceiptDetail,
+} from "@/features/purchasing/server";
+
+export const metadata: Metadata = { title: "Goods Receipt Detail" };
+
+export default async function GoodsReceiptDetailRoute({
+  params,
+}: PageProps<"/[org]/purchasing/receipts/[id]">) {
+  const { org, id } = await params;
+  const workspace = await attempt(() => loadWorkspace(org));
+  if (!workspace.ok) return null;
+  const { session, organization } = workspace.data;
+
+  if (!canReadPurchasing(session, organization.id)) {
+    return <NoPermission what="viewing goods receipts" />;
+  }
+
+  const receipt = await attempt(() => loadGoodsReceiptDetail(id));
+  if (!receipt.ok) return <ErrorState error={receipt.error} />;
+
+  return (
+    <GoodsReceiptDetailView
+      receipt={receipt.data}
+      organizationId={organization.id}
+      orgSlug={organization.slug}
+      canReceive={canReceivePurchasing(session, organization.id)}
+    />
+  );
+}

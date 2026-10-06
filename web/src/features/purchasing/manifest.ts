@@ -10,6 +10,7 @@ export const manifest: AreaManifest = {
       icon: "purchasing",
       permission: "PURCHASING.READ",
       description: "Purchase orders, goods receipts, supplier invoices and payments",
+      ready: true,
     }),
   ],
 };

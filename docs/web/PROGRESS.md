@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | Owner hand-checks the first slice (W-001 … W-034, W-003b, W-084 except W-024/W-025 — all REVIEW). **The Products feature is complete** (list, detail, create, edit, archive, conversions, price). End-to-end tests run against the real backend (`pnpm e2e`, 23 tests). Catalog setup, Organization (company, branches, warehouses), **Customers (W-040..42)**, **Suppliers (W-043)**, **Users & Roles (W-044..46)**, **Inventory Core (W-047..50, W-052)** and **Purchasing Core (W-053..58)** done. Next: **supplier statement (W-059)**, purchase registers (W-060), and the sales flows. |
+| Next action | Owner hand-checks the first slice (W-001 … W-034, W-003b, W-084 except W-024/W-025 — all REVIEW). **The Products feature is complete** (list, detail, create, edit, archive, conversions, price). End-to-end tests run against the real backend (`pnpm e2e`, 23 tests). Catalog setup, Organization (company, branches, warehouses), **Customers (W-040..42)**, **Suppliers (W-043)**, **Users & Roles (W-044..46)**, **Inventory Core (W-047..50, W-052)** and **Purchasing Core (W-053..59)** done. Next: **purchase registers (W-060)**, and the sales flows (W-061+). |
 | Last updated | 2026-10-06 |
 | Blocked on | Nothing now. Backend items open in the shared channel: F-001 (`AccountBalanceView.asOf` nullability), F-002 (`/me.organization` without timezone/currency — warehouse/branch staff). |
-| Build | `pnpm check` ✓ — lint (boundary + own rules), 35 lint fixtures, generator self-test, typecheck, 446 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ · `pnpm e2e` 23 ✓ |
+| Build | `pnpm check` ✓ — lint (boundary + own rules), 35 lint fixtures, generator self-test, typecheck, 449 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ · `pnpm e2e` 23 ✓ |
 
 ## Phase status
 
