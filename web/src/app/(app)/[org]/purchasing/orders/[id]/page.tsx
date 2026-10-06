@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import { NoPermission } from "@/components/patterns/no-permission";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
+import { PurchaseOrderDetail } from "@/features/purchasing";
+import { canReadPurchasing, loadPurchaseOrderDetail } from "@/features/purchasing/server";
+
+export const metadata: Metadata = { title: "Purchase Order Detail" };
+
+export default async function PurchaseOrderDetailRoute({
+  params,
+}: PageProps<"/[org]/purchasing/orders/[id]">) {
+  const { org, id } = await params;
+  const workspace = await attempt(() => loadWorkspace(org));
+  if (!workspace.ok) return null;
+  const { session, organization } = workspace.data;
+
+  if (!canReadPurchasing(session, organization.id)) {
+    return <NoPermission what="viewing purchase orders" />;
+  }
+
+  const order = await attempt(() => loadPurchaseOrderDetail(organization.id, id));
+  if (!order.ok) return <ErrorState error={order.error} />;
+
+  return <PurchaseOrderDetail order={order.data} />;
+}
