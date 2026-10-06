@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 48 | 38 | 0 | 0 |
+| 86 | 0 | 0 | 49 | 37 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -62,7 +62,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-047](W-047-batches.md) | Batches: list per product, create, block, activate | Feature modules | P2 | W-020, W-028 | REVIEW | src/features/inventory/** | Component; mapper |
 | [W-048](W-048-stock-adjustments.md) | Stock adjustment | Feature modules | P2 | W-013, W-020, W-037, W-047 | REVIEW | src/app/(app)/[org]/inventory/adjustments/new/page.tsx | Component: reason list filtered by direction; same key on… |
 | [W-048](W-048-stock-adjustments.md) | Stock adjustment | Feature modules | P2 | W-013, W-020, W-037, W-047 | BACKLOG | src/app/(app)/[org]/inventory/adjustments/new/page.tsx | Component: reason list filtered by direction; same key on… |
-| [W-049](W-049-stock-transfers.md) | Stock transfer between warehouses | Feature modules | P2 | W-048 | BACKLOG | src/app/(app)/[org]/inventory/transfers/new/page.tsx | Component |
+| [W-049](W-049-stock-transfers.md) | Stock transfer between warehouses | Feature modules | P2 | W-048 | REVIEW | src/app/(app)/[org]/inventory/transfers/new/page.tsx | Component |
 | [W-050](W-050-stock-movements.md) | Stock movement ledger | Feature modules | P2 | W-048 | BACKLOG | src/app/(app)/[org]/inventory/movements/page.tsx | Component |
 | [W-051](W-051-reservations.md) | Reservations view | Feature modules | P2 | W-061 | BACKLOG | src/app/(app)/[org]/inventory/reservations/page.tsx | Component |
 | [W-052](W-052-stock-on-hand.md) | Stock on hand | Feature modules | P2 | W-047 | BACKLOG | src/app/(app)/[org]/inventory/stock/page.tsx | Component |

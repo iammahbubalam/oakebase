@@ -1,7 +1,7 @@
 # W-049 — Stock transfer between warehouses
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
