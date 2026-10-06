@@ -42,7 +42,7 @@ export async function loadMovementsScreen(
   filters: MovementFilters,
 ): Promise<DehydratedState> {
   const session = await getSession();
-  if (!canReadInventory(session, organizationId)) {
+  if (session && !canReadInventory(session, organizationId)) {
     throw new Error("IDENTITY.NO_PERMISSION");
   }
 

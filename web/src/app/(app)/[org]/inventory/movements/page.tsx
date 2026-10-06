@@ -20,6 +20,13 @@ export default async function MovementsRoute({
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;
 
+  if (!canReadMovements(session, organization.id)) {
+    return <NoPermission what="viewing movement ledger" />;
+  }
+
+  // TODO: Default to first warehouse if warehouseId not provided
+  const warehouseId = typeof filters.warehouseId === "string" ? filters.warehouseId : "";
+
   const state = await attempt(() =>
     loadMovementsScreen(organization.id, warehouseId, filters),
   );
