@@ -10,12 +10,7 @@ export interface StockBalancesProps {
   state: DehydratedState;
 }
 
-export function StockBalances({
-  organizationId,
-  warehouseId,
-  filters,
-  state,
-}: StockBalancesProps) {
+export function StockBalances({ organizationId, warehouseId, filters, state }: StockBalancesProps) {
   return (
     <Card>
       <CardHeader>
@@ -23,11 +18,7 @@ export function StockBalances({
       </CardHeader>
       <CardContent>
         <HydrationBoundary state={state}>
-          <StockBalancesList
-            organizationId={organizationId}
-            warehouseId={warehouseId}
-            filters={filters}
-          />
+          <StockBalancesList organizationId={organizationId} warehouseId={warehouseId} filters={filters} />
         </HydrationBoundary>
       </CardContent>
     </Card>

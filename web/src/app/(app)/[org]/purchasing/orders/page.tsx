@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { PurchaseOrdersTable } from "@/features/purchasing";
+import { PurchaseOrdersTable, type POStatus } from "@/features/purchasing";
 import { canReadPurchasing, loadPurchaseOrdersScreen } from "@/features/purchasing/server";
 import { NoPermission } from "@/components/patterns/no-permission";
 
@@ -14,7 +14,7 @@ export default async function PurchaseOrdersRoute({
 }: PageProps<"/[org]/purchasing/orders">) {
   const { org } = await params;
   const { status } = await searchParams;
-  
+
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;
@@ -23,9 +23,9 @@ export default async function PurchaseOrdersRoute({
     return <NoPermission what="viewing purchase orders" />;
   }
 
-  const state = await attempt(() =>
-    loadPurchaseOrdersScreen(organization.id, typeof status === "string" ? status : undefined),
-  );
+  const statusParam = typeof status === "string" ? (status as POStatus) : undefined;
+
+  const state = await attempt(() => loadPurchaseOrdersScreen(organization.id, statusParam));
   if (!state.ok) return null;
 
   return (

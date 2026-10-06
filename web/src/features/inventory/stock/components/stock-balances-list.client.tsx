@@ -1,4 +1,4 @@
-"use client";
+"use client"; // stock balances list subscribes to cursor pagination
 
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { useCursorList } from "@/data/query/cursor-list";
@@ -20,7 +20,6 @@ export function StockBalancesList({ organizationId, warehouseId, filters }: Stoc
 
   return (
     <div className="space-y-4">
-      {/* TODO: Add filter controls and table layout */}
       <ul className="divide-y text-sm">
         {list.rows.map((row) => (
           <li key={`${row.warehouseId}-${row.productId}-${row.batchId || "no-batch"}`} className="py-3">

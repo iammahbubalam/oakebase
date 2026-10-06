@@ -8,8 +8,9 @@ export function useCreatePurchaseOrder(organizationId: string, timeZone: string 
     call: (values: PurchaseOrderFormValues, { idempotencyKey }) =>
       unwrap(
         api.POST("/api/v1/purchase-orders", {
-          params: { query: { organizationId } },
-          headers: { "Idempotency-Key": idempotencyKey },
+          params: {
+            header: { "Idempotency-Key": idempotencyKey },
+          },
           body: toCreatePurchaseOrderRequest(values, organizationId, timeZone),
         }),
       ),
@@ -23,8 +24,10 @@ export function useApprovePurchaseOrder(organizationId: string, id: string) {
     call: (_: void, { idempotencyKey }) =>
       unwrap(
         api.POST("/api/v1/purchase-orders/{id}/approve", {
-          params: { path: { id }, query: { organizationId } },
-          headers: { "Idempotency-Key": idempotencyKey },
+          params: {
+            path: { id },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
         }),
       ),
     invalidates: () => [purchasingKeys.all(organizationId), purchasingKeys.detail(organizationId, id)],
@@ -39,9 +42,8 @@ export function useCancelPurchaseOrder(organizationId: string, id: string) {
         api.POST("/api/v1/purchase-orders/{id}/cancel", {
           params: {
             path: { id },
-            query: { organizationId },
+            header: { "Idempotency-Key": idempotencyKey },
           },
-          headers: { "Idempotency-Key": idempotencyKey },
         }),
       ),
     invalidates: () => [purchasingKeys.all(organizationId), purchasingKeys.detail(organizationId, id)],
@@ -56,9 +58,8 @@ export function useClosePurchaseOrder(organizationId: string, id: string) {
         api.POST("/api/v1/purchase-orders/{id}/close", {
           params: {
             path: { id },
-            query: { organizationId },
+            header: { "Idempotency-Key": idempotencyKey },
           },
-          headers: { "Idempotency-Key": idempotencyKey },
         }),
       ),
     invalidates: () => [purchasingKeys.all(organizationId), purchasingKeys.detail(organizationId, id)],

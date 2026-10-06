@@ -7,26 +7,28 @@ import type { components } from "@/generated/schema";
 
 type TransferStockRequest = components["schemas"]["TransferStockRequest"];
 
-export const transferFormSchema = z.object({
-  fromWarehouseId: z.string().check(z.minLength(1, "Select a source warehouse.")),
-  toWarehouseId: z.string().check(z.minLength(1, "Select a destination warehouse.")),
-  productId: z.string().check(z.minLength(1, "Select a product.")),
-  batchId: optionalText(100),
-  quantity: z
-    .string()
-    .check(
-      z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && parseFloat(v) > 0,
-        "Enter a positive quantity greater than zero.",
+export const transferFormSchema = z
+  .object({
+    fromWarehouseId: z.string().check(z.minLength(1, "Select a source warehouse.")),
+    toWarehouseId: z.string().check(z.minLength(1, "Select a destination warehouse.")),
+    productId: z.string().check(z.minLength(1, "Select a product.")),
+    batchId: optionalText(100),
+    quantity: z
+      .string()
+      .check(
+        z.refine(
+          (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && parseFloat(v) > 0,
+          "Enter a positive quantity greater than zero.",
+        ),
       ),
-    ),
-  occurredAt: optionalText(50),
-}).check(
-  z.refine((v) => v.fromWarehouseId !== v.toWarehouseId, {
-    message: "Source and destination warehouses must be different.",
-    path: ["toWarehouseId"],
-  }),
-);
+    occurredAt: optionalText(50),
+  })
+  .check(
+    z.refine((v) => v.fromWarehouseId !== v.toWarehouseId, {
+      message: "Source and destination warehouses must be different.",
+      path: ["toWarehouseId"],
+    }),
+  );
 
 export type TransferFormValues = z.infer<typeof transferFormSchema>;
 

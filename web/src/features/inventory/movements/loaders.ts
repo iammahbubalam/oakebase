@@ -47,10 +47,8 @@ export async function loadMovementsScreen(
   }
 
   return prefetched((client) =>
-    prefetchCursorList(
-      client,
-      movementsKeys.list(organizationId, warehouseId, filters),
-      (cursor, limit) => loadMovementsPage(organizationId, warehouseId, filters, cursor, limit),
+    prefetchCursorList(client, movementsKeys.list(organizationId, warehouseId, filters), (cursor, limit) =>
+      loadMovementsPage(organizationId, warehouseId, filters, cursor, limit),
     ),
   );
 }

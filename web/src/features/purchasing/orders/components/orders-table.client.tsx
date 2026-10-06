@@ -2,21 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCursorList } from "@/data/query/cursor-list";
 import { orgPath } from "@/lib/url/org-path";
 import { purchasingKeys } from "../keys";
-import { PO_STATUS } from "../mappers";
+import { PO_STATUS, type POStatus } from "../mappers";
 import { fetchPurchaseOrdersPage } from "../queries";
 
 export function PurchaseOrdersTable({
@@ -27,7 +19,8 @@ export function PurchaseOrdersTable({
   orgSlug: string;
 }) {
   const searchParams = useSearchParams();
-  const status = searchParams.get("status") ?? undefined;
+  const statusParam = searchParams.get("status") ?? undefined;
+  const status = statusParam as POStatus | undefined;
   const list = useCursorList(
     purchasingKeys.list(organizationId, status),
     fetchPurchaseOrdersPage(organizationId, status),

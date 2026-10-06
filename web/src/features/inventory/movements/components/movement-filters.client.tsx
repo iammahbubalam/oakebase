@@ -7,11 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ALL_REASONS } from "../../adjustments/schemas";
 import { REASON_LABELS } from "../../adjustments/mappers";
 
-export interface MovementFiltersFormProps {
-  warehouseId: string;
-}
-
-export function MovementFiltersForm({ warehouseId }: MovementFiltersFormProps) {
+export function MovementFiltersForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 

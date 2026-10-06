@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 49 | 37 | 0 | 0 |
+| 86 | 0 | 0 | 54 | 32 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -61,15 +61,14 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-046](W-046-my-sessions.md) | My sessions | Feature modules | P2 | W-023 | REVIEW | src/app/(app)/[org]/account/sessions/page.tsx | Component |
 | [W-047](W-047-batches.md) | Batches: list per product, create, block, activate | Feature modules | P2 | W-020, W-028 | REVIEW | src/features/inventory/** | Component; mapper |
 | [W-048](W-048-stock-adjustments.md) | Stock adjustment | Feature modules | P2 | W-013, W-020, W-037, W-047 | REVIEW | src/app/(app)/[org]/inventory/adjustments/new/page.tsx | Component: reason list filtered by direction; same key on… |
-| [W-048](W-048-stock-adjustments.md) | Stock adjustment | Feature modules | P2 | W-013, W-020, W-037, W-047 | BACKLOG | src/app/(app)/[org]/inventory/adjustments/new/page.tsx | Component: reason list filtered by direction; same key on… |
 | [W-049](W-049-stock-transfers.md) | Stock transfer between warehouses | Feature modules | P2 | W-048 | REVIEW | src/app/(app)/[org]/inventory/transfers/new/page.tsx | Component |
-| [W-050](W-050-stock-movements.md) | Stock movement ledger | Feature modules | P2 | W-048 | BACKLOG | src/app/(app)/[org]/inventory/movements/page.tsx | Component |
+| [W-050](W-050-stock-movements.md) | Stock movement ledger | Feature modules | P2 | W-048 | REVIEW | src/app/(app)/[org]/inventory/movements/page.tsx | Component |
 | [W-051](W-051-reservations.md) | Reservations view | Feature modules | P2 | W-061 | BACKLOG | src/app/(app)/[org]/inventory/reservations/page.tsx | Component |
-| [W-052](W-052-stock-on-hand.md) | Stock on hand | Feature modules | P2 | W-047 | BACKLOG | src/app/(app)/[org]/inventory/stock/page.tsx | Component |
-| [W-053](W-053-purchase-orders-list-detail.md) | Purchase orders: list and detail | Feature modules | P2 | W-027, W-043 | BACKLOG | src/app/(app)/[org]/purchasing/orders/** | Unit: status → allowed commands; component |
-| [W-054](W-054-purchase-order-create-commands.md) | Create a purchase order; approve, cancel, close | Feature modules | P2 | W-013, W-022, W-032, W-043, W-053 | BACKLOG | src/app/(app)/[org]/purchasing/orders/new/page.tsx | Component: line editor; same key on retry |
-| [W-055](W-055-goods-receipt.md) | Goods receipt against a PO, and its reversal | Feature modules | P2 | W-047, W-054 | BACKLOG | src/app/(app)/[org]/purchasing/receipts/** | Component |
-| [W-056](W-056-supplier-invoice.md) | Record a supplier invoice | Feature modules | P2 | W-055 | BACKLOG | src/app/(app)/[org]/purchasing/invoices/** | Component |
+| [W-052](W-052-stock-on-hand.md) | Stock on hand | Feature modules | P2 | W-047 | REVIEW | src/app/(app)/[org]/inventory/stock/page.tsx | Component |
+| [W-053](W-053-purchase-orders-list-detail.md) | Purchase orders: list and detail | Feature modules | P2 | W-027, W-043 | REVIEW | src/app/(app)/[org]/purchasing/orders/** | Unit: status → allowed commands; component |
+| [W-054](W-054-purchase-order-create-commands.md) | Create a purchase order; approve, cancel, close | Feature modules | P2 | W-013, W-022, W-032, W-043, W-053 | REVIEW | src/app/(app)/[org]/purchasing/orders/new/page.tsx | Component: line editor; same key on retry |
+| [W-055](W-055-goods-receipt.md) | Goods receipt against a PO, and its reversal | Feature modules | P2 | W-047, W-054 | REVIEW | src/app/(app)/[org]/purchasing/receipts/** | Component |
+| [W-056](W-056-supplier-invoice.md) | Record a supplier invoice | Feature modules | P2 | W-055 | REVIEW | src/app/(app)/[org]/purchasing/invoices/** | Component |
 | [W-057](W-057-supplier-payment.md) | Record a supplier payment | Feature modules | P2 | W-056 | BACKLOG | src/app/(app)/[org]/purchasing/payments/** | Component |
 | [W-058](W-058-direct-purchase.md) | Direct purchase (no PO) | Feature modules | P2 | W-043, W-048 | BACKLOG | src/app/(app)/[org]/purchasing/direct/** | Component |
 | [W-059](W-059-supplier-statement.md) | Supplier statement | Feature modules | P2 | W-057 | BACKLOG | src/app/(app)/[org]/suppliers/[id]/statement/page.tsx | Mapper |

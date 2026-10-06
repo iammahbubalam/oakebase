@@ -30,10 +30,7 @@ export function toPurchaseOrderRow(view: PurchaseOrder): PurchaseOrderRow {
     status: view.status,
     orderDate: view.occurredAt,
     totalAmount: view.lines
-      .reduce(
-        (sum, line) => sum + parseFloat(line.orderedQuantity) * parseFloat(line.unitCost),
-        0,
-      )
+      .reduce((sum, line) => sum + parseFloat(line.orderedQuantity) * parseFloat(line.unitCost), 0)
       .toFixed(4),
   };
 }

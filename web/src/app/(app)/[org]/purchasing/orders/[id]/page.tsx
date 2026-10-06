@@ -20,8 +20,8 @@ export default async function PurchaseOrderDetailRoute({
     return <NoPermission what="viewing purchase orders" />;
   }
 
-  const order = await attempt(() => loadPurchaseOrderDetail(organization.id, id));
+  const order = await attempt(() => loadPurchaseOrderDetail(id));
   if (!order.ok) return <ErrorState error={order.error} />;
 
-  return <PurchaseOrderDetail order={order.data} />;
+  return <PurchaseOrderDetail order={order.data} organizationId={organization.id} />;
 }

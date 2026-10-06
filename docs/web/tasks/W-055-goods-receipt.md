@@ -1,7 +1,7 @@
 # W-055 — Goods receipt against a PO, and its reversal
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -71,4 +71,7 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toGoodsReceiptRow`, `toGoodsReceiptDetail`.
+- Cache keys & mutations: `receiptsKeys.all`, `receiptsKeys.detail`, `useCreateGoodsReceipt` (ReceiveGoodsRequest with required `Idempotency-Key`), `useReverseGoodsReceipt` (ReverseGoodsReceiptRequest with required `Idempotency-Key`).
+- Loaders & policies: `loadGoodsReceiptDetail`, `canReceivePurchasing`.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

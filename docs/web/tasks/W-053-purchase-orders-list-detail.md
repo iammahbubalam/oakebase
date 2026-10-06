@@ -1,7 +1,7 @@
 # W-053 — Purchase orders: list and detail
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -70,4 +70,10 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toPurchaseOrderRow`, `toPurchaseOrderDetail`, `PO_STATUS` status metadata dictionary (`DRAFT`, `APPROVED`, `PARTIALLY_RECEIVED`, `RECEIVED`, `CANCELLED`, `CLOSED`); unit-tested in `mappers.test.ts`.
+- Cache keys & queries: `purchasingKeys.all`, `list`, `detail`, `fetchPurchaseOrdersPage` with status filtering.
+- Loaders: `loadPurchaseOrdersScreen` (server prefetch with status filtering) and `loadPurchaseOrderDetail`.
+- Policies: `canReadPurchasing`.
+- UI Components: `<PurchaseOrdersTable>` cursor-paginated list with status badge, `<PurchaseOrderDetail>` showing header, supplier, dates, total amount, and line items table with received quantities.
+- Routes: `/[org]/purchasing/orders` and `/[org]/purchasing/orders/[id]`.
+- Verification: `pnpm check` and `pnpm build` clean and passing.

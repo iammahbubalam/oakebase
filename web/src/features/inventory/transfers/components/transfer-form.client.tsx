@@ -15,10 +15,7 @@ import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
 import { batchesKeys } from "../../batches/keys";
 import { fetchBatchesPage } from "../../batches/queries";
-import type {
-  ProductAdjustmentOption,
-  WarehouseAdjustmentOption,
-} from "../../adjustments/mappers";
+import type { ProductAdjustmentOption, WarehouseAdjustmentOption } from "../../adjustments/mappers";
 import { useCreateTransfer } from "../mutations";
 import {
   TRANSFER_ERROR_FIELDS,
@@ -179,9 +176,7 @@ export function TransferForm({
             </FormField>
 
             <FormField label="Date & time" error={errors.occurredAt?.message}>
-              {(field) => (
-                <Input {...field} type="datetime-local" {...form.register("occurredAt")} />
-              )}
+              {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
             </FormField>
           </div>
         </div>

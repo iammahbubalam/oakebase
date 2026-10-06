@@ -1,7 +1,7 @@
 # W-056 — Record a supplier invoice
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -69,4 +69,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toSupplierInvoiceRow`, `toSupplierInvoiceDetail`, `INVOICE_PAYMENT_STATUS` status metadata (`UNPAID`, `PARTIALLY_PAID`, `PAID`); unit-tested in `mappers.test.ts`.
+- Schemas: `supplierInvoiceLineSchema`, `supplierInvoiceFormSchema`, `INVOICE_FORM_FIELDS`, `INVOICE_ERROR_FIELDS`, `toRecordSupplierInvoiceRequest`.
+- Cache keys & queries: `invoicesKeys.all`, `list`, `detail`, `fetchSupplierInvoicesPage`.
+- Loaders: `loadSupplierInvoicesScreen` and `loadSupplierInvoiceDetail`.
+- Policies & Mutations: `canInvoicePurchasing`, `useCreateSupplierInvoice` (with required `Idempotency-Key`).
+- UI Components: `<SupplierInvoicesTable>`, `<SupplierInvoiceDetailView>`, `<SupplierInvoiceForm>`.
+- Routes: `/[org]/purchasing/invoices`, `/[org]/purchasing/invoices/new`, `/[org]/purchasing/invoices/[id]`.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

@@ -27,9 +27,7 @@ export default async function MovementsRoute({
   // TODO: Default to first warehouse if warehouseId not provided
   const warehouseId = typeof filters.warehouseId === "string" ? filters.warehouseId : "";
 
-  const state = await attempt(() =>
-    loadMovementsScreen(organization.id, warehouseId, filters),
-  );
+  const state = await attempt(() => loadMovementsScreen(organization.id, warehouseId, filters));
   if (!state.ok) {
     if (state.error.message === "IDENTITY.NO_PERMISSION") {
       return <NoPermission what="viewing movement ledger" />;

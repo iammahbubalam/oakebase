@@ -1,10 +1,10 @@
 import { api, unwrap } from "@/data/api/browser";
 import type { FetchPage } from "@/data/query/cursor-list";
-import { toPurchaseOrderRow, type PurchaseOrderRow } from "./mappers";
+import { toPurchaseOrderRow, type POStatus, type PurchaseOrderRow } from "./mappers";
 
 export function fetchPurchaseOrdersPage(
   organizationId: string,
-  status?: string,
+  status?: POStatus,
 ): FetchPage<PurchaseOrderRow> {
   return async (cursor, limit) => {
     const page = await unwrap(

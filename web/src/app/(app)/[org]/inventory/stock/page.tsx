@@ -9,10 +9,7 @@ import { stockFiltersSchema } from "@/features/inventory";
 
 export const metadata: Metadata = { title: "Stock on Hand" };
 
-export default async function StockRoute({
-  params,
-  searchParams,
-}: PageProps<"/[org]/inventory/stock">) {
+export default async function StockRoute({ params, searchParams }: PageProps<"/[org]/inventory/stock">) {
   const { org } = await params;
   const rawFilters = await searchParams;
   const filters = stockFiltersSchema.parse(rawFilters);
@@ -28,9 +25,7 @@ export default async function StockRoute({
   // TODO: Default to first warehouse if warehouseId not provided
   const warehouseId = typeof filters.warehouseId === "string" ? filters.warehouseId : "";
 
-  const state = await attempt(() =>
-    loadStockBalancesScreen(organization.id, warehouseId, filters),
-  );
+  const state = await attempt(() => loadStockBalancesScreen(organization.id, warehouseId, filters));
   if (!state.ok) return <ErrorState error={state.error} />;
 
   return (

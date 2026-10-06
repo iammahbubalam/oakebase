@@ -21,8 +21,7 @@ export function MovementsList({ organizationId, warehouseId, filters }: Movement
 
   return (
     <div className="space-y-4">
-      <MovementFiltersForm warehouseId={warehouseId} />
-      {/* TODO: Add table layout here */}
+      <MovementFiltersForm />
       <ul className="divide-y text-sm">
         {list.rows.map((row) => (
           <li key={row.id} className="py-3">

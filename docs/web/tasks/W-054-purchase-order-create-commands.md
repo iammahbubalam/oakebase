@@ -1,7 +1,7 @@
 # W-054 — Create a purchase order; approve, cancel, close
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -72,4 +72,8 @@ Q-11 → decided, ADR-018 (live totals)
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Schemas: `purchaseOrderLineSchema`, `purchaseOrderFormSchema`, `PO_FORM_FIELDS`, `PO_ERROR_FIELDS`, `toCreatePurchaseOrderRequest`.
+- Mutations: `useCreatePurchaseOrder`, `useApprovePurchaseOrder`, `useCancelPurchaseOrder`, `useClosePurchaseOrder` (all sending required `Idempotency-Key` headers).
+- Policies: `canManagePurchasing`, `canApprovePurchasing`.
+- UI Components: `<PurchaseOrderForm>` with field array for dynamic line items and `<OrderCommands>` with interactive confirmation dialogs for approve, cancel, and close state transitions.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

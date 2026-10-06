@@ -34,7 +34,6 @@ export function PurchaseOrderDetail({
           <DetailField label="Total Amount" value={totalAmount} />
         </DetailSection>
 
-
         <div className="rounded-lg border bg-card">
           <Table>
             <TableHeader>

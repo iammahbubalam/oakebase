@@ -1,6 +1,6 @@
 "use client"; // order commands trigger state transitions with interactive confirmation
 
-import { CheckCircle2Icon, XCircleIcon, LockIcon } from "lucide-react";
+import { XCircleIcon, LockIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
 import { Button } from "@/components/ui/button";

@@ -4,14 +4,17 @@ import { receiptsKeys } from "./keys";
 import type { EveryField } from "@/data/forms/fields";
 import type { components } from "@/generated/schema";
 
-type CreateGoodsReceiptRequest = components["schemas"]["CreateGoodsReceiptRequest"];
+type ReceiveGoodsRequest = components["schemas"]["ReceiveGoodsRequest"];
+type ReverseGoodsRequest = components["schemas"]["ReverseGoodsReceiptRequest"];
 
 export function useCreateGoodsReceipt(organizationId: string) {
   return useApiMutation({
-    call: (body: EveryField<CreateGoodsReceiptRequest>, { idempotencyKey }) =>
+    call: (body: EveryField<ReceiveGoodsRequest>, { idempotencyKey }) =>
       unwrap(
         api.POST("/api/v1/goods-receipts", {
-          params: { query: { organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          params: {
+            header: { "Idempotency-Key": idempotencyKey },
+          },
           body,
         }),
       ),
@@ -22,10 +25,14 @@ export function useCreateGoodsReceipt(organizationId: string) {
 
 export function useReverseGoodsReceipt(organizationId: string, id: string) {
   return useApiMutation({
-    call: (_: void, { idempotencyKey }) =>
+    call: (body: ReverseGoodsRequest, { idempotencyKey }) =>
       unwrap(
         api.POST("/api/v1/goods-receipts/{id}/reverse", {
-          params: { path: { id }, query: { organizationId }, header: { "Idempotency-Key": idempotencyKey } },
+          params: {
+            path: { id },
+            header: { "Idempotency-Key": idempotencyKey },
+          },
+          body,
         }),
       ),
     invalidates: () => [receiptsKeys.all(organizationId), receiptsKeys.detail(organizationId, id)],

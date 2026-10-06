@@ -1,12 +1,10 @@
 import * as z from "zod/mini";
 import { optionalText } from "@/data/forms/fields";
 
-import { ALL_REASONS } from "../adjustments/schemas";
-
 export const movementFiltersSchema = z.object({
   warehouseId: optionalText(50),
   productId: optionalText(50),
-  reasonCode: z.string(),
+  reasonCode: optionalText(50),
   from: optionalText(50),
   to: optionalText(50),
 });
