@@ -7,3 +7,5 @@ export { loadSupplierInvoiceDetail, loadSupplierInvoicesScreen } from "./invoice
 export { canInvoicePurchasing } from "./invoices/policies";
 export { loadSupplierPaymentDetail, loadSupplierPaymentsScreen } from "./payments/loaders";
 export { canPayPurchasing } from "./payments/policies";
+export { loadDirectPurchaseDetail, loadDirectPurchasesScreen } from "./direct/loaders";
+export { canDirectPurchase } from "./direct/policies";

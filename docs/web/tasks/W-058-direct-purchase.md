@@ -1,7 +1,7 @@
 # W-058 — Direct purchase (no PO)
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -69,4 +69,11 @@ Q-07 → decided, ADR-014
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toDirectPurchaseRow`, `toDirectPurchaseDetail`; unit-tested in `mappers.test.ts`.
+- Schemas: `directPurchaseLineSchema` (with optional batch tracking details: batchNo, manufacturedOn, expiresOn), `directPurchaseFormSchema`, `DIRECT_PURCHASE_FORM_FIELDS`, `DIRECT_PURCHASE_ERROR_FIELDS`, `directPurchaseFormDefaults`, `toRecordDirectPurchaseRequest`.
+- Cache keys & queries: `directPurchasesKeys.all`, `list`, `detail`, `fetchDirectPurchasesPage`.
+- Loaders: `loadDirectPurchasesScreen` and `loadDirectPurchaseDetail`.
+- Policies & Mutations: `canDirectPurchase`, `useCreateDirectPurchase` (with required `Idempotency-Key`).
+- UI Components: `<DirectPurchasesTable>`, `<DirectPurchaseDetailView>`, `<DirectPurchaseForm>` (with batch tracking fields for batch-tracked items).
+- Routes: `/[org]/purchasing/direct`, `/[org]/purchasing/direct/new`, `/[org]/purchasing/direct/[id]`.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.

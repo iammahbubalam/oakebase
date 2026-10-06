@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import { NoPermission } from "@/components/patterns/no-permission";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
+import { DirectPurchaseDetailView } from "@/features/purchasing";
+import { canReadPurchasing, loadDirectPurchaseDetail } from "@/features/purchasing/server";
+
+export const metadata: Metadata = { title: "Direct Purchase Detail" };
+
+export default async function DirectPurchaseDetailRoute({
+  params,
+}: PageProps<"/[org]/purchasing/direct/[id]">) {
+  const { org, id } = await params;
+  const workspace = await attempt(() => loadWorkspace(org));
+  if (!workspace.ok) return null;
+  const { session, organization } = workspace.data;
+
+  if (!canReadPurchasing(session, organization.id)) {
+    return <NoPermission what="viewing direct purchases" />;
+  }
+
+  const directPurchase = await attempt(() => loadDirectPurchaseDetail(id));
+  if (!directPurchase.ok) return <ErrorState error={directPurchase.error} />;
+
+  return <DirectPurchaseDetailView directPurchase={directPurchase.data} />;
+}

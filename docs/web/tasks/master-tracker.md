@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 0 | 55 | 31 | 0 | 0 |
+| 86 | 0 | 0 | 56 | 30 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -70,7 +70,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-055](W-055-goods-receipt.md) | Goods receipt against a PO, and its reversal | Feature modules | P2 | W-047, W-054 | REVIEW | src/app/(app)/[org]/purchasing/receipts/** | Component |
 | [W-056](W-056-supplier-invoice.md) | Record a supplier invoice | Feature modules | P2 | W-055 | REVIEW | src/app/(app)/[org]/purchasing/invoices/** | Component |
 | [W-057](W-057-supplier-payment.md) | Record a supplier payment | Feature modules | P2 | W-056 | REVIEW | src/app/(app)/[org]/purchasing/payments/** | Component |
-| [W-058](W-058-direct-purchase.md) | Direct purchase (no PO) | Feature modules | P2 | W-043, W-048 | BACKLOG | src/app/(app)/[org]/purchasing/direct/** | Component |
+| [W-058](W-058-direct-purchase.md) | Direct purchase (no PO) | Feature modules | P2 | W-043, W-048 | REVIEW | src/app/(app)/[org]/purchasing/direct/** | Component |
 | [W-059](W-059-supplier-statement.md) | Supplier statement | Feature modules | P2 | W-057 | BACKLOG | src/app/(app)/[org]/suppliers/[id]/statement/page.tsx | Mapper |
 | [W-060](W-060-purchasing-document-lists.md) | Purchasing document lists (receipts, invoices, payments, direct purchases) | Feature modules | P2 | W-055, W-058 | BACKLOG | src/app/(app)/[org]/purchasing/* | Component |
 | [W-061](W-061-sales-orders-list-detail.md) | Sales orders: list and detail | Feature modules | P2 | W-027, W-040 | BACKLOG | src/app/(app)/[org]/sales/orders/** | Unit: status × permission → commands table |

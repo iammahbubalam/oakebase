@@ -17,3 +17,8 @@ export { SupplierPaymentDetailView } from "./payments/components/payment-detail"
 export { SupplierPaymentForm } from "./payments/components/payment-form.client";
 export { useCreateSupplierPayment } from "./payments/mutations";
 export type { PaymentMethod, PaidDocumentType } from "./payments/mappers";
+
+export { DirectPurchasesTable } from "./direct/components/direct-purchases-table.client";
+export { DirectPurchaseDetailView } from "./direct/components/direct-purchase-detail";
+export { DirectPurchaseForm } from "./direct/components/direct-purchase-form.client";
+export { useCreateDirectPurchase } from "./direct/mutations";
