@@ -3,8 +3,15 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SO_STATUS, type SalesOrderDetail } from "../mappers";
+import { OrderCommands } from "./order-commands.client";
 
-export function SalesOrderDetailView({ order }: { order: SalesOrderDetail }) {
+export function SalesOrderDetailView({
+  order,
+  organizationId,
+}: {
+  order: SalesOrderDetail;
+  organizationId: string;
+}) {
   const totalAmount = order.lines
     .reduce((sum, line) => {
       const lineTotal = line.lineTotal
@@ -20,7 +27,12 @@ export function SalesOrderDetailView({ order }: { order: SalesOrderDetail }) {
     <>
       <PageHeader
         title={`Sales Order ${order.orderNo}`}
-        actions={<StatusBadge {...SO_STATUS[order.status]} />}
+        actions={
+          <div className="flex gap-2">
+            <OrderCommands order={order} organizationId={organizationId} />
+            <StatusBadge {...SO_STATUS[order.status]} />
+          </div>
+        }
       />
 
       <div className="space-y-6">

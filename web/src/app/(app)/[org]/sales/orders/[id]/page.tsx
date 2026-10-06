@@ -21,5 +21,5 @@ export default async function SalesOrderDetailRoute({ params }: PageProps<"/[org
   const order = await attempt(() => loadSalesOrderDetail(id));
   if (!order.ok) return <ErrorState error={order.error} />;
 
-  return <SalesOrderDetailView order={order.data} />;
+  return <SalesOrderDetailView order={order.data} organizationId={organization.id} />;
 }
