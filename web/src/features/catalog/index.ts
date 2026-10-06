@@ -10,4 +10,3 @@ export { CatalogSetupPage } from "./setup/components/catalog-setup-page";
 export { CategoriesPage } from "./categories/components/categories-page";
 export { UnitsPage } from "./units/components/units-page";
 export { TaxCodesPage } from "./tax-codes/components/tax-codes-page";
-export { ZzProbePage } from "./zz-probe/components/zz-probe-page";

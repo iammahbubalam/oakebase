@@ -11,3 +11,9 @@ export { SupplierInvoiceDetailView } from "./invoices/components/invoice-detail"
 export { SupplierInvoiceForm } from "./invoices/components/invoice-form.client";
 export { useCreateSupplierInvoice } from "./invoices/mutations";
 export type { InvoicePaymentStatus } from "./invoices/mappers";
+
+export { SupplierPaymentsTable } from "./payments/components/payments-table.client";
+export { SupplierPaymentDetailView } from "./payments/components/payment-detail";
+export { SupplierPaymentForm } from "./payments/components/payment-form.client";
+export { useCreateSupplierPayment } from "./payments/mutations";
+export type { PaymentMethod, PaidDocumentType } from "./payments/mappers";

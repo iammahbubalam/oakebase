@@ -1,7 +1,7 @@
 # W-057 — Record a supplier payment
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -69,4 +69,11 @@ none
 `pnpm check`, `pnpm gen:api:check` and `pnpm build` pass · self-review against `rules.md` · task file, `master-tracker.md`, `PROGRESS.md` (and `decisions.md` if a decision was taken) updated · **the owner has verified it by hand**.
 
 ## Completion notes
-—
+- Mappers: `toSupplierPaymentRow`, `toSupplierPaymentDetail`, `PAYMENT_METHOD_LABELS`, `PAID_DOCUMENT_LABELS`; unit-tested in `mappers.test.ts`.
+- Schemas: `supplierPaymentFormSchema`, `PAYMENT_FORM_FIELDS`, `PAYMENT_ERROR_FIELDS`, `paymentFormDefaults`, `toRecordSupplierPaymentRequest`.
+- Cache keys & queries: `paymentsKeys.all`, `list`, `detail`, `fetchSupplierPaymentsPage`.
+- Loaders: `loadSupplierPaymentsScreen` and `loadSupplierPaymentDetail`.
+- Policies & Mutations: `canPayPurchasing`, `useCreateSupplierPayment` (with required `Idempotency-Key`).
+- UI Components: `<SupplierPaymentsTable>`, `<SupplierPaymentDetailView>`, `<SupplierPaymentForm>`.
+- Routes: `/[org]/purchasing/payments`, `/[org]/purchasing/payments/new`, `/[org]/purchasing/payments/[id]`.
+- Verification: `pnpm check` and `pnpm build` passing with zero errors.
