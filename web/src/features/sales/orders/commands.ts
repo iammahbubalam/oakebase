@@ -67,3 +67,8 @@ export function unpricedLineNumbers(
     .filter((line) => line.unitPrice === null || line.unitPrice === undefined)
     .map((line) => line.lineNo);
 }
+
+/** Goods can be delivered against a confirmed or partly delivered order only (`SalesOrder.recordDelivery`). */
+export function canDeliverStatus(status: SOStatus): boolean {
+  return status === "CONFIRMED" || status === "PARTIALLY_DELIVERED";
+}

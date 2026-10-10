@@ -1,13 +1,15 @@
+import { TruckIcon } from "lucide-react";
 import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { DetailField, DetailSection } from "@/components/patterns/detail-section";
 import { MoneyText } from "@/components/patterns/money-text";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQuantity } from "@/domain/quantity";
 import { orgPath } from "@/lib/url/org-path";
-import { unpricedLineNumbers } from "../commands";
+import { canDeliverStatus, unpricedLineNumbers } from "../commands";
 import { SO_STATUS, salesOrderLineTotal, salesOrderTotal, type SalesOrderDetail } from "../mappers";
 import { OrderCommands } from "./order-commands.client";
 import { PriceLineButton } from "./price-line-button.client";
@@ -37,6 +39,7 @@ export function SalesOrderDetailView({
   const isDraft = order.status === "DRAFT";
   const unpriced = unpricedLineNumbers(order.lines);
   const canPrice = isDraft && canConfirm;
+  const showDeliver = canConfirm && canDeliverStatus(order.status);
 
   return (
     <>
@@ -52,6 +55,15 @@ export function SalesOrderDetailView({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge {...SO_STATUS[order.status]} />
+            {showDeliver && (
+              <Link
+                href={orgPath(orgSlug, `/sales/deliveries/new?salesOrderId=${order.id}`)}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <TruckIcon data-icon="inline-start" />
+                Deliver goods
+              </Link>
+            )}
             <OrderCommands
               organizationId={organizationId}
               order={order}
@@ -94,6 +106,21 @@ export function SalesOrderDetailView({
               value={<MoneyText amount={salesOrderTotal(order.lines)} currency={currency} />}
             />
             <DetailField label="Status" value={SO_STATUS[order.status].label} />
+            {(order.status === "PARTIALLY_DELIVERED" ||
+              order.status === "DELIVERED" ||
+              order.status === "CLOSED") && (
+              <DetailField
+                label="Deliveries"
+                value={
+                  <Link
+                    href={orgPath(orgSlug, `/sales/deliveries?salesOrderId=${order.id}`)}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    View this order&apos;s deliveries
+                  </Link>
+                }
+              />
+            )}
           </DetailSection>
         </div>
 

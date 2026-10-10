@@ -1,7 +1,7 @@
 # W-063 — Deliveries: record against an order, reverse, view
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -72,3 +72,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan D4, 2026-10-11)
+Built per `../plans/D4-deliveries.md`. **Deliver goods** from a confirmed or partly delivered order's page (primary button, only for users who may sell from its warehouse) or from Sales → Deliveries → Deliver goods → choose an order → `/sales/deliveries/new?salesOrderId=`: customer, order and warehouse shown read-only, left-on (organization clock), memo, one row per line with something open pre-filled with exactly what is open ("Deliver everything open" / "Clear quantities"), a row cannot take more than is open (`SALES.OVER_DELIVERY` also shown), exact value leaving at the order's prices. Delivery page: lines with batch, link to the order, **Reverse** with its own business date (needs `SALES.SELL` at the warehouse; an invoiced delivery is refused in the dialog), and the original now shows **Reversed by DLV-…** instead of offering Reverse again (the backend flags nothing on the original; the link is found among the order's deliveries). Order page: Deliver goods button and a link to the order's deliveries. New **Sales hub** `/sales` (the menu entry opens it). Tests: mappers/remaining/reversal link, schema, deliver form (6), reverse button (2), e2e `deliveries.spec.ts` (hub; partial delivery with over-delivery refused; the rest from the list; reverse → original marked Reversed and order back to Partially delivered).

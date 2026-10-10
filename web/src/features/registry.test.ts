@@ -35,7 +35,7 @@ describe("feature registry", () => {
   });
 
   it("finds entries by href", () => {
-    expect(findMenuEntry("/sales/orders")?.label).toBe("Sales");
+    expect(findMenuEntry("/sales")?.label).toBe("Sales");
     expect(findMenuEntry("/nope")).toBeUndefined();
   });
 });

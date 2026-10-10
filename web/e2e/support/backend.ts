@@ -113,6 +113,21 @@ export class Backend {
     return this.post(`/api/v1/users/${userId}/roles`, { roleId, scopeType, scopeId });
   }
 
+  /** Opening stock for a product in a warehouse, so an order can be confirmed and delivered. */
+  async addStock(warehouseId: string, productId: string, quantity: string, unitCost: string): Promise<void> {
+    await this.post("/api/v1/inventory/adjustments", {
+      warehouseId,
+      productId,
+      quantity,
+      unitCost,
+      reasonCode: "OPENING_BALANCE",
+    });
+  }
+
+  async confirmSalesOrder(salesOrderId: string): Promise<unknown> {
+    return this.post(`/api/v1/sales-orders/${salesOrderId}/confirm`, {});
+  }
+
   /** The catalog (list) price of a product — what the sales order form suggests when the customer has none. */
   async setProductPrice(organizationId: string, productId: string, price: string): Promise<void> {
     const response = await this.http.put(`/api/backend/api/v1/products/${productId}/price`, {

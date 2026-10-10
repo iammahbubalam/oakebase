@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import { NoPermission } from "@/components/patterns/no-permission";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
+import { DeliveryDetailView } from "@/features/sales";
+import { canReadSales, canSellSales, loadDeliveryDetail } from "@/features/sales/server";
+
+export const metadata: Metadata = { title: "Delivery" };
+
+export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/deliveries/[id]">) {
+  const { org, id } = await params;
+  const workspace = await attempt(() => loadWorkspace(org));
+  if (!workspace.ok) return null; // the layout shows the error
+  const { session, organization } = workspace.data;
+
+  if (!canReadSales(session, organization.id)) {
+    return <NoPermission what="viewing deliveries" />;
+  }
+
+  const loaded = await attempt(() => loadDeliveryDetail(organization.id, id));
+  if (!loaded.ok) return <ErrorState error={loaded.error} />;
+  const { delivery, reversal } = loaded.data;
+
+  return (
+    <DeliveryDetailView
+      delivery={delivery}
+      reversal={reversal}
+      organizationId={organization.id}
+      orgSlug={organization.slug}
+      timeZone={organization.timezone}
+      canReverse={canSellSales(session, organization.id, delivery.warehouseId)}
+    />
+  );
+}

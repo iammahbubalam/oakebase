@@ -1,0 +1,147 @@
+import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { DetailField, DetailSection } from "@/components/patterns/detail-section";
+import { PageHeader } from "@/components/patterns/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatQuantity } from "@/domain/quantity";
+import { orgPath } from "@/lib/url/org-path";
+import type { DeliveryDetail, ReversalLink } from "../mappers";
+import { ReverseDeliveryButton } from "./reverse-delivery-button.client";
+
+/** One delivery: what left, from where, for which order. A reversal is shown as such and cannot be reversed again. */
+export function DeliveryDetailView({
+  delivery,
+  reversal,
+  organizationId,
+  orgSlug,
+  timeZone,
+  canReverse,
+}: {
+  delivery: DeliveryDetail;
+  reversal: ReversalLink;
+  organizationId: string;
+  orgSlug: string;
+  timeZone: string | null;
+  canReverse: boolean;
+}) {
+  const isReversal = Boolean(delivery.reversalOfId);
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted-foreground">
+        <Link href={orgPath(orgSlug, "/sales/deliveries")} className="hover:underline">
+          Deliveries
+        </Link>
+        <span aria-hidden> / </span>
+        <span className="font-mono text-xs">{delivery.deliveryNo}</span>
+      </nav>
+      <PageHeader
+        title={`Delivery ${delivery.deliveryNo}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {isReversal ? (
+              <Badge variant="outline" className="border-destructive/40 text-destructive">
+                Reversal
+              </Badge>
+            ) : reversal.kind === "reversed" ? (
+              <Badge variant="outline" className="border-destructive/40 text-destructive">
+                Reversed
+              </Badge>
+            ) : (
+              <Badge variant="secondary">Active</Badge>
+            )}
+            {canReverse && !isReversal && reversal.kind === "none" && (
+              <ReverseDeliveryButton
+                organizationId={organizationId}
+                deliveryId={delivery.id}
+                deliveryNo={delivery.deliveryNo}
+                timeZone={timeZone}
+              />
+            )}
+          </div>
+        }
+      />
+      <div className="space-y-6">
+        <DetailSection title="Delivery">
+          <DetailField label="Customer" value={delivery.customerName} />
+          <DetailField
+            label="Sales order"
+            value={
+              <Link
+                href={orgPath(orgSlug, `/sales/orders/${delivery.salesOrderId}`)}
+                className="underline-offset-4 hover:underline"
+              >
+                Open the order
+              </Link>
+            }
+          />
+          <DetailField label="Warehouse" value={delivery.warehouseCode} />
+          <DetailField label="Branch" value={delivery.branchCode} />
+          <DetailField
+            label="Left on"
+            value={<DateTimeText instant={delivery.occurredAt} timeZone={timeZone} />}
+          />
+          <DetailField
+            label="Recorded at"
+            value={<DateTimeText instant={delivery.createdAt} timeZone={timeZone} />}
+          />
+          <DetailField label="Memo" value={delivery.memo} />
+          {reversal.kind === "reversed" && (
+            <DetailField
+              label="Reversed by"
+              value={
+                <Link
+                  href={orgPath(orgSlug, `/sales/deliveries/${reversal.by.id}`)}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {reversal.by.deliveryNo}
+                </Link>
+              }
+            />
+          )}
+          {reversal.kind === "reversal" && (
+            <DetailField
+              label="Reverses"
+              value={
+                <Link
+                  href={orgPath(orgSlug, `/sales/deliveries/${reversal.of.id}`)}
+                  className="underline-offset-4 hover:underline"
+                >
+                  {reversal.of.deliveryNo}
+                </Link>
+              }
+            />
+          )}
+        </DetailSection>
+
+        <div className="overflow-x-auto rounded-lg border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead className="text-right">Quantity</TableHead>
+                <TableHead>Batch</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {delivery.lines.map((line) => (
+                <TableRow key={line.id}>
+                  <TableCell>
+                    <div className="font-medium">{line.productName}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{line.productCode}</div>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold">
+                    {formatQuantity(line.quantity, line.uomCode)}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {line.batchId ? line.batchId.slice(-8) : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    </>
+  );
+}

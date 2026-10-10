@@ -5,7 +5,7 @@ export const manifest: AreaManifest = {
   area: "sales",
   menu: [
     menuEntry({
-      href: "/sales/orders",
+      href: "/sales",
       label: "Sales",
       icon: "sales",
       permission: "SALES.READ",
