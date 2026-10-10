@@ -1,12 +1,21 @@
+import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { buttonVariants } from "@/components/ui/button";
+import { orgPath } from "@/lib/url/org-path";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { PurchaseOrdersTable } from "@/features/purchasing";
-import { PO_FILTERS, canReadPurchasing, loadPurchaseOrdersScreen } from "@/features/purchasing/server";
+import {
+  PO_FILTERS,
+  canManagePurchasing,
+  canReadPurchasing,
+  loadPurchaseOrdersScreen,
+} from "@/features/purchasing/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Purchase Orders" };
@@ -37,7 +46,21 @@ export default async function PurchaseOrdersRoute({
 
   return (
     <>
-      <PageHeader title="Purchase orders" description="What you have ordered from suppliers." />
+      <PageHeader
+        title="Purchase orders"
+        description="What you have ordered from suppliers."
+        actions={
+          canManagePurchasing(session, organization.id) ? (
+            <Link
+              href={orgPath(organization.slug, "/purchasing/orders/new")}
+              className={buttonVariants({ size: "sm" })}
+            >
+              <PlusIcon data-icon="inline-start" />
+              New purchase order
+            </Link>
+          ) : null
+        }
+      />
       <HydrationBoundary state={state.data}>
         <PurchaseOrdersTable
           currency={organization.baseCurrency}

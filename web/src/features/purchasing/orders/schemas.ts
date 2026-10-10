@@ -4,39 +4,50 @@ import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import type { components } from "@/generated/schema";
 import { PO_STATUS, type POStatus } from "./mappers";
-import { QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
+import {
+  MONEY_SCALE,
+  QUANTITY_SCALE,
+  compareDecimals,
+  formatDecimal,
+  lineTotal,
+  parseDecimal,
+  sumDecimals,
+} from "@/domain/decimal";
 
 type CreatePurchaseOrderRequest = components["schemas"]["CreatePurchaseOrderRequest"];
 
+const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;
+const COST = /^[0-9]+(\.[0-9]{1,4})?$/;
+
+/** One product line as the user types it (every input is text). The unit is the product's base unit. */
 export const purchaseOrderLineSchema = z.object({
-  id: z.string(), // Client-side temporary ID
-  productId: z.string().check(z.minLength(1, "Select product.")),
-  uomId: z.string().check(z.minLength(1, "Select UoM.")),
+  productId: z.string().check(z.minLength(1, "Choose a product.")),
   quantity: z
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
-        "Enter positive quantity.",
+        (v) => QUANTITY.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
+        "Enter a quantity above 0 (up to 6 decimals).",
       ),
     ),
   unitCost: z
     .string()
     .check(
       z.refine(
-        (v) =>
-          /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) >= 0,
-        "Enter valid cost.",
+        (v) => COST.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) >= 0,
+        "Enter the cost per unit (up to 4 decimals).",
       ),
     ),
 });
 
+export type PurchaseOrderLineValues = z.infer<typeof purchaseOrderLineSchema>;
+
 export const purchaseOrderFormSchema = z.object({
-  branchId: z.string().check(z.minLength(1, "Select branch.")),
-  supplierId: z.string().check(z.minLength(1, "Select supplier.")),
-  occurredAt: requiredText(50, "Select date."),
-  memo: optionalText(2000),
-  lines: z.array(purchaseOrderLineSchema),
+  branchId: z.string().check(z.minLength(1, "Choose the branch.")),
+  supplierId: z.string().check(z.minLength(1, "Choose the supplier.")),
+  occurredAt: requiredText(50, "Enter the order date and time."),
+  memo: optionalText(500),
+  lines: z.array(purchaseOrderLineSchema).check(z.minLength(1, "Add at least one product.")),
 });
 
 export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderFormSchema>;
@@ -44,46 +55,78 @@ export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderFormSchema>;
 export const PO_FORM_FIELDS = ["branchId", "supplierId", "occurredAt", "memo", "lines"] as const;
 
 export const PO_ERROR_FIELDS: Record<string, FieldErrorRule<PurchaseOrderFormValues>> = {
-  "PURCHASING.PURCHASE_ORDER_NOT_DRAFT": {
-    field: "branchId",
-    message: "Purchase order is not in DRAFT status.",
-  },
-  "PURCHASING.VAT_REQUIRES_SUPPLIER_BIN": {
+  "PURCHASING.SUPPLIER_INACTIVE": {
     field: "supplierId",
-    message: "Supplier must have a BIN for tax-coded orders.",
+    message: "This supplier is archived or no longer exists. Choose another.",
+  },
+  "PURCHASING.BRANCH_INACTIVE": {
+    field: "branchId",
+    message: "This branch is archived or no longer exists. Choose another.",
+  },
+  "PURCHASING.PRODUCT_INACTIVE": {
+    field: "lines",
+    message: "One of the products is archived or no longer exists. Remove it and try again.",
   },
   "PRODUCT.CONVERSION_NOT_DEFINED": {
     field: "lines",
-    message: "One or more products don't have valid unit conversions.",
+    message: "A product has no conversion to the unit on this line.",
   },
 };
 
-export function poFormDefaults(branchId: string, timeZone: string | null): PurchaseOrderFormValues {
+export const EMPTY_PO_LINE: PurchaseOrderLineValues = { productId: "", quantity: "", unitCost: "" };
+
+export function poFormDefaults(
+  branchId: string,
+  timeZone: string | null,
+  supplierId = "",
+): PurchaseOrderFormValues {
   return {
     branchId,
-    supplierId: "",
+    supplierId,
     occurredAt: nowLocalInput(timeZone),
     memo: "",
-    lines: [],
+    lines: [{ ...EMPTY_PO_LINE }],
   };
 }
 
+/** What one line is worth, exact; `null` while quantity or cost is not a valid number yet. */
+export function purchaseOrderLineAmount(
+  line: Pick<PurchaseOrderLineValues, "quantity" | "unitCost">,
+): string | null {
+  if (!QUANTITY.test(line.quantity.trim()) || !COST.test(line.unitCost.trim())) return null;
+  return lineTotal(line.quantity.trim(), line.unitCost.trim());
+}
+
+/** The order's total over the lines that have a valid amount so far. */
+export function purchaseOrderFormTotal(lines: readonly PurchaseOrderLineValues[]): string {
+  return sumDecimals(
+    lines.flatMap((line) => purchaseOrderLineAmount(line) ?? []),
+    MONEY_SCALE,
+  );
+}
+
+/**
+ * The request body. Each line's unit is its product's base unit (`uomOf`); quantities and costs are sent
+ * at the backend's scale (6 and 4 decimals).
+ */
 export function toCreatePurchaseOrderRequest(
   values: PurchaseOrderFormValues,
   organizationId: string,
   timeZone: string | null,
+  uomOf: (productId: string) => string,
 ): EveryField<CreatePurchaseOrderRequest> {
   return {
     organizationId,
     branchId: values.branchId,
     supplierId: values.supplierId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
-    memo: values.memo || undefined,
+    memo: values.memo?.trim() || undefined,
     lines: values.lines.map((line) => ({
       productId: line.productId,
-      uomId: line.uomId,
-      quantity: line.quantity,
-      unitCost: line.unitCost,
+      uomId: uomOf(line.productId),
+      quantity: formatDecimal(parseDecimal(line.quantity, QUANTITY_SCALE), QUANTITY_SCALE),
+      unitCost: formatDecimal(parseDecimal(line.unitCost, MONEY_SCALE), MONEY_SCALE),
+      taxCodeId: undefined,
     })),
   };
 }

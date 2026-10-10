@@ -194,11 +194,12 @@ Import each from its own file (no barrels inside `components/` or `data/`).
 | `NoPermission` | A page/action the user lacks rights for | `what?` ("creating customers") |
 | `LoadMoreFooter` *(client)* | Under a cursor list | `noun`, `hasMore`, `isLoading` ← `isLoadingMore`, `error` ← `loadMoreError`, `lastPageSize`, `onLoadMore` ← `loadMore` (all from `useCursorList`) |
 | `SearchBox` *(client)* | `?q=` search that replaces the URL | `label` (screen reader), `placeholder`, `initial?`, `param = "q"` |
+| `OptionPicker` *(client)* | Type-ahead choice from a long list (suppliers, products); stores the id, shows the label (ADR-035) | `options: {id, label, keys?}[]`, `value` (id or ""), `onChange(id)`, `placeholder?`, `ref?`, FormField wiring |
 | `StatusBadge` | Any enum shown as a badge | spread a meta: `{...META[value]}` → `label`, `tone` |
 | `MoneyText` | Every amount | `amount` (decimal string), `currency` (org base currency or null) |
 | `DateTimeText` | Every instant | `instant` (ISO), `timeZone` (org timezone or null → shows UTC) |
 | `DetailSection` / `DetailField` | Read-only record pages | section `title`; field `label`, `value` (node; null → "—"), `mono?` |
-| `FormField` | Every form control: label, required mark, hint, error, aria wiring | `label`, `required?`, `description?`, `error?`, `className?`, `children: (field) => control` |
+| `FormField` | Every form control: label, required mark, hint, error, aria wiring | `label`, `required?`, `description?`, `error?`, `className?`, `labelClassName?` (e.g. `md:sr-only` in table-like rows), `children: (field) => control` |
 | `FormError` | Form-level failure + backend messages about unknown fields | `error`, `messages?` (from `useSubmitForm`) |
 | `FormActions` | Submit + cancel row | `submitLabel`, `pending`, `onCancel?` or `cancelHref?`, `align?` |
 | `StaleBanner` | 412 — someone saved this record since it was opened | `what`, `actionLabel?`, `onAction` |

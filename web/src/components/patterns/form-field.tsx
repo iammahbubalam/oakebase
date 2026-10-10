@@ -24,6 +24,7 @@ export function FormField({
   description,
   error,
   className,
+  labelClassName,
   children,
 }: {
   label: string;
@@ -31,6 +32,8 @@ export function FormField({
   description?: string;
   error?: string;
   className?: string;
+  /** Extra classes for the label — `md:sr-only` for a table-like row whose columns have headings. */
+  labelClassName?: string;
   children: (field: FieldControlProps) => React.ReactNode;
 }) {
   const id = useId();
@@ -41,7 +44,7 @@ export function FormField({
 
   return (
     <div className={className ?? "grid gap-1.5"}>
-      <Label htmlFor={id}>
+      <Label htmlFor={id} className={labelClassName}>
         {label}
         {required && <span className="text-muted-foreground"> (required)</span>}
       </Label>

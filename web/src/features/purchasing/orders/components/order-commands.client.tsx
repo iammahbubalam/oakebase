@@ -1,76 +1,58 @@
-"use client"; // order commands trigger state transitions with interactive confirmation
+"use client"; // command buttons open a confirmation and run a mutation
 
-import { XCircleIcon, LockIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
 import { Button } from "@/components/ui/button";
-import { useApprovePurchaseOrder, useCancelPurchaseOrder, useClosePurchaseOrder } from "../mutations";
-import type { PurchaseOrderDetail } from "../mappers";
+import { PURCHASE_ORDER_COMMAND, purchaseOrderCommands, type PurchaseOrderCommand } from "../commands";
+import type { POStatus } from "../mappers";
+import { usePurchaseOrderCommand } from "../mutations";
 
+/**
+ * The commands this order's status allows (`purchaseOrderCommands`) that the user may use: approving
+ * needs `PURCHASING.APPROVE`, cancelling and closing `PURCHASING.MANAGE`, both at the organization. A
+ * refusal from the backend is shown inside the dialog and the order stays as it was.
+ */
 export function OrderCommands({
-  order,
   organizationId,
+  order,
+  canApprove,
+  canManage,
 }: {
-  order: PurchaseOrderDetail;
   organizationId: string;
+  order: { id: string; poNo: string; status: POStatus };
+  canApprove: boolean;
+  canManage: boolean;
 }) {
-  const approve = useApprovePurchaseOrder(organizationId, order.id);
-  const cancel = useCancelPurchaseOrder(organizationId, order.id);
-  const close = useClosePurchaseOrder(organizationId, order.id);
-
-  const isDraft = order.status === "DRAFT";
-  const isApproved = order.status === "APPROVED";
+  const command = usePurchaseOrderCommand(organizationId, order.id);
+  const allowed = purchaseOrderCommands(order.status).filter((name) =>
+    name === "approve" ? canApprove : canManage,
+  );
+  if (allowed.length === 0) return null;
 
   return (
-    <div className="flex gap-2">
-      {isDraft && (
-        <ConfirmDialog
-          title="Approve order?"
-          confirmLabel="Approve"
-          trigger={<Button size="sm">Approve order</Button>}
-          onConfirm={async () => {
-            await approve.mutateAsync();
-            toast.success("Order approved");
-          }}
-        >
-          Confirm approval of purchase order {order.poNo}.
-        </ConfirmDialog>
-      )}
-      {(isDraft || isApproved) && (
-        <ConfirmDialog
-          title="Cancel order?"
-          confirmLabel="Cancel order"
-          destructive
-          trigger={
-            <Button size="sm" variant="outline" className="text-destructive">
-              <XCircleIcon data-icon="inline-start" /> Cancel
-            </Button>
-          }
-          onConfirm={async () => {
-            await cancel.mutateAsync();
-            toast.success("Order cancelled");
-          }}
-        >
-          Confirm cancellation of purchase order {order.poNo}.
-        </ConfirmDialog>
-      )}
-      {order.status === "PARTIALLY_RECEIVED" && (
-        <ConfirmDialog
-          title="Close order?"
-          confirmLabel="Close order"
-          trigger={
-            <Button size="sm" variant="outline">
-              <LockIcon data-icon="inline-start" /> Close
-            </Button>
-          }
-          onConfirm={async () => {
-            await close.mutateAsync();
-            toast.success("Order closed");
-          }}
-        >
-          Close order {order.poNo} and stop further receipts.
-        </ConfirmDialog>
-      )}
-    </div>
+    <>
+      {allowed.map((name: PurchaseOrderCommand) => {
+        const meta = PURCHASE_ORDER_COMMAND[name];
+        return (
+          <ConfirmDialog
+            key={name}
+            title={meta.title}
+            confirmLabel={meta.verb}
+            destructive={meta.destructive}
+            trigger={
+              <Button size="sm" variant={name === "approve" ? "default" : "outline"}>
+                {meta.label}
+              </Button>
+            }
+            onConfirm={async () => {
+              await command.mutateAsync(name);
+              toast.success(`${order.poNo} ${meta.done}`);
+            }}
+          >
+            {meta.consequence}
+          </ConfirmDialog>
+        );
+      })}
+    </>
   );
 }

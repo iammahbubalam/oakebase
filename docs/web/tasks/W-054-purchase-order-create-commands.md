@@ -1,2 +1,5 @@
 
 - **Slice B: default business time fixed (form still unrouted).**
+
+## Completion notes (plan D1, 2026-10-10)
+Built per `../plans/D1-purchasing-create-flow.md`. **New purchase order** button on the list (needs `PURCHASING.MANAGE`) → `/purchasing/orders/new`: supplier by type-ahead, branch, date/time in the organization's clock, memo, product lines (type-ahead by code or name, unit shown, quantity, unit cost, exact live line and order totals, add/remove, focus moves to the new line), saved as a DRAFT; one idempotency key per open form; backend refusals land on their field. The order page now has commands from a mirrored status table (`commands.ts`, tested) gated by permission (approve = `PURCHASING.APPROVE`, cancel/close = `PURCHASING.MANAGE`), a draft banner, and **Receive goods** as the primary button once approved. Detail loader rejects another organization's order. Tests: commands, schema (incl. exact totals, request body), form component (7), e2e journey `purchasing-flow.spec.ts`. Not in scope here: editing lines of a draft (no endpoint), tax codes (VAT deferred).

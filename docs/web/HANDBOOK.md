@@ -279,9 +279,9 @@ Follow `customer/customers`:
    label and a sentence of consequence. On the backend's "invalid transition" code: `router.refresh()`
    + an info toast ("already changed — showing it now").
 
-### R5 — A document with lines (orders, receipts, invoices) — first one is W-054
+### R5 — A document with lines (orders, receipts, invoices) — proven by the purchase order form (W-054) and the receive form (W-055)
 
-Not built yet; the first document task must prove and then update this recipe.
+Reference code: `features/purchasing/orders/components/order-form.client.tsx` (free lines) and `features/purchasing/receipts/components/receive-form.client.tsx` (lines pre-filled from another document); plan `plans/D1-purchasing-create-flow.md`. In addition to the points below: pickers are `OptionPicker` (type-ahead), totals are shown live and exact, the next step of the business chain is the primary button on the page the user lands on, and a pure `schemas.ts` holds the validation, the exact totals and the request builder (all unit-tested).
 - Lines with `useFieldArray`; each line's quantity/price are **strings**; live totals with
   `lineTotal` + `addDecimals` (BigInt) — never `Number`.
 - `occurredAt`: `<input type="datetime-local">` ⇄ instant via `toLocalInput`/`fromLocalInput` in the

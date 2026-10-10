@@ -36,6 +36,11 @@ export function addDecimals(a: string, b: string, scale: number): string {
   return formatDecimal(parseDecimal(a, scale) + parseDecimal(b, scale), scale);
 }
 
+/** `"10.500000"` → `"10.5"`, `"2.000000"` → `"2"`: how a decimal reads in an input. Exact (text only). */
+export function trimDecimal(value: string): string {
+  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+}
+
 /** Exact sum of any number of decimals (`[]` → zero). */
 export function sumDecimals(values: readonly string[], scale: number): string {
   return formatDecimal(

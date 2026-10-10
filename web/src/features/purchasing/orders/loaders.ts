@@ -1,5 +1,9 @@
 import "server-only";
+import { loadProductOptions } from "@/features/catalog/server";
+import { loadBranches } from "@/features/organization/server";
+import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
+import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -44,11 +48,31 @@ export async function loadPurchaseOrdersScreen(
   );
 }
 
-export async function loadPurchaseOrderDetail(id: string): Promise<PurchaseOrderDetail> {
+/** One order; another organization's order is "not found" here (rule F5). */
+export async function loadPurchaseOrderDetail(
+  organizationId: string,
+  id: string,
+): Promise<PurchaseOrderDetail> {
   const view = await unwrap(
     serverApi.GET("/api/v1/purchase-orders/{id}", {
       params: { path: { id } },
     }),
   );
+  if (view.organizationId !== organizationId) {
+    throw new ApiError(404, {
+      code: "PURCHASING.PURCHASE_ORDER_NOT_FOUND",
+      message: "Purchase order not found",
+    });
+  }
   return toPurchaseOrderDetail(view);
+}
+
+/** What the new-order form offers: every branch, active supplier and active product, read whole. */
+export async function loadPurchaseOrderReferences(organizationId: string) {
+  const [branches, suppliers, products] = await Promise.all([
+    loadBranches(organizationId),
+    loadSupplierOptions(organizationId),
+    loadProductOptions(organizationId),
+  ]);
+  return { branches, suppliers, products };
 }

@@ -1,12 +1,21 @@
+import { PackageCheckIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { buttonVariants } from "@/components/ui/button";
+import { orgPath } from "@/lib/url/org-path";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { GoodsReceiptsTable } from "@/features/purchasing";
-import { RECEIPT_FILTERS, canReadPurchasing, loadGoodsReceiptsScreen } from "@/features/purchasing/server";
+import {
+  RECEIPT_FILTERS,
+  canReadPurchasing,
+  canReceivePurchasing,
+  loadGoodsReceiptsScreen,
+} from "@/features/purchasing/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Goods Receipts" };
@@ -39,7 +48,18 @@ export default async function GoodsReceiptsRoute({
     <>
       <PageHeader
         title="Goods receipts"
-        description="Stock received from suppliers, with or without a purchase order."
+        description="Goods received against purchase orders."
+        actions={
+          canReceivePurchasing(session, organization.id) ? (
+            <Link
+              href={orgPath(organization.slug, "/purchasing/receipts/new")}
+              className={buttonVariants({ size: "sm" })}
+            >
+              <PackageCheckIcon data-icon="inline-start" />
+              Receive goods
+            </Link>
+          ) : null
+        }
       />
       <HydrationBoundary state={state.data}>
         <GoodsReceiptsTable

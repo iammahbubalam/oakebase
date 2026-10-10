@@ -10,6 +10,7 @@ type BranchView = components["schemas"]["BranchView"];
 type WarehouseView = components["schemas"]["WarehouseView"];
 type CustomerView = components["schemas"]["CustomerView"];
 type SalesOrderResponse = components["schemas"]["SalesOrderResponse"];
+type SupplierView = components["schemas"]["SupplierView"];
 
 /**
  * Creates the data a test owns, through the same door the browser uses (our `/api/backend` proxy,
@@ -60,6 +61,10 @@ export class Backend {
 
   async createCustomer(organizationId: string, code: string, name: string): Promise<CustomerView> {
     return this.post("/api/v1/customers", { organizationId, code, name, stage: "CUSTOMER" });
+  }
+
+  async createSupplier(organizationId: string, code: string, name: string): Promise<SupplierView> {
+    return this.post("/api/v1/suppliers", { organizationId, code, name });
   }
 
   /** A DRAFT sales order for one line. */

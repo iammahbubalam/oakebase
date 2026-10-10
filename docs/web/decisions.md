@@ -280,3 +280,12 @@ the scaffold's design (MASTER_PROMPT §0.1).
   `"sideEffects": ["*.css"]` so area barrels tree-shake.
 - **Date:** 2026-09-28 · **Status:** ACCEPTED — decided while building W-024, reported to the owner.
 
+## ADR-035 — Type-ahead choice uses the platform `<datalist>` (D1)
+- **Context:** product and supplier lists are too long for a `<select>`; the purchasing flow needs fast keyboard entry.
+- **Decision:** `OptionPicker` (`components/patterns/option-picker.client.tsx`) wraps an `<input list>` +
+  `<datalist>`; the form stores the option's id, the box shows its label; a code typed whole selects its
+  option; unknown text clears the value. No combobox dependency.
+- **Why:** zero dependencies and bundle, native on phones, announced by screen readers. **Revisit** if a list needs
+  rich rows (several columns per suggestion) or more than a few thousand options.
+- **Date:** 2026-10-10 · **Status:** ACCEPTED — decided while building plan D1, reported to the owner.
+

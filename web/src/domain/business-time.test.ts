@@ -34,3 +34,17 @@ describe("sumDecimals", () => {
     expect(sumDecimals(["5.0000", "-7.2500"], MONEY_SCALE)).toBe("-2.2500");
   });
 });
+
+import { trimDecimal } from "./decimal";
+
+describe("trimDecimal", () => {
+  it.each([
+    ["10.500000", "10.5"],
+    ["2.000000", "2"],
+    ["0.000100", "0.0001"],
+    ["7", "7"],
+    ["100.000000", "100"],
+  ])("%s → %s", (input, expected) => {
+    expect(trimDecimal(input)).toBe(expected);
+  });
+});

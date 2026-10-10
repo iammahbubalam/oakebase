@@ -1,10 +1,16 @@
 import "server-only";
+import { allPages } from "@/data/api/all-pages";
+import { ApiError } from "@/data/api/errors";
+import { loadProductOptions } from "@/features/catalog/server";
+import { loadWarehouses } from "@/features/organization/server";
+import { toPurchaseOrderDetail, toPurchaseOrderRow, type PurchaseOrderRow } from "../orders/mappers";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
 import { receiptsKeys } from "./keys";
 import {
+  toReceivableLines,
   toGoodsReceiptDetail,
   toGoodsReceiptRow,
   type GoodsReceiptDetail,
@@ -71,4 +77,44 @@ export async function loadGoodsReceiptDetail(id: string): Promise<GoodsReceiptDe
     }),
   );
   return toGoodsReceiptDetail(view);
+}
+
+/** The orders goods can still be received against: APPROVED and PARTIALLY_RECEIVED, oldest first. */
+export async function loadReceivableOrders(organizationId: string): Promise<PurchaseOrderRow[]> {
+  const [approved, partial] = await Promise.all(
+    (["APPROVED", "PARTIALLY_RECEIVED"] as const).map((status) =>
+      allPages((cursor) =>
+        serverApi.GET("/api/v1/purchase-orders", {
+          params: { query: { organizationId, status, cursor, limit: 200 } },
+        }),
+      ),
+    ),
+  );
+  return [...(approved ?? []), ...(partial ?? [])]
+    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+    .map(toPurchaseOrderRow);
+}
+
+/**
+ * Everything the receive form needs for one order: the order (another organization's reads as not found),
+ * its open lines with batch-tracking known, and the warehouses (the page keeps those the user may receive at).
+ */
+export async function loadReceiveContext(organizationId: string, purchaseOrderId: string) {
+  const [view, products, warehouses] = await Promise.all([
+    unwrap(serverApi.GET("/api/v1/purchase-orders/{id}", { params: { path: { id: purchaseOrderId } } })),
+    loadProductOptions(organizationId),
+    loadWarehouses(organizationId),
+  ]);
+  if (view.organizationId !== organizationId) {
+    throw new ApiError(404, {
+      code: "PURCHASING.PURCHASE_ORDER_NOT_FOUND",
+      message: "Purchase order not found",
+    });
+  }
+  const tracked = new Set(products.filter((p) => p.batchTracked).map((p) => p.id));
+  return {
+    order: toPurchaseOrderDetail(view),
+    lines: toReceivableLines(view, (productId) => tracked.has(productId)),
+    warehouses: warehouses.map((w) => ({ id: w.id, code: w.code, name: w.name })),
+  };
 }

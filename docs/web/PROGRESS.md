@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | **Audit 2026-10-10 (`audit-2026-10-10.md`) found the business-document work is not what the tracker said** — 11 tasks (W-049, W-050, W-052 … W-057, W-060 … W-062) set back to IN_PROGRESS. Customers, suppliers, users, roles, batches and adjustments hold up. **Slices A, B and C are done** (audit §13–15: sales commands, movement ledger, error states; exact decimals, organization-time defaults, formatted money/dates; warehouse-scope permissions, complete pickers). Next: **Slice D** — the missing screens (receive goods → create PO → invoice/payment pickers → sales order create) (business time, decimal maths), then scope/pickers, then the missing screens (receive goods → create PO → invoice/payment pickers → sales order create). Do not start W-063 before the sales order create screen (Slice D). |
+| Next action | **Audit 2026-10-10 (`audit-2026-10-10.md`) found the business-document work is not what the tracker said** — 11 tasks (W-049, W-050, W-052 … W-057, W-060 … W-062) set back to IN_PROGRESS. Customers, suppliers, users, roles, batches and adjustments hold up. **Slices A, B, C and D1 are done** (audit §13–15: sales commands, movement ledger, error states; exact decimals, organization-time defaults, formatted money/dates; warehouse-scope permissions, complete pickers). D1 built the purchase order and goods receipt screens (W-054, W-055 → REVIEW). Next: **D2** — supplier invoice from a receipt and payment pickers, then sales order create and list filter controls (receive goods → create PO → invoice/payment pickers → sales order create) (business time, decimal maths), then scope/pickers, then the missing screens (receive goods → create PO → invoice/payment pickers → sales order create). Do not start W-063 before the sales order create screen (Slice D). |
 | Last updated | 2026-10-10 |
 | Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-001, F-002, F-003 (`SessionView` has no current-session marker), F-004 (supplier statement has no opening balance). |
-| Build | 2026-10-10 after Slice C: `pnpm check` ✓ (522 tests) · `pnpm build` ✓ · `pnpm e2e` 35 ✓. |
+| Build | 2026-10-10 after D1: `pnpm check` ✓ (581 tests) · `pnpm build` ✓ · `pnpm e2e` 39 ✓. |
 
 ## Phase status
 
