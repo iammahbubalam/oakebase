@@ -19,7 +19,10 @@ vi.mock("@/data/api/browser", async () => {
 const ok = (body: object) => ({ data: body, response: new Response(null, { status: 200 }) });
 const refused = (status: number, body: object) => ({ error: body, response: new Response(null, { status }) });
 
-function renderCommands(status: SOStatus, rights: { canConfirm?: boolean; canManage?: boolean } = {}) {
+function renderCommands(
+  status: SOStatus,
+  rights: { canConfirm?: boolean; canManage?: boolean; unpricedLines?: number[] } = {},
+) {
   return render(
     <QueryClientProvider client={testQueryClient()}>
       <OrderCommands
@@ -27,6 +30,7 @@ function renderCommands(status: SOStatus, rights: { canConfirm?: boolean; canMan
         order={{ id: "so-1", orderNo: "SO-000012", status }}
         canConfirm={rights.canConfirm ?? true}
         canManage={rights.canManage ?? true}
+        unpricedLines={rights.unpricedLines}
       />
     </QueryClientProvider>,
   );
@@ -98,5 +102,11 @@ describe("sales order commands", () => {
     renderCommands("DRAFT", { canConfirm: true, canManage: false });
     expect(screen.getByRole("button", { name: "Confirm order" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+  });
+
+  it("an order with an unpriced line cannot be confirmed: the button is disabled, Cancel still works", () => {
+    renderCommands("DRAFT", { unpricedLines: [2] });
+    expect((screen.getByRole("button", { name: "Confirm order" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Cancel order" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

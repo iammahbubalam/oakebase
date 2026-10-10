@@ -1,16 +1,26 @@
+import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
+import { DetailField, DetailSection } from "@/components/patterns/detail-section";
 import { MoneyText } from "@/components/patterns/money-text";
-import { formatQuantity } from "@/domain/quantity";
-import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatQuantity } from "@/domain/quantity";
+import { orgPath } from "@/lib/url/org-path";
+import { unpricedLineNumbers } from "../commands";
 import { SO_STATUS, salesOrderLineTotal, salesOrderTotal, type SalesOrderDetail } from "../mappers";
 import { OrderCommands } from "./order-commands.client";
+import { PriceLineButton } from "./price-line-button.client";
 
+/**
+ * One sales order. A draft says what is still needed before it can be confirmed (a price on every
+ * line); the user who may sell from its warehouse can set prices here. Confirm/Cancel/Close come from
+ * the status table and the user's rights.
+ */
 export function SalesOrderDetailView({
   order,
   organizationId,
+  orgSlug,
   canConfirm,
   canManage,
   currency,
@@ -18,41 +28,64 @@ export function SalesOrderDetailView({
 }: {
   order: SalesOrderDetail;
   organizationId: string;
+  orgSlug: string;
   canConfirm: boolean;
   canManage: boolean;
   currency: string | null;
   timeZone: string | null;
 }) {
+  const isDraft = order.status === "DRAFT";
+  const unpriced = unpricedLineNumbers(order.lines);
+  const canPrice = isDraft && canConfirm;
+
   return (
     <>
+      <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted-foreground">
+        <Link href={orgPath(orgSlug, "/sales/orders")} className="hover:underline">
+          Sales orders
+        </Link>
+        <span aria-hidden> / </span>
+        <span className="font-mono text-xs">{order.orderNo}</span>
+      </nav>
       <PageHeader
-        title={`Sales Order ${order.orderNo}`}
+        title={`Sales order ${order.orderNo}`}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge {...SO_STATUS[order.status]} />
             <OrderCommands
               organizationId={organizationId}
               order={order}
               canConfirm={canConfirm}
               canManage={canManage}
+              unpricedLines={unpriced}
             />
-            <StatusBadge {...SO_STATUS[order.status]} />
           </div>
         }
       />
+      {isDraft && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg bg-status-info px-4 py-3 text-sm text-status-info-foreground"
+        >
+          {unpriced.length > 0
+            ? `Set a price on ${unpriced.length === 1 ? `line ${unpriced[0]}` : `lines ${unpriced.join(", ")}`} before confirming.`
+            : "This order is a draft. Confirm it to check the customer's credit and reserve the stock."}
+        </p>
+      )}
 
       <div className="space-y-6">
         <div className="grid gap-6 sm:grid-cols-2">
           <DetailSection title="Order details">
             <DetailField label="Customer" value={order.customerName} />
             <DetailField label="Customer code" value={order.customerCode} mono />
-            <DetailField label="Selling warehouse" value={order.warehouseCode} />
+            <DetailField label="Sold from" value={order.warehouseCode} />
             <DetailField label="Branch" value={order.branchCode} />
             <DetailField
               label="Order date"
               value={<DateTimeText instant={order.occurredAt} timeZone={timeZone} />}
             />
             {order.scheduledFor && <DetailField label="Scheduled for" value={order.scheduledFor} />}
-            {order.memo && <DetailField label="Memo" value={order.memo} />}
+            <DetailField label="Memo" value={order.memo} />
           </DetailSection>
 
           <DetailSection title="Summary">
@@ -61,21 +94,18 @@ export function SalesOrderDetailView({
               value={<MoneyText amount={salesOrderTotal(order.lines)} currency={currency} />}
             />
             <DetailField label="Status" value={SO_STATUS[order.status].label} />
-            <DetailField label="System ID" value={order.id} mono />
           </DetailSection>
         </div>
 
-        <div className="rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-lg border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Line #</TableHead>
                 <TableHead>Product</TableHead>
-                <TableHead>Unit</TableHead>
                 <TableHead className="text-right">Ordered</TableHead>
                 <TableHead className="text-right">Delivered</TableHead>
-                <TableHead className="text-right">Unit Price</TableHead>
-                <TableHead className="text-right">Line Total</TableHead>
+                <TableHead className="text-right">Unit price</TableHead>
+                <TableHead className="text-right">Line total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -83,9 +113,12 @@ export function SalesOrderDetailView({
                 const lineSum = salesOrderLineTotal(line);
                 return (
                   <TableRow key={line.id}>
-                    <TableCell>{line.lineNo}</TableCell>
-                    <TableCell className="font-medium">{line.productName}</TableCell>
-                    <TableCell>{line.uomCode}</TableCell>
+                    <TableCell>
+                      <div className="font-medium">{line.productName}</div>
+                      <div className="font-mono text-xs text-muted-foreground">
+                        {line.lineNo} · {line.productCode}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-right font-semibold">
                       {formatQuantity(line.orderedQuantity, line.uomCode)}
                     </TableCell>
@@ -93,7 +126,21 @@ export function SalesOrderDetailView({
                       {formatQuantity(line.deliveredQuantity, line.uomCode)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {line.unitPrice ? <MoneyText amount={line.unitPrice} currency={currency} /> : "—"}
+                      <span className="inline-flex items-center justify-end gap-2">
+                        {line.unitPrice ? <MoneyText amount={line.unitPrice} currency={currency} /> : "—"}
+                        {canPrice && (
+                          <PriceLineButton
+                            organizationId={organizationId}
+                            orderId={order.id}
+                            line={{
+                              id: line.id,
+                              lineNo: line.lineNo,
+                              productName: line.productName,
+                              unitPrice: line.unitPrice ?? null,
+                            }}
+                          />
+                        )}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right font-semibold">
                       {lineSum ? <MoneyText amount={lineSum} currency={currency} /> : "—"}

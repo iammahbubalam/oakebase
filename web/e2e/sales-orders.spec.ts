@@ -10,6 +10,8 @@ test.describe.configure({ mode: "serial" });
 let backend: Backend;
 let org: { id: string; slug: string };
 let order: { id: string; orderNo: string };
+const riceCode = uniqueCode("RICE");
+const milkCode = uniqueCode("MILK");
 
 test.beforeAll(async () => {
   backend = await Backend.signedIn();
@@ -25,6 +27,9 @@ test.beforeAll(async () => {
     name: "Milk",
     baseUomId: uom.id,
   });
+  const rice = await backend.createProduct(org.id, { code: riceCode, name: "Rice 5 kg", baseUomId: uom.id });
+  await backend.setProductPrice(org.id, rice.id, "70");
+  await backend.createProduct(org.id, { code: milkCode, name: "Milk 1 L", baseUomId: uom.id }); // no price set
   const created = await backend.createSalesOrder({
     organizationId: org.id,
     branchId: branch.id,
@@ -72,4 +77,44 @@ test("Cancel asks first, then cancels and the page shows the new status", async 
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel order" }).click();
   await expect(page.getByText("Cancelled", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm order" })).toHaveCount(0);
+});
+
+test("create an order through the form: the list price is suggested; a product with no price must be priced by hand; a price can be changed on the order page", async ({
+  page,
+}) => {
+  await page.goto(`/${org.slug}/sales/orders`);
+  await page.getByRole("link", { name: "New sales order" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "New sales order" })).toBeVisible();
+
+  await page.getByRole("combobox", { name: /^Customer/ }).fill("Test Shop");
+  const line1 = page.getByRole("group", { name: "Line 1" });
+  await line1.getByRole("combobox", { name: "Product" }).fill(riceCode);
+  await expect(line1.getByLabel("Unit price")).toHaveValue("70"); // suggested from the catalog
+  await expect(line1.getByText("List price")).toBeVisible();
+  await line1.getByLabel("Quantity").fill("3");
+
+  await page.getByRole("button", { name: "Add product" }).click();
+  const line2 = page.getByRole("group", { name: "Line 2" });
+  await line2.getByRole("combobox", { name: "Product" }).fill(milkCode);
+  await expect(line2.getByText("No price set — enter one")).toBeVisible();
+  await line2.getByLabel("Quantity").fill("2");
+
+  // The product has no price anywhere: saving is refused on that line until one is typed.
+  await expect(page.getByText("Order total").locator("..")).toContainText("৳210.00");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(line2.getByText(/Enter the price per unit/)).toBeVisible();
+  await line2.getByLabel("Unit price").fill("12.50");
+  await expect(page.getByText("Order total").locator("..")).toContainText("৳235.00"); // 3 × 70 + 2 × 12.50
+
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.waitForURL(/\/sales\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByText("This order is a draft. Confirm it")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm order" })).toBeEnabled();
+  await expect(page.getByText("৳235.00").first()).toBeVisible();
+
+  // A price can still be changed while the order is a draft.
+  await page.getByRole("button", { name: "Set price for line 2" }).click();
+  await page.getByLabel(/^Unit price/).fill("15");
+  await page.getByRole("button", { name: "Save price" }).click();
+  await expect(page.getByText("৳240.00").first()).toBeVisible(); // 3 × 70 + 2 × 15
 });

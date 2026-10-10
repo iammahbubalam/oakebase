@@ -1,4 +1,4 @@
-import type { SOStatus } from "./mappers";
+import type { SOStatus, SalesOrder } from "./mappers";
 
 export type SalesOrderCommand = "confirm" | "cancel" | "close";
 
@@ -57,4 +57,13 @@ export function salesOrderCommands(status: SOStatus): SalesOrderCommand[] {
       return unknown;
     }
   }
+}
+
+/** Line numbers that have no price yet — such an order cannot be confirmed (`SALES.PRICE_REQUIRED`). */
+export function unpricedLineNumbers(
+  lines: readonly Pick<SalesOrder["lines"][number], "lineNo" | "unitPrice">[],
+): number[] {
+  return lines
+    .filter((line) => line.unitPrice === null || line.unitPrice === undefined)
+    .map((line) => line.lineNo);
 }

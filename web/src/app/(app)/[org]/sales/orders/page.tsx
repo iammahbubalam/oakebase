@@ -1,13 +1,22 @@
+import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { buttonVariants } from "@/components/ui/button";
+import { orgPath } from "@/lib/url/org-path";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { parseSearchParams } from "@/lib/url/search-params";
 import { SalesOrdersTable } from "@/features/sales";
-import { SALES_ORDER_FILTERS, canReadSales, loadSalesOrdersScreen } from "@/features/sales/server";
+import {
+  SALES_ORDER_FILTERS,
+  canReadSales,
+  loadSalesOrdersScreen,
+  canSellAnywhere,
+} from "@/features/sales/server";
 
 export const metadata: Metadata = { title: "Sales Orders" };
 
@@ -34,7 +43,21 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
 
   return (
     <>
-      <PageHeader title="Sales orders" description="Orders from customers: confirm, deliver, invoice." />
+      <PageHeader
+        title="Sales orders"
+        description="Orders from customers: confirm, deliver, invoice."
+        actions={
+          canSellAnywhere(session, organization.id) ? (
+            <Link
+              href={orgPath(organization.slug, "/sales/orders/new")}
+              className={buttonVariants({ size: "sm" })}
+            >
+              <PlusIcon data-icon="inline-start" />
+              New sales order
+            </Link>
+          ) : null
+        }
+      />
       <HydrationBoundary state={state.data}>
         <SalesOrdersTable
           currency={organization.baseCurrency}

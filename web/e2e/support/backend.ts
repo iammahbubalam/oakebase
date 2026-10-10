@@ -113,6 +113,15 @@ export class Backend {
     return this.post(`/api/v1/users/${userId}/roles`, { roleId, scopeType, scopeId });
   }
 
+  /** The catalog (list) price of a product — what the sales order form suggests when the customer has none. */
+  async setProductPrice(organizationId: string, productId: string, price: string): Promise<void> {
+    const response = await this.http.put(`/api/backend/api/v1/products/${productId}/price`, {
+      data: { organizationId, price },
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    if (!response.ok()) throw new Error(`PUT price → ${response.status()} ${await response.text()}`);
+  }
+
   private async post<T>(path: string, body: unknown): Promise<T> {
     const response = await this.http.post(`/api/backend${path}`, {
       data: body,

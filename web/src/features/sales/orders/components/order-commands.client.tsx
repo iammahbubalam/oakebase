@@ -17,11 +17,14 @@ export function OrderCommands({
   order,
   canConfirm,
   canManage,
+  unpricedLines = [],
 }: {
   organizationId: string;
   order: { id: string; orderNo: string; status: SOStatus };
   canConfirm: boolean;
   canManage: boolean;
+  /** Line numbers without a price: the order cannot be confirmed until each has one. */
+  unpricedLines?: number[];
 }) {
   const command = useSalesOrderCommand(organizationId, order.id);
   const allowed = salesOrderCommands(order.status).filter((name) =>
@@ -33,6 +36,13 @@ export function OrderCommands({
     <div className="flex gap-2">
       {allowed.map((name: SalesOrderCommand) => {
         const meta = SALES_ORDER_COMMAND[name];
+        if (name === "confirm" && unpricedLines.length > 0) {
+          return (
+            <Button key={name} size="sm" disabled title="Set a price on every line first">
+              {meta.label}
+            </Button>
+          );
+        }
         return (
           <ConfirmDialog
             key={name}

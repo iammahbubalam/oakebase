@@ -1,4 +1,7 @@
 import "server-only";
+import { loadProductOptions } from "@/features/catalog/server";
+import { loadCustomerOptions } from "@/features/customer/server";
+import { loadBranches, loadWarehouses } from "@/features/organization/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { components } from "@/generated/schema";
 import { ApiError } from "@/data/api/errors";
@@ -66,4 +69,15 @@ export async function loadDueDeliveries(organizationId: string, date: string): P
       params: { query: { organizationId, date } },
     }),
   );
+}
+
+/** What the new-order form offers: active customers and products read whole, every branch and warehouse. */
+export async function loadSalesOrderReferences(organizationId: string) {
+  const [customers, branches, warehouses, products] = await Promise.all([
+    loadCustomerOptions(organizationId),
+    loadBranches(organizationId),
+    loadWarehouses(organizationId),
+    loadProductOptions(organizationId),
+  ]);
+  return { customers, branches, warehouses, products };
 }

@@ -1,7 +1,7 @@
 # W-062 — Create a sales order; price lines; confirm, cancel, close
 
 ## Status
-IN_PROGRESS
+REVIEW
 
 ## System
 Feature modules
@@ -84,3 +84,7 @@ Q-11 → decided, ADR-018 (live totals)
 See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
 - Create form, line price (`PUT …/lines/{id}/price`) and `/sales-prices/suggest` not built; `/sales/orders/new` falls into `[id]`. Command mutations bypass `useApiMutation`: Confirm shows 'Order confirmed' when the backend refused (reproduced), random Idempotency-Key per call, no invalidation/refresh, raw query key. Buttons shown to every reader. No completion notes.
 - **Slice A: confirm/cancel/close fixed and tested (see audit §13). Still open: create form, line price, price suggestion.**
+
+## Completion notes (plan D3, 2026-10-10)
+Built per `../plans/D3-sales-order-create.md`. **New sales order** button on the list (needs `SALES.SELL` at some warehouse) → `/sales/orders/new`: customer by type-ahead (a name, a code or a **phone number**), warehouse (only those the user may sell from; preselected when one), branch, date/time in the organization's clock, memo; product lines by type-ahead with the **price suggested from `GET /sales-prices/suggest`** ("Customer price" / "List price" / "No price set — enter one"), exact live line and order totals; a price typed by hand is never overwritten (not by a late suggestion, not by changing the customer; the guard is explicit because React Hook Form marks every appended row dirty). Order page: breadcrumb, draft banner that says what blocks confirming, **Set price / Change** per line of a draft (`PUT …/lines/{id}/price`, one idempotency key per press) for users who may sell from the warehouse, Confirm disabled while a line is unpriced, Confirm/Cancel/Close from Slice A.
+Contract finding recorded here: the backend refuses a new line with no price and no suggestion (`SALES.PRICE_REQUIRED`, 400, not 404), so the form requires a price per line instead of allowing an empty one; an unpriced DRAFT line can still arise from other creation paths and is handled on the order page. Tests: schema (11), `unpricedLineNumbers`, form component (10 incl. two that fail on the appended-row bug), price dialog (3), confirm-disabled case, e2e through the form (list price, no-price refusal, typed price, change a price on the draft).

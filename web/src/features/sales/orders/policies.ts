@@ -14,6 +14,11 @@ export function canSellSales(session: Session, organizationId: string, warehouse
   return can(session, Permission.SALES_SELL, warehouseScope(organizationId, warehouseId));
 }
 
+/** May sell from at least one warehouse: shows the entry point to creating orders. */
+export function canSellAnywhere(session: Session, organizationId: string): boolean {
+  return canAnywhere(session, Permission.SALES_SELL, organizationId);
+}
+
 /** Cancelling and closing need `SALES.MANAGE` at the organization. */
 export function canManageSales(session: Session, organizationId: string): boolean {
   return can(session, Permission.SALES_MANAGE, { type: "ORGANIZATION", id: organizationId });
