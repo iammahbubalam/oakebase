@@ -73,3 +73,6 @@ none
 
 ## Completion notes (plan D4, 2026-10-11)
 Deliveries part built in plan D4: list with cursor paging and URL filters parsed (warehouse, customer, order, dates, branch); filter controls and the invoices/receipts lists remain (W-064/W-065 plans).
+
+## Completion notes (plan D5, 2026-10-11)
+Plan D5: sales invoices and customer receipts lists built (cursor paging, URL filters parsed; filter controls still to come). All three sales document lists (deliveries, invoices, receipts) now exist.

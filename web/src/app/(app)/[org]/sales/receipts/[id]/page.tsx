@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import { NoPermission } from "@/components/patterns/no-permission";
+import { attempt } from "@/data/api/attempt";
+import { loadWorkspace } from "@/data/session/workspace";
+import { CustomerReceiptDetailView } from "@/features/sales";
+import { canReadSalesFinance, loadCustomerReceiptDetail } from "@/features/sales/server";
+
+export const metadata: Metadata = { title: "Customer receipt" };
+
+export default async function CustomerReceiptRoute({ params }: PageProps<"/[org]/sales/receipts/[id]">) {
+  const { org, id } = await params;
+  const workspace = await attempt(() => loadWorkspace(org));
+  if (!workspace.ok) return null; // the layout shows the error
+  const { session, organization } = workspace.data;
+
+  if (!canReadSalesFinance(session, organization.id)) {
+    return <NoPermission what="viewing customer receipts" />;
+  }
+
+  const receipt = await attempt(() => loadCustomerReceiptDetail(organization.id, id));
+  if (!receipt.ok) return <ErrorState error={receipt.error} />;
+
+  return (
+    <CustomerReceiptDetailView
+      receipt={receipt.data}
+      orgSlug={organization.slug}
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
+    />
+  );
+}

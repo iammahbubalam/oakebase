@@ -4,7 +4,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DeliveryDetailView } from "@/features/sales";
-import { canReadSales, canSellSales, loadDeliveryDetail } from "@/features/sales/server";
+import { canInvoiceSales, canReadSales, canSellSales, loadDeliveryDetail } from "@/features/sales/server";
 
 export const metadata: Metadata = { title: "Delivery" };
 
@@ -30,6 +30,7 @@ export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/
       orgSlug={organization.slug}
       timeZone={organization.timezone}
       canReverse={canSellSales(session, organization.id, delivery.warehouseId)}
+      canInvoice={canInvoiceSales(session, organization.id, delivery.warehouseId)}
     />
   );
 }

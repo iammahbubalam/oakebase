@@ -1,4 +1,4 @@
-import { ShoppingCartIcon, TruckIcon } from "lucide-react";
+import { BanknoteIcon, ReceiptTextIcon, ShoppingCartIcon, TruckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoPermission } from "@/components/patterns/no-permission";
@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { canReadSales } from "@/features/sales/server";
+import { canReadSales, canReadSalesFinance } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Sales" };
@@ -23,6 +23,20 @@ const SECTIONS = [
     href: "/sales/deliveries",
     description: "Send goods out against confirmed orders, in full or in parts.",
     icon: TruckIcon,
+  },
+  {
+    title: "Sales invoices",
+    href: "/sales/invoices",
+    description: "Bill customers for delivered goods.",
+    icon: ReceiptTextIcon,
+    finance: true,
+  },
+  {
+    title: "Customer receipts",
+    href: "/sales/receipts",
+    description: "Record the money customers pay against invoices.",
+    icon: BanknoteIcon,
+    finance: true,
   },
 ] as const;
 
@@ -41,10 +55,12 @@ export default async function SalesHubRoute({ params }: PageProps<"/[org]/sales"
     <div className="space-y-6">
       <PageHeader
         title="Sales"
-        description="Orders, deliveries and — soon — invoices and customer receipts."
+        description="Orders, deliveries, invoices and customer receipts — one step after the other."
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {SECTIONS.map((section) => {
+        {SECTIONS.filter(
+          (section) => !("finance" in section) || canReadSalesFinance(session, organization.id),
+        ).map((section) => {
           const Icon = section.icon;
           return (
             <Link key={section.href} href={orgPath(organization.slug, section.href)} className="group block">

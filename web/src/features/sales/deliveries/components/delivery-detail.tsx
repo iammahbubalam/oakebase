@@ -1,8 +1,10 @@
+import { ReceiptTextIcon } from "lucide-react";
 import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { DetailField, DetailSection } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQuantity } from "@/domain/quantity";
 import { orgPath } from "@/lib/url/org-path";
@@ -17,6 +19,7 @@ export function DeliveryDetailView({
   orgSlug,
   timeZone,
   canReverse,
+  canInvoice,
 }: {
   delivery: DeliveryDetail;
   reversal: ReversalLink;
@@ -24,6 +27,7 @@ export function DeliveryDetailView({
   orgSlug: string;
   timeZone: string | null;
   canReverse: boolean;
+  canInvoice: boolean;
 }) {
   const isReversal = Boolean(delivery.reversalOfId);
   return (
@@ -49,6 +53,15 @@ export function DeliveryDetailView({
               </Badge>
             ) : (
               <Badge variant="secondary">Active</Badge>
+            )}
+            {canInvoice && !isReversal && reversal.kind === "none" && (
+              <Link
+                href={orgPath(orgSlug, `/sales/invoices/new?deliveryId=${delivery.id}`)}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <ReceiptTextIcon data-icon="inline-start" />
+                Record sales invoice
+              </Link>
             )}
             {canReverse && !isReversal && reversal.kind === "none" && (
               <ReverseDeliveryButton

@@ -1,7 +1,7 @@
 # W-064 — Sales invoices: record against deliveries, view
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -70,3 +70,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan D5, 2026-10-11)
+Built per `../plans/D5-sales-invoice-and-receipt.md`. **Record sales invoice** from the delivery page (primary button), or Sales invoices → New sales invoice → choose a delivery → `/sales/invoices/new?deliveryId=`. Customer and branch come from the delivery; every delivery line is pre-filled with the delivered quantity at the **order's price** (editable; a row left empty is not billed; billing more than was delivered is blocked on the row); dated now in the organization's clock; exact live line and invoice totals; refusals (already invoiced, exceeds delivery, reversed delivery) shown on the lines with the typed values kept. Invoices list (customer, date, total, outstanding, payment status; URL filters parsed) and invoice page (lines, amounts, **Record receipt** while money is owed). Warehouse-scope rule honoured: invoicing needs `SALES.READ` at the organization and `SALES.SELL` at the delivery's warehouse. One delivery per invoice (consolidation across deliveries is a later enhancement). Tests: schema (7), form component (4), policies matrix additions, e2e `sales-flow.spec.ts`.

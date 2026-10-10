@@ -7,7 +7,15 @@ import { canDirectPurchase, canDirectPurchaseAt } from "./purchasing/direct/poli
 import { canReadPurchasingFinance } from "./purchasing/invoices/policies";
 import { canReadPurchasing } from "./purchasing/orders/policies";
 import { canReceiveAt } from "./purchasing/receipts/policies";
-import { canManageSales, canReadSales, canSellSales } from "./sales/orders/policies";
+import {
+  canInvoiceAnywhere,
+  canInvoiceSales,
+  canManageSales,
+  canReadSales,
+  canReadSalesFinance,
+  canReceiveMoney,
+  canSellSales,
+} from "./sales/orders/policies";
 
 /**
  * The permission matrix the backend enforces (core services): what a store keeper with grants at ONE
@@ -115,5 +123,34 @@ describe("a super admin may do everything", () => {
   it("everywhere", () => {
     expect(canTransferAt(root, ORG, WH_B)).toBe(true);
     expect(canReadPurchasingFinance(root, ORG)).toBe(true);
+  });
+});
+
+describe("sales money documents (invoices, customer receipts) are organization-level", () => {
+  it("a store keeper with warehouse-only grants cannot read, invoice or receive money", () => {
+    expect(canReadSalesFinance(storeKeeper, ORG)).toBe(false);
+    expect(canInvoiceAnywhere(storeKeeper, ORG)).toBe(false);
+    expect(canInvoiceSales(storeKeeper, ORG, WH_A)).toBe(false);
+    expect(canReceiveMoney(storeKeeper, ORG)).toBe(false);
+  });
+
+  it("invoicing needs the organization read AND selling from the delivery's warehouse", () => {
+    const cashier = session([
+      grant("SALES.READ", "ORGANIZATION", ORG),
+      grant("SALES.SELL", "WAREHOUSE", WH_A),
+    ]);
+    expect(canInvoiceSales(cashier, ORG, WH_A)).toBe(true);
+    expect(canInvoiceSales(cashier, ORG, WH_B)).toBe(false);
+    expect(canInvoiceAnywhere(cashier, ORG)).toBe(true);
+  });
+
+  it("receiving money is its own permission", () => {
+    const accountant = session([
+      grant("SALES.READ", "ORGANIZATION", ORG),
+      grant("SALES.RECEIVE", "ORGANIZATION", ORG),
+    ]);
+    expect(canReceiveMoney(accountant, ORG)).toBe(true);
+    expect(canReceiveMoney(admin, ORG)).toBe(false); // the admin fixture was not granted SALES.RECEIVE
+    expect(canInvoiceAnywhere(accountant, ORG)).toBe(false); // READ alone does not let you sell
   });
 });

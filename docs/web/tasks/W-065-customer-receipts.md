@@ -1,7 +1,7 @@
 # W-065 — Customer receipts
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -70,3 +70,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan D5, 2026-10-11)
+Built per plan D5. **Record receipt** from the invoice page, or Customer receipts → Record receipt → choose from everything still owed (oldest first) → `/sales/receipts/new?invoiceId=`. The invoice fixes customer and branch; amount pre-filled with the whole outstanding balance ("Receive in full"), above 0 and not above what is owed; method, reference, received-on (organization clock), memo; `ALLOCATION_EXCEEDS_REMAINING_BALANCE` explained on the amount. Receipts list and detail (links back to the invoice). Needs `SALES.RECEIVE` at the organization. Tests: schema (6), form component (4), e2e: two-part receipt → *Partially paid* → *Paid*, no button left, "Nothing is waiting to be received".

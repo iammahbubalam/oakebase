@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 6 | 57 | 23 | 0 | 0 |
+| 86 | 0 | 6 | 59 | 21 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -76,8 +76,8 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-061](W-061-sales-orders-list-detail.md) | Sales orders: list and detail | Feature modules | P2 | W-027, W-040 | IN_PROGRESS | src/app/(app)/[org]/sales/orders/** | Unit: status × permission → commands table |
 | [W-062](W-062-sales-order-create-commands.md) | Create a sales order; price lines; confirm, cancel, close | Feature modules | P2 | W-013, W-022, W-032, W-040, W-061, W-067 | REVIEW | src/app/(app)/[org]/sales/orders/new/page.tsx | Component: key reuse; confirm error paths |
 | [W-063](W-063-deliveries.md) | Deliveries: record against an order, reverse, view | Feature modules | P2 | W-062 | REVIEW | src/app/(app)/[org]/sales/deliveries/** | Component |
-| [W-064](W-064-sales-invoices.md) | Sales invoices: record against deliveries, view | Feature modules | P2 | W-063 | BACKLOG | src/app/(app)/[org]/sales/invoices/** | Component |
-| [W-065](W-065-customer-receipts.md) | Customer receipts | Feature modules | P2 | W-064 | BACKLOG | src/app/(app)/[org]/sales/receipts/** | Component |
+| [W-064](W-064-sales-invoices.md) | Sales invoices: record against deliveries, view | Feature modules | P2 | W-063 | REVIEW | src/app/(app)/[org]/sales/invoices/** | Component |
+| [W-065](W-065-customer-receipts.md) | Customer receipts | Feature modules | P2 | W-064 | REVIEW | src/app/(app)/[org]/sales/receipts/** | Component |
 | [W-066](W-066-quick-sale.md) | Quick sale (counter) | Feature modules | P2 | W-013, W-020, W-040, W-067 | BACKLOG | src/app/(app)/[org]/sales/quick-sale/page.tsx | Component: key reuse, line entry by keyboard |
 | [W-067](W-067-customer-prices.md) | Customer prices | Feature modules | P2 | W-027, W-040 | BACKLOG | src/features/sales/customer-prices/components/* | Component |
 | [W-068](W-068-recurring-templates.md) | Recurring order templates and today's due deliveries | Feature modules | P2 | W-040, W-062 | BACKLOG | src/app/(app)/[org]/sales/templates/** | Unit: slot validation mirror; component: slot editor |
