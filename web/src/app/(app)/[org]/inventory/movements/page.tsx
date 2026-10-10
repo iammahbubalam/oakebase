@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
+import { loadWarehouses } from "@/features/organization/server";
 import { StockMovements, movementFiltersSchema } from "@/features/inventory";
 import { canReadMovements, loadMovementsScreen } from "@/features/inventory/server";
 
@@ -24,10 +26,23 @@ export default async function MovementsRoute({
     return <NoPermission what="viewing movement ledger" />;
   }
 
-  // TODO: Default to first warehouse if warehouseId not provided
-  const warehouseId = typeof filters.warehouseId === "string" ? filters.warehouseId : "";
+  const warehouses = await loadWarehouses(organization.id);
+  if (warehouses.length === 0) {
+    return (
+      <EmptyState title="No warehouses found">
+        Create at least one warehouse before viewing movements.
+      </EmptyState>
+    );
+  }
 
-  const state = await attempt(() => loadMovementsScreen(organization.id, warehouseId, filters));
+  const activeWarehouseId =
+    filters.warehouseId && warehouses.some((w) => w.id === filters.warehouseId)
+      ? filters.warehouseId
+      : warehouses[0]!.id;
+
+  const state = await attempt(() =>
+    loadMovementsScreen(organization.id, activeWarehouseId, { ...filters, warehouseId: activeWarehouseId }),
+  );
   if (!state.ok) {
     if (state.error.message === "IDENTITY.NO_PERMISSION") {
       return <NoPermission what="viewing movement ledger" />;
@@ -38,8 +53,11 @@ export default async function MovementsRoute({
   return (
     <StockMovements
       organizationId={organization.id}
-      warehouseId={warehouseId}
+      orgSlug={organization.slug}
+      warehouseId={activeWarehouseId}
+      warehouses={warehouses.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
       filters={filters}
+      timeZone={organization.timezone}
       state={state.data}
     />
   );

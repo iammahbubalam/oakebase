@@ -36,6 +36,10 @@ export function addDecimals(a: string, b: string, scale: number): string {
   return formatDecimal(parseDecimal(a, scale) + parseDecimal(b, scale), scale);
 }
 
+export function subtractDecimals(a: string, b: string, scale: number): string {
+  return formatDecimal(parseDecimal(a, scale) - parseDecimal(b, scale), scale);
+}
+
 export function compareDecimals(a: string, b: string, scale: number): -1 | 0 | 1 {
   const x = parseDecimal(a, scale);
   const y = parseDecimal(b, scale);

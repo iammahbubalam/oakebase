@@ -42,6 +42,12 @@ export function formatDate(instant: string, timeZone: string | null): string {
   return `${p.day} ${MONTHS[p.month - 1]} ${p.year}`;
 }
 
+/** Calendar date `YYYY-MM-DD` in the organization's timezone (defaults to now). */
+export function todayDateString(timeZone: string | null, date: Date = new Date()): string {
+  const p = parts(date, timeZone ?? "UTC");
+  return `${p.year}-${two(p.month)}-${two(p.day)}`;
+}
+
 /** An instant as the value of an `<input type="datetime-local">` in the organization's timezone. */
 export function toLocalInput(instant: string, timeZone: string): string {
   const p = parts(new Date(instant), timeZone);

@@ -21,7 +21,6 @@ async function loadMovementsPage(
     serverApi.GET("/api/v1/inventory/movements", {
       params: {
         query: {
-          organizationId,
           warehouseId,
           productId: filters.productId,
           reasonCode: filters.reasonCode === "" ? undefined : (filters.reasonCode as AdjustmentReasonCode),

@@ -80,7 +80,7 @@ export function TransferForm({
       if (selectedProductId) {
         router.push(orgPath(orgSlug, `/catalog/products/${selectedProductId}`));
       } else {
-        router.push(orgPath(orgSlug, "/inventory/transfers/new"));
+        router.push(orgPath(orgSlug, "/inventory/stock"));
       }
     },
   });

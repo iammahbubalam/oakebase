@@ -1,3 +1,4 @@
+import { subtractDecimals, QUANTITY_SCALE } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 export type StockBalanceListView = components["schemas"]["StockBalanceListView"];
@@ -26,7 +27,7 @@ export function toStockBalanceRow(view: StockBalanceListView): StockBalanceRow {
     batchNo: null,
     quantityOnHand: view.quantityOnHand,
     quantityReserved: view.quantityReserved,
-    availableQty: (BigInt(view.quantityOnHand) - BigInt(view.quantityReserved)).toString(),
+    availableQty: subtractDecimals(view.quantityOnHand, view.quantityReserved, QUANTITY_SCALE),
     unitCost: view.avgUnitCost,
     totalValue: view.totalValue,
   };

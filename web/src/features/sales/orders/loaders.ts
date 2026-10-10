@@ -1,5 +1,6 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
+import type { components } from "@/generated/schema";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -52,4 +53,14 @@ export async function loadSalesOrderDetail(id: string): Promise<SalesOrderDetail
     }),
   );
   return toSalesOrderDetail(view);
+}
+
+export type DueDelivery = components["schemas"]["DueDeliveryResponse"];
+
+export async function loadDueDeliveries(organizationId: string, date: string): Promise<DueDelivery[]> {
+  return unwrap(
+    serverApi.GET("/api/v1/recurring-order-templates/due", {
+      params: { query: { organizationId, date } },
+    }),
+  );
 }

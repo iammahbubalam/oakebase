@@ -5,3 +5,4 @@ export { StockMovements } from "./movements/components/stock-movements";
 export { StockBalances } from "./stock/components/stock-balances";
 export { movementFiltersSchema } from "./movements/schemas";
 export { stockFiltersSchema } from "./stock/schemas";
+export { InventoryPage, type InventoryLink } from "./components/inventory-page";

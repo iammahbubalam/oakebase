@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { StockBalances } from "@/features/inventory";
+import { loadWarehouses } from "@/features/organization/server";
+import { StockBalances, stockFiltersSchema } from "@/features/inventory";
 import { canReadStock, loadStockBalancesScreen } from "@/features/inventory/server";
-import { stockFiltersSchema } from "@/features/inventory";
 
-export const metadata: Metadata = { title: "Stock on Hand" };
+export const metadata: Metadata = { title: "Stock on hand" };
 
 export default async function StockRoute({ params, searchParams }: PageProps<"/[org]/inventory/stock">) {
   const { org } = await params;
@@ -22,17 +23,36 @@ export default async function StockRoute({ params, searchParams }: PageProps<"/[
     return <NoPermission what="viewing stock on hand" />;
   }
 
-  // TODO: Default to first warehouse if warehouseId not provided
-  const warehouseId = typeof filters.warehouseId === "string" ? filters.warehouseId : "";
+  const warehouses = await loadWarehouses(organization.id);
+  if (warehouses.length === 0) {
+    return (
+      <EmptyState title="No warehouses found">
+        Create at least one warehouse before viewing stock balances.
+      </EmptyState>
+    );
+  }
 
-  const state = await attempt(() => loadStockBalancesScreen(organization.id, warehouseId, filters));
+  const activeWarehouseId =
+    filters.warehouseId && warehouses.some((w) => w.id === filters.warehouseId)
+      ? filters.warehouseId
+      : warehouses[0]!.id;
+
+  const state = await attempt(() =>
+    loadStockBalancesScreen(organization.id, activeWarehouseId, {
+      ...filters,
+      warehouseId: activeWarehouseId,
+    }),
+  );
   if (!state.ok) return <ErrorState error={state.error} />;
 
   return (
     <StockBalances
       organizationId={organization.id}
-      warehouseId={warehouseId}
+      orgSlug={organization.slug}
+      warehouseId={activeWarehouseId}
+      warehouses={warehouses.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
       filters={filters}
+      currency={organization.baseCurrency}
       state={state.data}
     />
   );

@@ -88,7 +88,7 @@ export function AdjustmentForm({
       if (selectedProductId) {
         router.push(orgPath(orgSlug, `/catalog/products/${selectedProductId}`));
       } else {
-        router.push(orgPath(orgSlug, "/inventory"));
+        router.push(orgPath(orgSlug, "/inventory/stock"));
       }
     },
   });

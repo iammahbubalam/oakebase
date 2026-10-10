@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, fromLocalInput, toLocalInput } from "./datetime";
+import { formatDate, formatDateTime, fromLocalInput, todayDateString, toLocalInput } from "./datetime";
 import { addDecimals, compareDecimals, formatDecimal, lineTotal, MONEY_SCALE, parseDecimal } from "./decimal";
 import { formatAmount, formatMoney } from "./money";
 import { formatQuantity } from "./quantity";
@@ -72,5 +72,11 @@ describe("datetime", () => {
   it("handles a zone with daylight saving", () => {
     expect(fromLocalInput("2026-07-01T12:00", "Europe/London")).toBe("2026-07-01T11:00:00.000Z");
     expect(fromLocalInput("2026-01-01T12:00", "Europe/London")).toBe("2026-01-01T12:00:00.000Z");
+  });
+
+  it("formats today's date in the organization's timezone", () => {
+    const fixed = new Date("2026-09-27T22:30:00Z");
+    expect(todayDateString("Asia/Dhaka", fixed)).toBe("2026-09-28");
+    expect(todayDateString("UTC", fixed)).toBe("2026-09-27");
   });
 });

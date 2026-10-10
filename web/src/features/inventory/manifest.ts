@@ -9,6 +9,7 @@ export const manifest: AreaManifest = {
       label: "Inventory",
       icon: "inventory",
       permission: "INVENTORY.READ",
+      ready: true,
       description: "Stock on hand, batches, adjustments and transfers",
     }),
   ],

@@ -13,7 +13,6 @@ export function fetchStockBalancesPage(
       api.GET("/api/v1/inventory/balances", {
         params: {
           query: {
-            organizationId,
             warehouseId,
             productId: filters.productId,
             batchId: filters.batchId,
