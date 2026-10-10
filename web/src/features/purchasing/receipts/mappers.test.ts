@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toGoodsReceiptRow, type GoodsReceipt } from "./mappers";
+import { reversalLinkOf, toGoodsReceiptRow, type GoodsReceipt } from "./mappers";
 
 const sampleReceipt: GoodsReceipt = {
   id: "grn-1",
@@ -52,5 +52,25 @@ describe("goods receipts mappers", () => {
     };
     const row = toGoodsReceiptRow(reversal);
     expect(row.isReversal).toBe(true);
+  });
+});
+
+describe("reversalLinkOf", () => {
+  const original = { id: "a", grnNo: "GRN-1", reversalOfId: null };
+  const mirror = { id: "b", grnNo: "GRN-2", reversalOfId: "a" };
+  it("finds the reversal of an original", () => {
+    expect(reversalLinkOf(original, [original, mirror])).toEqual({
+      kind: "reversed",
+      by: { id: "b", grnNo: "GRN-2" },
+    });
+  });
+  it("finds the original of a reversal", () => {
+    expect(reversalLinkOf(mirror, [original, mirror])).toEqual({
+      kind: "reversal",
+      of: { id: "a", grnNo: "GRN-1" },
+    });
+  });
+  it("is none for an unreversed receipt", () => {
+    expect(reversalLinkOf(original, [original])).toEqual({ kind: "none" });
   });
 });

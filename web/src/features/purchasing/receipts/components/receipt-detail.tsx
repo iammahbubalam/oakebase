@@ -9,11 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { orgPath } from "@/lib/url/org-path";
-import type { GoodsReceiptDetail } from "../mappers";
+import type { GoodsReceiptDetail, ReversalLink } from "../mappers";
 import { ReverseReceiptButton } from "./receipt-actions.client";
 
 export function GoodsReceiptDetailView({
   receipt,
+  reversal,
   organizationId,
   orgSlug,
   canReceive,
@@ -22,6 +23,7 @@ export function GoodsReceiptDetailView({
   timeZone,
 }: {
   receipt: GoodsReceiptDetail;
+  reversal: ReversalLink;
   organizationId: string;
   orgSlug: string;
   canReceive: boolean;
@@ -30,6 +32,7 @@ export function GoodsReceiptDetailView({
   timeZone: string | null;
 }) {
   const isReversal = Boolean(receipt.reversalOfId);
+  const isReversed = reversal.kind === "reversed";
 
   return (
     <>
@@ -37,7 +40,7 @@ export function GoodsReceiptDetailView({
         title={`Goods Receipt ${receipt.grnNo}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {canInvoice && !isReversal && (
+            {canInvoice && !isReversal && !isReversed && (
               <Link
                 href={orgPath(orgSlug, `/purchasing/invoices/new?receiptId=${receipt.id}`)}
                 className={buttonVariants({ size: "sm" })}
@@ -46,7 +49,7 @@ export function GoodsReceiptDetailView({
                 Record supplier invoice
               </Link>
             )}
-            {canReceive && !isReversal && (
+            {canReceive && !isReversal && !isReversed && (
               <ReverseReceiptButton
                 organizationId={organizationId}
                 timeZone={timeZone}
@@ -57,6 +60,10 @@ export function GoodsReceiptDetailView({
             {isReversal ? (
               <Badge variant="outline" className="border-destructive/40 text-destructive">
                 Reversal
+              </Badge>
+            ) : isReversed ? (
+              <Badge variant="outline" className="border-destructive/40 text-destructive">
+                Reversed
               </Badge>
             ) : (
               <Badge variant="secondary">Active</Badge>
@@ -96,7 +103,32 @@ export function GoodsReceiptDetailView({
               label="Recorded at"
               value={<DateTimeText instant={receipt.createdAt} timeZone={timeZone} />}
             />
-            {receipt.reversalOfId && <DetailField label="Reversal of" value={receipt.reversalOfId} mono />}
+            {reversal.kind === "reversal" && (
+              <DetailField
+                label="Reverses"
+                value={
+                  <Link
+                    className="underline"
+                    href={orgPath(orgSlug, `/purchasing/receipts/${reversal.of.id}`)}
+                  >
+                    {reversal.of.grnNo}
+                  </Link>
+                }
+              />
+            )}
+            {reversal.kind === "reversed" && (
+              <DetailField
+                label="Reversed by"
+                value={
+                  <Link
+                    className="underline"
+                    href={orgPath(orgSlug, `/purchasing/receipts/${reversal.by.id}`)}
+                  >
+                    {reversal.by.grnNo}
+                  </Link>
+                }
+              />
+            )}
           </DetailSection>
         </div>
 

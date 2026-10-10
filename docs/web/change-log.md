@@ -4,6 +4,7 @@ Newest first. Not a commit log: only changes to structure, process or the contra
 
 | Date | Change | Where |
 |---|---|---|
+| 2026-10-11 | Goods receipt page shows *Reversed by / Reverses* and hides Reverse + Record supplier invoice once reversed (P-50). | `web/src/features/purchasing/receipts/*`, `docs/web/audit-2026-10-10.md` |
 | 2026-10-11 | **Plan D5 built — sales invoice and customer receipt (W-064, W-065).** Invoice a delivery (pre-filled, order prices, exact totals) and receive the customer's money against an invoice (balance pre-filled, cannot overpay); lists, details, next-step buttons, Sales hub cards; money documents organization-level in the policies. The order-to-cash chain runs end to end in one e2e. +55 unit, +4 e2e. | `web/**`, `docs/web/**` |
 | 2026-10-11 | **Plan D4 built — deliveries (W-063).** Deliver goods against a confirmed order (pre-filled, partial, over-delivery guard), deliveries list/detail, reversal with its own date and a *Reversed by* link on the original; Sales hub at `/sales`. +24 unit, +5 e2e. | `web/**`, `docs/web/**` |
 | 2026-10-10 | **Plan D3 built — create a sales order (W-062).** New sales order form (type-ahead customer incl. phone, suggested customer/list prices, exact totals, warehouse the user may sell from); per-line Set/Change price on a draft; Confirm waits for prices. Two bugs found and pinned by tests (backend "no price" code; appended rows count as dirty). +25 unit, +1 e2e. | `web/**`, `docs/web/**` |

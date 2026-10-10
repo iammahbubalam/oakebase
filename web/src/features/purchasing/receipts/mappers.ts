@@ -79,3 +79,25 @@ export function toReceivableLines(
     ];
   });
 }
+
+/** How a receipt relates to its reversal: it was reversed by one, or it is the reversal of one. */
+export type ReversalLink =
+  | { kind: "reversed"; by: { id: string; grnNo: string } }
+  | { kind: "reversal"; of: { id: string; grnNo: string } }
+  | { kind: "none" };
+
+/**
+ * A reversal is a receipt of its own (`reversalOfId`) and the original carries no flag: find the link among the
+ * order's receipts so the page can say "Reversed by GRN-…" instead of offering Reverse again.
+ */
+export function reversalLinkOf(
+  receipt: Pick<GoodsReceipt, "id" | "reversalOfId">,
+  siblings: readonly Pick<GoodsReceipt, "id" | "grnNo" | "reversalOfId">[],
+): ReversalLink {
+  if (receipt.reversalOfId) {
+    const original = siblings.find((s) => s.id === receipt.reversalOfId);
+    return original ? { kind: "reversal", of: { id: original.id, grnNo: original.grnNo } } : { kind: "none" };
+  }
+  const mirror = siblings.find((s) => s.reversalOfId === receipt.id);
+  return mirror ? { kind: "reversed", by: { id: mirror.id, grnNo: mirror.grnNo } } : { kind: "none" };
+}

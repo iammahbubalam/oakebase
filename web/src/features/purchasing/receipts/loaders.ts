@@ -10,10 +10,10 @@ import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
 import { receiptsKeys } from "./keys";
 import {
+  reversalLinkOf,
   toReceivableLines,
   toGoodsReceiptDetail,
   toGoodsReceiptRow,
-  type GoodsReceiptDetail,
   type GoodsReceiptRow,
 } from "./mappers";
 
@@ -71,10 +71,7 @@ export async function loadGoodsReceiptsScreen(
 }
 
 /** One document; another organization's reads as not found here (rule F5). */
-export async function loadGoodsReceiptDetail(
-  organizationId: string,
-  id: string,
-): Promise<GoodsReceiptDetail> {
+export async function loadGoodsReceiptDetail(organizationId: string, id: string) {
   const view = await unwrap(
     serverApi.GET("/api/v1/goods-receipts/{id}", {
       params: { path: { id } },
@@ -83,7 +80,12 @@ export async function loadGoodsReceiptDetail(
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, { code: "PURCHASING.GRN_NOT_FOUND", message: "Goods receipt not found" });
   }
-  return toGoodsReceiptDetail(view);
+  const siblings = await allPages((cursor) =>
+    serverApi.GET("/api/v1/goods-receipts", {
+      params: { query: { organizationId, purchaseOrderId: view.purchaseOrderId, cursor, limit: 200 } },
+    }),
+  );
+  return { receipt: toGoodsReceiptDetail(view), reversal: reversalLinkOf(view, siblings) };
 }
 
 /** The orders goods can still be received against: APPROVED and PARTIALLY_RECEIVED, oldest first. */

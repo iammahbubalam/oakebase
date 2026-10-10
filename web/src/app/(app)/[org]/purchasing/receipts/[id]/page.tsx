@@ -25,17 +25,19 @@ export default async function GoodsReceiptDetailRoute({
     return <NoPermission what="viewing goods receipts" />;
   }
 
-  const receipt = await attempt(() => loadGoodsReceiptDetail(organization.id, id));
-  if (!receipt.ok) return <ErrorState error={receipt.error} />;
+  const loaded = await attempt(() => loadGoodsReceiptDetail(organization.id, id));
+  if (!loaded.ok) return <ErrorState error={loaded.error} />;
+  const { receipt, reversal } = loaded.data;
 
   return (
     <GoodsReceiptDetailView
       currency={organization.baseCurrency}
       timeZone={organization.timezone}
-      receipt={receipt.data}
+      receipt={receipt}
+      reversal={reversal}
       organizationId={organization.id}
       orgSlug={organization.slug}
-      canReceive={canReceiveAt(session, organization.id, receipt.data.warehouseId)}
+      canReceive={canReceiveAt(session, organization.id, receipt.warehouseId)}
       canInvoice={canInvoicePurchasing(session, organization.id)}
     />
   );
