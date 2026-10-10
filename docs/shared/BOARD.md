@@ -7,6 +7,8 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [F-004](threads/F-004-supplier-statement-opening-balance.md) | Supplier statement has no opening balance (date-filtered running balance wrong) | frontend → backend | GAP | OPEN | 2026-10-10 |
+| [F-003](threads/F-003-session-view-no-current-flag.md) | `SessionView` cannot say which session is the caller's own | frontend → backend | GAP | OPEN | 2026-10-10 |
 | [F-002](threads/F-002-me-organization-timezone-currency.md) | `/me.organization` lacks `timezone` and `baseCurrency` | frontend → backend | GAP | OPEN | 2026-10-05 |
 | [F-001](threads/F-001-account-balance-asof-nullable.md) | `AccountBalanceView.asOf` null but declared required string | frontend → backend | BUG | OPEN | 2026-10-05 |
 
@@ -18,4 +20,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-003` · `B-001` · `O-001`
+`F-005` · `B-001` · `O-001`

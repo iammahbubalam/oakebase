@@ -1,7 +1,7 @@
 # W-049 — Stock transfer between warehouses
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -70,3 +70,7 @@ none
 
 ## Completion notes
 —
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- No tests (folder has none), no loader/mapper/queries files unlike siblings, no completion notes. Page checks only INVENTORY.READ (`canTransferInventory` is never called). Link shown under INVENTORY.ADJUST.

@@ -1,7 +1,7 @@
 # W-060 — Purchasing document lists (receipts, invoices, payments, direct purchases)
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -76,3 +76,8 @@ none
 - Direct Purchases Register: `fetchDirectPurchasesPage`, `loadDirectPurchasesScreen`, `<DirectPurchasesTable>`, `<DirectPurchaseDetailView>`, and routes `/[org]/purchasing/direct` and `/[org]/purchasing/direct/[id]`.
 - Purchasing Hub: `/[org]/purchasing` overview page linking all 5 registers and workflows; `manifest.ts` flipped to `ready: true`.
 - Verification: `pnpm check` and `pnpm build` passing with zero errors.
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- None of the five lists has a filter control or URL parsing (task: backend filters in the URL); failed load blank; no PageHeader/h1; direct-purchases list has no EmptyState; raw ISO dates, unformatted amounts.
+- **Slice A: failed load shows ErrorState, headings + empty states, URL filters parsed by schema. Still open: filter controls, formatting.**

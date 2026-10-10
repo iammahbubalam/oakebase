@@ -6,6 +6,10 @@ type OrganizationView = components["schemas"]["OrganizationView"];
 type UomView = components["schemas"]["UomView"];
 type CategoryView = components["schemas"]["CategoryView"];
 type ProductView = components["schemas"]["ProductView"];
+type BranchView = components["schemas"]["BranchView"];
+type WarehouseView = components["schemas"]["WarehouseView"];
+type CustomerView = components["schemas"]["CustomerView"];
+type SalesOrderResponse = components["schemas"]["SalesOrderResponse"];
 
 /**
  * Creates the data a test owns, through the same door the browser uses (our `/api/backend` proxy,
@@ -44,6 +48,37 @@ export class Backend {
 
   async createProduct(organizationId: string, fields: { code: string; name: string; baseUomId: string }) {
     return this.post<ProductView>("/api/v1/products", { organizationId, ...fields });
+  }
+
+  async createBranch(organizationId: string, code: string, name: string): Promise<BranchView> {
+    return this.post("/api/v1/branches", { organizationId, code, name });
+  }
+
+  async createWarehouse(organizationId: string, code: string, name: string): Promise<WarehouseView> {
+    return this.post("/api/v1/warehouses", { organizationId, code, name });
+  }
+
+  async createCustomer(organizationId: string, code: string, name: string): Promise<CustomerView> {
+    return this.post("/api/v1/customers", { organizationId, code, name, stage: "CUSTOMER" });
+  }
+
+  /** A DRAFT sales order for one line. */
+  async createSalesOrder(fields: {
+    organizationId: string;
+    branchId: string;
+    warehouseId: string;
+    customerId: string;
+    productId: string;
+    uomId: string;
+    quantity: string;
+    unitPrice: string;
+  }): Promise<SalesOrderResponse> {
+    const { productId, uomId, quantity, unitPrice, ...header } = fields;
+    return this.post("/api/v1/sales-orders", {
+      ...header,
+      occurredAt: new Date().toISOString(),
+      lines: [{ productId, uomId, quantity, unitPrice }],
+    });
   }
 
   private async post<T>(path: string, body: unknown): Promise<T> {

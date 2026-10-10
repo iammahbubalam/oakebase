@@ -1,7 +1,7 @@
 # W-055 — Goods receipt against a PO, and its reversal
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -75,3 +75,7 @@ none
 - Cache keys & mutations: `receiptsKeys.all`, `receiptsKeys.detail`, `useCreateGoodsReceipt` (ReceiveGoodsRequest with required `Idempotency-Key`), `useReverseGoodsReceipt` (ReverseGoodsReceiptRequest with required `Idempotency-Key`).
 - Loaders & policies: `loadGoodsReceiptDetail`, `canReceivePurchasing`.
 - Verification: `pnpm check` and `pnpm build` passing with zero errors.
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- Receive-goods form not built (`useCreateGoodsReceipt` unused; no receipts/new route; no link from a PO). Reversal sends `new Date()` and offers no business date. Org-scope-only permission.

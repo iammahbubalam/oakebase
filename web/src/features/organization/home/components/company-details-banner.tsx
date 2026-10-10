@@ -8,7 +8,8 @@ export function CompanyDetailsBanner({ orgSlug }: { orgSlug: string }) {
       <div>
         <p className="font-semibold text-foreground">Complete your company profile</p>
         <p className="text-muted-foreground">
-          Your organization is currently named &ldquo;Main Organization&rdquo;. Set your legal business name, tax code, and address.
+          Your organization is currently named &ldquo;Main Organization&rdquo;. Set your legal business name,
+          tax code, and address.
         </p>
       </div>
       <Link href={orgPath(orgSlug, "/organization")} className={buttonVariants({ size: "sm" })}>

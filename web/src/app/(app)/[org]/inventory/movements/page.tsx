@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
+import { StockMovements } from "@/features/inventory";
+import { MOVEMENT_FILTERS, canReadMovements, loadMovementsScreen } from "@/features/inventory/server";
 import { loadWarehouses } from "@/features/organization/server";
-import { StockMovements, movementFiltersSchema } from "@/features/inventory";
-import { canReadMovements, loadMovementsScreen } from "@/features/inventory/server";
+import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Movement ledger" };
 
@@ -14,20 +16,27 @@ export default async function MovementsRoute({
   params,
   searchParams,
 }: PageProps<"/[org]/inventory/movements">) {
-  const { org } = await params;
-  const rawFilters = await searchParams;
-  const filters = movementFiltersSchema.parse(rawFilters);
-
+  const [{ org }, raw] = await Promise.all([params, searchParams]);
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
   if (!canReadMovements(session, organization.id)) {
-    return <NoPermission what="viewing movement ledger" />;
+    return <NoPermission what="viewing the movement ledger" />;
   }
 
-  const warehouses = await loadWarehouses(organization.id);
-  if (warehouses.length === 0) {
+  const filters = parseSearchParams(MOVEMENT_FILTERS, raw);
+  const warehouses = await attempt(() => loadWarehouses(organization.id));
+  if (!warehouses.ok) {
+    return (
+      <>
+        <PageHeader title="Movement ledger" />
+        <ErrorState error={warehouses.error} />
+      </>
+    );
+  }
+  const active = warehouses.data.find((w) => w.id === filters.warehouseId) ?? warehouses.data[0];
+  if (!active) {
     return (
       <EmptyState title="No warehouses found">
         Create at least one warehouse before viewing movements.
@@ -35,28 +44,25 @@ export default async function MovementsRoute({
     );
   }
 
-  const activeWarehouseId =
-    filters.warehouseId && warehouses.some((w) => w.id === filters.warehouseId)
-      ? filters.warehouseId
-      : warehouses[0]!.id;
-
-  const state = await attempt(() =>
-    loadMovementsScreen(organization.id, activeWarehouseId, { ...filters, warehouseId: activeWarehouseId }),
-  );
+  // The same filters feed the loader and the client list, so both use one cache key.
+  const effective = { ...filters, warehouseId: active.id };
+  const state = await attempt(() => loadMovementsScreen(organization.id, active.id, effective));
   if (!state.ok) {
-    if (state.error.message === "IDENTITY.NO_PERMISSION") {
-      return <NoPermission what="viewing movement ledger" />;
-    }
-    return <ErrorState error={state.error} />;
+    return (
+      <>
+        <PageHeader title="Movement ledger" />
+        <ErrorState error={state.error} />
+      </>
+    );
   }
 
   return (
     <StockMovements
       organizationId={organization.id}
       orgSlug={organization.slug}
-      warehouseId={activeWarehouseId}
-      warehouses={warehouses.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
-      filters={filters}
+      warehouseId={active.id}
+      warehouses={warehouses.data.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
+      filters={effective}
       timeZone={organization.timezone}
       state={state.data}
     />

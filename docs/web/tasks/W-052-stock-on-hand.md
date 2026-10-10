@@ -1,7 +1,7 @@
 # W-052 — Stock on hand
 
 ## Status
-BACKLOG
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -69,3 +69,8 @@ none
 
 ## Completion notes
 —
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- No completion notes. `stockFiltersSchema.parse` throws on bad URL; full `zod` import (ADR-019); org-scope-only permission (warehouse staff blocked); `warehouses[0]!` without proof comment.
+- **Slice A: URL parsing fixed (no throw), zod/mini, `!` removed, e2e opens it. Still open: org-scope permission, completion notes.**

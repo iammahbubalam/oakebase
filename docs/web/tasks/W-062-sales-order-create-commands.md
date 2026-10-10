@@ -1,7 +1,7 @@
 # W-062 — Create a sales order; price lines; confirm, cancel, close
 
 ## Status
-BACKLOG
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -79,3 +79,8 @@ Q-11 → decided, ADR-018 (live totals)
 
 ## Completion notes
 —
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- Create form, line price (`PUT …/lines/{id}/price`) and `/sales-prices/suggest` not built; `/sales/orders/new` falls into `[id]`. Command mutations bypass `useApiMutation`: Confirm shows 'Order confirmed' when the backend refused (reproduced), random Idempotency-Key per call, no invalidation/refresh, raw query key. Buttons shown to every reader. No completion notes.
+- **Slice A: confirm/cancel/close fixed and tested (see audit §13). Still open: create form, line price, price suggestion.**

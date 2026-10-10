@@ -1,7 +1,7 @@
 # W-057 — Record a supplier payment
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -77,3 +77,7 @@ none
 - UI Components: `<SupplierPaymentsTable>`, `<SupplierPaymentDetailView>`, `<SupplierPaymentForm>`.
 - Routes: `/[org]/purchasing/payments`, `/[org]/purchasing/payments/new`, `/[org]/purchasing/payments/[id]`.
 - Verification: `pnpm check` and `pnpm build` passing with zero errors.
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- Form asks for a typed 'Document ID' UUID instead of picking from open invoices/direct purchases. Default occurredAt wrong by the org UTC offset; supplier list truncated at 100.

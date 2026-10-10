@@ -1,7 +1,7 @@
 # W-056 — Record a supplier invoice
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -77,3 +77,7 @@ none
 - UI Components: `<SupplierInvoicesTable>`, `<SupplierInvoiceDetailView>`, `<SupplierInvoiceForm>`.
 - Routes: `/[org]/purchasing/invoices`, `/[org]/purchasing/invoices/new`, `/[org]/purchasing/invoices/[id]`.
 - Verification: `pnpm check` and `pnpm build` passing with zero errors.
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- Form asks for a raw 'Receipt line ID' pre-filled with a random UUID (can never exist); scope is 'form from a receipt'. Float-computed totals; default occurredAt/invoiceDate wrong by the org UTC offset; supplier list truncated at 100.

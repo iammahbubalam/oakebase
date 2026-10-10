@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | Owner hand-checks the first slice (W-001 … W-034, W-003b, W-084 except W-024/W-025 — all REVIEW). **The Products feature is complete** (list, detail, create, edit, archive, conversions, price). End-to-end tests run against the real backend (`pnpm e2e`, 23 tests). Catalog setup, Organization (company, branches, warehouses), **Customers (W-040..42)**, **Suppliers (W-043)**, **Users & Roles (W-044..46)**, **Inventory Core (W-047..50, W-052)** and **Purchasing Core (W-053..60)** done. Next: **sales orders (W-061)**, order create & confirm (W-062), and deliveries (W-063). |
-| Last updated | 2026-10-06 |
-| Blocked on | Nothing now. Backend items open in the shared channel: F-001 (`AccountBalanceView.asOf` nullability), F-002 (`/me.organization` without timezone/currency — warehouse/branch staff). |
-| Build | `pnpm check` ✓ — lint (boundary + own rules), 35 lint fixtures, generator self-test, typecheck, 452 tests, format, API drift, permission drift, inventory drift · `pnpm build` ✓ · `pnpm e2e` 23 ✓ |
+| Next action | **Audit 2026-10-10 (`audit-2026-10-10.md`) found the business-document work is not what the tracker said** — 11 tasks (W-049, W-050, W-052 … W-057, W-060 … W-062) set back to IN_PROGRESS. Customers, suppliers, users, roles, batches and adjustments hold up. **Slice A is done** (audit §13: sales commands fixed, movement ledger fixed, no blank pages, `pnpm check` green). Next: **Slice B** — exactness (business time, decimal maths), then scope/pickers, then the missing screens (receive goods → create PO → invoice/payment pickers → sales order create). Do not start W-063 before the sales order create screen (Slice D). |
+| Last updated | 2026-10-10 |
+| Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-001, F-002, F-003 (`SessionView` has no current-session marker), F-004 (supplier statement has no opening balance). |
+| Build | 2026-10-10 after Slice A: `pnpm check` ✓ (491 tests, 1 existing lint warning) · `pnpm build` ✓ · `pnpm e2e` 28 ✓ (adds inventory ×2, sales orders ×3). |
 
 ## Phase status
 
@@ -49,6 +49,7 @@ propose the commit → wait.
 
 | | |
 |---|---|
+| Latest audit | `audit-2026-10-10.md` |
 | **Start here** | `HANDBOOK.md` — onboarding, run, workflow, recipes, traps |
 | Backend ⇄ frontend channel | `../shared/BOARD.md` (protocol `../shared/README.md`) |
 | Process | `MASTER_PROMPT.md` |

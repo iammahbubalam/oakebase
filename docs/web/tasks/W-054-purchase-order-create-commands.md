@@ -1,7 +1,7 @@
 # W-054 — Create a purchase order; approve, cancel, close
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -77,3 +77,7 @@ Q-11 → decided, ADR-018 (live totals)
 - Policies: `canManagePurchasing`, `canApprovePurchasing`.
 - UI Components: `<PurchaseOrderForm>` with field array for dynamic line items and `<OrderCommands>` with interactive confirmation dialogs for approve, cancel, and close state transitions.
 - Verification: `pnpm check` and `pnpm build` passing with zero errors.
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- Create form not built: `PurchaseOrderForm` is a stub (one 'append line' button) rendered by no route; `/purchasing/orders/new` falls into `[id]` and shows COMMON.VALIDATION_FAILED. Commands shown to everyone with inline status booleans (no policy gating, no transition table). Default occurredAt is UTC shown as org-local (6 h early).

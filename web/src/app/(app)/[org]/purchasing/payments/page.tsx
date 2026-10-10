@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierPaymentsTable } from "@/features/purchasing";
-import { canReadPurchasing, loadSupplierPaymentsScreen } from "@/features/purchasing/server";
+import { PAYMENT_FILTERS, canReadPurchasing, loadSupplierPaymentsScreen } from "@/features/purchasing/server";
+import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Supplier Payments" };
 
@@ -12,30 +15,36 @@ export default async function SupplierPaymentsRoute({
   params,
   searchParams,
 }: PageProps<"/[org]/purchasing/payments">) {
-  const { org } = await params;
-  const { supplierId, branchId, from, to } = await searchParams;
-
+  const [{ org }, raw] = await Promise.all([params, searchParams]);
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
   if (!canReadPurchasing(session, organization.id)) {
     return <NoPermission what="viewing supplier payments" />;
   }
 
-  const filters = {
-    supplierId: typeof supplierId === "string" ? supplierId : undefined,
-    branchId: typeof branchId === "string" ? branchId : undefined,
-    from: typeof from === "string" ? from : undefined,
-    to: typeof to === "string" ? to : undefined,
-  };
-
+  const filters = parseSearchParams(PAYMENT_FILTERS, raw);
   const state = await attempt(() => loadSupplierPaymentsScreen(organization.id, filters));
-  if (!state.ok) return null;
+  if (!state.ok) {
+    return (
+      <>
+        <PageHeader title="Supplier payments" />
+        <ErrorState error={state.error} />
+      </>
+    );
+  }
 
   return (
-    <HydrationBoundary state={state.data}>
-      <SupplierPaymentsTable organizationId={organization.id} orgSlug={organization.slug} filters={filters} />
-    </HydrationBoundary>
+    <>
+      <PageHeader title="Supplier payments" description="Money paid to suppliers." />
+      <HydrationBoundary state={state.data}>
+        <SupplierPaymentsTable
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          filters={filters}
+        />
+      </HydrationBoundary>
+    </>
   );
 }

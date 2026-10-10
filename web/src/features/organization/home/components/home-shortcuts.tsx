@@ -29,9 +29,7 @@ export function HomeShortcuts({
 
       <PageHeader title={`Welcome, ${displayName}`} description="Pick a module to start." />
 
-      {dueDeliveries && (
-        <DueDeliveriesCard orgSlug={orgSlug} deliveries={dueDeliveries} />
-      )}
+      {dueDeliveries && <DueDeliveriesCard orgSlug={orgSlug} deliveries={dueDeliveries} />}
 
       {entries.length === 0 && (
         <EmptyState title="No modules are available to your account yet.">

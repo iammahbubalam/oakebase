@@ -3,6 +3,7 @@ import { optionalText, requiredText, type EveryField } from "@/data/forms/fields
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput } from "@/domain/datetime";
 import type { components } from "@/generated/schema";
+import { PO_STATUS, type POStatus } from "./mappers";
 
 type CreatePurchaseOrderRequest = components["schemas"]["CreatePurchaseOrderRequest"];
 
@@ -81,3 +82,8 @@ export function toCreatePurchaseOrderRequest(
     })),
   };
 }
+
+const PO_STATUS_CODES = Object.keys(PO_STATUS) as [POStatus, ...POStatus[]];
+
+/** The URL parameters of the purchase orders list (rule D4). */
+export const PO_FILTERS = { status: z.optional(z.enum(PO_STATUS_CODES)) };

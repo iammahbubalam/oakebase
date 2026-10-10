@@ -1,6 +1,7 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { components } from "@/generated/schema";
+import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -38,20 +39,22 @@ export async function loadSalesOrdersScreen(
   filters?: SalesOrderFilters,
 ): Promise<DehydratedState> {
   return prefetched((client) =>
-    prefetchCursorList(
-      client,
-      salesOrdersKeys.list(organizationId, filters as Record<string, string | undefined>),
-      (cursor, limit) => loadSalesOrdersPage(organizationId, filters, cursor, limit),
+    prefetchCursorList(client, salesOrdersKeys.list(organizationId, filters), (cursor, limit) =>
+      loadSalesOrdersPage(organizationId, filters, cursor, limit),
     ),
   );
 }
 
-export async function loadSalesOrderDetail(id: string): Promise<SalesOrderDetail> {
+/** One order; another organization's order is "not found" here (rule F5). */
+export async function loadSalesOrderDetail(organizationId: string, id: string): Promise<SalesOrderDetail> {
   const view = await unwrap(
     serverApi.GET("/api/v1/sales-orders/{id}", {
       params: { path: { id } },
     }),
   );
+  if (view.organizationId !== organizationId) {
+    throw new ApiError(404, { code: "SALES.SALES_ORDER_NOT_FOUND", message: "Sales order not found" });
+  }
   return toSalesOrderDetail(view);
 }
 

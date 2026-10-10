@@ -1,7 +1,7 @@
 # W-050 — Stock movement ledger
 
 ## Status
-BACKLOG
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -69,3 +69,8 @@ none
 
 ## Completion notes
 —
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- CRASH: `/inventory/movements` throws ZodError (required filter strings parsed with `.parse`). Use parseSearchParams. Filter by raw Product ID text; no source-document link; compares error `message` not `code`; org-scope-only permission. No completion notes.
+- **Slice A (2026-10-10): crash fixed (parseSearchParams, code-based errors, shared cache key); e2e added. Still open: product picker instead of raw ID, source-document link, org-scope permission, completion notes.**

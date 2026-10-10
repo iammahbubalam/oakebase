@@ -1,6 +1,6 @@
 import { api, unwrap } from "@/data/api/browser";
 import type { FetchPage } from "@/data/query/cursor-list";
-import { toMovementRow, type MovementRow, type AdjustmentReasonCode } from "./mappers";
+import { toMovementRow, type MovementRow } from "./mappers";
 import type { MovementFilters } from "./schemas";
 
 export function fetchMovementsPage(
@@ -15,7 +15,7 @@ export function fetchMovementsPage(
           query: {
             warehouseId,
             productId: filters.productId,
-            reasonCode: filters.reasonCode === "" ? undefined : (filters.reasonCode as AdjustmentReasonCode),
+            reasonCode: filters.reasonCode,
             from: filters.from,
             to: filters.to,
             cursor,

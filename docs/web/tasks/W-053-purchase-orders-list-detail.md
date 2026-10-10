@@ -1,7 +1,7 @@
 # W-053 — Purchase orders: list and detail
 
 ## Status
-REVIEW
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -77,3 +77,8 @@ none
 - UI Components: `<PurchaseOrdersTable>` cursor-paginated list with status badge, `<PurchaseOrderDetail>` showing header, supplier, dates, total amount, and line items table with received quantities.
 - Routes: `/[org]/purchasing/orders` and `/[org]/purchasing/orders/[id]`.
 - Verification: `pnpm check` and `pnpm build` clean and passing.
+
+## Audit 2026-10-10 — status set back to IN_PROGRESS
+See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this task:
+- Status filter has no UI (URL only, cast `as POStatus`); failed load renders a blank page (`return null`); no PageHeader/h1; raw ISO date and float-computed total, no MoneyText/DateTimeText.
+- **Slice A: failed load shows ErrorState, heading + empty state added, `?status=` parsed by schema. Still open: status filter control, MoneyText/DateTimeText, decimal totals.**

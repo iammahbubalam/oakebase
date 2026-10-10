@@ -8,9 +8,13 @@ import { OrderCommands } from "./order-commands.client";
 export function SalesOrderDetailView({
   order,
   organizationId,
+  canConfirm,
+  canManage,
 }: {
   order: SalesOrderDetail;
   organizationId: string;
+  canConfirm: boolean;
+  canManage: boolean;
 }) {
   const totalAmount = order.lines
     .reduce((sum, line) => {
@@ -29,7 +33,12 @@ export function SalesOrderDetailView({
         title={`Sales Order ${order.orderNo}`}
         actions={
           <div className="flex gap-2">
-            <OrderCommands order={order} organizationId={organizationId} />
+            <OrderCommands
+              organizationId={organizationId}
+              order={order}
+              canConfirm={canConfirm}
+              canManage={canManage}
+            />
             <StatusBadge {...SO_STATUS[order.status]} />
           </div>
         }

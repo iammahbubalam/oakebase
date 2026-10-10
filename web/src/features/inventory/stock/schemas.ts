@@ -1,10 +1,28 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
-export const stockFiltersSchema = z.object({
-  warehouseId: z.string().optional(),
-  productId: z.string().optional(),
-  batchId: z.string().optional(),
-  includeEmpty: z.preprocess((val) => val === "true", z.boolean().default(false)),
-});
+const text = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
 
-export type StockFilters = z.infer<typeof stockFiltersSchema>;
+/** The URL parameters of stock on hand (rule D4). `includeEmpty` is "true" or not set. */
+export const STOCK_FILTERS = {
+  warehouseId: text(),
+  productId: text(),
+  batchId: text(),
+  includeEmpty: z.optional(z.enum(["true"])),
+};
+
+export type StockFilters = {
+  warehouseId?: string;
+  productId?: string;
+  batchId?: string;
+  includeEmpty: boolean;
+};
+
+/** The parsed URL as the screen uses it: `includeEmpty` becomes a real boolean. */
+export function toStockFilters(parsed: {
+  warehouseId?: string;
+  productId?: string;
+  batchId?: string;
+  includeEmpty?: "true";
+}): StockFilters {
+  return { ...parsed, includeEmpty: parsed.includeEmpty === "true" };
+}

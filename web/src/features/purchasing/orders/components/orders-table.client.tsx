@@ -1,7 +1,8 @@
 "use client"; // purchase orders table subscribes to cursor pagination
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { EmptyState } from "@/components/patterns/empty-state";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,17 +15,21 @@ import { fetchPurchaseOrdersPage } from "../queries";
 export function PurchaseOrdersTable({
   organizationId,
   orgSlug,
+  status,
 }: {
   organizationId: string;
   orgSlug: string;
+  status?: POStatus;
 }) {
-  const searchParams = useSearchParams();
-  const statusParam = searchParams.get("status") ?? undefined;
-  const status = statusParam as POStatus | undefined;
   const list = useCursorList(
     purchasingKeys.list(organizationId, status),
     fetchPurchaseOrdersPage(organizationId, status),
   );
+
+  if (list.error) return <ErrorState error={list.error} />;
+  if (!list.isLoadingFirstPage && list.rows.length === 0) {
+    return <EmptyState title="No purchase orders you can see yet." />;
+  }
 
   return (
     <div className="space-y-4">

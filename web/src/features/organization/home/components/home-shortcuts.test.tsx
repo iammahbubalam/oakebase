@@ -12,8 +12,18 @@ describe("HomeShortcuts", () => {
         displayName="Alice"
         orgSlug="acme"
         entries={[
-          { label: "Inventory", href: "/inventory" as Route, description: "Stock and warehouses", icon: "inventory" as const },
-          { label: "Purchasing", href: "/purchasing" as Route, description: "Purchase orders and vendors", icon: "purchasing" as const },
+          {
+            label: "Inventory",
+            href: "/inventory" as Route,
+            description: "Stock and warehouses",
+            icon: "inventory" as const,
+          },
+          {
+            label: "Purchasing",
+            href: "/purchasing" as Route,
+            description: "Purchase orders and vendors",
+            icon: "purchasing" as const,
+          },
         ]}
       />,
     );

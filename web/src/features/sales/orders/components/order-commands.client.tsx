@@ -1,79 +1,58 @@
-"use client";
+"use client"; // command buttons open a confirmation and run a mutation
 
-import { useConfirmSalesOrder, useCancelSalesOrder, useCloseSalesOrder } from "../mutations";
-import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
 import { toast } from "sonner";
-import { XCircleIcon, LockIcon } from "lucide-react";
-import type { SalesOrderDetail } from "../mappers";
+import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
+import { Button } from "@/components/ui/button";
+import { SALES_ORDER_COMMAND, salesOrderCommands, type SalesOrderCommand } from "../commands";
+import type { SOStatus } from "../mappers";
+import { useSalesOrderCommand } from "../mutations";
 
+/**
+ * The commands this order's status allows (`salesOrderCommands`) that the user may use: confirming
+ * needs `SALES.SELL` at the order's warehouse, cancelling and closing `SALES.MANAGE` at the
+ * organization. A refusal from the backend is shown inside the dialog and the order is left as it was.
+ */
 export function OrderCommands({
-  order,
   organizationId,
+  order,
+  canConfirm,
+  canManage,
 }: {
-  order: SalesOrderDetail;
   organizationId: string;
+  order: { id: string; orderNo: string; status: SOStatus };
+  canConfirm: boolean;
+  canManage: boolean;
 }) {
-  const confirm = useConfirmSalesOrder(organizationId, order.id);
-  const cancel = useCancelSalesOrder(organizationId, order.id);
-  const close = useCloseSalesOrder(organizationId, order.id);
-
-  const isDraft = order.status === "DRAFT";
-  const isConfirmed = order.status === "CONFIRMED";
-  const isPartiallyDelivered = order.status === "PARTIALLY_DELIVERED";
+  const command = useSalesOrderCommand(organizationId, order.id);
+  const allowed = salesOrderCommands(order.status).filter((name) =>
+    name === "confirm" ? canConfirm : canManage,
+  );
+  if (allowed.length === 0) return null;
 
   return (
     <div className="flex gap-2">
-      {isDraft && (
-        <ConfirmDialog
-          title="Confirm order?"
-          confirmLabel="Confirm"
-          trigger={<Button size="sm">Confirm order</Button>}
-          onConfirm={async () => {
-            await confirm.mutateAsync();
-            toast.success("Order confirmed");
-          }}
-        >
-          Confirming this sales order will check customer credit and synchronously reserve inventory.
-        </ConfirmDialog>
-      )}
-
-      {(isDraft || isConfirmed) && (
-        <ConfirmDialog
-          title="Cancel order?"
-          confirmLabel="Cancel order"
-          destructive
-          trigger={
-            <Button size="sm" variant="outline" className="text-destructive">
-              <XCircleIcon data-icon="inline-start" /> Cancel
-            </Button>
-          }
-          onConfirm={async () => {
-            await cancel.mutateAsync();
-            toast.success("Order cancelled");
-          }}
-        >
-          Confirm cancellation of sales order {order.orderNo}.
-        </ConfirmDialog>
-      )}
-
-      {isPartiallyDelivered && (
-        <ConfirmDialog
-          title="Close order?"
-          confirmLabel="Close order"
-          trigger={
-            <Button size="sm" variant="outline">
-              <LockIcon data-icon="inline-start" /> Close
-            </Button>
-          }
-          onConfirm={async () => {
-            await close.mutateAsync();
-            toast.success("Order closed");
-          }}
-        >
-          Close sales order {order.orderNo} to release any remaining reservations and stop further deliveries.
-        </ConfirmDialog>
-      )}
+      {allowed.map((name: SalesOrderCommand) => {
+        const meta = SALES_ORDER_COMMAND[name];
+        return (
+          <ConfirmDialog
+            key={name}
+            title={meta.title}
+            confirmLabel={meta.verb}
+            destructive={meta.destructive}
+            trigger={
+              <Button size="sm" variant={name === "confirm" ? "default" : "outline"}>
+                {meta.label}
+              </Button>
+            }
+            onConfirm={async () => {
+              await command.mutateAsync(name);
+              toast.success(`${order.orderNo} ${meta.done}`);
+            }}
+          >
+            {meta.consequence}
+          </ConfirmDialog>
+        );
+      })}
     </div>
   );
 }

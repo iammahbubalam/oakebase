@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DirectPurchasesTable } from "@/features/purchasing";
-import { canReadPurchasing, loadDirectPurchasesScreen } from "@/features/purchasing/server";
+import {
+  DIRECT_PURCHASE_FILTERS,
+  canReadPurchasing,
+  loadDirectPurchasesScreen,
+} from "@/features/purchasing/server";
+import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Direct Purchases" };
 
@@ -12,30 +19,39 @@ export default async function DirectPurchasesRoute({
   params,
   searchParams,
 }: PageProps<"/[org]/purchasing/direct">) {
-  const { org } = await params;
-  const { supplierId, warehouseId, from, to } = await searchParams;
-
+  const [{ org }, raw] = await Promise.all([params, searchParams]);
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
   if (!canReadPurchasing(session, organization.id)) {
     return <NoPermission what="viewing direct purchases" />;
   }
 
-  const filters = {
-    supplierId: typeof supplierId === "string" ? supplierId : undefined,
-    warehouseId: typeof warehouseId === "string" ? warehouseId : undefined,
-    from: typeof from === "string" ? from : undefined,
-    to: typeof to === "string" ? to : undefined,
-  };
-
+  const filters = parseSearchParams(DIRECT_PURCHASE_FILTERS, raw);
   const state = await attempt(() => loadDirectPurchasesScreen(organization.id, filters));
-  if (!state.ok) return null;
+  if (!state.ok) {
+    return (
+      <>
+        <PageHeader title="Direct purchases" />
+        <ErrorState error={state.error} />
+      </>
+    );
+  }
 
   return (
-    <HydrationBoundary state={state.data}>
-      <DirectPurchasesTable organizationId={organization.id} orgSlug={organization.slug} filters={filters} />
-    </HydrationBoundary>
+    <>
+      <PageHeader
+        title="Direct purchases"
+        description="Goods bought on the spot, without a purchase order."
+      />
+      <HydrationBoundary state={state.data}>
+        <DirectPurchasesTable
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          filters={filters}
+        />
+      </HydrationBoundary>
+    </>
   );
 }

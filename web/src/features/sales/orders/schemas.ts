@@ -9,12 +9,21 @@ export const SO_STATUSES = [
   "CANCELLED",
 ] as const;
 
-export const salesOrderFiltersSchema = z.object({
-  status: z.optional(z.enum(SO_STATUSES)),
-  warehouseId: z.optional(z.string()),
-  customerId: z.optional(z.string()),
-  from: z.optional(z.string()),
-  to: z.optional(z.string()),
-});
+const text = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
 
-export type SalesOrderFilters = z.infer<typeof salesOrderFiltersSchema>;
+/** The URL parameters of the sales orders list (rule D4). A malformed value reads as "not set". */
+export const SALES_ORDER_FILTERS = {
+  status: z.optional(z.enum(SO_STATUSES)),
+  warehouseId: text(),
+  customerId: text(),
+  from: text(),
+  to: text(),
+};
+
+export type SalesOrderFilters = {
+  status?: (typeof SO_STATUSES)[number];
+  warehouseId?: string;
+  customerId?: string;
+  from?: string;
+  to?: string;
+};

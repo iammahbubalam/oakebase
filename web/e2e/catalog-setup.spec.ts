@@ -81,10 +81,15 @@ test("units: a new unit is offered on products; rename", async ({ page }) => {
   await expect(page.getByLabel(/^Base unit/).locator("option", { hasText: `(${unitCode})` })).toHaveCount(1);
 
   await page.goto(url("/catalog/units"));
-  // Units are shared by every organization: load the page that holds ours.
-  while ((await row(page, unitCode).count()) === 0) {
-    await page.getByRole("button", { name: "Load more units" }).click();
+  // Units are shared by every organization: load the page that holds ours. Wait for the first rows
+  // before looking — an empty table that has not rendered yet is not "our unit is on another page".
+  await expect(page.getByRole("row").nth(1)).toBeVisible();
+  const loadMore = page.getByRole("button", { name: "Load more units" });
+  while ((await row(page, unitCode).count()) === 0 && (await loadMore.count()) > 0) {
+    await loadMore.click();
+    await page.waitForLoadState("networkidle");
   }
+  await expect(row(page, unitCode)).toBeVisible();
   await row(page, unitCode)
     .getByRole("button", { name: `Edit ${unitCode}` })
     .click();

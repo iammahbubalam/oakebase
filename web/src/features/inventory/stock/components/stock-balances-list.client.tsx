@@ -24,7 +24,7 @@ export function StockBalancesList({
   currency,
 }: StockBalancesListProps) {
   const list = useCursorList(
-    stocksKeys.list(organizationId, warehouseId, filters as Record<string, string | boolean>),
+    stocksKeys.list(organizationId, warehouseId, filters),
     fetchStockBalancesPage(organizationId, warehouseId, filters),
   );
 

@@ -37,10 +37,8 @@ export async function loadStockBalancesScreen(
   filters: StockFilters,
 ): Promise<DehydratedState> {
   return prefetched((client) =>
-    prefetchCursorList(
-      client,
-      stocksKeys.list(organizationId, warehouseId, filters as Record<string, string | boolean>),
-      (cursor, limit) => loadStockBalancesPage(organizationId, warehouseId, filters, cursor, limit),
+    prefetchCursorList(client, stocksKeys.list(organizationId, warehouseId, filters), (cursor, limit) =>
+      loadStockBalancesPage(organizationId, warehouseId, filters, cursor, limit),
     ),
   );
 }

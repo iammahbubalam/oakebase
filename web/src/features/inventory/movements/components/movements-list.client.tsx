@@ -20,7 +20,7 @@ export interface MovementsListProps {
 
 export function MovementsList({ organizationId, warehouseId, filters, timeZone }: MovementsListProps) {
   const list = useCursorList(
-    movementsKeys.list(organizationId, warehouseId, filters as Record<string, string>),
+    movementsKeys.list(organizationId, warehouseId, filters),
     fetchMovementsPage(organizationId, warehouseId, filters),
   );
 

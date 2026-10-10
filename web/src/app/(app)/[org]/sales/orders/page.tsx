@@ -1,39 +1,43 @@
 import type { Metadata } from "next";
 import { HydrationBoundary } from "@tanstack/react-query";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { SalesOrdersTable, type SOStatus } from "@/features/sales";
-import { canReadSales, loadSalesOrdersScreen } from "@/features/sales/server";
+import { parseSearchParams } from "@/lib/url/search-params";
+import { SalesOrdersTable } from "@/features/sales";
+import { SALES_ORDER_FILTERS, canReadSales, loadSalesOrdersScreen } from "@/features/sales/server";
 
 export const metadata: Metadata = { title: "Sales Orders" };
 
 export default async function SalesOrdersRoute({ params, searchParams }: PageProps<"/[org]/sales/orders">) {
-  const { org } = await params;
-  const { warehouseId, customerId, status, from, to } = await searchParams;
-
+  const [{ org }, raw] = await Promise.all([params, searchParams]);
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
   if (!canReadSales(session, organization.id)) {
     return <NoPermission what="viewing sales orders" />;
   }
 
-  const filters = {
-    warehouseId: typeof warehouseId === "string" ? warehouseId : undefined,
-    customerId: typeof customerId === "string" ? customerId : undefined,
-    status: typeof status === "string" ? (status as SOStatus) : undefined,
-    from: typeof from === "string" ? from : undefined,
-    to: typeof to === "string" ? to : undefined,
-  };
-
+  const filters = parseSearchParams(SALES_ORDER_FILTERS, raw);
   const state = await attempt(() => loadSalesOrdersScreen(organization.id, filters));
-  if (!state.ok) return null;
+  if (!state.ok) {
+    return (
+      <>
+        <PageHeader title="Sales orders" />
+        <ErrorState error={state.error} />
+      </>
+    );
+  }
 
   return (
-    <HydrationBoundary state={state.data}>
-      <SalesOrdersTable organizationId={organization.id} orgSlug={organization.slug} filters={filters} />
-    </HydrationBoundary>
+    <>
+      <PageHeader title="Sales orders" description="Orders from customers: confirm, deliver, invoice." />
+      <HydrationBoundary state={state.data}>
+        <SalesOrdersTable organizationId={organization.id} orgSlug={organization.slug} filters={filters} />
+      </HydrationBoundary>
+    </>
   );
 }

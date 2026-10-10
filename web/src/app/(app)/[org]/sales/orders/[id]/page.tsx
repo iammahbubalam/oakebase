@@ -4,22 +4,29 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SalesOrderDetailView } from "@/features/sales";
-import { canReadSales, loadSalesOrderDetail } from "@/features/sales/server";
+import { canManageSales, canReadSales, canSellSales, loadSalesOrderDetail } from "@/features/sales/server";
 
 export const metadata: Metadata = { title: "Sales Order Detail" };
 
 export default async function SalesOrderDetailRoute({ params }: PageProps<"/[org]/sales/orders/[id]">) {
   const { org, id } = await params;
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
   if (!canReadSales(session, organization.id)) {
     return <NoPermission what="viewing sales orders" />;
   }
 
-  const order = await attempt(() => loadSalesOrderDetail(id));
+  const order = await attempt(() => loadSalesOrderDetail(organization.id, id));
   if (!order.ok) return <ErrorState error={order.error} />;
 
-  return <SalesOrderDetailView order={order.data} organizationId={organization.id} />;
+  return (
+    <SalesOrderDetailView
+      order={order.data}
+      organizationId={organization.id}
+      canConfirm={canSellSales(session, organization.id, order.data.warehouseId)}
+      canManage={canManageSales(session, organization.id)}
+    />
+  );
 }

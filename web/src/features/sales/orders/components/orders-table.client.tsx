@@ -1,6 +1,8 @@
 "use client"; // sales orders table subscribes to cursor pagination
 
 import Link from "next/link";
+import { EmptyState } from "@/components/patterns/empty-state";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,9 +23,19 @@ export function SalesOrdersTable({
   filters?: SalesOrderFilters;
 }) {
   const list = useCursorList(
-    salesOrdersKeys.list(organizationId, filters as Record<string, string | undefined>),
+    salesOrdersKeys.list(organizationId, filters),
     fetchSalesOrdersPage(organizationId, filters),
   );
+
+  if (list.error) return <ErrorState error={list.error} />;
+  if (!list.isLoadingFirstPage && list.rows.length === 0) {
+    const filtered = Boolean(filters && Object.values(filters).some(Boolean));
+    return (
+      <EmptyState
+        title={filtered ? "No sales orders match these filters." : "No sales orders you can see yet."}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">

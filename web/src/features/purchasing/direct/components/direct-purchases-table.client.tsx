@@ -1,6 +1,8 @@
 "use client"; // direct purchases table subscribes to cursor pagination
 
 import Link from "next/link";
+import { EmptyState } from "@/components/patterns/empty-state";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -23,6 +25,11 @@ export function DirectPurchasesTable({
     directPurchasesKeys.list(organizationId, filters),
     fetchDirectPurchasesPage(organizationId, filters),
   );
+
+  if (list.error) return <ErrorState error={list.error} />;
+  if (!list.isLoadingFirstPage && list.rows.length === 0) {
+    return <EmptyState title="No direct purchases you can see yet." />;
+  }
 
   return (
     <div className="space-y-4">
