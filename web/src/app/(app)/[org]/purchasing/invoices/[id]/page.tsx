@@ -4,7 +4,11 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierInvoiceDetailView } from "@/features/purchasing";
-import { canReadPurchasingFinance, loadSupplierInvoiceDetail } from "@/features/purchasing/server";
+import {
+  canReadPurchasingFinance,
+  loadSupplierInvoiceDetail,
+  canPayPurchasing,
+} from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Supplier Invoice Detail" };
 
@@ -20,11 +24,13 @@ export default async function SupplierInvoiceDetailRoute({
     return <NoPermission what="viewing supplier invoices" />;
   }
 
-  const invoice = await attempt(() => loadSupplierInvoiceDetail(id));
+  const invoice = await attempt(() => loadSupplierInvoiceDetail(organization.id, id));
   if (!invoice.ok) return <ErrorState error={invoice.error} />;
 
   return (
     <SupplierInvoiceDetailView
+      orgSlug={organization.slug}
+      canPay={canPayPurchasing(session, organization.id)}
       currency={organization.baseCurrency}
 
       invoice={invoice.data}

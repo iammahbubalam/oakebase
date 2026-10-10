@@ -1,2 +1,5 @@
 
 - **Slice C: supplier picker reads every active supplier (no 100-row cut-off).**
+
+## Completion notes (plan D2, 2026-10-10)
+Built per `../plans/D2-invoice-and-payment.md`. **Record supplier invoice** from the receipt page (primary button), or Invoices → New supplier invoice → choose a receipt → `/purchasing/invoices/new?receiptId=`. Supplier and branch come from the receipt; every receipt line is pre-filled with the received quantity and cost (quantity cannot exceed what was received; an empty row is not billed); invoice date defaults to today and arrival time to now in the organization's clock; due date optional (empty = supplier terms; `DUE_DATE_UNRESOLVABLE` shown on the field); exact live line and invoice totals; refusals (duplicate number, already invoiced, exceeds receipt) land on their field and keep the input. No UUID is typed anywhere. Detail pages of invoices, receipts, payments, direct purchases and orders now reject another organization's record. Tests: schema (12), form component (5), e2e: receipt → invoice → *Unpaid* with the exact total.

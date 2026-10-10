@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { SupplierPaymentForm } from "@/features/purchasing";
-import { canPayPurchasing, loadPaymentReferences } from "@/features/purchasing/server";
+import { OpenPayables, PaymentForm } from "@/features/purchasing";
+import { canPayPurchasing, loadOpenPayables, loadPayableDocument } from "@/features/purchasing/server";
 
-export const metadata: Metadata = { title: "Record Supplier Payment" };
+export const metadata: Metadata = { title: "Record supplier payment" };
 
+/**
+ * Two steps in one route: no document → choose what to pay (everything still owed); with
+ * `?documentType=&documentId=` → the form, pre-filled with that document's outstanding balance.
+ */
 export default async function NewSupplierPaymentRoute({
   params,
   searchParams,
@@ -21,26 +26,53 @@ export default async function NewSupplierPaymentRoute({
     return <NoPermission what="recording supplier payments" />;
   }
 
-  const references = await attempt(() => loadPaymentReferences(organization.id));
-  if (!references.ok) return <ErrorState error={references.error} />;
-  const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+  const type =
+    query.documentType === "SUPPLIER_INVOICE" || query.documentType === "DIRECT_PURCHASE"
+      ? query.documentType
+      : undefined;
+  const id = typeof query.documentId === "string" ? query.documentId : undefined;
 
+  if (!type || !id) {
+    const documents = await attempt(() => loadOpenPayables(organization.id));
+    return (
+      <>
+        <PageHeader title="Record supplier payment" description="Choose what you are paying." />
+        {documents.ok ? (
+          <OpenPayables
+            documents={documents.data}
+            orgSlug={organization.slug}
+            currency={organization.baseCurrency}
+            timeZone={organization.timezone}
+          />
+        ) : (
+          <ErrorState error={documents.error} />
+        )}
+      </>
+    );
+  }
+
+  const document = await attempt(() => loadPayableDocument(organization.id, type, id));
+  if (!document.ok) {
+    return (
+      <>
+        <PageHeader title="Record supplier payment" />
+        <ErrorState error={document.error} />
+      </>
+    );
+  }
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <SupplierPaymentForm
+    <>
+      <PageHeader
+        title="Record supplier payment"
+        description="The whole outstanding balance is pre-filled."
+      />
+      <PaymentForm
         organizationId={organization.id}
         orgSlug={organization.slug}
         timeZone={organization.timezone}
-        branches={references.data.branches}
-        suppliers={references.data.suppliers}
-        defaultBranchId={pick(query.branchId)}
-        defaultSupplierId={pick(query.supplierId)}
-        defaultPaidDocumentType={
-          query.documentType === "DIRECT_PURCHASE" ? "DIRECT_PURCHASE" : "SUPPLIER_INVOICE"
-        }
-        defaultPaidDocumentId={pick(query.documentId)}
-        defaultAmount={pick(query.amount)}
+        currency={organization.baseCurrency}
+        document={document.data}
       />
-    </div>
+    </>
   );
 }

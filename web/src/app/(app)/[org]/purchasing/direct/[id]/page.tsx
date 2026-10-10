@@ -4,7 +4,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DirectPurchaseDetailView } from "@/features/purchasing";
-import { canReadPurchasing, loadDirectPurchaseDetail } from "@/features/purchasing/server";
+import { canReadPurchasing, loadDirectPurchaseDetail, canPayPurchasing } from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Direct Purchase Detail" };
 
@@ -20,11 +20,13 @@ export default async function DirectPurchaseDetailRoute({
     return <NoPermission what="viewing direct purchases" />;
   }
 
-  const directPurchase = await attempt(() => loadDirectPurchaseDetail(id));
+  const directPurchase = await attempt(() => loadDirectPurchaseDetail(organization.id, id));
   if (!directPurchase.ok) return <ErrorState error={directPurchase.error} />;
 
   return (
     <DirectPurchaseDetailView
+      orgSlug={organization.slug}
+      canPay={canPayPurchasing(session, organization.id)}
       currency={organization.baseCurrency}
       timeZone={organization.timezone}
       directPurchase={directPurchase.data}

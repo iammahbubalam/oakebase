@@ -77,3 +77,49 @@ export type SupplierInvoiceDetail = SupplierInvoice;
 export function toSupplierInvoiceDetail(view: SupplierInvoice): SupplierInvoiceDetail {
   return view;
 }
+
+/** One goods receipt line as the invoice form shows it. */
+export type InvoiceableLine = {
+  id: string;
+  productCode: string;
+  productName: string;
+  uomCode: string;
+  quantity: string;
+  unitCost: string;
+};
+
+/** The receipt an invoice is recorded against: who supplied it and which of its lines can be billed. */
+export type InvoiceableReceipt = {
+  id: string;
+  grnNo: string;
+  supplierId: string;
+  supplierName: string;
+  branchId: string;
+  warehouseCode: string;
+  occurredAt: string;
+  isReversal: boolean;
+  lines: InvoiceableLine[];
+};
+
+export function toInvoiceableReceipt(
+  view: components["schemas"]["GoodsReceiptResponse"],
+): InvoiceableReceipt {
+  return {
+    id: view.id,
+    grnNo: view.grnNo,
+    supplierId: view.supplierId,
+    supplierName: view.supplierName,
+    branchId: view.branchId,
+    warehouseCode: view.warehouseCode,
+    occurredAt: view.occurredAt,
+    isReversal: Boolean(view.reversalOfId),
+    lines: view.lines.map((line) => ({
+      id: line.id,
+      productCode: line.productCode,
+      productName: line.productName,
+      uomCode: line.uomCode,
+      quantity: line.quantity,
+      unitCost: line.unitCost,
+    })),
+  };
+}

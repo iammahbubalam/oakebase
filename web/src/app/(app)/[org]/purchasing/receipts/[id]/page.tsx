@@ -4,7 +4,12 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { GoodsReceiptDetailView } from "@/features/purchasing";
-import { canReadPurchasing, canReceiveAt, loadGoodsReceiptDetail } from "@/features/purchasing/server";
+import {
+  canInvoicePurchasing,
+  canReadPurchasing,
+  canReceiveAt,
+  loadGoodsReceiptDetail,
+} from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Goods Receipt Detail" };
 
@@ -20,7 +25,7 @@ export default async function GoodsReceiptDetailRoute({
     return <NoPermission what="viewing goods receipts" />;
   }
 
-  const receipt = await attempt(() => loadGoodsReceiptDetail(id));
+  const receipt = await attempt(() => loadGoodsReceiptDetail(organization.id, id));
   if (!receipt.ok) return <ErrorState error={receipt.error} />;
 
   return (
@@ -31,6 +36,7 @@ export default async function GoodsReceiptDetailRoute({
       organizationId={organization.id}
       orgSlug={organization.slug}
       canReceive={canReceiveAt(session, organization.id, receipt.data.warehouseId)}
+      canInvoice={canInvoicePurchasing(session, organization.id)}
     />
   );
 }

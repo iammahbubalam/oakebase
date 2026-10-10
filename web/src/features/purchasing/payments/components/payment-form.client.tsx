@@ -1,190 +1,161 @@
-"use client"; // payment form manages settlement inputs, amounts, and submission
+"use client"; // form state, quick-fill and submit
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { DateTimeText } from "@/components/patterns/datetime-text";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { MoneyText } from "@/components/patterns/money-text";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
+import { trimDecimal } from "@/domain/decimal";
 import { orgPath } from "@/lib/url/org-path";
-import { PAYMENT_METHOD_LABELS } from "../mappers";
+import { PAID_DOCUMENT_LABELS, PAYMENT_METHOD_LABELS, type PayableDocument } from "../mappers";
 import { useCreateSupplierPayment } from "../mutations";
 import {
   PAYMENT_ERROR_FIELDS,
   PAYMENT_FORM_FIELDS,
   PAYMENT_METHODS,
-  PAID_DOCUMENT_TYPES,
   paymentFormDefaults,
   supplierPaymentFormSchema,
+  toRecordSupplierPaymentRequest,
   type SupplierPaymentFormValues,
 } from "../schemas";
 
-export interface PaymentFormProps {
-  organizationId: string;
-  orgSlug: string;
-  timeZone: string | null;
-  branches: { id: string; name: string }[];
-  suppliers: { id: string; name: string }[];
-  defaultBranchId?: string;
-  defaultSupplierId?: string;
-  defaultPaidDocumentType?: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE";
-  defaultPaidDocumentId?: string;
-  defaultAmount?: string;
-}
-
-export function SupplierPaymentForm({
+/**
+ * Pay one supplier invoice or direct purchase. The document decides the supplier and branch and what is
+ * owed, so the amount starts as the whole outstanding balance: paying in full is one click on *Record
+ * payment*; lower it to pay part. It can never exceed what is owed.
+ */
+export function PaymentForm({
   organizationId,
   orgSlug,
   timeZone,
-  branches,
-  suppliers,
-  defaultBranchId,
-  defaultSupplierId,
-  defaultPaidDocumentType,
-  defaultPaidDocumentId,
-  defaultAmount,
-}: PaymentFormProps) {
+  currency,
+  document,
+}: {
+  organizationId: string;
+  orgSlug: string;
+  timeZone: string | null;
+  currency: string | null;
+  document: PayableDocument;
+}) {
   const router = useRouter();
   const form = useForm<SupplierPaymentFormValues>({
-    resolver: zodResolver(supplierPaymentFormSchema),
-    defaultValues: paymentFormDefaults(
-      defaultBranchId ?? branches[0]?.id ?? "",
-      defaultSupplierId,
-      defaultPaidDocumentType,
-      defaultPaidDocumentId,
-      defaultAmount,
-      timeZone,
-    ),
+    resolver: zodResolver(supplierPaymentFormSchema(document.outstanding)),
+    defaultValues: paymentFormDefaults(document.outstanding, timeZone),
   });
-
-  const create = useCreateSupplierPayment(organizationId, timeZone);
-
+  const create = useCreateSupplierPayment(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
     form,
-    submit: create.mutateAsync,
+    submit: (values) =>
+      create.mutateAsync(toRecordSupplierPaymentRequest(values, document, organizationId, timeZone)),
     fields: PAYMENT_FORM_FIELDS,
     errorFields: PAYMENT_ERROR_FIELDS,
     onSuccess: (saved) => {
-      toast.success("Supplier payment recorded");
-      const id = (saved as { id?: string })?.id;
-      if (id) {
-        router.push(orgPath(orgSlug, `/purchasing/payments/${id}`));
-      } else {
-        router.push(orgPath(orgSlug, "/purchasing/payments"));
-      }
+      toast.success("Payment recorded");
+      router.push(orgPath(orgSlug, `/purchasing/payments/${saved.id}`));
     },
   });
-
   const { errors } = form.formState;
+  const documentPath = orgPath(
+    orgSlug,
+    document.type === "SUPPLIER_INVOICE"
+      ? `/purchasing/invoices/${document.id}`
+      : `/purchasing/direct/${document.id}`,
+  );
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form onSubmit={onSubmit} noValidate className="grid max-w-3xl gap-6">
       <FormError error={formError} messages={messages} />
 
-      <div className="grid gap-4 rounded-lg border bg-card p-6">
-        <h2 className="text-base font-semibold text-foreground">Payment details</h2>
+      <section aria-labelledby="pay-document" className="rounded-lg border bg-card p-4">
+        <h2 id="pay-document" className="text-base font-semibold">
+          Paying {PAID_DOCUMENT_LABELS[document.type].toLowerCase()}{" "}
+          <Link href={documentPath} className="underline-offset-4 hover:underline">
+            {document.number}
+          </Link>
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {document.supplierName} · dated <DateTimeText instant={document.occurredAt} timeZone={timeZone} />
+        </p>
+        <p className="mt-2 text-sm">
+          <span className="text-muted-foreground">Still owed </span>
+          <strong className="text-base">
+            <MoneyText amount={document.outstanding} currency={currency} />
+          </strong>
+        </p>
+      </section>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Branch" required error={errors.branchId?.message}>
-            {(field) => (
-              <Select {...field} autoFocus {...form.register("branchId")}>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-
-          <FormField label="Supplier" required error={errors.supplierId?.message}>
-            {(field) => (
-              <Select {...field} {...form.register("supplierId")}>
-                <option value="">Select supplier…</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Paid document type" required error={errors.paidDocumentType?.message}>
-            {(field) => (
-              <Select {...field} {...form.register("paidDocumentType")}>
-                {PAID_DOCUMENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t === "SUPPLIER_INVOICE" ? "Supplier Invoice" : "Direct Purchase"}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-
-          <FormField label="Document ID" required error={errors.paidDocumentId?.message}>
-            {(field) => <Input {...field} placeholder="Document UUID" {...form.register("paidDocumentId")} />}
-          </FormField>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FormField label="Payment amount" required error={errors.amount?.message}>
-            {(field) => (
+      <section
+        aria-labelledby="pay-details"
+        className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2"
+      >
+        <h2 id="pay-details" className="text-base font-semibold sm:col-span-2">
+          Payment
+        </h2>
+        <FormField label="Amount paid" required error={errors.amount?.message}>
+          {(field) => (
+            <div className="flex gap-2">
               <Input
                 {...field}
-                type="text"
+                autoFocus
                 inputMode="decimal"
-                placeholder="0.00"
+                className="text-right"
                 {...form.register("amount")}
               />
-            )}
-          </FormField>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  form.setValue("amount", trimDecimal(document.outstanding), { shouldDirty: true })
+                }
+              >
+                Pay in full
+              </Button>
+            </div>
+          )}
+        </FormField>
+        <FormField label="Method" required error={errors.paymentMethod?.message}>
+          {(field) => (
+            <Select {...field} {...form.register("paymentMethod")}>
+              {PAYMENT_METHODS.map((method) => (
+                <option key={method} value={method}>
+                  {PAYMENT_METHOD_LABELS[method]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
+        <FormField
+          label="Reference"
+          description="Transaction or cheque number."
+          error={errors.reference?.message}
+        >
+          {(field) => <Input {...field} {...form.register("reference")} />}
+        </FormField>
+        <FormField label="Paid on" required error={errors.occurredAt?.message}>
+          {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
+        </FormField>
+        <FormField label="Memo" error={errors.memo?.message} className="grid gap-1.5 sm:col-span-2">
+          {(field) => <Textarea {...field} rows={1} {...form.register("memo")} />}
+        </FormField>
+      </section>
 
-          <FormField label="Payment method" required error={errors.paymentMethod?.message}>
-            {(field) => (
-              <Select {...field} {...form.register("paymentMethod")}>
-                {PAYMENT_METHODS.map((m) => (
-                  <option key={m} value={m}>
-                    {PAYMENT_METHOD_LABELS[m]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-
-          <FormField label="Reference / TXN #" error={errors.reference?.message}>
-            {(field) => (
-              <Input {...field} placeholder="e.g. Check # or Bank Ref" {...form.register("reference")} />
-            )}
-          </FormField>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Occurred at" required error={errors.occurredAt?.message}>
-            {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
-          </FormField>
-
-          <FormField label="Memo / notes" error={errors.memo?.message}>
-            {(field) => (
-              <Textarea
-                {...field}
-                rows={2}
-                placeholder="Internal memo or payment notes…"
-                {...form.register("memo")}
-              />
-            )}
-          </FormField>
-        </div>
-      </div>
-
-      <FormActions submitLabel="Record payment" pending={create.isPending} />
+      <FormActions
+        align="start"
+        submitLabel="Record payment"
+        pending={create.isPending}
+        cancelHref={documentPath}
+      />
     </form>
   );
 }

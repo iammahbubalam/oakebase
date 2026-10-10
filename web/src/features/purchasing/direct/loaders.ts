@@ -3,6 +3,7 @@ import { loadProductOptions } from "@/features/catalog/server";
 import { loadBranches, loadWarehouses } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
+import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -49,12 +50,22 @@ export async function loadDirectPurchasesScreen(
   );
 }
 
-export async function loadDirectPurchaseDetail(id: string): Promise<DirectPurchaseDetail> {
+/** One document; another organization's reads as not found here (rule F5). */
+export async function loadDirectPurchaseDetail(
+  organizationId: string,
+  id: string,
+): Promise<DirectPurchaseDetail> {
   const view = await unwrap(
     serverApi.GET("/api/v1/direct-purchases/{id}", {
       params: { path: { id } },
     }),
   );
+  if (view.organizationId !== organizationId) {
+    throw new ApiError(404, {
+      code: "PURCHASING.DIRECT_PURCHASE_NOT_FOUND",
+      message: "Direct purchase not found",
+    });
+  }
   return toDirectPurchaseDetail(view);
 }
 

@@ -14,13 +14,15 @@ export {
 } from "./receipts/loaders";
 export { canReceiveAt, canReceivePurchasing } from "./receipts/policies";
 export {
-  loadInvoiceReferences,
+  loadInvoiceContext,
+  loadInvoiceableReceipts,
   loadSupplierInvoiceDetail,
   loadSupplierInvoicesScreen,
 } from "./invoices/loaders";
 export { canInvoicePurchasing, canReadPurchasingFinance } from "./invoices/policies";
 export {
-  loadPaymentReferences,
+  loadOpenPayables,
+  loadPayableDocument,
   loadSupplierPaymentDetail,
   loadSupplierPaymentsScreen,
 } from "./payments/loaders";

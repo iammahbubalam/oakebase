@@ -20,7 +20,7 @@ export default async function SupplierPaymentDetailRoute({
     return <NoPermission what="viewing supplier payments" />;
   }
 
-  const payment = await attempt(() => loadSupplierPaymentDetail(id));
+  const payment = await attempt(() => loadSupplierPaymentDetail(organization.id, id));
   if (!payment.ok) return <ErrorState error={payment.error} />;
 
   return (

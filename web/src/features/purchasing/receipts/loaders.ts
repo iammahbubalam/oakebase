@@ -70,12 +70,19 @@ export async function loadGoodsReceiptsScreen(
   );
 }
 
-export async function loadGoodsReceiptDetail(id: string): Promise<GoodsReceiptDetail> {
+/** One document; another organization's reads as not found here (rule F5). */
+export async function loadGoodsReceiptDetail(
+  organizationId: string,
+  id: string,
+): Promise<GoodsReceiptDetail> {
   const view = await unwrap(
     serverApi.GET("/api/v1/goods-receipts/{id}", {
       params: { path: { id } },
     }),
   );
+  if (view.organizationId !== organizationId) {
+    throw new ApiError(404, { code: "PURCHASING.GRN_NOT_FOUND", message: "Goods receipt not found" });
+  }
   return toGoodsReceiptDetail(view);
 }
 

@@ -2,7 +2,14 @@ import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
-import { MONEY_SCALE, QUANTITY_SCALE, compareDecimals, formatDecimal, parseDecimal } from "@/domain/decimal";
+import {
+  MONEY_SCALE,
+  QUANTITY_SCALE,
+  compareDecimals,
+  formatDecimal,
+  parseDecimal,
+  trimDecimal,
+} from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
@@ -20,64 +27,54 @@ type RecordSupplierPaymentRequest = components["schemas"]["RecordSupplierPayment
 export const PAYMENT_METHODS = ["CASH", "BANK_TRANSFER", "MOBILE_BANKING", "CHEQUE"] as const;
 export const PAID_DOCUMENT_TYPES = ["SUPPLIER_INVOICE", "DIRECT_PURCHASE"] as const;
 
-export const supplierPaymentFormSchema = z.object({
-  branchId: z.string().check(z.minLength(1, "Select branch.")),
-  supplierId: z.string().check(z.minLength(1, "Select supplier.")),
-  paidDocumentType: z.enum(PAID_DOCUMENT_TYPES),
-  paidDocumentId: z.string().check(z.minLength(1, "Select document to pay.")),
-  amount: z
-    .string()
-    .check(
-      z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
-        "Enter a positive payment amount.",
-      ),
-    ),
-  paymentMethod: z.enum(PAYMENT_METHODS),
-  reference: optionalText(100),
-  occurredAt: requiredText(50, "Enter business date/time."),
-  memo: optionalText(2000),
-});
+const AMOUNT = /^[0-9]+(\.[0-9]{1,4})?$/;
 
-export type SupplierPaymentFormValues = z.infer<typeof supplierPaymentFormSchema>;
+/**
+ * The payment form. `outstanding` is what the document still owes: a payment must be above zero and may
+ * not exceed it (the backend's `ALLOCATION_EXCEEDS_REMAINING_BALANCE` is the same rule, checked against
+ * the ledger).
+ */
+export function supplierPaymentFormSchema(outstanding: string) {
+  return z
+    .object({
+      amount: z.string(),
+      paymentMethod: z.enum(PAYMENT_METHODS),
+      reference: optionalText(100),
+      occurredAt: requiredText(50, "Enter when the payment was made."),
+      memo: optionalText(500),
+    })
+    .check((ctx) => {
+      const text = ctx.value.amount.trim();
+      const fail = (message: string) =>
+        ctx.issues.push({ code: "custom", message, input: ctx.value, path: ["amount"] });
+      if (!AMOUNT.test(text) || compareDecimals(text, "0", QUANTITY_SCALE) <= 0) {
+        fail("Enter an amount above 0 (up to 4 decimals).");
+      } else if (compareDecimals(text, outstanding, MONEY_SCALE) > 0) {
+        fail(`At most ${trimDecimal(outstanding)} is still owed.`);
+      }
+    });
+}
 
-export const PAYMENT_FORM_FIELDS = [
-  "branchId",
-  "supplierId",
-  "paidDocumentType",
-  "paidDocumentId",
-  "amount",
-  "paymentMethod",
-  "reference",
-  "occurredAt",
-  "memo",
-] as const;
+export type SupplierPaymentFormValues = z.infer<ReturnType<typeof supplierPaymentFormSchema>>;
+
+export const PAYMENT_FORM_FIELDS = ["amount", "paymentMethod", "reference", "occurredAt", "memo"] as const;
 
 export const PAYMENT_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierPaymentFormValues>> = {
   "ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE": {
     field: "amount",
-    message: "Payment amount exceeds the remaining unallocated balance of this invoice.",
+    message:
+      "This is more than the document still owes — it may have been paid in the meantime. Reload to see the balance.",
   },
   "PURCHASING.PAID_DOCUMENT_NOT_FOUND": {
-    field: "paidDocumentId",
-    message: "The selected document was not found or is not available to you.",
+    field: "amount",
+    message: "The document being paid was not found or is not available to you.",
   },
 };
 
-export function paymentFormDefaults(
-  branchId: string,
-  supplierId: string | undefined,
-  paidDocumentType: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE" | undefined,
-  paidDocumentId: string | undefined,
-  suggestedAmount: string | undefined,
-  timeZone: string | null,
-): SupplierPaymentFormValues {
+/** A fresh form: the whole outstanding amount, by bank transfer, now. */
+export function paymentFormDefaults(outstanding: string, timeZone: string | null): SupplierPaymentFormValues {
   return {
-    branchId,
-    supplierId: supplierId ?? "",
-    paidDocumentType: paidDocumentType ?? "SUPPLIER_INVOICE",
-    paidDocumentId: paidDocumentId ?? "",
-    amount: suggestedAmount ?? "",
+    amount: trimDecimal(outstanding),
     paymentMethod: "BANK_TRANSFER",
     reference: "",
     occurredAt: nowLocalInput(timeZone),
@@ -85,21 +82,28 @@ export function paymentFormDefaults(
   };
 }
 
+/** The request: supplier, branch and the document come from the document being paid. */
 export function toRecordSupplierPaymentRequest(
   values: SupplierPaymentFormValues,
+  document: {
+    type: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE";
+    id: string;
+    supplierId: string;
+    branchId: string;
+  },
   organizationId: string,
   timeZone: string | null,
 ): EveryField<RecordSupplierPaymentRequest> {
   return {
     organizationId,
-    branchId: values.branchId,
-    supplierId: values.supplierId,
-    amount: formatDecimal(parseDecimal(values.amount, MONEY_SCALE), MONEY_SCALE),
+    branchId: document.branchId,
+    supplierId: document.supplierId,
+    amount: formatDecimal(parseDecimal(values.amount.trim(), MONEY_SCALE), MONEY_SCALE),
     paymentMethod: values.paymentMethod,
     reference: values.reference?.trim() || undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
-    paidDocumentType: values.paidDocumentType,
-    paidDocumentId: values.paidDocumentId,
+    paidDocumentType: document.type,
+    paidDocumentId: document.id,
   };
 }

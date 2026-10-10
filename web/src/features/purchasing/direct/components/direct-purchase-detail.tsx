@@ -2,6 +2,11 @@ import { DateTimeText } from "@/components/patterns/datetime-text";
 import { MoneyText } from "@/components/patterns/money-text";
 import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
+import { BanknoteIcon } from "lucide-react";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { orgPath } from "@/lib/url/org-path";
+import { isOpen } from "../../payments/mappers";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,18 +15,38 @@ import { directPurchaseLineTotal, directPurchaseTotal, type DirectPurchaseDetail
 
 export function DirectPurchaseDetailView({
   directPurchase,
+  orgSlug,
   currency,
   timeZone,
+  canPay,
 }: {
   directPurchase: DirectPurchaseDetail;
+  orgSlug: string;
   currency: string | null;
   timeZone: string | null;
+  canPay: boolean;
 }) {
   return (
     <>
       <PageHeader
         title={`Direct Purchase ${directPurchase.referenceNo}`}
-        actions={<StatusBadge {...INVOICE_PAYMENT_STATUS[directPurchase.paymentStatus]} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge {...INVOICE_PAYMENT_STATUS[directPurchase.paymentStatus]} />
+            {canPay && isOpen({ outstanding: directPurchase.amountOutstanding }) && (
+              <Link
+                href={orgPath(
+                  orgSlug,
+                  `/purchasing/payments/new?documentType=DIRECT_PURCHASE&documentId=${directPurchase.id}`,
+                )}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <BanknoteIcon data-icon="inline-start" />
+                Record payment
+              </Link>
+            )}
+          </div>
+        }
       />
 
       <div className="space-y-6">

@@ -1,7 +1,11 @@
+import { ReceiptTextIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { buttonVariants } from "@/components/ui/button";
+import { orgPath } from "@/lib/url/org-path";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
@@ -10,6 +14,7 @@ import {
   INVOICE_FILTERS,
   canReadPurchasingFinance,
   loadSupplierInvoicesScreen,
+  canInvoicePurchasing,
 } from "@/features/purchasing/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
@@ -41,7 +46,21 @@ export default async function SupplierInvoicesRoute({
 
   return (
     <>
-      <PageHeader title="Supplier invoices" description="What suppliers have billed you." />
+      <PageHeader
+        title="Supplier invoices"
+        description="What suppliers have billed you."
+        actions={
+          canInvoicePurchasing(session, organization.id) ? (
+            <Link
+              href={orgPath(organization.slug, "/purchasing/invoices/new")}
+              className={buttonVariants({ size: "sm" })}
+            >
+              <ReceiptTextIcon data-icon="inline-start" />
+              New supplier invoice
+            </Link>
+          ) : null
+        }
+      />
       <HydrationBoundary state={state.data}>
         <SupplierInvoicesTable
           currency={organization.baseCurrency}

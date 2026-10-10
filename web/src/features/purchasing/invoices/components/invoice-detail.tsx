@@ -1,6 +1,11 @@
 import { MoneyText } from "@/components/patterns/money-text";
 import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
+import { BanknoteIcon } from "lucide-react";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { orgPath } from "@/lib/url/org-path";
+import { isOpen } from "../../payments/mappers";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,10 +13,14 @@ import { INVOICE_PAYMENT_STATUS, supplierInvoiceTotals, type SupplierInvoiceDeta
 
 export function SupplierInvoiceDetailView({
   invoice,
+  orgSlug,
   currency,
+  canPay,
 }: {
   invoice: SupplierInvoiceDetail;
+  orgSlug: string;
   currency: string | null;
+  canPay: boolean;
 }) {
   const totals = supplierInvoiceTotals(invoice.lines);
 
@@ -19,7 +28,23 @@ export function SupplierInvoiceDetailView({
     <>
       <PageHeader
         title={`Invoice ${invoice.invoiceNo}`}
-        actions={<StatusBadge {...INVOICE_PAYMENT_STATUS[invoice.paymentStatus]} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge {...INVOICE_PAYMENT_STATUS[invoice.paymentStatus]} />
+            {canPay && isOpen({ outstanding: invoice.amountOutstanding }) && (
+              <Link
+                href={orgPath(
+                  orgSlug,
+                  `/purchasing/payments/new?documentType=SUPPLIER_INVOICE&documentId=${invoice.id}`,
+                )}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <BanknoteIcon data-icon="inline-start" />
+                Record payment
+              </Link>
+            )}
+          </div>
+        }
       />
 
       <div className="space-y-6">

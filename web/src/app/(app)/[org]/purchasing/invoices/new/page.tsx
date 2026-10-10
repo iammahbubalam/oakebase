@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { SupplierInvoiceForm } from "@/features/purchasing";
-import { canInvoicePurchasing, loadInvoiceReferences } from "@/features/purchasing/server";
+import { InvoiceForm, ReceiptsToInvoice } from "@/features/purchasing";
+import {
+  canInvoicePurchasing,
+  loadInvoiceContext,
+  loadInvoiceableReceipts,
+} from "@/features/purchasing/server";
 
-export const metadata: Metadata = { title: "Record Supplier Invoice" };
+export const metadata: Metadata = { title: "Record supplier invoice" };
 
+/**
+ * Two steps in one route: no `?receiptId=` → choose which delivery the invoice is for; with it → the form,
+ * pre-filled from that receipt.
+ */
 export default async function NewSupplierInvoiceRoute({
   params,
   searchParams,
@@ -21,21 +30,47 @@ export default async function NewSupplierInvoiceRoute({
     return <NoPermission what="recording supplier invoices" />;
   }
 
-  const references = await attempt(() => loadInvoiceReferences(organization.id));
-  if (!references.ok) return <ErrorState error={references.error} />;
-  const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+  const receiptId = typeof query.receiptId === "string" ? query.receiptId : undefined;
+  if (!receiptId) {
+    const receipts = await attempt(() => loadInvoiceableReceipts(organization.id));
+    return (
+      <>
+        <PageHeader title="Record supplier invoice" description="Choose the delivery the invoice is for." />
+        {receipts.ok ? (
+          <ReceiptsToInvoice
+            receipts={receipts.data}
+            orgSlug={organization.slug}
+            timeZone={organization.timezone}
+          />
+        ) : (
+          <ErrorState error={receipts.error} />
+        )}
+      </>
+    );
+  }
 
+  const receipt = await attempt(() => loadInvoiceContext(organization.id, receiptId));
+  if (!receipt.ok) {
+    return (
+      <>
+        <PageHeader title="Record supplier invoice" />
+        <ErrorState error={receipt.error} />
+      </>
+    );
+  }
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <SupplierInvoiceForm
+    <>
+      <PageHeader
+        title="Record supplier invoice"
+        description="Check the figures against the supplier's paper invoice."
+      />
+      <InvoiceForm
         organizationId={organization.id}
         orgSlug={organization.slug}
         timeZone={organization.timezone}
-        branches={references.data.branches}
-        suppliers={references.data.suppliers}
-        defaultBranchId={pick(query.branchId)}
-        defaultSupplierId={pick(query.supplierId)}
+        currency={organization.baseCurrency}
+        receipt={receipt.data}
       />
-    </div>
+    </>
   );
 }

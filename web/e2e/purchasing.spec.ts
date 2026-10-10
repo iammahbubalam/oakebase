@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Backend, uniqueCode } from "./support/backend";
+import { minutesFromNowInDhaka } from "./support/time";
 
 /**
  * Document forms in a fresh organization (Asia/Dhaka, UTC+6). Regression for the 2026-10-10 audit:
@@ -20,16 +21,9 @@ test.afterAll(async () => {
   await backend?.dispose();
 });
 
-/** Minutes between the form's value (read as Dhaka wall clock) and the real Dhaka wall clock now. */
-function minutesFromNowInDhaka(value: string): number {
-  const dhakaNow = new Date()
-    .toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" })
-    .replace(" ", "T")
-    .slice(0, 16);
-  return Math.abs(Date.parse(`${value}:00Z`) - Date.parse(`${dhakaNow}:00Z`)) / 60_000;
-}
-
-for (const path of ["/purchasing/payments/new", "/purchasing/invoices/new", "/purchasing/direct/new"]) {
+// The invoice and payment forms open from a receipt / an invoice, so their default time is asserted in
+// purchasing-flow.spec.ts.
+for (const path of ["/purchasing/direct/new"]) {
   test(`${path}: the default business time is the organization's clock, not UTC`, async ({ page }) => {
     await page.goto(`/${org.slug}${path}`);
     const input = page.locator("input[type=datetime-local]");

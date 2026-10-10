@@ -1,3 +1,4 @@
+import { ReceiptTextIcon } from "lucide-react";
 import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { MoneyText } from "@/components/patterns/money-text";
@@ -5,6 +6,7 @@ import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { orgPath } from "@/lib/url/org-path";
 import type { GoodsReceiptDetail } from "../mappers";
@@ -15,6 +17,7 @@ export function GoodsReceiptDetailView({
   organizationId,
   orgSlug,
   canReceive,
+  canInvoice,
   currency,
   timeZone,
 }: {
@@ -22,6 +25,7 @@ export function GoodsReceiptDetailView({
   organizationId: string;
   orgSlug: string;
   canReceive: boolean;
+  canInvoice: boolean;
   currency: string | null;
   timeZone: string | null;
 }) {
@@ -32,7 +36,16 @@ export function GoodsReceiptDetailView({
       <PageHeader
         title={`Goods Receipt ${receipt.grnNo}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canInvoice && !isReversal && (
+              <Link
+                href={orgPath(orgSlug, `/purchasing/invoices/new?receiptId=${receipt.id}`)}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <ReceiptTextIcon data-icon="inline-start" />
+                Record supplier invoice
+              </Link>
+            )}
             {canReceive && !isReversal && (
               <ReverseReceiptButton
                 organizationId={organizationId}

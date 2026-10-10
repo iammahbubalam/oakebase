@@ -1,4 +1,7 @@
+import { MONEY_SCALE, compareDecimals } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
+import type { DirectPurchase } from "../direct/mappers";
+import type { SupplierInvoice } from "../invoices/mappers";
 
 export type SupplierPayment = components["schemas"]["SupplierPaymentResponse"];
 export type PaymentMethod = SupplierPayment["paymentMethod"];
@@ -48,4 +51,47 @@ export type SupplierPaymentDetail = SupplierPayment;
 
 export function toSupplierPaymentDetail(view: SupplierPayment): SupplierPaymentDetail {
   return view;
+}
+
+/** A document that can be paid, as the payment form and the "choose a document" list show it. */
+export type PayableDocument = {
+  type: PaidDocumentType;
+  id: string;
+  number: string;
+  supplierId: string;
+  supplierName: string;
+  branchId: string;
+  occurredAt: string;
+  outstanding: string;
+};
+
+export function invoiceToPayable(view: SupplierInvoice): PayableDocument {
+  return {
+    type: "SUPPLIER_INVOICE",
+    id: view.id,
+    number: view.invoiceNo,
+    supplierId: view.supplierId,
+    supplierName: view.supplierName,
+    branchId: view.branchId,
+    occurredAt: view.occurredAt,
+    outstanding: view.amountOutstanding,
+  };
+}
+
+export function directPurchaseToPayable(view: DirectPurchase): PayableDocument {
+  return {
+    type: "DIRECT_PURCHASE",
+    id: view.id,
+    number: view.referenceNo,
+    supplierId: view.supplierId,
+    supplierName: view.supplierName,
+    branchId: view.branchId,
+    occurredAt: view.occurredAt,
+    outstanding: view.amountOutstanding,
+  };
+}
+
+/** Something is still owed on it (the backend says PAID once fully allocated). */
+export function isOpen(document: Pick<PayableDocument, "outstanding">): boolean {
+  return compareDecimals(document.outstanding, "0", MONEY_SCALE) > 0;
 }

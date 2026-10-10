@@ -2,17 +2,18 @@ import { api, unwrap } from "@/data/api/browser";
 import { useApiMutation } from "@/data/query/mutation";
 import { invoicesKeys } from "../invoices/keys";
 import { paymentsKeys } from "./keys";
-import { toRecordSupplierPaymentRequest, type SupplierPaymentFormValues } from "./schemas";
+import type { EveryField } from "@/data/forms/fields";
+import type { components } from "@/generated/schema";
 
-export function useCreateSupplierPayment(organizationId: string, timeZone: string | null) {
+export function useCreateSupplierPayment(organizationId: string) {
   return useApiMutation({
-    call: (values: SupplierPaymentFormValues, { idempotencyKey }) =>
+    call: (body: EveryField<components["schemas"]["RecordSupplierPaymentRequest"]>, { idempotencyKey }) =>
       unwrap(
         api.POST("/api/v1/supplier-payments", {
           params: {
             header: { "Idempotency-Key": idempotencyKey },
           },
-          body: toRecordSupplierPaymentRequest(values, organizationId, timeZone),
+          body,
         }),
       ),
     invalidates: () => [paymentsKeys.all(organizationId), invoicesKeys.all(organizationId)],
