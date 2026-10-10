@@ -1,7 +1,7 @@
 import "server-only";
 import { isApiError } from "@/data/api/errors";
-import { serverApi, unwrap } from "@/data/api/server";
-import type { CursorPage } from "@/data/query/cursor-list";
+import { allPages } from "@/data/api/all-pages";
+import { serverApi } from "@/data/api/server";
 
 import type { ReferenceOption } from "./reference-option";
 
@@ -42,22 +42,6 @@ export async function loadProductReferences(organizationId: string): Promise<Pro
   return { units: units.map(option), categories: categories.map(option), taxCodes: taxCodes.map(option) };
 }
 
-/** Pages through a list to its end, up to a safety cap — only for small reference lists. */
-async function allPages<T>(
-  get: (cursor: string | undefined) => Promise<{ data?: CursorPage<T>; error?: unknown; response: Response }>,
-  maxPages = 10,
-): Promise<T[]> {
-  const all: T[] = [];
-  let cursor: string | undefined;
-  for (let i = 0; i < maxPages; i++) {
-    const page = await unwrap(get(cursor));
-    all.push(...page.items);
-    if (!page.nextCursor) break;
-    cursor = page.nextCursor;
-  }
-  return all;
-}
-
 async function readable<T>(load: Promise<T[]>): Promise<T[]> {
   try {
     return await load;
@@ -65,4 +49,35 @@ async function readable<T>(load: Promise<T[]>): Promise<T[]> {
     if (isApiError(error) && error.category === "forbidden") return [];
     throw error;
   }
+}
+
+/** An active product as a picker offers it: code, name and base unit (code), read whole. */
+export type ProductOption = {
+  id: string;
+  code: string;
+  name: string;
+  baseUomId: string;
+  unit: string;
+  batchTracked: boolean;
+};
+
+export async function loadProductOptions(organizationId: string): Promise<ProductOption[]> {
+  const [products, units] = await Promise.all([
+    allPages((cursor) =>
+      serverApi.GET("/api/v1/products", { params: { query: { organizationId, cursor, limit: 200 } } }),
+    ),
+    allPages((cursor) => serverApi.GET("/api/v1/uoms", { params: { query: { cursor, limit: 200 } } })),
+  ]);
+  const unitCode = new Map(units.map((u) => [u.id, u.code]));
+  return products
+    .filter((p) => p.status === "ACTIVE")
+    .map((p) => ({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      baseUomId: p.baseUomId,
+      unit: unitCode.get(p.baseUomId) ?? "—",
+      batchTracked: p.batchTracked,
+    }))
+    .sort((a, b) => a.code.localeCompare(b.code));
 }

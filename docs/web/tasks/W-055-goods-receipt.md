@@ -1,2 +1,2 @@
 
-- **Slice B: reversal asks for the business date; dates formatted in the organization timezone.**
+- **Slice C: reversal checks the receipt's own warehouse.**

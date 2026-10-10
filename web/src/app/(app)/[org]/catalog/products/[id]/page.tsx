@@ -13,7 +13,7 @@ import {
   loadProductDetail,
 } from "@/features/catalog/server";
 import { ProductBatches } from "@/features/inventory";
-import { canAdjustInventory, canReadInventory, loadBatchesScreen } from "@/features/inventory/server";
+import { canManageBatches, canReadBatches, loadBatchesScreen } from "@/features/inventory/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Product" };
@@ -26,7 +26,7 @@ export default async function ProductRoute({ params }: PageProps<"/[org]/catalog
   const { session, organization } = workspace.data;
   const mayManage = canManageProducts(session, organization.id);
   const mayReadPrice = canReadPrice(session, organization.id);
-  const mayReadInventory = canReadInventory(session, organization.id);
+  const mayReadInventory = canReadBatches(session, organization.id);
 
   const [loaded, batchesState] = await Promise.all([
     attempt(() => loadProductDetail(organization.id, id, { withPrice: mayReadPrice })),
@@ -84,7 +84,7 @@ export default async function ProductRoute({ params }: PageProps<"/[org]/catalog
           organizationId={organization.id}
           productId={product.id}
           state={batchesState.data}
-          canAdjust={canAdjustInventory(session, organization.id) && !archived}
+          canAdjust={canManageBatches(session, organization.id) && !archived}
         />
       )}
     </ProductDetail>

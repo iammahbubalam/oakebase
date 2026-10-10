@@ -1,4 +1,6 @@
 import "server-only";
+import { loadBranches } from "@/features/organization/server";
+import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
@@ -53,4 +55,13 @@ export async function loadSupplierPaymentDetail(id: string): Promise<SupplierPay
     }),
   );
   return toSupplierPaymentDetail(view);
+}
+
+/** What the new-document form offers: every branch/supplier (and warehouse/product), read whole. */
+export async function loadPaymentReferences(organizationId: string) {
+  const [branches, suppliers] = await Promise.all([
+    loadBranches(organizationId),
+    loadSupplierOptions(organizationId),
+  ]);
+  return { branches, suppliers };
 }

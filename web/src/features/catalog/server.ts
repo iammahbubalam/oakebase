@@ -7,6 +7,7 @@ export {
   loadProductFormOptions,
   loadProductsScreen,
 } from "./products/loaders";
+export { loadProductOptions, type ProductOption } from "./products/reference";
 export { canManagePrice, canManageProducts, canReadPrice } from "./products/policies";
 export { PRODUCT_FILTERS } from "./products/schemas";
 export { catalogSetupLinks } from "./setup/links";

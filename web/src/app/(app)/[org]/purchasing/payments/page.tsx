@@ -6,7 +6,11 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierPaymentsTable } from "@/features/purchasing";
-import { PAYMENT_FILTERS, canReadPurchasing, loadSupplierPaymentsScreen } from "@/features/purchasing/server";
+import {
+  PAYMENT_FILTERS,
+  canReadPurchasingFinance,
+  loadSupplierPaymentsScreen,
+} from "@/features/purchasing/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Supplier Payments" };
@@ -20,7 +24,7 @@ export default async function SupplierPaymentsRoute({
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  if (!canReadPurchasing(session, organization.id)) {
+  if (!canReadPurchasingFinance(session, organization.id)) {
     return <NoPermission what="viewing supplier payments" />;
   }
 

@@ -4,6 +4,7 @@ Newest first. Not a commit log: only changes to structure, process or the contra
 
 | Date | Change | Where |
 |---|---|---|
+| 2026-10-10 | **Audit Slice C done.** Scope-aware permissions (organization or any warehouse for reads; per-warehouse for actions and warehouse choices; money documents organization-only); `allPages` for complete pickers; `new` routes use area loaders; policy matrix test; e2e with a real warehouse-only user. | `web/**`, `docs/web/audit-2026-10-10.md` |
 | 2026-10-10 | **Audit Slice B done.** Business-time defaults in the organization's clock; reversal asks for its date; all money totals exact (`sumDecimals`, tax-inclusive aware); `MoneyText`/`DateTimeText` across purchasing and sales; tautological tests replaced, payment schema tested; +19 unit, +3 e2e. | `web/**`, `docs/web/audit-2026-10-10.md` |
 | 2026-10-10 | **Audit Slice A done.** Sales order commands rewritten (refusals shown, gated, tested); movement ledger/stock URL parsing fixed; six list pages show errors, headings and empty states; filters parsed by schema; Prettier fixed; flaky units e2e fixed; +28 unit tests, +5 e2e. | `web/**`, `docs/web/audit-2026-10-10.md` |
 | 2026-10-10 | **Frontend audit** (`audit-2026-10-10.md`): gates, static scans, every route opened in a browser, one reproduced defect. 11 tasks set back to IN_PROGRESS; tracker/PROGRESS corrected; backend threads F-003, F-004 opened. | `docs/web/**`, `docs/shared/**` |

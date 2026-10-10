@@ -1,2 +1,2 @@
 
-- **Slice B: exact totals, MoneyText/DateTimeText, line totals.**
+- **Slice C: warehouse staff can open the list (read at any warehouse).**

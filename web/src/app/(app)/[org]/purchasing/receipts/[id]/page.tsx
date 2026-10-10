@@ -4,11 +4,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { GoodsReceiptDetailView } from "@/features/purchasing";
-import {
-  canReadPurchasing,
-  canReceivePurchasing,
-  loadGoodsReceiptDetail,
-} from "@/features/purchasing/server";
+import { canReadPurchasing, canReceiveAt, loadGoodsReceiptDetail } from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Goods Receipt Detail" };
 
@@ -34,7 +30,7 @@ export default async function GoodsReceiptDetailRoute({
       receipt={receipt.data}
       organizationId={organization.id}
       orgSlug={organization.slug}
-      canReceive={canReceivePurchasing(session, organization.id)}
+      canReceive={canReceiveAt(session, organization.id, receipt.data.warehouseId)}
     />
   );
 }

@@ -1,2 +1,2 @@
 
-- **Slice B: exact totals, MoneyText/DateTimeText, quantities formatted.**
+- **Slice C: warehouse-staff read access works (e2e); filter controls still open.**

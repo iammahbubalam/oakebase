@@ -1,16 +1,19 @@
 import "server-only";
 
 export { loadBatchesScreen } from "./batches/loaders";
-export { canAdjustInventory, canReadInventory } from "./batches/policies";
+export { canManageBatches, canReadBatches } from "./batches/policies";
+export { canAdjustAnywhere, canAdjustAt } from "./adjustments/policies";
+export { canTransferAnywhere, canTransferAt } from "./transfers/policies";
+export { canReadInventory, canReadInventoryAt } from "./stock/policies";
 export { loadAdjustmentReferences } from "./adjustments/loaders";
 export { loadMovementsScreen } from "./movements/loaders";
-export { canReadInventory as canReadMovements } from "./movements/policies";
 export { loadStockBalancesScreen } from "./stock/loaders";
-export { canReadInventory as canReadStock } from "./stock/policies";
 
 import type { Session } from "@/domain/access";
 import type { InventoryLink } from "./components/inventory-page";
-import { canAdjustInventory, canReadInventory } from "./batches/policies";
+import { canAdjustAnywhere } from "./adjustments/policies";
+import { canReadInventory } from "./stock/policies";
+import { canTransferAnywhere } from "./transfers/policies";
 
 export function inventoryLinks(session: Session, organizationId: string): InventoryLink[] {
   const links: InventoryLink[] = [];
@@ -26,12 +29,14 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
       description: "Immutable log of receipts, issues, transfers, and adjustments.",
     });
   }
-  if (canAdjustInventory(session, organizationId)) {
+  if (canAdjustAnywhere(session, organizationId)) {
     links.push({
       path: "/inventory/adjustments/new",
       title: "Stock adjustment",
       description: "Record adjustments for recount, damage, wastage or opening balance.",
     });
+  }
+  if (canTransferAnywhere(session, organizationId)) {
     links.push({
       path: "/inventory/transfers/new",
       title: "Stock transfer",

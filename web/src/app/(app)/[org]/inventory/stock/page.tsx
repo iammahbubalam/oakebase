@@ -8,7 +8,8 @@ import { loadWorkspace } from "@/data/session/workspace";
 import { StockBalances } from "@/features/inventory";
 import {
   STOCK_FILTERS,
-  canReadStock,
+  canReadInventory,
+  canReadInventoryAt,
   loadStockBalancesScreen,
   toStockFilters,
 } from "@/features/inventory/server";
@@ -23,7 +24,7 @@ export default async function StockRoute({ params, searchParams }: PageProps<"/[
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  if (!canReadStock(session, organization.id)) {
+  if (!canReadInventory(session, organization.id)) {
     return <NoPermission what="viewing stock on hand" />;
   }
 
@@ -37,7 +38,8 @@ export default async function StockRoute({ params, searchParams }: PageProps<"/[
       </>
     );
   }
-  const active = warehouses.data.find((w) => w.id === filters.warehouseId) ?? warehouses.data[0];
+  const readable = warehouses.data.filter((w) => canReadInventoryAt(session, organization.id, w.id));
+  const active = readable.find((w) => w.id === filters.warehouseId) ?? readable[0];
   if (!active) {
     return (
       <EmptyState title="No warehouses found">
@@ -63,7 +65,7 @@ export default async function StockRoute({ params, searchParams }: PageProps<"/[
       organizationId={organization.id}
       orgSlug={organization.slug}
       warehouseId={active.id}
-      warehouses={warehouses.data.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
+      warehouses={readable.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
       filters={effective}
       currency={organization.baseCurrency}
       state={state.data}

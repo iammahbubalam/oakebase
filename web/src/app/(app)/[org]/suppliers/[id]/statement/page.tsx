@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierStatementTable } from "@/features/purchasing";
-import { canReadPurchasing, loadSupplierStatement } from "@/features/purchasing/server";
+import { canReadPurchasingFinance, loadSupplierStatement } from "@/features/purchasing/server";
 import { loadSupplier } from "@/features/supplier/server";
 import { orgPath } from "@/lib/url/org-path";
 
@@ -23,7 +23,7 @@ export default async function SupplierStatementRoute({
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;
 
-  if (!canReadPurchasing(session, organization.id)) {
+  if (!canReadPurchasingFinance(session, organization.id)) {
     return <NoPermission what="viewing supplier statements" />;
   }
 

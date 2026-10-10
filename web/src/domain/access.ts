@@ -61,3 +61,8 @@ export function canAnywhere(session: Session, permission: PermissionCode, organi
         : session.organization?.id === organizationId),
   );
 }
+
+/** The scope of one warehouse, for `can()` — warehouses hang off the organization. */
+export function warehouseScope(organizationId: string, warehouseId: string): Scope {
+  return { type: "WAREHOUSE", id: warehouseId, organizationId };
+}

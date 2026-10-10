@@ -6,7 +6,11 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierInvoicesTable } from "@/features/purchasing";
-import { INVOICE_FILTERS, canReadPurchasing, loadSupplierInvoicesScreen } from "@/features/purchasing/server";
+import {
+  INVOICE_FILTERS,
+  canReadPurchasingFinance,
+  loadSupplierInvoicesScreen,
+} from "@/features/purchasing/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Supplier Invoices" };
@@ -20,7 +24,7 @@ export default async function SupplierInvoicesRoute({
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  if (!canReadPurchasing(session, organization.id)) {
+  if (!canReadPurchasingFinance(session, organization.id)) {
     return <NoPermission what="viewing supplier invoices" />;
   }
 

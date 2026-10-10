@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { TransferForm } from "@/features/inventory";
-import { canReadInventory, loadAdjustmentReferences } from "@/features/inventory/server";
+import { canTransferAnywhere, canTransferAt, loadAdjustmentReferences } from "@/features/inventory/server";
 
 export const metadata: Metadata = { title: "New stock transfer" };
 
@@ -11,25 +12,26 @@ export default async function NewTransferRoute({
   params,
   searchParams,
 }: PageProps<"/[org]/inventory/transfers/new">) {
-  const { org } = await params;
-  const { fromWarehouseId, productId } = await searchParams;
-
+  const [{ org }, { fromWarehouseId, productId }] = await Promise.all([params, searchParams]);
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  if (!canReadInventory(session, organization.id)) {
+  if (!canTransferAnywhere(session, organization.id)) {
     return <NoPermission what="transferring stock" />;
   }
 
-  const { warehouses, products } = await loadAdjustmentReferences(organization.id);
+  const references = await attempt(() => loadAdjustmentReferences(organization.id));
+  if (!references.ok) return <ErrorState error={references.error} />;
+  const { warehouses, products } = references.data;
 
   return (
     <TransferForm
       organizationId={organization.id}
       orgSlug={organization.slug}
       timeZone={organization.timezone}
-      warehouses={warehouses}
+      // Both ends of a transfer need INVENTORY.TRANSFER at their warehouse (requireWarehouseTransferable).
+      warehouses={warehouses.filter((w) => canTransferAt(session, organization.id, w.id))}
       products={products}
       defaultFromWarehouseId={typeof fromWarehouseId === "string" ? fromWarehouseId : undefined}
       defaultProductId={typeof productId === "string" ? productId : undefined}

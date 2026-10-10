@@ -1,4 +1,7 @@
 import "server-only";
+import { loadProductOptions } from "@/features/catalog/server";
+import { loadBranches, loadWarehouses } from "@/features/organization/server";
+import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
@@ -53,4 +56,15 @@ export async function loadDirectPurchaseDetail(id: string): Promise<DirectPurcha
     }),
   );
   return toDirectPurchaseDetail(view);
+}
+
+/** What the new-document form offers: every branch/supplier (and warehouse/product), read whole. */
+export async function loadDirectPurchaseReferences(organizationId: string) {
+  const [branches, warehouses, suppliers, products] = await Promise.all([
+    loadBranches(organizationId),
+    loadWarehouses(organizationId),
+    loadSupplierOptions(organizationId),
+    loadProductOptions(organizationId),
+  ]);
+  return { branches, warehouses, suppliers, products };
 }

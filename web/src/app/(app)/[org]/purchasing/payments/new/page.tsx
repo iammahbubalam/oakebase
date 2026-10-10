@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
-import { serverApi, unwrap } from "@/data/api/server";
 import { loadWorkspace } from "@/data/session/workspace";
-import { loadBranches } from "@/features/organization/server";
 import { SupplierPaymentForm } from "@/features/purchasing";
-import { canPayPurchasing } from "@/features/purchasing/server";
+import { canPayPurchasing, loadPaymentReferences } from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Record Supplier Payment" };
 
@@ -13,32 +12,18 @@ export default async function NewSupplierPaymentRoute({
   params,
   searchParams,
 }: PageProps<"/[org]/purchasing/payments/new">) {
-  const { org } = await params;
-  const { supplierId, branchId, documentId, documentType, amount } = await searchParams;
-
+  const [{ org }, query] = await Promise.all([params, searchParams]);
   const workspace = await attempt(() => loadWorkspace(org));
-  if (!workspace.ok) return null;
+  if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
   if (!canPayPurchasing(session, organization.id)) {
     return <NoPermission what="recording supplier payments" />;
   }
 
-  const [branches, suppliersPage] = await Promise.all([
-    loadBranches(organization.id),
-    unwrap(
-      serverApi.GET("/api/v1/suppliers", {
-        params: { query: { organizationId: organization.id, limit: 100 } },
-      }),
-    ),
-  ]);
-
-  const suppliers = suppliersPage.items.map((s) => ({
-    id: s.id,
-    name: s.name,
-  }));
-
-  const docType = documentType === "DIRECT_PURCHASE" ? "DIRECT_PURCHASE" : "SUPPLIER_INVOICE";
+  const references = await attempt(() => loadPaymentReferences(organization.id));
+  if (!references.ok) return <ErrorState error={references.error} />;
+  const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -46,13 +31,15 @@ export default async function NewSupplierPaymentRoute({
         organizationId={organization.id}
         orgSlug={organization.slug}
         timeZone={organization.timezone}
-        branches={branches}
-        suppliers={suppliers}
-        defaultBranchId={typeof branchId === "string" ? branchId : undefined}
-        defaultSupplierId={typeof supplierId === "string" ? supplierId : undefined}
-        defaultPaidDocumentType={docType}
-        defaultPaidDocumentId={typeof documentId === "string" ? documentId : undefined}
-        defaultAmount={typeof amount === "string" ? amount : undefined}
+        branches={references.data.branches}
+        suppliers={references.data.suppliers}
+        defaultBranchId={pick(query.branchId)}
+        defaultSupplierId={pick(query.supplierId)}
+        defaultPaidDocumentType={
+          query.documentType === "DIRECT_PURCHASE" ? "DIRECT_PURCHASE" : "SUPPLIER_INVOICE"
+        }
+        defaultPaidDocumentId={pick(query.documentId)}
+        defaultAmount={pick(query.amount)}
       />
     </div>
   );

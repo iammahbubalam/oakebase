@@ -1,2 +1,2 @@
 
-- **Slice B: default time fixed, amount shown with currency, payment schema tested.**
+- **Slice C: same; money documents stay organization-level.**

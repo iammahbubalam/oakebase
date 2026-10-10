@@ -4,7 +4,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierPaymentDetailView } from "@/features/purchasing";
-import { canReadPurchasing, loadSupplierPaymentDetail } from "@/features/purchasing/server";
+import { canReadPurchasingFinance, loadSupplierPaymentDetail } from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Supplier Payment Detail" };
 
@@ -16,7 +16,7 @@ export default async function SupplierPaymentDetailRoute({
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;
 
-  if (!canReadPurchasing(session, organization.id)) {
+  if (!canReadPurchasingFinance(session, organization.id)) {
     return <NoPermission what="viewing supplier payments" />;
   }
 

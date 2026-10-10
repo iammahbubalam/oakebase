@@ -1,2 +1,2 @@
 
-- **Slice B: exact totals (tax-inclusive aware), default time/invoice date in the organization timezone.**
+- **Slice C: supplier picker reads every active supplier (no 100-row cut-off).**

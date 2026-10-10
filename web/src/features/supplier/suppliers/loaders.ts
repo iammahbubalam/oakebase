@@ -1,6 +1,7 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
+import { allPages } from "@/data/api/all-pages";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -66,4 +67,15 @@ export async function loadSupplierContacts(supplierId: string): Promise<Supplier
     }),
   );
   return contacts.map(toSupplierContactRow);
+}
+
+/** Active suppliers for a picker (a new document is never raised against an archived one), read whole. */
+export async function loadSupplierOptions(organizationId: string): Promise<{ id: string; name: string }[]> {
+  const suppliers = await allPages((cursor) =>
+    serverApi.GET("/api/v1/suppliers", { params: { query: { organizationId, cursor, limit: 200 } } }),
+  );
+  return suppliers
+    .filter((supplier) => supplier.status === "ACTIVE")
+    .map((supplier) => ({ id: supplier.id, name: supplier.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

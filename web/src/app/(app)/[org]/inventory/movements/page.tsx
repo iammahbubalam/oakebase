@@ -6,7 +6,12 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { StockMovements } from "@/features/inventory";
-import { MOVEMENT_FILTERS, canReadMovements, loadMovementsScreen } from "@/features/inventory/server";
+import {
+  MOVEMENT_FILTERS,
+  canReadInventory,
+  canReadInventoryAt,
+  loadMovementsScreen,
+} from "@/features/inventory/server";
 import { loadWarehouses } from "@/features/organization/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
@@ -21,7 +26,7 @@ export default async function MovementsRoute({
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  if (!canReadMovements(session, organization.id)) {
+  if (!canReadInventory(session, organization.id)) {
     return <NoPermission what="viewing the movement ledger" />;
   }
 
@@ -35,7 +40,8 @@ export default async function MovementsRoute({
       </>
     );
   }
-  const active = warehouses.data.find((w) => w.id === filters.warehouseId) ?? warehouses.data[0];
+  const readable = warehouses.data.filter((w) => canReadInventoryAt(session, organization.id, w.id));
+  const active = readable.find((w) => w.id === filters.warehouseId) ?? readable[0];
   if (!active) {
     return (
       <EmptyState title="No warehouses found">
@@ -61,7 +67,7 @@ export default async function MovementsRoute({
       organizationId={organization.id}
       orgSlug={organization.slug}
       warehouseId={active.id}
-      warehouses={warehouses.data.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
+      warehouses={readable.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
       filters={effective}
       timeZone={organization.timezone}
       state={state.data}

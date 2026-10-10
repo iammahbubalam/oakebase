@@ -81,6 +81,33 @@ export class Backend {
     });
   }
 
+  async createRole(
+    organizationId: string,
+    code: string,
+    name: string,
+    permissions: string[],
+  ): Promise<{ id: string }> {
+    return this.post(`/api/v1/roles?organizationId=${organizationId}`, { code, name, permissions });
+  }
+
+  async createUser(
+    organizationId: string,
+    username: string,
+    displayName: string,
+    password: string,
+  ): Promise<{ id: string }> {
+    return this.post(`/api/v1/users?organizationId=${organizationId}`, { username, displayName, password });
+  }
+
+  async assignRole(
+    userId: string,
+    roleId: string,
+    scopeType: "ORGANIZATION" | "BRANCH" | "WAREHOUSE",
+    scopeId: string,
+  ): Promise<unknown> {
+    return this.post(`/api/v1/users/${userId}/roles`, { roleId, scopeType, scopeId });
+  }
+
   private async post<T>(path: string, body: unknown): Promise<T> {
     const response = await this.http.post(`/api/backend${path}`, {
       data: body,

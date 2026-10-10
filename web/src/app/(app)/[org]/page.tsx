@@ -1,11 +1,9 @@
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { can } from "@/domain/access";
 import { todayDateString } from "@/domain/datetime";
-import { Permission } from "@/generated/permissions";
 import { HomeShortcuts } from "@/features/organization";
 import { visibleMenu } from "@/features/registry";
-import { loadDueDeliveries } from "@/features/sales/server";
+import { canReadSales, loadDueDeliveries } from "@/features/sales/server";
 
 export default async function HomePage({ params }: PageProps<"/[org]">) {
   const { org } = await params;
@@ -16,10 +14,7 @@ export default async function HomePage({ params }: PageProps<"/[org]">) {
 
   const isDefaultName = organization.name.trim().toLowerCase() === "main organization";
 
-  const mayReadSales = can(session, Permission.SALES_READ, {
-    type: "ORGANIZATION",
-    id: organization.id,
-  });
+  const mayReadSales = canReadSales(session, organization.id);
 
   const dueDeliveries = mayReadSales
     ? await attempt(() => loadDueDeliveries(organization.id, todayDateString(organization.timezone)))

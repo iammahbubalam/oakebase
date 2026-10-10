@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { canReadPurchasing } from "@/features/purchasing/server";
+import { canReadPurchasing, canReadPurchasingFinance } from "@/features/purchasing/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Purchasing" };
@@ -42,12 +42,14 @@ export default async function PurchasingHubRoute({ params }: PageProps<"/[org]/p
     },
     {
       title: "Supplier invoices",
+      finance: true,
       href: "/purchasing/invoices",
       description: "Record and match vendor invoices against goods receipts.",
       icon: FileSpreadsheetIcon,
     },
     {
       title: "Supplier payments",
+      finance: true,
       href: "/purchasing/payments",
       description: "Settle accounts payable against invoices or direct purchases.",
       icon: CreditCardIcon,
@@ -60,6 +62,11 @@ export default async function PurchasingHubRoute({ params }: PageProps<"/[org]/p
     },
   ];
 
+  // Invoices and payments are read at the organization only (core SupplierInvoiceService/SupplierPaymentService).
+  const visible = sections.filter(
+    (section) => !section.finance || canReadPurchasingFinance(session, organization.id),
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -68,7 +75,7 @@ export default async function PurchasingHubRoute({ params }: PageProps<"/[org]/p
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {sections.map((section) => {
+        {visible.map((section) => {
           const Icon = section.icon;
           return (
             <Link key={section.href} href={orgPath(organization.slug, section.href)} className="group block">
