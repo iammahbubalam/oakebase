@@ -1,6 +1,8 @@
 "use client"; // supplier payments table subscribes to cursor pagination
 
 import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -15,7 +17,11 @@ export function SupplierPaymentsTable({
   organizationId,
   orgSlug,
   filters,
+  currency,
+  timeZone,
 }: {
+  currency: string | null;
+  timeZone: string | null;
   organizationId: string;
   orgSlug: string;
   filters?: { supplierId?: string; branchId?: string; from?: string; to?: string };
@@ -57,11 +63,15 @@ export function SupplierPaymentsTable({
                   </Link>
                 </TableCell>
                 <TableCell className="font-medium">{row.supplierName}</TableCell>
-                <TableCell className="font-semibold">{row.amount}</TableCell>
+                <TableCell className="font-semibold">
+                  <MoneyText amount={row.amount} currency={currency} />
+                </TableCell>
                 <TableCell>{row.paymentMethodLabel}</TableCell>
                 <TableCell className="text-muted-foreground">{row.reference ?? "—"}</TableCell>
                 <TableCell>{PAID_DOCUMENT_LABELS[row.paidDocumentType]}</TableCell>
-                <TableCell>{row.occurredAt}</TableCell>
+                <TableCell>
+                  <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

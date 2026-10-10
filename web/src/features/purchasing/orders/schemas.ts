@@ -1,9 +1,10 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
-import { fromLocalInput } from "@/domain/datetime";
+import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import type { components } from "@/generated/schema";
 import { PO_STATUS, type POStatus } from "./mappers";
+import { QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
 
 type CreatePurchaseOrderRequest = components["schemas"]["CreatePurchaseOrderRequest"];
 
@@ -15,14 +16,18 @@ export const purchaseOrderLineSchema = z.object({
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && parseFloat(v) > 0,
+        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
         "Enter positive quantity.",
       ),
     ),
   unitCost: z
     .string()
     .check(
-      z.refine((v) => /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && parseFloat(v) >= 0, "Enter valid cost."),
+      z.refine(
+        (v) =>
+          /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) >= 0,
+        "Enter valid cost.",
+      ),
     ),
 });
 
@@ -53,11 +58,11 @@ export const PO_ERROR_FIELDS: Record<string, FieldErrorRule<PurchaseOrderFormVal
   },
 };
 
-export function poFormDefaults(branchId: string): PurchaseOrderFormValues {
+export function poFormDefaults(branchId: string, timeZone: string | null): PurchaseOrderFormValues {
   return {
     branchId,
     supplierId: "",
-    occurredAt: new Date().toISOString().slice(0, 16),
+    occurredAt: nowLocalInput(timeZone),
     memo: "",
     lines: [],
   };

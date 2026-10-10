@@ -23,5 +23,11 @@ export default async function DirectPurchaseDetailRoute({
   const directPurchase = await attempt(() => loadDirectPurchaseDetail(id));
   if (!directPurchase.ok) return <ErrorState error={directPurchase.error} />;
 
-  return <DirectPurchaseDetailView directPurchase={directPurchase.data} />;
+  return (
+    <DirectPurchaseDetailView
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
+      directPurchase={directPurchase.data}
+    />
+  );
 }

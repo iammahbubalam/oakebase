@@ -36,7 +36,13 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
     <>
       <PageHeader title="Sales orders" description="Orders from customers: confirm, deliver, invoice." />
       <HydrationBoundary state={state.data}>
-        <SalesOrdersTable organizationId={organization.id} orgSlug={organization.slug} filters={filters} />
+        <SalesOrdersTable
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          filters={filters}
+        />
       </HydrationBoundary>
     </>
   );

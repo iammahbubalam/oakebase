@@ -29,6 +29,8 @@ export default async function GoodsReceiptDetailRoute({
 
   return (
     <GoodsReceiptDetailView
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
       receipt={receipt.data}
       organizationId={organization.id}
       orgSlug={organization.slug}

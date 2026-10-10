@@ -23,5 +23,11 @@ export default async function SupplierPaymentDetailRoute({
   const payment = await attempt(() => loadSupplierPaymentDetail(id));
   if (!payment.ok) return <ErrorState error={payment.error} />;
 
-  return <SupplierPaymentDetailView payment={payment.data} />;
+  return (
+    <SupplierPaymentDetailView
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
+      payment={payment.data}
+    />
+  );
 }

@@ -1,3 +1,4 @@
+import { MONEY_SCALE, lineTotal, sumDecimals } from "@/domain/decimal";
 import type { StatusMeta } from "@/domain/status";
 import type { components } from "@/generated/schema";
 
@@ -23,24 +24,29 @@ export type SalesOrderRow = {
   occurredAt: string;
 };
 
-export function toSalesOrderRow(view: SalesOrder): SalesOrderRow {
-  const totalAmount = view.lines
-    .reduce((sum, line) => {
-      const lineTotal = line.lineTotal
-        ? parseFloat(line.lineTotal)
-        : line.unitPrice
-          ? parseFloat(line.orderedQuantity) * parseFloat(line.unitPrice)
-          : 0;
-      return sum + lineTotal;
-    }, 0)
-    .toFixed(4);
+type SalesOrderLine = SalesOrder["lines"][number];
 
+/** The backend's line total when it sent one, else ordered quantity × price; `null` while the line is unpriced. */
+export function salesOrderLineTotal(line: SalesOrderLine): string | null {
+  if (line.lineTotal) return line.lineTotal;
+  return line.unitPrice ? lineTotal(line.orderedQuantity, line.unitPrice) : null;
+}
+
+/** Sum of the priced lines (an unpriced DRAFT line counts as nothing yet). */
+export function salesOrderTotal(lines: readonly SalesOrderLine[]): string {
+  return sumDecimals(
+    lines.flatMap((line) => salesOrderLineTotal(line) ?? []),
+    MONEY_SCALE,
+  );
+}
+
+export function toSalesOrderRow(view: SalesOrder): SalesOrderRow {
   return {
     id: view.id,
     orderNo: view.orderNo,
     customerName: view.customerName,
     warehouseCode: view.warehouseCode,
-    totalAmount,
+    totalAmount: salesOrderTotal(view.lines),
     status: view.status,
     occurredAt: view.occurredAt,
   };

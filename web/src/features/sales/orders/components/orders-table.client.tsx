@@ -1,6 +1,8 @@
 "use client"; // sales orders table subscribes to cursor pagination
 
 import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -17,7 +19,11 @@ export function SalesOrdersTable({
   organizationId,
   orgSlug,
   filters,
+  currency,
+  timeZone,
 }: {
+  currency: string | null;
+  timeZone: string | null;
   organizationId: string;
   orgSlug: string;
   filters?: SalesOrderFilters;
@@ -64,11 +70,15 @@ export function SalesOrdersTable({
                 </TableCell>
                 <TableCell className="font-medium">{row.customerName}</TableCell>
                 <TableCell>{row.warehouseCode}</TableCell>
-                <TableCell className="font-semibold">{row.totalAmount}</TableCell>
+                <TableCell className="font-semibold">
+                  <MoneyText amount={row.totalAmount} currency={currency} />
+                </TableCell>
                 <TableCell>
                   <StatusBadge {...SO_STATUS[row.status]} />
                 </TableCell>
-                <TableCell>{row.occurredAt.slice(0, 10)}</TableCell>
+                <TableCell>
+                  <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

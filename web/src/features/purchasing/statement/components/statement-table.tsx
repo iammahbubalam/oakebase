@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
 import { MoneyText } from "@/components/patterns/money-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDecimal, parseDecimal, MONEY_SCALE } from "@/domain/decimal";
+import { compareDecimals, formatDecimal, parseDecimal, MONEY_SCALE } from "@/domain/decimal";
 import type { SupplierStatementRow } from "../mappers";
 import { StatementFiltersForm } from "./statement-filters.client";
 
 export interface SupplierStatementTableProps {
   orgSlug: string;
   currency: string | null;
+  timeZone: string | null;
   lines: SupplierStatementRow[];
 }
 
@@ -27,7 +29,7 @@ function computeRowsWithBalance(lines: SupplierStatementRow[]) {
   return result;
 }
 
-export function SupplierStatementTable({ orgSlug, currency, lines }: SupplierStatementTableProps) {
+export function SupplierStatementTable({ orgSlug, currency, timeZone, lines }: SupplierStatementTableProps) {
   const rowsWithBalance = computeRowsWithBalance(lines);
 
   return (
@@ -61,11 +63,13 @@ export function SupplierStatementTable({ orgSlug, currency, lines }: SupplierSta
                 const isDebit =
                   row.documentType === "PAYMENT" ||
                   row.documentType === "SUPPLIER_PAYMENT" ||
-                  parseFloat(row.amount) < 0;
+                  compareDecimals(row.amount, "0", MONEY_SCALE) < 0;
 
                 return (
                   <TableRow key={`${row.documentId}-${idx}`}>
-                    <TableCell>{row.occurredAt.slice(0, 10)}</TableCell>
+                    <TableCell>
+                      <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
+                    </TableCell>
                     <TableCell>{row.documentLabel}</TableCell>
                     <TableCell className="font-mono text-xs">
                       {href ? (

@@ -1,6 +1,8 @@
 "use client"; // direct purchases table subscribes to cursor pagination
 
 import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -16,7 +18,11 @@ export function DirectPurchasesTable({
   organizationId,
   orgSlug,
   filters,
+  currency,
+  timeZone,
 }: {
+  currency: string | null;
+  timeZone: string | null;
   organizationId: string;
   orgSlug: string;
   filters?: { supplierId?: string; warehouseId?: string; from?: string; to?: string };
@@ -59,12 +65,18 @@ export function DirectPurchasesTable({
                 </TableCell>
                 <TableCell className="font-medium">{row.supplierName}</TableCell>
                 <TableCell>{row.warehouseCode}</TableCell>
-                <TableCell>{row.totalAmount}</TableCell>
-                <TableCell className="font-semibold">{row.amountOutstanding}</TableCell>
+                <TableCell>
+                  <MoneyText amount={row.totalAmount} currency={currency} />
+                </TableCell>
+                <TableCell className="font-semibold">
+                  <MoneyText amount={row.amountOutstanding} currency={currency} />
+                </TableCell>
                 <TableCell>
                   <StatusBadge {...INVOICE_PAYMENT_STATUS[row.paymentStatus]} />
                 </TableCell>
-                <TableCell>{row.occurredAt}</TableCell>
+                <TableCell>
+                  <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

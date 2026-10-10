@@ -2,7 +2,7 @@ import * as z from "zod/mini";
 import { optionalText, orNone, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, toLocalInput } from "@/domain/datetime";
-import { formatDecimal, parseDecimal, QUANTITY_SCALE } from "@/domain/decimal";
+import { formatDecimal, parseDecimal, QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 type TransferStockRequest = components["schemas"]["TransferStockRequest"];
@@ -17,7 +17,8 @@ export const transferFormSchema = z
       .string()
       .check(
         z.refine(
-          (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && parseFloat(v) > 0,
+          (v) =>
+            /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
           "Enter a positive quantity greater than zero.",
         ),
       ),

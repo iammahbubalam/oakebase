@@ -58,6 +58,7 @@ export function SupplierPaymentForm({
       defaultPaidDocumentType,
       defaultPaidDocumentId,
       defaultAmount,
+      timeZone,
     ),
   });
 

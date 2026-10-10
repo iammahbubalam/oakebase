@@ -1,6 +1,7 @@
 "use client"; // supplier invoices table subscribes to cursor pagination
 
 import Link from "next/link";
+import { MoneyText } from "@/components/patterns/money-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -16,7 +17,9 @@ export function SupplierInvoicesTable({
   organizationId,
   orgSlug,
   filters,
+  currency,
 }: {
+  currency: string | null;
   organizationId: string;
   orgSlug: string;
   filters?: { supplierId?: string; branchId?: string; from?: string; to?: string };
@@ -62,8 +65,12 @@ export function SupplierInvoicesTable({
                 <TableCell>{row.supplierName}</TableCell>
                 <TableCell>{row.invoiceDate}</TableCell>
                 <TableCell>{row.dueDate}</TableCell>
-                <TableCell>{row.totalAmount}</TableCell>
-                <TableCell className="font-semibold">{row.amountOutstanding}</TableCell>
+                <TableCell>
+                  <MoneyText amount={row.totalAmount} currency={currency} />
+                </TableCell>
+                <TableCell className="font-semibold">
+                  <MoneyText amount={row.amountOutstanding} currency={currency} />
+                </TableCell>
                 <TableCell>
                   <StatusBadge {...INVOICE_PAYMENT_STATUS[row.paymentStatus]} />
                 </TableCell>

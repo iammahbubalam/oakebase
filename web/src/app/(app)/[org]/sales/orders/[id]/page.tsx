@@ -23,6 +23,8 @@ export default async function SalesOrderDetailRoute({ params }: PageProps<"/[org
 
   return (
     <SalesOrderDetailView
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
       order={order.data}
       organizationId={organization.id}
       canConfirm={canSellSales(session, organization.id, order.data.warehouseId)}

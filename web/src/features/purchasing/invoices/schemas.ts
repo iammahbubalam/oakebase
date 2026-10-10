@@ -1,8 +1,9 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
-import { fromLocalInput } from "@/domain/datetime";
+import { fromLocalInput, nowLocalInput, todayDateString } from "@/domain/datetime";
 import type { components } from "@/generated/schema";
+import { QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
 
 const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
 
@@ -22,7 +23,7 @@ export const supplierInvoiceLineSchema = z.object({
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && parseFloat(v) > 0,
+        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
         "Enter positive quantity.",
       ),
     ),
@@ -30,7 +31,8 @@ export const supplierInvoiceLineSchema = z.object({
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && parseFloat(v) >= 0,
+        (v) =>
+          /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) >= 0,
         "Enter valid unit cost.",
       ),
     ),
@@ -80,15 +82,19 @@ export const INVOICE_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierInvoice
   },
 };
 
-export function invoiceFormDefaults(branchId: string, supplierId?: string): SupplierInvoiceFormValues {
-  const today = new Date().toISOString().slice(0, 10);
+export function invoiceFormDefaults(
+  branchId: string,
+  supplierId: string | undefined,
+  timeZone: string | null,
+): SupplierInvoiceFormValues {
+  const today = todayDateString(timeZone);
   return {
     branchId,
     supplierId: supplierId ?? "",
     supplierInvoiceNo: "",
     invoiceDate: today,
     dueDate: "",
-    occurredAt: new Date().toISOString().slice(0, 16),
+    occurredAt: nowLocalInput(timeZone),
     memo: "",
     lines: [],
   };

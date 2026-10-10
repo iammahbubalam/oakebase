@@ -42,7 +42,12 @@ export default async function GoodsReceiptsRoute({
         description="Stock received from suppliers, with or without a purchase order."
       />
       <HydrationBoundary state={state.data}>
-        <GoodsReceiptsTable organizationId={organization.id} orgSlug={organization.slug} filters={filters} />
+        <GoodsReceiptsTable
+          timeZone={organization.timezone}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          filters={filters}
+        />
       </HydrationBoundary>
     </>
   );

@@ -1,8 +1,11 @@
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
+import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { SO_STATUS, type SalesOrderDetail } from "../mappers";
+import { SO_STATUS, salesOrderLineTotal, salesOrderTotal, type SalesOrderDetail } from "../mappers";
 import { OrderCommands } from "./order-commands.client";
 
 export function SalesOrderDetailView({
@@ -10,23 +13,16 @@ export function SalesOrderDetailView({
   organizationId,
   canConfirm,
   canManage,
+  currency,
+  timeZone,
 }: {
   order: SalesOrderDetail;
   organizationId: string;
   canConfirm: boolean;
   canManage: boolean;
+  currency: string | null;
+  timeZone: string | null;
 }) {
-  const totalAmount = order.lines
-    .reduce((sum, line) => {
-      const lineTotal = line.lineTotal
-        ? parseFloat(line.lineTotal)
-        : line.unitPrice
-          ? parseFloat(line.orderedQuantity) * parseFloat(line.unitPrice)
-          : 0;
-      return sum + lineTotal;
-    }, 0)
-    .toFixed(4);
-
   return (
     <>
       <PageHeader
@@ -51,13 +47,19 @@ export function SalesOrderDetailView({
             <DetailField label="Customer code" value={order.customerCode} mono />
             <DetailField label="Selling warehouse" value={order.warehouseCode} />
             <DetailField label="Branch" value={order.branchCode} />
-            <DetailField label="Order date" value={order.occurredAt.slice(0, 10)} />
+            <DetailField
+              label="Order date"
+              value={<DateTimeText instant={order.occurredAt} timeZone={timeZone} />}
+            />
             {order.scheduledFor && <DetailField label="Scheduled for" value={order.scheduledFor} />}
             {order.memo && <DetailField label="Memo" value={order.memo} />}
           </DetailSection>
 
           <DetailSection title="Summary">
-            <DetailField label="Total amount" value={totalAmount} />
+            <DetailField
+              label="Total amount"
+              value={<MoneyText amount={salesOrderTotal(order.lines)} currency={currency} />}
+            />
             <DetailField label="Status" value={SO_STATUS[order.status].label} />
             <DetailField label="System ID" value={order.id} mono />
           </DetailSection>
@@ -77,17 +79,28 @@ export function SalesOrderDetailView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {order.lines.map((line) => (
-                <TableRow key={line.id}>
-                  <TableCell>{line.lineNo}</TableCell>
-                  <TableCell className="font-medium">{line.productName}</TableCell>
-                  <TableCell>{line.uomCode}</TableCell>
-                  <TableCell className="text-right font-semibold">{line.orderedQuantity}</TableCell>
-                  <TableCell className="text-right">{line.deliveredQuantity}</TableCell>
-                  <TableCell className="text-right">{line.unitPrice ?? "—"}</TableCell>
-                  <TableCell className="text-right font-semibold">{line.lineTotal ?? "—"}</TableCell>
-                </TableRow>
-              ))}
+              {order.lines.map((line) => {
+                const lineSum = salesOrderLineTotal(line);
+                return (
+                  <TableRow key={line.id}>
+                    <TableCell>{line.lineNo}</TableCell>
+                    <TableCell className="font-medium">{line.productName}</TableCell>
+                    <TableCell>{line.uomCode}</TableCell>
+                    <TableCell className="text-right font-semibold">
+                      {formatQuantity(line.orderedQuantity, line.uomCode)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatQuantity(line.deliveredQuantity, line.uomCode)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {line.unitPrice ? <MoneyText amount={line.unitPrice} currency={currency} /> : "—"}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold">
+                      {lineSum ? <MoneyText amount={lineSum} currency={currency} /> : "—"}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>

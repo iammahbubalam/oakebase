@@ -48,6 +48,8 @@ test("the list opens with a heading and shows the order; a bogus status filter i
   await page.goto(`/${org.slug}/sales/orders?status=BOGUS`);
   await expect(page.getByRole("heading", { level: 1, name: "Sales orders" })).toBeVisible();
   await expect(page.getByRole("link", { name: order.orderNo })).toBeVisible();
+  // 5 × 10.00, shown with the organization currency and grouping, not as a raw "50.0000".
+  await expect(page.getByRole("row").filter({ hasText: order.orderNo })).toContainText("৳50.00");
 });
 
 test("Confirm with no stock is refused in the dialog and the order stays a draft", async ({ page }) => {

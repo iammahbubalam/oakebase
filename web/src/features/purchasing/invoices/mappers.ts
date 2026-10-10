@@ -1,4 +1,5 @@
 import type { StatusMeta } from "@/domain/status";
+import { MONEY_SCALE, lineTotal, subtractDecimals, sumDecimals } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 export type SupplierInvoice = components["schemas"]["SupplierInvoiceResponse"];
@@ -9,6 +10,41 @@ export const INVOICE_PAYMENT_STATUS: Record<InvoicePaymentStatus, StatusMeta> = 
   PARTIALLY_PAID: { label: "Partially paid", tone: "neutral" },
   PAID: { label: "Paid", tone: "success" },
 };
+
+type SupplierInvoiceLine = SupplierInvoice["lines"][number];
+
+/** What one line is worth and how much of it is tax: a tax-inclusive price already contains its tax. */
+export function supplierInvoiceLineAmounts(line: SupplierInvoiceLine): {
+  net: string;
+  tax: string;
+  gross: string;
+} {
+  const value = lineTotal(line.quantity, line.unitCost);
+  const gross = line.priceInclusive ? value : sumDecimals([value, line.taxAmount], MONEY_SCALE);
+  return { net: subtractDecimals(gross, line.taxAmount, MONEY_SCALE), tax: line.taxAmount, gross };
+}
+
+export function supplierInvoiceTotals(lines: readonly SupplierInvoiceLine[]): {
+  subtotal: string;
+  tax: string;
+  total: string;
+} {
+  const amounts = lines.map(supplierInvoiceLineAmounts);
+  return {
+    subtotal: sumDecimals(
+      amounts.map((a) => a.net),
+      MONEY_SCALE,
+    ),
+    tax: sumDecimals(
+      amounts.map((a) => a.tax),
+      MONEY_SCALE,
+    ),
+    total: sumDecimals(
+      amounts.map((a) => a.gross),
+      MONEY_SCALE,
+    ),
+  };
+}
 
 export type SupplierInvoiceRow = {
   id: string;
@@ -23,13 +59,6 @@ export type SupplierInvoiceRow = {
 };
 
 export function toSupplierInvoiceRow(view: SupplierInvoice): SupplierInvoiceRow {
-  const totalAmount = view.lines
-    .reduce(
-      (sum, line) => sum + parseFloat(line.quantity) * parseFloat(line.unitCost) + parseFloat(line.taxAmount),
-      0,
-    )
-    .toFixed(4);
-
   return {
     id: view.id,
     invoiceNo: view.invoiceNo,
@@ -37,7 +66,7 @@ export function toSupplierInvoiceRow(view: SupplierInvoice): SupplierInvoiceRow 
     supplierName: view.supplierName,
     invoiceDate: view.invoiceDate,
     dueDate: view.dueDate,
-    totalAmount,
+    totalAmount: supplierInvoiceTotals(view.lines).total,
     amountOutstanding: view.amountOutstanding,
     paymentStatus: view.paymentStatus,
   };

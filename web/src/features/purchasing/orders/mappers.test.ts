@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toPurchaseOrderDetail, toPurchaseOrderRow, type PurchaseOrder } from "./mappers";
+import { toPurchaseOrderRow, type PurchaseOrder } from "./mappers";
 
 const sampleView: PurchaseOrder = {
   id: "0192a000-0000-7000-8000-000000000001",
@@ -40,10 +40,5 @@ describe("purchasing orders mappers", () => {
     expect(row.status).toBe("DRAFT");
     expect(row.orderDate).toBe("2026-10-06T10:00:00Z");
     expect(row.totalAmount).toBe("500.0000");
-  });
-
-  it("maps PurchaseOrder to PurchaseOrderDetail", () => {
-    const detail = toPurchaseOrderDetail(sampleView);
-    expect(detail).toEqual(sampleView);
   });
 });

@@ -1,8 +1,8 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
-import { fromLocalInput } from "@/domain/datetime";
-import { formatDecimal, parseDecimal, MONEY_SCALE } from "@/domain/decimal";
+import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
+import { MONEY_SCALE, QUANTITY_SCALE, compareDecimals, formatDecimal, parseDecimal } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
@@ -29,7 +29,7 @@ export const supplierPaymentFormSchema = z.object({
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && parseFloat(v) > 0,
+        (v) => /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
         "Enter a positive payment amount.",
       ),
     ),
@@ -66,10 +66,11 @@ export const PAYMENT_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierPayment
 
 export function paymentFormDefaults(
   branchId: string,
-  supplierId?: string,
-  paidDocumentType?: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE",
-  paidDocumentId?: string,
-  suggestedAmount?: string,
+  supplierId: string | undefined,
+  paidDocumentType: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE" | undefined,
+  paidDocumentId: string | undefined,
+  suggestedAmount: string | undefined,
+  timeZone: string | null,
 ): SupplierPaymentFormValues {
   return {
     branchId,
@@ -79,7 +80,7 @@ export function paymentFormDefaults(
     amount: suggestedAmount ?? "",
     paymentMethod: "BANK_TRANSFER",
     reference: "",
-    occurredAt: new Date().toISOString().slice(0, 16),
+    occurredAt: nowLocalInput(timeZone),
     memo: "",
   };
 }

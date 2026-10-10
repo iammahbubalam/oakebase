@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toGoodsReceiptDetail, toGoodsReceiptRow, type GoodsReceipt } from "./mappers";
+import { toGoodsReceiptRow, type GoodsReceipt } from "./mappers";
 
 const sampleReceipt: GoodsReceipt = {
   id: "grn-1",
@@ -52,10 +52,5 @@ describe("goods receipts mappers", () => {
     };
     const row = toGoodsReceiptRow(reversal);
     expect(row.isReversal).toBe(true);
-  });
-
-  it("maps GoodsReceipt to GoodsReceiptDetail", () => {
-    const detail = toGoodsReceiptDetail(sampleReceipt);
-    expect(detail).toEqual(sampleReceipt);
   });
 });

@@ -31,7 +31,7 @@ export function PurchaseOrderForm({ ...props }: POFormProps) {
   const router = useRouter();
   const form = useForm<PurchaseOrderFormValues>({
     resolver: zodResolver(purchaseOrderFormSchema),
-    defaultValues: poFormDefaults(props.branches[0]?.id ?? ""),
+    defaultValues: poFormDefaults(props.branches[0]?.id ?? "", props.timeZone),
   });
 
   const { append } = useFieldArray({ control: form.control, name: "lines" });

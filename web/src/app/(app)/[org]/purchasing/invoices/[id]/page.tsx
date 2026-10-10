@@ -23,5 +23,11 @@ export default async function SupplierInvoiceDetailRoute({
   const invoice = await attempt(() => loadSupplierInvoiceDetail(id));
   if (!invoice.ok) return <ErrorState error={invoice.error} />;
 
-  return <SupplierInvoiceDetailView invoice={invoice.data} />;
+  return (
+    <SupplierInvoiceDetailView
+      currency={organization.baseCurrency}
+
+      invoice={invoice.data}
+    />
+  );
 }

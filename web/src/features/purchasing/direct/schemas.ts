@@ -1,8 +1,8 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
-import { fromLocalInput } from "@/domain/datetime";
-import { formatDecimal, parseDecimal, QUANTITY_SCALE, MONEY_SCALE } from "@/domain/decimal";
+import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
+import { formatDecimal, parseDecimal, QUANTITY_SCALE, MONEY_SCALE, compareDecimals } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
@@ -25,7 +25,7 @@ export const directPurchaseLineSchema = z.object({
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && parseFloat(v) > 0,
+        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
         "Enter positive quantity.",
       ),
     ),
@@ -33,7 +33,8 @@ export const directPurchaseLineSchema = z.object({
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && parseFloat(v) >= 0,
+        (v) =>
+          /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) >= 0,
         "Enter valid unit cost.",
       ),
     ),
@@ -75,14 +76,15 @@ export const DIRECT_PURCHASE_ERROR_FIELDS: Record<string, FieldErrorRule<DirectP
 
 export function directPurchaseFormDefaults(
   branchId: string,
-  warehouseId?: string,
-  supplierId?: string,
+  warehouseId: string | undefined,
+  supplierId: string | undefined,
+  timeZone: string | null,
 ): DirectPurchaseFormValues {
   return {
     branchId,
     warehouseId: warehouseId ?? "",
     supplierId: supplierId ?? "",
-    occurredAt: new Date().toISOString().slice(0, 16),
+    occurredAt: nowLocalInput(timeZone),
     memo: "",
     lines: [],
   };

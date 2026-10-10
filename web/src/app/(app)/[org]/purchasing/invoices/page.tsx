@@ -40,6 +40,7 @@ export default async function SupplierInvoicesRoute({
       <PageHeader title="Supplier invoices" description="What suppliers have billed you." />
       <HydrationBoundary state={state.data}>
         <SupplierInvoicesTable
+          currency={organization.baseCurrency}
           organizationId={organization.id}
           orgSlug={organization.slug}
           filters={filters}

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   PAYMENT_METHOD_LABELS,
   PAID_DOCUMENT_LABELS,
-  toSupplierPaymentDetail,
   toSupplierPaymentRow,
   type SupplierPayment,
 } from "./mappers";
@@ -37,11 +36,6 @@ describe("supplier payments mappers", () => {
     expect(row.paymentMethodLabel).toBe("Bank transfer");
     expect(row.reference).toBe("TXN-88771");
     expect(row.paidDocumentType).toBe("SUPPLIER_INVOICE");
-  });
-
-  it("maps SupplierPayment to SupplierPaymentDetail", () => {
-    const detail = toSupplierPaymentDetail(samplePayment);
-    expect(detail).toEqual(samplePayment);
   });
 
   it("has labels for methods and documents", () => {

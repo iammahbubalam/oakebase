@@ -1,3 +1,4 @@
+import { MONEY_SCALE, lineTotal, sumDecimals } from "@/domain/decimal";
 import type { StatusMeta } from "@/domain/status";
 import type { components } from "@/generated/schema";
 
@@ -12,6 +13,17 @@ export const PO_STATUS: Record<POStatus, StatusMeta> = {
   CANCELLED: { label: "Cancelled", tone: "danger" },
   CLOSED: { label: "Closed", tone: "neutral" },
 };
+
+type PurchaseOrderLine = PurchaseOrder["lines"][number];
+
+/** Ordered quantity × unit cost, exact (rounded half-up at 4 decimals like the backend). */
+export function purchaseOrderLineTotal(line: PurchaseOrderLine): string {
+  return lineTotal(line.orderedQuantity, line.unitCost);
+}
+
+export function purchaseOrderTotal(lines: readonly PurchaseOrderLine[]): string {
+  return sumDecimals(lines.map(purchaseOrderLineTotal), MONEY_SCALE);
+}
 
 export type PurchaseOrderRow = {
   id: string;
@@ -29,9 +41,7 @@ export function toPurchaseOrderRow(view: PurchaseOrder): PurchaseOrderRow {
     supplierName: view.supplierName,
     status: view.status,
     orderDate: view.occurredAt,
-    totalAmount: view.lines
-      .reduce((sum, line) => sum + parseFloat(line.orderedQuantity) * parseFloat(line.unitCost), 0)
-      .toFixed(4),
+    totalAmount: purchaseOrderTotal(view.lines),
   };
 }
 

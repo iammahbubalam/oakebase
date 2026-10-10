@@ -54,6 +54,7 @@ export function DirectPurchaseForm({
       defaultBranchId ?? branches[0]?.id ?? "",
       defaultWarehouseId ?? warehouses[0]?.id ?? "",
       defaultSupplierId,
+      timeZone,
     ),
   });
 

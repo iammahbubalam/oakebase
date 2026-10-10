@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { DateTimeText } from "@/components/patterns/datetime-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -15,7 +16,9 @@ export function GoodsReceiptsTable({
   organizationId,
   orgSlug,
   filters,
+  timeZone,
 }: {
+  timeZone: string | null;
   organizationId: string;
   orgSlug: string;
   filters?: {
@@ -74,7 +77,9 @@ export function GoodsReceiptsTable({
                     <Badge variant="secondary">Receipt</Badge>
                   )}
                 </TableCell>
-                <TableCell>{row.occurredAt.slice(0, 10)}</TableCell>
+                <TableCell>
+                  <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -1,15 +1,22 @@
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
+import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { INVOICE_PAYMENT_STATUS } from "../../invoices/mappers";
-import type { DirectPurchaseDetail } from "../mappers";
+import { directPurchaseLineTotal, directPurchaseTotal, type DirectPurchaseDetail } from "../mappers";
 
-export function DirectPurchaseDetailView({ directPurchase }: { directPurchase: DirectPurchaseDetail }) {
-  const totalAmount = directPurchase.lines
-    .reduce((sum, line) => sum + parseFloat(line.quantity) * parseFloat(line.unitCost), 0)
-    .toFixed(4);
-
+export function DirectPurchaseDetailView({
+  directPurchase,
+  currency,
+  timeZone,
+}: {
+  directPurchase: DirectPurchaseDetail;
+  currency: string | null;
+  timeZone: string | null;
+}) {
   return (
     <>
       <PageHeader
@@ -24,14 +31,26 @@ export function DirectPurchaseDetailView({ directPurchase }: { directPurchase: D
             <DetailField label="Reference #" value={directPurchase.referenceNo} mono />
             <DetailField label="Branch" value={directPurchase.branchCode} />
             <DetailField label="Warehouse" value={directPurchase.warehouseCode} />
-            <DetailField label="Occurred at" value={directPurchase.occurredAt} />
+            <DetailField
+              label="Occurred at"
+              value={<DateTimeText instant={directPurchase.occurredAt} timeZone={timeZone} />}
+            />
             {directPurchase.memo && <DetailField label="Memo" value={directPurchase.memo} />}
           </DetailSection>
 
           <DetailSection title="Settlement">
-            <DetailField label="Total amount" value={totalAmount} />
-            <DetailField label="Outstanding balance" value={directPurchase.amountOutstanding} />
-            <DetailField label="Recorded at" value={directPurchase.createdAt} />
+            <DetailField
+              label="Total amount"
+              value={<MoneyText amount={directPurchaseTotal(directPurchase.lines)} currency={currency} />}
+            />
+            <DetailField
+              label="Outstanding balance"
+              value={<MoneyText amount={directPurchase.amountOutstanding} currency={currency} />}
+            />
+            <DetailField
+              label="Recorded at"
+              value={<DateTimeText instant={directPurchase.createdAt} timeZone={timeZone} />}
+            />
           </DetailSection>
         </div>
 
@@ -53,10 +72,12 @@ export function DirectPurchaseDetailView({ directPurchase }: { directPurchase: D
                   <TableCell>{line.lineNo}</TableCell>
                   <TableCell className="font-medium">{line.productName}</TableCell>
                   <TableCell>{line.uomCode}</TableCell>
-                  <TableCell>{line.quantity}</TableCell>
-                  <TableCell>{line.unitCost}</TableCell>
-                  <TableCell className="font-semibold">
-                    {(parseFloat(line.quantity) * parseFloat(line.unitCost)).toFixed(4)}
+                  <TableCell>{formatQuantity(line.quantity, line.uomCode)}</TableCell>
+                  <TableCell className="text-right">
+                    <MoneyText amount={line.unitCost} currency={currency} />
+                  </TableCell>
+                  <TableCell className="text-right font-semibold">
+                    <MoneyText amount={directPurchaseLineTotal(line)} currency={currency} />
                   </TableCell>
                 </TableRow>
               ))}

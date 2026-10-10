@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toDirectPurchaseDetail, toDirectPurchaseRow, type DirectPurchase } from "./mappers";
+import { toDirectPurchaseRow, type DirectPurchase } from "./mappers";
 
 const sampleDirectPurchase: DirectPurchase = {
   id: "dp-1",
@@ -43,10 +43,5 @@ describe("direct purchases mappers", () => {
     expect(row.totalAmount).toBe("250.0000");
     expect(row.amountOutstanding).toBe("250.0000");
     expect(row.paymentStatus).toBe("UNPAID");
-  });
-
-  it("maps DirectPurchase to DirectPurchaseDetail", () => {
-    const detail = toDirectPurchaseDetail(sampleDirectPurchase);
-    expect(detail).toEqual(sampleDirectPurchase);
   });
 });

@@ -44,7 +44,7 @@ export function SupplierInvoiceForm({
   const router = useRouter();
   const form = useForm<SupplierInvoiceFormValues>({
     resolver: zodResolver(supplierInvoiceFormSchema),
-    defaultValues: invoiceFormDefaults(defaultBranchId ?? branches[0]?.id ?? "", defaultSupplierId),
+    defaultValues: invoiceFormDefaults(defaultBranchId ?? branches[0]?.id ?? "", defaultSupplierId, timeZone),
   });
 
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });

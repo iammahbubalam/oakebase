@@ -48,6 +48,15 @@ export function todayDateString(timeZone: string | null, date: Date = new Date()
   return `${p.year}-${two(p.month)}-${two(p.day)}`;
 }
 
+/**
+ * "Now" as the default of a business-time input: the **organization's** wall clock, because
+ * `fromLocalInput` reads the typed value in that zone. (`new Date().toISOString().slice(0, 16)` is the
+ * UTC wall clock — 6 hours early in Dhaka — which is how documents were once pre-dated.)
+ */
+export function nowLocalInput(timeZone: string | null, date: Date = new Date()): string {
+  return toLocalInput(date.toISOString(), timeZone ?? "UTC");
+}
+
 /** An instant as the value of an `<input type="datetime-local">` in the organization's timezone. */
 export function toLocalInput(instant: string, timeZone: string): string {
   const p = parts(new Date(instant), timeZone);

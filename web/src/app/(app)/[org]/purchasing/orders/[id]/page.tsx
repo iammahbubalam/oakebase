@@ -23,5 +23,12 @@ export default async function PurchaseOrderDetailRoute({
   const order = await attempt(() => loadPurchaseOrderDetail(id));
   if (!order.ok) return <ErrorState error={order.error} />;
 
-  return <PurchaseOrderDetail order={order.data} organizationId={organization.id} />;
+  return (
+    <PurchaseOrderDetail
+      currency={organization.baseCurrency}
+      timeZone={organization.timezone}
+      order={order.data}
+      organizationId={organization.id}
+    />
+  );
 }

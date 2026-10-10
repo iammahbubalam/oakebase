@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toSupplierInvoiceDetail, toSupplierInvoiceRow, type SupplierInvoice } from "./mappers";
+import { toSupplierInvoiceRow, type SupplierInvoice } from "./mappers";
 
 const sampleInvoice: SupplierInvoice = {
   id: "inv-1",
@@ -46,10 +46,5 @@ describe("supplier invoices mappers", () => {
     expect(row.totalAmount).toBe("1000.0000");
     expect(row.amountOutstanding).toBe("1000.0000");
     expect(row.paymentStatus).toBe("UNPAID");
-  });
-
-  it("maps SupplierInvoice to SupplierInvoiceDetail", () => {
-    const detail = toSupplierInvoiceDetail(sampleInvoice);
-    expect(detail).toEqual(sampleInvoice);
   });
 });

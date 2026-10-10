@@ -1,21 +1,34 @@
-"use client"; // receipt actions trigger interactive reversal confirmation
+"use client"; // reversal asks for the business date, confirms, then runs a mutation
 
 import { RotateCcwIcon } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import { useReverseGoodsReceipt } from "../mutations";
 
+/**
+ * Reverse a goods receipt. A reversal is a document of its own with a business time (`occurredAt`,
+ * rule 9): it defaults to now in the organization's timezone and the user may set when it really
+ * happened. Whether a receipt that was already invoiced can be reversed is the backend's call; its
+ * refusal is shown in the dialog.
+ */
 export function ReverseReceiptButton({
   organizationId,
   receiptId,
   grnNo,
+  timeZone,
 }: {
   organizationId: string;
   receiptId: string;
   grnNo: string;
+  timeZone: string | null;
 }) {
   const reverse = useReverseGoodsReceipt(organizationId, receiptId);
+  const [occurredAt, setOccurredAt] = useState(() => nowLocalInput(timeZone));
+  const inputId = `reverse-${receiptId}-at`;
 
   return (
     <ConfirmDialog
@@ -29,14 +42,25 @@ export function ReverseReceiptButton({
         </Button>
       }
       onConfirm={async () => {
-        await reverse.mutateAsync({
-          occurredAt: new Date().toISOString(),
-        });
+        await reverse.mutateAsync({ occurredAt: fromLocalInput(occurredAt, timeZone ?? "UTC") });
         toast.success("Goods receipt reversed");
       }}
     >
-      Are you sure you want to reverse this goods receipt? Reversing will remove the received quantities from
-      inventory.
+      <p>
+        Reversing removes the received quantities from stock again. It cannot be undone — a wrong reversal is
+        corrected with a new receipt.
+      </p>
+      <div className="mt-3 grid gap-1.5">
+        <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+          When did it happen?
+        </label>
+        <Input
+          id={inputId}
+          type="datetime-local"
+          value={occurredAt}
+          onChange={(event) => setOccurredAt(event.target.value)}
+        />
+      </div>
     </ConfirmDialog>
   );
 }

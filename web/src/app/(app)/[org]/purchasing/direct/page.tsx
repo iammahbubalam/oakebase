@@ -47,6 +47,8 @@ export default async function DirectPurchasesRoute({
       />
       <HydrationBoundary state={state.data}>
         <DirectPurchasesTable
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
           organizationId={organization.id}
           orgSlug={organization.slug}
           filters={filters}

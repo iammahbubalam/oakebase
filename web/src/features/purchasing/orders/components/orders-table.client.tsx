@@ -1,6 +1,8 @@
 "use client"; // purchase orders table subscribes to cursor pagination
 
 import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -16,7 +18,11 @@ export function PurchaseOrdersTable({
   organizationId,
   orgSlug,
   status,
+  currency,
+  timeZone,
 }: {
+  currency: string | null;
+  timeZone: string | null;
   organizationId: string;
   orgSlug: string;
   status?: POStatus;
@@ -56,8 +62,12 @@ export function PurchaseOrdersTable({
                   </Link>
                 </TableCell>
                 <TableCell className="font-medium">{row.supplierName}</TableCell>
-                <TableCell>{row.orderDate}</TableCell>
-                <TableCell>{row.totalAmount}</TableCell>
+                <TableCell>
+                  <DateTimeText instant={row.orderDate} timeZone={timeZone} />
+                </TableCell>
+                <TableCell>
+                  <MoneyText amount={row.totalAmount} currency={currency} />
+                </TableCell>
                 <TableCell>
                   <StatusBadge {...PO_STATUS[row.status]} />
                 </TableCell>

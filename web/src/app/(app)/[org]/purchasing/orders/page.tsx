@@ -39,7 +39,13 @@ export default async function PurchaseOrdersRoute({
     <>
       <PageHeader title="Purchase orders" description="What you have ordered from suppliers." />
       <HydrationBoundary state={state.data}>
-        <PurchaseOrdersTable organizationId={organization.id} orgSlug={organization.slug} status={status} />
+        <PurchaseOrdersTable
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          status={status}
+        />
       </HydrationBoundary>
     </>
   );

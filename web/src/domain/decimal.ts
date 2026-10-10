@@ -36,6 +36,14 @@ export function addDecimals(a: string, b: string, scale: number): string {
   return formatDecimal(parseDecimal(a, scale) + parseDecimal(b, scale), scale);
 }
 
+/** Exact sum of any number of decimals (`[]` → zero). */
+export function sumDecimals(values: readonly string[], scale: number): string {
+  return formatDecimal(
+    values.reduce((total, value) => total + parseDecimal(value, scale), 0n),
+    scale,
+  );
+}
+
 export function subtractDecimals(a: string, b: string, scale: number): string {
   return formatDecimal(parseDecimal(a, scale) - parseDecimal(b, scale), scale);
 }

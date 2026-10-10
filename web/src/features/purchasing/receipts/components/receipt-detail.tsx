@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
+import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +15,15 @@ export function GoodsReceiptDetailView({
   organizationId,
   orgSlug,
   canReceive,
+  currency,
+  timeZone,
 }: {
   receipt: GoodsReceiptDetail;
   organizationId: string;
   orgSlug: string;
   canReceive: boolean;
+  currency: string | null;
+  timeZone: string | null;
 }) {
   const isReversal = Boolean(receipt.reversalOfId);
 
@@ -29,6 +36,7 @@ export function GoodsReceiptDetailView({
             {canReceive && !isReversal && (
               <ReverseReceiptButton
                 organizationId={organizationId}
+                timeZone={timeZone}
                 receiptId={receipt.id}
                 grnNo={receipt.grnNo}
               />
@@ -62,13 +70,19 @@ export function GoodsReceiptDetailView({
                 </Link>
               }
             />
-            <DetailField label="Occurred at" value={receipt.occurredAt} />
+            <DetailField
+              label="Occurred at"
+              value={<DateTimeText instant={receipt.occurredAt} timeZone={timeZone} />}
+            />
             {receipt.memo && <DetailField label="Memo" value={receipt.memo} />}
           </DetailSection>
 
           <DetailSection title="Audit metadata">
             <DetailField label="System ID" value={receipt.id} mono />
-            <DetailField label="Recorded at" value={receipt.createdAt} />
+            <DetailField
+              label="Recorded at"
+              value={<DateTimeText instant={receipt.createdAt} timeZone={timeZone} />}
+            />
             {receipt.reversalOfId && <DetailField label="Reversal of" value={receipt.reversalOfId} mono />}
           </DetailSection>
         </div>
@@ -90,8 +104,10 @@ export function GoodsReceiptDetailView({
                   <TableCell>{line.lineNo}</TableCell>
                   <TableCell className="font-medium">{line.productName}</TableCell>
                   <TableCell>{line.uomCode}</TableCell>
-                  <TableCell className="font-semibold">{line.quantity}</TableCell>
-                  <TableCell>{line.unitCost}</TableCell>
+                  <TableCell className="font-semibold">{formatQuantity(line.quantity)}</TableCell>
+                  <TableCell className="text-right">
+                    <MoneyText amount={line.unitCost} currency={currency} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

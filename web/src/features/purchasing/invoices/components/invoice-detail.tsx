@@ -1,17 +1,19 @@
+import { MoneyText } from "@/components/patterns/money-text";
+import { formatQuantity } from "@/domain/quantity";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { INVOICE_PAYMENT_STATUS, type SupplierInvoiceDetail } from "../mappers";
+import { INVOICE_PAYMENT_STATUS, supplierInvoiceTotals, type SupplierInvoiceDetail } from "../mappers";
 
-export function SupplierInvoiceDetailView({ invoice }: { invoice: SupplierInvoiceDetail }) {
-  const subtotalAmount = invoice.lines
-    .reduce((sum, line) => sum + parseFloat(line.quantity) * parseFloat(line.unitCost), 0)
-    .toFixed(4);
-
-  const taxAmount = invoice.lines.reduce((sum, line) => sum + parseFloat(line.taxAmount), 0).toFixed(4);
-
-  const totalAmount = (parseFloat(subtotalAmount) + parseFloat(taxAmount)).toFixed(4);
+export function SupplierInvoiceDetailView({
+  invoice,
+  currency,
+}: {
+  invoice: SupplierInvoiceDetail;
+  currency: string | null;
+}) {
+  const totals = supplierInvoiceTotals(invoice.lines);
 
   return (
     <>
@@ -32,10 +34,19 @@ export function SupplierInvoiceDetailView({ invoice }: { invoice: SupplierInvoic
           </DetailSection>
 
           <DetailSection title="Amounts">
-            <DetailField label="Subtotal" value={subtotalAmount} />
-            <DetailField label="Tax" value={taxAmount} />
-            <DetailField label="Total amount" value={totalAmount} />
-            <DetailField label="Outstanding balance" value={invoice.amountOutstanding} />
+            <DetailField
+              label="Subtotal"
+              value={<MoneyText amount={totals.subtotal} currency={currency} />}
+            />
+            <DetailField label="Tax" value={<MoneyText amount={totals.tax} currency={currency} />} />
+            <DetailField
+              label="Total amount"
+              value={<MoneyText amount={totals.total} currency={currency} />}
+            />
+            <DetailField
+              label="Outstanding balance"
+              value={<MoneyText amount={invoice.amountOutstanding} currency={currency} />}
+            />
           </DetailSection>
         </div>
 
@@ -56,10 +67,14 @@ export function SupplierInvoiceDetailView({ invoice }: { invoice: SupplierInvoic
                 <TableRow key={line.id}>
                   <TableCell>{line.lineNo}</TableCell>
                   <TableCell className="font-medium">{line.productName}</TableCell>
-                  <TableCell>{line.quantity}</TableCell>
-                  <TableCell>{line.unitCost}</TableCell>
+                  <TableCell>{formatQuantity(line.quantity)}</TableCell>
+                  <TableCell className="text-right">
+                    <MoneyText amount={line.unitCost} currency={currency} />
+                  </TableCell>
                   <TableCell>{line.taxRate}%</TableCell>
-                  <TableCell>{line.taxAmount}</TableCell>
+                  <TableCell className="text-right">
+                    <MoneyText amount={line.taxAmount} currency={currency} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

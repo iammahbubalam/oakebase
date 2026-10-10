@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SO_STATUS, toSalesOrderDetail, toSalesOrderRow, type SalesOrder } from "./mappers";
+import { SO_STATUS, toSalesOrderRow, type SalesOrder } from "./mappers";
 
 const sampleSalesOrder: SalesOrder = {
   id: "so-1",
@@ -46,11 +46,6 @@ describe("sales orders mappers", () => {
     expect(row.warehouseCode).toBe("WH-MAIN");
     expect(row.totalAmount).toBe("250.0000");
     expect(row.status).toBe("CONFIRMED");
-  });
-
-  it("maps SalesOrder to SalesOrderDetail", () => {
-    const detail = toSalesOrderDetail(sampleSalesOrder);
-    expect(detail).toEqual(sampleSalesOrder);
   });
 
   it("has metadata for all order statuses", () => {

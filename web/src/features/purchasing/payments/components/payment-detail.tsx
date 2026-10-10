@@ -1,8 +1,18 @@
+import { DateTimeText } from "@/components/patterns/datetime-text";
+import { MoneyText } from "@/components/patterns/money-text";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { PAID_DOCUMENT_LABELS, PAYMENT_METHOD_LABELS, type SupplierPaymentDetail } from "../mappers";
 
-export function SupplierPaymentDetailView({ payment }: { payment: SupplierPaymentDetail }) {
+export function SupplierPaymentDetailView({
+  payment,
+  currency,
+  timeZone,
+}: {
+  payment: SupplierPaymentDetail;
+  currency: string | null;
+  timeZone: string | null;
+}) {
   return (
     <>
       <PageHeader title={`Payment ${payment.paymentNo}`} />
@@ -18,18 +28,27 @@ export function SupplierPaymentDetailView({ payment }: { payment: SupplierPaymen
             />
             <DetailField label="Reference / TXN" value={payment.reference ?? "None"} />
             <DetailField label="Branch" value={payment.branchCode} />
-            <DetailField label="Occurred at" value={payment.occurredAt} />
+            <DetailField
+              label="Occurred at"
+              value={<DateTimeText instant={payment.occurredAt} timeZone={timeZone} />}
+            />
             {payment.memo && <DetailField label="Memo" value={payment.memo} />}
           </DetailSection>
 
           <DetailSection title="Settlement & allocation">
-            <DetailField label="Payment amount" value={payment.amount} />
+            <DetailField
+              label="Payment amount"
+              value={<MoneyText amount={payment.amount} currency={currency} />}
+            />
             <DetailField
               label="Paid document type"
               value={PAID_DOCUMENT_LABELS[payment.paidDocumentType] ?? payment.paidDocumentType}
             />
             <DetailField label="Paid document ID" value={payment.paidDocumentId} mono />
-            <DetailField label="Recorded at" value={payment.createdAt} />
+            <DetailField
+              label="Recorded at"
+              value={<DateTimeText instant={payment.createdAt} timeZone={timeZone} />}
+            />
           </DetailSection>
         </div>
       </div>

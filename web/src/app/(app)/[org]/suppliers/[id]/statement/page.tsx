@@ -62,6 +62,7 @@ export default async function SupplierStatementRoute({
       <SupplierStatementTable
         orgSlug={organization.slug}
         currency={organization.baseCurrency}
+        timeZone={organization.timezone}
         lines={statement.data}
       />
     </div>
