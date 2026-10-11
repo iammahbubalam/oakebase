@@ -204,17 +204,17 @@ status() {
 }
 
 psql_env() { need_env "${1:-}"; load "$(file_of backend "$1")"; shift
-  (dc exec $([ -t 0 ] || echo -T) -e PGPASSWORD="${DB_PASSWORD:-$POSTGRES_PASSWORD}" postgres psql -U "${DB_USERNAME:-$POSTGRES_USER}" -d "$POSTGRES_DB" "$@"); }
+  (export PGPASSWORD="${DB_PASSWORD:-$POSTGRES_PASSWORD}"; dc exec $([ -t 0 ] || echo -T) -e PGPASSWORD postgres psql -U "${DB_USERNAME:-$POSTGRES_USER}" -d "$POSTGRES_DB" "$@"); }
 
 db_backup() { need_env "${1:-}"; load "$(file_of backend "$1")"; mkdir -p "$ROOT/backups"
   local out="$ROOT/backups/$1-$POSTGRES_DB-$(date +%Y%m%d-%H%M%S).sql.gz"
-  (dc exec -T -e PGPASSWORD="${DB_PASSWORD:-$POSTGRES_PASSWORD}" postgres pg_dump -U "${DB_USERNAME:-$POSTGRES_USER}" "$POSTGRES_DB") | gzip > "$out"
+  (export PGPASSWORD="${DB_PASSWORD:-$POSTGRES_PASSWORD}"; dc exec -T -e PGPASSWORD postgres pg_dump -U "${DB_USERNAME:-$POSTGRES_USER}" "$POSTGRES_DB") | gzip > "$out"
   echo "backup written: ${out#$ROOT/}"; }
 
 db_restore() { need_env "${1:-}"; local file="${2:-}"; [ -f "$file" ] || die "usage: scripts/stack.sh db-restore <env> <file.sql.gz>"
   load "$(file_of backend "$1")"
   echo "this REPLACES the contents of '$POSTGRES_DB' ($1)."; printf "type 'yes' to continue: "; read -r a; [ "$a" = yes ] || die "cancelled"
-  gunzip -c "$file" | (dc exec -T -e PGPASSWORD="${DB_PASSWORD:-$POSTGRES_PASSWORD}" postgres psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-$POSTGRES_USER}" -d "$POSTGRES_DB"); echo restored; }
+  gunzip -c "$file" | (export PGPASSWORD="${DB_PASSWORD:-$POSTGRES_PASSWORD}"; dc exec -T -e PGPASSWORD postgres psql -v ON_ERROR_STOP=1 -U "${DB_USERNAME:-$POSTGRES_USER}" -d "$POSTGRES_DB"); echo restored; }
 
 db_drop() { need_env "${1:-}"; load "$(file_of backend "$1")"
   echo "this DELETES database '$POSTGRES_DB' ($1) and everything in it."; printf "type the database name to continue: "; read -r a; [ "$a" = "$POSTGRES_DB" ] || die "cancelled"
