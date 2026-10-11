@@ -22,13 +22,14 @@ export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/
 
   const loaded = await attempt(() => loadDeliveryDetail(organization.id, id));
   if (!loaded.ok) return <ErrorState error={loaded.error} />;
-  const { delivery, reversal } = loaded.data;
+  const { delivery, reversal, baseUnits } = loaded.data;
 
   return (
     <>
       <DeliveryDetailView
         delivery={delivery}
         reversal={reversal}
+        baseUnits={baseUnits}
         organizationId={organization.id}
         orgSlug={organization.slug}
         timeZone={organization.timezone}

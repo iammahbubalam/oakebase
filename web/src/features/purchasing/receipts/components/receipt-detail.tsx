@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { MoneyText } from "@/components/patterns/money-text";
 import { formatQuantity } from "@/domain/quantity";
+import { baseUnitCode, type BaseUnitCodes } from "@/domain/units";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { ReverseReceiptButton } from "./receipt-actions.client";
 export function GoodsReceiptDetailView({
   receipt,
   reversal,
+  baseUnits,
   organizationId,
   orgSlug,
   canReceive,
@@ -26,6 +28,8 @@ export function GoodsReceiptDetailView({
 }: {
   receipt: GoodsReceiptDetail;
   reversal: ReversalLink;
+  /** Base-unit codes: the quantities here are in the base unit, not the unit the order was entered in. */
+  baseUnits: BaseUnitCodes;
   organizationId: string;
   orgSlug: string;
   canReceive: boolean;
@@ -151,7 +155,7 @@ export function GoodsReceiptDetailView({
                 <TableRow key={line.id}>
                   <TableCell>{line.lineNo}</TableCell>
                   <TableCell className="font-medium">{line.productName}</TableCell>
-                  <TableCell>{line.uomCode}</TableCell>
+                  <TableCell>{baseUnitCode(baseUnits, line.productId)}</TableCell>
                   <TableCell className="font-semibold">{formatQuantity(line.quantity)}</TableCell>
                   <TableCell className="text-right">
                     <MoneyText amount={line.unitCost} currency={currency} />

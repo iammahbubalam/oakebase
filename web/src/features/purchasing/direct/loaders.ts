@@ -1,5 +1,6 @@
 import "server-only";
-import { loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
+import type { WithBaseUnits } from "@/domain/units";
 import { loadBranches, loadWarehouses } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ export async function loadDirectPurchasesScreen(
 export async function loadDirectPurchaseDetail(
   organizationId: string,
   id: string,
-): Promise<DirectPurchaseDetail> {
+): Promise<WithBaseUnits<DirectPurchaseDetail>> {
   const view = await unwrap(
     serverApi.GET("/api/v1/direct-purchases/{id}", {
       params: { path: { id } },
@@ -66,7 +67,8 @@ export async function loadDirectPurchaseDetail(
       message: "Direct purchase not found",
     });
   }
-  return toDirectPurchaseDetail(view);
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return { ...toDirectPurchaseDetail(view), baseUnits };
 }
 
 /** What the new-document form offers: every branch/supplier (and warehouse/product), read whole. */

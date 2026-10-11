@@ -67,7 +67,7 @@ describe("sales invoice form", () => {
     values.lines[1] = { ...values.lines[1]!, quantity: "" };
     const request = toRecordSalesInvoiceRequest(
       values,
-      { customerId: "c-1", branchId: "b-1" },
+      { customerId: "c-1", branchId: "b-1", lines: [{ unitPrice: "70.0000" }, { unitPrice: "5.0000" }] },
       "org-1",
       "Asia/Dhaka",
     );
@@ -77,7 +77,24 @@ describe("sales invoice form", () => {
       branchId: "b-1",
       occurredAt: "2026-10-10T07:36:00.000Z",
     });
-    expect(request.lines).toEqual([{ deliveryLineId: "d-1", quantity: "10.000000", unitPrice: "70.0000" }]);
+    // The price is the order's own, unchanged: it is not sent, so the backend bills the exact quote.
+    expect(request.lines).toEqual([{ deliveryLineId: "d-1", quantity: "10.000000" }]);
+  });
+
+  it("a changed price is sent (per base unit); an unchanged one is not — 3 dozen at 100 must bill 300, not 36 x 8.3333", () => {
+    const delivery = {
+      customerId: "c-1",
+      branchId: "b-1",
+      lines: [{ unitPrice: "8.3333" }, { unitPrice: "5.0000" }],
+    };
+    const values = { ...valid(), occurredAt: "2026-10-10T13:36" };
+    values.lines = [
+      { deliveryLineId: "d-1", quantity: "36", unitPrice: "8.3333" },
+      { deliveryLineId: "d-2", quantity: "2", unitPrice: "6" },
+    ];
+    const { lines } = toRecordSalesInvoiceRequest(values, delivery, "org-1", "UTC");
+    expect(lines[0]).toEqual({ deliveryLineId: "d-1", quantity: "36.000000" });
+    expect(lines[1]).toEqual({ deliveryLineId: "d-2", quantity: "2.000000", unitPrice: "6.0000" });
   });
 
   it("line amounts and the total are exact and count only billed rows", () => {
@@ -127,7 +144,7 @@ describe("the delivery an invoice is for", () => {
         },
       ],
     } as unknown as Delivery;
-    const delivery = toInvoiceableDelivery(view, (id) => (id === "ol-1" ? "70.0000" : "0.0000"));
+    const delivery = toInvoiceableDelivery(view, (id) => (id === "ol-1" ? "70.0000" : "0.0000"), {});
     // What is offered is what is still unbilled: 4 delivered − 1.5 already invoiced; a fully billed line is not offered.
     expect(delivery.lines).toHaveLength(1);
     expect(delivery.lines[0]).toMatchObject({

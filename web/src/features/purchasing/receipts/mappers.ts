@@ -34,7 +34,11 @@ export function toGoodsReceiptDetail(view: GoodsReceipt): GoodsReceiptDetail {
   return view;
 }
 
-/** One purchase order line that still has something to receive, as the receive form shows it. */
+/**
+ * One purchase order line that still has something to receive, as the receive form shows it. Quantities and costs are
+ * in the product's **base** unit (the backend keeps order lines that way, whatever unit the order was entered in), so
+ * `uomId` / `uomCode` are the base unit: the form sends that id and the backend does not convert a second time.
+ */
 export type ReceivableLine = {
   id: string;
   productId: string;
@@ -58,18 +62,21 @@ export function remainingQuantity(line: PurchaseOrder["lines"][number]): string 
 export function toReceivableLines(
   order: PurchaseOrder,
   isBatchTracked: (productId: string) => boolean,
+  baseUnitOf: (productId: string) => { uomId: string; code: string } | undefined,
 ): ReceivableLine[] {
   return order.lines.flatMap((line) => {
     const remaining = remainingQuantity(line);
     if (compareDecimals(remaining, "0", QUANTITY_SCALE) <= 0) return [];
+    // The base unit when it is known; the line's own (entered) unit only when the user may not read the product.
+    const base = baseUnitOf(line.productId);
     return [
       {
         id: line.id,
         productId: line.productId,
         productCode: line.productCode,
         productName: line.productName,
-        uomId: line.uomId,
-        uomCode: line.uomCode,
+        uomId: base?.uomId ?? line.uomId,
+        uomCode: base?.code ?? line.uomCode,
         ordered: line.orderedQuantity,
         received: line.receivedQuantity,
         remaining,

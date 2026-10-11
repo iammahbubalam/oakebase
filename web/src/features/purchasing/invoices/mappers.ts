@@ -1,3 +1,4 @@
+import { baseUnitCode, type BaseUnitCodes } from "@/domain/units";
 import type { StatusMeta } from "@/domain/status";
 import {
   MONEY_SCALE,
@@ -90,6 +91,7 @@ export type InvoiceableLine = {
   id: string;
   productCode: string;
   productName: string;
+  /** The product's base unit (quantities and costs are per base unit); "" if unknown. */
   uomCode: string;
   /** What is still unbilled on the line (received minus already invoiced): the pre-fill and the limit. */
   quantity: string;
@@ -130,6 +132,7 @@ export type InvoiceableReceipt = {
 
 export function toInvoiceableReceipt(
   view: components["schemas"]["GoodsReceiptResponse"],
+  baseUnits: BaseUnitCodes = {},
 ): InvoiceableReceipt {
   return {
     id: view.id,
@@ -147,7 +150,7 @@ export function toInvoiceableReceipt(
         id: line.id,
         productCode: line.productCode,
         productName: line.productName,
-        uomCode: line.uomCode,
+        uomCode: baseUnitCode(baseUnits, line.productId),
         quantity: subtractDecimals(line.quantity, line.billedQuantity, QUANTITY_SCALE),
         received: line.quantity,
         unitCost: line.unitCost,

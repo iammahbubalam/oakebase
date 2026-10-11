@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SO_STATUS, toSalesOrderRow, type SalesOrder } from "./mappers";
+import { SO_STATUS, salesOrderLineUnits, toSalesOrderRow, type SalesOrder } from "./mappers";
 
 const sampleSalesOrder: SalesOrder = {
   id: "so-1",
@@ -53,5 +53,37 @@ describe("sales orders mappers", () => {
     expect(SO_STATUS.CONFIRMED.label).toBe("Confirmed");
     expect(SO_STATUS.DELIVERED.label).toBe("Delivered");
     expect(SO_STATUS.CANCELLED.label).toBe("Cancelled");
+  });
+});
+
+describe("how an order line reads", () => {
+  const cartonLine = {
+    productId: "p-soda",
+    uomCode: "CTN",
+    orderedQuantity: "24.000000",
+    deliveredQuantity: "12.000000",
+    enteredQuantity: "2.000000",
+    enteredUnitPrice: "500.0000",
+    unitPrice: "41.6667",
+  } as unknown as SalesOrder["lines"][number];
+
+  it("a carton line is 2 CTN at the carton price, with the 24 pieces beside it — not '24 CTN'", () => {
+    expect(salesOrderLineUnits(cartonLine, { "p-soda": "pcs" })).toEqual({
+      enteredQuantity: "2.000000",
+      enteredUnit: "CTN",
+      enteredUnitPrice: "500.0000",
+      baseQuantity: "24.000000",
+      baseUnit: "pcs",
+      deliveredQuantity: "12.000000",
+    });
+  });
+
+  it("a base-unit line shows no second quantity, and its unit is its own", () => {
+    const line = { ...cartonLine, uomCode: "pcs", orderedQuantity: "5.000000", enteredQuantity: "5.000000" };
+    expect(salesOrderLineUnits(line, {})).toMatchObject({ baseQuantity: null, baseUnit: "pcs" });
+  });
+
+  it("an unreadable base unit gives the base quantity with no unit, never the carton's", () => {
+    expect(salesOrderLineUnits(cartonLine, {})).toMatchObject({ baseQuantity: "24.000000", baseUnit: "" });
   });
 });

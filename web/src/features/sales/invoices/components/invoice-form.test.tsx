@@ -86,8 +86,9 @@ describe("SalesInvoiceForm", () => {
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body).toMatchObject({ organizationId: "org-1", customerId: "c-1", branchId: "b-1" });
     expect(init.body.lines).toEqual([
-      { deliveryLineId: "x-1", quantity: "6.000000", unitPrice: "70.0000" },
-      { deliveryLineId: "x-2", quantity: "3.000000", unitPrice: "950.0000" },
+      // The order's prices are unchanged, so they are not sent: the backend bills the exact quote.
+      { deliveryLineId: "x-1", quantity: "6.000000" },
+      { deliveryLineId: "x-2", quantity: "3.000000" },
     ]);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/demo/sales/invoices/si-1"));
   });
@@ -104,8 +105,21 @@ describe("SalesInvoiceForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));
     await waitFor(() => expect(POST).toHaveBeenCalled());
     expect(POST.mock.calls[0]![1].body.lines).toEqual([
-      { deliveryLineId: "x-1", quantity: "4.000000", unitPrice: "70.0000" },
+      { deliveryLineId: "x-1", quantity: "4.000000" },
     ]);
+  });
+
+  it("a price the user changed is sent", async () => {
+    POST.mockResolvedValue(ok({ id: "si-3" }));
+    renderForm();
+    fireEvent.change(within(row("Milk 1 L")).getByLabelText("Unit price"), { target: { value: "65" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));
+    await waitFor(() => expect(POST).toHaveBeenCalled());
+    expect(POST.mock.calls[0]![1].body.lines[0]).toEqual({
+      deliveryLineId: "x-1",
+      quantity: "6.000000",
+      unitPrice: "65.0000",
+    });
   });
 
   it("an already invoiced delivery is explained on the lines and the typed values stay", async () => {

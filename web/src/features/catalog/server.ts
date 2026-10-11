@@ -11,6 +11,9 @@ export {
   loadProductFilterOptions,
   loadProductOptions,
   loadUnitOptions,
+  loadBaseUnitsOf,
+  loadBaseUnitCodes,
+  type BaseUnit,
   type ProductOption,
 } from "./products/reference";
 export { canManagePrice, canManageProducts, canReadPrice } from "./products/policies";

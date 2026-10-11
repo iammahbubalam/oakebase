@@ -55,10 +55,50 @@ describe("open lines of an order", () => {
         poLine({ id: "c", productId: "p-tracked" }),
       ),
       (id) => id === "p-tracked",
+      () => undefined,
     );
     expect(lines.map((l) => l.id)).toEqual(["b", "c"]);
     expect(lines[0]!.remaining).toBe("3.000000");
     expect(lines.map((l) => l.batchTracked)).toEqual([false, true]);
+  });
+});
+
+describe("a line ordered by the carton", () => {
+  it("is received in the product's base unit: the form shows and sends the base unit, never the carton", () => {
+    // 10 cartons of 12 = 120 pieces; the backend keeps the order line in pieces and `uomId` is the carton.
+    const carton = poLine({
+      id: "ctn",
+      productId: "p-soda",
+      uomId: "u-carton",
+      uomCode: "CTN",
+      orderedQuantity: "120.000000",
+      receivedQuantity: "0.000000",
+      unitCost: "8.3333",
+    });
+    const [line] = toReceivableLines(
+      order(carton),
+      () => false,
+      (id) => (id === "p-soda" ? { uomId: "u-piece", code: "pcs" } : undefined),
+    );
+    expect(line).toMatchObject({
+      uomId: "u-piece",
+      uomCode: "pcs",
+      remaining: "120.000000",
+      unitCost: "8.3333",
+    });
+    const request = toReceiveGoodsRequest(receiveFormDefaults([line!], "wh-1", "UTC"), "po-1", "UTC", [
+      line!,
+    ]);
+    expect(request.lines[0]).toMatchObject({ uomId: "u-piece", quantity: "120.000000", unitCost: "8.3333" });
+  });
+
+  it("falls back to the line's own unit only when the base unit cannot be read", () => {
+    const [line] = toReceivableLines(
+      order(poLine({ uomId: "u-x", uomCode: "X" })),
+      () => false,
+      () => undefined,
+    );
+    expect(line).toMatchObject({ uomId: "u-x", uomCode: "X" });
   });
 });
 

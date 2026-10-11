@@ -37,10 +37,32 @@ describe("what is still open on an order", () => {
         line({ id: "c", unitPrice: null }),
       ],
     } as unknown as SalesOrder;
-    const lines = toDeliverableLines(order);
+    const lines = toDeliverableLines(order, {});
     expect(lines.map((l) => l.id)).toEqual(["b", "c"]);
     expect(lines[0]!.remaining).toBe("3.000000");
     expect(lines[1]!.unitPrice).toBeNull();
+  });
+});
+
+describe("a line ordered by the carton", () => {
+  it("is delivered in the base unit: the open quantity is labelled with the base unit, not the carton", () => {
+    const order = {
+      lines: [
+        line({
+          id: "ctn",
+          productId: "p-soda",
+          uomCode: "CTN",
+          orderedQuantity: "24.000000",
+          deliveredQuantity: "0.000000",
+        }),
+      ],
+    } as unknown as SalesOrder;
+    expect(toDeliverableLines(order, { "p-soda": "pcs" })[0]).toMatchObject({
+      uomCode: "pcs",
+      remaining: "24.000000",
+    });
+    // Unknown base unit: no unit rather than the wrong one.
+    expect(toDeliverableLines(order, {})[0]!.uomCode).toBe("");
   });
 });
 

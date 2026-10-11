@@ -10,7 +10,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatQuantity } from "@/domain/quantity";
 import { orgPath } from "@/lib/url/org-path";
 import { canDeliverStatus, unpricedLineNumbers } from "../commands";
-import { SO_STATUS, salesOrderLineTotal, salesOrderTotal, type SalesOrderDetail } from "../mappers";
+import {
+  SO_STATUS,
+  salesOrderLineTotal,
+  salesOrderLineUnits,
+  salesOrderTotal,
+  type SalesOrderDetail,
+} from "../mappers";
+import type { WithBaseUnits } from "@/domain/units";
 import { OrderCommands } from "./order-commands.client";
 import { PriceLineButton } from "./price-line-button.client";
 
@@ -28,7 +35,7 @@ export function SalesOrderDetailView({
   currency,
   timeZone,
 }: {
-  order: SalesOrderDetail;
+  order: WithBaseUnits<SalesOrderDetail>;
   organizationId: string;
   orgSlug: string;
   canConfirm: boolean;
@@ -138,6 +145,7 @@ export function SalesOrderDetailView({
             <TableBody>
               {order.lines.map((line) => {
                 const lineSum = salesOrderLineTotal(line);
+                const units = salesOrderLineUnits(line, order.baseUnits);
                 return (
                   <TableRow key={line.id}>
                     <TableCell>
@@ -147,14 +155,28 @@ export function SalesOrderDetailView({
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-semibold">
-                      {formatQuantity(line.orderedQuantity, line.uomCode)}
+                      {formatQuantity(units.enteredQuantity, units.enteredUnit)}
+                      {units.baseQuantity && (
+                        <div className="text-xs font-normal text-muted-foreground">
+                          = {formatQuantity(units.baseQuantity, units.baseUnit)}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
-                      {formatQuantity(line.deliveredQuantity, line.uomCode)}
+                      {formatQuantity(units.deliveredQuantity, units.baseUnit)}
                     </TableCell>
                     <TableCell className="text-right">
                       <span className="inline-flex items-center justify-end gap-2">
-                        {line.unitPrice ? <MoneyText amount={line.unitPrice} currency={currency} /> : "—"}
+                        {units.enteredUnitPrice ? (
+                          <span>
+                            <MoneyText amount={units.enteredUnitPrice} currency={currency} />
+                            {units.baseQuantity && (
+                              <span className="text-xs text-muted-foreground"> / {units.enteredUnit}</span>
+                            )}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
                         {canPrice && (
                           <PriceLineButton
                             organizationId={organizationId}

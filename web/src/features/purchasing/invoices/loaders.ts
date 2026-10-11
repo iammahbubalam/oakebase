@@ -1,4 +1,5 @@
 import "server-only";
+import { loadBaseUnitCodes } from "@/features/catalog/server";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -83,7 +84,8 @@ export async function loadInvoiceContext(
   if (view.organizationId !== organizationId || view.reversalOfId) {
     throw new ApiError(404, { code: "PURCHASING.GRN_NOT_FOUND", message: "Goods receipt not found" });
   }
-  return toInvoiceableReceipt(view);
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return toInvoiceableReceipt(view, baseUnits);
 }
 
 /**
@@ -110,6 +112,6 @@ export async function loadInvoiceableReceipts(
   );
   return receipts
     .filter((receipt) => !receipt.reversalOfId)
-    .map(toInvoiceableReceipt)
+    .map((receipt) => toInvoiceableReceipt(receipt))
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }

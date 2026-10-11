@@ -94,6 +94,15 @@ describe("what a receipt still offers to invoice (F-006)", () => {
     expect(receipt.invoiceStatus).toBe("PARTIALLY_INVOICED");
   });
 
+  it("labels quantities with the base unit (what the receipt counts in), not the unit the order was entered in", () => {
+    const withBase = toInvoiceableReceipt(
+      { ...view, lines: [{ ...view.lines[0]!, productId: "p-1", uomCode: "CTN" }] } as typeof view,
+      { "p-1": "pcs" },
+    );
+    expect(withBase.lines[0]!.uomCode).toBe("pcs");
+    expect(toInvoiceableReceipt(view).lines[0]!.uomCode).toBe("");
+  });
+
   it("only a receipt not yet or only partly invoiced can be billed", () => {
     expect(canInvoiceStatus("NOT_INVOICED")).toBe(true);
     expect(canInvoiceStatus("PARTIALLY_INVOICED")).toBe(true);

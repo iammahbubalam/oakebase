@@ -130,10 +130,14 @@ export function salesInvoiceFormTotal(lines: readonly InvoiceLineValues[]): stri
   );
 }
 
-/** The request: customer and branch come from the delivery; only billed rows are sent, with the price shown. */
+/**
+ * The request: customer and branch come from the delivery; only billed rows are sent. A price the user did not change
+ * is **not sent**: the backend then bills the order's own quote (3 dozen at 100 is 300.0000), whereas the pre-filled
+ * price is the quote per *base* unit, rounded (36 x 8.3333 is 299.9988). A changed price is sent, per base unit.
+ */
 export function toRecordSalesInvoiceRequest(
   values: SalesInvoiceFormValues,
-  delivery: { customerId: string; branchId: string },
+  delivery: { customerId: string; branchId: string; lines: readonly Pick<InvoiceableLine, "unitPrice">[] },
   organizationId: string,
   timeZone: string | null,
 ): EveryField<RecordSalesInvoiceRequest> {
@@ -143,16 +147,18 @@ export function toRecordSalesInvoiceRequest(
     customerId: delivery.customerId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
-    lines: values.lines.flatMap((line) =>
-      billed(line)
-        ? [
-            {
-              deliveryLineId: line.deliveryLineId,
-              quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
-              unitPrice: formatDecimal(parseDecimal(line.unitPrice.trim(), MONEY_SCALE), MONEY_SCALE),
-            },
-          ]
-        : [],
-    ),
+    lines: values.lines.flatMap((line, index) => {
+      if (!billed(line)) return [];
+      const price = formatDecimal(parseDecimal(line.unitPrice.trim(), MONEY_SCALE), MONEY_SCALE);
+      const quoted = delivery.lines[index]?.unitPrice;
+      const unchanged = quoted !== undefined && compareDecimals(price, quoted, MONEY_SCALE) === 0;
+      return [
+        {
+          deliveryLineId: line.deliveryLineId,
+          quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
+          ...(unchanged ? {} : { unitPrice: price }),
+        },
+      ];
+    }),
   };
 }

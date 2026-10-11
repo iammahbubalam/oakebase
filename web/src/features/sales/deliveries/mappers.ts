@@ -1,3 +1,4 @@
+import { baseUnitCode, type BaseUnitCodes } from "@/domain/units";
 import { QUANTITY_SCALE, compareDecimals, subtractDecimals } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 import type { SalesOrder } from "../orders/mappers";
@@ -39,6 +40,7 @@ export type DeliverableLine = {
   id: string;
   productCode: string;
   productName: string;
+  /** The product's base unit (quantities here are in it, not in the unit the order was entered in); "" if unknown. */
   uomCode: string;
   ordered: string;
   delivered: string;
@@ -52,7 +54,7 @@ export function remainingToDeliver(line: SalesOrder["lines"][number]): string {
 }
 
 /** The lines of an order that can still be delivered (remaining above zero), in order. */
-export function toDeliverableLines(order: SalesOrder): DeliverableLine[] {
+export function toDeliverableLines(order: SalesOrder, baseUnits: BaseUnitCodes): DeliverableLine[] {
   return order.lines.flatMap((line) => {
     const remaining = remainingToDeliver(line);
     if (compareDecimals(remaining, "0", QUANTITY_SCALE) <= 0) return [];
@@ -61,7 +63,7 @@ export function toDeliverableLines(order: SalesOrder): DeliverableLine[] {
         id: line.id,
         productCode: line.productCode,
         productName: line.productName,
-        uomCode: line.uomCode,
+        uomCode: baseUnitCode(baseUnits, line.productId),
         ordered: line.orderedQuantity,
         delivered: line.deliveredQuantity,
         remaining,

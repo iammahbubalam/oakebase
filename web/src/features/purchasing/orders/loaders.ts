@@ -1,5 +1,6 @@
 import "server-only";
-import { loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
+import type { WithBaseUnits } from "@/domain/units";
 import { loadBranches } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -52,7 +53,7 @@ export async function loadPurchaseOrdersScreen(
 export async function loadPurchaseOrderDetail(
   organizationId: string,
   id: string,
-): Promise<PurchaseOrderDetail> {
+): Promise<WithBaseUnits<PurchaseOrderDetail>> {
   const view = await unwrap(
     serverApi.GET("/api/v1/purchase-orders/{id}", {
       params: { path: { id } },
@@ -64,7 +65,8 @@ export async function loadPurchaseOrderDetail(
       message: "Purchase order not found",
     });
   }
-  return toPurchaseOrderDetail(view);
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return { ...toPurchaseOrderDetail(view), baseUnits };
 }
 
 /** What the new-order form offers: every branch, active supplier and active product, read whole. */

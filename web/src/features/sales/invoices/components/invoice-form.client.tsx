@@ -164,6 +164,7 @@ export function SalesInvoiceForm({
                     label="Unit price"
                     labelClassName="md:sr-only"
                     error={rowErrors?.unitPrice?.message}
+                    description={line.uomCode ? `per ${line.uomCode}` : undefined}
                   >
                     {(field) => (
                       <Input

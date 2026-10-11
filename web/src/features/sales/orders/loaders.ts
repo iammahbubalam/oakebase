@@ -1,5 +1,5 @@
 import "server-only";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes, loadProductOptions } from "@/features/catalog/server";
 import { loadCustomerOptions } from "@/features/customer/server";
 import { loadBranches, loadWarehouses } from "@/features/organization/server";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
 import { salesOrdersKeys } from "./keys";
+import type { WithBaseUnits } from "@/domain/units";
 import { toSalesOrderDetail, toSalesOrderRow, type SalesOrderDetail, type SalesOrderRow } from "./mappers";
 import type { SalesOrderFilters } from "./schemas";
 
@@ -46,7 +47,10 @@ export async function loadSalesOrdersScreen(
 }
 
 /** One order; another organization's order is "not found" here (rule F5). */
-export async function loadSalesOrderDetail(organizationId: string, id: string): Promise<SalesOrderDetail> {
+export async function loadSalesOrderDetail(
+  organizationId: string,
+  id: string,
+): Promise<WithBaseUnits<SalesOrderDetail>> {
   const view = await unwrap(
     serverApi.GET("/api/v1/sales-orders/{id}", {
       params: { path: { id } },
@@ -55,7 +59,8 @@ export async function loadSalesOrderDetail(organizationId: string, id: string): 
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, { code: "SALES.SALES_ORDER_NOT_FOUND", message: "Sales order not found" });
   }
-  return toSalesOrderDetail(view);
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return { ...toSalesOrderDetail(view), baseUnits };
 }
 
 export type DueDelivery = components["schemas"]["DueDeliveryResponse"];

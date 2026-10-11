@@ -5,6 +5,7 @@ import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
+import { loadBaseUnitCodes } from "@/features/catalog/server";
 import { toSalesOrderDetail, toSalesOrderRow, type SalesOrderRow } from "../orders/mappers";
 import { deliveriesKeys } from "./keys";
 import {
@@ -54,7 +55,8 @@ export async function loadDeliveryDetail(organizationId: string, id: string) {
       params: { query: { organizationId, salesOrderId: view.salesOrderId, cursor, limit: 200 } },
     }),
   );
-  return { delivery: toDeliveryDetail(view), reversal: reversalLinkOf(view, siblings) };
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return { delivery: toDeliveryDetail(view), reversal: reversalLinkOf(view, siblings), baseUnits };
 }
 
 /** The orders goods can still be delivered against: CONFIRMED and PARTIALLY_DELIVERED, oldest first. */
@@ -81,5 +83,6 @@ export async function loadDeliverContext(organizationId: string, salesOrderId: s
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, { code: "SALES.SALES_ORDER_NOT_FOUND", message: "Sales order not found" });
   }
-  return { order: toSalesOrderDetail(view), lines: toDeliverableLines(view) };
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return { order: toSalesOrderDetail(view), lines: toDeliverableLines(view, baseUnits) };
 }

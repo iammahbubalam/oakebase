@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQuantity } from "@/domain/quantity";
+import { baseUnitCode, type BaseUnitCodes } from "@/domain/units";
 import { orgPath } from "@/lib/url/org-path";
 import { DELIVERY_INVOICE_STATUS_LABELS, canInvoiceDeliveryStatus } from "../../invoices/mappers";
 import type { DeliveryDetail, ReversalLink } from "../mappers";
@@ -16,6 +17,7 @@ import { ReverseDeliveryButton } from "./reverse-delivery-button.client";
 export function DeliveryDetailView({
   delivery,
   reversal,
+  baseUnits,
   organizationId,
   orgSlug,
   timeZone,
@@ -24,6 +26,8 @@ export function DeliveryDetailView({
 }: {
   delivery: DeliveryDetail;
   reversal: ReversalLink;
+  /** Base-unit codes: delivered quantities are in the base unit, not the unit the order was entered in. */
+  baseUnits: BaseUnitCodes;
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
@@ -149,7 +153,7 @@ export function DeliveryDetailView({
                     <div className="font-mono text-xs text-muted-foreground">{line.productCode}</div>
                   </TableCell>
                   <TableCell className="text-right font-semibold">
-                    {formatQuantity(line.quantity, line.uomCode)}
+                    {formatQuantity(line.quantity, baseUnitCode(baseUnits, line.productId))}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {line.batchId ? line.batchId.slice(-8) : "—"}

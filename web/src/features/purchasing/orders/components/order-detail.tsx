@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/patterns/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQuantity } from "@/domain/quantity";
+import { baseUnitCode, type WithBaseUnits } from "@/domain/units";
 import { orgPath } from "@/lib/url/org-path";
 import { canReceiveStatus } from "../commands";
 import { PO_STATUS, purchaseOrderLineTotal, purchaseOrderTotal, type PurchaseOrderDetail } from "../mappers";
@@ -27,7 +28,7 @@ export function PurchaseOrderDetail({
   canManage,
   canReceive,
 }: {
-  order: PurchaseOrderDetail;
+  order: WithBaseUnits<PurchaseOrderDetail>;
   organizationId: string;
   orgSlug: string;
   currency: string | null;
@@ -111,10 +112,10 @@ export function PurchaseOrderDetail({
                     <div className="font-mono text-xs text-muted-foreground">{line.productCode}</div>
                   </TableCell>
                   <TableCell className="text-right">
-                    {formatQuantity(line.orderedQuantity, line.uomCode)}
+                    {formatQuantity(line.orderedQuantity, baseUnitCode(order.baseUnits, line.productId))}
                   </TableCell>
                   <TableCell className="text-right">
-                    {formatQuantity(line.receivedQuantity, line.uomCode)}
+                    {formatQuantity(line.receivedQuantity, baseUnitCode(order.baseUnits, line.productId))}
                   </TableCell>
                   <TableCell className="text-right">
                     <MoneyText amount={line.unitCost} currency={currency} />

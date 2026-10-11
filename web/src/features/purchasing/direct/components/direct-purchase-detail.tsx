@@ -1,6 +1,7 @@
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { MoneyText } from "@/components/patterns/money-text";
 import { formatQuantity } from "@/domain/quantity";
+import { baseUnitCode, type WithBaseUnits } from "@/domain/units";
 import { DetailSection, DetailField } from "@/components/patterns/detail-section";
 import { BanknoteIcon } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +21,7 @@ export function DirectPurchaseDetailView({
   timeZone,
   canPay,
 }: {
-  directPurchase: DirectPurchaseDetail;
+  directPurchase: WithBaseUnits<DirectPurchaseDetail>;
   orgSlug: string;
   currency: string | null;
   timeZone: string | null;
@@ -96,8 +97,10 @@ export function DirectPurchaseDetailView({
                 <TableRow key={line.id}>
                   <TableCell>{line.lineNo}</TableCell>
                   <TableCell className="font-medium">{line.productName}</TableCell>
-                  <TableCell>{line.uomCode}</TableCell>
-                  <TableCell>{formatQuantity(line.quantity, line.uomCode)}</TableCell>
+                  <TableCell>{baseUnitCode(directPurchase.baseUnits, line.productId)}</TableCell>
+                  <TableCell>
+                    {formatQuantity(line.quantity, baseUnitCode(directPurchase.baseUnits, line.productId))}
+                  </TableCell>
                   <TableCell className="text-right">
                     <MoneyText amount={line.unitCost} currency={currency} />
                   </TableCell>

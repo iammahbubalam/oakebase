@@ -1,7 +1,7 @@
 import "server-only";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes, loadBaseUnitsOf, loadProductOptions } from "@/features/catalog/server";
 import { loadWarehouses } from "@/features/organization/server";
 import { toPurchaseOrderDetail, toPurchaseOrderRow, type PurchaseOrderRow } from "../orders/mappers";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -85,7 +85,8 @@ export async function loadGoodsReceiptDetail(organizationId: string, id: string)
       params: { query: { organizationId, purchaseOrderId: view.purchaseOrderId, cursor, limit: 200 } },
     }),
   );
-  return { receipt: toGoodsReceiptDetail(view), reversal: reversalLinkOf(view, siblings) };
+  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  return { receipt: toGoodsReceiptDetail(view), reversal: reversalLinkOf(view, siblings), baseUnits };
 }
 
 /** The orders goods can still be received against: APPROVED and PARTIALLY_RECEIVED, oldest first. */
@@ -120,10 +121,18 @@ export async function loadReceiveContext(organizationId: string, purchaseOrderId
       message: "Purchase order not found",
     });
   }
+  const baseUnits = await loadBaseUnitsOf(view.lines.map((line) => line.productId));
   const tracked = new Set(products.filter((p) => p.batchTracked).map((p) => p.id));
   return {
     order: toPurchaseOrderDetail(view),
-    lines: toReceivableLines(view, (productId) => tracked.has(productId)),
+    lines: toReceivableLines(
+      view,
+      (productId) => tracked.has(productId),
+      (productId) => {
+        const unit = baseUnits.get(productId);
+        return unit && { uomId: unit.uomId, code: unit.code };
+      },
+    ),
     warehouses: warehouses.map((w) => ({ id: w.id, code: w.code, name: w.name })),
   };
 }

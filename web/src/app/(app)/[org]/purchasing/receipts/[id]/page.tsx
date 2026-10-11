@@ -29,7 +29,7 @@ export default async function GoodsReceiptDetailRoute({
 
   const loaded = await attempt(() => loadGoodsReceiptDetail(organization.id, id));
   if (!loaded.ok) return <ErrorState error={loaded.error} />;
-  const { receipt, reversal } = loaded.data;
+  const { receipt, reversal, baseUnits } = loaded.data;
 
   return (
     <>
@@ -38,6 +38,7 @@ export default async function GoodsReceiptDetailRoute({
         timeZone={organization.timezone}
         receipt={receipt}
         reversal={reversal}
+        baseUnits={baseUnits}
         organizationId={organization.id}
         orgSlug={organization.slug}
         canReceive={canReceiveAt(session, organization.id, receipt.warehouseId)}

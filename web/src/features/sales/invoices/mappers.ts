@@ -1,3 +1,4 @@
+import { baseUnitCode, type BaseUnitCodes } from "@/domain/units";
 import type { StatusMeta } from "@/domain/status";
 import {
   MONEY_SCALE,
@@ -72,6 +73,7 @@ export type InvoiceableLine = {
   id: string;
   productCode: string;
   productName: string;
+  /** The product's base unit (quantities and the price are per base unit); "" if unknown. */
   uomCode: string;
   /** What is still unbilled on the line (delivered minus already invoiced): the pre-fill and the limit. */
   quantity: string;
@@ -100,6 +102,7 @@ export type InvoiceableDelivery = {
 export function toInvoiceableDelivery(
   view: Delivery,
   priceOf: (salesOrderLineId: string) => string,
+  baseUnits: BaseUnitCodes,
 ): InvoiceableDelivery {
   return {
     id: view.id,
@@ -118,7 +121,7 @@ export function toInvoiceableDelivery(
         id: line.id,
         productCode: line.productCode,
         productName: line.productName,
-        uomCode: line.uomCode,
+        uomCode: baseUnitCode(baseUnits, line.productId),
         quantity: subtractDecimals(line.quantity, line.billedQuantity, QUANTITY_SCALE),
         delivered: line.quantity,
         unitPrice: priceOf(line.salesOrderLineId),
