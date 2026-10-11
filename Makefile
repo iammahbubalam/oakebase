@@ -164,8 +164,8 @@ doctor: ## Check that the local toolchain is usable
 # Two complete, independent stacks, each with its own env files, database, ports and logs:
 #
 #              backend   web     database         env files
-#   dev        :8080     :3100   oakebase_web_fe2 env/backend.dev.env  env/web.dev.env
-#   prod       :8081     :3200   oakebase_prod    env/backend.prod.env env/web.prod.env
+#   dev        :8080     :3001   oakebase_web_fe2 env/backend.dev.env  env/web.dev.env
+#   prod       :8081     :3002   oakebase_prod    env/backend.prod.env env/web.prod.env
 #
 # The env files are real, not templates — edit them, then `make restart-dev` / `make restart-prod`.
 # Process ids, logs and the jar each stack runs live in .run/ (git-ignored).

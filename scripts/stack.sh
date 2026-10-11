@@ -67,7 +67,7 @@ JWT_REFRESH_TTL=P30D
 BOOTSTRAP_ADMIN_USERNAME=admin
 BOOTSTRAP_ADMIN_PASSWORD=$dev_admin_pw
 # Browser origins allowed to call the API (the dev web app).
-CORS_ORIGINS=http://localhost:3100
+CORS_ORIGINS=http://localhost:3001
 EOF
   write_if_missing "$ENV_DIR/backend.prod.env" <<EOF
 # Backend — PRODUCTION profile. Loaded by scripts/stack.sh (make prod / make be-prod).
@@ -91,19 +91,19 @@ JWT_ACCESS_TTL=PT15M
 JWT_REFRESH_TTL=P30D
 BOOTSTRAP_ADMIN_USERNAME=admin
 BOOTSTRAP_ADMIN_PASSWORD=$prod_admin_pw
-CORS_ORIGINS=http://localhost:3200
+CORS_ORIGINS=http://localhost:3002
 EOF
   write_if_missing "$ENV_DIR/web.dev.env" <<EOF
 # Web — DEVELOPMENT (next dev). Loaded by scripts/stack.sh.
 # Where the dev backend runs (server-side only; the browser goes through the web app's proxy).
 OAKEBASE_API_URL=http://localhost:8080
 # 3000 is left free for other projects.
-WEB_PORT=3100
+WEB_PORT=3001
 EOF
   write_if_missing "$ENV_DIR/web.prod.env" <<EOF
 # Web — PRODUCTION (next build + next start). Loaded by scripts/stack.sh.
 OAKEBASE_API_URL=http://localhost:8081
-WEB_PORT=3200
+WEB_PORT=3002
 # enforce (default) or report-only for the Content-Security-Policy.
 CSP_MODE=enforce
 EOF
