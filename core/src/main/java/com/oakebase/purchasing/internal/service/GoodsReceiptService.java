@@ -18,6 +18,7 @@ import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.audit.AuditLog;
+import com.oakebase.purchasing.api.type.InvoiceStatus;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
@@ -56,6 +57,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.purchasing.internal.error.PurchasingError.GOODS_RECEIPT_ALREADY_INVOICED;
@@ -313,7 +315,8 @@ public class GoodsReceiptService {
      */
     @Transactional(readOnly = true)
     public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
-                                   UUID purchaseOrderId, Instant from, Instant to, String cursor, int limit) {
+                                   UUID purchaseOrderId, Instant from, Instant to,
+                                   Set<InvoiceStatus> invoiceStatus, String cursor, int limit) {
         // With warehouseId, READ there is enough (core plan 19f.3); without it, the organization's.
         ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
         if (!authorization.has(PurchasingPermission.READ, scope)) {
@@ -321,7 +324,7 @@ public class GoodsReceiptService {
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.goods_receipt", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId, "supplier_id", supplierId, "purchase_order_id", purchaseOrderId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                filters(branchId, warehouseId, supplierId, purchaseOrderId, invoiceStatus), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, GoodsReceipt> byId = new HashMap<>();
         goodsReceipts.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
@@ -330,6 +333,34 @@ public class GoodsReceiptService {
     }
 
     private static final String LIST_TAG = "goods-receipts";
+
+    /**
+     * {@code invoiceStatus} of a goods receipt as SQL, over {@code purchasing} tables only — so unlike
+     * payment status it filters the page directly and pages stay full. Must agree with
+     * {@link Billing#statusOf} (a test lists every state both ways).
+     */
+    private static final String INVOICE_BY_STATUS_SQL = """
+            (CASE
+               WHEN reversal_of_id IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM purchasing.goods_receipt r WHERE r.reversal_of_id = goods_receipt.id) THEN 'NOT_BILLABLE'
+               WHEN NOT EXISTS (SELECT 1 FROM purchasing.goods_receipt_line gl
+                                JOIN purchasing.supplier_invoice_line il ON il.goods_receipt_line_id = gl.id
+                                WHERE gl.goods_receipt_id = goods_receipt.id) THEN 'NOT_INVOICED'
+               WHEN EXISTS (SELECT 1 FROM purchasing.goods_receipt_line gl
+                            WHERE gl.goods_receipt_id = goods_receipt.id
+                              AND gl.quantity > (SELECT COALESCE(SUM(il.quantity), 0) FROM purchasing.supplier_invoice_line il
+                                                 WHERE il.goods_receipt_line_id = gl.id)) THEN 'PARTIALLY_INVOICED'
+               ELSE 'INVOICED' END) = ANY (string_to_array(?, ','))""";
+
+    private static List<DocumentKeyset.Condition> filters(UUID branchId, UUID warehouseId, UUID supplierId,
+                                                          UUID purchaseOrderId, Set<InvoiceStatus> invoiceStatus) {
+        List<DocumentKeyset.Condition> conditions = DocumentKeyset.filters("branch_id", branchId,
+                "warehouse_id", warehouseId, "supplier_id", supplierId, "purchase_order_id", purchaseOrderId);
+        conditions.add(new DocumentKeyset.Condition(INVOICE_BY_STATUS_SQL,
+                invoiceStatus == null || invoiceStatus.isEmpty() ? null
+                        : invoiceStatus.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","))));
+        return conditions;
+    }
 
 
     // ---------------------------------------------------------------- helpers
@@ -420,20 +451,60 @@ public class GoodsReceiptService {
             receipt.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         PurchasingLabels.Labels names = request.resolve();
+        Billing billing = billingOf(page);
         return page.stream().map(receipt -> {
             SupplierSummary supplier = names.supplier(receipt.getSupplierId());
             List<GoodsReceiptLineResponse> lines = receipt.getLines().stream().map(line -> {
                 ProductSummary product = names.product(line.getProductId());
                 return new GoodsReceiptLineResponse(line.getId(), line.getPurchaseOrderLineId(), line.getLineNo(),
                         line.getProductId(), product.code(), product.name(), line.getUomId(),
-                        names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(), line.getUnitCost());
+                        names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(),
+                        billing.billed(line), line.getUnitCost());
             }).toList();
             return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
                     receipt.getBranchId(), names.branch(receipt.getBranchId()).code(),
                     receipt.getWarehouseId(), names.warehouse(receipt.getWarehouseId()).code(),
                     receipt.getSupplierId(), supplier.code(), supplier.name(),
                     receipt.getPurchaseOrderId(), receipt.getGrnNo(), receipt.getReversalOfId(),
-                    receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), lines);
+                    receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), billing.statusOf(receipt), lines);
         }).toList();
+    }
+
+    /** What the supplier invoices have billed against a page's receipt lines, and which receipts can
+     *  never be billed — two queries for the whole page (core plan 21f). */
+    private Billing billingOf(List<GoodsReceipt> page) {
+        List<UUID> lineIds = page.stream().flatMap(r -> r.getLines().stream()).map(GoodsReceiptLine::getId).toList();
+        Map<UUID, BigDecimal> billed = new HashMap<>();
+        Set<UUID> reversed = Set.of();
+        if (!lineIds.isEmpty()) {
+            for (Object[] row : invoiceLines.sumQuantityByGoodsReceiptLineIds(lineIds)) {
+                billed.put((UUID) row[0], (BigDecimal) row[1]);
+            }
+            reversed = goodsReceipts.findReversedAmong(page.stream().map(GoodsReceipt::getId).toList());
+        }
+        return new Billing(billed, reversed);
+    }
+
+    private record Billing(Map<UUID, BigDecimal> billedByLine, Set<UUID> reversedReceipts) {
+
+        BigDecimal billed(GoodsReceiptLine line) {
+            return billedByLine.getOrDefault(line.getId(), BigDecimal.ZERO);
+        }
+
+        /** Mirrors {@code INVOICE_BY_STATUS_SQL}: a reversed receipt and its reversal are never billable. */
+        InvoiceStatus statusOf(GoodsReceipt receipt) {
+            if (reversedReceipts.contains(receipt.getId()) || receipt.getReversalOfId() != null) {
+                return InvoiceStatus.NOT_BILLABLE;
+            }
+            boolean any = false;
+            boolean complete = true;
+            for (GoodsReceiptLine line : receipt.getLines()) {
+                BigDecimal billed = billed(line);
+                any |= billed.signum() > 0;
+                complete &= billed.compareTo(line.getQuantity()) >= 0;
+            }
+            return !any ? InvoiceStatus.NOT_INVOICED
+                    : complete ? InvoiceStatus.INVOICED : InvoiceStatus.PARTIALLY_INVOICED;
+        }
     }
 }

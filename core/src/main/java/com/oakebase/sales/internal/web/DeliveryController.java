@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web;
 
+import com.oakebase.sales.api.type.InvoiceStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -90,9 +92,10 @@ class DeliveryController {
                                       @RequestParam(required = false) UUID salesOrderId,
                                       @RequestParam(required = false) Instant from,
                                       @RequestParam(required = false) Instant to,
+                                      @RequestParam(required = false) Set<InvoiceStatus> invoiceStatus,
                                       @RequestParam(required = false) String cursor,
                                       @RequestParam(defaultValue = "50") int limit) {
-        return deliveries.list(organizationId, branchId, warehouseId, customerId, salesOrderId, from, to, cursor, limit);
+        return deliveries.list(organizationId, branchId, warehouseId, customerId, salesOrderId, from, to, invoiceStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

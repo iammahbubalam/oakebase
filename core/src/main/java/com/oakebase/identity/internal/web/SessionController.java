@@ -8,8 +8,11 @@ import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.service.RefreshTokenService;
 import com.oakebase.identity.internal.service.UserService;
 import com.oakebase.platform.api.error.DomainException;
+import com.oakebase.platform.api.security.AuthenticatedPrincipal;
 import com.oakebase.platform.api.security.AuthorizationService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,7 +51,7 @@ class SessionController {
     /** The caller's own live sessions. Needs no permission: this is their own account. */
     @GetMapping("/me/sessions")
     List<SessionView> mySessions() {
-        return view(sessions.liveSessions(authorization.current().id()));
+        return view(sessions.liveSessions(authorization.current().id()), currentSessionId());
     }
 
     /**
@@ -89,11 +92,21 @@ class SessionController {
         return new RevocationView(users.revokeSessions(organizationId, accountId));
     }
 
-    private static List<SessionView> view(List<RefreshToken> tokens) {
+    /**
+     * The sign-in session the presented access token was minted for, or {@code null} for a token
+     * that carries none (issued before sessions were named in it — it expires within minutes).
+     */
+    private static @Nullable UUID currentSessionId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getDetails() instanceof AuthenticatedPrincipal principal
+                ? principal.sessionId() : null;
+    }
+
+    private static List<SessionView> view(List<RefreshToken> tokens, @Nullable UUID currentSession) {
         return tokens.stream()
                 .map(token -> new SessionView(token.getId(), token.getDeviceLabel(),
                         token.getIpLastSeen(), token.getIssuedAt(), token.getLastUsedAt(),
-                        token.getExpiresAt()))
+                        token.getExpiresAt(), token.getFamilyId().equals(currentSession)))
                 .toList();
     }
 
@@ -102,9 +115,12 @@ class SessionController {
      *
      * <p>Carries no token hash, no device id hash and no family id. Someone reading their own
      * session list has no use for any of them, and a response is a place where things leak.
+     *
+     * @param current whether this is the session the request itself is signed in with — ending it
+     *                signs the caller out
      */
     record SessionView(UUID id, @Nullable String device, @Nullable String lastSeenFrom, Instant signedInAt,
-                       @Nullable Instant lastUsedAt, Instant expiresAt) {
+                       @Nullable Instant lastUsedAt, Instant expiresAt, boolean current) {
     }
 
     record RevocationView(int sessionsEnded) {

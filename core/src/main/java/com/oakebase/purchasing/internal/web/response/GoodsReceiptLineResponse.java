@@ -9,5 +9,5 @@ import java.util.UUID;
 public record GoodsReceiptLineResponse(
         UUID id, UUID purchaseOrderLineId, short lineNo, UUID productId, Code productCode, String productName, UUID uomId, Code uomCode,
         /* null for an untracked product — the nil-uuid sentinel never crosses this boundary. */
-        @Nullable UUID batchId, BigDecimal quantity, BigDecimal unitCost) {
+        @Nullable UUID batchId, BigDecimal quantity, BigDecimal billedQuantity, BigDecimal unitCost) {
 }

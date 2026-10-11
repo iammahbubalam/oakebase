@@ -2,6 +2,8 @@ package com.oakebase.identity;
 
 import com.jayway.jsonpath.JsonPath;
 import com.oakebase.platform.api.security.PasswordHasher;
+import com.oakebase.platform.api.security.PrincipalType;
+import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +46,9 @@ class RefreshTokenIT extends AbstractIntegrationTest {
 
     @Autowired
     private PasswordHasher passwords;
+
+    @Autowired
+    private TokenIssuer tokens;
 
     private String createAccount() {
         String username = UniqueCode.username("user");
@@ -444,6 +450,55 @@ class RefreshTokenIT extends AbstractIntegrationTest {
             assertThat(body)
                     .as("a session list has no use for hashes, and a response is where things leak")
                     .doesNotContain("tokenHash", "deviceIdHash", "familyId", "token_hash");
+        }
+
+        @Test
+        @DisplayName("exactly one session is marked current: the one the access token was minted for, also after a refresh")
+        void marksTheCallersOwnSession() throws Exception {
+            String username = createAccount();
+            String desktop = loginAs(username, "desktop");
+            String phoneLogin = mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON).header("X-Device-Id", "phone")
+                            .content("""
+                                    {"username": "%s", "password": "%s"}
+                                    """.formatted(username, PASSWORD)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            // A refresh rotates the token row (a new id) but not the session: the new access token
+            // must still point at the phone's session.
+            String refreshed = refresh(JsonPath.read(phoneLogin, "$.refreshToken"), "phone").andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            for (String access : List.of(JsonPath.<String>read(phoneLogin, "$.accessToken"),
+                    JsonPath.<String>read(refreshed, "$.accessToken"))) {
+                String body = mvc.perform(org.springframework.test.web.servlet.request
+                                .MockMvcRequestBuilders.get("/api/v1/me/sessions")
+                                .header("Authorization", "Bearer " + access))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                List<Boolean> current = JsonPath.read(body, "$[*].current");
+                assertThat(current).hasSize(2).containsOnlyOnce(true);
+                assertThat(JsonPath.<List<String>>read(body, "$[?(@.current == true)].id"))
+                        .containsExactly(jdbc.queryForObject("""
+                                SELECT t.id::text FROM identity.refresh_token t
+                                JOIN identity.account a ON a.id = t.account_id
+                                WHERE a.username = ? AND t.revoked_at IS NULL
+                                  AND t.device_id_hash = encode(sha256('phone'::bytea), 'hex')
+                                """, String.class, username));
+            }
+            assertThat(desktop).isNotBlank();
+        }
+
+        @Test
+        @DisplayName("an access token with no session marks nothing current")
+        void noSessionNoCurrent() throws Exception {
+            String username = createAccount();
+            loginAs(username, "phone");
+            UUID account = jdbc.queryForObject("SELECT id FROM identity.account WHERE username = ?", UUID.class, username);
+            String sessionless = tokens.issue(PrincipalType.STAFF, account); // no sid claim
+            String body = mvc.perform(org.springframework.test.web.servlet.request
+                            .MockMvcRequestBuilders.get("/api/v1/me/sessions")
+                            .header("Authorization", "Bearer " + sessionless))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(JsonPath.<List<Boolean>>read(body, "$[*].current")).doesNotContain(true);
         }
 
         @Test

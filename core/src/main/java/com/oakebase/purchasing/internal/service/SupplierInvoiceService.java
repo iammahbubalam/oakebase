@@ -8,6 +8,7 @@ import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
 import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.TaxCodeView;
+import com.oakebase.purchasing.api.type.PaymentStatus;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -51,11 +52,13 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.purchasing.internal.error.PurchasingError.DUE_DATE_UNRESOLVABLE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.DUPLICATE_SUPPLIER_INVOICE_NO;
 import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_LINE_NOT_FOUND;
+import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_LINE_NOT_INVOICEABLE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED;
 import static com.oakebase.purchasing.internal.error.PurchasingError.SUPPLIER_INVOICE_NOT_FOUND;
 import static com.oakebase.purchasing.internal.error.PurchasingError.TAX_CODE_INACTIVE;
@@ -170,6 +173,15 @@ public class SupplierInvoiceService {
                 // simply isn't there.
                 throw DomainException.notFound(GRN_LINE_NOT_FOUND, "goods receipt line", grnLineId);
             }
+            // Neither half of a reversal pair may be billed (the mirror of sales' rule, found by the
+            // 21f probe: a reversed receipt could still be invoiced, posting AP for returned goods).
+            UUID receiptId = grnLine.getGoodsReceiptId();
+            boolean isReversal = goodsReceipts.findById(receiptId).map(r -> r.getReversalOfId() != null).orElse(false);
+            if (isReversal || goodsReceipts.existsByReversalOfId(receiptId)) {
+                throw new DomainException(GRN_LINE_NOT_INVOICEABLE,
+                        "goods receipt line " + grnLineId + "'s receipt has been reversed, or is itself a "
+                                + "reversal, and cannot be billed");
+            }
             lockedLines.put(grnLineId, grnLine);
         }
 
@@ -255,18 +267,41 @@ public class SupplierInvoiceService {
      */
     @Transactional(readOnly = true)
     public CursorPage<SupplierInvoiceResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
-                                   String cursor, int limit) {
+                                   Set<PaymentStatus> paymentStatus, String cursor, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
+        if (paymentStatus != null && !paymentStatus.isEmpty()) {
+            // Payment status lives in the ledger, so rows are read in chunks and filtered (core plan 21e).
+            DocumentKeyset.Filtered filtered = DocumentKeyset.pageKeeping(jdbc, "purchasing.supplier_invoice", organizationId,
+                    DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, cursor, LIST_TAG, size,
+                    chunk -> withStatus(chunk, paymentStatus));
+            return respond(filtered.rows(), filtered.nextCursor());
+        }
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_invoice", organizationId,
                 DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        return respond(kept, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private CursorPage<SupplierInvoiceResponse> respond(List<DocumentKeyset.Row> kept, String nextCursor) {
+        List<SupplierInvoice> documents = invoices.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList());
         Map<UUID, SupplierInvoice> byId = new HashMap<>();
-        invoices.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
-        List<SupplierInvoiceResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
-        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+        documents.forEach(d -> byId.put(d.getId(), d));
+        return new CursorPage<>(toResponses(kept.stream().map(r -> byId.get(r.id())).toList()), nextCursor);
+    }
+
+    /** The rows of one chunk whose live payment status is among {@code wanted} — one ledger read. */
+    private List<DocumentKeyset.Row> withStatus(List<DocumentKeyset.Row> chunk, Set<PaymentStatus> wanted) {
+        Map<UUID, SupplierInvoice> byId = new HashMap<>();
+        invoices.findAllWithLinesByIdIn(chunk.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(d -> byId.put(d.getId(), d));
+        Map<UUID, BigDecimal> totals = new HashMap<>();
+        byId.values().forEach(d -> totals.put(d.getId(),
+                d.netTotal().add(d.taxTotal()).setScale(MONEY_SCALE, RoundingMode.HALF_UP)));
+        Map<UUID, PaymentSummary> payments = paymentStatusReader.summarizeAll(PaidDocumentType.SUPPLIER_INVOICE, totals);
+        return chunk.stream().filter(r -> wanted.contains(payments.get(r.id()).status())).toList();
     }
 
     private static final String LIST_TAG = "supplier-invoices";

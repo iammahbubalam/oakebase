@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 208 | 13 |
+| 209 | 13 |
 
 ## ACCOUNTING
 
@@ -204,6 +204,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED` | conflict | At least one line of this goods receipt has already been billed on a supplier invoice — reversing it now would leave GRNI and accounts payable dangling for goods that no longer exist. Correct the invoice first, or use a manual adjusting entry. |
 | `PURCHASING.GOODS_RECEIPT_ALREADY_REVERSED` | conflict | This goods receipt has already been reversed. |
 | `PURCHASING.GRN_LINE_NOT_FOUND` | not_found | No line with that id exists on this goods receipt. |
+| `PURCHASING.GRN_LINE_NOT_INVOICEABLE` | conflict | This goods receipt line cannot be billed — its receipt has been reversed, or is itself a reversal, so the goods it represents went back to the supplier or never arrived. |
 | `PURCHASING.GRN_NOT_FOUND` | not_found | No goods receipt exists with that id, or it is outside your scope. |
 | `PURCHASING.INVOICE_COST_MISMATCH` | conflict | This invoice line's unit cost does not match its goods receipt line's own unit cost — GRNI can only clear if the two agree. A genuine price change is a new document (a goods receipt reversal, or a manual adjusting entry), not this. |
 | `PURCHASING.INVOICE_EXCEEDS_RECEIPT` | conflict | This invoice line bills more than its goods receipt line still has unbilled. |

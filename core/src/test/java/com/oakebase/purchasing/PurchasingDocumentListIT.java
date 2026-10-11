@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -212,6 +213,73 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("goods receipts say how much is billed and whether anything is left to invoice; the list filters on it (shared board F-006)")
+    void receiptsCarryInvoiceStatus() throws Exception {
+        UUID branch = jdbc.queryForObject("SELECT id FROM organization.branch WHERE organization_id = ?", UUID.class, org);
+        UUID warehouse = jdbc.queryForObject("SELECT id FROM organization.warehouse WHERE organization_id = ?", UUID.class, org);
+        UUID product = jdbc.queryForObject("SELECT id FROM catalog.product WHERE organization_id = ?", UUID.class, org);
+        UUID uom = jdbc.queryForObject("SELECT base_uom_id FROM catalog.product WHERE id = ?", UUID.class, product);
+        JsonNode po = send(post("/api/v1/purchase-orders").header("Idempotency-Key", key()), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","occurredAt":"%s",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":9,"unitCost":50.0000}]}"""
+                .formatted(org, branch, farm, at(5), product, uom));
+        String poId = po.get("id").stringValue();
+        String poLine = po.get("lines").get(0).get("id").stringValue();
+        mvc.perform(post("/api/v1/purchase-orders/" + poId + "/approve").header(HttpHeaders.AUTHORIZATION, bearer)
+                .header("Idempotency-Key", key())).andReturn();
+        JsonNode part = receive(poId, poLine, warehouse, uom, 4, 6);
+        JsonNode plain = receive(poId, poLine, warehouse, uom, 3, 7);
+        JsonNode reversed = receive(poId, poLine, warehouse, uom, 2, 8);
+        JsonNode reversal = send(post("/api/v1/goods-receipts/" + idOf(reversed) + "/reverse").header("Idempotency-Key", key()),
+                "{\"occurredAt\":\"%s\"}".formatted(at(9)));
+        send(post("/api/v1/supplier-invoices").header("Idempotency-Key", key()), """
+                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                 "invoiceDate":"%s","dueDate":"%s","occurredAt":"%s",
+                 "lines":[{"goodsReceiptLineId":"%s","quantity":3,"unitCost":50.0000}]}"""
+                .formatted(org, branch, farm, unique("BILL"), at(10).substring(0, 10), at(10).substring(0, 10), at(10),
+                        part.get("lines").get(0).get("id").stringValue()));
+
+        // A reversed receipt, and the reversal itself, can never be billed (as on the sales side).
+        for (JsonNode unbillable : List.of(reversed, reversal)) {
+            MvcResult refused = mvc.perform(post("/api/v1/supplier-invoices").header(HttpHeaders.AUTHORIZATION, bearer)
+                    .header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                     "invoiceDate":"%s","dueDate":"%s","occurredAt":"%s",
+                     "lines":[{"goodsReceiptLineId":"%s","quantity":2,"unitCost":50.0000}]}"""
+                    .formatted(org, branch, farm, unique("BILL"), at(10).substring(0, 10), at(10).substring(0, 10), at(10),
+                            unbillable.get("lines").get(0).get("id").stringValue()))).andReturn();
+            assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+            assertThat(json.readTree(refused.getResponse().getContentAsString()).get("code").stringValue())
+                    .isEqualTo("PURCHASING.GRN_LINE_NOT_INVOICEABLE");
+        }
+        Map<String, JsonNode> byId = new java.util.HashMap<>();
+        walk("/api/v1/goods-receipts").forEach(r -> byId.put(idOf(r), r));
+        assertThat(byId.get(idOf(receipt)).get("invoiceStatus").stringValue()).isEqualTo("INVOICED");
+        assertThat(byId.get(idOf(receipt)).get("lines").get(0).get("billedQuantity").asDecimal()).isEqualByComparingTo("10");
+        assertThat(byId.get(idOf(part)).get("invoiceStatus").stringValue()).isEqualTo("PARTIALLY_INVOICED");
+        assertThat(byId.get(idOf(part)).get("lines").get(0).get("billedQuantity").asDecimal()).isEqualByComparingTo("3");
+        assertThat(byId.get(idOf(plain)).get("invoiceStatus").stringValue()).isEqualTo("NOT_INVOICED");
+        assertThat(byId.get(idOf(reversed)).get("invoiceStatus").stringValue()).isEqualTo("NOT_BILLABLE");
+        assertThat(byId.get(idOf(reversal)).get("invoiceStatus").stringValue()).isEqualTo("NOT_BILLABLE");
+
+        for (String state : List.of("INVOICED", "PARTIALLY_INVOICED", "NOT_INVOICED", "NOT_BILLABLE")) {
+            List<String> expected = byId.values().stream().filter(r -> state.equals(r.get("invoiceStatus").stringValue()))
+                    .map(PurchasingDocumentListIT::idOf).sorted().toList();
+            assertThat(ids(walk("/api/v1/goods-receipts", "invoiceStatus", state)).stream().sorted().toList())
+                    .as(state).isEqualTo(expected).isNotEmpty();
+        }
+        assertThat(ids(walk("/api/v1/goods-receipts", "invoiceStatus", "NOT_INVOICED", "invoiceStatus", "PARTIALLY_INVOICED"))
+                .stream().sorted().toList()).isEqualTo(List.of(idOf(part), idOf(plain)).stream().sorted().toList());
+    }
+
+    private JsonNode receive(String poId, String poLine, UUID warehouse, UUID uom, int quantity, int hour) throws Exception {
+        return send(post("/api/v1/goods-receipts").header("Idempotency-Key", key()), """
+                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"%s",
+                 "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":%d,"unitCost":50.0000}]}"""
+                .formatted(poId, warehouse, at(hour), poLine, uom, quantity));
+    }
+
+    @Test
     @DisplayName("supplier invoices carry live payment status and their lines' products")
     void supplierInvoices() throws Exception {
         List<JsonNode> invoices = walk("/api/v1/supplier-invoices");
@@ -232,6 +300,20 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         assertThat(payments.get(0).get("paidDocumentId").stringValue()).isEqualTo(idOf(paidPurchase));
         assertThat(payments.get(1).get("paidDocumentType").stringValue()).isEqualTo("SUPPLIER_INVOICE");
         assertThat(payments.get(1).get("paidDocumentId").stringValue()).isEqualTo(idOf(invoice));
+    }
+
+    @Test
+    @DisplayName("supplier invoices and direct purchases filter by payment status (shared board F-005)")
+    void filterByPaymentStatus() throws Exception {
+        assertThat(ids(walk("/api/v1/supplier-invoices", "paymentStatus", "PARTIALLY_PAID"))).containsExactly(idOf(invoice));
+        assertThat(walk("/api/v1/supplier-invoices", "paymentStatus", "PAID")).isEmpty();
+        assertThat(ids(walk("/api/v1/supplier-invoices", "paymentStatus", "UNPAID", "paymentStatus", "PARTIALLY_PAID")))
+                .containsExactly(idOf(invoice));
+
+        assertThat(ids(walk("/api/v1/direct-purchases", "paymentStatus", "UNPAID"))).containsExactly(idOf(unpaidPurchase));
+        assertThat(ids(walk("/api/v1/direct-purchases", "paymentStatus", "PAID"))).containsExactly(idOf(paidPurchase));
+        assertThat(ids(walk("/api/v1/direct-purchases", "paymentStatus", "PAID", "paymentStatus", "UNPAID")))
+                .containsExactly(idOf(paidPurchase), idOf(unpaidPurchase));
     }
 
     @Test

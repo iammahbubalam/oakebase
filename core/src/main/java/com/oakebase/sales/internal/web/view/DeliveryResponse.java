@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web.view;
 
+import com.oakebase.sales.api.type.InvoiceStatus;
 import com.oakebase.shared.Code;
 import org.jspecify.annotations.Nullable;
 
@@ -11,5 +12,5 @@ public record DeliveryResponse(
         UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID warehouseId, Code warehouseCode,
         UUID customerId, Code customerCode, String customerName,
         UUID salesOrderId, String deliveryNo, @Nullable UUID reversalOfId, Instant occurredAt, @Nullable String memo,
-        Instant createdAt, List<DeliveryLineResponse> lines) {
+        Instant createdAt, InvoiceStatus invoiceStatus, List<DeliveryLineResponse> lines) {
 }

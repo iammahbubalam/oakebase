@@ -15,6 +15,7 @@ import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.purchasing.api.type.PaymentStatus;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -52,6 +53,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.purchasing.internal.error.PurchasingError.DIRECT_PURCHASE_NOT_FOUND;
@@ -206,20 +208,42 @@ public class DirectPurchaseService {
      */
     @Transactional(readOnly = true)
     public CursorPage<DirectPurchaseResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
-                                                   Instant from, Instant to, String cursor, int limit) {
+                                                   Instant from, Instant to, Set<PaymentStatus> paymentStatus, String cursor, int limit) {
         // With warehouseId, READ there is enough (core plan 19f.3); without it, the organization's.
         ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
         if (!authorization.has(PurchasingPermission.READ, scope)) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
+        if (paymentStatus != null && !paymentStatus.isEmpty()) {
+            // Payment status lives in the ledger, so rows are read in chunks and filtered (core plan 21e).
+            DocumentKeyset.Filtered filtered = DocumentKeyset.pageKeeping(jdbc, "purchasing.direct_purchase", organizationId,
+                    DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId, "supplier_id", supplierId), from, to, cursor, LIST_TAG, size,
+                    chunk -> withStatus(chunk, paymentStatus));
+            return respond(filtered.rows(), filtered.nextCursor());
+        }
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.direct_purchase", organizationId,
                 DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        return respond(kept, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+    }
+
+    private CursorPage<DirectPurchaseResponse> respond(List<DocumentKeyset.Row> kept, String nextCursor) {
+        List<DirectPurchase> documents = purchases.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList());
         Map<UUID, DirectPurchase> byId = new HashMap<>();
-        purchases.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
-        List<DirectPurchaseResponse> items = toResponses(kept.stream().map(r -> byId.get(r.id())).toList());
-        return new CursorPage<>(items, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
+        documents.forEach(d -> byId.put(d.getId(), d));
+        return new CursorPage<>(toResponses(kept.stream().map(r -> byId.get(r.id())).toList()), nextCursor);
+    }
+
+    /** The rows of one chunk whose live payment status is among {@code wanted} — one ledger read. */
+    private List<DocumentKeyset.Row> withStatus(List<DocumentKeyset.Row> chunk, Set<PaymentStatus> wanted) {
+        Map<UUID, DirectPurchase> byId = new HashMap<>();
+        purchases.findAllWithLinesByIdIn(chunk.stream().map(DocumentKeyset.Row::id).toList())
+                .forEach(d -> byId.put(d.getId(), d));
+        Map<UUID, BigDecimal> totals = new HashMap<>();
+        byId.values().forEach(d -> totals.put(d.getId(), d.total()));
+        Map<UUID, PaymentSummary> payments = paymentStatusReader.summarizeAll(PaidDocumentType.DIRECT_PURCHASE, totals);
+        return chunk.stream().filter(r -> wanted.contains(payments.get(r.id()).status())).toList();
     }
 
     private static final String LIST_TAG = "direct-purchases";

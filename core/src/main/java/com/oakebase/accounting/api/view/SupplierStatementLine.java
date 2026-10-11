@@ -15,6 +15,11 @@ import java.util.UUID;
  *                              payment row
  * @param settledDocumentType   payment rows only — which purchase this payment settled;
  *                              {@code null} for a purchase row
+
+ * @param runningBalance        what is owed to the supplier after this row, counted from the
+ *                              supplier's first document whatever date range was asked for:
+ *                              purchases add, payments subtract; positive means we owe them. It
+ *                              adds up over the rows the statement shows, in their order
  */
 public record SupplierStatementLine(
         Instant occurredAt,
@@ -24,5 +29,6 @@ public record SupplierStatementLine(
         BigDecimal amount,
         BigDecimal amountOutstanding,
         String settledDocumentType,
-        UUID settledDocumentId) {
+        UUID settledDocumentId,
+        BigDecimal runningBalance) {
 }

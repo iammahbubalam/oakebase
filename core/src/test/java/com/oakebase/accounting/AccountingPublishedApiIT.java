@@ -102,11 +102,18 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     private UUID post(String entryNo, String docType, UUID docId,
                       UUID dr, UUID drCustomer, UUID drSupplier,
                       UUID cr, UUID crCustomer, UUID crSupplier, String amount) {
+        return postAt(Instant.now(), entryNo, docType, docId, dr, drCustomer, drSupplier,
+                cr, crCustomer, crSupplier, amount);
+    }
+
+    private UUID postAt(Instant occurredAt, String entryNo, String docType, UUID docId,
+                        UUID dr, UUID drCustomer, UUID drSupplier,
+                        UUID cr, UUID crCustomer, UUID crSupplier, String amount) {
         return jdbc.queryForObject("""
                 WITH e AS (
                     INSERT INTO accounting.journal_entry
                         (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type, source_doc_id)
-                    VALUES (?, ?, ?, now(), ?, ?) RETURNING id
+                    VALUES (?, ?, ?, ?, ?, ?) RETURNING id
                 ), l AS (
                     INSERT INTO accounting.journal_line
                         (journal_entry_id, line_no, account_id, debit, credit, customer_id, supplier_id)
@@ -118,7 +125,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
                     RETURNING 1
                 )
                 SELECT id FROM e
-                """, UUID.class, entryNo, organization, period, docType, docId,
+                """, UUID.class, entryNo, organization, period, java.sql.Timestamp.from(occurredAt), docType, docId,
                 dr, amount, drCustomer, drSupplier,
                 cr, amount, crCustomer, crSupplier);
     }
@@ -406,6 +413,32 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         assertThat(lines.get(1).amount()).isEqualByComparingTo("600");
         assertThat(lines.get(1).settledDocumentType()).isEqualTo("DIRECT_PURCHASE");
         assertThat(lines.get(1).settledDocumentId()).isEqualTo(directPurchase);
+        assertThat(lines.get(0).runningBalance()).isEqualByComparingTo("1000");
+        assertThat(lines.get(1).runningBalance()).isEqualByComparingTo("400");
+    }
+
+    @Test
+    @DisplayName("statementFor: a date range keeps the balance of everything before it — the running "
+            + "balance is over the supplier's whole history, only the rows are filtered (shared board F-004)")
+    void statementRunningBalanceCountsHistoryBeforeTheRange() {
+        postAt(Instant.parse("2026-09-10T09:00:00Z"), "JE-C1", "DIRECT_PURCHASE", UUID.randomUUID(),
+                bank, null, null, ap, null, supplier, "1000");
+        postAt(Instant.parse("2026-09-20T09:00:00Z"), "JE-C2", "PAYMENT", UUID.randomUUID(),
+                ap, null, supplier, bank, null, null, "300");
+        postAt(Instant.parse("2026-09-25T09:00:00Z"), "JE-C3", "DIRECT_PURCHASE", UUID.randomUUID(),
+                bank, null, null, ap, null, supplier, "500");
+
+        List<SupplierStatementLine> late = supplierExposure.statementFor(organization, supplier,
+                Instant.parse("2026-09-15T00:00:00Z"), null);
+        assertThat(late).extracting(SupplierStatementLine::reference).containsExactly("JE-C2", "JE-C3");
+        // 1000 - 300 = 700 owed after the payment, though the 1000 purchase is outside the range.
+        assertThat(late.get(0).runningBalance()).isEqualByComparingTo("700");
+        assertThat(late.get(1).runningBalance()).isEqualByComparingTo("1200");
+
+        List<SupplierStatementLine> early = supplierExposure.statementFor(organization, supplier,
+                null, Instant.parse("2026-09-15T00:00:00Z"));
+        assertThat(early).extracting(SupplierStatementLine::reference).containsExactly("JE-C1");
+        assertThat(early.get(0).runningBalance()).isEqualByComparingTo("1000");
     }
 
     @Test
@@ -419,9 +452,15 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         reverseEntry("JE-A9R", invoiceEntry, ap, supplier, bank, null, "1000");
 
         List<SupplierStatementLine> lines = supplierExposure.statementFor(organization, supplier, null, null);
-        assertThat(lines).hasSize(1);
-        assertThat(lines.get(0).documentType()).isEqualTo("DIRECT_PURCHASE");
+        // The reversal is shown as its own row (core plan 21d): a statement that hid it would not add
+        // up to the ledger — the supplier is owed 1000, then 0.
+        assertThat(lines).extracting(SupplierStatementLine::documentType).containsExactly("DIRECT_PURCHASE", "REVERSAL");
         assertThat(lines).noneMatch(line -> "PAYMENT".equals(line.documentType()));
+        assertThat(lines.get(1).settledDocumentType()).isEqualTo("DIRECT_PURCHASE");
+        assertThat(lines.get(1).settledDocumentId()).isEqualTo(directPurchase);
+        assertThat(lines.get(1).runningBalance()).isEqualByComparingTo("0");
+        assertThat(lines.getLast().runningBalance())
+                .isEqualByComparingTo(supplierExposure.outstandingPayable(organization, supplier));
     }
 
     @Test
@@ -447,6 +486,8 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         assertThat(lines.get(1).amount()).isEqualByComparingTo("600");
         assertThat(lines.get(1).settledDocumentType()).isEqualTo("SALES_INVOICE");
         assertThat(lines.get(1).settledDocumentId()).isEqualTo(salesInvoice);
+        assertThat(lines.get(0).runningBalance()).isEqualByComparingTo("1000");
+        assertThat(lines.get(1).runningBalance()).isEqualByComparingTo("400");
     }
 
     @Test
@@ -460,9 +501,11 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
         reverseEntryCustomer("JE-B3R", invoiceEntry, revenue, null, ar, customer, "1000");
 
         List<CustomerStatementLine> lines = customerExposure.customerStatementFor(organization, customer, null, null);
-        assertThat(lines).hasSize(1);
-        assertThat(lines.get(0).documentType()).isEqualTo("SALES_INVOICE");
+        assertThat(lines).extracting(CustomerStatementLine::documentType).containsExactly("SALES_INVOICE", "REVERSAL");
         assertThat(lines).noneMatch(line -> "RECEIPT".equals(line.documentType()));
+        assertThat(lines.get(1).settledDocumentId()).isEqualTo(salesInvoice);
+        assertThat(lines.getLast().runningBalance())
+                .isEqualByComparingTo(customerExposure.outstandingReceivable(organization, customer));
     }
 
     // ---------------------------------------------------------------- PostingService.requireOpenPeriod

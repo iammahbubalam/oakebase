@@ -1,5 +1,6 @@
 package com.oakebase.purchasing.internal.web;
 
+import com.oakebase.purchasing.api.type.InvoiceStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -88,9 +90,10 @@ class GoodsReceiptController {
             @RequestParam(required = false) UUID purchaseOrderId,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
+            @RequestParam(required = false) Set<InvoiceStatus> invoiceStatus,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return receipts.list(organizationId, branchId, warehouseId, supplierId, purchaseOrderId, from, to, cursor, limit);
+        return receipts.list(organizationId, branchId, warehouseId, supplierId, purchaseOrderId, from, to, invoiceStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

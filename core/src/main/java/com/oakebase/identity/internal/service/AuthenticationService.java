@@ -149,15 +149,15 @@ public class AuthenticationService {
 
         attempts.recordSuccess(account.getId());
 
-        String refreshToken = sessions.issue(account.getId(), command.deviceId(),
+        RefreshTokenService.Issued session = sessions.startSession(account.getId(), command.deviceId(),
                 command.deviceLabel(), command.ip());
 
         log.info("login succeeded: {}", account.getId());
         audit.record("IDENTITY.LOGIN_SUCCEEDED", "ACCOUNT", account.getId(),
                 Map.of("username", username, "device", String.valueOf(command.deviceLabel())));
 
-        return new LoginResult(tokens.issue(PrincipalType.STAFF, account.getId()), refreshToken,
-                account.getId(), account.getDisplayName());
+        return new LoginResult(tokens.issue(PrincipalType.STAFF, account.getId(), session.sessionId()),
+                session.refreshToken(), account.getId(), account.getDisplayName());
     }
 
     /**
@@ -184,7 +184,7 @@ public class AuthenticationService {
                     "This session is no longer valid. Sign in again.");
         }
 
-        return new LoginResult(tokens.issue(PrincipalType.STAFF, account.getId()),
+        return new LoginResult(tokens.issue(PrincipalType.STAFF, account.getId(), rotation.sessionId()),
                 rotation.refreshToken(), account.getId(), account.getDisplayName());
     }
 

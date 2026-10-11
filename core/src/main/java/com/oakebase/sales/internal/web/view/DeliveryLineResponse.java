@@ -9,5 +9,5 @@ import java.util.UUID;
 public record DeliveryLineResponse(
         UUID id, UUID salesOrderLineId, short lineNo, UUID productId, Code productCode, String productName,
         UUID uomId, Code uomCode, @Nullable UUID batchId,
-        BigDecimal quantity, BigDecimal unitCost) {
+        BigDecimal quantity, BigDecimal billedQuantity, BigDecimal unitCost) {
 }

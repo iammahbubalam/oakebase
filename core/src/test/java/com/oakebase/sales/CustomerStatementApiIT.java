@@ -187,6 +187,18 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
         assertThat(lines.get(0).get("amountOutstanding").asDecimal()).isEqualByComparingTo("400.0000");
         assertThat(lines.get(1).get("documentType").stringValue()).isEqualTo("RECEIPT");
         assertThat(lines.get(1).get("settledDocumentType").stringValue()).isEqualTo("SALES_INVOICE");
+        assertThat(lines.get(0).get("runningBalance").asDecimal()).isEqualByComparingTo("700.0000");
+        assertThat(lines.get(1).get("runningBalance").asDecimal()).isEqualByComparingTo("400.0000");
+
+        // A window after the sale still opens at what was owed before it: 700 - 300 = 400.
+        MvcResult late = perform(get("/api/v1/customers/" + customer + "/statement")
+                        .param("organizationId", organization.toString())
+                        .param("from", "2026-09-24T00:00:00Z"))
+                .andReturn();
+        JsonNode window = body(late);
+        assertThat(window).hasSize(1);
+        assertThat(window.get(0).get("documentType").stringValue()).isEqualTo("RECEIPT");
+        assertThat(window.get(0).get("runningBalance").asDecimal()).isEqualByComparingTo("400.0000");
     }
 
     @Test

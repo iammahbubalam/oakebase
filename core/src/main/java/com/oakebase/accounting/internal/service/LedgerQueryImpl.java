@@ -91,6 +91,11 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
      * already uses for its optional-filter casts.
      */
     private static final String SUPPLIER_STATEMENT_SQL = """
+            SELECT s.* FROM (
+            SELECT u.*, SUM(CASE WHEN u.document_type IN ('%3$s', '%4$s') THEN -u.amount ELSE u.amount END)
+                       OVER (ORDER BY u.occurred_at, u.reference ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                       AS running_balance
+            FROM (
             SELECT je.occurred_at, je.source_doc_type AS document_type, je.source_doc_id AS document_id,
                    je.entry_no AS reference, jl.credit AS amount,
                    jl.credit - COALESCE(alloc.paid, 0) AS amount_outstanding,
@@ -106,8 +111,6 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             ) alloc ON alloc.invoice_journal_entry_id = je.id
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.credit > 0
               AND je.source_doc_type IN ('%1$s', '%2$s')
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
             UNION ALL
 
@@ -123,12 +126,28 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.debit > 0
               AND je.source_doc_type = '%3$s'
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
-            ORDER BY occurred_at ASC, reference ASC
-            """.formatted(SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE,
-                    SourceDocType.PAYMENT); // compile-time constants, never caller input
+            
+            UNION ALL
+
+            SELECT je.occurred_at, '%4$s' AS document_type, je.id AS document_id,
+                   je.entry_no AS reference, jl.debit AS amount,
+                   CAST(NULL AS numeric) AS amount_outstanding,
+                   original.source_doc_type AS settled_document_type,
+                   original.source_doc_id AS settled_document_id
+            FROM accounting.journal_line jl
+            JOIN accounting.journal_entry je       ON je.id = jl.journal_entry_id
+            JOIN accounting.account a              ON a.id = jl.account_id
+            JOIN accounting.journal_entry original ON original.id = je.reversal_of_id
+            WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.debit > 0
+              AND je.source_doc_type = '%4$s'
+            ) u
+            ) s
+            WHERE (CAST(? AS timestamptz) IS NULL OR s.occurred_at >= CAST(? AS timestamptz))
+              AND (CAST(? AS timestamptz) IS NULL OR s.occurred_at <= CAST(? AS timestamptz))
+            ORDER BY s.occurred_at ASC, s.reference ASC
+""".formatted(SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE,
+                    SourceDocType.PAYMENT, SourceDocType.REVERSAL); // compile-time constants, never caller input
 
     private static final RowMapper<SupplierStatementLine> SUPPLIER_STATEMENT_ROW = (rs, _) ->
             new SupplierStatementLine(
@@ -139,7 +158,8 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                     rs.getBigDecimal("amount"),
                     rs.getBigDecimal("amount_outstanding"),
                     rs.getString("settled_document_type"),
-                    rs.getObject("settled_document_id", UUID.class));
+                    rs.getObject("settled_document_id", UUID.class),
+                    rs.getBigDecimal("running_balance"));
 
     /**
      * Plan 14's customer statement — the mirror image of {@link #SUPPLIER_STATEMENT_SQL}: sale rows
@@ -150,6 +170,11 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
      * posting inside this one shared table (plan 14's own choice).
      */
     private static final String CUSTOMER_STATEMENT_SQL = """
+            SELECT s.* FROM (
+            SELECT u.*, SUM(CASE WHEN u.document_type IN ('%2$s', '%3$s') THEN -u.amount ELSE u.amount END)
+                       OVER (ORDER BY u.occurred_at, u.reference ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+                       AS running_balance
+            FROM (
             SELECT je.occurred_at, je.source_doc_type AS document_type, je.source_doc_id AS document_id,
                    je.entry_no AS reference, jl.debit AS amount,
                    jl.debit - COALESCE(alloc.paid, 0) AS amount_outstanding,
@@ -165,8 +190,6 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             ) alloc ON alloc.invoice_journal_entry_id = je.id
             WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.debit > 0
               AND je.source_doc_type = '%1$s'
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
             UNION ALL
 
@@ -182,11 +205,27 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
             WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.credit > 0
               AND je.source_doc_type = '%2$s'
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at >= CAST(? AS timestamptz))
-              AND (CAST(? AS timestamptz) IS NULL OR je.occurred_at <= CAST(? AS timestamptz))
 
-            ORDER BY occurred_at ASC, reference ASC
-            """.formatted(SourceDocType.SALES_INVOICE, SourceDocType.RECEIPT); // constants, never input
+            
+            UNION ALL
+
+            SELECT je.occurred_at, '%3$s' AS document_type, je.id AS document_id,
+                   je.entry_no AS reference, jl.credit AS amount,
+                   CAST(NULL AS numeric) AS amount_outstanding,
+                   original.source_doc_type AS settled_document_type,
+                   original.source_doc_id AS settled_document_id
+            FROM accounting.journal_line jl
+            JOIN accounting.journal_entry je       ON je.id = jl.journal_entry_id
+            JOIN accounting.account a              ON a.id = jl.account_id
+            JOIN accounting.journal_entry original ON original.id = je.reversal_of_id
+            WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.credit > 0
+              AND je.source_doc_type = '%3$s'
+            ) u
+            ) s
+            WHERE (CAST(? AS timestamptz) IS NULL OR s.occurred_at >= CAST(? AS timestamptz))
+              AND (CAST(? AS timestamptz) IS NULL OR s.occurred_at <= CAST(? AS timestamptz))
+            ORDER BY s.occurred_at ASC, s.reference ASC
+""".formatted(SourceDocType.SALES_INVOICE, SourceDocType.RECEIPT, SourceDocType.REVERSAL); // constants, never input
 
     private static final RowMapper<CustomerStatementLine> CUSTOMER_STATEMENT_ROW = (rs, _) ->
             new CustomerStatementLine(
@@ -197,7 +236,8 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                     rs.getBigDecimal("amount"),
                     rs.getBigDecimal("amount_outstanding"),
                     rs.getString("settled_document_type"),
-                    rs.getObject("settled_document_id", UUID.class));
+                    rs.getObject("settled_document_id", UUID.class),
+                    rs.getBigDecimal("running_balance"));
 
     private static final RowMapper<TrialBalanceRow> TRIAL_BALANCE_ROW = (rs, _) -> {
         BigDecimal debit = rs.getBigDecimal("debit_total");
@@ -268,8 +308,8 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
         Timestamp fromTs = from == null ? null : Timestamp.from(from);
         Timestamp toTs = to == null ? null : Timestamp.from(to);
         return jdbc.query(CUSTOMER_STATEMENT_SQL, CUSTOMER_STATEMENT_ROW,
-                organizationId, customerId, fromTs, fromTs, toTs, toTs,
-                organizationId, customerId, fromTs, fromTs, toTs, toTs);
+                organizationId, customerId, organizationId, customerId, organizationId, customerId,
+                fromTs, fromTs, toTs, toTs);
     }
 
     @Override
@@ -283,8 +323,8 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
         Timestamp fromTs = from == null ? null : Timestamp.from(from);
         Timestamp toTs = to == null ? null : Timestamp.from(to);
         return jdbc.query(SUPPLIER_STATEMENT_SQL, SUPPLIER_STATEMENT_ROW,
-                organizationId, supplierId, fromTs, fromTs, toTs, toTs,
-                organizationId, supplierId, fromTs, fromTs, toTs, toTs);
+                organizationId, supplierId, organizationId, supplierId, organizationId, supplierId,
+                fromTs, fromTs, toTs, toTs);
     }
 
     @Override

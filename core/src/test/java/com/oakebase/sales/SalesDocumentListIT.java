@@ -31,6 +31,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
@@ -195,6 +196,64 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
                 .containsExactly(idOf(unpaidSale, "delivery"));
     }
 
+    @Test
+    @DisplayName("deliveries say how much is billed and whether anything is left to invoice; the list filters on it (shared board F-006)")
+    void deliveriesCarryInvoiceStatus() throws Exception {
+        // Ten litres ordered; delivered in four deliveries: billed 4 of 10 (part), billed none, and one reversed.
+        JsonNode order = send(post("/api/v1/sales-orders").header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","occurredAt":"%s",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":9,"unitPrice":75.0000}]}"""
+                .formatted(org, branch, warehouse, shop, base.plus(5, ChronoUnit.HOURS), product, uom));
+        String orderId = order.get("id").stringValue();
+        String orderLine = order.get("lines").get(0).get("id").stringValue();
+        mvc.perform(post("/api/v1/sales-orders/" + orderId + "/confirm").header(HttpHeaders.AUTHORIZATION, bearer)
+                .header("Idempotency-Key", UUID.randomUUID().toString())).andExpect(status().isOk());
+        JsonNode partDelivery = deliver(orderId, orderLine, 4, 6);
+        JsonNode plainDelivery = deliver(orderId, orderLine, 3, 7);
+        JsonNode reversedDelivery = deliver(orderId, orderLine, 2, 8);
+        JsonNode reversal = send(post("/api/v1/deliveries/" + reversedDelivery.get("id").stringValue() + "/reverse")
+                .header("Idempotency-Key", UUID.randomUUID().toString()),
+                "{\"occurredAt\":\"%s\"}".formatted(base.plus(9, ChronoUnit.HOURS)));
+        // Bill 3 of the first delivery's 4 litres.
+        send(post("/api/v1/sales-invoices").header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"organizationId":"%s","branchId":"%s","customerId":"%s","occurredAt":"%s",
+                 "lines":[{"deliveryLineId":"%s","quantity":3}]}"""
+                .formatted(org, branch, shop, base.plus(10, ChronoUnit.HOURS),
+                        partDelivery.get("lines").get(0).get("id").stringValue()));
+
+        Map<String, JsonNode> byId = new java.util.HashMap<>();
+        walk("/api/v1/deliveries").forEach(d -> byId.put(d.get("id").stringValue(), d));
+        assertThat(byId.get(idOf(paidSale, "delivery")).get("invoiceStatus").stringValue()).isEqualTo("INVOICED");
+        assertThat(byId.get(idOf(paidSale, "delivery")).get("lines").get(0).get("billedQuantity").asDecimal())
+                .isEqualByComparingTo("2");
+        JsonNode part = byId.get(partDelivery.get("id").stringValue());
+        assertThat(part.get("invoiceStatus").stringValue()).isEqualTo("PARTIALLY_INVOICED");
+        assertThat(part.get("lines").get(0).get("billedQuantity").asDecimal()).isEqualByComparingTo("3");
+        assertThat(byId.get(plainDelivery.get("id").stringValue()).get("invoiceStatus").stringValue()).isEqualTo("NOT_INVOICED");
+        assertThat(byId.get(plainDelivery.get("id").stringValue()).get("lines").get(0).get("billedQuantity").asDecimal())
+                .isEqualByComparingTo("0");
+        assertThat(byId.get(reversedDelivery.get("id").stringValue()).get("invoiceStatus").stringValue()).isEqualTo("NOT_BILLABLE");
+        assertThat(byId.get(reversal.get("id").stringValue()).get("invoiceStatus").stringValue()).isEqualTo("NOT_BILLABLE");
+
+        // The filter agrees with the field, state by state, and several states combine.
+        for (String state : List.of("INVOICED", "PARTIALLY_INVOICED", "NOT_INVOICED", "NOT_BILLABLE")) {
+            List<String> expected = byId.values().stream()
+                    .filter(d -> state.equals(d.get("invoiceStatus").stringValue()))
+                    .map(d -> d.get("id").stringValue()).sorted().toList();
+            assertThat(ids(walk("/api/v1/deliveries", "invoiceStatus", state)).stream().sorted().toList())
+                    .as(state).isEqualTo(expected).isNotEmpty();
+        }
+        assertThat(ids(walk("/api/v1/deliveries", "invoiceStatus", "NOT_INVOICED", "invoiceStatus", "PARTIALLY_INVOICED"))
+                .stream().sorted().toList())
+                .isEqualTo(List.of(partDelivery.get("id").stringValue(), plainDelivery.get("id").stringValue()).stream().sorted().toList());
+    }
+
+    private JsonNode deliver(String orderId, String orderLine, int quantity, int hour) throws Exception {
+        return send(post("/api/v1/deliveries").header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"salesOrderId":"%s","occurredAt":"%s","lines":[{"salesOrderLineId":"%s","quantity":%d}]}"""
+                .formatted(orderId, base.plus(hour, ChronoUnit.HOURS), orderLine, quantity));
+    }
+
     // ---------------------------------------------------------------- invoices
 
     @Test
@@ -216,6 +275,21 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
 
         assertThat(ids(walk("/api/v1/sales-invoices", "customerId", shop.toString())))
                 .containsExactly(idOf(partPaidSale, "invoice"));
+    }
+
+    @Test
+    @DisplayName("sales invoices filter by payment status, repeatable, paging through the short pages (shared board F-005)")
+    void invoicesFilterByPaymentStatus() throws Exception {
+        assertThat(ids(walk("/api/v1/sales-invoices", "paymentStatus", "PAID")))
+                .containsExactly(idOf(paidSale, "invoice"));
+        // "Still owed": two statuses at once, oldest-first order preserved (newest first, as the list is).
+        assertThat(ids(walk("/api/v1/sales-invoices", "paymentStatus", "UNPAID", "paymentStatus", "PARTIALLY_PAID")))
+                .containsExactly(idOf(partPaidSale, "invoice"), idOf(unpaidSale, "invoice"));
+        // Combines with the list's other filters; a status nobody has is an empty list, not an error.
+        assertThat(ids(walk("/api/v1/sales-invoices", "paymentStatus", "UNPAID", "customerId", shop.toString())))
+                .isEmpty();
+        assertThat(ids(walk("/api/v1/sales-invoices", "paymentStatus", "PAID", "customerId", walkIn.toString())))
+                .containsExactly(idOf(paidSale, "invoice"));
     }
 
     // ---------------------------------------------------------------- receipts

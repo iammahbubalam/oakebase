@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -107,6 +108,60 @@ public final class DocumentKeyset {
     /** The cursor for the page after {@code last}. */
     public static String next(String tag, Row last) {
         return Cursor.encode(tag, last.occurredAt(), last.id());
+    }
+
+    /** Rows read per round trip while filling a page that a ledger-computed filter thins out. */
+    public static final int FILL_CHUNK = 200;
+    /** Most documents one request will scan looking for matches before it hands back what it has. */
+    public static final int FILL_SCAN_CAP = 2_000;
+
+    /**
+     * A page and the cursor for the one after it.
+     *
+     * @param nextCursor {@code null} only when the whole history has been read. A page shorter than
+     *                   requested with a non-null cursor means "the scan cap was reached; ask again".
+     */
+    public record Filtered(List<Row> rows, @Nullable String nextCursor) {
+    }
+
+    /**
+     * A page of rows that {@code keep} approves, for filters only another module's data can answer
+     * (a document's payment status lives in the ledger, not in its own table — rules 1 and 4).
+     *
+     * <p>Reads {@link #FILL_CHUNK} rows at a time in the usual order, asks {@code keep} which of
+     * them stay, and repeats until {@code size} are kept and one more proves there is a next page,
+     * the history ends, or {@link #FILL_SCAN_CAP} documents have been read. At the cap it returns
+     * what it has with a cursor at the last row <em>scanned</em>, so the client simply asks again;
+     * the cursor contract is unchanged. {@code keep} must return a subset of its input, in order.
+     */
+    public static Filtered pageKeeping(JdbcTemplate jdbc, String table, UUID organizationId,
+                                       List<Condition> conditions, @Nullable Instant from, @Nullable Instant to,
+                                       @Nullable String cursor, String tag, int size,
+                                       UnaryOperator<List<Row>> keep) {
+        Row after = after(cursor, tag);
+        List<Row> kept = new ArrayList<>();
+        int scanned = 0;
+        while (true) {
+            List<Row> fetched = page(jdbc, table, organizationId, conditions, from, to, after, FILL_CHUNK);
+            boolean more = fetched.size() > FILL_CHUNK;
+            List<Row> chunk = more ? fetched.subList(0, FILL_CHUNK) : fetched;
+            for (Row row : keep.apply(chunk)) {
+                kept.add(row);
+                if (kept.size() > size) {
+                    // One past the page: there is certainly a next page, and it starts after the
+                    // last row returned (the extra row is read again then).
+                    return new Filtered(kept.subList(0, size), next(tag, kept.get(size - 1)));
+                }
+            }
+            if (!more) {
+                return new Filtered(kept, null);
+            }
+            after = chunk.getLast();
+            scanned += chunk.size();
+            if (scanned >= FILL_SCAN_CAP) {
+                return new Filtered(kept, next(tag, after));
+            }
+        }
     }
 
     private static String identifier(String name) {

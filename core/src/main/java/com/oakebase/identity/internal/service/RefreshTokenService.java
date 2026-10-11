@@ -71,6 +71,12 @@ public class RefreshTokenService {
      */
     @Transactional
     public String issue(UUID accountId, String deviceId, String deviceLabel, String ip) {
+        return startSession(accountId, deviceId, deviceLabel, ip).refreshToken();
+    }
+
+    /** As {@link #issue}, also naming the new session so the access token can carry it. */
+    @Transactional
+    public Issued startSession(UUID accountId, String deviceId, String deviceLabel, String ip) {
         // Required. A refresh token bound to nothing is not bound, and letting a null through would
         // produce a row whose device hash is the hash of the string "null" — which every other
         // caller passing null would then match.
@@ -82,10 +88,10 @@ public class RefreshTokenService {
 
         String raw = TokenHashing.newToken();
 
-        tokens.save(RefreshToken.startFamily(accountId, TokenHashing.sha256(raw),
+        RefreshToken first = tokens.save(RefreshToken.startFamily(accountId, TokenHashing.sha256(raw),
                 TokenHashing.sha256(deviceId), deviceLabel, ip, ttl, maxFamilyLifetime));
 
-        return raw;
+        return new Issued(raw, first.getFamilyId());
     }
 
     /**
@@ -203,7 +209,7 @@ public class RefreshTokenService {
                 token.successor(TokenHashing.sha256(raw), ip, ttl, maxFamilyLifetime));
         tokens.linkReplacement(token.getId(), successor.getId());
 
-        return new Rotation(token.getAccountId(), raw);
+        return new Rotation(token.getAccountId(), raw, token.getFamilyId());
     }
 
     /**
@@ -244,7 +250,7 @@ public class RefreshTokenService {
                 token.getAccountId(), token.getFamilyId());
         audit.record("IDENTITY.REFRESH_RETRY_ACCEPTED", "ACCOUNT", token.getAccountId(),
                 java.util.Map.of("familyId", token.getFamilyId().toString()));
-        return new Rotation(token.getAccountId(), raw);
+        return new Rotation(token.getAccountId(), raw, token.getFamilyId());
     }
 
     /** Ends one session — an ordinary logout. */
@@ -307,6 +313,10 @@ public class RefreshTokenService {
     }
 
     /** @param refreshToken raw, returned to the client once and never stored */
-    public record Rotation(UUID accountId, String refreshToken) {
+    public record Rotation(UUID accountId, String refreshToken, UUID sessionId) {
+    }
+
+    /** @param refreshToken raw, returned once; @param sessionId the new session's (family) id */
+    public record Issued(String refreshToken, UUID sessionId) {
     }
 }

@@ -1,5 +1,6 @@
 package com.oakebase.sales.internal.web;
 
+import com.oakebase.sales.api.type.PaymentStatus;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -68,9 +70,10 @@ class SalesInvoiceController {
                                           @RequestParam(required = false) UUID customerId,
                                           @RequestParam(required = false) Instant from,
                                           @RequestParam(required = false) Instant to,
+                                          @RequestParam(required = false) Set<PaymentStatus> paymentStatus,
                                           @RequestParam(required = false) String cursor,
                                           @RequestParam(defaultValue = "50") int limit) {
-        return invoices.list(organizationId, branchId, customerId, from, to, cursor, limit);
+        return invoices.list(organizationId, branchId, customerId, from, to, paymentStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

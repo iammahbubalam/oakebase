@@ -1,5 +1,7 @@
 package com.oakebase.platform.api.security;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.UUID;
 
 /**
@@ -23,6 +25,9 @@ public interface TokenIssuer {
      * @param principalId becomes the {@code sub} claim
      */
     String issue(PrincipalType type, UUID principalId);
+
+    /** As {@link #issue(PrincipalType, UUID)}, recording the sign-in session the token belongs to. */
+    String issue(PrincipalType type, UUID principalId, @Nullable UUID sessionId);
 
     /**
      * @return the realm and id the token asserts — not yet checked against the database

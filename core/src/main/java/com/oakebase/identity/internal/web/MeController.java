@@ -58,7 +58,7 @@ class MeController {
 
         OrganizationRef organization = users.ownOrganizationId()
                 .flatMap(organizations::findById)
-                .map(o -> new OrganizationRef(o.id(), o.code(), o.name()))
+                .map(o -> new OrganizationRef(o.id(), o.code(), o.name(), o.timezone().getId(), o.baseCurrency()))
                 .orElse(null);
 
         return new MeView(user.id(), user.type(), user.displayName(), user.superAdmin(),
@@ -80,8 +80,12 @@ class MeController {
                   @Nullable OrganizationRef organization, List<GrantView> grants, Set<String> permissions) {
     }
 
-    /** Enough to show and to send: the id, plus code and name for a header. */
-    record OrganizationRef(UUID id, Code code, String name) {
+    /**
+     * Enough to show and to send: the id, code and name for a header, and the two facts every date
+     * and amount on screen needs — the organization's timezone (IANA id, e.g. {@code Asia/Dhaka})
+     * and base currency (ISO 4217). Knowing where you work needs no permission (shared board F-002).
+     */
+    record OrganizationRef(UUID id, Code code, String name, String timezone, String baseCurrency) {
     }
 
     record GrantView(String permission, ScopeType scopeType, UUID scopeId) {

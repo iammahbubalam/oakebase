@@ -48,6 +48,6 @@ public class CustomerStatementService {
     private static CustomerStatementLineResponse toResponse(CustomerStatementLine line) {
         return new CustomerStatementLineResponse(line.occurredAt(), line.documentType(),
                 line.documentId(), line.reference(), line.amount(), line.amountOutstanding(),
-                line.settledDocumentType(), line.settledDocumentId());
+                line.settledDocumentType(), line.settledDocumentId(), line.runningBalance());
     }
 }

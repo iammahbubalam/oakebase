@@ -13,6 +13,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthenticatedPrincipal;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.TokenIssuer;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -55,6 +56,8 @@ class RsaTokenIssuer implements TokenIssuer {
      * customer eventually satisfies a check written for a staff access token.
      */
     private static final String REALM = "rlm";
+    /** The sign-in session (refresh family) the token was minted for; absent when there is none. */
+    private static final String SESSION = "sid";
 
     /**
      * How much clock skew between this system and a verifier is tolerated. Sixty seconds is the
@@ -78,6 +81,11 @@ class RsaTokenIssuer implements TokenIssuer {
      */
     @Override
     public String issue(PrincipalType type, UUID principalId) {
+        return issue(type, principalId, null);
+    }
+
+    @Override
+    public String issue(PrincipalType type, UUID principalId, @Nullable UUID sessionId) {
         // Checked rather than left to fail on `principalId.toString()` below: an unchecked null
         // here would surface as a defect deep in claim construction, and a token's subject is the
         // one thing it exists to carry.
@@ -86,7 +94,7 @@ class RsaTokenIssuer implements TokenIssuer {
 
         Instant now = Instant.now();
 
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
                 .subject(principalId.toString())
                 .issuer(issuer)
                 .claim("typ", ACCESS)
@@ -95,8 +103,13 @@ class RsaTokenIssuer implements TokenIssuer {
                 .expirationTime(Date.from(now.plus(accessTtl)))
                 // A unique id per token, so a specific token can be named in an audit entry
                 // without the audit log storing the token itself.
-                .jwtID(UUID.randomUUID().toString())
-                .build();
+                .jwtID(UUID.randomUUID().toString());
+        if (sessionId != null) {
+            // The sign-in session this token was minted for (the refresh family). Lets "my
+            // sessions" mark the caller's own; authorises nothing.
+            builder.claim(SESSION, sessionId.toString());
+        }
+        JWTClaimsSet claims = builder.build();
 
         JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS256)
                 .keyID(keys.keyId())
@@ -158,7 +171,9 @@ class RsaTokenIssuer implements TokenIssuer {
             PrincipalType realm = PrincipalType.valueOf(
                     String.valueOf(claims.getClaim(REALM)));
 
-            return new AuthenticatedPrincipal(realm, UUID.fromString(claims.getSubject()));
+            Object session = claims.getClaim(SESSION);
+            return new AuthenticatedPrincipal(realm, UUID.fromString(claims.getSubject()),
+                    session == null ? null : UUID.fromString(session.toString()));
         } catch (DomainException e) {
             throw e;
         } catch (Exception e) {

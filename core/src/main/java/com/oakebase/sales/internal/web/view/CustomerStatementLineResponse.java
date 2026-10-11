@@ -14,5 +14,5 @@ import java.util.UUID;
 public record CustomerStatementLineResponse(
         Instant occurredAt, String documentType, UUID documentId, String reference,
         BigDecimal amount, @Nullable BigDecimal amountOutstanding, @Nullable String settledDocumentType,
-        @Nullable UUID settledDocumentId) {
+        @Nullable UUID settledDocumentId, BigDecimal runningBalance) {
 }

@@ -1,5 +1,7 @@
 package com.oakebase.platform.api.security;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 import java.util.UUID;
 
@@ -14,8 +16,16 @@ import java.util.UUID;
  * <p>Deliberately not a {@link CurrentUser}: this is what the <em>token</em> asserts, before any
  * lookup. Whether the account still exists, is still enabled, and what it may do are answered by a
  * {@link PrincipalResolver} against the database on every request.
+ *
+ * <p>{@code sessionId} is the sign-in session (the refresh-token family) that minted the access
+ * token, so "my sessions" can say which one is the caller's own (shared board F-003). It names
+ * nothing secret and grants nothing; {@code null} for a token issued without a session.
  */
-public record AuthenticatedPrincipal(PrincipalType type, UUID id) {
+public record AuthenticatedPrincipal(PrincipalType type, UUID id, @Nullable UUID sessionId) {
+
+    public AuthenticatedPrincipal(PrincipalType type, UUID id) {
+        this(type, id, null);
+    }
 
     public AuthenticatedPrincipal {
         Objects.requireNonNull(type, "type");

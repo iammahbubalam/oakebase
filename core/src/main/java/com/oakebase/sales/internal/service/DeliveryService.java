@@ -31,6 +31,7 @@ import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import com.oakebase.sales.api.type.InvoiceStatus;
 import com.oakebase.sales.internal.domain.Delivery;
 import com.oakebase.sales.internal.domain.DeliveryLine;
 import com.oakebase.sales.internal.domain.SalesOrder;
@@ -59,6 +60,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -612,16 +614,15 @@ public class DeliveryService {
      */
     @Transactional(readOnly = true)
     public CursorPage<DeliveryResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
-                                             UUID salesOrderId, Instant from, Instant to, String cursor,
-                                             int limit) {
+                                             UUID salesOrderId, Instant from, Instant to,
+                                             Set<InvoiceStatus> invoiceStatus, String cursor, int limit) {
         ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
         if (!authorization.has(SalesPermission.READ, scope)) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.delivery", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "warehouse_id", warehouseId,
-                        "customer_id", customerId, "sales_order_id", salesOrderId),
+                filters(branchId, warehouseId, customerId, salesOrderId, invoiceStatus),
                 from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, Delivery> byId = new HashMap<>();
@@ -632,6 +633,34 @@ public class DeliveryService {
     }
 
     private static final String LIST_TAG = "deliveries";
+
+    /**
+     * {@code invoiceStatus} of a delivery as SQL, over {@code sales} tables only — so unlike payment
+     * status it filters the page directly and pages stay full. Must agree with {@link Billing#statusOf}
+     * (a test lists every state both ways).
+     */
+    private static final String INVOICE_BY_STATUS_SQL = """
+            (CASE
+               WHEN reversal_of_id IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM sales.delivery r WHERE r.reversal_of_id = delivery.id) THEN 'NOT_BILLABLE'
+               WHEN NOT EXISTS (SELECT 1 FROM sales.delivery_line dl
+                                JOIN sales.sales_invoice_line il ON il.delivery_line_id = dl.id
+                                WHERE dl.delivery_id = delivery.id) THEN 'NOT_INVOICED'
+               WHEN EXISTS (SELECT 1 FROM sales.delivery_line dl
+                            WHERE dl.delivery_id = delivery.id
+                              AND dl.quantity > (SELECT COALESCE(SUM(il.quantity), 0) FROM sales.sales_invoice_line il
+                                                 WHERE il.delivery_line_id = dl.id)) THEN 'PARTIALLY_INVOICED'
+               ELSE 'INVOICED' END) = ANY (string_to_array(?, ','))""";
+
+    private static List<DocumentKeyset.Condition> filters(UUID branchId, UUID warehouseId, UUID customerId,
+                                                          UUID salesOrderId, Set<InvoiceStatus> invoiceStatus) {
+        List<DocumentKeyset.Condition> conditions = DocumentKeyset.filters("branch_id", branchId,
+                "warehouse_id", warehouseId, "customer_id", customerId, "sales_order_id", salesOrderId);
+        conditions.add(new DocumentKeyset.Condition(INVOICE_BY_STATUS_SQL,
+                invoiceStatus == null || invoiceStatus.isEmpty() ? null
+                        : invoiceStatus.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","))));
+        return conditions;
+    }
 
     // ---------------------------------------------------------------- helpers
 
@@ -707,26 +736,66 @@ public class DeliveryService {
             delivery.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
-        return page.stream().map(delivery -> toResponse(delivery, names)).toList();
+        Billing billing = billingOf(page);
+        return page.stream().map(delivery -> toResponse(delivery, names, billing)).toList();
     }
 
-    private static DeliveryResponse toResponse(Delivery delivery, SalesLabels.Labels names) {
+    /** What the invoices have billed against a page's delivery lines, and which deliveries can never
+     *  be billed — two queries for the whole page (core plan 21f). */
+    private Billing billingOf(List<Delivery> page) {
+        List<UUID> lineIds = page.stream().flatMap(d -> d.getLines().stream()).map(DeliveryLine::getId).toList();
+        Map<UUID, BigDecimal> billed = new HashMap<>();
+        Set<UUID> reversed = Set.of();
+        if (!lineIds.isEmpty()) {
+            for (Object[] row : invoiceLines.sumQuantityByDeliveryLineIds(lineIds)) {
+                billed.put((UUID) row[0], (BigDecimal) row[1]);
+            }
+            reversed = deliveries.findReversedAmong(page.stream().map(Delivery::getId).toList());
+        }
+        return new Billing(billed, reversed);
+    }
+
+    private record Billing(Map<UUID, BigDecimal> billedByLine, Set<UUID> reversedDeliveries) {
+
+        BigDecimal billed(DeliveryLine line) {
+            return billedByLine.getOrDefault(line.getId(), BigDecimal.ZERO);
+        }
+
+        /** Mirrors {@code INVOICE_BY_STATUS_SQL}: a reversed delivery and its reversal are never billable. */
+        InvoiceStatus statusOf(Delivery delivery) {
+            if (reversedDeliveries.contains(delivery.getId()) || delivery.getReversalOfId() != null) {
+                return InvoiceStatus.NOT_BILLABLE;
+            }
+            boolean any = false;
+            boolean complete = true;
+            for (DeliveryLine line : delivery.getLines()) {
+                BigDecimal billed = billed(line);
+                any |= billed.signum() > 0;
+                complete &= billed.compareTo(line.getQuantity()) >= 0;
+            }
+            return !any ? InvoiceStatus.NOT_INVOICED
+                    : complete ? InvoiceStatus.INVOICED : InvoiceStatus.PARTIALLY_INVOICED;
+        }
+    }
+
+    private static DeliveryResponse toResponse(Delivery delivery, SalesLabels.Labels names, Billing billing) {
         List<DeliveryLineResponse> lines = delivery.getLines().stream()
-                .map(line -> toResponse(line, names)).toList();
+                .map(line -> toResponse(line, names, billing.billed(line))).toList();
         CustomerSummary customer = names.customer(delivery.getCustomerId());
         return new DeliveryResponse(delivery.getId(), delivery.getOrganizationId(),
                 delivery.getBranchId(), names.branch(delivery.getBranchId()).code(),
                 delivery.getWarehouseId(), names.warehouse(delivery.getWarehouseId()).code(),
                 delivery.getCustomerId(), customer.code(), customer.name(),
                 delivery.getSalesOrderId(), delivery.getDeliveryNo(), delivery.getReversalOfId(),
-                delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(), lines);
+                delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(),
+                billing.statusOf(delivery), lines);
     }
 
-    private static DeliveryLineResponse toResponse(DeliveryLine line, SalesLabels.Labels names) {
+    private static DeliveryLineResponse toResponse(DeliveryLine line, SalesLabels.Labels names, BigDecimal billed) {
         ProductSummary product = names.product(line.getProductId());
         return new DeliveryLineResponse(line.getId(), line.getSalesOrderLineId(), line.getLineNo(),
                 line.getProductId(), product.code(), product.name(), line.getUomId(),
-                names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(),
+                names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(), billed,
                 line.getUnitCost());
     }
 

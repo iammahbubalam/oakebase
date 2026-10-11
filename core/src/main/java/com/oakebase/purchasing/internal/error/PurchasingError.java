@@ -39,6 +39,9 @@ public enum PurchasingError implements ErrorCode {
             "At least one line of this goods receipt has already been billed on a supplier invoice — "
                     + "reversing it now would leave GRNI and accounts payable dangling for goods that "
                     + "no longer exist. Correct the invoice first, or use a manual adjusting entry."),
+    GRN_LINE_NOT_INVOICEABLE("PURCHASING.GRN_LINE_NOT_INVOICEABLE", Problem.CONFLICT,
+            "This goods receipt line cannot be billed — its receipt has been reversed, or is itself a "
+                    + "reversal, so the goods it represents went back to the supplier or never arrived."),
     SUPPLIER_INVOICE_NOT_FOUND("PURCHASING.SUPPLIER_INVOICE_NOT_FOUND", Problem.NOT_FOUND,
             "No supplier invoice exists with that id, or it is outside your scope."),
     INVOICE_EXCEEDS_RECEIPT("PURCHASING.INVOICE_EXCEEDS_RECEIPT", Problem.CONFLICT,

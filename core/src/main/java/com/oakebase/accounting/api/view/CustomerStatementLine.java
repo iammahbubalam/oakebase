@@ -15,6 +15,10 @@ import java.util.UUID;
  *                              row
  * @param settledDocumentType   receipt rows only — which sale this receipt settled; {@code null}
  *                              for a sale row
+
+ * @param runningBalance        what the customer owes after this row, counted from the customer's
+ *                              first document whatever date range was asked for: sales add,
+ *                              receipts subtract; positive means they owe us
  */
 public record CustomerStatementLine(
         Instant occurredAt,
@@ -24,5 +28,6 @@ public record CustomerStatementLine(
         BigDecimal amount,
         BigDecimal amountOutstanding,
         String settledDocumentType,
-        UUID settledDocumentId) {
+        UUID settledDocumentId,
+        BigDecimal runningBalance) {
 }

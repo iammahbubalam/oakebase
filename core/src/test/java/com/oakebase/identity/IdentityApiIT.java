@@ -389,6 +389,10 @@ class IdentityApiIT extends AbstractIntegrationTest {
                     .andExpect(jsonPath("$.organization.id").value(organization.toString()))
                     .andExpect(jsonPath("$.organization.code").value(code))
                     .andExpect(jsonPath("$.organization.name").value("Test Org"))
+                    // Without ORGANIZATION.READ the storekeeper cannot fetch the organization, so /me is
+                    // the only place they learn the zone their dates and the currency their money use.
+                    .andExpect(jsonPath("$.organization.timezone").value("Asia/Dhaka"))
+                    .andExpect(jsonPath("$.organization.baseCurrency").value("BDT"))
                     .andExpect(jsonPath("$.grants[0].scopeType").value("WAREHOUSE"));
         }
 

@@ -48,6 +48,6 @@ public class SupplierStatementService {
     private static SupplierStatementLineResponse toResponse(SupplierStatementLine line) {
         return new SupplierStatementLineResponse(line.occurredAt(), line.documentType(),
                 line.documentId(), line.reference(), line.amount(), line.amountOutstanding(),
-                line.settledDocumentType(), line.settledDocumentId());
+                line.settledDocumentType(), line.settledDocumentId(), line.runningBalance());
     }
 }
