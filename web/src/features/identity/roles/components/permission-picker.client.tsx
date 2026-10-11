@@ -52,7 +52,7 @@ export function PermissionPicker({ value, onChange, error, disabled = false }: P
         <Badge variant="secondary">{value.length} selected</Badge>
       </div>
 
-      {error && <FormError error={new Error(error)} />}
+      {error && <FormError error={null} messages={[error]} />}
 
       <div className="space-y-6">
         {MODULE_PERMISSIONS.map((group) => {

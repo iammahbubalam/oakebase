@@ -185,7 +185,6 @@ describe("supplier address form", () => {
         postalCode: "1000",
       },
       isDefault: true,
-      defaultOrFalse: true,
     });
     expect(SUPPLIER_ADDRESS_FORM_FIELDS).toContain("addressType");
     expect(SUPPLIER_ADDRESS_ERROR_FIELDS).toEqual({});

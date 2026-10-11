@@ -128,6 +128,17 @@ describe("RoleForm", () => {
     expect(success).toHaveBeenCalledWith("Role created");
   });
 
+  it("a role with no permission is refused with the reason, not a generic error, and nothing is sent", async () => {
+    wrap(<RoleForm organizationId="o1" orgSlug="demo" />);
+    fireEvent.change(screen.getByLabelText(/^Role code/), { target: { value: "manager" } });
+    fireEvent.change(screen.getByLabelText(/^Role name/), { target: { value: "Store Manager" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+
+    expect(await screen.findByText("Select at least one permission.")).toBeTruthy();
+    expect(screen.queryByText("Something went wrong.")).toBeNull();
+    expect(POST).not.toHaveBeenCalled();
+  });
+
   it("updates an existing role with If-Match header", async () => {
     PUT.mockResolvedValue(reply(200, { id: "role-1", code: "CASHIER", version: 2 }));
     wrap(<RoleForm organizationId="o1" orgSlug="demo" initial={sampleRoleDetail} />);

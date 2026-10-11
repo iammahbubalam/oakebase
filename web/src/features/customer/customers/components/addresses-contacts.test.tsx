@@ -109,7 +109,6 @@ describe("AddressForm", () => {
         postalCode: "1212",
       },
       isDefault: true,
-      defaultOrFalse: true,
     });
     expect(success).toHaveBeenCalledWith("Address added");
   });

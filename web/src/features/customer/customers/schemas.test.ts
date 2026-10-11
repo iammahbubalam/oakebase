@@ -129,7 +129,6 @@ describe("customer address form", () => {
         postalCode: "1205",
       },
       isDefault: true,
-      defaultOrFalse: true,
     });
     expect(CUSTOMER_ADDRESS_FORM_FIELDS).toContain("addressType");
   });
