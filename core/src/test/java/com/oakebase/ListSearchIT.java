@@ -127,6 +127,49 @@ class ListSearchIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("users: q finds a username or display name by substring, case-insensitively, paged (shared board F-008)")
+    void users() throws Exception {
+        String[][] staff = {{"karim.store", "Karim Mia"}, {"nasrin.accounts", "Nasrin Akter"},
+                {"rahim.manager", "Rahim Uddin"}, {"store.keeper2", "Second Keeper"}};
+        for (String[] u : staff) {
+            jdbc.update("INSERT INTO identity.account (organization_id, username, password_hash, display_name) VALUES (?, ?, 'x', ?)",
+                    org, u[0], u[1]);
+        }
+        // "STORE": inside karim.store and store.keeper2 (username), not in any display name here.
+        assertThat(usernames("STORE")).containsExactly("karim.store", "store.keeper2");
+        // Display name, mid-word: "Akter" -> nasrin.accounts; a username fragment and a name fragment can differ.
+        assertThat(usernames("kter")).containsExactly("nasrin.accounts");
+        assertThat(usernames("rahim")).containsExactly("rahim.manager");
+        // A literal % matches nothing, not everything; blank is no filter.
+        assertThat(usernames("%")).isEmpty();
+        assertThat(usernames(" ")).hasSize(4);
+        // Another organization's staff never match.
+        UUID other = TestIdentities.organization(jdbc, "OTHU");
+        jdbc.update("INSERT INTO identity.account (organization_id, username, password_hash, display_name) VALUES (?, 'store.other', 'x', 'Other')", other);
+        assertThat(usernames("store")).doesNotContain("store.other");
+    }
+
+    private List<String> usernames(String q) throws Exception {
+        List<String> found = new ArrayList<>();
+        String cursor = null;
+        int pages = 0;
+        do {
+            MockHttpServletRequestBuilder request = get("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer)
+                    .param("organizationId", org.toString()).param("limit", "2").param("q", q);
+            if (cursor != null) {
+                request.param("cursor", cursor);
+            }
+            MvcResult result = mvc.perform(request).andReturn();
+            assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString()).isEqualTo(200);
+            JsonNode page = json.readTree(result.getResponse().getContentAsString());
+            page.get("items").forEach(item -> found.add(item.get("username").stringValue()));
+            cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").stringValue();
+            assertThat(++pages).isLessThan(10);
+        } while (cursor != null);
+        return found;
+    }
+
+    @Test
     @DisplayName("a blank q is no filter; one longer than 100 characters is 400 COMMON.VALIDATION_FAILED")
     void blankAndTooLong() throws Exception {
         assertThat(search("/api/v1/suppliers", " ")).containsExactly("DAIRY-1", "FARM-1", "TRK-1");

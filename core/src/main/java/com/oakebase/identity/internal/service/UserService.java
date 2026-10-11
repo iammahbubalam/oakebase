@@ -14,6 +14,7 @@ import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.platform.api.security.PrincipalType;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.platform.api.web.CursorPage;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
@@ -130,14 +131,17 @@ public class UserService {
      * owed across the API; this is the bound that keeps the endpoint honest until it arrives.
      */
     @Transactional(readOnly = true)
-    public CursorPage<Account> list(UUID organizationId, String cursor, int limit) {
+    public CursorPage<Account> list(UUID organizationId, @Nullable String q, String cursor, int limit) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
 
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "users", 2);
-        List<Account> fetched = accounts.page(organizationId,
-                after == null ? null : after.get(0),
-                after == null ? null : Cursor.uuid(after.get(1)), Limit.of(size + 1));
+        String afterUsername = after == null ? null : after.get(0);
+        UUID afterId = after == null ? null : Cursor.uuid(after.get(1));
+        String search = SearchText.normalize(q);
+        List<Account> fetched = search == null
+                ? accounts.page(organizationId, afterUsername, afterId, Limit.of(size + 1))
+                : accounts.search(organizationId, SearchText.contains(search), afterUsername, afterId, size + 1);
         return CursorPage.of(fetched, size, account -> account,
                 last -> Cursor.encode("users", last.getUsername(), last.getId()));
     }

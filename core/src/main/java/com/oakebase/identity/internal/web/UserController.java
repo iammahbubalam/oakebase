@@ -50,9 +50,10 @@ class UserController {
      */
     @GetMapping
     CursorPage<UserView> list(@RequestParam UUID organizationId,
+                              @RequestParam(required = false) String q,
                               @RequestParam(required = false) String cursor,
                               @RequestParam(defaultValue = "50") int limit) {
-        return users.list(organizationId, cursor, limit).map(UserView::of);
+        return users.list(organizationId, q, cursor, limit).map(UserView::of);
     }
 
     @GetMapping("/{id}")
