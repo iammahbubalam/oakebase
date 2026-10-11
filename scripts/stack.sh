@@ -106,6 +106,8 @@ OAKEBASE_API_URL=http://localhost:8081
 WEB_PORT=3002
 # enforce (default) or report-only for the Content-Security-Policy.
 CSP_MODE=enforce
+# 1 (default): pass the proxy's X-Forwarded-For on as the caller's address. 0: this app is exposed with no proxy in front.
+TRUST_PROXY=0
 EOF
   echo
   echo "These are the real files — edit them freely. Next: make dev   or   make db-create ENV=prod && make prod"

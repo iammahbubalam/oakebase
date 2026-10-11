@@ -3,7 +3,7 @@
  * admin password of the **throwaway** database the backend was started with (W-026).
  */
 export const e2eEnv = {
-  baseURL: process.env.OAKEBASE_E2E_BASE_URL ?? "http://localhost:3000",
+  baseURL: process.env.OAKEBASE_E2E_BASE_URL ?? "http://localhost:3001",
   username: process.env.OAKEBASE_E2E_USERNAME ?? "admin",
   get password(): string {
     const password = process.env.OAKEBASE_E2E_PASSWORD;

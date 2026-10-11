@@ -62,6 +62,14 @@ test("the list opens with a heading and shows the order; a bogus status filter i
   await expect(page.getByRole("row").filter({ hasText: order.orderNo })).toContainText("৳50.00");
 });
 
+test("a malformed id in the address reads as not found, never as a backend 'request not accepted' error", async ({
+  page,
+}) => {
+  await page.goto(`/${org.slug}/sales/orders/not-an-id`);
+  await expect(page.getByText("Not found, or not available to you.")).toBeVisible();
+  await expect(page.getByText("COMMON.VALIDATION_FAILED")).toHaveCount(0);
+});
+
 test("Confirm with no stock is refused in the dialog and the order stays a draft", async ({ page }) => {
   await page.goto(`/${org.slug}/sales/orders/${order.id}`);
   await page.getByRole("button", { name: "Confirm order" }).click();

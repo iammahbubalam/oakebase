@@ -175,3 +175,27 @@ test("a delivery that is fully invoiced says so and no longer offers an invoice 
   await page.goto(url("/sales/invoices/new"));
   await expect(page.getByText("There are no deliveries to invoice yet.")).toBeVisible();
 });
+
+test("the invoices list can be narrowed by payment: the paid invoice is under Paid, not under Unpaid", async ({
+  page,
+}) => {
+  await page.goto(url("/sales/invoices?paymentStatus=UNPAID"));
+  await expect(page.getByRole("heading", { level: 1, name: "Sales invoices" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^SINV-/ })).toHaveCount(0);
+  await page.goto(url("/sales/invoices?paymentStatus=PAID"));
+  await expect(page.getByRole("link", { name: /^SINV-/ })).toHaveCount(1);
+  await page.getByLabel("Payment").selectOption("");
+  await expect(page).not.toHaveURL(/paymentStatus/);
+  await page.goto(url("/sales/invoices?paymentStatus=nonsense"));
+  await expect(page.getByRole("link", { name: /^SINV-/ })).toHaveCount(1); // a bad value reads as "all"
+});
+
+test("the deliveries list can be narrowed by invoicing: the invoiced delivery is under Invoiced, not under Not invoiced yet", async ({
+  page,
+}) => {
+  await page.goto(url("/sales/deliveries?invoiceStatus=NOT_INVOICED"));
+  await expect(page.getByRole("heading", { level: 1, name: "Deliveries" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^DLV-/ })).toHaveCount(0);
+  await page.goto(url("/sales/deliveries?invoiceStatus=INVOICED"));
+  await expect(page.getByRole("link", { name: /^DLV-/ })).toHaveCount(1);
+});
