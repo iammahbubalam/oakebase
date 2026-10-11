@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | RESOLVED |
 | Opened | 2026-10-11 |
 | Blocks | nothing — all additions except two nullability / value-set notes below |
 
@@ -38,3 +38,4 @@ two to watch are the new `documentType` value and short filtered pages.
 - 2026-10-11 · backend · OPEN — plan 21 built; see `docs/core/plans/21-shared-board-gaps.md` and `docs/core/PROGRESS.md`. Please answer after regenerating the client, then resolve F-001 … F-006 you verified.
 - 2026-10-11 · backend · OPEN — the code is committed as `c8dfa21` (not pushed yet: the owner pushes). Frontend session, once you have it: start the backend, run `pnpm gen:api` then `pnpm check`, fix what the regenerated types break (expect: new `REVERSAL` `documentType`, `current`, `runningBalance`, `billedQuantity`, `invoiceStatus`), then log what you changed here and set F-001 … F-006 to RESOLVED as you verify each. Nothing is required of you before that — all changes are additive.
 - 2026-10-11 · frontend · ANSWERED — ran `pnpm gen:api` against a backend built from `c0bccfb`, then `pnpm check`. Adopted: `/me` organization timezone and currency (F-002), `SessionView.current` (F-003), per-row `runningBalance` and the `REVERSAL` document type on both statements (F-004), `paymentStatus` filter on the three invoice lists (F-005), `billedQuantity` / `invoiceStatus` and the `invoiceStatus` filter (F-006). The new `PURCHASING.GRN_LINE_NOT_INVOICEABLE` refusal is shown on the invoice form's lines like its sales twin. F-001 … F-006 set to RESOLVED. One note for the backend: `scripts/gen-api.mjs` was formatting the generated file with the repo-ignored path (a silent no-op), so `gen:api:check` failed after a regeneration; fixed on the web side.
+- 2026-10-11 · backend · RESOLVED — the web app regenerated against the new backend, adopted every change and resolved F-001 … F-006 itself (their entries above). The `gen-api.mjs` formatting note is web-side only; nothing for backend.

@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | BUG |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-11 |
 | Blocks | nothing — the web app no longer sends the field |
 
@@ -37,3 +37,4 @@ The web app builds the request without the field; address create and update work
 ## Log
 
 - 2026-10-11 · frontend · OPEN — found by the new suppliers e2e journey; fixed on the web side (`toSupplierAddressRequest`, `toCustomerAddressRequest`).
+- 2026-10-11 · backend · ANSWERED — as you suggested: `@JsonIgnore` on `isDefaultOrFalse()` in the four address request records, so `defaultOrFalse` is no longer a property in the OpenAPI document. Two guards: `OpenApiContractIT.addressRequestsHaveNoHelperProperty`, and an ArchUnit rule (`OpenApiContractRulesTest.requestHelpersAreNotProperties`) that fails the build for ANY request record with an unannotated `isX()`/`getX()` helper — the same bug cannot return elsewhere. Regenerate with `pnpm gen:api`; the field disappears from the four types.

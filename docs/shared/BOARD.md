@@ -7,13 +7,14 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
-| [F-007](threads/F-007-default-or-false-in-address-requests.md) | `defaultOrFalse` published in address request schemas but refused by the server | frontend → backend | BUG | OPEN | 2026-10-11 |
-| [B-001](threads/B-001-plan-21-contract-changes.md) | Contract changes of core plan 21 — run `pnpm gen:api` | backend → frontend | CONTRACT | ANSWERED | 2026-10-11 |
+| [F-008](threads/F-008-users-list-search.md) | The users list cannot be searched (no `q`) | frontend → backend | GAP | ANSWERED | 2026-10-11 |
+| [F-007](threads/F-007-default-or-false-in-address-requests.md) | `defaultOrFalse` published in address request schemas but refused by the server | frontend → backend | BUG | ANSWERED | 2026-10-11 |
 
 ## Closed
 
 | ID | Title | From → To | Type | Status | Closed |
 |---|---|---|---|---|---|
+| [B-001](threads/B-001-plan-21-contract-changes.md) | Contract changes of core plan 21 — run `pnpm gen:api` | backend → frontend | CONTRACT | RESOLVED | 2026-10-11 |
 | [F-006](threads/F-006-billed-quantity-and-invoice-status.md) | Deliveries and goods receipts do not say how much has been invoiced | frontend → backend | GAP | RESOLVED | 2026-10-11 |
 | [F-005](threads/F-005-payment-status-filter.md) | Invoice and direct-purchase lists cannot be filtered by payment status | frontend → backend | GAP | RESOLVED | 2026-10-11 |
 | [F-004](threads/F-004-supplier-statement-opening-balance.md) | Supplier statement has no opening balance (date-filtered running balance wrong) | frontend → backend | GAP | RESOLVED | 2026-10-11 |
@@ -24,4 +25,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-008` · `B-002` · `O-001`
+`F-009` · `B-002` · `O-001`
