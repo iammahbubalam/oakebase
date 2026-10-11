@@ -13,16 +13,30 @@ describe("purchasing list URL filters", () => {
   });
 
   it.each([
-    ["receipts", RECEIPT_FILTERS, ["branchId", "warehouseId", "supplierId", "purchaseOrderId", "from", "to"]],
-    ["invoices", INVOICE_FILTERS, ["supplierId", "branchId", "from", "to"]],
+    [
+      "receipts",
+      RECEIPT_FILTERS,
+      ["branchId", "warehouseId", "supplierId", "purchaseOrderId", "from", "to", "invoiceStatus"],
+    ],
+    ["invoices", INVOICE_FILTERS, ["supplierId", "branchId", "from", "to", "paymentStatus"]],
     ["payments", PAYMENT_FILTERS, ["supplierId", "branchId", "from", "to"]],
-    ["direct purchases", DIRECT_PURCHASE_FILTERS, ["supplierId", "warehouseId", "from", "to"]],
+    [
+      "direct purchases",
+      DIRECT_PURCHASE_FILTERS,
+      ["supplierId", "warehouseId", "from", "to", "paymentStatus"],
+    ],
   ])("%s accept their backend filters and nothing else", (_name, fields, names) => {
     expect(Object.keys(fields).sort()).toEqual([...names].sort());
     const raw = Object.fromEntries(
       names.map((n) => [
         n,
-        n === "from" || n === "to" ? "2026-10-01" : "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
+        n === "from" || n === "to"
+          ? "2026-10-01"
+          : n === "paymentStatus"
+            ? "UNPAID"
+            : n === "invoiceStatus"
+              ? "NOT_INVOICED"
+              : "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
       ]),
     );
     expect(parseSearchParams(fields, { ...raw, other: "y" })).toEqual(raw);

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
@@ -12,6 +14,7 @@ export const metadata: Metadata = { title: "Sales invoice" };
 
 export default async function SalesInvoiceRoute({ params }: PageProps<"/[org]/sales/invoices/[id]">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;

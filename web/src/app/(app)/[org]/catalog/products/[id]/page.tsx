@@ -1,5 +1,7 @@
 import { PencilIcon } from "lucide-react";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import Link from "next/link";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,6 +23,7 @@ export const metadata: Metadata = { title: "Product" };
 // Thin on purpose (rule B4): read params, call the area's loader, render its components.
 export default async function ProductRoute({ params }: PageProps<"/[org]/catalog/products/[id]">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;

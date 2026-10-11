@@ -16,3 +16,8 @@ export function fetchProductsPage(
     return { items: page.items.map((p) => toProductRow(p, lookups)), nextCursor: page.nextCursor };
   };
 }
+
+/** A product's unit conversions, as the unit choice on a document line reads them. */
+export async function fetchProductConversions(productId: string) {
+  return unwrap(api.GET("/api/v1/products/{productId}/conversions", { params: { path: { productId } } }));
+}

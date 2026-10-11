@@ -1,3 +1,4 @@
+import { invoiceStatusQuery } from "@/domain/invoice-status";
 import { api, unwrap } from "@/data/api/browser";
 import type { FetchPage } from "@/data/query/cursor-list";
 import { toDeliveryRow, type DeliveryRow } from "./mappers";
@@ -9,7 +10,17 @@ export function fetchDeliveriesPage(
 ): FetchPage<DeliveryRow> {
   return async (cursor, limit) => {
     const page = await unwrap(
-      api.GET("/api/v1/deliveries", { params: { query: { organizationId, ...filters, cursor, limit } } }),
+      api.GET("/api/v1/deliveries", {
+        params: {
+          query: {
+            organizationId,
+            ...filters,
+            invoiceStatus: invoiceStatusQuery(filters?.invoiceStatus),
+            cursor,
+            limit,
+          },
+        },
+      }),
     );
     return { items: page.items.map(toDeliveryRow), nextCursor: page.nextCursor };
   };

@@ -19,6 +19,8 @@ import {
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
+import { SelectFilter } from "@/components/patterns/select-filter.client";
+import { PAYMENT_STATUS_OPTIONS } from "@/domain/payment-status";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { loadSupplierFilterOptions } from "@/features/supplier/server";
@@ -68,6 +70,12 @@ export default async function SupplierInvoicesRoute({
           param="supplierId"
           value={urlFilters.supplierId}
           options={partyOptions.ok ? partyOptions.data : []}
+        />
+        <SelectFilter
+          label="Payment"
+          param="paymentStatus"
+          value={urlFilters.paymentStatus}
+          options={PAYMENT_STATUS_OPTIONS}
         />
         <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
       </FilterBar>

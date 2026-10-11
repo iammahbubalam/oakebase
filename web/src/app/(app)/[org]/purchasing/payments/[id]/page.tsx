@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
@@ -14,6 +16,7 @@ export default async function SupplierPaymentDetailRoute({
   params,
 }: PageProps<"/[org]/purchasing/payments/[id]">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;

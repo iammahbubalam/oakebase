@@ -1,3 +1,4 @@
+import { INVOICE_STATUS_FILTERS } from "@/domain/invoice-status";
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
@@ -26,6 +27,7 @@ export const RECEIPT_FILTERS = {
   purchaseOrderId: idParam(),
   from: dateParam(),
   to: dateParam(),
+  invoiceStatus: z.optional(z.enum(INVOICE_STATUS_FILTERS)),
 };
 
 const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;

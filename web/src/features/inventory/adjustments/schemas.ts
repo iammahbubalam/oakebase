@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { optionalText, orNone, type EveryField } from "@/data/forms/fields";
+import { optionalText, orNone, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, toLocalInput } from "@/domain/datetime";
 import { formatDecimal, parseDecimal, MONEY_SCALE, QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
@@ -47,7 +47,7 @@ export const adjustmentFormSchema = z
       ),
     reasonCode: z.enum(ALL_REASONS),
     reasonDetail: optionalText(500),
-    occurredAt: optionalText(50),
+    occurredAt: requiredText(50, "Enter when the stock changed."),
   })
   .check(
     z.refine((v) => {
@@ -123,6 +123,6 @@ export function toAdjustStockRequest(
     unitCost: formattedCost,
     reasonCode: values.reasonCode as AdjustmentReasonCode,
     reasonDetail: orNone(values.reasonDetail),
-    occurredAt: values.occurredAt.trim() ? fromLocalInput(values.occurredAt, timeZone ?? "UTC") : undefined,
+    occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
   };
 }

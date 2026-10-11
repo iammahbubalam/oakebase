@@ -43,6 +43,11 @@ export function useApiMutation<TVariables, TData>(options: ApiMutationOptions<TV
   const mutation = useMutation<TData, ApiError, TVariables>({
     mutationFn: (variables) => options.call(variables, { idempotencyKey: intent.key }),
     retry: false,
+    onError: (error) => {
+      // The key was already used (by an attempt whose answer was lost, or with different values): the same key would
+      // be refused forever. The message tells the user to check the list first; their next save is a new attempt.
+      if (error.category === "idempotency_conflict") intent.renew();
+    },
     onSuccess: async (data, variables) => {
       intent.renew();
       await Promise.all(

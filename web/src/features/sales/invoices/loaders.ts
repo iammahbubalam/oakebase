@@ -1,4 +1,5 @@
 import "server-only";
+import { paymentStatusQuery } from "@/domain/payment-status";
 import type { DehydratedState } from "@tanstack/react-query";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
@@ -25,7 +26,15 @@ async function loadSalesInvoicesPage(
 ): Promise<CursorPage<SalesInvoiceRow>> {
   const page = await unwrap(
     serverApi.GET("/api/v1/sales-invoices", {
-      params: { query: { organizationId, ...filters, cursor, limit } },
+      params: {
+        query: {
+          organizationId,
+          ...filters,
+          paymentStatus: paymentStatusQuery(filters.paymentStatus),
+          cursor,
+          limit,
+        },
+      },
     }),
   );
   return { items: page.items.map(toSalesInvoiceRow), nextCursor: page.nextCursor };

@@ -32,10 +32,6 @@ export const AREAS: AreaManifest[] = [
 /** The full menu: Home, then every area's entries in business order. */
 export const MENU: MenuEntry[] = [HOME_ENTRY, ...AREAS.flatMap((a) => a.menu)];
 
-export function findMenuEntry(href: string): MenuEntry | undefined {
-  return MENU.find((entry) => entry.href === href);
-}
-
 /**
  * The menu entries this user may see in this organization: those without a permission, and those
  * whose permission they hold anywhere in it. Hiding only — the backend decides (rule F3).

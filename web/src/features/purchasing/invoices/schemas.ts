@@ -1,3 +1,4 @@
+import { PAYMENT_STATUSES } from "@/domain/payment-status";
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
@@ -22,6 +23,7 @@ export const INVOICE_FILTERS = {
   branchId: idParam(),
   from: dateParam(),
   to: dateParam(),
+  paymentStatus: z.optional(z.enum(PAYMENT_STATUSES)),
 };
 
 type RecordSupplierInvoiceRequest = components["schemas"]["RecordSupplierInvoiceRequest"];

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FEATURE_DEPENDENCIES } from "../../features.config.mjs";
 import type { AreaManifest } from "@/components/shell/menu";
-import { AREAS, MENU, findMenuEntry, visibleMenu } from "./registry";
+import { AREAS, MENU, visibleMenu } from "./registry";
 
 // Every area folder with a manifest on disk — so an area added without a registry line fails here.
 const folders = readdirSync(__dirname, { withFileTypes: true })
@@ -32,11 +32,6 @@ describe("feature registry", () => {
     const hrefs = MENU.map((e) => e.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     for (const href of hrefs) expect(href).toMatch(/^\/[a-z0-9/-]*$/);
-  });
-
-  it("finds entries by href", () => {
-    expect(findMenuEntry("/sales")?.label).toBe("Sales");
-    expect(findMenuEntry("/nope")).toBeUndefined();
   });
 });
 
@@ -78,5 +73,13 @@ describe("super-administrator-only entries", () => {
     expect(visibleMenu({ ...base, superAdmin: true }, "o").some((e) => (e.href as string) === "/audit")).toBe(
       true,
     );
+  });
+
+  it("every menu entry opens a page that exists (a typo in a manifest is caught here, not by a user)", () => {
+    const missing = MENU.filter(
+      (entry) =>
+        entry.href !== "/" && !existsSync(join(process.cwd(), "src/app/(app)/[org]", entry.href, "page.tsx")),
+    ).map((entry) => entry.href);
+    expect(missing).toEqual([]);
   });
 });

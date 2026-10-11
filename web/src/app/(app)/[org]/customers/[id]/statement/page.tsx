@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import Link from "next/link";
 import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
 import { ErrorState } from "@/components/patterns/error-state.client";
@@ -25,6 +27,7 @@ export default async function CustomerStatementRoute({
   searchParams,
 }: PageProps<"/[org]/customers/[id]/statement">) {
   const [{ org, id }, raw] = await Promise.all([params, searchParams]);
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;

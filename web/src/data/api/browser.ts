@@ -31,13 +31,10 @@ export async function unwrap<T>(promise: Promise<FetchResult<T>>): Promise<T> {
       // The session is gone (the proxy already tried to refresh). A full page load, not a client
       // navigation, so every cached query and in-memory state from the old session is dropped.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load is the point: it drops every cached query of the ended session
-      window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      window.location.assign(
+        `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+      );
     }
     throw error;
   }
-}
-
-/** The ETag of a response, for the `If-Match` header of the next edit (master data, rule 7). */
-export function etagOf(response: Response): string | undefined {
-  return response.headers.get("etag") ?? undefined;
 }

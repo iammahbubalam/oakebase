@@ -1,6 +1,6 @@
 import { menuEntry, type AreaManifest } from "@/components/shell/menu";
 
-/** Menu entries of the identity area. Flip `ready: true` when a screen replaces the placeholder. */
+/** Menu entries of the identity area. */
 export const manifest: AreaManifest = {
   area: "identity",
   menu: [
@@ -10,7 +10,6 @@ export const manifest: AreaManifest = {
       icon: "users",
       permission: "IDENTITY.USER_READ",
       description: "Users, roles and sign-in sessions",
-      ready: true,
     }),
   ],
 };

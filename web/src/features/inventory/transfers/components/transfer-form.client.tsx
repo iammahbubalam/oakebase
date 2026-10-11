@@ -54,7 +54,7 @@ export function TransferForm({
       timeZone,
       defaultFromWarehouseId ?? warehouses[0]?.id,
       defaultToWarehouseId ?? warehouses[1]?.id,
-      defaultProductId ?? products[0]?.id,
+      defaultProductId,
     ),
   });
 
@@ -62,7 +62,7 @@ export function TransferForm({
   const selectedProduct = products.find((p) => p.id === selectedProductId);
 
   const { data: batchesData } = useQuery({
-    queryKey: batchesKeys.list(organizationId, selectedProductId ?? "", false),
+    queryKey: batchesKeys.options(organizationId, selectedProductId ?? ""),
     queryFn: () => fetchBatchesPage(selectedProductId ?? "", false)(undefined, 100),
     enabled: Boolean(selectedProduct?.batchTracked),
   });
@@ -134,6 +134,7 @@ export function TransferForm({
                   onChange: () => form.setValue("batchId", ""),
                 })}
               >
+                <option value="">Select a product…</option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.code})

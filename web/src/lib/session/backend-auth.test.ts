@@ -73,6 +73,17 @@ describe("refreshOnce", () => {
     expect(await refreshOnce("r-down", "d")).toEqual({ ok: false, reason: "unavailable" });
   });
 
+  it("a rate-limited (429) or timed-out (408) refresh does not end the session: an office behind one IP shares the limit", async () => {
+    const { refreshOnce } = await import("./backend-auth");
+    for (const status of [429, 408]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("{}", { status })),
+      );
+      expect(await refreshOnce(`r-${status}`, "d")).toEqual({ ok: false, reason: "unavailable" });
+    }
+  });
+
   it("does not remember an unavailable backend: the next request tries again", async () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 503 }));
     vi.stubGlobal("fetch", fetchMock);

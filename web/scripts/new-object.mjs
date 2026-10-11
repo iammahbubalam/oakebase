@@ -184,7 +184,7 @@ function report(result) {
     existsSync(join(WEB, manifest)) && readFileSync(join(WEB, manifest), "utf8").includes(`"${vars.route}"`);
   console.log(`
 Next:
-  1. ${hasEntry ? `In ${manifest}, set ready: true on the "${vars.route}" entry.` : `Add the menu entry to ${manifest}:\n       { href: "${vars.route}", label: "${vars.title}", icon: "…", permission: "…", ready: true, description: "…" }`}
+  1. ${hasEntry ? `${manifest} already has the "${vars.route}" menu entry.` : `Add the menu entry to ${manifest}:\n       { href: "${vars.route}", label: "${vars.title}", icon: "…", permission: "…", description: "…" }`}
   2. mappers.ts: the columns the screen shows (and a test line for each).
   3. pnpm check, then open /<organization>${vars.route} in the browser.`);
 }

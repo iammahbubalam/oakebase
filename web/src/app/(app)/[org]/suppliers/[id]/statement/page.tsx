@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import Link from "next/link";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
@@ -23,6 +25,7 @@ export default async function SupplierStatementRoute({
   searchParams,
 }: PageProps<"/[org]/suppliers/[id]/statement">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const raw = await searchParams;
 
   const workspace = await attempt(() => loadWorkspace(org));

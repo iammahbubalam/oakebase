@@ -1,6 +1,6 @@
 import { menuEntry, type AreaManifest } from "@/components/shell/menu";
 
-/** Menu entries of the accounting area. Flip `ready: true` when a screen replaces the placeholder. */
+/** Menu entries of the accounting area. */
 export const manifest: AreaManifest = {
   area: "accounting",
   menu: [
@@ -10,7 +10,6 @@ export const manifest: AreaManifest = {
       icon: "accounting",
       permission: "ACCOUNTING.READ",
       description: "Chart of accounts, journal, trial balance and fiscal periods",
-      ready: true,
     }),
   ],
 };

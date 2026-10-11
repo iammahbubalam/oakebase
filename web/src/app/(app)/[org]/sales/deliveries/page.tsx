@@ -19,6 +19,7 @@ import { orgPath } from "@/lib/url/org-path";
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
+import { INVOICE_STATUS_OPTIONS } from "@/domain/invoice-status";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
@@ -81,6 +82,12 @@ export default async function DeliveriesRoute({
               ? warehouseOptions.data.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
               : []
           }
+        />
+        <SelectFilter
+          label="Invoicing"
+          param="invoiceStatus"
+          value={urlFilters.invoiceStatus}
+          options={INVOICE_STATUS_OPTIONS}
         />
         <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
       </FilterBar>

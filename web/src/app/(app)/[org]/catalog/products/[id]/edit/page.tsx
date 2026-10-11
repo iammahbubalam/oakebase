@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
+import { redirect, notFound } from "next/navigation";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { PageHeader } from "@/components/patterns/page-header";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "Edit product" };
 // Thin on purpose (rule B4): read params, call the area's loader, render its component.
 export default async function EditProductRoute({ params }: PageProps<"/[org]/catalog/products/[id]/edit">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;

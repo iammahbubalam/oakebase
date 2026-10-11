@@ -16,6 +16,14 @@ export const isDevelopment = process.env.NODE_ENV === "development";
 export const cspReportOnly = process.env.CSP_MODE === "report-only";
 
 /**
+ * Whether the `X-Forwarded-For` of an incoming request is passed on to Spring as the caller's address (ADR-033). On by
+ * default because the documented deployment puts a reverse proxy in front that **overwrites** the header. Set
+ * `TRUST_PROXY=0` when this app is reachable directly (no proxy): a browser could otherwise pick its own rate-limit
+ * bucket. Spring then sees this server's own address for everyone — one shared bucket — which is the safe failure.
+ */
+export const trustProxy = process.env.TRUST_PROXY !== "0";
+
+/**
  * How long any server-side call to Spring may take before we give up (W-007). A hung backend must
  * not hang page renders; 10 s is far above a healthy response and short enough to show an error.
  */

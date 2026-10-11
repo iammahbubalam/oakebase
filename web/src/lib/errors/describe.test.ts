@@ -95,11 +95,11 @@ suite("describe", () => {
     });
   });
 
-  it("idempotency conflict → wait, retry with the same key", () => {
+  it("idempotency conflict → check the list first; saving again is a new attempt", () => {
     expect(
       describe(error("idempotency_conflict", { code: "COMMON.IDEMPOTENCY_KEY_CONFLICT" })),
     ).toMatchObject({
-      title: "Still saving your previous attempt…",
+      title: "Your previous attempt may already be saved.",
       action: "retry",
     });
   });

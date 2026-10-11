@@ -1,6 +1,6 @@
 import { menuEntry, type AreaManifest } from "@/components/shell/menu";
 
-/** Menu entries of the supplier area. Flip `ready: true` when a screen replaces the placeholder. */
+/** Menu entries of the supplier area. */
 export const manifest: AreaManifest = {
   area: "supplier",
   menu: [
@@ -10,7 +10,6 @@ export const manifest: AreaManifest = {
       icon: "suppliers",
       permission: "SUPPLIER.READ",
       description: "Suppliers and their statements",
-      ready: true,
     }),
   ],
 };

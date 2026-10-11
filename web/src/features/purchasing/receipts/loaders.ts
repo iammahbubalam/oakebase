@@ -1,4 +1,5 @@
 import "server-only";
+import { invoiceStatusQuery, type InvoiceStatusFilter } from "@/domain/invoice-status";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
 import { loadBaseUnitCodes, loadBaseUnitsOf, loadProductOptions } from "@/features/catalog/server";
@@ -27,6 +28,7 @@ async function loadGoodsReceiptsPage(
         purchaseOrderId?: string;
         from?: string;
         to?: string;
+        invoiceStatus?: InvoiceStatusFilter;
       }
     | undefined,
   cursor: string | undefined,
@@ -43,6 +45,7 @@ async function loadGoodsReceiptsPage(
           purchaseOrderId: filters?.purchaseOrderId,
           from: filters?.from,
           to: filters?.to,
+          invoiceStatus: invoiceStatusQuery(filters?.invoiceStatus),
           cursor,
           limit,
         },
@@ -61,6 +64,7 @@ export async function loadGoodsReceiptsScreen(
     purchaseOrderId?: string;
     from?: string;
     to?: string;
+    invoiceStatus?: InvoiceStatusFilter;
   },
 ): Promise<DehydratedState> {
   return prefetched((client) =>

@@ -19,6 +19,7 @@ import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
 import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
+import { PAYMENT_STATUS_OPTIONS } from "@/domain/payment-status";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
@@ -81,6 +82,12 @@ export default async function DirectPurchasesRoute({
               ? warehouseOptions.data.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
               : []
           }
+        />
+        <SelectFilter
+          label="Payment"
+          param="paymentStatus"
+          value={urlFilters.paymentStatus}
+          options={PAYMENT_STATUS_OPTIONS}
         />
         <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
       </FilterBar>

@@ -24,7 +24,7 @@ DEMO_ADMIN_PASSWORD=<the same> make demo                   # optional: a demo co
 # 2. Web app, from web/
 cp .env.example .env.local                                 # OAKEBASE_API_URL, nothing else
 pnpm install
-pnpm dev                                                   # http://localhost:3000
+pnpm dev -p 3001                                            # http://localhost:3001 (or: make dev, from the repo root)
 ```
 
 Sign in as `admin` with the password you chose. `.env.local` is git-ignored and holds no secret; no
@@ -58,7 +58,7 @@ OAKEBASE_E2E_PASSWORD=<the bootstrap admin password you chose> pnpm e2e
 OAKEBASE_E2E_PASSWORD=$(cat e2e/.auth/throwaway-admin.pw) pnpm e2e
 ```
 
-`OAKEBASE_E2E_BASE_URL` (default `http://localhost:3000`) and `OAKEBASE_E2E_USERNAME` (default
+`OAKEBASE_E2E_BASE_URL` (default `http://localhost:3001`) and `OAKEBASE_E2E_USERNAME` (default
 `admin`) are optional. A failed run leaves a trace and a screenshot in `e2e/.results/` and a report
 in `e2e/.report/` (`pnpm exec playwright show-report e2e/.report`). Signed-in state is saved to
 `e2e/.auth/` — git-ignored, never commit it.

@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { endOfDayInstant, isCalendarDate, startOfDayInstant } from "@/domain/datetime";
+import { isUuid } from "./ids";
 
 /**
  * Building blocks for a page's URL parameters (rule D4). Each is optional and **strict**: anything
@@ -7,10 +8,8 @@ import { endOfDayInstant, isCalendarDate, startOfDayInstant } from "@/domain/dat
  * page instead of the backend's 400. Use with `parseSearchParams`.
  */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** An entity id (UUID). Not an existing record — the backend decides that; only the shape is checked. */
-export const idParam = () => z.optional(z.string().check(z.trim(), z.regex(UUID)));
+export const idParam = () => z.optional(z.string().check(z.trim(), z.refine(isUuid)));
 
 /** A calendar date `YYYY-MM-DD` that exists (`2026-02-30` does not). */
 export const dateParam = () =>

@@ -65,6 +65,7 @@ describe("AdjustmentForm", () => {
       />,
     );
 
+    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: "prod-1" } }); // nothing is pre-selected
     fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "25" } });
     fireEvent.change(screen.getByLabelText(/^Unit cost/), { target: { value: "120.50" } });
     fireEvent.click(screen.getByRole("button", { name: "Record adjustment" }));
@@ -92,6 +93,7 @@ describe("AdjustmentForm", () => {
       />,
     );
 
+    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: "prod-1" } });
     fireEvent.change(screen.getByLabelText(/^Adjustment direction/), { target: { value: "DECREASE" } });
     fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "8" } });
     fireEvent.change(screen.getByLabelText(/^Reason \(/), { target: { value: "DAMAGE" } });

@@ -24,7 +24,6 @@ export const PAYMENT_FILTERS = {
 type RecordSupplierPaymentRequest = components["schemas"]["RecordSupplierPaymentRequest"];
 
 export const PAYMENT_METHODS = ["CASH", "BANK_TRANSFER", "MOBILE_BANKING", "CHEQUE"] as const;
-export const PAID_DOCUMENT_TYPES = ["SUPPLIER_INVOICE", "DIRECT_PURCHASE"] as const;
 
 const AMOUNT = /^[0-9]+(\.[0-9]{1,4})?$/;
 

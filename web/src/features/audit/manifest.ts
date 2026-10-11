@@ -9,7 +9,6 @@ export const manifest: AreaManifest = {
       label: "Audit log",
       icon: "audit",
       superAdminOnly: true,
-      ready: true,
       description: "Who did what, when — for super administrators",
     }),
   ],

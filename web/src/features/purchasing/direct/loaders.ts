@@ -1,4 +1,5 @@
 import "server-only";
+import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
 import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
 import { loadBranches, loadWarehouses } from "@/features/organization/server";
@@ -18,7 +19,15 @@ import {
 
 async function loadDirectPurchasesPage(
   organizationId: string,
-  filters: { supplierId?: string; warehouseId?: string; from?: string; to?: string } | undefined,
+  filters:
+    | {
+        supplierId?: string;
+        warehouseId?: string;
+        from?: string;
+        to?: string;
+        paymentStatus?: PaymentStatusFilter;
+      }
+    | undefined,
   cursor: string | undefined,
   limit: number,
 ): Promise<CursorPage<DirectPurchaseRow>> {
@@ -31,6 +40,7 @@ async function loadDirectPurchasesPage(
           warehouseId: filters?.warehouseId,
           from: filters?.from,
           to: filters?.to,
+          paymentStatus: paymentStatusQuery(filters?.paymentStatus),
           cursor,
           limit,
         },
@@ -42,7 +52,13 @@ async function loadDirectPurchasesPage(
 
 export async function loadDirectPurchasesScreen(
   organizationId: string,
-  filters?: { supplierId?: string; warehouseId?: string; from?: string; to?: string },
+  filters?: {
+    supplierId?: string;
+    warehouseId?: string;
+    from?: string;
+    to?: string;
+    paymentStatus?: PaymentStatusFilter;
+  },
 ): Promise<DehydratedState> {
   return prefetched((client) =>
     prefetchCursorList(client, directPurchasesKeys.list(organizationId, filters), (cursor, limit) =>

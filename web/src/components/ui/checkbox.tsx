@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "cn";
+import { cn } from "@/lib/cn";
 
 /** A native checkbox, sized to the compact scale and tinted with the primary colour. */
 function Checkbox({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {

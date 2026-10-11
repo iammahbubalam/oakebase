@@ -1,4 +1,5 @@
 import "server-only";
+import { allPages } from "@/data/api/all-pages";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
@@ -44,12 +45,10 @@ export async function loadRole(organizationId: string, id: string): Promise<Role
 }
 
 export async function loadActiveRoles(organizationId: string): Promise<RoleRow[]> {
-  const page = await unwrap(
-    serverApi.GET("/api/v1/roles", {
-      params: { query: { organizationId, limit: 100 } },
-    }),
+  const roles = await allPages((cursor) =>
+    serverApi.GET("/api/v1/roles", { params: { query: { organizationId, cursor, limit: 200 } } }),
   );
-  return page.items
+  return roles
     .filter((r) => r.status === "ACTIVE")
     .map(toRoleRow)
     .sort((a, b) => a.name.localeCompare(b.name));

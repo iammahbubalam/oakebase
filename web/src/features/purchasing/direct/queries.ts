@@ -1,10 +1,17 @@
+import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
 import { api, unwrap } from "@/data/api/browser";
 import type { FetchPage } from "@/data/query/cursor-list";
 import { toDirectPurchaseRow, type DirectPurchaseRow } from "./mappers";
 
 export function fetchDirectPurchasesPage(
   organizationId: string,
-  filters?: { supplierId?: string; warehouseId?: string; from?: string; to?: string },
+  filters?: {
+    supplierId?: string;
+    warehouseId?: string;
+    from?: string;
+    to?: string;
+    paymentStatus?: PaymentStatusFilter;
+  },
 ): FetchPage<DirectPurchaseRow> {
   return async (cursor, limit) => {
     const page = await unwrap(
@@ -16,6 +23,7 @@ export function fetchDirectPurchasesPage(
             warehouseId: filters?.warehouseId,
             from: filters?.from,
             to: filters?.to,
+            paymentStatus: paymentStatusQuery(filters?.paymentStatus),
             cursor,
             limit,
           },

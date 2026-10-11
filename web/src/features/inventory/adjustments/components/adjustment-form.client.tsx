@@ -58,7 +58,7 @@ export function AdjustmentForm({
     defaultValues: adjustmentFormDefaults(
       timeZone,
       defaultWarehouseId ?? warehouses[0]?.id,
-      defaultProductId ?? products[0]?.id,
+      defaultProductId,
     ),
   });
 
@@ -69,7 +69,7 @@ export function AdjustmentForm({
 
   // Fetch batches if product is batch-tracked
   const { data: batchesData } = useQuery({
-    queryKey: batchesKeys.list(organizationId, selectedProductId ?? "", false),
+    queryKey: batchesKeys.options(organizationId, selectedProductId ?? ""),
     queryFn: () => fetchBatchesPage(selectedProductId ?? "", false)(undefined, 100),
     enabled: Boolean(selectedProduct?.batchTracked),
   });
@@ -130,6 +130,7 @@ export function AdjustmentForm({
                     onChange: () => form.setValue("batchId", ""),
                   })}
                 >
+                  <option value="">Select a product…</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.code})

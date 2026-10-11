@@ -102,8 +102,9 @@ export function describe(error: unknown): ErrorDescription {
       };
     case "idempotency_conflict":
       return {
-        title: "Still saving your previous attempt…",
-        detail: "Wait a moment, then try again — it will not be saved twice.",
+        title: "Your previous attempt may already be saved.",
+        detail:
+          "Check the list before trying again. If it is not there, save again — that sends it as a new attempt.",
         action: "retry",
         showCorrelationId: false,
       };

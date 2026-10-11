@@ -1,3 +1,4 @@
+import { PAYMENT_STATUSES, type PaymentStatusFilter } from "@/domain/payment-status";
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
@@ -24,9 +25,16 @@ export const SALES_INVOICE_FILTERS = {
   customerId: idParam(),
   from: dateParam(),
   to: dateParam(),
+  paymentStatus: z.optional(z.enum(PAYMENT_STATUSES)),
 };
 
-export type SalesInvoiceFilters = { branchId?: string; customerId?: string; from?: string; to?: string };
+export type SalesInvoiceFilters = {
+  branchId?: string;
+  customerId?: string;
+  from?: string;
+  to?: string;
+  paymentStatus?: PaymentStatusFilter;
+};
 
 const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;
 const PRICE = /^[0-9]+(\.[0-9]{1,4})?$/;

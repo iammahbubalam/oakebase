@@ -104,9 +104,7 @@ describe("SalesInvoiceForm", () => {
     fireEvent.change(within(row("Milk 1 L")).getByLabelText("Quantity billed"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));
     await waitFor(() => expect(POST).toHaveBeenCalled());
-    expect(POST.mock.calls[0]![1].body.lines).toEqual([
-      { deliveryLineId: "x-1", quantity: "4.000000" },
-    ]);
+    expect(POST.mock.calls[0]![1].body.lines).toEqual([{ deliveryLineId: "x-1", quantity: "4.000000" }]);
   });
 
   it("a price the user changed is sent", async () => {

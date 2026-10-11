@@ -63,7 +63,10 @@ async function doRefresh(
   } catch {
     return { ok: false, reason: "unavailable" };
   }
-  if (res.status >= 500) return { ok: false, reason: "unavailable" };
+  // Not an answer about the session: an outage, or the backend's per-IP auth rate limit (429, shared by a whole office)
+  // or a timeout (408). Ending the session for those would sign everyone out mid-entry; the next request retries.
+  if (res.status >= 500 || res.status === 429 || res.status === 408)
+    return { ok: false, reason: "unavailable" };
   if (!res.ok) return { ok: false, reason: "rejected" };
   const body = (await res.json()) as TokenResponse;
   return { ok: true, tokens: { accessToken: body.accessToken, refreshToken: body.refreshToken } };

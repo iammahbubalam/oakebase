@@ -1,6 +1,6 @@
 import { menuEntry, type AreaManifest } from "@/components/shell/menu";
 
-/** Menu entries of the customer area. Flip `ready: true` when a screen replaces the placeholder. */
+/** Menu entries of the customer area. */
 export const manifest: AreaManifest = {
   area: "customer",
   menu: [
@@ -10,7 +10,6 @@ export const manifest: AreaManifest = {
       icon: "customers",
       permission: "CUSTOMER.READ",
       description: "Customers, prices and delivery schedules",
-      ready: true,
     }),
   ],
 };

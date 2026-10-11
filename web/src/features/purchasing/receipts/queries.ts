@@ -1,3 +1,4 @@
+import { invoiceStatusQuery, type InvoiceStatusFilter } from "@/domain/invoice-status";
 import { api, unwrap } from "@/data/api/browser";
 import type { FetchPage } from "@/data/query/cursor-list";
 import { toGoodsReceiptRow, type GoodsReceiptRow } from "./mappers";
@@ -11,6 +12,7 @@ export function fetchGoodsReceiptsPage(
     purchaseOrderId?: string;
     from?: string;
     to?: string;
+    invoiceStatus?: InvoiceStatusFilter;
   },
 ): FetchPage<GoodsReceiptRow> {
   return async (cursor, limit) => {
@@ -25,6 +27,7 @@ export function fetchGoodsReceiptsPage(
             purchaseOrderId: filters?.purchaseOrderId,
             from: filters?.from,
             to: filters?.to,
+            invoiceStatus: invoiceStatusQuery(filters?.invoiceStatus),
             cursor,
             limit,
           },

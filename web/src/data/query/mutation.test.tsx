@@ -95,6 +95,20 @@ describe("useApiMutation", () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
+  it("an idempotency conflict moves to a new key, so the user is not stuck with 'try again' forever", async () => {
+    const keys: string[] = [];
+    const call = vi.fn(async (_v: unknown, ctx: { idempotencyKey: string }) => {
+      keys.push(ctx.idempotencyKey);
+      if (keys.length === 1) throw new ApiError(409, { code: "COMMON.IDEMPOTENCY_KEY_CONFLICT" });
+      return {};
+    });
+    const { result } = setup(call);
+    await act(() => result.current.mutateAsync({}).catch(() => undefined));
+    await waitFor(() => expect(result.current.error?.category).toBe("idempotency_conflict"));
+    await act(() => result.current.mutateAsync({}));
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it("formats If-Match as the backend's quoted version", () => {
     expect(ifMatch(3)).toBe('"3"');
   });

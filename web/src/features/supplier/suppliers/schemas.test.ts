@@ -263,3 +263,18 @@ describe("supplier filters", () => {
     expect(SUPPLIER_FILTERS.q.safeParse(undefined).success).toBe(true);
   });
 });
+
+describe("supplier website", () => {
+  const base = { code: "ACME", name: "Acme", supplierKind: "COMPANY" };
+  const issues = (website: string) => {
+    const r = supplierFormSchema.safeParse({ ...supplierFormDefaults(), ...base, website });
+    return r.success ? [] : r.error.issues.map((i) => String(i.path[0]));
+  };
+  it("must be a web address with a scheme: 'acme.com.bd' would become a relative link, 'javascript:' no link at all", () => {
+    expect(issues("https://acme.com.bd")).not.toContain("website");
+    expect(issues("")).not.toContain("website");
+    for (const bad of ["acme.com.bd", "javascript:alert(1)", "ftp://x.y", "http://"]) {
+      expect(issues(bad)).toContain("website");
+    }
+  });
+});

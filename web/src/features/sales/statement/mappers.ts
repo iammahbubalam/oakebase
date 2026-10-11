@@ -11,7 +11,6 @@ const LABELS: Record<string, string> = {
   REVERSAL: "Reversal",
 };
 
-/** Where a statement line's document lives; `null` for a type this screen does not know. */
 /** The `documentType` values the customer statement links (anything else is shown as-is, with no link). */
 export const CUSTOMER_STATEMENT_DOC = {
   invoice: "SALES_INVOICE",
@@ -19,6 +18,7 @@ export const CUSTOMER_STATEMENT_DOC = {
   reversal: "REVERSAL",
 } as const;
 
+/** Where a statement line's document lives; `null` for a type this screen does not know. */
 export function customerStatementHref(
   orgSlug: string,
   documentType: string,

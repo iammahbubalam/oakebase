@@ -1,7 +1,7 @@
 // No "use client": a table has no state, so lists render on the server and ship no JS for rows.
 
 import * as React from "react";
-import { cn } from "cn";
+import { cn } from "@/lib/cn";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (

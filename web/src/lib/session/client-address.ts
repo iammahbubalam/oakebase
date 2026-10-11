@@ -1,4 +1,5 @@
 import "server-only";
+import { trustProxy } from "@/lib/config/server-env";
 
 /**
  * Who the caller is, as Spring needs to see it (ADR-033). Our server calls Spring from its own
@@ -10,9 +11,9 @@ import "server-only";
  */
 export type ClientContext = { forwardedFor?: string; userAgent?: string };
 
-export function clientContext(incoming: Headers): ClientContext {
+export function clientContext(incoming: Headers, trusted: boolean = trustProxy): ClientContext {
   return {
-    forwardedFor: incoming.get("x-forwarded-for") ?? undefined,
+    forwardedFor: trusted ? (incoming.get("x-forwarded-for") ?? undefined) : undefined,
     userAgent: incoming.get("user-agent") ?? undefined,
   };
 }

@@ -47,7 +47,6 @@ export function Sidebar({
           >
             <Icon className="size-4" aria-hidden />
             <span className="flex-1">{item.label}</span>
-            {!item.ready && <span className="text-[10px] uppercase tracking-wide opacity-60">soon</span>}
           </Link>
         );
       })}

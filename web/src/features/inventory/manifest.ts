@@ -1,6 +1,6 @@
 import { menuEntry, type AreaManifest } from "@/components/shell/menu";
 
-/** Menu entries of the inventory area. Flip `ready: true` when a screen replaces the placeholder. */
+/** Menu entries of the inventory area. */
 export const manifest: AreaManifest = {
   area: "inventory",
   menu: [
@@ -9,7 +9,6 @@ export const manifest: AreaManifest = {
       label: "Inventory",
       icon: "inventory",
       permission: "INVENTORY.READ",
-      ready: true,
       description: "Stock on hand, batches, adjustments and transfers",
     }),
   ],

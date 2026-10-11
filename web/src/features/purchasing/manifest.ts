@@ -1,6 +1,6 @@
 import { menuEntry, type AreaManifest } from "@/components/shell/menu";
 
-/** Menu entries of the purchasing area. Flip `ready: true` when a screen replaces the placeholder. */
+/** Menu entries of the purchasing area. */
 export const manifest: AreaManifest = {
   area: "purchasing",
   menu: [
@@ -10,7 +10,6 @@ export const manifest: AreaManifest = {
       icon: "purchasing",
       permission: "PURCHASING.READ",
       description: "Purchase orders, goods receipts, supplier invoices and payments",
-      ready: true,
     }),
   ],
 };

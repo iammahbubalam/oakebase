@@ -96,12 +96,22 @@ describe("adjustmentFormSchema", () => {
         unitCost: "85.50",
         reasonCode: "OPENING_BALANCE",
         reasonDetail: "",
-        occurredAt: "",
+        occurredAt: "2026-10-05T14:00",
       },
       "UTC",
     );
     expect(incReq.quantity).toBe("12.000000");
     expect(incReq.unitCost).toBe("85.5000");
+    expect(incReq.occurredAt).toBe("2026-10-05T14:00:00.000Z");
+  });
+
+  it("when it happened is required (rule 9): a cleared date is refused, not sent as nothing", () => {
+    const result = adjustmentFormSchema.safeParse({
+      ...adjustmentFormDefaults("UTC", "wh-1", "p-1"),
+      quantity: "1",
+      occurredAt: "",
+    });
+    expect(result.success).toBe(false);
   });
 
   it("provides defaults", () => {

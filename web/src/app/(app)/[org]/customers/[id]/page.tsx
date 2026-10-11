@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
@@ -17,6 +19,7 @@ export const metadata: Metadata = { title: "Customer" };
 // Thin on purpose (rule B4): read params, call the area's loader, render its component.
 export default async function CustomerRoute({ params }: PageProps<"/[org]/customers/[id]">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;

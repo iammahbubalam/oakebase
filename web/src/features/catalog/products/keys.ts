@@ -9,6 +9,9 @@ export const productsKeys = {
   all: (organizationId: string) => orgKey(organizationId, "catalog", "products"),
   list: (organizationId: string, filters: ProductFilters = {}) =>
     [...productsKeys.all(organizationId), "list", filters.q ? { q: filters.q } : {}] as const,
+  /** A product's unit conversions (read by the unit choice on document lines). */
+  conversions: (organizationId: string, productId: string) =>
+    [...productsKeys.all(organizationId), "conversions", productId] as const,
   detail: (organizationId: string, id: string) =>
     [...productsKeys.all(organizationId), "detail", id] as const,
 };

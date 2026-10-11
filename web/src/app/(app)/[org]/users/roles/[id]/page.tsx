@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/url/ids";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
@@ -9,6 +11,7 @@ export const metadata: Metadata = { title: "Role" };
 
 export default async function RoleDetailRoute({ params }: PageProps<"/[org]/users/roles/[id]">) {
   const { org, id } = await params;
+  if (!isUuid(id)) notFound();
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;

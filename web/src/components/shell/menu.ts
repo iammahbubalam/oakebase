@@ -12,7 +12,6 @@ import {
   WarehouseIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { Route } from "next";
 import type { PermissionCode } from "@/generated/permissions";
 
 /**
@@ -42,25 +41,23 @@ export type MenuIconName = keyof typeof MENU_ICONS;
 
 export type MenuEntry = {
   /** URL path, e.g. `/sales` or `/catalog/products`. Built with `menuEntry()`, which checks it. */
-  href: Route;
+  /** Relative to the organization (`/sales`); joined with the organization code by `orgPath`. */
+  href: string;
   label: string;
   icon: MenuIconName;
   /** Shown only to users holding this permission somewhere in the organization (`canAnywhere`). */
   permission?: PermissionCode;
   /** Shown to super administrators only (the audit log). */
   superAdminOnly?: boolean;
-  /** `true` once the screen exists; until then the route shows a "coming soon" placeholder. */
-  ready?: boolean;
   description: string;
 };
 
 /**
- * Builds a menu entry. `href` is checked at compile time against the app's real routes
- * (`typedRoutes`), so a typo in a manifest is a type error, not a dead link.
+ * Builds a menu entry. `href` is organization-relative (`/sales`). That every href has a page is checked by
+ * `features/registry.test.ts` against the app folder, so a typo in a manifest fails the tests, not a user.
  */
-export function menuEntry<H extends string>(entry: Omit<MenuEntry, "href"> & { href: Route<H> }): MenuEntry {
-  // Route<H> has just been checked; widening it to the stored Route type is all this does.
-  return { ...entry, href: entry.href as string as Route };
+export function menuEntry(entry: MenuEntry): MenuEntry {
+  return entry;
 }
 
 /** What every `features/<area>/manifest.ts` exports. */
@@ -75,6 +72,5 @@ export const HOME_ENTRY: MenuEntry = menuEntry({
   href: "/",
   label: "Home",
   icon: "home",
-  ready: true,
   description: "Overview",
 });

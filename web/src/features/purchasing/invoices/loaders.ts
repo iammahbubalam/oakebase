@@ -1,4 +1,5 @@
 import "server-only";
+import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
 import { loadBaseUnitCodes } from "@/features/catalog/server";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
@@ -18,7 +19,15 @@ import {
 
 async function loadSupplierInvoicesPage(
   organizationId: string,
-  filters: { supplierId?: string; branchId?: string; from?: string; to?: string } | undefined,
+  filters:
+    | {
+        supplierId?: string;
+        branchId?: string;
+        from?: string;
+        to?: string;
+        paymentStatus?: PaymentStatusFilter;
+      }
+    | undefined,
   cursor: string | undefined,
   limit: number,
 ): Promise<CursorPage<SupplierInvoiceRow>> {
@@ -31,6 +40,7 @@ async function loadSupplierInvoicesPage(
           branchId: filters?.branchId,
           from: filters?.from,
           to: filters?.to,
+          paymentStatus: paymentStatusQuery(filters?.paymentStatus),
           cursor,
           limit,
         },
@@ -42,7 +52,13 @@ async function loadSupplierInvoicesPage(
 
 export async function loadSupplierInvoicesScreen(
   organizationId: string,
-  filters?: { supplierId?: string; branchId?: string; from?: string; to?: string },
+  filters?: {
+    supplierId?: string;
+    branchId?: string;
+    from?: string;
+    to?: string;
+    paymentStatus?: PaymentStatusFilter;
+  },
 ): Promise<DehydratedState> {
   return prefetched((client) =>
     prefetchCursorList(client, invoicesKeys.list(organizationId, filters), (cursor, limit) =>

@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { optionalText, orNone, type EveryField } from "@/data/forms/fields";
+import { optionalText, orNone, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, toLocalInput } from "@/domain/datetime";
 import { formatDecimal, parseDecimal, QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
@@ -22,7 +22,7 @@ export const transferFormSchema = z
           "Enter a positive quantity greater than zero.",
         ),
       ),
-    occurredAt: optionalText(50),
+    occurredAt: requiredText(50, "Enter when the stock moved."),
   })
   .check(
     z.refine((v) => v.fromWarehouseId !== v.toWarehouseId, {
@@ -81,6 +81,6 @@ export function toTransferStockRequest(
     productId: values.productId,
     batchId: orNone(values.batchId),
     quantity: formatDecimal(parseDecimal(cleanQty, QUANTITY_SCALE), QUANTITY_SCALE),
-    occurredAt: values.occurredAt.trim() ? fromLocalInput(values.occurredAt, timeZone ?? "UTC") : undefined,
+    occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
   };
 }

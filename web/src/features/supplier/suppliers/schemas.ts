@@ -70,7 +70,14 @@ export const supplierFormSchema = z.object({
       ),
     ),
   mobileBankingNumber: optionalText(50),
-  website: optionalText(200),
+  website: z.string().check(
+    z.trim(),
+    z.maxLength(200),
+    z.refine(
+      (v) => v === "" || /^https?:\/\/\S+$/i.test(v),
+      "Start with http:// or https:// (for example https://acme.com.bd).",
+    ),
+  ),
   notes: optionalText(2000),
 });
 
