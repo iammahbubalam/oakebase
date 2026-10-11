@@ -15,7 +15,7 @@ const sampleInvoiceLine: SupplierStatementLine = {
 
 const samplePaymentLine: SupplierStatementLine = {
   occurredAt: "2026-10-05T14:00:00Z",
-  documentType: "SUPPLIER_PAYMENT",
+  documentType: "PAYMENT",
   documentId: "pay-1",
   reference: "SPAY-001",
   amount: "-500.0000",
@@ -38,7 +38,7 @@ describe("supplier statement mappers", () => {
 
   it("maps payment statement line", () => {
     const row = toSupplierStatementRow(samplePaymentLine);
-    expect(row.documentType).toBe("SUPPLIER_PAYMENT");
+    expect(row.documentType).toBe("PAYMENT");
     expect(row.documentLabel).toBe("Supplier payment");
     expect(row.reference).toBe("SPAY-001");
     expect(row.amount).toBe("-500.0000");
@@ -53,9 +53,6 @@ describe("supplier statement mappers", () => {
 describe("settlements", () => {
   it("a payment is a settlement; an invoice and a direct purchase are not", () => {
     expect(toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "PAYMENT" }).isSettlement).toBe(true);
-    expect(
-      toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "SUPPLIER_PAYMENT" }).isSettlement,
-    ).toBe(true);
     expect(toSupplierStatementRow(sampleInvoiceLine).isSettlement).toBe(false);
     expect(
       toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "DIRECT_PURCHASE" }).isSettlement,

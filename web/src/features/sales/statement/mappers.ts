@@ -12,15 +12,22 @@ const LABELS: Record<string, string> = {
 };
 
 /** Where a statement line's document lives; `null` for a type this screen does not know. */
+/** The `documentType` values the customer statement links (anything else is shown as-is, with no link). */
+export const CUSTOMER_STATEMENT_DOC = {
+  invoice: "SALES_INVOICE",
+  receipt: "RECEIPT",
+  reversal: "REVERSAL",
+} as const;
+
 export function customerStatementHref(
   orgSlug: string,
   documentType: string,
   documentId: string,
 ): Route | null {
   switch (documentType) {
-    case "SALES_INVOICE":
+    case CUSTOMER_STATEMENT_DOC.invoice:
       return orgPath(orgSlug, `/sales/invoices/${documentId}`);
-    case "RECEIPT":
+    case CUSTOMER_STATEMENT_DOC.receipt:
       return orgPath(orgSlug, `/sales/receipts/${documentId}`);
     default:
       return null;
@@ -35,14 +42,14 @@ export function toCustomerStatementRow(view: CustomerStatementLine, orgSlug: str
     reference: view.reference,
     // A reversal row has no page of its own: it links to the document it reversed (when the backend names it).
     href:
-      view.documentType === "REVERSAL"
+      view.documentType === CUSTOMER_STATEMENT_DOC.reversal
         ? view.settledDocumentType && view.settledDocumentId
           ? customerStatementHref(orgSlug, view.settledDocumentType, view.settledDocumentId)
           : null
         : customerStatementHref(orgSlug, view.documentType, view.documentId),
     amount: view.amount,
     amountOutstanding: view.amountOutstanding,
-    isSettlement: view.documentType === "RECEIPT",
+    isSettlement: view.documentType === CUSTOMER_STATEMENT_DOC.receipt,
     runningBalance: view.runningBalance,
   };
 }
