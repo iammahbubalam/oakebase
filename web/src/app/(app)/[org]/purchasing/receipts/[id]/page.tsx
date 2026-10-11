@@ -10,6 +10,8 @@ import {
   canReceiveAt,
   loadGoodsReceiptDetail,
 } from "@/features/purchasing/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Goods Receipt Detail" };
 
@@ -30,15 +32,28 @@ export default async function GoodsReceiptDetailRoute({
   const { receipt, reversal } = loaded.data;
 
   return (
-    <GoodsReceiptDetailView
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      receipt={receipt}
-      reversal={reversal}
-      organizationId={organization.id}
-      orgSlug={organization.slug}
-      canReceive={canReceiveAt(session, organization.id, receipt.warehouseId)}
-      canInvoice={canInvoicePurchasing(session, organization.id)}
-    />
+    <>
+      <GoodsReceiptDetailView
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        receipt={receipt}
+        reversal={reversal}
+        organizationId={organization.id}
+        orgSlug={organization.slug}
+        canReceive={canReceiveAt(session, organization.id, receipt.warehouseId)}
+        canInvoice={canInvoicePurchasing(session, organization.id)}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="GRN"
+          sourceDocId={receipt.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

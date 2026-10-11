@@ -1,5 +1,12 @@
 import type { StatusMeta } from "@/domain/status";
-import { MONEY_SCALE, lineTotal, subtractDecimals, sumDecimals } from "@/domain/decimal";
+import {
+  MONEY_SCALE,
+  QUANTITY_SCALE,
+  compareDecimals,
+  lineTotal,
+  subtractDecimals,
+  sumDecimals,
+} from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 export type SupplierInvoice = components["schemas"]["SupplierInvoiceResponse"];
@@ -84,11 +91,29 @@ export type InvoiceableLine = {
   productCode: string;
   productName: string;
   uomCode: string;
+  /** What is still unbilled on the line (received minus already invoiced): the pre-fill and the limit. */
   quantity: string;
+  /** What was received. */
+  received: string;
   unitCost: string;
 };
 
 /** The receipt an invoice is recorded against: who supplied it and which of its lines can be billed. */
+export type InvoiceStatus = components["schemas"]["GoodsReceiptResponse"]["invoiceStatus"];
+
+/** Can an invoice still be recorded against it? Not once fully invoiced, and never for a reversed receipt or a reversal. */
+export function canInvoiceStatus(status: InvoiceStatus): boolean {
+  return status === "NOT_INVOICED" || status === "PARTIALLY_INVOICED";
+}
+
+/** What the receipt's invoicing state is called on its page. */
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  NOT_INVOICED: "Not invoiced yet",
+  PARTIALLY_INVOICED: "Partly invoiced",
+  INVOICED: "Invoiced",
+  NOT_BILLABLE: "Cannot be invoiced (reversed)",
+};
+
 export type InvoiceableReceipt = {
   id: string;
   grnNo: string;
@@ -98,6 +123,8 @@ export type InvoiceableReceipt = {
   warehouseCode: string;
   occurredAt: string;
   isReversal: boolean;
+  /** Whether the receipt can still be billed (`invoiceStatus`, F-006). */
+  invoiceStatus: InvoiceStatus;
   lines: InvoiceableLine[];
 };
 
@@ -113,13 +140,18 @@ export function toInvoiceableReceipt(
     warehouseCode: view.warehouseCode,
     occurredAt: view.occurredAt,
     isReversal: Boolean(view.reversalOfId),
-    lines: view.lines.map((line) => ({
-      id: line.id,
-      productCode: line.productCode,
-      productName: line.productName,
-      uomCode: line.uomCode,
-      quantity: line.quantity,
-      unitCost: line.unitCost,
-    })),
+    invoiceStatus: view.invoiceStatus,
+    // Lines with nothing left to bill are not offered.
+    lines: view.lines
+      .map((line) => ({
+        id: line.id,
+        productCode: line.productCode,
+        productName: line.productName,
+        uomCode: line.uomCode,
+        quantity: subtractDecimals(line.quantity, line.billedQuantity, QUANTITY_SCALE),
+        received: line.quantity,
+        unitCost: line.unitCost,
+      }))
+      .filter((line) => compareDecimals(line.quantity, "0", QUANTITY_SCALE) > 0),
   };
 }

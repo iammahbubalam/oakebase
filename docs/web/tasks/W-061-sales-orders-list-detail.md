@@ -1,7 +1,7 @@
 # W-061 — Sales orders: list and detail
 
 ## Status
-IN_PROGRESS
+REVIEW
 
 ## System
 Feature modules
@@ -87,3 +87,6 @@ See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this tas
 
 ## Slice notes since the audit (kept when the file was restored, 2026-10-11)
 - **Slice C: warehouse-staff read access works (e2e); filter controls still open.**
+
+## Completion notes (plan F1, 2026-10-11)
+Filter controls on the sales orders list: **Status** and **Warehouse**. The backend takes no customer or date filter on this endpoint, so none is offered.

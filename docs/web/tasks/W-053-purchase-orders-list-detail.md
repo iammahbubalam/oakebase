@@ -1,7 +1,7 @@
 # W-053 — Purchase orders: list and detail
 
 ## Status
-IN_PROGRESS
+REVIEW
 
 ## System
 Feature modules
@@ -85,3 +85,6 @@ See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this tas
 
 ## Slice notes since the audit (kept when the file was restored, 2026-10-11)
 - **Slice C: warehouse staff can open the list (read at any warehouse).**
+
+## Completion notes (plan F1, 2026-10-11)
+Filter controls on the purchase orders list: **Status** (`SelectFilter`, URL `?status=`), shown before the data so a failing filter can always be undone.

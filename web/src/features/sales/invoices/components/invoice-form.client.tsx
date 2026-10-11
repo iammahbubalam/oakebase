@@ -31,7 +31,7 @@ import {
 
 /**
  * Invoice a delivery. The delivery decides who the customer is and what can be billed, and the order
- * supplies the prices, so nothing is typed twice: every line is pre-filled with the delivered quantity at the
+ * supplies the prices, so nothing is typed twice: every line is pre-filled with what is still unbilled at the
  * order's price. Adjust a quantity or price, clear a line that is not billed.
  */
 export function SalesInvoiceForm({
@@ -123,7 +123,7 @@ export function SalesInvoiceForm({
           className="mb-1 hidden gap-3 px-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,3fr)_6rem_8rem_8rem_8rem]"
         >
           <span>Product</span>
-          <span className="text-right">Delivered</span>
+          <span className="text-right">Still unbilled</span>
           <span>Quantity billed</span>
           <span>Unit price</span>
           <span className="text-right">Line total</span>
@@ -142,7 +142,7 @@ export function SalesInvoiceForm({
                     <div className="font-mono text-xs text-muted-foreground">{line.productCode}</div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 text-sm md:block md:pt-1.5 md:text-right">
-                    <span className="text-muted-foreground md:sr-only">Delivered</span>
+                    <span className="text-muted-foreground md:sr-only">Still unbilled</span>
                     <span>{formatQuantity(line.quantity, line.uomCode)}</span>
                   </div>
                   <FormField

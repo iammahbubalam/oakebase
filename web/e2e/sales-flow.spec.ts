@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 import { minutesFromNowInDhaka } from "./support/time";
 
@@ -111,10 +111,67 @@ test("the lists and their entry steps: nothing owed, deliveries to invoice, the 
 
   await page.goto(url("/sales/invoices"));
   await page.getByRole("link", { name: "New sales invoice" }).click();
-  await expect(page.getByRole("link", { name: /^Record an invoice for DLV-/ }).first()).toBeVisible();
+  await expect(page.getByText("There are no deliveries to invoice yet.")).toBeVisible(); // the only delivery is fully invoiced
 
   await page.goto(url("/sales"));
   for (const name of ["Sales orders", "Deliveries", "Sales invoices", "Customer receipts"]) {
     await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
   }
+});
+
+test("the customer's statement lists the invoice and both receipts, and the balance ends at zero", async ({
+  page,
+}) => {
+  await page.goto(url("/customers"));
+  await page
+    .getByRole("row", { name: /Test Shop/ })
+    .getByRole("link")
+    .click();
+  await page.getByRole("link", { name: "Statement" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Statement: Test Shop/ })).toBeVisible();
+  await expect(page.getByText("Sales invoice")).toHaveCount(1);
+  await expect(page.getByText("Customer receipt")).toHaveCount(2);
+  // 700.00 invoiced, 2 receipts: the last balance is zero.
+  await expect(page.getByRole("columnheader", { name: "Balance" })).toBeVisible();
+  await expect(page.locator("tbody tr").last().locator("data").last()).toHaveAttribute("value", "0.0000");
+
+  // With a start date the balance is still the true one: the backend counts it from the first document (F-004).
+  await page.getByLabel("From date").fill("2000-01-01");
+  await expect(page).toHaveURL(/from=2000-01-01/);
+  await expect(page.getByRole("columnheader", { name: "Balance" })).toBeVisible();
+  await expect(page.locator("tbody tr").last().locator("data").last()).toHaveAttribute("value", "0.0000");
+});
+
+test("the sales invoice page shows the entries it posted to the books", async ({ page }) => {
+  await page.goto(url("/sales/invoices"));
+  await page.getByRole("row").nth(1).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Accounts Receivable/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Sales Revenue/ })).toBeVisible();
+});
+
+test("business flow: after the sale, the stock went down by what was delivered and the books agree", async ({
+  page,
+}) => {
+  await page.goto(url("/inventory/stock"));
+  await expect(page.getByRole("row", { name: /Milk.*\b90\b/ })).toBeVisible(); // 100 − 10 delivered
+
+  await page.goto(url("/accounting/trial-balance"));
+  await expect(page.getByText("Debits equal credits.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Sales Revenue/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Accounts Receivable/ })).toBeVisible();
+});
+
+test("a delivery that is fully invoiced says so and no longer offers an invoice (F-006)", async ({
+  page,
+}) => {
+  await page.goto(url("/sales/deliveries"));
+  await page.getByRole("link", { name: /^DLV-/ }).first().click();
+  await expect(page.getByText("Invoiced", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Record sales invoice" })).toHaveCount(0);
+  const id = page.url().split("/").pop();
+  await page.goto(url(`/sales/invoices/new?deliveryId=${id}`));
+  await expect(page.getByText(/has nothing left to invoice/)).toBeVisible();
+  await page.goto(url("/sales/invoices/new"));
+  await expect(page.getByText("There are no deliveries to invoice yet.")).toBeVisible();
 });

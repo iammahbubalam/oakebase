@@ -1,5 +1,12 @@
 import type { StatusMeta } from "@/domain/status";
-import { MONEY_SCALE, lineTotal, sumDecimals } from "@/domain/decimal";
+import {
+  MONEY_SCALE,
+  QUANTITY_SCALE,
+  compareDecimals,
+  lineTotal,
+  subtractDecimals,
+  sumDecimals,
+} from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 import type { Delivery } from "../deliveries/mappers";
 
@@ -45,6 +52,19 @@ export function toSalesInvoiceRow(view: SalesInvoice): SalesInvoiceRow {
   };
 }
 
+/** Can an invoice still be recorded against it? Not once fully invoiced, and never for a reversed delivery or a reversal. */
+export function canInvoiceDeliveryStatus(status: Delivery["invoiceStatus"]): boolean {
+  return status === "NOT_INVOICED" || status === "PARTIALLY_INVOICED";
+}
+
+/** What the delivery's invoicing state is called on its page. */
+export const DELIVERY_INVOICE_STATUS_LABELS: Record<Delivery["invoiceStatus"], string> = {
+  NOT_INVOICED: "Not invoiced yet",
+  PARTIALLY_INVOICED: "Partly invoiced",
+  INVOICED: "Invoiced",
+  NOT_BILLABLE: "Cannot be invoiced (reversed)",
+};
+
 export type SalesInvoiceDetail = SalesInvoice;
 
 /** One delivery line as the invoice form shows it: what left, and the order's price for it. */
@@ -53,7 +73,10 @@ export type InvoiceableLine = {
   productCode: string;
   productName: string;
   uomCode: string;
+  /** What is still unbilled on the line (delivered minus already invoiced): the pre-fill and the limit. */
   quantity: string;
+  /** What was delivered. */
+  delivered: string;
   unitPrice: string;
 };
 
@@ -68,6 +91,8 @@ export type InvoiceableDelivery = {
   warehouseCode: string;
   occurredAt: string;
   isReversal: boolean;
+  /** Whether the delivery can still be billed (`invoiceStatus`, F-006). */
+  invoiceStatus: Delivery["invoiceStatus"];
   lines: InvoiceableLine[];
 };
 
@@ -86,13 +111,18 @@ export function toInvoiceableDelivery(
     warehouseCode: view.warehouseCode,
     occurredAt: view.occurredAt,
     isReversal: Boolean(view.reversalOfId),
-    lines: view.lines.map((line) => ({
-      id: line.id,
-      productCode: line.productCode,
-      productName: line.productName,
-      uomCode: line.uomCode,
-      quantity: line.quantity,
-      unitPrice: priceOf(line.salesOrderLineId),
-    })),
+    invoiceStatus: view.invoiceStatus,
+    // Lines with nothing left to bill are not offered.
+    lines: view.lines
+      .map((line) => ({
+        id: line.id,
+        productCode: line.productCode,
+        productName: line.productName,
+        uomCode: line.uomCode,
+        quantity: subtractDecimals(line.quantity, line.billedQuantity, QUANTITY_SCALE),
+        delivered: line.quantity,
+        unitPrice: priceOf(line.salesOrderLineId),
+      }))
+      .filter((line) => compareDecimals(line.quantity, "0", QUANTITY_SCALE) > 0),
   };
 }

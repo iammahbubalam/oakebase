@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toMySessionRow, truncateDeviceId, type SessionView } from "./mappers";
+import { sortSessions, toMySessionRow, truncateDeviceId, type SessionView } from "./mappers";
 
 const sampleSessionView: SessionView = {
   id: "ses-1",
@@ -8,6 +8,7 @@ const sampleSessionView: SessionView = {
   signedInAt: "2026-10-05T08:00:00.000Z",
   lastUsedAt: "2026-10-05T09:30:00.000Z",
   expiresAt: "2026-10-12T08:00:00.000Z",
+  current: true,
 };
 
 describe("sessions mappers", () => {
@@ -25,5 +26,21 @@ describe("sessions mappers", () => {
 
   it("keeps short device names intact", () => {
     expect(truncateDeviceId("Chrome on Mac")).toBe("Chrome on Mac");
+  });
+
+  it("carries which session is the caller's own", () => {
+    expect(toMySessionRow(sampleSessionView).current).toBe(true);
+    expect(toMySessionRow({ ...sampleSessionView, current: false }).current).toBe(false);
+  });
+
+  it("lists the session in use first, then the most recently used", () => {
+    const row = (id: string, current: boolean, lastUsedAt: string | null) =>
+      toMySessionRow({ ...sampleSessionView, id, current, lastUsedAt });
+    const sorted = sortSessions([
+      row("old", false, "2026-10-01T00:00:00Z"),
+      row("mine", true, "2026-09-01T00:00:00Z"),
+      row("recent", false, "2026-10-05T00:00:00Z"),
+    ]);
+    expect(sorted.map((r) => r.id)).toEqual(["mine", "recent", "old"]);
   });
 });

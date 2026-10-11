@@ -63,7 +63,7 @@ export function salesInvoiceFormSchema(delivered: readonly string[]) {
         if (compareDecimals(text, "0", QUANTITY_SCALE) === 0) return;
         const limit = delivered[index] ?? "0";
         if (compareDecimals(text, limit, QUANTITY_SCALE) > 0)
-          return fail("quantity", `Only ${trimDecimal(limit)} was delivered.`);
+          return fail("quantity", `Only ${trimDecimal(limit)} is still unbilled.`);
         if (!PRICE.test(line.unitPrice.trim()))
           return fail("unitPrice", "Enter the price per unit (up to 4 decimals).");
         any = true;
@@ -96,7 +96,7 @@ export const SALES_INVOICE_ERROR_FIELDS: Record<string, FieldErrorRule<SalesInvo
   },
 };
 
-/** A fresh form: every delivery line at the delivered quantity and the order's price, dated now. */
+/** A fresh form: every delivery line at what is still unbilled and the order's price, dated now. */
 export function salesInvoiceFormDefaults(
   lines: readonly InvoiceableLine[],
   timeZone: string | null,

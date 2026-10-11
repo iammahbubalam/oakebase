@@ -18,6 +18,10 @@ import {
 import { orgPath } from "@/lib/url/org-path";
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
+import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
+import { FilterBar } from "@/components/patterns/filter-bar";
+import { PartyFilter } from "@/components/patterns/party-filter.client";
+import { loadCustomerFilterOptions } from "@/features/customer/server";
 
 export const metadata: Metadata = { title: "Customer receipts" };
 
@@ -34,19 +38,12 @@ export default async function CustomerreceiptsRoute({
     return <NoPermission what="viewing customer receipts" />;
   }
 
-  const filters = dateRangeToInstants(
-    parseSearchParams(CUSTOMER_RECEIPT_FILTERS, raw),
-    organization.timezone,
-  );
-  const state = await attempt(() => loadCustomerReceiptsScreen(organization.id, filters));
-  if (!state.ok) {
-    return (
-      <>
-        <PageHeader title="Customer receipts" />
-        <ErrorState error={state.error} />
-      </>
-    );
-  }
+  const urlFilters = parseSearchParams(CUSTOMER_RECEIPT_FILTERS, raw);
+  const filters = dateRangeToInstants(urlFilters, organization.timezone);
+  const [state, partyOptions] = await Promise.all([
+    attempt(() => loadCustomerReceiptsScreen(organization.id, filters)),
+    attempt(() => loadCustomerFilterOptions(organization.id)),
+  ]);
 
   return (
     <>
@@ -65,15 +62,28 @@ export default async function CustomerreceiptsRoute({
           ) : null
         }
       />
-      <HydrationBoundary state={state.data}>
-        <CustomerReceiptsTable
-          organizationId={organization.id}
-          orgSlug={organization.slug}
-          currency={organization.baseCurrency}
-          timeZone={organization.timezone}
-          filters={filters}
+      <FilterBar>
+        <PartyFilter
+          label="Customer"
+          param="customerId"
+          value={urlFilters.customerId}
+          options={partyOptions.ok ? partyOptions.data : []}
         />
-      </HydrationBoundary>
+        <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
+      </FilterBar>
+      {state.ok ? (
+        <HydrationBoundary state={state.data}>
+          <CustomerReceiptsTable
+            organizationId={organization.id}
+            orgSlug={organization.slug}
+            currency={organization.baseCurrency}
+            timeZone={organization.timezone}
+            filters={filters}
+          />
+        </HydrationBoundary>
+      ) : (
+        <ErrorState error={state.error} />
+      )}
     </>
   );
 }

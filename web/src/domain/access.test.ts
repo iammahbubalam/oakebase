@@ -12,7 +12,7 @@ const session = (grants: Grant[], superAdmin = false): Session => ({
   userId: "u",
   displayName: "U",
   superAdmin,
-  organization: { id: ORG, code: "DEMO", name: "Demo" },
+  organization: { id: ORG, code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
   grants,
 });
 const grant = (

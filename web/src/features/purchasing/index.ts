@@ -29,3 +29,5 @@ export { SupplierStatementTable } from "./statement/components/statement-table";
 export { StatementFiltersForm } from "./statement/components/statement-filters.client";
 export { ReceiveForm } from "./receipts/components/receive-form.client";
 export { ReceivableOrders } from "./receipts/components/receivable-orders";
+export { PO_STATUS } from "./orders/mappers";
+export { canInvoiceStatus } from "./invoices/mappers";

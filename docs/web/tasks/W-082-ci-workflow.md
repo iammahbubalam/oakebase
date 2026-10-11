@@ -1,7 +1,7 @@
 # W-082 — CI workflow for the web app
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Quality system
@@ -69,3 +69,6 @@ Q-16 → decided, ADR-023
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+`.github/workflows/web.yml`: on changes under `web/`, frozen install, `pnpm check` (lint, fixtures, generator self-test, types, tests, format, generated-file drift), `pnpm build`, `pnpm budget`, `pnpm audit:check`. End-to-end tests stay out of CI (they need Java and PostgreSQL).

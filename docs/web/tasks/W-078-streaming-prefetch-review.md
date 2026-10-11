@@ -1,7 +1,7 @@
 # W-078 — Streaming and prefetch review of the reference feature
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Performance
@@ -71,3 +71,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+Measured on a production build against the real backend, signed in, org with little data: server-rendered pages answer in **30–60 ms TTFB** (Products 47 ms, Customers 43, Sales orders 39, Stock 34, Journal 43, Purchasing 31; second request same). `loading.tsx` exists for the organization segment; every page loads its independent data in one `Promise.all` (reviewed while building F1–F9: no loader awaits another unless it needs its result). Link prefetch is Next's default for visible `<Link>`s and no tree was made client-side. Larger data volumes and a real browser LCP are not measured here; the measurement method is the `curl` timing loop used (login cookie, then `%{time_starttransfer}`). No waterfall found, so no follow-up task.

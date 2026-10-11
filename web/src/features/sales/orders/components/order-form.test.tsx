@@ -9,10 +9,18 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const POST = vi.fn();
 const GET = vi.fn();
+const CONVERSIONS = vi.fn((): object[] => []);
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
   return {
-    api: { POST: (...a: unknown[]) => POST(...a), GET: (...a: unknown[]) => GET(...a) },
+    api: {
+      POST: (...a: unknown[]) => POST(...a),
+      GET: (...a: unknown[]) =>
+        // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
+        String(a[0]).includes("conversions")
+          ? Promise.resolve({ data: CONVERSIONS(), response: new Response(null, { status: 200 }) })
+          : GET(...a),
+    },
     unwrap: dataOrThrow,
   };
 });
@@ -30,6 +38,11 @@ const props = {
   ],
   branches: [{ id: "b-1", name: "Head office" }],
   warehouses: [{ id: "wh-1", code: "WH-A", name: "Main store" }],
+  units: [
+    { id: "u-l", code: "L" },
+    { id: "u-pcs", code: "pcs" },
+    { id: "u-box", code: "box" },
+  ],
   products: [
     { id: "p-1", code: "MILK-1L", name: "Milk 1 L", unit: "L", baseUomId: "u-l" },
     { id: "p-2", code: "GHEE-500", name: "Ghee 500 g", unit: "pcs", baseUomId: "u-pcs" },
@@ -220,5 +233,55 @@ describe("SalesOrderForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
     pickProduct(2, "GHEE-500");
     expect(await screen.findByText("No price set — enter one")).toBeTruthy();
+  });
+
+  it("a product with cases offers the unit; the price is asked per unit and the request carries the unit chosen", async () => {
+    CONVERSIONS.mockReturnValue([
+      { id: "c-1", productId: "p-1", fromUomId: "u-pcs", toUomId: "u-l", factor: "12" },
+    ]);
+    GET.mockImplementation((_p: string, init: { params: { query: { uomId: string } } }) =>
+      Promise.resolve(
+        ok({ unitPrice: init.params.query.uomId === "u-pcs" ? "840.0000" : "70.0000", source: "CUSTOMER" }),
+      ),
+    );
+    POST.mockResolvedValue(ok({ id: "so-1" }, 201));
+    renderForm();
+    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    pickProduct(1, "MILK-1L");
+    await waitFor(() => expect(price(1).value).toBe("70")); // per litre
+    const unit = (await within(line(1)).findByRole("combobox", {
+      name: "Unit of line 1",
+    })) as HTMLSelectElement;
+    fireEvent.change(unit, { target: { value: "u-pcs" } });
+    await waitFor(() => expect(price(1).value).toBe("840")); // per pcs: asked again for the new unit
+    fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(POST).toHaveBeenCalled());
+    expect(POST.mock.calls[0]![1].body.lines[0]).toMatchObject({
+      uomId: "u-pcs",
+      quantity: "2.000000",
+      unitPrice: "840.0000",
+    });
+  });
+
+  it("changing the product puts the line back in the new product's base unit, never a unit it does not have", async () => {
+    CONVERSIONS.mockReturnValue([
+      { id: "c-1", productId: "p-1", fromUomId: "u-box", toUomId: "u-l", factor: "6" },
+    ]);
+    GET.mockResolvedValue(ok({ unitPrice: "70.0000", source: "CUSTOMER" }));
+    POST.mockResolvedValue(ok({ id: "so-1" }, 201));
+    renderForm();
+    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    pickProduct(1, "MILK-1L");
+    const unit = (await within(line(1)).findByRole("combobox", {
+      name: "Unit of line 1",
+    })) as HTMLSelectElement;
+    fireEvent.change(unit, { target: { value: "u-box" } });
+    pickProduct(1, "GHEE-500"); // another product, base unit pcs
+    fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "1" } });
+    await waitFor(() => expect(price(1).value).toBe("70"));
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(POST).toHaveBeenCalled());
+    expect(POST.mock.calls[0]![1].body.lines[0].uomId).toBe("u-pcs");
   });
 });

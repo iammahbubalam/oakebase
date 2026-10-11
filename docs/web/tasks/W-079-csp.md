@@ -1,7 +1,7 @@
 # W-079 — Content Security Policy
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Reliability & security
@@ -71,3 +71,6 @@ Q-18 → decided, ADR-025
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+Content-Security-Policy in `proxy.ts` (`lib/security/csp.ts`): per-request nonce, `script-src 'self' 'nonce-…' 'strict-dynamic'`, `default-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`, `object-src 'none'`, no third-party origin; `unsafe-eval` in development only; inline styles allowed (the toast and popup libraries add them at runtime and cannot carry the nonce — they cannot run script). Enforcing by default; `CSP_MODE=report-only` reports without blocking. Every page is rendered per request (`dynamic = "force-dynamic"` in the root layout): a prerendered page has no nonce and its scripts would be refused. Every e2e test now fails on any CSP violation (`e2e/support/test.ts`); `csp.spec.ts` proves the header, the per-request nonce, and that an inline handler and a parser-inserted script do not run.

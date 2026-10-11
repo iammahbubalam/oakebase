@@ -7,6 +7,7 @@ export {
   loadCustomerContacts,
   loadCustomerInteractions,
   loadCustomerOptions,
+  loadCustomerFilterOptions,
   type CustomerOption,
   loadCustomersScreen,
 } from "./customers/loaders";

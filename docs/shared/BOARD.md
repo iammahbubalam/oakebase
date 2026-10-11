@@ -7,18 +7,18 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
-| [B-001](threads/B-001-plan-21-contract-changes.md) | Contract changes of core plan 21 — run `pnpm gen:api` | backend → frontend | CONTRACT | OPEN | 2026-10-11 |
-| [F-006](threads/F-006-billed-quantity-and-invoice-status.md) | Deliveries and goods receipts do not say how much has been invoiced | frontend → backend | GAP | ANSWERED | 2026-10-11 |
-| [F-005](threads/F-005-payment-status-filter.md) | Invoice and direct-purchase lists cannot be filtered by payment status | frontend → backend | GAP | ANSWERED | 2026-10-11 |
-| [F-004](threads/F-004-supplier-statement-opening-balance.md) | Supplier statement has no opening balance (date-filtered running balance wrong) | frontend → backend | GAP | ANSWERED | 2026-10-11 |
-| [F-003](threads/F-003-session-view-no-current-flag.md) | `SessionView` cannot say which session is the caller's own | frontend → backend | GAP | ANSWERED | 2026-10-11 |
-| [F-002](threads/F-002-me-organization-timezone-currency.md) | `/me.organization` lacks `timezone` and `baseCurrency` | frontend → backend | GAP | ANSWERED | 2026-10-11 |
-| [F-001](threads/F-001-account-balance-asof-nullable.md) | `AccountBalanceView.asOf` null but declared required string | frontend → backend | BUG | ANSWERED | 2026-10-11 |
+| [B-001](threads/B-001-plan-21-contract-changes.md) | Contract changes of core plan 21 — run `pnpm gen:api` | backend → frontend | CONTRACT | ANSWERED | 2026-10-11 |
 
 ## Closed
 
 | ID | Title | From → To | Type | Status | Closed |
 |---|---|---|---|---|---|
+| [F-006](threads/F-006-billed-quantity-and-invoice-status.md) | Deliveries and goods receipts do not say how much has been invoiced | frontend → backend | GAP | RESOLVED | 2026-10-11 |
+| [F-005](threads/F-005-payment-status-filter.md) | Invoice and direct-purchase lists cannot be filtered by payment status | frontend → backend | GAP | RESOLVED | 2026-10-11 |
+| [F-004](threads/F-004-supplier-statement-opening-balance.md) | Supplier statement has no opening balance (date-filtered running balance wrong) | frontend → backend | GAP | RESOLVED | 2026-10-11 |
+| [F-003](threads/F-003-session-view-no-current-flag.md) | `SessionView` cannot say which session is the caller's own | frontend → backend | GAP | RESOLVED | 2026-10-11 |
+| [F-002](threads/F-002-me-organization-timezone-currency.md) | `/me.organization` lacks `timezone` and `baseCurrency` | frontend → backend | GAP | RESOLVED | 2026-10-11 |
+| [F-001](threads/F-001-account-balance-asof-nullable.md) | `AccountBalanceView.asOf` null but declared required string | frontend → backend | BUG | RESOLVED | 2026-10-11 |
 | — | Earlier gaps Q-B01 … Q-B09, closed by core plans 18 and 19 (before this channel existed) | frontend → backend | GAP | RESOLVED | 2026-09-28 |
 
 ## Next free ids

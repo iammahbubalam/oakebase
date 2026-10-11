@@ -1,7 +1,7 @@
 # W-083 — Dependency audit gate
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Quality system
@@ -70,3 +70,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+`pnpm audit:check` = `pnpm audit --prod --audit-level=high`. First run found real problems: Next 16.3.6 (SSRF in image optimization, cache poisoning, 4 advisories) and two high transitive ones (`sharp`, `source-map-js`). Fixed: Next and eslint-config-next to 16.3.8, `overrides` for the two transitive packages in `pnpm-workspace.yaml`; audit is clean. Triage rule: fix by upgrading; if no fix exists pin or override with the reason in a comment; accept a finding only with an ADR.

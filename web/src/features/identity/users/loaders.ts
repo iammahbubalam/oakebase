@@ -1,5 +1,6 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
+import { allPages } from "@/data/api/all-pages";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -34,4 +35,16 @@ export async function loadUser(organizationId: string, id: string): Promise<User
     }),
   );
   return toUserDetail(view);
+}
+
+/** Every user as a filter offers them (an actor in the audit log), read whole: a company has a few dozen. */
+export async function loadUserFilterOptions(
+  organizationId: string,
+): Promise<{ id: string; label: string }[]> {
+  const users = await allPages((cursor) =>
+    serverApi.GET("/api/v1/users", { params: { query: { organizationId, cursor, limit: 200 } } }),
+  );
+  return users
+    .map((u) => ({ id: u.id, label: `${u.displayName} (${u.username})` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }

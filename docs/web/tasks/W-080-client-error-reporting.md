@@ -1,7 +1,7 @@
 # W-080 — Client error reporting
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Reliability & security
@@ -69,3 +69,6 @@ Q-10 → decided, ADR-017
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+`POST /api/client-errors`: same-origin, 2 KiB limit, allow-listed fields (route without query, error class, category, code, correlation id, digest) re-sanitized on the server, one JSON line `client_error` with the app version. Every `error.tsx` and `global-error.tsx` renders `BoundaryError` / reports via `navigator.sendBeacon`, once per error. No message, stack, token or personal data ever leaves the browser. While doing this, six boundaries that took Next's old `reset` prop were corrected to `retry`.

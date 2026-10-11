@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { InvoiceableLine } from "./mappers";
 import {
+  INVOICE_ERROR_FIELDS,
   invoiceFormDefaults,
   invoiceFormSchema,
   invoiceFormTotal,
@@ -15,6 +16,7 @@ const line = (over: Partial<InvoiceableLine> = {}): InvoiceableLine => ({
   productName: "Tea",
   uomCode: "pack",
   quantity: "10.000000",
+  received: "10.000000",
   unitCost: "50.0000",
   ...over,
 });
@@ -44,10 +46,10 @@ describe("supplier invoice form", () => {
     expect(schema.safeParse(valid({ supplierInvoiceNo: "  " })).success).toBe(false);
   });
 
-  it("refuses billing more than was received, on that row", () => {
+  it("refuses billing more than is still unbilled, on that row", () => {
     const values = valid();
     values.lines[1] = { ...values.lines[1]!, quantity: "2.500001" };
-    expect(issue(values, "lines.1.quantity")).toBe("Only 2.5 was received.");
+    expect(issue(values, "lines.1.quantity")).toBe("Only 2.5 is still unbilled.");
   });
 
   it("a row left empty or 0 is simply not billed; billing nothing at all is refused", () => {
@@ -100,5 +102,14 @@ describe("supplier invoice form", () => {
         { goodsReceiptLineId: "c", quantity: "2", unitCost: "10" },
       ]),
     ).toBe("20.3000");
+  });
+});
+
+describe("refusals the backend gives for a receipt that cannot be billed", () => {
+  it("a reversed receipt is explained on the lines (the sales twin has the same message)", () => {
+    expect(INVOICE_ERROR_FIELDS["PURCHASING.GRN_LINE_NOT_INVOICEABLE"]).toMatchObject({
+      field: "lines",
+      message: expect.stringMatching(/reversed/),
+    });
   });
 });

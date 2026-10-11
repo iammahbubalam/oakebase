@@ -1,13 +1,13 @@
 "use client"; // error boundaries are client components by Next's design
 
-import { ErrorState } from "@/components/patterns/error-state.client";
+import { BoundaryError } from "@/components/patterns/boundary-error.client";
 
 export default function ErrorBoundary({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
-  return <ErrorState error={error} onRetry={reset} />;
+  return <BoundaryError error={error} onRetry={retry} />;
 }

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 
 /**
@@ -19,6 +19,7 @@ test.beforeAll(async () => {
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
   const warehouse = await backend.createWarehouse(organization.id, "WH-A", "Main store");
+  await backend.createCustomer(organization.id, uniqueCode("C"), "Seagull Hotel");
   supplierId = (await backend.createSupplier(organization.id, uniqueCode("SUP"), "Sylhet Tea Estates")).id;
   const uom = await backend.createUom(organization.id, uniqueCode("U"), "Pack");
   const tea = await backend.createProduct(organization.id, {
@@ -126,5 +127,33 @@ test("the choose-a-document steps can be narrowed to one supplier or customer; a
     await page.goto(`/${org.slug}${path}?supplierId=not-an-id&customerId=nope`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(/not accepted|VALIDATION_FAILED|Something went wrong/), path).toHaveCount(0);
+  }
+});
+
+test("every document list has its filters, and they survive a date being picked", async ({ page }) => {
+  const lists: [path: string, labels: string[]][] = [
+    ["/purchasing/orders", ["Status"]],
+    ["/purchasing/receipts", ["Supplier", "Warehouse", "From date", "To date"]],
+    ["/purchasing/invoices", ["Supplier", "From date", "To date"]],
+    ["/purchasing/payments", ["Supplier", "From date", "To date"]],
+    ["/purchasing/direct", ["Supplier", "Warehouse", "From date", "To date"]],
+    ["/sales/orders", ["Status", "Warehouse"]],
+    ["/sales/deliveries", ["Customer", "Warehouse", "From date", "To date"]],
+    ["/sales/invoices", ["Customer", "From date", "To date"]],
+    ["/sales/receipts", ["Customer", "From date", "To date"]],
+  ];
+  for (const [path, labels] of lists) {
+    await page.goto(`/${org.slug}${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    for (const label of labels)
+      await expect(page.getByLabel(label, { exact: true }), `${path} ${label}`).toBeVisible();
+    if (labels.includes("From date")) {
+      await page.getByLabel("From date").fill("2098-01-01");
+      await expect(page).toHaveURL(/from=2098-01-01/);
+      await expect(page.getByText(/not accepted|VALIDATION_FAILED|Something went wrong/), path).toHaveCount(
+        0,
+      );
+      await expect(page.getByLabel("From date")).toBeVisible(); // the bar is still there
+    }
   }
 });

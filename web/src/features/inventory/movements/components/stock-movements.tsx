@@ -59,6 +59,7 @@ export function StockMovements({
         <HydrationBoundary state={result.state}>
           <MovementsList
             organizationId={organizationId}
+            orgSlug={orgSlug}
             warehouseId={warehouseId}
             filters={filters}
             timeZone={timeZone}

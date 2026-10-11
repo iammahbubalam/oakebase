@@ -1,6 +1,8 @@
 "use client"; // Next requires error boundaries to be Client Components
 
+import { useEffect } from "react";
 import "./globals.css";
+import { reportClientError } from "@/components/patterns/boundary-error.client";
 
 /** The last resort: the root layout itself failed, so this renders its own document. */
 export default function GlobalError({
@@ -10,6 +12,9 @@ export default function GlobalError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useEffect(() => {
+    reportClientError(error, window.location.pathname);
+  }, [error]);
   return (
     <html lang="en">
       <body className="flex min-h-screen items-center justify-center p-6">

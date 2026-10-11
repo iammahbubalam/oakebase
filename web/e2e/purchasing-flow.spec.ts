@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 import { minutesFromNowInDhaka } from "./support/time";
 
@@ -94,7 +94,7 @@ test("receive part of the delivery: the order becomes Partially received", async
   await expect(page.getByRole("heading", { level: 1, name: /^Goods Receipt GRN-/ })).toBeVisible();
 
   await page.goto(url("/purchasing/orders"));
-  await expect(page.getByText("Partially received")).toBeVisible();
+  await expect(page.getByRole("table").getByText("Partially received")).toBeVisible();
 });
 
 test("receive the rest from the Goods receipts list: only the open quantities are offered", async ({
@@ -112,7 +112,7 @@ test("receive the rest from the Goods receipts list: only the open quantities ar
   await page.waitForURL(/\/purchasing\/receipts\/[0-9a-f-]{36}$/);
 
   await page.goto(url("/purchasing/orders"));
-  await expect(page.getByText("Received", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByText("Received", { exact: true })).toBeVisible();
   await page.goto(url("/purchasing/receipts/new"));
   await expect(page.getByText("No orders are waiting for goods.")).toBeVisible();
 });
@@ -179,4 +179,59 @@ test("Invoices → New supplier invoice offers the receipts to choose from", asy
   await page.getByRole("link", { name: "New supplier invoice" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Record supplier invoice" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Record an invoice for GRN-/ }).first()).toBeVisible();
+});
+
+test("Purchase orders list: the Status filter narrows to the order and back", async ({ page }) => {
+  await page.goto(url("/purchasing/orders"));
+  await expect(page.getByRole("link", { name: /^PO-/ }).first()).toBeVisible();
+  await page.getByLabel("Status").selectOption("DRAFT");
+  await expect(page).toHaveURL(/status=DRAFT/);
+  await expect(page.getByText(/No purchase orders/i)).toBeVisible();
+  await page.getByLabel("Status").selectOption("RECEIVED");
+  await expect(page).toHaveURL(/status=RECEIVED/);
+  await expect(page.getByRole("link", { name: /^PO-/ }).first()).toBeVisible();
+  await page.getByLabel("Status").selectOption("");
+  await expect(page).not.toHaveURL(/status=/);
+});
+
+test("business flow: after buying, receiving, billing and paying, the stock, the supplier's statement and the books agree", async ({
+  page,
+}) => {
+  // Stock: 10 tea (6 + 4) and 4 rice (the first delivery left it out).
+  await page.goto(url("/inventory/stock"));
+  await expect(page.getByRole("row", { name: new RegExp(`${teaCode}.*\\b10\\b`) })).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(`${riceCode}.*\\b4\\b`) })).toBeVisible();
+
+  // The supplier's statement: one invoice and two payments, and nothing owed at the end.
+  await page.goto(url("/suppliers"));
+  await page
+    .getByRole("row", { name: new RegExp(supplierName) })
+    .getByRole("link")
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Statement" }).click();
+  await expect(page.getByRole("table").getByText("Supplier invoice")).toHaveCount(1);
+  await expect(page.getByRole("table").getByText("Supplier payment")).toHaveCount(2);
+  await expect(page.locator("tbody tr").last().locator("data").last()).toHaveAttribute("value", "0.0000");
+
+  // The books: every posting balanced, so debits equal credits.
+  await page.goto(url("/accounting/trial-balance"));
+  await expect(page.getByText("Debits equal credits.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Accounts Payable/ })).toBeVisible();
+});
+
+test("receipts say what is invoiced: the first receipt still can be, the second cannot (F-006)", async ({
+  page,
+}) => {
+  await page.goto(url("/purchasing/receipts"));
+  const rows = page.getByRole("link", { name: /^GRN-/ });
+  await rows.first().click(); // newest: invoiced earlier in this journey
+  await expect(page.getByText("Invoiced", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Record supplier invoice" })).toHaveCount(0);
+  await page.goBack();
+  await rows.last().click(); // the first receipt: 6 tea, not invoiced
+  await expect(page.getByText("Not invoiced yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Record supplier invoice" })).toBeVisible();
+  await page.getByRole("link", { name: "Record supplier invoice" }).click();
+  await expect(page.getByRole("group", { name: "Tea 250 g" }).getByLabel("Quantity billed")).toHaveValue("6");
 });

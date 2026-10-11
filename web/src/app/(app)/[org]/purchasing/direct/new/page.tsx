@@ -28,7 +28,7 @@ export default async function NewDirectPurchaseRoute({
 
   const references = await attempt(() => loadDirectPurchaseReferences(organization.id));
   if (!references.ok) return <ErrorState error={references.error} />;
-  const { branches, warehouses, suppliers, products } = references.data;
+  const { branches, warehouses, suppliers, products, units } = references.data;
   const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
   return (
@@ -47,6 +47,7 @@ export default async function NewDirectPurchaseRoute({
         warehouses={warehouses.filter((w) => canDirectPurchaseAt(session, organization.id, w.id))}
         suppliers={suppliers}
         products={products}
+        units={units}
         defaultBranchId={pick(query.branchId)}
         defaultWarehouseId={pick(query.warehouseId)}
         defaultSupplierId={pick(query.supplierId)}

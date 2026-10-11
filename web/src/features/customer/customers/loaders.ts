@@ -108,3 +108,15 @@ export async function loadCustomerOptions(organizationId: string): Promise<Custo
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Every customer, archived ones too, as a filter offers them (see `loadSupplierFilterOptions`). */
+export async function loadCustomerFilterOptions(
+  organizationId: string,
+): Promise<{ id: string; label: string }[]> {
+  const customers = await allPages((cursor) =>
+    serverApi.GET("/api/v1/customers", { params: { query: { organizationId, cursor, limit: 200 } } }),
+  );
+  return customers
+    .map((customer) => ({ id: customer.id, label: customer.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}

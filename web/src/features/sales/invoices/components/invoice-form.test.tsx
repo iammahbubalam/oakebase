@@ -26,6 +26,7 @@ const delivery: InvoiceableDelivery = {
   warehouseCode: "WH-A",
   occurredAt: "2026-10-09T08:00:00Z",
   isReversal: false,
+  invoiceStatus: "NOT_INVOICED" as const,
   lines: [
     {
       id: "x-1",
@@ -33,6 +34,7 @@ const delivery: InvoiceableDelivery = {
       productName: "Milk 1 L",
       uomCode: "L",
       quantity: "6.000000",
+      delivered: "6.000000",
       unitPrice: "70.0000",
     },
     {
@@ -41,6 +43,7 @@ const delivery: InvoiceableDelivery = {
       productName: "Ghee 500 g",
       uomCode: "pcs",
       quantity: "3.000000",
+      delivered: "3.000000",
       unitPrice: "950.0000",
     },
   ],
@@ -95,7 +98,7 @@ describe("SalesInvoiceForm", () => {
     fireEvent.change(within(row("Ghee 500 g")).getByLabelText("Quantity billed"), { target: { value: "" } });
     fireEvent.change(within(row("Milk 1 L")).getByLabelText("Quantity billed"), { target: { value: "6.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));
-    expect(await screen.findByText("Only 6 was delivered.")).toBeTruthy();
+    expect(await screen.findByText("Only 6 is still unbilled.")).toBeTruthy();
     expect(POST).not.toHaveBeenCalled();
     fireEvent.change(within(row("Milk 1 L")).getByLabelText("Quantity billed"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));

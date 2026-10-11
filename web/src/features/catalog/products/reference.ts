@@ -99,3 +99,11 @@ export async function loadProductFilterOptions(
     .map((p) => ({ id: p.id, label: `${p.code} — ${p.name}`, keys: [p.code] }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
+
+/** Every unit of measure (global, a short list), for the unit choice on document lines. */
+export async function loadUnitOptions(): Promise<{ id: string; code: string }[]> {
+  const units = await allPages((cursor) =>
+    serverApi.GET("/api/v1/uoms", { params: { query: { cursor, limit: 200 } } }),
+  );
+  return units.map((u) => ({ id: u.id, code: u.code })).sort((a, b) => a.code.localeCompare(b.code));
+}

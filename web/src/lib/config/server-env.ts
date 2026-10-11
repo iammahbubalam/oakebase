@@ -10,6 +10,10 @@ export function apiBaseUrl(): string {
 }
 
 export const isProduction = process.env.NODE_ENV === "production";
+export const isDevelopment = process.env.NODE_ENV === "development";
+
+/** `CSP_MODE=report-only` reports violations without blocking (a rollout step); anything else enforces (W-079). */
+export const cspReportOnly = process.env.CSP_MODE === "report-only";
 
 /**
  * How long any server-side call to Spring may take before we give up (W-007). A hung backend must

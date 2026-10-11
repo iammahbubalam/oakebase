@@ -1,6 +1,6 @@
 "use client"; // Next requires error boundaries to be Client Components
 
-import { ErrorState } from "@/components/patterns/error-state.client";
+import { BoundaryError } from "@/components/patterns/boundary-error.client";
 
 export default function SuppliersError({
   error,
@@ -9,5 +9,5 @@ export default function SuppliersError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  return <ErrorState error={error} onRetry={retry} />;
+  return <BoundaryError error={error} onRetry={retry} />;
 }

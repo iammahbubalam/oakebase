@@ -10,6 +10,7 @@ const sampleInvoiceLine: SupplierStatementLine = {
   amountOutstanding: "500.0000",
   settledDocumentType: null,
   settledDocumentId: null,
+  runningBalance: "500.0000",
 };
 
 const samplePaymentLine: SupplierStatementLine = {
@@ -21,6 +22,7 @@ const samplePaymentLine: SupplierStatementLine = {
   amountOutstanding: null,
   settledDocumentType: "SUPPLIER_INVOICE",
   settledDocumentId: "inv-1",
+  runningBalance: "200.0000",
 };
 
 describe("supplier statement mappers", () => {
@@ -45,5 +47,43 @@ describe("supplier statement mappers", () => {
 
   it("generates correct hrefs for direct purchase", () => {
     expect(getStatementDocumentHref("demo", "DIRECT_PURCHASE", "dp-1")).toBe("/demo/purchasing/direct/dp-1");
+  });
+});
+
+describe("settlements", () => {
+  it("a payment is a settlement; an invoice and a direct purchase are not", () => {
+    expect(toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "PAYMENT" }).isSettlement).toBe(true);
+    expect(
+      toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "SUPPLIER_PAYMENT" }).isSettlement,
+    ).toBe(true);
+    expect(toSupplierStatementRow(sampleInvoiceLine).isSettlement).toBe(false);
+    expect(
+      toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "DIRECT_PURCHASE" }).isSettlement,
+    ).toBe(false);
+  });
+});
+
+describe("reversal rows", () => {
+  it("are labelled, keep the backend's balance and link to the document they reversed", () => {
+    const row = toSupplierStatementRow({
+      ...sampleInvoiceLine,
+      documentType: "REVERSAL",
+      documentId: "rev-1",
+      reference: "JE-000020",
+      amountOutstanding: null,
+      settledDocumentType: "SUPPLIER_INVOICE",
+      settledDocumentId: "inv-1",
+      runningBalance: "0.0000",
+    });
+    expect(row.documentLabel).toBe("Reversal");
+    expect(row.runningBalance).toBe("0.0000");
+    expect(row.isSettlement).toBe(false);
+    expect(row.href("acme")).toBe("/acme/purchasing/invoices/inv-1");
+  });
+
+  it("an unknown document type is shown as it is and does not crash", () => {
+    const row = toSupplierStatementRow({ ...sampleInvoiceLine, documentType: "SOMETHING_NEW" });
+    expect(row.documentLabel).toBe("SOMETHING_NEW");
+    expect(row.href("acme")).toBeNull();
   });
 });

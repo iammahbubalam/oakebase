@@ -79,3 +79,15 @@ export async function loadSupplierOptions(organizationId: string): Promise<{ id:
     .map((supplier) => ({ id: supplier.id, name: supplier.name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Every supplier, archived ones too, as a filter offers them: a list of old documents must be filterable by a supplier since archived. */
+export async function loadSupplierFilterOptions(
+  organizationId: string,
+): Promise<{ id: string; label: string }[]> {
+  const suppliers = await allPages((cursor) =>
+    serverApi.GET("/api/v1/suppliers", { params: { query: { organizationId, cursor, limit: 200 } } }),
+  );
+  return suppliers
+    .map((supplier) => ({ id: supplier.id, label: supplier.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}

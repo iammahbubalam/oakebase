@@ -6,7 +6,7 @@ const session = (grants: Session["grants"], superAdmin = false): Session => ({
   userId: "u",
   displayName: "U",
   superAdmin,
-  organization: { id: "o1", code: "DEMO", name: "Demo" },
+  organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
   grants,
 });
 

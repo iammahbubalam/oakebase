@@ -1,3 +1,7 @@
 allowBuilds:
   sharp: false
   unrs-resolver: false
+# Transitive dependencies with published fixes that the framework's own range does not yet require (pnpm audit, 2026-10-11).
+overrides:
+  source-map-js: ">=1.2.2"
+  sharp: ">=0.35.5"

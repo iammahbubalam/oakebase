@@ -1,7 +1,7 @@
 # W-067 — Customer prices
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -72,3 +72,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F3, 2026-10-11)
+Customer prices at `/customers/{id}/prices`: the whole history by product (Current / Scheduled / Superseded), and a form to set a price from a moment (type-ahead product, price per base unit, start in the organization's clock). A price for the same product from the same moment is refused with the reason; to correct a price set a later one. Needs `SALES.MANAGE_PRICES` to set, `SALES.READ` to view.

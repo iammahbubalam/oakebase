@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | **Whole-app frontend audit done (2026-10-11, `audits/frontend-audit-2026-10-11.md`): not done — 4 HIGH.** Fix order: **E1 filters and E2 tests that can fail (both done, awaiting hand check)** → **E3 docs made honest (done)** → **E4 choosers narrowed + backend threads F-005/F-006 (done; closes when the backend ships the filters)** → **E5 price race + direct-purchase form (done)**; base-unit picker (M-2, ADR-036) still open. After that: list filter controls (P-19), customer statement (W-069), quick sale (W-066), customer prices (W-067), templates (W-068), accounting (W-071…). |
+| Next action | **Plan F (`plans/F-roadmap-complete-the-app.md`) is built: F1 filter controls · F2 customer statement · F3 customer prices · F4 quick sale · F5 standing orders + due deliveries · F6 reservations · F7–F8 accounting (chart, fiscal calendar, journal, trial balance, document journal) · F9 audit log · F10 quality (JS budget, CSP, client error reporting, race tests, CI workflow, dependency audit, business-flow e2e).** Waiting on the owner's hand checks (every task above is REVIEW). Still open: F11 — unit picker on orders (ADR-036) and invoice price from the order (ADR-037, needs F-006); backend threads F-001…F-006 were answered by core plan 21 and are **adopted and RESOLVED** (contract B-001 answered); e2e journeys for users / roles / suppliers / sessions; small polish L-4…L-7. |
 | Last updated | 2026-10-11 |
 | Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-001, F-002, F-003, F-005 (payment-status filter), F-006 (billed quantity) (`SessionView` has no current-session marker), F-004 (supplier statement has no opening balance). |
-| Build | 2026-10-11 after E5: `pnpm check` ✓ (938 tests, 128 files, no lint warnings) · `pnpm build` ✓ · `pnpm e2e` 57 ✓. |
+| Build | 2026-10-11 after F10: `pnpm check` ✓ (1123 tests, 161 files) · `pnpm build` ✓ · `pnpm budget` ✓ (82 pages) · `pnpm audit:check` ✓ · `pnpm e2e` 95 ✓ (against a stable backend jar). |
 
 ## Phase status
 

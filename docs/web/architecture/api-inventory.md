@@ -202,11 +202,11 @@ button is written in the feature's `policies.ts` after reading the service.
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
 | POST | `/api/v1/direct-purchases` | `postDirectPurchases` | 201 | `DirectPurchaseResponse` | PURCHASING.DIRECT_PURCHASE @ warehouse | **required** | — |
-| GET | `/api/v1/direct-purchases?organizationId*&branchId&warehouseId&supplierId&from&to&cursor&limit` | `getDirectPurchases` | 200 | `CursorPageDirectPurchaseResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/direct-purchases?organizationId*&branchId&warehouseId&supplierId&from&to&paymentStatus&cursor&limit` | `getDirectPurchases` | 200 | `CursorPageDirectPurchaseResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
 | GET | `/api/v1/direct-purchases/{id}` | `getDirectPurchasesById` | 200 | `DirectPurchaseResponse` | PURCHASING.READ (filters) @ warehouse | — | — |
 | POST | `/api/v1/goods-receipts` | `postGoodsReceipts` | 201 | `GoodsReceiptResponse` | PURCHASING.READ, PURCHASING.RECEIVE @ warehouse | **required** | — |
 | POST | `/api/v1/goods-receipts/{id}/reverse` | `postGoodsReceiptsByIdReverse` | 201 | `GoodsReceiptResponse` | PURCHASING.RECEIVE @ warehouse | **required** | — |
-| GET | `/api/v1/goods-receipts?organizationId*&branchId&warehouseId&supplierId&purchaseOrderId&from&to&cursor&limit` | `getGoodsReceipts` | 200 | `CursorPageGoodsReceiptResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/goods-receipts?organizationId*&branchId&warehouseId&supplierId&purchaseOrderId&from&to&invoiceStatus&cursor&limit` | `getGoodsReceipts` | 200 | `CursorPageGoodsReceiptResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
 | GET | `/api/v1/goods-receipts/{id}` | `getGoodsReceiptsById` | 200 | `GoodsReceiptResponse` | PURCHASING.READ (filters) @ warehouse | — | — |
 | POST | `/api/v1/purchase-orders` | `postPurchaseOrders` | 201 | `PurchaseOrderResponse` | PURCHASING.MANAGE @ organization | **required** | — |
 | POST | `/api/v1/purchase-orders/{id}/approve` | `postPurchaseOrdersByIdApprove` | 200 | `PurchaseOrderResponse` | PURCHASING.APPROVE, PURCHASING.READ @ organization or warehouse | **required** | — |
@@ -215,7 +215,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/purchase-orders/{id}` | `getPurchaseOrdersById` | 200 | `PurchaseOrderResponse` | PURCHASING.READ @ organization or warehouse | — | — |
 | GET | `/api/v1/purchase-orders?organizationId*&status&cursor&limit` | `getPurchaseOrders` | 200 | `CursorPagePurchaseOrderResponse` | PURCHASING.READ (filters) @ organization or warehouse | — | — |
 | POST | `/api/v1/supplier-invoices` | `postSupplierInvoices` | 201 | `SupplierInvoiceResponse` | PURCHASING.INVOICE @ organization | **required** | — |
-| GET | `/api/v1/supplier-invoices?organizationId*&branchId&supplierId&from&to&cursor&limit` | `getSupplierInvoices` | 200 | `CursorPageSupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/supplier-invoices?organizationId*&branchId&supplierId&from&to&paymentStatus&cursor&limit` | `getSupplierInvoices` | 200 | `CursorPageSupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/supplier-invoices/{id}` | `getSupplierInvoicesById` | 200 | `SupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | POST | `/api/v1/supplier-payments` | `postSupplierPayments` | 201 | `SupplierPaymentResponse` | PURCHASING.PAY @ organization | **required** | — |
 | GET | `/api/v1/supplier-payments?organizationId*&branchId&supplierId&from&to&cursor&limit` | `getSupplierPayments` | 200 | `CursorPageSupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
@@ -235,7 +235,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/customers/{customerId}/statement?organizationId*&from&to` | `getCustomersByCustomerIdStatement` | 200 | `array of CustomerStatementLineResponse` | SALES.READ @ organization | — | — |
 | POST | `/api/v1/deliveries` | `postDeliveries` | 201 | `DeliveryResponse` | SALES.SELL @ warehouse | **required** | — |
 | POST | `/api/v1/deliveries/{id}/reverse` | `postDeliveriesByIdReverse` | 201 | `DeliveryResponse` | SALES.SELL @ warehouse | **required** | — |
-| GET | `/api/v1/deliveries?organizationId*&branchId&warehouseId&customerId&salesOrderId&from&to&cursor&limit` | `getDeliveries` | 200 | `CursorPageDeliveryResponse` | SALES.READ (filters) @ organization or warehouse | — | — |
+| GET | `/api/v1/deliveries?organizationId*&branchId&warehouseId&customerId&salesOrderId&from&to&invoiceStatus&cursor&limit` | `getDeliveries` | 200 | `CursorPageDeliveryResponse` | SALES.READ (filters) @ organization or warehouse | — | — |
 | GET | `/api/v1/deliveries/{id}` | `getDeliveriesById` | 200 | `DeliveryResponse` | SALES.READ (filters) @ warehouse | — | — |
 | POST | `/api/v1/sales-orders/quick-sale` | `postSalesOrdersQuickSale` | 201 | `QuickSaleResponse` | SALES.READ, SALES.RECEIVE, SALES.SELL @ organization or warehouse | **required** | — |
 | POST | `/api/v1/recurring-order-templates` | `postRecurringOrderTemplates` | 201 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES @ organization | optional | — |
@@ -248,7 +248,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/recurring-order-templates/{id}` | `getRecurringOrderTemplatesById` | 200 | `RecurringOrderTemplateResponse` | SALES.READ (filters) @ organization | — | — |
 | GET | `/api/v1/recurring-order-templates?organizationId*&customerId*&cursor&limit` | `getRecurringOrderTemplates` | 200 | `CursorPageRecurringOrderTemplateResponse` | SALES.READ (filters) @ organization | — | — |
 | POST | `/api/v1/sales-invoices` | `postSalesInvoices` | 201 | `SalesInvoiceResponse` | SALES.READ, SALES.SELL @ organization or warehouse | **required** | — |
-| GET | `/api/v1/sales-invoices?organizationId*&branchId&customerId&from&to&cursor&limit` | `getSalesInvoices` | 200 | `CursorPageSalesInvoiceResponse` | SALES.READ (filters) @ organization | — | — |
+| GET | `/api/v1/sales-invoices?organizationId*&branchId&customerId&from&to&paymentStatus&cursor&limit` | `getSalesInvoices` | 200 | `CursorPageSalesInvoiceResponse` | SALES.READ (filters) @ organization | — | — |
 | GET | `/api/v1/sales-invoices/{id}` | `getSalesInvoicesById` | 200 | `SalesInvoiceResponse` | SALES.READ (filters) @ organization | — | — |
 | POST | `/api/v1/sales-orders` | `postSalesOrders` | 201 | `SalesOrderResponse` | SALES.SELL @ warehouse | **required** | — |
 | POST | `/api/v1/sales-orders/{id}/confirm` | `postSalesOrdersByIdConfirm` | 200 | `SalesOrderResponse` | SALES.SELL @ warehouse | **required** | — |

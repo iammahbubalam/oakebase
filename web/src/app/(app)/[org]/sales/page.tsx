@@ -1,4 +1,11 @@
-import { BanknoteIcon, ReceiptTextIcon, ShoppingCartIcon, TruckIcon } from "lucide-react";
+import {
+  BanknoteIcon,
+  CalendarClockIcon,
+  ReceiptTextIcon,
+  ShoppingCartIcon,
+  TruckIcon,
+  ZapIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { NoPermission } from "@/components/patterns/no-permission";
@@ -6,12 +13,25 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { canReadSales, canReadSalesFinance } from "@/features/sales/server";
+import { canReadSales, canReadSalesFinance, canSellAnywhere } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Sales" };
 
 const SECTIONS = [
+  {
+    title: "Quick sale",
+    href: "/sales/quick-sale",
+    description: "Sell at the counter in one step: order, delivery, invoice and receipt together.",
+    icon: ZapIcon,
+    sell: true,
+  },
+  {
+    title: "Due deliveries",
+    href: "/sales/due",
+    description: "Standing orders due today or any day: prepare them as draft orders.",
+    icon: CalendarClockIcon,
+  },
   {
     title: "Sales orders",
     href: "/sales/orders",
@@ -59,7 +79,9 @@ export default async function SalesHubRoute({ params }: PageProps<"/[org]/sales"
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SECTIONS.filter(
-          (section) => !("finance" in section) || canReadSalesFinance(session, organization.id),
+          (section) =>
+            (!("finance" in section) || canReadSalesFinance(session, organization.id)) &&
+            (!("sell" in section) || canSellAnywhere(session, organization.id)),
         ).map((section) => {
           const Icon = section.icon;
           return (

@@ -35,7 +35,13 @@ export function toSession(me: MeView): Session {
     displayName: me.displayName,
     superAdmin: me.superAdmin,
     organization: me.organization
-      ? { id: me.organization.id, code: me.organization.code, name: me.organization.name }
+      ? {
+          id: me.organization.id,
+          code: me.organization.code,
+          name: me.organization.name,
+          timezone: me.organization.timezone,
+          baseCurrency: me.organization.baseCurrency,
+        }
       : null,
     grants: me.grants.map((g) => ({ permission: g.permission, scopeType: g.scopeType, scopeId: g.scopeId })),
   };

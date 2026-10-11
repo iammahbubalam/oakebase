@@ -5,6 +5,8 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DirectPurchaseDetailView } from "@/features/purchasing";
 import { canReadPurchasing, loadDirectPurchaseDetail, canPayPurchasing } from "@/features/purchasing/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Direct Purchase Detail" };
 
@@ -24,12 +26,25 @@ export default async function DirectPurchaseDetailRoute({
   if (!directPurchase.ok) return <ErrorState error={directPurchase.error} />;
 
   return (
-    <DirectPurchaseDetailView
-      orgSlug={organization.slug}
-      canPay={canPayPurchasing(session, organization.id)}
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      directPurchase={directPurchase.data}
-    />
+    <>
+      <DirectPurchaseDetailView
+        orgSlug={organization.slug}
+        canPay={canPayPurchasing(session, organization.id)}
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        directPurchase={directPurchase.data}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="DIRECT_PURCHASE"
+          sourceDocId={directPurchase.data.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 # W-069 — Customer statement
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -69,3 +69,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F2, 2026-10-11)
+Customer statement at `/customers/{id}/statement` (button on the customer page for users who may read money documents): invoices and receipts oldest first with what is still unpaid, links to each document, date-range filter. The running balance is hidden while a start date is set, because it starts at 0 (F-004); the supplier statement got the same shared table and the same rule.

@@ -6,10 +6,12 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { buttonVariants } from "@/components/ui/button";
 import { orgPath } from "@/lib/url/org-path";
+import { FilterBar } from "@/components/patterns/filter-bar";
 import { PageHeader } from "@/components/patterns/page-header";
+import { SelectFilter } from "@/components/patterns/select-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { PurchaseOrdersTable } from "@/features/purchasing";
+import { PO_STATUS, PurchaseOrdersTable } from "@/features/purchasing";
 import {
   PO_FILTERS,
   canManagePurchasing,
@@ -35,14 +37,6 @@ export default async function PurchaseOrdersRoute({
 
   const { status } = parseSearchParams(PO_FILTERS, raw);
   const state = await attempt(() => loadPurchaseOrdersScreen(organization.id, status));
-  if (!state.ok) {
-    return (
-      <>
-        <PageHeader title="Purchase orders" />
-        <ErrorState error={state.error} />
-      </>
-    );
-  }
 
   return (
     <>
@@ -61,15 +55,27 @@ export default async function PurchaseOrdersRoute({
           ) : null
         }
       />
-      <HydrationBoundary state={state.data}>
-        <PurchaseOrdersTable
-          currency={organization.baseCurrency}
-          timeZone={organization.timezone}
-          organizationId={organization.id}
-          orgSlug={organization.slug}
-          status={status}
+      <FilterBar>
+        <SelectFilter
+          label="Status"
+          param="status"
+          value={status}
+          options={Object.entries(PO_STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
         />
-      </HydrationBoundary>
+      </FilterBar>
+      {state.ok ? (
+        <HydrationBoundary state={state.data}>
+          <PurchaseOrdersTable
+            currency={organization.baseCurrency}
+            timeZone={organization.timezone}
+            organizationId={organization.id}
+            orgSlug={organization.slug}
+            status={status}
+          />
+        </HydrationBoundary>
+      ) : (
+        <ErrorState error={state.error} />
+      )}
     </>
   );
 }

@@ -88,10 +88,12 @@ export async function loadPayableDocument(
   return "invoiceNo" in view ? invoiceToPayable(view) : directPurchaseToPayable(view);
 }
 
+/** What "still owed" means to the backend's filter (F-005); a filtered page may be short: `allPages` follows the cursor. */
+const OPEN = ["UNPAID", "PARTIALLY_PAID"] as ("UNPAID" | "PARTIALLY_PAID")[];
+
 /**
  * Everything still owed — supplier invoices and direct purchases — oldest first, optionally one supplier's. The
- * backend cannot filter by payment status yet (F-005), so this reads the documents and keeps the unpaid ones; past the
- * page limit it fails with `WEB.LIST_TOO_LONG` and the page asks for a supplier.
+ * backend filters by payment status (F-005), so only what is owed is read; the unpaid check below stays as a safety net.
  */
 export async function loadOpenPayables(
   organizationId: string,
@@ -100,12 +102,12 @@ export async function loadOpenPayables(
   const [invoices, purchases] = await Promise.all([
     allPages((cursor) =>
       serverApi.GET("/api/v1/supplier-invoices", {
-        params: { query: { organizationId, supplierId, cursor, limit: 200 } },
+        params: { query: { organizationId, supplierId, paymentStatus: OPEN, cursor, limit: 200 } },
       }),
     ),
     allPages((cursor) =>
       serverApi.GET("/api/v1/direct-purchases", {
-        params: { query: { organizationId, supplierId, cursor, limit: 200 } },
+        params: { query: { organizationId, supplierId, paymentStatus: OPEN, cursor, limit: 200 } },
       }),
     ),
   ]);

@@ -3,7 +3,7 @@ import { DateTimeText } from "@/components/patterns/datetime-text";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { MySessionRow } from "../mappers";
+import { sortSessions, type MySessionRow } from "../mappers";
 import { EndSessionButton } from "./end-session-button.client";
 
 export function SessionsPage({ sessions, timeZone }: { sessions: MySessionRow[]; timeZone: string | null }) {
@@ -34,7 +34,7 @@ export function SessionsPage({ sessions, timeZone }: { sessions: MySessionRow[];
             <p className="text-sm text-muted-foreground">No active sessions found.</p>
           ) : (
             <ul className="divide-y text-sm">
-              {sessions.map((session) => (
+              {sortSessions(sessions).map((session) => (
                 <li
                   key={session.id}
                   className="flex items-start justify-between gap-4 py-4 first:pt-0 last:pb-0"
@@ -46,6 +46,7 @@ export function SessionsPage({ sessions, timeZone }: { sessions: MySessionRow[];
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium text-foreground">{session.deviceLabel}</span>
+                        {session.current && <Badge variant="secondary">This device</Badge>}
                         {session.lastSeenFrom && (
                           <span className="font-mono text-xs text-muted-foreground">
                             ({session.lastSeenFrom})
@@ -65,7 +66,7 @@ export function SessionsPage({ sessions, timeZone }: { sessions: MySessionRow[];
                       </p>
                     </div>
                   </div>
-                  <EndSessionButton sessionId={session.id} />
+                  <EndSessionButton sessionId={session.id} current={session.current} />
                 </li>
               ))}
             </ul>

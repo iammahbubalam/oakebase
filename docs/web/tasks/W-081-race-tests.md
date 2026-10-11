@@ -1,7 +1,7 @@
 # W-081 — Race-protection tests
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Reliability & security
@@ -69,3 +69,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+Unit: two presses of the same intent carry the same Idempotency-Key; a slow answer for a filter the user has left never replaces the new rows; two organizations never share a cached list; `useSubmitForm` ignores a second submit while one runs (E4/E5). e2e `races.spec.ts`: two tabs on two organizations stay isolated, switching organization shows only the new rows even with a slow answer, a double click on Save makes one record.

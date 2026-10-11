@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { EmptyState } from "@/components/patterns/empty-state";
 import { PageHeader } from "@/components/patterns/page-header";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { InvoiceForm, ReceiptsToInvoice } from "@/features/purchasing";
+import { InvoiceForm, ReceiptsToInvoice, canInvoiceStatus } from "@/features/purchasing";
 import {
   canInvoicePurchasing,
   loadInvoiceContext,
@@ -13,6 +15,7 @@ import {
 } from "@/features/purchasing/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import { idParam } from "@/lib/url/filter-fields";
+import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Record supplier invoice" };
@@ -69,6 +72,24 @@ export default async function NewSupplierInvoiceRoute({
       <>
         <PageHeader title="Record supplier invoice" />
         <ErrorState error={receipt.error} />
+      </>
+    );
+  }
+  if (!canInvoiceStatus(receipt.data.invoiceStatus) || receipt.data.lines.length === 0) {
+    return (
+      <>
+        <PageHeader title="Record supplier invoice" />
+        <EmptyState title={`${receipt.data.grnNo} has nothing left to invoice`}>
+          {receipt.data.invoiceStatus === "NOT_BILLABLE"
+            ? "It was reversed, or is itself a reversal, so it cannot be billed."
+            : "Everything received on it is already on a supplier invoice."}{" "}
+          <Link
+            className="underline"
+            href={orgPath(organization.slug, `/purchasing/receipts/${receipt.data.id}`)}
+          >
+            Back to the receipt
+          </Link>
+        </EmptyState>
       </>
     );
   }

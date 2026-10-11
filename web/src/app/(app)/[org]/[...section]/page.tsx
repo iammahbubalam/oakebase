@@ -16,8 +16,7 @@ export default async function SectionPlaceholder({ params }: PageProps<"/[org]/[
     <>
       <PageHeader title={item.label} description={item.description} />
       <EmptyState title="Coming soon">
-        This screen is not built yet. See <code>docs/web/architecture/folder-structure.md</code> → “Adding a
-        screen”.
+        This part of Oakebase is not available yet. It will appear here when it is ready.
       </EmptyState>
     </>
   );

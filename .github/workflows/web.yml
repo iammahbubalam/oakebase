@@ -1,0 +1,63 @@
+# The web gate. Runs on every change under web/: lint, types, unit and component tests, formatting,
+# generated-file drift, a production build, the client JavaScript budget and the dependency audit.
+# End-to-end tests are not here: they need the Java backend and PostgreSQL (see docs/web/HANDBOOK.md).
+
+name: web-build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/web.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  verify:
+    name: check · build · budget · audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      # lint, lint fixtures, generator self-test, typecheck, unit + component tests, formatting,
+      # and drift of the generated API client, permissions and API inventory.
+      - name: Check
+        run: pnpm check
+
+      - name: Build
+        run: pnpm build
+        env:
+          # The build reads no secret; the API address only has to be well formed.
+          OAKEBASE_API_URL: http://localhost:8080
+
+      - name: Client JavaScript budget
+        run: pnpm budget
+
+      - name: Dependency audit (production, high and above)
+        run: pnpm audit:check

@@ -1,5 +1,5 @@
 import "server-only";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import { loadBranches, loadWarehouses } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -71,11 +71,12 @@ export async function loadDirectPurchaseDetail(
 
 /** What the new-document form offers: every branch/supplier (and warehouse/product), read whole. */
 export async function loadDirectPurchaseReferences(organizationId: string) {
-  const [branches, warehouses, suppliers, products] = await Promise.all([
+  const [branches, warehouses, suppliers, products, units] = await Promise.all([
     loadBranches(organizationId),
     loadWarehouses(organizationId),
     loadSupplierOptions(organizationId),
     loadProductOptions(organizationId),
+    loadUnitOptions(),
   ]);
-  return { branches, warehouses, suppliers, products };
+  return { branches, warehouses, suppliers, products, units };
 }

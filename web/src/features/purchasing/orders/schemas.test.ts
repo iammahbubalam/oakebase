@@ -13,7 +13,7 @@ const valid = (): PurchaseOrderFormValues => ({
   supplierId: "s-1",
   occurredAt: "2026-10-10T13:36",
   memo: "",
-  lines: [{ productId: "p-1", quantity: "10", unitCost: "50.5" }],
+  lines: [{ productId: "p-1", uomId: "", quantity: "10", unitCost: "50.5" }],
 });
 
 describe("purchase order form", () => {
@@ -61,9 +61,9 @@ describe("purchase order form", () => {
     expect(purchaseOrderLineAmount({ quantity: "", unitCost: "5" })).toBeNull();
     expect(
       purchaseOrderFormTotal([
-        { productId: "a", quantity: "3", unitCost: "0.1" },
-        { productId: "b", quantity: "x", unitCost: "9" },
-        { productId: "c", quantity: "2", unitCost: "10" },
+        { productId: "a", uomId: "", quantity: "3", unitCost: "0.1" },
+        { productId: "b", uomId: "", quantity: "x", unitCost: "9" },
+        { productId: "c", uomId: "", quantity: "2", unitCost: "10" },
       ]),
     ).toBe("20.3000");
   });

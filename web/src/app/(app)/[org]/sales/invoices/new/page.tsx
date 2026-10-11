@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { EmptyState } from "@/components/patterns/empty-state";
 import { PageHeader } from "@/components/patterns/page-header";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { DeliveriesToInvoice, SalesInvoiceForm } from "@/features/sales";
+import { DeliveriesToInvoice, SalesInvoiceForm, canInvoiceDeliveryStatus } from "@/features/sales";
 import {
   canInvoiceAnywhere,
   canInvoiceSales,
@@ -14,6 +16,7 @@ import {
 } from "@/features/sales/server";
 import { loadCustomerOptions } from "@/features/customer/server";
 import { idParam } from "@/lib/url/filter-fields";
+import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Record sales invoice" };
@@ -75,6 +78,24 @@ export default async function NewSalesInvoiceRoute({
   }
   if (!canInvoiceSales(session, organization.id, delivery.data.warehouseId)) {
     return <NoPermission what={`invoicing deliveries from ${delivery.data.warehouseCode}`} />;
+  }
+  if (!canInvoiceDeliveryStatus(delivery.data.invoiceStatus) || delivery.data.lines.length === 0) {
+    return (
+      <>
+        <PageHeader title="Record sales invoice" />
+        <EmptyState title={`${delivery.data.deliveryNo} has nothing left to invoice`}>
+          {delivery.data.invoiceStatus === "NOT_BILLABLE"
+            ? "It was reversed, or is itself a reversal, so it cannot be billed."
+            : "Everything delivered on it is already on a sales invoice."}{" "}
+          <Link
+            className="underline"
+            href={orgPath(organization.slug, `/sales/deliveries/${delivery.data.id}`)}
+          >
+            Back to the delivery
+          </Link>
+        </EmptyState>
+      </>
+    );
   }
   return (
     <>

@@ -1,7 +1,7 @@
 # W-073 — Manual journal entries: post, view, reverse
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -73,3 +73,6 @@ Q-11 → decided, ADR-018
 
 ## Completion notes
 —
+
+## Completion notes (plan F8, 2026-10-11)
+Journal at `/accounting/journal`: filters (source, account, dates), entry page with lines and totals, **New journal entry** (account type-ahead, debit/credit per line, live exact totals with "Balanced" / "Out by", "Balance with a line", refused before the request when unequal), **Reverse** with a date for manual and opening entries (documents are reversed from their own page).

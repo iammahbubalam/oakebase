@@ -6,7 +6,7 @@ vi.mock("@/lib/session/refresh", () => ({
   ensureFreshSession: (...args: unknown[]) => ensureFreshSession(...args),
 }));
 
-const { proxy } = await import("./proxy");
+const { proxy, config } = await import("./proxy");
 
 const request = (path: string, cookie = "") =>
   new NextRequest(`http://localhost:3000${path}`, { headers: cookie ? { cookie } : {} });
@@ -73,5 +73,28 @@ describe("proxy (route guard + the one refresh point)", () => {
     const res = await proxy(request("/", "oke_rt=r1"));
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.cookies.getAll()).toEqual([]);
+  });
+
+  it("does not guard our own API routes except the backend door: error reports work without a session", () => {
+    const page = new RegExp(`^${config.matcher[1]!}$`);
+    expect(page.test("/api/client-errors")).toBe(false);
+    expect(page.test("/api/auth/login")).toBe(false);
+    expect(page.test("/catalog/products")).toBe(true);
+    expect(config.matcher[0]).toBe("/api/backend/:path*");
+  });
+
+  it("answers every page with a Content-Security-Policy carrying a fresh nonce, and renders with it", async () => {
+    ensureFreshSession.mockResolvedValue({ kind: "fresh" });
+    const a = await proxy(request("/catalog/products", "oke_rt=r1"));
+    const b = await proxy(request("/catalog/products", "oke_rt=r1"));
+    const policy = a.headers.get("content-security-policy")!;
+    expect(policy).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).not.toBe(b.headers.get("content-security-policy")); // the nonce differs per request
+  });
+
+  it("the sign-in page gets the policy too", async () => {
+    const res = await proxy(request("/login"));
+    expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 });

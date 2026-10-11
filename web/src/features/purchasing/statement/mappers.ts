@@ -9,6 +9,7 @@ export const STATEMENT_DOC_LABELS: Record<string, string> = {
   DIRECT_PURCHASE: "Direct purchase",
   SUPPLIER_PAYMENT: "Supplier payment",
   PAYMENT: "Supplier payment",
+  REVERSAL: "Reversal",
 };
 
 export type SupplierStatementRow = {
@@ -21,6 +22,9 @@ export type SupplierStatementRow = {
   amountOutstanding: string | null;
   settledDocumentType: string | null;
   settledDocumentId: string | null;
+  /** A payment: it reduces what is owed to the supplier. */
+  isSettlement: boolean;
+  runningBalance: string;
   href: (orgSlug: string) => Route | null;
 };
 
@@ -53,6 +57,14 @@ export function toSupplierStatementRow(view: SupplierStatementLine): SupplierSta
     amountOutstanding: view.amountOutstanding,
     settledDocumentType: view.settledDocumentType,
     settledDocumentId: view.settledDocumentId,
-    href: (orgSlug: string) => getStatementDocumentHref(orgSlug, view.documentType, view.documentId),
+    isSettlement: view.documentType === "PAYMENT" || view.documentType === "SUPPLIER_PAYMENT",
+    runningBalance: view.runningBalance,
+    // A reversal row has no page of its own: it links to the document it reversed (when the backend names it).
+    href: (orgSlug: string) =>
+      view.documentType === "REVERSAL"
+        ? view.settledDocumentType && view.settledDocumentId
+          ? getStatementDocumentHref(orgSlug, view.settledDocumentType, view.settledDocumentId)
+          : null
+        : getStatementDocumentHref(orgSlug, view.documentType, view.documentId),
   };
 }

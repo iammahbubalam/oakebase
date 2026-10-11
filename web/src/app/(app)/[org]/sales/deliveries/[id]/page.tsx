@@ -5,6 +5,8 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DeliveryDetailView } from "@/features/sales";
 import { canInvoiceSales, canReadSales, canSellSales, loadDeliveryDetail } from "@/features/sales/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Delivery" };
 
@@ -23,14 +25,27 @@ export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/
   const { delivery, reversal } = loaded.data;
 
   return (
-    <DeliveryDetailView
-      delivery={delivery}
-      reversal={reversal}
-      organizationId={organization.id}
-      orgSlug={organization.slug}
-      timeZone={organization.timezone}
-      canReverse={canSellSales(session, organization.id, delivery.warehouseId)}
-      canInvoice={canInvoiceSales(session, organization.id, delivery.warehouseId)}
-    />
+    <>
+      <DeliveryDetailView
+        delivery={delivery}
+        reversal={reversal}
+        organizationId={organization.id}
+        orgSlug={organization.slug}
+        timeZone={organization.timezone}
+        canReverse={canSellSales(session, organization.id, delivery.warehouseId)}
+        canInvoice={canInvoiceSales(session, organization.id, delivery.warehouseId)}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="DELIVERY"
+          sourceDocId={delivery.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

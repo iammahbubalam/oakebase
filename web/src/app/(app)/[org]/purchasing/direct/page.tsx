@@ -18,6 +18,12 @@ import {
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
+import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
+import { FilterBar } from "@/components/patterns/filter-bar";
+import { PartyFilter } from "@/components/patterns/party-filter.client";
+import { SelectFilter } from "@/components/patterns/select-filter.client";
+import { loadWarehouses } from "@/features/organization/server";
+import { loadSupplierFilterOptions } from "@/features/supplier/server";
 
 export const metadata: Metadata = { title: "Direct Purchases" };
 
@@ -34,16 +40,13 @@ export default async function DirectPurchasesRoute({
     return <NoPermission what="viewing direct purchases" />;
   }
 
-  const filters = dateRangeToInstants(parseSearchParams(DIRECT_PURCHASE_FILTERS, raw), organization.timezone);
-  const state = await attempt(() => loadDirectPurchasesScreen(organization.id, filters));
-  if (!state.ok) {
-    return (
-      <>
-        <PageHeader title="Direct purchases" />
-        <ErrorState error={state.error} />
-      </>
-    );
-  }
+  const urlFilters = parseSearchParams(DIRECT_PURCHASE_FILTERS, raw);
+  const filters = dateRangeToInstants(urlFilters, organization.timezone);
+  const [state, partyOptions, warehouseOptions] = await Promise.all([
+    attempt(() => loadDirectPurchasesScreen(organization.id, filters)),
+    attempt(() => loadSupplierFilterOptions(organization.id)),
+    attempt(() => loadWarehouses(organization.id)),
+  ]);
 
   return (
     <>
@@ -62,15 +65,38 @@ export default async function DirectPurchasesRoute({
           ) : null
         }
       />
-      <HydrationBoundary state={state.data}>
-        <DirectPurchasesTable
-          currency={organization.baseCurrency}
-          timeZone={organization.timezone}
-          organizationId={organization.id}
-          orgSlug={organization.slug}
-          filters={filters}
+      <FilterBar>
+        <PartyFilter
+          label="Supplier"
+          param="supplierId"
+          value={urlFilters.supplierId}
+          options={partyOptions.ok ? partyOptions.data : []}
         />
-      </HydrationBoundary>
+        <SelectFilter
+          label="Warehouse"
+          param="warehouseId"
+          value={urlFilters.warehouseId}
+          options={
+            warehouseOptions.ok
+              ? warehouseOptions.data.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
+              : []
+          }
+        />
+        <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
+      </FilterBar>
+      {state.ok ? (
+        <HydrationBoundary state={state.data}>
+          <DirectPurchasesTable
+            currency={organization.baseCurrency}
+            timeZone={organization.timezone}
+            organizationId={organization.id}
+            orgSlug={organization.slug}
+            filters={filters}
+          />
+        </HydrationBoundary>
+      ) : (
+        <ErrorState error={state.error} />
+      )}
     </>
   );
 }

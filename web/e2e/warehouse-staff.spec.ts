@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 
 /**
@@ -68,4 +68,34 @@ test("the purchasing hub does not offer the money documents", async ({ page }) =
   await expect(page.getByRole("link", { name: /Purchase orders/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Supplier invoices/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Supplier payments/ })).toHaveCount(0);
+});
+
+test("the books, the audit log, quick sale and counter pricing stay closed to them; the menu does not offer them", async ({
+  page,
+}) => {
+  await page.goto(`/${org.slug}/sales`);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  await expect(menu.getByRole("link", { name: "Audit log" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Accounting" })).toHaveCount(0);
+  for (const path of [
+    "/accounting",
+    "/accounting/journal",
+    "/accounting/trial-balance",
+    "/audit",
+    "/sales/quick-sale",
+  ]) {
+    await page.goto(`/${org.slug}${path}`);
+    await expect(page.getByText("You don't have access to"), path).toBeVisible();
+  }
+  // The Sales hub offers no Quick sale card without SALES.SELL.
+  await page.goto(`/${org.slug}/sales`);
+  await expect(page.getByRole("link", { name: /Quick sale/ })).toHaveCount(0);
+});
+
+test("reservations open and offer only their own warehouse", async ({ page }) => {
+  await page.goto(`/${org.slug}/inventory/reservations`);
+  await expect(page.getByRole("heading", { level: 1, name: "Reservations" })).toBeVisible();
+  const options = page.getByLabel("Warehouse").locator("option");
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toContainText("WH-A");
 });

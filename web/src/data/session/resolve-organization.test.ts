@@ -26,23 +26,30 @@ describe("mergeVisible", () => {
   it("lists what the backend returned, with lower-case slugs, sorted by code", () => {
     const orgs = mergeVisible(
       [view("2", "MAIN"), view("1", "DEMO")],
-      session({ id: "1", code: "DEMO", name: "Demo" }),
+      session({ id: "1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" }),
     );
     expect(orgs.map((o) => o.slug)).toEqual(["demo", "main"]);
     expect(orgs[0]).toMatchObject({ timezone: "Asia/Dhaka", baseCurrency: "BDT" });
   });
 
   it("adds the user's own organization when they may not read it (warehouse staff)", () => {
-    const orgs = mergeVisible([], session({ id: "1", code: "DEMO", name: "Demo" }));
+    const orgs = mergeVisible(
+      [],
+      session({ id: "1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" }),
+    );
+    // Warehouse staff get the zone and currency from /me (F-002): dates and money format correctly for them too.
     expect(orgs).toEqual([
-      { id: "1", code: "DEMO", slug: "demo", name: "Demo", timezone: null, baseCurrency: null },
+      { id: "1", code: "DEMO", slug: "demo", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
     ]);
   });
 
   it("does not list it twice", () => {
-    expect(mergeVisible([view("1", "DEMO")], session({ id: "1", code: "DEMO", name: "Demo" }))).toHaveLength(
-      1,
-    );
+    expect(
+      mergeVisible(
+        [view("1", "DEMO")],
+        session({ id: "1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" }),
+      ),
+    ).toHaveLength(1);
   });
 
   it("a super admin without an organization sees only what the backend lists", () => {

@@ -46,6 +46,20 @@ describe("useApiMutation", () => {
     expect(call).toHaveBeenCalledTimes(2); // never retried on its own
   });
 
+  it("two presses at the same moment carry the same Idempotency-Key, so the backend makes one document", async () => {
+    const keys: string[] = [];
+    const call = vi.fn(async (_v: unknown, ctx: { idempotencyKey: string }) => {
+      keys.push(ctx.idempotencyKey);
+      return { id: "so-1" };
+    });
+    const { result } = setup(call);
+    await act(async () => {
+      await Promise.all([result.current.mutateAsync({}), result.current.mutateAsync({})]);
+    });
+    expect(keys).toHaveLength(2); // the mutation layer does not drop a press (the form guard does)...
+    expect(keys[0]).toBe(keys[1]); // ...but both are the same intent, which is what makes the retry safe
+  });
+
   it("starts a new intent after success, and a new form (mount) gets a new key", async () => {
     const keys: string[] = [];
     const call = async (_v: unknown, ctx: { idempotencyKey: string }) => {

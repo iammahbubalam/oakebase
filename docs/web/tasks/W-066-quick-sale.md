@@ -1,7 +1,7 @@
 # W-066 — Quick sale (counter)
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -76,3 +76,6 @@ Q-07 → decided, ADR-014, Q-11 → decided, ADR-018
 
 ## Completion notes
 —
+
+## Completion notes (plan F4, 2026-10-11)
+Quick sale at `/sales/quick-sale` (Sales hub card, button on the sales orders list): existing customer (name, code or phone) or a new one; lines priced from the customer's price, else the list price; payment none / part / full by cash, bank, mobile banking or cheque; one Idempotency-Key, a second press is ignored; the result links to the order, delivery, invoice and receipt. The line editor was extracted from the sales order form (`SalesLinesEditor`) and is shared. Without `SALES.RECEIVE` every sale is on account.

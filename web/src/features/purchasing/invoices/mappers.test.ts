@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { toSupplierInvoiceRow, type SupplierInvoice } from "./mappers";
+import {
+  canInvoiceStatus,
+  toInvoiceableReceipt,
+  toSupplierInvoiceRow,
+  type SupplierInvoice,
+} from "./mappers";
 
 const sampleInvoice: SupplierInvoice = {
   id: "inv-1",
@@ -46,5 +51,53 @@ describe("supplier invoices mappers", () => {
     expect(row.totalAmount).toBe("1000.0000");
     expect(row.amountOutstanding).toBe("1000.0000");
     expect(row.paymentStatus).toBe("UNPAID");
+  });
+});
+
+describe("what a receipt still offers to invoice (F-006)", () => {
+  const view = {
+    id: "g-1",
+    grnNo: "GRN-1",
+    supplierId: "s-1",
+    supplierName: "Tea Co",
+    branchId: "b-1",
+    warehouseCode: "WH-A",
+    occurredAt: "2026-10-10T08:00:00Z",
+    reversalOfId: null,
+    invoiceStatus: "PARTIALLY_INVOICED",
+    lines: [
+      {
+        id: "l-1",
+        productCode: "T",
+        productName: "Tea",
+        uomCode: "pack",
+        quantity: "10.000000",
+        billedQuantity: "4.000000",
+        unitCost: "50.0000",
+      },
+      {
+        id: "l-2",
+        productCode: "R",
+        productName: "Rice",
+        uomCode: "bag",
+        quantity: "3.000000",
+        billedQuantity: "3.000000",
+        unitCost: "120.0000",
+      },
+    ],
+  } as unknown as Parameters<typeof toInvoiceableReceipt>[0];
+
+  it("offers what is still unbilled, drops a fully billed line, and keeps what was received", () => {
+    const receipt = toInvoiceableReceipt(view);
+    expect(receipt.lines).toHaveLength(1);
+    expect(receipt.lines[0]).toMatchObject({ id: "l-1", quantity: "6.000000", received: "10.000000" });
+    expect(receipt.invoiceStatus).toBe("PARTIALLY_INVOICED");
+  });
+
+  it("only a receipt not yet or only partly invoiced can be billed", () => {
+    expect(canInvoiceStatus("NOT_INVOICED")).toBe(true);
+    expect(canInvoiceStatus("PARTIALLY_INVOICED")).toBe(true);
+    expect(canInvoiceStatus("INVOICED")).toBe(false);
+    expect(canInvoiceStatus("NOT_BILLABLE")).toBe(false);
   });
 });

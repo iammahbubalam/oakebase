@@ -16,7 +16,7 @@ const valid = (): SalesOrderFormValues => ({
   branchId: "b-1",
   occurredAt: "2026-10-10T13:36",
   memo: "",
-  lines: [{ productId: "p-1", quantity: "5", unitPrice: "70.5", priceSource: "" }],
+  lines: [{ productId: "p-1", uomId: "", quantity: "5", unitPrice: "70.5", priceSource: "" }],
 });
 
 describe("sales order form", () => {
@@ -68,16 +68,16 @@ describe("sales order form", () => {
     expect(salesOrderLineAmount({ quantity: "3", unitPrice: "" })).toBeNull();
     expect(
       salesOrderFormTotal([
-        { productId: "a", quantity: "3", unitPrice: "0.1", priceSource: "" },
-        { productId: "b", quantity: "9", unitPrice: "", priceSource: "" },
-        { productId: "c", quantity: "2", unitPrice: "10", priceSource: "" },
+        { productId: "a", uomId: "", quantity: "3", unitPrice: "0.1", priceSource: "" },
+        { productId: "b", uomId: "", quantity: "9", unitPrice: "", priceSource: "" },
+        { productId: "c", uomId: "", quantity: "2", unitPrice: "10", priceSource: "" },
       ]),
     ).toBe("20.3000");
   });
 
   it("the request: base unit per product, full scale, zone instant", () => {
     const values = valid();
-    values.lines.push({ productId: "p-2", quantity: "1.5", unitPrice: "9", priceSource: "NONE" });
+    values.lines.push({ productId: "p-2", uomId: "", quantity: "1.5", unitPrice: "9", priceSource: "NONE" });
     const request = toCreateSalesOrderRequest(values, "org-1", "Asia/Dhaka", (id) => `uom-${id}`);
     expect(request.occurredAt).toBe("2026-10-10T07:36:00.000Z");
     expect(request.lines).toEqual([

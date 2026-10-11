@@ -17,6 +17,7 @@ const sampleReceipt: GoodsReceipt = {
   occurredAt: "2026-10-06T10:00:00Z",
   memo: "Stock received in good order",
   createdAt: "2026-10-06T10:00:00Z",
+  invoiceStatus: "NOT_INVOICED",
   lines: [
     {
       id: "line-1",
@@ -29,6 +30,7 @@ const sampleReceipt: GoodsReceipt = {
       uomCode: "KG",
       batchId: "batch-1",
       quantity: "50.0000",
+      billedQuantity: "0.0000",
       unitCost: "40.0000",
     },
   ],

@@ -1,7 +1,7 @@
 # W-076 — Audit log (super admin)
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -68,3 +68,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F9, 2026-10-11)
+Audit log at `/audit` for super administrators (menu entry marked `superAdminOnly`, hidden from everyone else): who (by name), what in words and in code, on what, reason; filters actor (type-ahead), entity type, entity id. Ordinary users get the polite no-access page; the backend refuses them anyway.

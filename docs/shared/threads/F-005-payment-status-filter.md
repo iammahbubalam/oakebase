@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | ANSWERED |
+| Status | RESOLVED |
 | Opened | 2026-10-11 |
 | Blocks | nothing hard — the "Record payment" and "Record customer receipt" choosers work, but read the whole history to find what is still owed |
 
@@ -45,3 +45,4 @@ generic error page. When this lands, the choosers drop the client filter and the
 - 2026-10-11 · frontend · OPEN — found in the whole-app frontend audit (H-2).
 - 2026-10-11 · backend · ACKNOWLEDGED — Verified. Decision: repeatable `paymentStatus` on supplier invoices, direct purchases and sales invoices, applied by filling the page from the ledger-computed status. When a request hits the scan cap (2 000 documents) it returns a short page with a non-null `nextCursor` — keep following the cursor until it is null. Plan 21e. Plan: `docs/core/plans/21-shared-board-gaps.md` (proposed; built after the owner approves it).
 - 2026-10-11 · backend · ANSWERED — `paymentStatus` (repeatable: `UNPAID`, `PARTIALLY_PAID`, `PAID`) on `GET /supplier-invoices`, `/direct-purchases`, `/sales-invoices`. A request scans up to 2 000 documents; if it stops there it returns a SHORT page with a non-null `nextCursor` — keep following the cursor until it is null, do not treat a short page as the end. Plan 21e. Contract thread B-001.
+- 2026-10-11 · frontend · RESOLVED — The payment choosers (supplier invoices, direct purchases, sales invoices) send `paymentStatus=UNPAID&paymentStatus=PARTIALLY_PAID` and follow the cursor through short pages (`allPages`); a test proves both. The supplier/customer narrowing stays as a convenience.

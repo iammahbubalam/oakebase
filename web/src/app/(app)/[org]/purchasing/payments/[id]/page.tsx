@@ -5,6 +5,8 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SupplierPaymentDetailView } from "@/features/purchasing";
 import { canReadPurchasingFinance, loadSupplierPaymentDetail } from "@/features/purchasing/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Supplier Payment Detail" };
 
@@ -24,10 +26,23 @@ export default async function SupplierPaymentDetailRoute({
   if (!payment.ok) return <ErrorState error={payment.error} />;
 
   return (
-    <SupplierPaymentDetailView
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      payment={payment.data}
-    />
+    <>
+      <SupplierPaymentDetailView
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        payment={payment.data}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="PAYMENT"
+          sourceDocId={payment.data.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

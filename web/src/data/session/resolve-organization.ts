@@ -17,8 +17,8 @@ export type OrganizationContext = {
   slug: string;
   name: string;
   /**
-   * For the formatters (W-020). `null` when the user may not read the organization record
-   * (e.g. warehouse-only staff): `/me` carries only id, code and name — backend gap Q-B11.
+   * For the formatters (W-020). `/me` carries them for everyone (F-002), so a warehouse-only user has them
+   * too. Typed as nullable because the formatters accept "unknown" (they then show UTC and say so).
    */
   timezone: string | null;
   baseCurrency: string | null;
@@ -53,7 +53,7 @@ export function mergeVisible(listed: OrganizationView[], session: Session): Orga
   const all = listed.map(fromView);
   const own = session.organization;
   if (own && !all.some((o) => o.id === own.id)) {
-    all.push({ ...own, slug: orgSlug(own.code), timezone: null, baseCurrency: null });
+    all.push({ ...own, slug: orgSlug(own.code) });
   }
   return all.sort((a, b) => a.code.localeCompare(b.code));
 }

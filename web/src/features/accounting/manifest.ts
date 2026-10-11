@@ -10,6 +10,7 @@ export const manifest: AreaManifest = {
       icon: "accounting",
       permission: "ACCOUNTING.READ",
       description: "Chart of accounts, journal, trial balance and fiscal periods",
+      ready: true,
     }),
   ],
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorState } from "@/components/patterns/error-state.client";
+import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -8,18 +9,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCursorList } from "@/data/query/cursor-list";
 import { formatQuantity } from "@/domain/quantity";
 import { REASON_LABELS } from "../../adjustments/mappers";
+import { SOURCE_DOC_LABELS, sourceDocumentHref } from "../../source-document";
 import { movementsKeys } from "../keys";
 import { fetchMovementsPage } from "../queries";
 import type { MovementFilters } from "../schemas";
 
 export interface MovementsListProps {
   organizationId: string;
+  orgSlug: string;
   warehouseId: string;
   filters: MovementFilters;
   timeZone: string | null;
 }
 
-export function MovementsList({ organizationId, warehouseId, filters, timeZone }: MovementsListProps) {
+export function MovementsList({
+  organizationId,
+  orgSlug,
+  warehouseId,
+  filters,
+  timeZone,
+}: MovementsListProps) {
   const list = useCursorList(
     movementsKeys.list(organizationId, warehouseId, filters),
     fetchMovementsPage(organizationId, warehouseId, filters),
@@ -66,7 +75,20 @@ export function MovementsList({ organizationId, warehouseId, filters, timeZone }
                 <TableCell className="text-right font-medium tabular-nums">
                   {formatQuantity(row.quantity)}
                 </TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">{row.sourceDocType}</TableCell>
+                <TableCell className="text-xs">
+                  {sourceDocumentHref(orgSlug, row.sourceDocType, row.sourceDocId) ? (
+                    <Link
+                      className="underline"
+                      href={sourceDocumentHref(orgSlug, row.sourceDocType, row.sourceDocId)!}
+                    >
+                      {SOURCE_DOC_LABELS[row.sourceDocType] ?? row.sourceDocType}
+                    </Link>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {SOURCE_DOC_LABELS[row.sourceDocType] ?? row.sourceDocType}
+                    </span>
+                  )}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

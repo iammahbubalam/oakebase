@@ -8599,6 +8599,23 @@
             }
           },
           {
+            "name": "paymentStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "UNPAID",
+                  "PARTIALLY_PAID",
+                  "PAID"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -9768,6 +9785,23 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          },
+          {
+            "name": "paymentStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "UNPAID",
+                  "PARTIALLY_PAID",
+                  "PAID"
+                ]
+              },
+              "uniqueItems": true
             }
           },
           {
@@ -14519,6 +14553,24 @@
             }
           },
           {
+            "name": "invoiceStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "NOT_INVOICED",
+                  "PARTIALLY_INVOICED",
+                  "INVOICED",
+                  "NOT_BILLABLE"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -15484,6 +15536,23 @@
             }
           },
           {
+            "name": "paymentStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "UNPAID",
+                  "PARTIALLY_PAID",
+                  "PAID"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -15812,6 +15881,24 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          },
+          {
+            "name": "invoiceStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "NOT_INVOICED",
+                  "PARTIALLY_INVOICED",
+                  "INVOICED",
+                  "NOT_BILLABLE"
+                ]
+              },
+              "uniqueItems": true
             }
           },
           {
@@ -28483,6 +28570,12 @@
             "example": "375.0000",
             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
+          "billedQuantity": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
           "unitCost": {
             "type": "string",
             "format": "decimal",
@@ -28492,6 +28585,7 @@
         },
         "required": [
           "batchId",
+          "billedQuantity",
           "id",
           "lineNo",
           "productCode",
@@ -28567,6 +28661,15 @@
             "type": "string",
             "format": "date-time"
           },
+          "invoiceStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_INVOICED",
+              "PARTIALLY_INVOICED",
+              "INVOICED",
+              "NOT_BILLABLE"
+            ]
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -28583,6 +28686,7 @@
           "customerName",
           "deliveryNo",
           "id",
+          "invoiceStatus",
           "lines",
           "memo",
           "occurredAt",
@@ -30029,6 +30133,12 @@
             "example": "375.0000",
             "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           },
+          "billedQuantity": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
           "unitCost": {
             "type": "string",
             "format": "decimal",
@@ -30038,6 +30148,7 @@
         },
         "required": [
           "batchId",
+          "billedQuantity",
           "id",
           "lineNo",
           "productCode",
@@ -30113,6 +30224,15 @@
             "type": "string",
             "format": "date-time"
           },
+          "invoiceStatus": {
+            "type": "string",
+            "enum": [
+              "NOT_INVOICED",
+              "PARTIALLY_INVOICED",
+              "INVOICED",
+              "NOT_BILLABLE"
+            ]
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -30126,6 +30246,7 @@
           "createdAt",
           "grnNo",
           "id",
+          "invoiceStatus",
           "lines",
           "memo",
           "occurredAt",
@@ -31250,6 +31371,12 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "runningBalance": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           }
         },
         "required": [
@@ -31259,6 +31386,7 @@
           "documentType",
           "occurredAt",
           "reference",
+          "runningBalance",
           "settledDocumentId",
           "settledDocumentType"
         ]
@@ -31687,12 +31815,20 @@
           },
           "name": {
             "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "baseCurrency": {
+            "type": "string"
           }
         },
         "required": [
+          "baseCurrency",
           "code",
           "id",
-          "name"
+          "name",
+          "timezone"
         ]
       },
       "SessionView": {
@@ -31728,9 +31864,13 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
           }
         },
         "required": [
+          "current",
           "device",
           "expiresAt",
           "id",
@@ -31807,7 +31947,10 @@
             "format": "uuid"
           },
           "asOf": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "balance": {
@@ -32336,6 +32479,12 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "runningBalance": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
           }
         },
         "required": [
@@ -32345,6 +32494,7 @@
           "documentType",
           "occurredAt",
           "reference",
+          "runningBalance",
           "settledDocumentId",
           "settledDocumentType"
         ]

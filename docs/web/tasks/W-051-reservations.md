@@ -1,7 +1,7 @@
 # W-051 — Reservations view
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -68,3 +68,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F6, 2026-10-11)
+Reservations at `/inventory/reservations` (Inventory hub card): one warehouse at a time, filters for status and product, reserved / delivered / still held per row, linked to the sales order. Movements and reservations now link their source document (`sourceDocumentHref`).

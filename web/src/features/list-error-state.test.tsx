@@ -38,7 +38,9 @@ describe("a list that failed to load", () => {
   });
 
   it("movement ledger: shows the error, not 'No movements found'", async () => {
-    wrap(<MovementsList organizationId="org-1" warehouseId="w-1" filters={{}} timeZone={null} />);
+    wrap(
+      <MovementsList organizationId="org-1" orgSlug="acme" warehouseId="w-1" filters={{}} timeZone={null} />,
+    );
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(screen.queryByText("No movements found")).toBeNull();
   });

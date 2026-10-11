@@ -24,7 +24,12 @@ export function DueDeliveriesCard({
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Today&apos;s scheduled deliveries</CardTitle>
-        <CardDescription>Recurring deliveries due today across customer accounts.</CardDescription>
+        <CardDescription>
+          Recurring deliveries due today across customer accounts.{" "}
+          <Link href={orgPath(orgSlug, "/sales/due")} className="underline">
+            Prepare orders
+          </Link>
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {deliveries.length === 0 ? (

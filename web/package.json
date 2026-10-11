@@ -25,7 +25,9 @@
     "new:object": "node scripts/new-object.mjs",
     "new:object:check": "node scripts/new-object.mjs --check",
     "gen:permissions": "node scripts/gen-permissions.mjs",
-    "gen:permissions:check": "node scripts/gen-permissions.mjs --check"
+    "gen:permissions:check": "node scripts/gen-permissions.mjs --check",
+    "budget": "node scripts/js-budget.mjs",
+    "audit:check": "pnpm audit --prod --audit-level=high"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -34,7 +36,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "lucide-react": "^1.48.0",
-    "next": "16.3.6",
+    "next": "16.3.8",
     "openapi-fetch": "^0.17.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -56,7 +58,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.6",
+    "eslint-config-next": "16.3.8",
     "jsdom": "^30.1.1",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.9.9",

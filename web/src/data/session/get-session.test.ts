@@ -18,7 +18,7 @@ const me = {
   type: "STAFF",
   displayName: "Rahim",
   superAdmin: false,
-  organization: { id: "o1", code: "DEMO", name: "Demo" },
+  organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
   grants: [{ permission: "SALES.SELL", scopeType: "WAREHOUSE", scopeId: "w1" }],
   permissions: ["SALES.SELL"],
 };
@@ -40,7 +40,7 @@ describe("getSession", () => {
       userId: "u1",
       displayName: "Rahim",
       superAdmin: false,
-      organization: { id: "o1", code: "DEMO", name: "Demo" },
+      organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
       grants: [{ permission: "SALES.SELL", scopeType: "WAREHOUSE", scopeId: "w1" }],
     });
     expect(session).not.toHaveProperty("permissions");

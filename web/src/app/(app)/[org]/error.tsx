@@ -1,6 +1,6 @@
 "use client"; // Next requires error boundaries to be Client Components
 
-import { ErrorState } from "@/components/patterns/error-state.client";
+import { BoundaryError } from "@/components/patterns/boundary-error.client";
 
 /**
  * Unexpected failures only — the backend's expected ones (unreachable, busy, not found) are handled
@@ -14,5 +14,5 @@ export default function OrganizationError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  return <ErrorState error={error} onRetry={retry} reference={error.digest} />;
+  return <BoundaryError error={error} onRetry={retry} />;
 }

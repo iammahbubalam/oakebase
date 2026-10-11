@@ -1,5 +1,5 @@
 import "server-only";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import { loadBranches } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -69,10 +69,11 @@ export async function loadPurchaseOrderDetail(
 
 /** What the new-order form offers: every branch, active supplier and active product, read whole. */
 export async function loadPurchaseOrderReferences(organizationId: string) {
-  const [branches, suppliers, products] = await Promise.all([
+  const [branches, suppliers, products, units] = await Promise.all([
     loadBranches(organizationId),
     loadSupplierOptions(organizationId),
     loadProductOptions(organizationId),
+    loadUnitOptions(),
   ]);
-  return { branches, suppliers, products };
+  return { branches, suppliers, products, units };
 }

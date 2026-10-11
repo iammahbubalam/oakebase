@@ -1,7 +1,7 @@
 # W-077 — Client JavaScript budget check
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Performance
@@ -72,3 +72,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+`pnpm budget` (`scripts/js-budget.mjs`): after `pnpm build`, the gzip size of the distinct client chunks each page loads (framework root files + the page's client-reference manifest), checked against a budget per page type (login 240, simple 280, list 300, form 320 KiB). Measured 2026-10-11 on Next 16.3.8: login 202, home 160, lists 252–264, forms 251–265, heaviest detail page `/customers/[id]` 271 KiB. 82 pages, none over. Run by the CI workflow after the build. The classification and budgets are unit-tested.

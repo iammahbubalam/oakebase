@@ -303,3 +303,10 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Revisit:** omit `unitPrice` when the user did not change it, and ask the backend to expose the line total — audit 2026-10-11 M-3.
 - **Date:** 2026-10-11 · **Status:** ACCEPTED, FOLLOW-UP OPEN.
 
+## ADR-038 — Content-Security-Policy: nonce for scripts, inline styles allowed, every page dynamic (W-079)
+- **Context:** output escaping is the first defence against injected script; Q-18 asks for a second layer.
+- **Decision:** the proxy sets `Content-Security-Policy` on every page with a per-request nonce (`script-src 'self' 'nonce-…' 'strict-dynamic'`), `default-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`, `object-src 'none'`, and no third-party origin. Enforcing by default; `CSP_MODE=report-only` for a rollout. Styles may be inline: the toast and popup libraries inject `<style>`/`style=""` at runtime and cannot carry our nonce; inline style cannot run script. The root layout is `force-dynamic` because a prerendered page has no nonce.
+- **Why:** an injected inline handler or script does not run (proved by an e2e); the e2e suite fails on any violation, so a screen that starts loading something new is caught the day it is written.
+- **Revisit:** a nonce on the libraries' styles if they gain a nonce option (then drop `'unsafe-inline'`).
+- **Date:** 2026-10-11 · **Status:** ACCEPTED — decided while building plan F10, reported to the owner.
+

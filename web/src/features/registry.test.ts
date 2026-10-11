@@ -41,7 +41,11 @@ describe("feature registry", () => {
 });
 
 describe("visibleMenu", () => {
-  const base = { userId: "u", displayName: "U", organization: { id: "o1", code: "DEMO", name: "Demo" } };
+  const base = {
+    userId: "u",
+    displayName: "U",
+    organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
+  };
 
   it("shows a warehouse clerk only what they hold somewhere, plus Home", () => {
     const hrefs = visibleMenu(
@@ -57,5 +61,22 @@ describe("visibleMenu", () => {
 
   it("shows a super admin everything", () => {
     expect(visibleMenu({ ...base, superAdmin: true, grants: [] }, "o-any")).toEqual(MENU);
+  });
+});
+
+describe("super-administrator-only entries", () => {
+  const base = { userId: "u", displayName: "x", organization: null, grants: [] } as const;
+
+  it("the audit log is in the menu, marked super-admin only", () => {
+    expect(MENU.find((e) => (e.href as string) === "/audit")?.superAdminOnly).toBe(true);
+  });
+
+  it("an ordinary user never sees it; a super administrator does", () => {
+    expect(
+      visibleMenu({ ...base, superAdmin: false }, "o").some((e) => (e.href as string) === "/audit"),
+    ).toBe(false);
+    expect(visibleMenu({ ...base, superAdmin: true }, "o").some((e) => (e.href as string) === "/audit")).toBe(
+      true,
+    );
   });
 });

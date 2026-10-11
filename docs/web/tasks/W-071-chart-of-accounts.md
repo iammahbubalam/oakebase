@@ -1,7 +1,7 @@
 # W-071 — Chart of accounts
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -77,3 +77,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F7, 2026-10-11)
+Chart of accounts at `/accounting/accounts`: the whole chart as a tree in reading order (headings marked), status filter, create / edit (`If-Match`, stale banner) / archive / activate in dialogs. Code, type and normal balance are fixed after creation; choosing a type suggests its usual balance; a role another account holds shows "used by …" and cannot be chosen; an account cannot be its own parent.

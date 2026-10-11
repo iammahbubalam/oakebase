@@ -31,7 +31,7 @@ const session = (grants: Session["grants"], superAdmin = false): Session => ({
   userId: "u-1",
   displayName: "Test",
   superAdmin,
-  organization: { id: ORG, code: "ORG", name: "Org" },
+  organization: { id: ORG, code: "ORG", name: "Org", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
   grants,
 });
 const grant = (permission: string, scopeType: "ORGANIZATION" | "BRANCH" | "WAREHOUSE", scopeId: string) => ({

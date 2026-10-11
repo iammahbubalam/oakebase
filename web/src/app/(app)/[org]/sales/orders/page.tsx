@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, ZapIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HydrationBoundary } from "@tanstack/react-query";
@@ -6,11 +6,14 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { buttonVariants } from "@/components/ui/button";
 import { orgPath } from "@/lib/url/org-path";
+import { FilterBar } from "@/components/patterns/filter-bar";
 import { PageHeader } from "@/components/patterns/page-header";
+import { SelectFilter } from "@/components/patterns/select-filter.client";
+import { loadWarehouses } from "@/features/organization/server";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { parseSearchParams } from "@/lib/url/search-params";
-import { SalesOrdersTable } from "@/features/sales";
+import { SO_STATUS, SalesOrdersTable } from "@/features/sales";
 import {
   SALES_ORDER_FILTERS,
   canReadSales,
@@ -31,15 +34,10 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
   }
 
   const filters = parseSearchParams(SALES_ORDER_FILTERS, raw);
-  const state = await attempt(() => loadSalesOrdersScreen(organization.id, filters));
-  if (!state.ok) {
-    return (
-      <>
-        <PageHeader title="Sales orders" />
-        <ErrorState error={state.error} />
-      </>
-    );
-  }
+  const [state, warehouseOptions] = await Promise.all([
+    attempt(() => loadSalesOrdersScreen(organization.id, filters)),
+    attempt(() => loadWarehouses(organization.id)),
+  ]);
 
   return (
     <>
@@ -48,25 +46,56 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
         description="Orders from customers: confirm, deliver, invoice."
         actions={
           canSellAnywhere(session, organization.id) ? (
-            <Link
-              href={orgPath(organization.slug, "/sales/orders/new")}
-              className={buttonVariants({ size: "sm" })}
-            >
-              <PlusIcon data-icon="inline-start" />
-              New sales order
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href={orgPath(organization.slug, "/sales/quick-sale")}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                <ZapIcon data-icon="inline-start" />
+                Quick sale
+              </Link>
+              <Link
+                href={orgPath(organization.slug, "/sales/orders/new")}
+                className={buttonVariants({ size: "sm" })}
+              >
+                <PlusIcon data-icon="inline-start" />
+                New sales order
+              </Link>
+            </div>
           ) : null
         }
       />
-      <HydrationBoundary state={state.data}>
-        <SalesOrdersTable
-          currency={organization.baseCurrency}
-          timeZone={organization.timezone}
-          organizationId={organization.id}
-          orgSlug={organization.slug}
-          filters={filters}
+      <FilterBar>
+        <SelectFilter
+          label="Status"
+          param="status"
+          value={filters.status}
+          options={Object.entries(SO_STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
         />
-      </HydrationBoundary>
+        <SelectFilter
+          label="Warehouse"
+          param="warehouseId"
+          value={filters.warehouseId}
+          options={
+            warehouseOptions.ok
+              ? warehouseOptions.data.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
+              : []
+          }
+        />
+      </FilterBar>
+      {state.ok ? (
+        <HydrationBoundary state={state.data}>
+          <SalesOrdersTable
+            currency={organization.baseCurrency}
+            timeZone={organization.timezone}
+            organizationId={organization.id}
+            orgSlug={organization.slug}
+            filters={filters}
+          />
+        </HydrationBoundary>
+      ) : (
+        <ErrorState error={state.error} />
+      )}
     </>
   );
 }

@@ -22,6 +22,8 @@ const COST = /^[0-9]+(\.[0-9]{1,4})?$/;
 /** One product line as the user types it (every input is text). The unit is the product's base unit. */
 export const purchaseOrderLineSchema = z.object({
   productId: z.string().check(z.minLength(1, "Choose a product.")),
+  /** The unit when it is not the product's base unit (a case, a box); "" means the base unit. */
+  uomId: z.string(),
   quantity: z
     .string()
     .check(
@@ -73,7 +75,12 @@ export const PO_ERROR_FIELDS: Record<string, FieldErrorRule<PurchaseOrderFormVal
   },
 };
 
-export const EMPTY_PO_LINE: PurchaseOrderLineValues = { productId: "", quantity: "", unitCost: "" };
+export const EMPTY_PO_LINE: PurchaseOrderLineValues = {
+  productId: "",
+  uomId: "",
+  quantity: "",
+  unitCost: "",
+};
 
 export function poFormDefaults(
   branchId: string,
@@ -106,7 +113,7 @@ export function purchaseOrderFormTotal(lines: readonly PurchaseOrderLineValues[]
 }
 
 /**
- * The request body. Each line's unit is its product's base unit (`uomOf`); quantities and costs are sent
+ * The request body. Each line's unit is the one chosen, else its product's base unit (`uomOf`); quantities and costs are sent
  * at the backend's scale (6 and 4 decimals).
  */
 export function toCreatePurchaseOrderRequest(
@@ -123,7 +130,7 @@ export function toCreatePurchaseOrderRequest(
     memo: values.memo?.trim() || undefined,
     lines: values.lines.map((line) => ({
       productId: line.productId,
-      uomId: uomOf(line.productId),
+      uomId: line.uomId || uomOf(line.productId),
       quantity: formatDecimal(parseDecimal(line.quantity, QUANTITY_SCALE), QUANTITY_SCALE),
       unitCost: formatDecimal(parseDecimal(line.unitCost, MONEY_SCALE), MONEY_SCALE),
       taxCodeId: undefined,

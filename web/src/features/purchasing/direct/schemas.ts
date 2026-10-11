@@ -34,6 +34,8 @@ const optionalDate = (message: string) =>
 /** One product line as typed (every input is text). The unit is the product's base unit. */
 export const directPurchaseLineSchema = z.object({
   productId: z.string().check(z.minLength(1, "Choose a product.")),
+  /** The unit when it is not the product's base unit (a case, a box); "" means the base unit. */
+  uomId: z.string(),
   quantity: z
     .string()
     .check(
@@ -93,6 +95,7 @@ export const DIRECT_PURCHASE_ERROR_FIELDS: Record<string, FieldErrorRule<DirectP
 
 export const EMPTY_DIRECT_LINE: DirectPurchaseLineValues = {
   productId: "",
+  uomId: "",
   quantity: "",
   unitCost: "",
   batchNo: "",
@@ -152,7 +155,7 @@ export function toRecordDirectPurchaseRequest(
       const tracked = products.isBatchTracked(line.productId);
       return {
         productId: line.productId,
-        uomId: products.uomOf(line.productId),
+        uomId: line.uomId || products.uomOf(line.productId),
         quantity: formatDecimal(parseDecimal(line.quantity, QUANTITY_SCALE), QUANTITY_SCALE),
         unitCost: formatDecimal(parseDecimal(line.unitCost, MONEY_SCALE), MONEY_SCALE),
         batchNo: tracked ? line.batchNo?.trim() || undefined : undefined,

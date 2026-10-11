@@ -5,6 +5,8 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SalesInvoiceDetailView } from "@/features/sales";
 import { canReadSalesFinance, canReceiveMoney, loadSalesInvoiceDetail } from "@/features/sales/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Sales invoice" };
 
@@ -22,12 +24,25 @@ export default async function SalesInvoiceRoute({ params }: PageProps<"/[org]/sa
   if (!invoice.ok) return <ErrorState error={invoice.error} />;
 
   return (
-    <SalesInvoiceDetailView
-      invoice={invoice.data}
-      orgSlug={organization.slug}
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      canReceive={canReceiveMoney(session, organization.id)}
-    />
+    <>
+      <SalesInvoiceDetailView
+        invoice={invoice.data}
+        orgSlug={organization.slug}
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        canReceive={canReceiveMoney(session, organization.id)}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="SALES_INVOICE"
+          sourceDocId={invoice.data.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

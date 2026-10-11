@@ -9,9 +9,17 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }
 const success = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => success(m), error: vi.fn(), info: vi.fn() } }));
 const POST = vi.fn();
+const CONVERSIONS = vi.fn((): object[] => []);
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
-  return { api: { POST: (...a: unknown[]) => POST(...a), GET: vi.fn() }, unwrap: dataOrThrow };
+  return {
+    api: {
+      POST: (...a: unknown[]) => POST(...a),
+      // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
+      GET: () => Promise.resolve({ data: CONVERSIONS(), response: new Response(null, { status: 200 }) }),
+    },
+    unwrap: dataOrThrow,
+  };
 });
 
 const ok = (body: object) => ({ data: body, response: new Response(null, { status: 201 }) });
@@ -27,6 +35,12 @@ const props = {
     { id: "s-2", name: "Dinajpur Rice Traders" },
   ],
   branches: [{ id: "b-1", name: "Head office" }],
+  units: [
+    { id: "u-l", code: "L" },
+    { id: "u-kg", code: "kg" },
+    { id: "u-pack", code: "pack" },
+    { id: "u-bag", code: "bag" },
+  ],
   products: [
     { id: "p-1", code: "TEA-250", name: "Tea 250 g", unit: "pack", baseUomId: "u-pack" },
     { id: "p-2", code: "RICE-5", name: "Rice 5 kg", unit: "bag", baseUomId: "u-bag" },
@@ -131,5 +145,35 @@ describe("PurchaseOrderForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove line 2" }));
     expect(screen.getAllByRole("group", { name: /^Line / })).toHaveLength(1);
     expect((screen.getByRole("button", { name: "Remove line 1" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a product bought by the bag: the unit is offered and the order is saved in the unit chosen", async () => {
+    CONVERSIONS.mockReturnValue([
+      { id: "c-1", productId: "p-2", fromUomId: "u-bag", toUomId: "u-bag", factor: "1" },
+    ]);
+    CONVERSIONS.mockReturnValue([
+      { id: "c-1", productId: "p-1", fromUomId: "u-pack", toUomId: "u-kg", factor: "0.25" },
+    ]);
+    POST.mockResolvedValue(ok({ id: "po-9" }));
+    renderForm();
+    fireEvent.change(screen.getByRole("combobox", { name: /^Supplier/ }), {
+      target: { value: "Sylhet Tea Estates" },
+    });
+    const row = screen.getByRole("group", { name: "Line 1" });
+    fireEvent.change(within(row).getByRole("combobox", { name: "Product" }), {
+      target: { value: "TEA-250" },
+    });
+    const unit = (await within(row).findByRole("combobox", { name: "Unit of line 1" })) as HTMLSelectElement;
+    expect([...unit.options].map((o) => o.textContent)).toContain("kg");
+    fireEvent.change(unit, { target: { value: "u-kg" } });
+    fireEvent.change(within(row).getByLabelText("Quantity"), { target: { value: "5" } });
+    fireEvent.change(within(row).getByLabelText("Unit cost"), { target: { value: "200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(POST).toHaveBeenCalled());
+    expect(POST.mock.calls[0]![1].body.lines[0]).toMatchObject({
+      uomId: "u-kg",
+      quantity: "5.000000",
+      unitCost: "200.0000",
+    });
   });
 });

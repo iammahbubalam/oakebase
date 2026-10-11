@@ -10,3 +10,5 @@ export { CatalogSetupPage } from "./setup/components/catalog-setup-page";
 export { CategoriesPage } from "./categories/components/categories-page";
 export { UnitsPage } from "./units/components/units-page";
 export { TaxCodesPage } from "./tax-codes/components/tax-codes-page";
+export { ProductUnitSelect } from "./products/components/product-unit-select.client";
+export { unitChoices, type Unit, type UnitChoice } from "./products/unit-choices";

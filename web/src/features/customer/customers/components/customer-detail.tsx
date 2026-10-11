@@ -24,6 +24,7 @@ export function CustomerDetail({
   currency,
   timeZone,
   canManage,
+  canViewStatement = false,
   addresses = [],
   contacts = [],
   interactionsState,
@@ -34,6 +35,8 @@ export function CustomerDetail({
   currency: string | null;
   timeZone: string | null;
   canManage: boolean;
+  /** The user may read the customer's money documents: offer the statement. */
+  canViewStatement?: boolean;
   addresses?: CustomerAddressRow[];
   contacts?: CustomerContactRow[];
   interactionsState?: DehydratedState;
@@ -51,15 +54,41 @@ export function CustomerDetail({
       <PageHeader
         title={customer.name}
         actions={
-          canManage && !archived ? (
-            <Link
-              href={orgPath(orgSlug, `/customers/${customer.id}/edit`)}
-              className={buttonVariants({ size: "sm", variant: "outline" })}
-            >
-              <PencilIcon data-icon="inline-start" />
-              Edit
-            </Link>
-          ) : null
+          <div className="flex items-center gap-2">
+            {canViewStatement && (
+              <Link
+                href={orgPath(orgSlug, `/customers/${customer.id}/statement`)}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                Statement
+              </Link>
+            )}
+            {canViewStatement && (
+              <Link
+                href={orgPath(orgSlug, `/customers/${customer.id}/prices`)}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                Prices
+              </Link>
+            )}
+            {canViewStatement && (
+              <Link
+                href={orgPath(orgSlug, `/customers/${customer.id}/standing-order`)}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                Standing order
+              </Link>
+            )}
+            {canManage && !archived ? (
+              <Link
+                href={orgPath(orgSlug, `/customers/${customer.id}/edit`)}
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                <PencilIcon data-icon="inline-start" />
+                Edit
+              </Link>
+            ) : null}
+          </div>
         }
       />
       <div className="-mt-4 mb-4 flex items-center gap-2">

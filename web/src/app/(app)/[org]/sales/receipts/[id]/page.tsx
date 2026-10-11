@@ -5,6 +5,8 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { CustomerReceiptDetailView } from "@/features/sales";
 import { canReadSalesFinance, loadCustomerReceiptDetail } from "@/features/sales/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Customer receipt" };
 
@@ -22,11 +24,24 @@ export default async function CustomerReceiptRoute({ params }: PageProps<"/[org]
   if (!receipt.ok) return <ErrorState error={receipt.error} />;
 
   return (
-    <CustomerReceiptDetailView
-      receipt={receipt.data}
-      orgSlug={organization.slug}
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-    />
+    <>
+      <CustomerReceiptDetailView
+        receipt={receipt.data}
+        orgSlug={organization.slug}
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="RECEIPT"
+          sourceDocId={receipt.data.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

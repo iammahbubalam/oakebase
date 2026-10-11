@@ -1,7 +1,7 @@
 # W-060 — Purchasing document lists (receipts, invoices, payments, direct purchases)
 
 ## Status
-IN_PROGRESS
+REVIEW
 
 ## System
 Feature modules
@@ -84,3 +84,6 @@ See `../audit-2026-10-10.md` (findings C1–C6, M1–M8). Open gaps for this tas
 
 ## Slice notes since the audit (kept when the file was restored, 2026-10-11)
 - **Slice B: amounts and dates formatted on all five lists.**
+
+## Completion notes (plan F1, 2026-10-11)
+Filter controls on goods receipts (supplier, warehouse, dates), supplier invoices (supplier, dates), supplier payments (supplier, dates) and direct purchases (supplier, warehouse, dates). Parties include archived ones. Dates are converted to the organization's day boundaries (`to` inclusive).

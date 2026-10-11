@@ -27,7 +27,13 @@ async function fetchSpec() {
 
 function generate(fromSpec, outFile) {
   execFileSync("pnpm", ["exec", "openapi-typescript", fromSpec, "-o", outFile], { stdio: "inherit" });
-  execFileSync("pnpm", ["exec", "prettier", "--write", outFile], { stdio: "ignore" });
+  // The repo's own style (the temp file lives outside the repo) and not the ignore list (src/generated is ignored,
+  // which would make this a silent no-op): both the committed file and the check's temp file are formatted the same way.
+  execFileSync(
+    "pnpm",
+    ["exec", "prettier", "--config", ".prettierrc.json", "--ignore-path", "/dev/null", "--write", outFile],
+    { stdio: "ignore" },
+  );
 }
 
 if (check) {

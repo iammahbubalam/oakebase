@@ -2303,8 +2303,7 @@ export interface components {
       leadTimeDays?: number;
       preferred?: boolean;
       /** @enum {string} */
-      preferredPaymentMethod?:
-        "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
+      preferredPaymentMethod?: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
       bankName?: string;
       bankBranch?: string;
       bankAccountNumber?: string;
@@ -2336,8 +2335,7 @@ export interface components {
       leadTimeDays: number | null;
       preferred: boolean;
       /** @enum {string|null} */
-      preferredPaymentMethod:
-        "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE" | null;
+      preferredPaymentMethod: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE" | null;
       bankName: string | null;
       bankBranch: string | null;
       bankAccountNumber: string | null;
@@ -2423,13 +2421,7 @@ export interface components {
       scheduledFor: string | null;
       orderNo: string;
       /** @enum {string} */
-      status:
-        | "DRAFT"
-        | "CONFIRMED"
-        | "PARTIALLY_DELIVERED"
-        | "DELIVERED"
-        | "CLOSED"
-        | "CANCELLED";
+      status: "DRAFT" | "CONFIRMED" | "PARTIALLY_DELIVERED" | "DELIVERED" | "CLOSED" | "CANCELLED";
       /** Format: date-time */
       occurredAt: string;
       memo: string | null;
@@ -2667,8 +2659,7 @@ export interface components {
       legalName?: string;
       bin?: string;
       /** @enum {string} */
-      source:
-        "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
+      source: "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
       externalReference?: string;
       category?: string;
       phone?: string;
@@ -2699,8 +2690,7 @@ export interface components {
       /** Format: date-time */
       convertedAt: string | null;
       /** @enum {string} */
-      source:
-        "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
+      source: "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
       externalReference: string | null;
       category: string | null;
       phone: string | null;
@@ -3004,8 +2994,7 @@ export interface components {
       leadTimeDays?: number;
       preferred?: boolean;
       /** @enum {string} */
-      preferredPaymentMethod?:
-        "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
+      preferredPaymentMethod?: "CASH" | "BANK_TRANSFER" | "MOBILE_BANKING" | "CHEQUE";
       bankName?: string;
       bankBranch?: string;
       bankAccountNumber?: string;
@@ -3320,6 +3309,11 @@ export interface components {
        * Format: decimal
        * @example 375.0000
        */
+      billedQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
       unitCost: string;
     };
     DeliveryResponse: {
@@ -3347,6 +3341,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** @enum {string} */
+      invoiceStatus: "NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE";
       lines: components["schemas"]["DeliveryLineResponse"][];
     };
     QuickSaleResponse: {
@@ -3530,13 +3526,7 @@ export interface components {
       supplierName: string;
       poNo: string;
       /** @enum {string} */
-      status:
-        | "DRAFT"
-        | "APPROVED"
-        | "PARTIALLY_RECEIVED"
-        | "RECEIVED"
-        | "CLOSED"
-        | "CANCELLED";
+      status: "DRAFT" | "APPROVED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED" | "CANCELLED";
       /** Format: date-time */
       occurredAt: string;
       memo: string | null;
@@ -3755,13 +3745,7 @@ export interface components {
        */
       totalCost: string | null;
       /** @enum {string} */
-      movementType:
-        | "RECEIPT"
-        | "ISSUE"
-        | "ADJUSTMENT_IN"
-        | "ADJUSTMENT_OUT"
-        | "TRANSFER_IN"
-        | "TRANSFER_OUT";
+      movementType: "RECEIPT" | "ISSUE" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT" | "TRANSFER_IN" | "TRANSFER_OUT";
       /** @enum {string|null} */
       reasonCode:
         | "WASTAGE"
@@ -3901,6 +3885,11 @@ export interface components {
        * Format: decimal
        * @example 375.0000
        */
+      billedQuantity: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
       unitCost: string;
     };
     GoodsReceiptResponse: {
@@ -3928,6 +3917,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** @enum {string} */
+      invoiceStatus: "NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE";
       lines: components["schemas"]["GoodsReceiptLineResponse"][];
     };
     ReverseGoodsReceiptRequest: {
@@ -4097,8 +4088,7 @@ export interface components {
       /** @enum {string} */
       stage?: "LEAD" | "PROSPECT" | "CUSTOMER" | "INACTIVE";
       /** @enum {string} */
-      source?:
-        "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
+      source?: "MANUAL" | "ECOMMERCE" | "REFERRAL" | "WALK_IN" | "CAMPAIGN" | "OTHER";
       externalReference?: string;
       category?: string;
       phone?: string;
@@ -4306,6 +4296,11 @@ export interface components {
       settledDocumentType: string | null;
       /** Format: uuid */
       settledDocumentId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      runningBalance: string;
     };
     CursorPageSupplierPaymentResponse: {
       items: components["schemas"]["SupplierPaymentResponse"][];
@@ -4361,13 +4356,7 @@ export interface components {
       orderNo: string | null;
       /** @enum {string|null} */
       orderStatus:
-        | "DRAFT"
-        | "CONFIRMED"
-        | "PARTIALLY_DELIVERED"
-        | "DELIVERED"
-        | "CLOSED"
-        | "CANCELLED"
-        | null;
+        "DRAFT" | "CONFIRMED" | "PARTIALLY_DELIVERED" | "DELIVERED" | "CLOSED" | "CANCELLED" | null;
     };
     Line: {
       /** Format: uuid */
@@ -4421,6 +4410,8 @@ export interface components {
       id: string;
       code: string;
       name: string;
+      timezone: string;
+      baseCurrency: string;
     };
     SessionView: {
       /** Format: uuid */
@@ -4433,6 +4424,7 @@ export interface components {
       lastUsedAt: string | null;
       /** Format: date-time */
       expiresAt: string;
+      current: boolean;
     };
     TrialBalanceRow: {
       /** Format: uuid */
@@ -4463,7 +4455,7 @@ export interface components {
       /** Format: uuid */
       accountId: string;
       /** Format: date-time */
-      asOf: string;
+      asOf: string | null;
       /**
        * Format: decimal
        * @example 375.0000
@@ -4545,13 +4537,7 @@ export interface components {
        */
       totalCost: string | null;
       /** @enum {string} */
-      movementType:
-        | "RECEIPT"
-        | "ISSUE"
-        | "ADJUSTMENT_IN"
-        | "ADJUSTMENT_OUT"
-        | "TRANSFER_IN"
-        | "TRANSFER_OUT";
+      movementType: "RECEIPT" | "ISSUE" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT" | "TRANSFER_IN" | "TRANSFER_OUT";
       /** @enum {string|null} */
       reasonCode:
         | "WASTAGE"
@@ -4651,6 +4637,11 @@ export interface components {
       settledDocumentType: string | null;
       /** Format: uuid */
       settledDocumentId: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      runningBalance: string;
     };
     CursorPageCustomerInteractionView: {
       items: components["schemas"]["CustomerInteractionView"][];
@@ -11622,6 +11613,7 @@ export interface operations {
         supplierId?: string;
         from?: string;
         to?: string;
+        paymentStatus?: ("UNPAID" | "PARTIALLY_PAID" | "PAID")[];
         cursor?: string;
         limit?: number;
       };
@@ -11844,13 +11836,7 @@ export interface operations {
       query: {
         organizationId: string;
         warehouseId?: string;
-        status?:
-          | "DRAFT"
-          | "CONFIRMED"
-          | "PARTIALLY_DELIVERED"
-          | "DELIVERED"
-          | "CLOSED"
-          | "CANCELLED";
+        status?: "DRAFT" | "CONFIRMED" | "PARTIALLY_DELIVERED" | "DELIVERED" | "CLOSED" | "CANCELLED";
         cursor?: string;
         limit?: number;
       };
@@ -12534,6 +12520,7 @@ export interface operations {
         customerId?: string;
         from?: string;
         to?: string;
+        paymentStatus?: ("UNPAID" | "PARTIALLY_PAID" | "PAID")[];
         cursor?: string;
         limit?: number;
       };
@@ -13710,13 +13697,7 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
-        status?:
-          | "DRAFT"
-          | "APPROVED"
-          | "PARTIALLY_RECEIVED"
-          | "RECEIVED"
-          | "CLOSED"
-          | "CANCELLED";
+        status?: "DRAFT" | "APPROVED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED" | "CANCELLED";
         cursor?: string;
         limit?: number;
       };
@@ -16326,6 +16307,7 @@ export interface operations {
         purchaseOrderId?: string;
         from?: string;
         to?: string;
+        invoiceStatus?: ("NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE")[];
         cursor?: string;
         limit?: number;
       };
@@ -17086,6 +17068,7 @@ export interface operations {
         supplierId?: string;
         from?: string;
         to?: string;
+        paymentStatus?: ("UNPAID" | "PARTIALLY_PAID" | "PAID")[];
         cursor?: string;
         limit?: number;
       };
@@ -17313,6 +17296,7 @@ export interface operations {
         salesOrderId?: string;
         from?: string;
         to?: string;
+        invoiceStatus?: ("NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE")[];
         cursor?: string;
         limit?: number;
       };

@@ -5,6 +5,7 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { ProductUnitSelect, type Unit } from "@/features/catalog";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
@@ -45,6 +46,8 @@ export interface DirectPurchaseFormProps {
     baseUomId: string;
     batchTracked: boolean;
   }[];
+  /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
+  units: Unit[];
   defaultBranchId?: string;
   defaultWarehouseId?: string;
   defaultSupplierId?: string;
@@ -64,6 +67,7 @@ export function DirectPurchaseForm({
   warehouses,
   suppliers,
   products,
+  units,
   defaultBranchId,
   defaultWarehouseId,
   defaultSupplierId,
@@ -213,7 +217,11 @@ export function DirectPurchaseForm({
                             ref={ref}
                             options={productOptions}
                             value={value}
-                            onChange={onChange}
+                            onChange={(id) => {
+                              onChange(id);
+                              // A new product starts in its base unit.
+                              form.setValue(`lines.${index}.uomId`, "");
+                            }}
                             placeholder="Type a code or name"
                           />
                         )}
@@ -224,15 +232,27 @@ export function DirectPurchaseForm({
                     label="Quantity"
                     labelClassName="md:sr-only"
                     error={rowErrors?.quantity?.message}
-                    description={product?.unit}
                   >
                     {(field) => (
-                      <Input
-                        {...field}
-                        inputMode="decimal"
-                        className="text-right"
-                        {...form.register(`lines.${index}.quantity`)}
-                      />
+                      <>
+                        <Input
+                          {...field}
+                          inputMode="decimal"
+                          className="text-right"
+                          {...form.register(`lines.${index}.quantity`)}
+                        />
+                        {product && (
+                          <ProductUnitSelect
+                            organizationId={organizationId}
+                            productId={product.id}
+                            baseUomId={product.baseUomId}
+                            units={units}
+                            value={line?.uomId ?? ""}
+                            aria-label={`Unit of line ${index + 1}`}
+                            onChange={(uomId) => form.setValue(`lines.${index}.uomId`, uomId)}
+                          />
+                        )}
+                      </>
                     )}
                   </FormField>
                   <FormField

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 
 /** Goods bought and received at once: the form, the live total, the recorded document, the list. */

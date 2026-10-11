@@ -1,7 +1,7 @@
 # W-072 — Fiscal years and periods
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -74,3 +74,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F7, 2026-10-11)
+Fiscal calendar at `/accounting/fiscal`: each year with its monthly periods, create a year (starts the day after the latest by default), close / reopen a period with a confirmation that says what changes. Posting into a closed period is refused on the date field of the journal form with the backend's reason.

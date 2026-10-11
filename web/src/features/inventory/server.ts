@@ -7,6 +7,8 @@ export { canTransferAnywhere, canTransferAt } from "./transfers/policies";
 export { canReadInventory, canReadInventoryAt } from "./stock/policies";
 export { loadAdjustmentReferences } from "./adjustments/loaders";
 export { loadMovementsScreen } from "./movements/loaders";
+export { loadReservationsScreen } from "./reservations/loaders";
+export { RESERVATION_FILTERS } from "./reservations/schemas";
 export { loadStockBalancesScreen } from "./stock/loaders";
 
 import type { Session } from "@/domain/access";
@@ -27,6 +29,11 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
       path: "/inventory/movements",
       title: "Movement ledger",
       description: "Immutable log of receipts, issues, transfers, and adjustments.",
+    });
+    links.push({
+      path: "/inventory/reservations",
+      title: "Reservations",
+      description: "Stock set aside for confirmed sales orders, and what is still held.",
     });
   }
   if (canAdjustAnywhere(session, organizationId)) {

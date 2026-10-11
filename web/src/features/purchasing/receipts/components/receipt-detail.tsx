@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { orgPath } from "@/lib/url/org-path";
+import { canInvoiceStatus } from "../../invoices/mappers";
+import { INVOICE_STATUS_LABELS } from "../../invoices/mappers";
 import type { GoodsReceiptDetail, ReversalLink } from "../mappers";
 import { ReverseReceiptButton } from "./receipt-actions.client";
 
@@ -40,7 +42,7 @@ export function GoodsReceiptDetailView({
         title={`Goods Receipt ${receipt.grnNo}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {canInvoice && !isReversal && !isReversed && (
+            {canInvoice && !isReversal && !isReversed && canInvoiceStatus(receipt.invoiceStatus) && (
               <Link
                 href={orgPath(orgSlug, `/purchasing/invoices/new?receiptId=${receipt.id}`)}
                 className={buttonVariants({ size: "sm" })}
@@ -95,6 +97,7 @@ export function GoodsReceiptDetailView({
               value={<DateTimeText instant={receipt.occurredAt} timeZone={timeZone} />}
             />
             {receipt.memo && <DetailField label="Memo" value={receipt.memo} />}
+            <DetailField label="Supplier invoice" value={INVOICE_STATUS_LABELS[receipt.invoiceStatus]} />
           </DetailSection>
 
           <DetailSection title="Audit metadata">

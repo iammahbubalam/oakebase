@@ -1,7 +1,7 @@
 # W-075 — Journal entries of a document (+ journal list when available)
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -71,3 +71,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F8, 2026-10-11)
+A **Journal** section under the sales invoice, delivery, customer receipt, goods receipt, supplier invoice, direct purchase and supplier payment pages (users who may read accounting): the entries the document posted with their lines, linked to the journal. Streamed in a Suspense boundary so the document is not held up. The general journal list exists as W-073.

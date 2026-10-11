@@ -9,6 +9,8 @@ import {
   loadSupplierInvoiceDetail,
   canPayPurchasing,
 } from "@/features/purchasing/server";
+import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
+import { Suspense } from "react";
 
 export const metadata: Metadata = { title: "Supplier Invoice Detail" };
 
@@ -28,12 +30,25 @@ export default async function SupplierInvoiceDetailRoute({
   if (!invoice.ok) return <ErrorState error={invoice.error} />;
 
   return (
-    <SupplierInvoiceDetailView
-      orgSlug={organization.slug}
-      canPay={canPayPurchasing(session, organization.id)}
-      currency={organization.baseCurrency}
+    <>
+      <SupplierInvoiceDetailView
+        orgSlug={organization.slug}
+        canPay={canPayPurchasing(session, organization.id)}
+        currency={organization.baseCurrency}
 
-      invoice={invoice.data}
-    />
+        invoice={invoice.data}
+      />
+      <Suspense fallback={null}>
+        <DocumentJournalSection
+          canRead={canReadAccounting(session, organization.id)}
+          organizationId={organization.id}
+          orgSlug={organization.slug}
+          sourceDocType="SUPPLIER_INVOICE"
+          sourceDocId={invoice.data.id}
+          currency={organization.baseCurrency}
+          timeZone={organization.timezone}
+        />
+      </Suspense>
+    </>
   );
 }

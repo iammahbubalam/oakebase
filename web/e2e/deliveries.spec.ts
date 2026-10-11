@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 
 /**
@@ -107,4 +107,17 @@ test("reverse the latest delivery: the order goes back to Partially delivered", 
 
   await page.goto(url(`/sales/orders/${order.id}`));
   await expect(page.getByText("Partially delivered", { exact: true }).first()).toBeVisible();
+});
+
+test("Inventory → Reservations lists the confirmed order's held stock, linked to the order", async ({
+  page,
+}) => {
+  await page.goto(url("/inventory"));
+  await page.getByRole("link", { name: /Reservations/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Reservations" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sales order" }).first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Active", { exact: true }).first()).toBeVisible();
+  await page.getByLabel("Status").selectOption("RELEASED");
+  await expect(page).toHaveURL(/status=RELEASED/);
+  await expect(page.getByText("No reservations")).toBeVisible();
 });

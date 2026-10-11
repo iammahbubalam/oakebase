@@ -31,7 +31,7 @@ import {
 
 /**
  * Record a supplier's invoice against a goods receipt. The receipt decides who the supplier is and what
- * can be billed, so nothing is typed twice: every line is pre-filled with the received quantity and the
+ * can be billed, so nothing is typed twice: every line is pre-filled with what is still unbilled and the
  * receipt's cost. Adjust a quantity or cost to match the paper invoice, clear a line that is not on it.
  */
 export function InvoiceForm({
@@ -143,7 +143,7 @@ export function InvoiceForm({
           className="mb-1 hidden gap-3 px-1 text-xs font-medium text-muted-foreground md:grid md:grid-cols-[minmax(0,3fr)_6rem_8rem_8rem_8rem]"
         >
           <span>Product</span>
-          <span className="text-right">Received</span>
+          <span className="text-right">Still unbilled</span>
           <span>Quantity billed</span>
           <span>Unit cost</span>
           <span className="text-right">Line total</span>
@@ -162,7 +162,7 @@ export function InvoiceForm({
                     <div className="font-mono text-xs text-muted-foreground">{line.productCode}</div>
                   </div>
                   <div className="flex items-baseline justify-between gap-2 text-sm md:block md:pt-1.5 md:text-right">
-                    <span className="text-muted-foreground md:sr-only">Received</span>
+                    <span className="text-muted-foreground md:sr-only">Still unbilled</span>
                     <span>{formatQuantity(line.quantity, line.uomCode)}</span>
                   </div>
                   <FormField

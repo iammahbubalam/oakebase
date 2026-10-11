@@ -3,6 +3,7 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { CustomerDetail } from "@/features/customer";
+import { canReadSalesFinance } from "@/features/sales/server";
 import {
   canManageCustomers,
   loadCustomer,
@@ -35,6 +36,7 @@ export default async function CustomerRoute({ params }: PageProps<"/[org]/custom
       currency={organization.baseCurrency}
       timeZone={organization.timezone}
       canManage={canManageCustomers(session, organization.id)}
+      canViewStatement={canReadSalesFinance(session, organization.id)}
       addresses={addresses.ok ? addresses.data : []}
       contacts={contacts.ok ? contacts.data : []}
       interactionsState={interactions.ok ? interactions.data : undefined}

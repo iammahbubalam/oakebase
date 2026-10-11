@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test";
 import { e2eEnv } from "./support/env";
 
 // Starts signed out: the whole sign-in → home → sign-out path through the real backend.

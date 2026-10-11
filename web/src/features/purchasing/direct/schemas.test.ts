@@ -12,7 +12,15 @@ const valid = (): DirectPurchaseFormValues => ({
   ...directPurchaseFormDefaults({ branchId: "b-1", warehouseId: "w-1", supplierId: "s-1" }, "Asia/Dhaka"),
   occurredAt: "2026-10-10T13:36",
   lines: [
-    { productId: "p-1", quantity: "10", unitCost: "2.5", batchNo: "", manufacturedOn: "", expiresOn: "" },
+    {
+      productId: "p-1",
+      uomId: "",
+      quantity: "10",
+      unitCost: "2.5",
+      batchNo: "",
+      manufacturedOn: "",
+      expiresOn: "",
+    },
   ],
 });
 const issue = (values: DirectPurchaseFormValues, path: string) =>
@@ -54,6 +62,7 @@ describe("direct purchase form", () => {
     values.lines = [
       {
         productId: "p-1",
+        uomId: "",
         quantity: "10",
         unitCost: "2.5",
         batchNo: " L1 ",
@@ -62,6 +71,7 @@ describe("direct purchase form", () => {
       },
       {
         productId: "p-2",
+        uomId: "",
         quantity: "1.5",
         unitCost: "4",
         batchNo: "STRAY",

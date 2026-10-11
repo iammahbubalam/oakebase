@@ -45,6 +45,8 @@ const PRICE = /^[0-9]+(\.[0-9]{1,4})?$/;
  */
 export const salesOrderLineSchema = z.object({
   productId: z.string().check(z.minLength(1, "Choose a product.")),
+  /** The unit when it is not the product's base unit (a case, a box); "" means the base unit. */
+  uomId: z.string(),
   quantity: z
     .string()
     .check(
@@ -112,6 +114,7 @@ export const SALES_ORDER_ERROR_FIELDS: Record<string, FieldErrorRule<SalesOrderF
 
 export const EMPTY_SALES_LINE: SalesOrderLineValues = {
   productId: "",
+  uomId: "",
   quantity: "",
   unitPrice: "",
   priceSource: "",
@@ -147,7 +150,7 @@ export function salesOrderFormTotal(lines: readonly SalesOrderLineValues[]): str
   );
 }
 
-/** The request: each line's unit is its product's base unit; the price is the one shown on the form. */
+/** The request: each line's unit is the one chosen, else its product's base unit; the price is the one shown on the form. */
 export function toCreateSalesOrderRequest(
   values: SalesOrderFormValues,
   organizationId: string,
@@ -164,7 +167,7 @@ export function toCreateSalesOrderRequest(
     memo: values.memo?.trim() || undefined,
     lines: values.lines.map((line) => ({
       productId: line.productId,
-      uomId: uomOf(line.productId),
+      uomId: line.uomId || uomOf(line.productId),
       quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
       unitPrice: line.unitPrice.trim()
         ? formatDecimal(parseDecimal(line.unitPrice.trim(), MONEY_SCALE), MONEY_SCALE)

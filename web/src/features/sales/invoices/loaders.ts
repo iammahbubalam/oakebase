@@ -76,9 +76,8 @@ export async function loadInvoiceContext(
 }
 
 /**
- * Deliveries that can be invoiced, newest first (reversals left out), optionally one customer's. Whether one is
- * already billed is the backend's call (F-006). Without a customer this reads every delivery — a list that is too long
- * fails with `WEB.LIST_TOO_LONG` and the page asks for a customer.
+ * Deliveries that can still be invoiced (not yet, or only partly, invoiced), newest first, optionally one customer's.
+ * The backend filters by invoice status (F-006), so a long history costs nothing; reversed deliveries are never offered.
  */
 export async function loadInvoiceableDeliveries(
   organizationId: string,
@@ -86,7 +85,15 @@ export async function loadInvoiceableDeliveries(
 ): Promise<DeliveryRow[]> {
   const deliveries = await allPages((cursor) =>
     serverApi.GET("/api/v1/deliveries", {
-      params: { query: { organizationId, customerId, cursor, limit: 200 } },
+      params: {
+        query: {
+          organizationId,
+          customerId,
+          invoiceStatus: ["NOT_INVOICED", "PARTIALLY_INVOICED"],
+          cursor,
+          limit: 200,
+        },
+      },
     }),
   );
   return deliveries

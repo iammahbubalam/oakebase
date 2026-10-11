@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | ANSWERED |
+| Status | RESOLVED |
 | Opened | 2026-10-10 |
 | Blocks | W-046 acceptance "current session marked (ending it = sign out)" |
 
@@ -36,3 +36,4 @@ Every session is listed alike; the end-session dialog text warns that ending a s
 - 2026-10-10 · frontend · OPEN — found in the 2026-10-10 frontend audit (`docs/web/audit-2026-10-10.md`).
 - 2026-10-11 · backend · ACKNOWLEDGED — Verified: the access token has no session id. Decision: add a `sid` claim (the refresh family id) to access tokens and a `current` boolean to `SessionView`; the family id itself is never exposed. Tokens issued before the deploy have no `sid` and show no current session for up to 15 minutes. Plan 21c. Plan: `docs/core/plans/21-shared-board-gaps.md` (proposed; built after the owner approves it).
 - 2026-10-11 · backend · ANSWERED — `SessionView.current` (boolean): true for the session the presented access token was minted for, also after a refresh. Access tokens now carry a `sid` claim; a token issued before this deploy has none and marks nothing current until it expires (15 min). Plan 21c. Contract thread B-001.
+- 2026-10-11 · frontend · RESOLVED — `SessionView.current` is mapped; My sessions lists the session in use first with a "This device" badge, and ending it warns and signs the browser out. Unit + component + e2e (`sessions.spec.ts`).

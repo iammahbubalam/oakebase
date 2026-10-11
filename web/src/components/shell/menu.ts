@@ -7,6 +7,7 @@ import {
   ShoppingCartIcon,
   TagsIcon,
   TruckIcon,
+  ShieldCheckIcon,
   UsersIcon,
   WarehouseIcon,
   type LucideIcon,
@@ -34,6 +35,7 @@ export const MENU_ICONS = {
   accounting: BookOpenIcon,
   organization: Building2Icon,
   users: UsersIcon,
+  audit: ShieldCheckIcon,
 } satisfies Record<string, LucideIcon>;
 
 export type MenuIconName = keyof typeof MENU_ICONS;
@@ -45,6 +47,8 @@ export type MenuEntry = {
   icon: MenuIconName;
   /** Shown only to users holding this permission somewhere in the organization (`canAnywhere`). */
   permission?: PermissionCode;
+  /** Shown to super administrators only (the audit log). */
+  superAdminOnly?: boolean;
   /** `true` once the screen exists; until then the route shows a "coming soon" placeholder. */
   ready?: boolean;
   description: string;

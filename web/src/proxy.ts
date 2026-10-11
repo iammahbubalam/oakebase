@@ -7,6 +7,8 @@ import {
   setSessionCookies,
   type Tokens,
 } from "@/lib/session/cookies";
+import { cspReportOnly, isDevelopment } from "@/lib/config/server-env";
+import { CSP_HEADER, CSP_REPORT_ONLY_HEADER, buildCsp, newNonce } from "@/lib/security/csp";
 import { clientContext } from "@/lib/session/client-address";
 import { ensureFreshSession } from "@/lib/session/refresh";
 
@@ -21,13 +23,33 @@ import { ensureFreshSession } from "@/lib/session/refresh";
  * 3. A session the backend has ended is signed out: cookies cleared, back to /login.
  */
 export async function proxy(request: NextRequest) {
+  const nonce = newNonce();
+  const mode = cspReportOnly ? CSP_REPORT_ONLY_HEADER : CSP_HEADER;
+  const policy = buildCsp({ nonce, development: isDevelopment });
+  const response = await guard(request, { nonce, header: mode, policy });
+  response.headers.set(mode, policy);
+  return response;
+}
+
+type Csp = { nonce: string; header: string; policy: string };
+
+/** The request headers the page renders with: Next reads the nonce from the policy header and puts it on its scripts. */
+function withCsp(headers: Headers, csp: Csp): Headers {
+  headers.set("x-nonce", csp.nonce);
+  headers.set(csp.header, csp.policy);
+  return headers;
+}
+
+async function guard(request: NextRequest, csp: Csp) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
   const onLogin = pathname === "/login";
   const hasSession = request.cookies.has(REFRESH_COOKIE);
 
   if (onLogin) {
-    return hasSession ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
+    return hasSession
+      ? NextResponse.redirect(new URL("/", request.url))
+      : NextResponse.next({ request: { headers: withCsp(new Headers(request.headers), csp) } });
   }
   if (!hasSession) return signedOut(request, isApi, pathname + search);
 
@@ -44,7 +66,7 @@ export async function proxy(request: NextRequest) {
 
   switch (state.kind) {
     case "rotated":
-      return withTokens(request, state.tokens);
+      return withTokens(request, state.tokens, csp);
     case "lost":
     case "none": {
       const response = signedOut(request, isApi, pathname + search);
@@ -55,7 +77,7 @@ export async function proxy(request: NextRequest) {
     case "unavailable":
       // Unavailable: the backend did not answer the refresh; the request itself will fail with a
       // network error and the user can retry. Signing them out for an outage would lose their work.
-      return NextResponse.next();
+      return NextResponse.next({ request: { headers: withCsp(new Headers(request.headers), csp) } });
   }
 }
 
@@ -69,10 +91,10 @@ function signedOut(request: NextRequest, isApi: boolean, path: string): NextResp
 }
 
 /** Continues the request with the new tokens in its cookie header, and sets them in the browser. */
-function withTokens(request: NextRequest, tokens: Tokens): NextResponse {
+function withTokens(request: NextRequest, tokens: Tokens, csp: Csp): NextResponse {
   request.cookies.set(ACCESS_COOKIE, tokens.accessToken);
   request.cookies.set(REFRESH_COOKIE, tokens.refreshToken);
-  const headers = new Headers(request.headers);
+  const headers = withCsp(new Headers(request.headers), csp);
   headers.set("cookie", request.cookies.toString());
   const response = NextResponse.next({ request: { headers } });
   setSessionCookies(response, tokens);

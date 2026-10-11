@@ -25,6 +25,7 @@ const receipt: InvoiceableReceipt = {
   warehouseCode: "WH-A",
   occurredAt: "2026-10-09T08:00:00Z",
   isReversal: false,
+  invoiceStatus: "NOT_INVOICED" as const,
   lines: [
     {
       id: "g-1",
@@ -32,6 +33,7 @@ const receipt: InvoiceableReceipt = {
       productName: "Tea 250 g",
       uomCode: "pack",
       quantity: "10.000000",
+      received: "10.000000",
       unitCost: "50.0000",
     },
     {
@@ -40,6 +42,7 @@ const receipt: InvoiceableReceipt = {
       productName: "Rice 5 kg",
       uomCode: "bag",
       quantity: "4.000000",
+      received: "4.000000",
       unitCost: "120.0000",
     },
   ],
@@ -102,14 +105,14 @@ describe("InvoiceForm", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/demo/purchasing/invoices/inv-1"));
   });
 
-  it("blocks billing more than was received, on that row", async () => {
+  it("blocks billing more than is still unbilled, on that row", async () => {
     renderForm();
     fireEvent.change(screen.getByLabelText(/^Supplier's invoice number/), { target: { value: "X-1" } });
     fireEvent.change(within(row("Tea 250 g")).getByLabelText("Quantity billed"), {
       target: { value: "10.5" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));
-    expect(await screen.findByText("Only 10 was received.")).toBeTruthy();
+    expect(await screen.findByText("Only 10 is still unbilled.")).toBeTruthy();
     expect(POST).not.toHaveBeenCalled();
   });
 

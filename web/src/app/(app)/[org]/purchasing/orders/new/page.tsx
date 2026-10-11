@@ -31,7 +31,7 @@ export default async function NewPurchaseOrderRoute({
       </>
     );
   }
-  const { branches, suppliers, products } = references.data;
+  const { branches, suppliers, products, units } = references.data;
 
   return (
     <>
@@ -47,6 +47,7 @@ export default async function NewPurchaseOrderRoute({
         branches={branches}
         suppliers={suppliers}
         products={products}
+        units={units}
         defaultSupplierId={typeof query.supplierId === "string" ? query.supplierId : undefined}
       />
     </>

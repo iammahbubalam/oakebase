@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 8 | 59 | 19 | 0 | 0 |
+| 86 | 0 | 4 | 82 | 0 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -63,38 +63,38 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-048](W-048-stock-adjustments.md) | Stock adjustment | Feature modules | P2 | W-013, W-020, W-037, W-047 | REVIEW | src/app/(app)/[org]/inventory/adjustments/new/page.tsx | Component: reason list filtered by direction; same key on… |
 | [W-049](W-049-stock-transfers.md) | Stock transfer between warehouses | Feature modules | P2 | W-048 | IN_PROGRESS | src/app/(app)/[org]/inventory/transfers/new/page.tsx | Component |
 | [W-050](W-050-stock-movements.md) | Stock movement ledger | Feature modules | P2 | W-048 | IN_PROGRESS | src/app/(app)/[org]/inventory/movements/page.tsx | Component |
-| [W-051](W-051-reservations.md) | Reservations view | Feature modules | P2 | W-061 | BACKLOG | src/app/(app)/[org]/inventory/reservations/page.tsx | Component |
+| [W-051](W-051-reservations.md) | Reservations view | Feature modules | P2 | W-061 | REVIEW | src/app/(app)/[org]/inventory/reservations/page.tsx | Component |
 | [W-052](W-052-stock-on-hand.md) | Stock on hand | Feature modules | P2 | W-047 | IN_PROGRESS | src/app/(app)/[org]/inventory/stock/page.tsx | Component |
-| [W-053](W-053-purchase-orders-list-detail.md) | Purchase orders: list and detail | Feature modules | P2 | W-027, W-043 | IN_PROGRESS | src/app/(app)/[org]/purchasing/orders/** | Unit: status → allowed commands; component |
+| [W-053](W-053-purchase-orders-list-detail.md) | Purchase orders: list and detail | Feature modules | P2 | W-027, W-043 | REVIEW | src/app/(app)/[org]/purchasing/orders/** | Unit: status → allowed commands; component |
 | [W-054](W-054-purchase-order-create-commands.md) | Create a purchase order; approve, cancel, close | Feature modules | P2 | W-013, W-022, W-032, W-043, W-053 | REVIEW | src/app/(app)/[org]/purchasing/orders/new/page.tsx | Component: line editor; same key on retry |
 | [W-055](W-055-goods-receipt.md) | Goods receipt against a PO, and its reversal | Feature modules | P2 | W-047, W-054 | REVIEW | src/app/(app)/[org]/purchasing/receipts/** | Component |
 | [W-056](W-056-supplier-invoice.md) | Record a supplier invoice | Feature modules | P2 | W-055 | REVIEW | src/app/(app)/[org]/purchasing/invoices/** | Component |
 | [W-057](W-057-supplier-payment.md) | Record a supplier payment | Feature modules | P2 | W-056 | REVIEW | src/app/(app)/[org]/purchasing/payments/** | Component |
 | [W-058](W-058-direct-purchase.md) | Direct purchase (no PO) | Feature modules | P2 | W-043, W-048 | REVIEW | src/app/(app)/[org]/purchasing/direct/** | Component |
 | [W-059](W-059-supplier-statement.md) | Supplier statement | Feature modules | P2 | W-057 | REVIEW | src/app/(app)/[org]/suppliers/[id]/statement/page.tsx | Mapper |
-| [W-060](W-060-purchasing-document-lists.md) | Purchasing document lists (receipts, invoices, payments, direct purchases) | Feature modules | P2 | W-055, W-058 | IN_PROGRESS | src/app/(app)/[org]/purchasing/* | Component |
-| [W-061](W-061-sales-orders-list-detail.md) | Sales orders: list and detail | Feature modules | P2 | W-027, W-040 | IN_PROGRESS | src/app/(app)/[org]/sales/orders/** | Unit: status × permission → commands table |
+| [W-060](W-060-purchasing-document-lists.md) | Purchasing document lists (receipts, invoices, payments, direct purchases) | Feature modules | P2 | W-055, W-058 | REVIEW | src/app/(app)/[org]/purchasing/* | Component |
+| [W-061](W-061-sales-orders-list-detail.md) | Sales orders: list and detail | Feature modules | P2 | W-027, W-040 | REVIEW | src/app/(app)/[org]/sales/orders/** | Unit: status × permission → commands table |
 | [W-062](W-062-sales-order-create-commands.md) | Create a sales order; price lines; confirm, cancel, close | Feature modules | P2 | W-013, W-022, W-032, W-040, W-061, W-067 | REVIEW | src/app/(app)/[org]/sales/orders/new/page.tsx | Component: key reuse; confirm error paths |
 | [W-063](W-063-deliveries.md) | Deliveries: record against an order, reverse, view | Feature modules | P2 | W-062 | REVIEW | src/app/(app)/[org]/sales/deliveries/** | Component |
 | [W-064](W-064-sales-invoices.md) | Sales invoices: record against deliveries, view | Feature modules | P2 | W-063 | REVIEW | src/app/(app)/[org]/sales/invoices/** | Component |
 | [W-065](W-065-customer-receipts.md) | Customer receipts | Feature modules | P2 | W-064 | REVIEW | src/app/(app)/[org]/sales/receipts/** | Component |
-| [W-066](W-066-quick-sale.md) | Quick sale (counter) | Feature modules | P2 | W-013, W-020, W-040, W-067 | BACKLOG | src/app/(app)/[org]/sales/quick-sale/page.tsx | Component: key reuse, line entry by keyboard |
-| [W-067](W-067-customer-prices.md) | Customer prices | Feature modules | P2 | W-027, W-040 | BACKLOG | src/features/sales/customer-prices/components/* | Component |
-| [W-068](W-068-recurring-templates.md) | Recurring order templates and today's due deliveries | Feature modules | P2 | W-040, W-062 | BACKLOG | src/app/(app)/[org]/sales/templates/** | Unit: slot validation mirror; component: slot editor |
-| [W-069](W-069-customer-statement.md) | Customer statement | Feature modules | P2 | W-065 | BACKLOG | src/app/(app)/[org]/customers/[id]/statement/page.tsx | Mapper |
-| [W-070](W-070-sales-document-lists.md) | Sales document lists (deliveries, invoices, receipts) | Feature modules | P2 | W-063, W-065 | IN_PROGRESS | src/app/(app)/[org]/sales/* | Component |
-| [W-071](W-071-chart-of-accounts.md) | Chart of accounts | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/accounting/accounts/** | Unit: tree building from a flat page set |
-| [W-072](W-072-fiscal-calendar.md) | Fiscal years and periods | Feature modules | P2 | W-022 | BACKLOG | src/app/(app)/[org]/accounting/fiscal-years/** | Component |
-| [W-073](W-073-manual-journal.md) | Manual journal entries: post, view, reverse | Feature modules | P2 | W-013, W-022, W-071 | BACKLOG | src/app/(app)/[org]/accounting/journal/** | Component: line editor |
-| [W-074](W-074-trial-balance.md) | Trial balance and account balance | Feature modules | P2 | W-071, W-072 | BACKLOG | src/app/(app)/[org]/accounting/trial-balance/page.tsx | Mapper |
-| [W-075](W-075-document-journal.md) | Journal entries of a document (+ journal list when available) | Feature modules | P2 | W-055, W-058, W-063, W-065 | BACKLOG | src/features/accounting/journal/components/document-journal.tsx | Mapper |
-| [W-076](W-076-audit-log.md) | Audit log (super admin) | Feature modules | P2 | W-023 | BACKLOG | src/app/(app)/[org]/audit/page.tsx | Component |
-| [W-077](W-077-js-budget.md) | Client JavaScript budget check | Performance | P2 | W-001 | BACKLOG | web/scripts/js-budget.mjs | Run against the current build |
-| [W-078](W-078-streaming-prefetch-review.md) | Streaming and prefetch review of the reference feature | Performance | P2 | W-034 | BACKLOG | docs/web/architecture/performance.md | n/a — measurement |
-| [W-079](W-079-csp.md) | Content Security Policy | Reliability & security | P2 | W-009 | BACKLOG | src/proxy.ts | E2E: the console has no CSP errors across the Products flow |
-| [W-080](W-080-client-error-reporting.md) | Client error reporting | Reliability & security | P2 | W-019 | BACKLOG | src/lib/telemetry/* | Unit: payload redaction |
-| [W-081](W-081-race-tests.md) | Race-protection tests | Reliability & security | P2 | W-011, W-034, W-062 | BACKLOG | src/** | This task is the tests |
-| [W-082](W-082-ci-workflow.md) | CI workflow for the web app | Quality system | P2 | W-001, W-077, W-083, W-084 | BACKLOG | .github/workflows/web.yml | The workflow itself |
-| [W-083](W-083-dependency-audit.md) | Dependency audit gate | Quality system | P2 | W-001 | BACKLOG | package.json | n/a |
+| [W-066](W-066-quick-sale.md) | Quick sale (counter) | Feature modules | P2 | W-013, W-020, W-040, W-067 | REVIEW | src/app/(app)/[org]/sales/quick-sale/page.tsx | Component: key reuse, line entry by keyboard |
+| [W-067](W-067-customer-prices.md) | Customer prices | Feature modules | P2 | W-027, W-040 | REVIEW | src/features/sales/customer-prices/components/* | Component |
+| [W-068](W-068-recurring-templates.md) | Recurring order templates and today's due deliveries | Feature modules | P2 | W-040, W-062 | REVIEW | src/app/(app)/[org]/sales/templates/** | Unit: slot validation mirror; component: slot editor |
+| [W-069](W-069-customer-statement.md) | Customer statement | Feature modules | P2 | W-065 | REVIEW | src/app/(app)/[org]/customers/[id]/statement/page.tsx | Mapper |
+| [W-070](W-070-sales-document-lists.md) | Sales document lists (deliveries, invoices, receipts) | Feature modules | P2 | W-063, W-065 | REVIEW | src/app/(app)/[org]/sales/* | Component |
+| [W-071](W-071-chart-of-accounts.md) | Chart of accounts | Feature modules | P2 | W-027 | REVIEW | src/app/(app)/[org]/accounting/accounts/** | Unit: tree building from a flat page set |
+| [W-072](W-072-fiscal-calendar.md) | Fiscal years and periods | Feature modules | P2 | W-022 | REVIEW | src/app/(app)/[org]/accounting/fiscal-years/** | Component |
+| [W-073](W-073-manual-journal.md) | Manual journal entries: post, view, reverse | Feature modules | P2 | W-013, W-022, W-071 | REVIEW | src/app/(app)/[org]/accounting/journal/** | Component: line editor |
+| [W-074](W-074-trial-balance.md) | Trial balance and account balance | Feature modules | P2 | W-071, W-072 | REVIEW | src/app/(app)/[org]/accounting/trial-balance/page.tsx | Mapper |
+| [W-075](W-075-document-journal.md) | Journal entries of a document (+ journal list when available) | Feature modules | P2 | W-055, W-058, W-063, W-065 | REVIEW | src/features/accounting/journal/components/document-journal.tsx | Mapper |
+| [W-076](W-076-audit-log.md) | Audit log (super admin) | Feature modules | P2 | W-023 | REVIEW | src/app/(app)/[org]/audit/page.tsx | Component |
+| [W-077](W-077-js-budget.md) | Client JavaScript budget check | Performance | P2 | W-001 | REVIEW | web/scripts/js-budget.mjs | Run against the current build |
+| [W-078](W-078-streaming-prefetch-review.md) | Streaming and prefetch review of the reference feature | Performance | P2 | W-034 | REVIEW | docs/web/architecture/performance.md | n/a — measurement |
+| [W-079](W-079-csp.md) | Content Security Policy | Reliability & security | P2 | W-009 | REVIEW | src/proxy.ts | E2E: the console has no CSP errors across the Products flow |
+| [W-080](W-080-client-error-reporting.md) | Client error reporting | Reliability & security | P2 | W-019 | REVIEW | src/lib/telemetry/* | Unit: payload redaction |
+| [W-081](W-081-race-tests.md) | Race-protection tests | Reliability & security | P2 | W-011, W-034, W-062 | REVIEW | src/** | This task is the tests |
+| [W-082](W-082-ci-workflow.md) | CI workflow for the web app | Quality system | P2 | W-001, W-077, W-083, W-084 | REVIEW | .github/workflows/web.yml | The workflow itself |
+| [W-083](W-083-dependency-audit.md) | Dependency audit gate | Quality system | P2 | W-001 | REVIEW | package.json | n/a |
 | [W-084](W-084-api-inventory-generator.md) | `pnpm api:inventory` — regenerate the API inventory | Quality system | P2 | W-001 | REVIEW | web/scripts/api-inventory.py | Run twice; compare |
-| [W-085](W-085-business-flow-e2e.md) | Critical business flows end to end | Quality system | P2 | W-026, W-054, W-057, W-062, W-065 | BACKLOG | web/e2e/flows/*.spec.ts | This task is the tests |
+| [W-085](W-085-business-flow-e2e.md) | Critical business flows end to end | Quality system | P2 | W-026, W-054, W-057, W-062, W-065 | REVIEW | web/e2e/flows/*.spec.ts | This task is the tests |

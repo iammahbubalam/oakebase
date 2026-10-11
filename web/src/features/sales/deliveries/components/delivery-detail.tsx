@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQuantity } from "@/domain/quantity";
 import { orgPath } from "@/lib/url/org-path";
+import { DELIVERY_INVOICE_STATUS_LABELS, canInvoiceDeliveryStatus } from "../../invoices/mappers";
 import type { DeliveryDetail, ReversalLink } from "../mappers";
 import { ReverseDeliveryButton } from "./reverse-delivery-button.client";
 
@@ -54,15 +55,18 @@ export function DeliveryDetailView({
             ) : (
               <Badge variant="secondary">Active</Badge>
             )}
-            {canInvoice && !isReversal && reversal.kind === "none" && (
-              <Link
-                href={orgPath(orgSlug, `/sales/invoices/new?deliveryId=${delivery.id}`)}
-                className={buttonVariants({ size: "sm" })}
-              >
-                <ReceiptTextIcon data-icon="inline-start" />
-                Record sales invoice
-              </Link>
-            )}
+            {canInvoice &&
+              !isReversal &&
+              reversal.kind === "none" &&
+              canInvoiceDeliveryStatus(delivery.invoiceStatus) && (
+                <Link
+                  href={orgPath(orgSlug, `/sales/invoices/new?deliveryId=${delivery.id}`)}
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  <ReceiptTextIcon data-icon="inline-start" />
+                  Record sales invoice
+                </Link>
+              )}
             {canReverse && !isReversal && reversal.kind === "none" && (
               <ReverseDeliveryButton
                 organizationId={organizationId}
@@ -99,6 +103,7 @@ export function DeliveryDetailView({
             value={<DateTimeText instant={delivery.createdAt} timeZone={timeZone} />}
           />
           <DetailField label="Memo" value={delivery.memo} />
+          <DetailField label="Sales invoice" value={DELIVERY_INVOICE_STATUS_LABELS[delivery.invoiceStatus]} />
           {reversal.kind === "reversed" && (
             <DetailField
               label="Reversed by"

@@ -71,3 +71,40 @@ describe.each(CHOOSERS)("%s", (_name, param, getLoader) => {
     expect(failure).toMatchObject({ code: "WEB.LIST_TOO_LONG" });
   });
 });
+
+describe("the backend does the filtering (F-005, F-006)", () => {
+  it("the payment choosers ask only for what is owed", async () => {
+    const { loadOpenPayables } = await import("./purchasing/payments/loaders");
+    const { loadOpenReceivables } = await import("./sales/receipts/loaders");
+    await loadOpenPayables("org-1");
+    await loadOpenReceivables("org-1");
+    for (const query of queriesSent()) {
+      expect(query).toMatchObject({ paymentStatus: ["UNPAID", "PARTIALLY_PAID"] });
+    }
+  });
+
+  it("the invoice choosers ask only for what can still be billed", async () => {
+    const { loadInvoiceableReceipts } = await import("./purchasing/invoices/loaders");
+    const { loadInvoiceableDeliveries } = await import("./sales/invoices/loaders");
+    await loadInvoiceableReceipts("org-1");
+    await loadInvoiceableDeliveries("org-1");
+    for (const query of queriesSent()) {
+      expect(query).toMatchObject({ invoiceStatus: ["NOT_INVOICED", "PARTIALLY_INVOICED"] });
+    }
+  });
+
+  it("a short page with a next cursor is not the end: the loader follows it", async () => {
+    const { loadOpenReceivables } = await import("./sales/receipts/loaders");
+    GET.mockReset();
+    GET.mockResolvedValueOnce({
+      data: { items: [], nextCursor: "more" },
+      response: new Response(null, { status: 200 }),
+    }).mockResolvedValueOnce({
+      data: { items: [], nextCursor: null },
+      response: new Response(null, { status: 200 }),
+    });
+    await loadOpenReceivables("org-1");
+    expect(GET).toHaveBeenCalledTimes(2);
+    expect(queriesSent()[1]).toMatchObject({ cursor: "more" });
+  });
+});

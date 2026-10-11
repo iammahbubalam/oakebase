@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseSearchParams } from "@/lib/url/search-params";
-import { salesInvoiceTotal, toInvoiceableDelivery, type InvoiceableLine } from "./mappers";
+import {
+  canInvoiceDeliveryStatus,
+  salesInvoiceTotal,
+  toInvoiceableDelivery,
+  type InvoiceableLine,
+} from "./mappers";
 import {
   SALES_INVOICE_FILTERS,
   salesInvoiceFormDefaults,
@@ -18,6 +23,7 @@ const line = (over: Partial<InvoiceableLine> = {}): InvoiceableLine => ({
   productName: "Milk",
   uomCode: "L",
   quantity: "10.000000",
+  delivered: "10.000000",
   unitPrice: "70.0000",
   ...over,
 });
@@ -36,10 +42,10 @@ describe("sales invoice form", () => {
     expect(schema.safeParse(valid()).success).toBe(true);
   });
 
-  it("refuses billing more than was delivered, on that row", () => {
+  it("refuses billing more than is still unbilled, on that row", () => {
     const values = valid();
     values.lines[1] = { ...values.lines[1]!, quantity: "2.500001" };
-    expect(issue(values, "lines.1.quantity")).toBe("Only 2.5 was delivered.");
+    expect(issue(values, "lines.1.quantity")).toBe("Only 2.5 is still unbilled.");
   });
 
   it("a billed row needs a valid price; an unbilled row does not", () => {
@@ -99,6 +105,7 @@ describe("the delivery an invoice is for", () => {
       warehouseCode: "WH-A",
       occurredAt: "2026-10-10T08:00:00Z",
       reversalOfId: null,
+      invoiceStatus: "PARTIALLY_INVOICED",
       lines: [
         {
           id: "x-1",
@@ -107,12 +114,37 @@ describe("the delivery an invoice is for", () => {
           productName: "Milk",
           uomCode: "L",
           quantity: "4.000000",
+          billedQuantity: "1.500000",
+        },
+        {
+          id: "x-2",
+          salesOrderLineId: "ol-2",
+          productCode: "G",
+          productName: "Ghee",
+          uomCode: "pcs",
+          quantity: "2.000000",
+          billedQuantity: "2.000000",
         },
       ],
     } as unknown as Delivery;
     const delivery = toInvoiceableDelivery(view, (id) => (id === "ol-1" ? "70.0000" : "0.0000"));
-    expect(delivery.lines[0]).toMatchObject({ id: "x-1", quantity: "4.000000", unitPrice: "70.0000" });
+    // What is offered is what is still unbilled: 4 delivered − 1.5 already invoiced; a fully billed line is not offered.
+    expect(delivery.lines).toHaveLength(1);
+    expect(delivery.lines[0]).toMatchObject({
+      id: "x-1",
+      quantity: "2.500000",
+      delivered: "4.000000",
+      unitPrice: "70.0000",
+    });
     expect(delivery.isReversal).toBe(false);
+    expect(delivery.invoiceStatus).toBe("PARTIALLY_INVOICED");
+  });
+
+  it("only a delivery not yet or only partly invoiced can be billed", () => {
+    expect(canInvoiceDeliveryStatus("NOT_INVOICED")).toBe(true);
+    expect(canInvoiceDeliveryStatus("PARTIALLY_INVOICED")).toBe(true);
+    expect(canInvoiceDeliveryStatus("INVOICED")).toBe(false);
+    expect(canInvoiceDeliveryStatus("NOT_BILLABLE")).toBe(false);
   });
 });
 

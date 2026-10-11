@@ -1,7 +1,7 @@
 # W-085 — Critical business flows end to end
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Quality system
@@ -69,3 +69,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F10, 2026-10-11)
+The two chains run through the UI in `purchasing-flow.spec.ts` and `sales-flow.spec.ts`, now ending with the checks this task asks for: after buy → receive → bill → pay, stock on hand shows the received quantities, the supplier's statement lists one invoice and two payments ending at 0.0000, and the trial balance says debits equal credits; after order → confirm → deliver → invoice → receive, stock went down by the delivered quantity, the customer's statement ends at 0.0000 and the books agree. Both pass repeatedly in the full run.

@@ -1,7 +1,7 @@
 # W-068 — Recurring order templates and today's due deliveries
 
 ## Status
-BACKLOG
+REVIEW
 
 ## System
 Feature modules
@@ -78,3 +78,6 @@ none
 
 ## Completion notes
 —
+
+## Completion notes (plan F5, 2026-10-11)
+Standing orders at `/customers/{id}/standing-order` (button on the customer page): create (warehouse, branch, first/last day, deliveries by kind — every day, a weekday, a day of the month, one date — each with product and quantity), edit with `If-Match` (stale warning), pause / resume / archive with confirmation, earlier archived ones as history. **Due deliveries** at `/sales/due` (Sales hub card; link from the Home card): a date, what is due, tick and **Prepare draft orders** (one Idempotency-Key per press), rows already prepared link to their order. The backend allows one live standing order per customer; branch and warehouse cannot be changed after creating.

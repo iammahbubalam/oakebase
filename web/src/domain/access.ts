@@ -10,7 +10,7 @@ export type Session = {
   displayName: string;
   superAdmin: boolean;
   /** The user's own organization; null only for a super admin who belongs to none. */
-  organization: { id: string; code: string; name: string } | null;
+  organization: { id: string; code: string; name: string; timezone: string; baseCurrency: string } | null;
   grants: readonly Grant[];
 };
 

@@ -72,7 +72,7 @@ export function invoiceFormSchema(received: readonly string[]) {
         if (compareDecimals(text, "0", QUANTITY_SCALE) === 0) return;
         const limit = received[index] ?? "0";
         if (compareDecimals(text, limit, QUANTITY_SCALE) > 0)
-          return fail(`Only ${trimDecimal(limit)} was received.`);
+          return fail(`Only ${trimDecimal(limit)} is still unbilled.`);
         any = true;
       });
       if (!any && !ctx.issues.some((issue) => issue.path?.[0] === "lines")) {
@@ -116,6 +116,10 @@ export const INVOICE_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierInvoice
     message:
       "A line bills more than the receipt still has unbilled — an earlier invoice may already cover it.",
   },
+  "PURCHASING.GRN_LINE_NOT_INVOICEABLE": {
+    field: "lines",
+    message: "This receipt was reversed, or is itself a reversal, and cannot be billed.",
+  },
   "PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED": {
     field: "lines",
     message: "This receipt has already been invoiced.",
@@ -126,7 +130,7 @@ export const INVOICE_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierInvoice
   },
 };
 
-/** A fresh form: every receipt line on the invoice at the receipt's quantity and cost, dated today. */
+/** A fresh form: every receipt line on the invoice at what is still unbilled and the receipt's cost, dated today. */
 export function invoiceFormDefaults(
   lines: readonly InvoiceableLine[],
   timeZone: string | null,

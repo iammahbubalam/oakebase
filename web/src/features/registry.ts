@@ -9,6 +9,7 @@ import { manifest as catalog } from "@/features/catalog/manifest";
 import { manifest as accounting } from "@/features/accounting/manifest";
 import { manifest as organization } from "@/features/organization/manifest";
 import { manifest as identity } from "@/features/identity/manifest";
+import { manifest as audit } from "@/features/audit/manifest";
 
 /**
  * Every area that has screens, in the order the business works through the day (ADR-013). Adding a
@@ -25,6 +26,7 @@ export const AREAS: AreaManifest[] = [
   accounting,
   organization,
   identity,
+  audit,
 ];
 
 /** The full menu: Home, then every area's entries in business order. */
@@ -39,5 +41,8 @@ export function findMenuEntry(href: string): MenuEntry | undefined {
  * whose permission they hold anywhere in it. Hiding only — the backend decides (rule F3).
  */
 export function visibleMenu(session: Session, organizationId: string): MenuEntry[] {
-  return MENU.filter((entry) => !entry.permission || canAnywhere(session, entry.permission, organizationId));
+  return MENU.filter((entry) => {
+    if (entry.superAdminOnly && !session.superAdmin) return false;
+    return !entry.permission || canAnywhere(session, entry.permission, organizationId);
+  });
 }

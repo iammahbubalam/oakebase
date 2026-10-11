@@ -11,7 +11,14 @@ vi.mock("sonner", () => ({ toast: { success: (m: string) => success(m), error: v
 const POST = vi.fn();
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
-  return { api: { POST: (...a: unknown[]) => POST(...a), GET: vi.fn() }, unwrap: dataOrThrow };
+  return {
+    api: {
+      POST: (...a: unknown[]) => POST(...a),
+      // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
+      GET: () => Promise.resolve({ data: [], response: new Response(null, { status: 200 }) }),
+    },
+    unwrap: dataOrThrow,
+  };
 });
 
 const ok = (body: object) => ({ data: body, response: new Response(null, { status: 201 }) });
@@ -27,6 +34,12 @@ const props = {
   suppliers: [
     { id: "s-1", name: "Farmer Cart" },
     { id: "s-2", name: "Village Dairy" },
+  ],
+  units: [
+    { id: "u-l", code: "L" },
+    { id: "u-kg", code: "kg" },
+    { id: "u-pack", code: "pack" },
+    { id: "u-bag", code: "bag" },
   ],
   products: [
     { id: "p-1", code: "MILK-1L", name: "Raw milk", unit: "L", baseUomId: "u-l", batchTracked: true },

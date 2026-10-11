@@ -99,6 +99,8 @@ pnpm install && pnpm dev                        # :3000, sign in as admin
 | `pnpm check` | Before calling anything done. Lint (incl. architecture rules), lint fixtures, generator self-test, typecheck, unit tests, format, API/permission/inventory drift |
 | `pnpm build` | After `check`, for any change to routes or client code |
 | `OAKEBASE_E2E_PASSWORD=$(cat e2e/.auth/throwaway-admin.pw) pnpm e2e` | Against running web + backend. All suites green; a new screen adds its journey |
+| `pnpm budget` | After `pnpm build`: client JavaScript per page against its budget (also in CI) |
+| `pnpm audit:check` | Before a release and in CI: production dependencies, high severity and above. Fix by upgrading; a finding is accepted only with an ADR |
 | `pnpm gen:api` | Backend changed its API (a `CONTRACT` thread says so). Then fix what no longer compiles |
 | `pnpm gen:permissions` | Backend added/renamed a permission |
 | `pnpm api:inventory` | After `gen:api`, refreshes `docs/web/architecture/api-inventory.md` |
@@ -380,6 +382,10 @@ Only on its second real use. Checklist: `component-design.md` §6.
 | A safety behaviour (organization check in a loader, `invalidates` in a mutation) had no test: removing it left every test green | Prove it with a test that fails without it — `features/org-scope.test.ts` (add the loader to `cases`), `mutation-invalidation.test.ts` (add the expected keys to `STALE_AFTER` for a document write). Guards fail on a new loader/mutation that skips the rule |
 | A wait loop `until grep -q X file` with no timeout ran for hours after the process feeding it was killed | Every wait has a timeout; check the process is alive, or wait on the tool's own completion |
 | A form button disables only after React re-renders, so a double click sent two requests | `useSubmitForm` ignores a submit while one runs (do not add per-form guards); the Idempotency-Key is still the backstop |
+| A child component that receives the `form` object and reads `form.formState.errors` showed no errors in the browser (unit tests passed): the React Compiler skips re-rendering a child whose props did not change, and the form object never changes | Inside such a child subscribe explicitly: `useFormState({ control: form.control })` / `useWatch`. Only an e2e run catches this — keep one e2e that submits an invalid form for every shared form part |
+| Every e2e test now fails on a Content-Security-Policy violation; a new screen that loads or injects something from elsewhere breaks the suite | Fix the screen (self-hosted, no third-party origin); the policy is in `lib/security/csp.ts` (ADR-038). Pages must stay dynamic: a prerendered page has no nonce |
+| e2e spec text collides with a filter `<option>` ("Active", "Received") | Scope the assertion to `getByRole("table")` |
+| The backend's `target/classes` is recompiled by the backend session while you test | Run e2e against a stable jar built from a git worktree of HEAD (`mvn package -DskipTests`, `java -jar`), not `make run` |
 | A finished screen nobody could reach (the direct-purchase form had no link) | Every new route gets a button/link on the page the user is on before it; the e2e journey starts from the list, not from the URL |
 
 ---
