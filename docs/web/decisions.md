@@ -298,10 +298,9 @@ the scaffold's design (MASTER_PROMPT §0.1).
 
 ## ADR-037 — The sales invoice form sends the unit price explicitly (D5)
 - **Context:** the backend bills a delivery line at the order's exact quoted price when `unitPrice` is omitted, and at the given price when it is sent. The response carries no per-line total, so the UI recomputes the invoice total from quantity × price.
-- **Decision:** the form sends `unitPrice` for every billed line (the order's price, pre-filled and editable) so the total the user sees is the total that is posted.
-- **Consequence:** for an order entered in a non-base unit outside this UI, a price per base unit may not reproduce the quoted total exactly (36 × 8.3333 = 299.9988 instead of 300.0000). Latent today because the UI only enters base-unit lines (ADR-036).
-- **Revisit:** omit `unitPrice` when the user did not change it, and ask the backend to expose the line total — audit 2026-10-11 M-3.
-- **Date:** 2026-10-11 · **Status:** ACCEPTED, FOLLOW-UP OPEN.
+- **Decision (superseded 2026-10-12):** the form sent `unitPrice` for every billed line. With the unit picker (ADR-036 superseded) that billed 36 × 8.3333 = 299.9988 for 3 dozen at 100 (audit B-3).
+- **Decision now:** the pre-filled price is shown per *base* unit for reference; a line whose price the user did not change is sent **without** `unitPrice`, so the backend bills the order's exact quote (300.0000). A price the user changed is sent, per base unit. The on-screen line total of an unchanged line is an estimate from the rounded price; the invoice page shows the exact posted amount.
+- **Date:** 2026-10-11 · **Status:** SUPERSEDED by the decision above (2026-10-12).
 
 ## ADR-038 — Content-Security-Policy: nonce for scripts, inline styles allowed, every page dynamic (W-079)
 - **Context:** output escaping is the first defence against injected script; Q-18 asks for a second layer.

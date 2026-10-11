@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | **Plan F (`plans/F-roadmap-complete-the-app.md`) is built: F1 filter controls · F2 customer statement · F3 customer prices · F4 quick sale · F5 standing orders + due deliveries · F6 reservations · F7–F8 accounting (chart, fiscal calendar, journal, trial balance, document journal) · F9 audit log · F10 quality (JS budget, CSP, client error reporting, race tests, CI workflow, dependency audit, business-flow e2e).** Waiting on the owner's hand checks (every task above is REVIEW). F11 unit picker built (ADR-036 superseded). Still open: invoice price from the order (ADR-037, M-3); backend threads F-001…F-006 were answered by core plan 21 and are **adopted and RESOLVED** (contract B-001 answered); e2e journeys for users / roles / suppliers / sessions; small polish L-4…L-7. |
-| Last updated | 2026-10-11 |
-| Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-001, F-002, F-003, F-005 (payment-status filter), F-006 (billed quantity) (`SessionView` has no current-session marker), F-004 (supplier statement has no opening balance). |
-| Build | 2026-10-11 after F10: `pnpm check` ✓ (1123 tests, 161 files) · `pnpm build` ✓ · `pnpm budget` ✓ (82 pages) · `pnpm audit:check` ✓ · `pnpm e2e` 95 ✓ (against a stable backend jar). |
+| Next action | **Plan F (`plans/F-roadmap-complete-the-app.md`) is built: F1 filter controls · F2 customer statement · F3 customer prices · F4 quick sale · F5 standing orders + due deliveries · F6 reservations · F7–F8 accounting (chart, fiscal calendar, journal, trial balance, document journal) · F9 audit log · F10 quality (JS budget, CSP, client error reporting, race tests, CI workflow, dependency audit, business-flow e2e).** Waiting on the owner's hand checks (every task above is REVIEW). F11 unit picker built (ADR-036 superseded). The principal review (`audits/frontend-principal-review-2026-10-11.md`) found 3 blockers (units after the order) — **fixed 2026-10-12** with the high/medium items listed in its fix log. Open: pickers that read whole tables (H-5), fat routes and duplicated forms (M-3/M-4/M-7), opening-balance tags on the journal form, account detail/balance, printable documents. Backend threads F-001…F-008 RESOLVED; F-009…F-011 open. |
+| Last updated | 2026-10-12 |
+| Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-009 (find documents by number), F-010 (base-unit code on line views), F-011 (password policy). |
+| Build | 2026-10-12: `pnpm check` ✓ · `pnpm build` ✓ · `pnpm budget` ✓ · `pnpm e2e` ✓ (against a stable backend jar; see the change log). |
 
 ## Phase status
 
@@ -49,7 +49,7 @@ propose the commit → wait.
 
 | | |
 |---|---|
-| Latest audit | `audit-2026-10-10.md` |
+| Latest audit | `audits/frontend-principal-review-2026-10-11.md` (fix log at its end) |
 | **Start here** | `HANDBOOK.md` — onboarding, run, workflow, recipes, traps |
 | Backend ⇄ frontend channel | `../shared/BOARD.md` (protocol `../shared/README.md`) |
 | Process | `MASTER_PROMPT.md` |

@@ -72,4 +72,6 @@ none
 —
 
 ## Completion notes (plan F8, 2026-10-11)
+**PARTIAL:** the account balance / account detail screen listed in Scope is **not built** (`GET /ledger/accounts/{id}/balance` and `GET /accounts/{id}` are unused); the trial balance and the journal filtered by account cover the need for now.
+
 Trial balance at `/accounting/trial-balance`: fiscal year and optional "up to" date, accounts that moved, grand totals computed exactly and a statement of whether debits equal credits (shouts if not); each account opens its journal. Account balance as a separate screen is not built: the trial balance and the journal filtered by account cover it.

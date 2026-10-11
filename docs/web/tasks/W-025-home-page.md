@@ -78,7 +78,7 @@ Q-06 → decided, ADR-013, Q-08 → decided, ADR-015, Q-09 → decided, ADR-016
 —
 
 ## Status note (2026-10-11)
-IN_PROGRESS, not BACKLOG: the home page itself exists (W-010/W-011). Still open: today's due deliveries (ADR-021), the first-run prompt, and the redirect for sell-only users.
+IN_PROGRESS, not BACKLOG: the home page itself exists (W-010/W-011). Today's due deliveries (ADR-021) and the first-run banner (`home-shortcuts.tsx`) are built. Still open: the redirect for sell-only users.
 
 ## Completion notes (plan F5, 2026-10-11)
-The Home card of today's scheduled deliveries now links to Due deliveries (`/sales/due`) where the drafts are prepared. Still open: the first-run banner and the redirect for sell-only users.
+The Home card of today's scheduled deliveries now links to Due deliveries (`/sales/due`) where the drafts are prepared. The first-run banner is built (principal review 2026-10-12). Still open: the redirect for sell-only users.

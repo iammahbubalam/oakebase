@@ -197,6 +197,13 @@ Import each from its own file (no barrels inside `components/` or `data/`).
 | `OptionPicker` *(client)* | Type-ahead choice from a long list (suppliers, products); stores the id, shows the label (ADR-035) | `options: {id, label, keys?}[]`, `value` (id or ""), `onChange(id)`, `placeholder?`, `ref?`, FormField wiring |
 | `DateRangeFilter` *(client)* | "From date / To date" pair for a list or ledger; the URL holds plain dates, the route converts them with `dateRangeToInstants` (organization day boundaries, `to` inclusive) | `from?`, `to?` (as parsed from the URL) |
 | `PartyFilter` *(client)* | "Only this supplier / customer" for a page that lists documents to choose from; the URL holds `?supplierId=` / `?customerId=` (`idParam()`) | `label`, `param`, `value?`, `options` (empty hides it) |
+| `SelectFilter` *(client)* | A short fixed list as a filter (status, warehouse, payment, invoicing); `?param=`, "All" removes it | `label`, `param`, `value?`, `options`, `allLabel?`, `required?` |
+| `FilterBar` | The row that holds a page's filters | `children` |
+| `DateFilter` *(client)* | One date as a filter (as-of) | `param`, `label`, `value?` |
+| `StatementTable` | A customer or supplier statement with the backend's running balance | rows, `currency`, `timeZone` |
+| `HubGrid` | The cards of an area's hub page; says "no access" when the user may open none | `orgSlug`, `cards: {href,title,description,icon?}[]`, `what` |
+| `AddressFields` / `ContactFields` | The fields of an address / contact dialog, shared by customer and supplier forms | `form`, `owner` ("customer"/"supplier"), (`typeLabels`, `editing`) |
+| `ProductUnitSelect` *(client, catalog)* | Which unit a document line is in (base unit, or one of the product's conversions) | `organizationId`, `productId`, `baseUomId`, `units`, `value`, `onChange` |
 | `StatusBadge` | Any enum shown as a badge | spread a meta: `{...META[value]}` → `label`, `tone` |
 | `MoneyText` | Every amount | `amount` (decimal string), `currency` (org base currency or null) |
 | `DateTimeText` | Every instant | `instant` (ISO), `timeZone` (org timezone or null → shows UTC) |

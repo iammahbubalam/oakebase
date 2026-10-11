@@ -81,7 +81,7 @@ DEMO_ADMIN_PASSWORD=<same> make demo            # optional demo company "DEMO"
 # Web — from web/
 export PATH=$HOME/.local/bin:$PATH              # pnpm location on the owner's machine
 cp .env.example .env.local                      # OAKEBASE_API_URL only, no secrets
-pnpm install && pnpm dev                        # :3000, sign in as admin
+pnpm install && pnpm dev -p 3001                  # :3001 (or `make dev` from the repo root), sign in as admin
 ```
 
 - Store the throwaway admin password in **`web/e2e/.auth/throwaway-admin.pw`** (git-ignored) so the
@@ -241,7 +241,7 @@ Reference implementations to read first:
 9. `server.ts` / `index.ts` of the area export the loader / the page; route `page.tsx` = the
    customers route shape (`attempt(loadWorkspace)` → `parseSearchParams` → `attempt(loadXxxScreen)`
    → `ErrorState` or the page). Add `export const metadata = { title }`.
-10. `manifest.ts`: set `ready: true` on the menu entry.
+10. `manifest.ts`: add the menu entry (href, label, icon, permission, description).
 
 ### R2 — Small master data (≤ ~6 fields): list + dialog
 
