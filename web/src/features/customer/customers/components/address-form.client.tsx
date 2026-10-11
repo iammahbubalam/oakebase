@@ -4,13 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { CheckboxField } from "@/components/patterns/checkbox-field";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
-import { FormField } from "@/components/patterns/form-field";
+import { AddressFields } from "@/components/patterns/party/address-fields";
 import { StaleBanner } from "@/components/patterns/stale-banner";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { customersKeys } from "../keys";
 import { ADDRESS_TYPE_LABELS, type CustomerAddressRow } from "../mappers";
@@ -51,7 +48,6 @@ export function AddressForm({ organizationId, customerId, initial, onDone }: Add
       onDone?.();
     },
   });
-  const { errors } = form.formState;
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4">
@@ -69,43 +65,11 @@ export function AddressForm({ organizationId, customerId, initial, onDone }: Add
       )}
       <FormError error={formError} messages={messages} />
 
-      <FormField label="Address type" required error={errors.addressType?.message}>
-        {(field) => (
-          <Select {...field} autoFocus={!initial} {...form.register("addressType")}>
-            {Object.entries(ADDRESS_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </FormField>
-
-      <FormField label="Line 1" error={errors.line1?.message}>
-        {(field) => <Input {...field} autoFocus={Boolean(initial)} {...form.register("line1")} />}
-      </FormField>
-
-      <FormField label="Line 2" error={errors.line2?.message}>
-        {(field) => <Input {...field} {...form.register("line2")} />}
-      </FormField>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="City" error={errors.city?.message}>
-          {(field) => <Input {...field} {...form.register("city")} />}
-        </FormField>
-        <FormField label="District" error={errors.district?.message}>
-          {(field) => <Input {...field} {...form.register("district")} />}
-        </FormField>
-      </div>
-
-      <FormField label="Postal code" error={errors.postalCode?.message}>
-        {(field) => <Input {...field} className="font-mono sm:w-48" {...form.register("postalCode")} />}
-      </FormField>
-
-      <CheckboxField
-        label="Default address"
-        hint="Used as the default address for this customer."
-        {...form.register("isDefault")}
+      <AddressFields
+        form={form}
+        owner="customer"
+        typeLabels={ADDRESS_TYPE_LABELS}
+        editing={Boolean(initial)}
       />
 
       <FormActions

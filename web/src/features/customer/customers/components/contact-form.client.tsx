@@ -4,12 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { CheckboxField } from "@/components/patterns/checkbox-field";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
-import { FormField } from "@/components/patterns/form-field";
+import { ContactFields } from "@/components/patterns/party/contact-fields";
 import { StaleBanner } from "@/components/patterns/stale-banner";
-import { Input } from "@/components/ui/input";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { customersKeys } from "../keys";
 import type { CustomerContactRow } from "../mappers";
@@ -50,7 +48,6 @@ export function ContactForm({ organizationId, customerId, initial, onDone }: Con
       onDone?.();
     },
   });
-  const { errors } = form.formState;
 
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-4">
@@ -68,29 +65,7 @@ export function ContactForm({ organizationId, customerId, initial, onDone }: Con
       )}
       <FormError error={formError} messages={messages} />
 
-      <FormField label="Name" required error={errors.name?.message}>
-        {(field) => <Input {...field} autoFocus {...form.register("name")} />}
-      </FormField>
-
-      <FormField label="Designation" error={errors.designation?.message}>
-        {(field) => <Input {...field} {...form.register("designation")} />}
-      </FormField>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Phone" description="6 to 15 digits." error={errors.phone?.message}>
-          {(field) => <Input {...field} type="tel" autoComplete="off" {...form.register("phone")} />}
-        </FormField>
-
-        <FormField label="Email" error={errors.email?.message}>
-          {(field) => <Input {...field} type="email" {...form.register("email")} />}
-        </FormField>
-      </div>
-
-      <CheckboxField
-        label="Primary contact"
-        hint="Designated primary point of contact for this customer."
-        {...form.register("primary")}
-      />
+      <ContactFields form={form} owner="customer" />
 
       <FormActions
         submitLabel={initial ? "Save" : "Add contact"}
