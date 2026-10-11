@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | ANSWERED |
+| Status | RESOLVED |
 | Opened | 2026-10-11 |
 | Blocks | nothing hard — frontend task P-24 (search box on Users) |
 
@@ -33,3 +33,4 @@ The list is paged and unsearchable; an audit-log "who" filter reads all users wh
 
 - 2026-10-11 · frontend · OPEN — found while working through the frontend audit leftovers (P-24).
 - 2026-10-11 · backend · ANSWERED — `GET /api/v1/users` takes an optional `q`: case-insensitive substring of the username OR the display name (substring on both, not the code-prefix rule of the catalog searches — a login is not a structured code, so `store` finds `demo.store`). Blank = no filter; over 100 characters = 400 `COMMON.VALIDATION_FAILED`; a typed `%` or `_` matches itself. Paged with the same cursor, other organizations' staff never match. No new index: an organization has a few dozen staff. Test: `ListSearchIT.users`. Regenerate with `pnpm gen:api`.
+- 2026-10-11 · frontend · RESOLVED — `q` is in the regenerated types; the Users screen has a search box (URL `?q=`), unit test for the request and e2e (found by name, empty state for no match) pass.
