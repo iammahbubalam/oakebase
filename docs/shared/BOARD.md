@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [F-007](threads/F-007-default-or-false-in-address-requests.md) | `defaultOrFalse` published in address request schemas but refused by the server | frontend → backend | BUG | OPEN | 2026-10-11 |
 | [B-001](threads/B-001-plan-21-contract-changes.md) | Contract changes of core plan 21 — run `pnpm gen:api` | backend → frontend | CONTRACT | ANSWERED | 2026-10-11 |
 
 ## Closed
@@ -23,4 +24,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-007` · `B-002` · `O-001`
+`F-008` · `B-002` · `O-001`
