@@ -119,3 +119,20 @@ test("edit terms, then archive and activate", async ({ page }) => {
   await expect(page.getByText("This customer is archived")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Edit" })).toBeVisible();
 });
+
+test("add an address and a contact to a customer", async ({ page }) => {
+  await page.goto(url("/customers"));
+  await row(page, "RAHIM").getByRole("link", { name: "RAHIM" }).click();
+  await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/);
+
+  await page.getByRole("button", { name: "Add address" }).click();
+  await page.getByRole("dialog").getByLabel("Line 1").fill("7 Park Street");
+  await page.getByRole("dialog").getByLabel("City").fill("Dhaka");
+  await page.getByRole("dialog").getByRole("button", { name: "Add address" }).click();
+  await expect(page.getByText("7 Park Street")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add contact" }).click();
+  await page.getByRole("dialog").getByLabel(/^Name/).fill("Rahim Uddin");
+  await page.getByRole("dialog").getByRole("button", { name: "Add contact" }).click();
+  await expect(page.getByText("Rahim Uddin")).toBeVisible();
+});
