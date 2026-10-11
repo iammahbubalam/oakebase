@@ -289,7 +289,7 @@ the scaffold's design (MASTER_PROMPT §0.1).
   rich rows (several columns per suggestion) or more than a few thousand options.
 - **Date:** 2026-10-10 · **Status:** ACCEPTED — decided while building plan D1, reported to the owner.
 
-## ADR-036 — Document lines use the product's base unit only (D1, D3)
+## ADR-036 — Document lines use the product's base unit only (D1, D3) — SUPERSEDED 2026-10-11: order, quick-sale, PO and direct-purchase forms now offer a unit picker (`ProductUnitSelect`, from the product's conversions; base unit is the default and is never sent as a non-base unit)
 - **Context:** the purchase order and sales order forms need a unit for every line. The backend accepts any unit that has a conversion to the product's base unit (`PRODUCT.CONVERSION_NOT_DEFINED` otherwise), and conversions can be defined (W-032).
 - **Decision:** the forms always use the product's **base unit** and show it next to the quantity. There is no unit picker yet, so "10 cases" is typed as the number of base units.
 - **Why:** it kept the first purchase and sales flows small and correct (no conversion maths in the browser). It is a known gap, not a goal — W-054 and W-062 list "unit" in scope.
