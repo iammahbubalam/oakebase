@@ -66,10 +66,19 @@ export async function loadReceivableInvoice(organizationId: string, id: string):
   return toReceivableInvoice(view);
 }
 
-/** Every invoice still owed, oldest first. */
-export async function loadOpenReceivables(organizationId: string): Promise<ReceivableInvoice[]> {
+/**
+ * Every invoice still owed, oldest first, optionally one customer's. The backend cannot filter by payment status yet
+ * (F-005), so this reads the invoices and keeps the unpaid ones; past the page limit it fails with `WEB.LIST_TOO_LONG`
+ * and the page asks for a customer.
+ */
+export async function loadOpenReceivables(
+  organizationId: string,
+  customerId?: string,
+): Promise<ReceivableInvoice[]> {
   const invoices = await allPages((cursor) =>
-    serverApi.GET("/api/v1/sales-invoices", { params: { query: { organizationId, cursor, limit: 200 } } }),
+    serverApi.GET("/api/v1/sales-invoices", {
+      params: { query: { organizationId, customerId, cursor, limit: 200 } },
+    }),
   );
   return invoices
     .map(toReceivableInvoice)

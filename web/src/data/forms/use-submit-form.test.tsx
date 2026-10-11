@@ -29,6 +29,38 @@ describe("useSubmitForm", () => {
     expect(result.current.state.formError).toBeNull();
   });
 
+  it("a second submit while the first is running is ignored; after it finishes, submitting works again", async () => {
+    let finish!: (value: unknown) => void;
+    const submit = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+    const { result } = setup(submit);
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    await act(async () => {
+      first = result.current.state.onSubmit();
+      second = result.current.state.onSubmit();
+      await Promise.resolve();
+    });
+    expect(submit).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish({ id: "c1" });
+      await Promise.all([first, second]);
+    });
+    submit.mockResolvedValue({ id: "c2" });
+    await act(() => result.current.state.onSubmit());
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed save releases the guard, so the user can try again", async () => {
+    const submit = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(500, { code: "COMMON.UNEXPECTED" }))
+      .mockResolvedValueOnce({ id: "c1" });
+    const { result } = setup(submit);
+    await act(() => result.current.state.onSubmit());
+    await act(() => result.current.state.onSubmit());
+    expect(submit).toHaveBeenCalledTimes(2);
+  });
+
   it("412 → stale, input kept", async () => {
     const { result } = setup(async () =>
       Promise.reject(new ApiError(412, { code: "COMMON.VERSION_CONFLICT" })),

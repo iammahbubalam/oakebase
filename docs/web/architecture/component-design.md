@@ -195,6 +195,8 @@ Import each from its own file (no barrels inside `components/` or `data/`).
 | `LoadMoreFooter` *(client)* | Under a cursor list | `noun`, `hasMore`, `isLoading` ← `isLoadingMore`, `error` ← `loadMoreError`, `lastPageSize`, `onLoadMore` ← `loadMore` (all from `useCursorList`) |
 | `SearchBox` *(client)* | `?q=` search that replaces the URL | `label` (screen reader), `placeholder`, `initial?`, `param = "q"` |
 | `OptionPicker` *(client)* | Type-ahead choice from a long list (suppliers, products); stores the id, shows the label (ADR-035) | `options: {id, label, keys?}[]`, `value` (id or ""), `onChange(id)`, `placeholder?`, `ref?`, FormField wiring |
+| `DateRangeFilter` *(client)* | "From date / To date" pair for a list or ledger; the URL holds plain dates, the route converts them with `dateRangeToInstants` (organization day boundaries, `to` inclusive) | `from?`, `to?` (as parsed from the URL) |
+| `PartyFilter` *(client)* | "Only this supplier / customer" for a page that lists documents to choose from; the URL holds `?supplierId=` / `?customerId=` (`idParam()`) | `label`, `param`, `value?`, `options` (empty hides it) |
 | `StatusBadge` | Any enum shown as a badge | spread a meta: `{...META[value]}` → `label`, `tone` |
 | `MoneyText` | Every amount | `amount` (decimal string), `currency` (org base currency or null) |
 | `DateTimeText` | Every instant | `instant` (ISO), `timeZone` (org timezone or null → shows UTC) |
@@ -224,6 +226,7 @@ Import each from its own file (no barrels inside `components/` or `data/`).
 | `ifMatch(version)` | The `If-Match` header value for master-data `PUT`s |
 | `useSubmitForm({form, submit, fields, errorFields, onSuccess})` | The one submit lifecycle: 412 → `stale`; mapped code → field + focus; `details[]` → fields; rest → `formError` |
 | `data/forms/fields.ts` | `codeField()`, `requiredText(max, msg)`, `optionalText(max)`, `optionalEmail(max)`, `orNone(v)`, `EveryField<T>` |
+| `allPages(fetchPage)` (`data/api/all-pages.ts`) | Read a **bounded** reference list whole (suppliers, products for a picker). Past 25 pages it fails with `WEB.LIST_TOO_LONG` (an `ApiError`, shown by `attempt()` as "narrow the list") — never rely on it for a document history; ask the backend for a filter (F-005) |
 
 ### 5.3 Domain and lib
 
@@ -234,6 +237,9 @@ Import each from its own file (no barrels inside `components/` or `data/`).
 | `formatMoney`, `formatQuantity`, `formatDateTime`, `formatDate` | The only way to show numbers and dates |
 | `parseDecimal`, `addDecimals`, `compareDecimals`, `lineTotal` (`domain/decimal.ts`) | Exact decimal maths (BigInt) for live totals — never a JS `number` for money |
 | `toLocalInput` / `fromLocalInput` (`domain/datetime.ts`) | `<input type="datetime-local">` ⇄ instant in the organization's timezone |
+| `startOfDayInstant` / `endOfDayInstant` / `isCalendarDate` (`domain/datetime.ts`) | A calendar date -> the organization's day boundaries (a range's `from` / inclusive `to`) |
+| `idParam()`, `dateParam()`, `dateRangeToInstants()` (`lib/url/filter-fields.ts`) | URL filters that cannot break a page: strict id/date shapes, then dates -> instants in the route |
+| `sumDecimals`, `subtractDecimals`, `trimDecimal` (`domain/decimal.ts`) | Exact totals and tidy display of decimals |
 | `normalizeCode`, `CODE_PATTERN` (`domain/code.ts`) | The backend's code rule |
 | `LIFECYCLE_STATUS` (`domain/lifecycle-status.ts`) | Active/Archived badge meta |
 | `describe(error)` (`lib/errors/describe.ts`) | User-facing title/body/recovery for any error |

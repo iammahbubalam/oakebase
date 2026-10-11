@@ -8,7 +8,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 
 | Tasks | READY | IN_PROGRESS | REVIEW | BACKLOG | BLOCKED | DONE |
 |---|---|---|---|---|---|---|
-| 86 | 0 | 6 | 59 | 21 | 0 | 0 |
+| 86 | 0 | 8 | 59 | 19 | 0 | 0 |
 
 | ID | Task | System | Priority | Depends on | Status | Files (first) | Tests |
 |---|---|---|---|---|---|---|---|
@@ -37,7 +37,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-022](W-022-confirm-dialog.md) | Confirmation dialog for irreversible business commands | Design system | P0 | W-017 | REVIEW | src/components/patterns/confirm-dialog.client.tsx | Component: focus, Escape, pending disables both buttons |
 | [W-023](W-023-app-shell.md) | App shell, server-first | Application architecture | P0 | W-010, W-011, W-016 | REVIEW | src/components/shell/{sidebar,topbar,active-link,sign-o… | Component: menu filtering from a session fixture |
 | [W-024](W-024-login-page.md) | Login page review | Auth & authorization | P0 | W-006, W-017 | REVIEW | src/app/(auth)/login/* | Component: states |
-| [W-025](W-025-home-page.md) | Home page | Feature modules | P0 | W-023 | BACKLOG | src/app/(app)/[org]/page.tsx | Component: shortcut filtering |
+| [W-025](W-025-home-page.md) | Home page | Feature modules | P0 | W-023 | IN_PROGRESS | src/app/(app)/[org]/page.tsx | Component: shortcut filtering |
 | [W-026](W-026-e2e-harness.md) | End-to-end test harness against the real backend | Quality system | P0 | W-023 | REVIEW | web/playwright.config.ts | This task is the test harness |
 | [W-027](W-027-products-list.md) | Products list (reference feature, part 1) | Feature modules | P1 | W-012, W-014, W-018, W-019, W-021, W-023 | REVIEW | src/app/(app)/[org]/catalog/products/{page,loading}.tsx | Unit: mapper, `productKeys` |
 | [W-028](W-028-product-detail.md) | Product detail | Feature modules | P1 | W-027 | REVIEW | src/app/(app)/[org]/catalog/products/[id]/page.tsx | Unit: mapper |
@@ -82,7 +82,7 @@ All Phase 1 questions are decided (`../decisions.md`, ADR-007 … ADR-027) and a
 | [W-067](W-067-customer-prices.md) | Customer prices | Feature modules | P2 | W-027, W-040 | BACKLOG | src/features/sales/customer-prices/components/* | Component |
 | [W-068](W-068-recurring-templates.md) | Recurring order templates and today's due deliveries | Feature modules | P2 | W-040, W-062 | BACKLOG | src/app/(app)/[org]/sales/templates/** | Unit: slot validation mirror; component: slot editor |
 | [W-069](W-069-customer-statement.md) | Customer statement | Feature modules | P2 | W-065 | BACKLOG | src/app/(app)/[org]/customers/[id]/statement/page.tsx | Mapper |
-| [W-070](W-070-sales-document-lists.md) | Sales document lists (deliveries, invoices, receipts) | Feature modules | P2 | W-063, W-065 | BACKLOG | src/app/(app)/[org]/sales/* | Component |
+| [W-070](W-070-sales-document-lists.md) | Sales document lists (deliveries, invoices, receipts) | Feature modules | P2 | W-063, W-065 | IN_PROGRESS | src/app/(app)/[org]/sales/* | Component |
 | [W-071](W-071-chart-of-accounts.md) | Chart of accounts | Feature modules | P2 | W-027 | BACKLOG | src/app/(app)/[org]/accounting/accounts/** | Unit: tree building from a flat page set |
 | [W-072](W-072-fiscal-calendar.md) | Fiscal years and periods | Feature modules | P2 | W-022 | BACKLOG | src/app/(app)/[org]/accounting/fiscal-years/** | Component |
 | [W-073](W-073-manual-journal.md) | Manual journal entries: post, view, reverse | Feature modules | P2 | W-013, W-022, W-071 | BACKLOG | src/app/(app)/[org]/accounting/journal/** | Component: line editor |

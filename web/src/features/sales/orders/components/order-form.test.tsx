@@ -104,6 +104,39 @@ describe("SalesOrderForm", () => {
     expect(price(1).value).toBe("65");
   });
 
+  it("a late answer for the previous customer never fills the price (audit M-4)", async () => {
+    let answerForShop!: (value: unknown) => void;
+    GET.mockImplementation((_path: string, init: { params: { query: { customerId: string } } }) =>
+      init.params.query.customerId === "c-1"
+        ? new Promise((resolve) => (answerForShop = resolve))
+        : Promise.resolve(ok({ unitPrice: "99.0000", source: "CUSTOMER" })),
+    );
+    renderForm();
+    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    pickProduct(1, "MILK-1L"); // asks for SHOP-1's price — the answer is held back
+    fireEvent.change(customerBox(), { target: { value: "HOTEL-1" } }); // asks for HOTEL-1's — answered at once
+    await waitFor(() => expect(price(1).value).toBe("99"));
+    await act(async () => answerForShop(ok({ unitPrice: "68.0000", source: "CUSTOMER" })));
+    expect(price(1).value).toBe("99"); // SHOP-1's late answer was ignored
+  });
+
+  it("when the new customer has no price, the old customer's price does not linger", async () => {
+    GET.mockImplementation((_path: string, init: { params: { query: { customerId: string } } }) =>
+      Promise.resolve(
+        init.params.query.customerId === "c-1"
+          ? ok({ unitPrice: "68.0000", source: "CUSTOMER" })
+          : refused(400, { code: "SALES.PRICE_REQUIRED", message: "none", correlationId: "c" }),
+      ),
+    );
+    renderForm();
+    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    pickProduct(1, "MILK-1L");
+    await waitFor(() => expect(price(1).value).toBe("68"));
+    fireEvent.change(customerBox(), { target: { value: "HOTEL-1" } });
+    await waitFor(() => expect(price(1).value).toBe(""));
+    expect(await screen.findByText("No price set — enter one")).toBeTruthy();
+  });
+
   it("shows exact line and order totals", async () => {
     GET.mockResolvedValue(ok({ unitPrice: "0.1000", source: "CATALOG" }));
     const { container } = renderForm();

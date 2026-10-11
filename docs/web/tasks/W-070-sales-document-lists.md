@@ -1,7 +1,7 @@
 # W-070 — Sales document lists (deliveries, invoices, receipts)
 
 ## Status
-BACKLOG
+IN_PROGRESS
 
 ## System
 Feature modules
@@ -76,3 +76,6 @@ Deliveries part built in plan D4: list with cursor paging and URL filters parsed
 
 ## Completion notes (plan D5, 2026-10-11)
 Plan D5: sales invoices and customer receipts lists built (cursor paging, URL filters parsed; filter controls still to come). All three sales document lists (deliveries, invoices, receipts) now exist.
+
+## Status note (2026-10-11)
+IN_PROGRESS, not BACKLOG: the deliveries, invoices and receipts lists exist (plans D4, D5). Still open: filter controls (status, dates, customer).

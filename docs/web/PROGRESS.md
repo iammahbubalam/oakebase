@@ -7,10 +7,10 @@ The backend has its own checkpoint (`docs/core/PROGRESS.md`) and its own chat.
 | | |
 |---|---|
 | Current phase | **Phase 2 — building, one task at a time.** Phase 1 decisions are all taken (ADR-007 … ADR-027) and the backend closed every Phase 1 gap (core plans 18 and 19). |
-| Next action | **Whole-app frontend audit done (2026-10-11, `audits/frontend-audit-2026-10-11.md`): not done — 4 HIGH.** Fix order: **E1 filters and E2 tests that can fail (both done, awaiting hand check)** → E3 restore the 12 overwritten task files + doc/HANDBOOK corrections (H-3, L-8) → E4 backend threads for unpaid/uninvoiced filters and billed quantities (H-2, M-1), then bounded choosers → E5 price-suggestion race, base-unit decision, direct-purchase form on the recipe (M-4, M-2, M-7). After that: list filter controls (P-19), customer statement (W-069), quick sale (W-066), customer prices (W-067), templates (W-068), accounting (W-071…). |
+| Next action | **Whole-app frontend audit done (2026-10-11, `audits/frontend-audit-2026-10-11.md`): not done — 4 HIGH.** Fix order: **E1 filters and E2 tests that can fail (both done, awaiting hand check)** → **E3 docs made honest (done)** → **E4 choosers narrowed + backend threads F-005/F-006 (done; closes when the backend ships the filters)** → **E5 price race + direct-purchase form (done)**; base-unit picker (M-2, ADR-036) still open. After that: list filter controls (P-19), customer statement (W-069), quick sale (W-066), customer prices (W-067), templates (W-068), accounting (W-071…). |
 | Last updated | 2026-10-11 |
-| Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-001, F-002, F-003 (`SessionView` has no current-session marker), F-004 (supplier statement has no opening balance). |
-| Build | 2026-10-11 after E2: `pnpm check` ✓ (903 tests, 124 files) · `pnpm build` ✓ · `pnpm e2e` 54 ✓. |
+| Blocked on | Nothing blocks the fixes. Backend threads open in `../shared/BOARD.md`: F-001, F-002, F-003, F-005 (payment-status filter), F-006 (billed quantity) (`SessionView` has no current-session marker), F-004 (supplier statement has no opening balance). |
+| Build | 2026-10-11 after E5: `pnpm check` ✓ (938 tests, 128 files, no lint warnings) · `pnpm build` ✓ · `pnpm e2e` 57 ✓. |
 
 ## Phase status
 

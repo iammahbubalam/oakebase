@@ -289,3 +289,17 @@ the scaffold's design (MASTER_PROMPT §0.1).
   rich rows (several columns per suggestion) or more than a few thousand options.
 - **Date:** 2026-10-10 · **Status:** ACCEPTED — decided while building plan D1, reported to the owner.
 
+## ADR-036 — Document lines use the product's base unit only (D1, D3)
+- **Context:** the purchase order and sales order forms need a unit for every line. The backend accepts any unit that has a conversion to the product's base unit (`PRODUCT.CONVERSION_NOT_DEFINED` otherwise), and conversions can be defined (W-032).
+- **Decision:** the forms always use the product's **base unit** and show it next to the quantity. There is no unit picker yet, so "10 cases" is typed as the number of base units.
+- **Why:** it kept the first purchase and sales flows small and correct (no conversion maths in the browser). It is a known gap, not a goal — W-054 and W-062 list "unit" in scope.
+- **Revisit:** add a unit picker fed by the product's conversions, with the quantity and price converted by the **backend** (never in the browser, no float maths) — audit 2026-10-11 M-2.
+- **Date:** 2026-10-11 · **Status:** ACCEPTED, FOLLOW-UP OPEN — recorded after the audit; it was an undocumented gap before.
+
+## ADR-037 — The sales invoice form sends the unit price explicitly (D5)
+- **Context:** the backend bills a delivery line at the order's exact quoted price when `unitPrice` is omitted, and at the given price when it is sent. The response carries no per-line total, so the UI recomputes the invoice total from quantity × price.
+- **Decision:** the form sends `unitPrice` for every billed line (the order's price, pre-filled and editable) so the total the user sees is the total that is posted.
+- **Consequence:** for an order entered in a non-base unit outside this UI, a price per base unit may not reproduce the quoted total exactly (36 × 8.3333 = 299.9988 instead of 300.0000). Latent today because the UI only enters base-unit lines (ADR-036).
+- **Revisit:** omit `unitPrice` when the user did not change it, and ask the backend to expose the line total — audit 2026-10-11 M-3.
+- **Date:** 2026-10-11 · **Status:** ACCEPTED, FOLLOW-UP OPEN.
+

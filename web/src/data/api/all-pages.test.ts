@@ -26,7 +26,10 @@ describe("allPages — pickers must offer every option, not the first page", () 
 
   it("a list that never ends fails loudly instead of silently cutting the picker off", async () => {
     const get = vi.fn().mockResolvedValue(page([1], "more"));
-    await expect(allPages(get, 3)).rejects.toThrow(/more than 3 pages/);
+    const failure = await allPages(get, 3).catch((e: unknown) => e);
+    // An ApiError, so `attempt()` shows it as a message ("narrow the list") instead of crashing the page.
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ code: "WEB.LIST_TOO_LONG", status: 422 });
     expect(get).toHaveBeenCalledTimes(3);
   });
 

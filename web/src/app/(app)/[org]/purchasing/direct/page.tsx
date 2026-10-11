@@ -1,17 +1,22 @@
+import { ShoppingBasketIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { HydrationBoundary } from "@tanstack/react-query";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DirectPurchasesTable } from "@/features/purchasing";
 import {
   DIRECT_PURCHASE_FILTERS,
+  canDirectPurchase,
   canReadPurchasing,
   loadDirectPurchasesScreen,
 } from "@/features/purchasing/server";
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
+import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Direct Purchases" };
@@ -45,6 +50,17 @@ export default async function DirectPurchasesRoute({
       <PageHeader
         title="Direct purchases"
         description="Goods bought on the spot, without a purchase order."
+        actions={
+          canDirectPurchase(session, organization.id) ? (
+            <Link
+              href={orgPath(organization.slug, "/purchasing/direct/new")}
+              className={buttonVariants({ size: "sm" })}
+            >
+              <ShoppingBasketIcon data-icon="inline-start" />
+              Record direct purchase
+            </Link>
+          ) : null
+        }
       />
       <HydrationBoundary state={state.data}>
         <DirectPurchasesTable

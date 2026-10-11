@@ -106,3 +106,25 @@ test("record direct purchase has a page heading", async ({ page }) => {
   await page.goto(`/${org.slug}/purchasing/direct/new`);
   await expect(page.getByRole("heading", { level: 1, name: "Record direct purchase" })).toBeVisible();
 });
+
+test("the choose-a-document steps can be narrowed to one supplier or customer; a bad id is ignored", async ({
+  page,
+}) => {
+  await page.goto(`/${org.slug}/purchasing/payments/new`);
+  await expect(page.getByRole("heading", { level: 1, name: "Record supplier payment" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Supplier" }).fill("Sylhet Tea Estates");
+  await expect(page).toHaveURL(new RegExp(`supplierId=${supplierId}`));
+  await expect(page.getByText("Nothing is waiting to be paid.")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Supplier" })).toHaveValue("Sylhet Tea Estates");
+
+  for (const path of [
+    "/purchasing/payments/new",
+    "/purchasing/invoices/new",
+    "/sales/invoices/new",
+    "/sales/receipts/new",
+  ]) {
+    await page.goto(`/${org.slug}${path}?supplierId=not-an-id&customerId=nope`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/not accepted|VALIDATION_FAILED|Something went wrong/), path).toHaveCount(0);
+  }
+});

@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
+import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { CustomerReceiptForm, OpenReceivables } from "@/features/sales";
 import { canReceiveMoney, loadOpenReceivables, loadReceivableInvoice } from "@/features/sales/server";
+import { loadCustomerOptions } from "@/features/customer/server";
+import { idParam } from "@/lib/url/filter-fields";
+import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Record customer receipt" };
 
@@ -28,10 +32,20 @@ export default async function NewCustomerReceiptRoute({
 
   const invoiceId = typeof query.invoiceId === "string" ? query.invoiceId : undefined;
   if (!invoiceId) {
-    const invoices = await attempt(() => loadOpenReceivables(organization.id));
+    const { customerId } = parseSearchParams({ customerId: idParam() }, query);
+    const [invoices, partyOptions] = await Promise.all([
+      attempt(() => loadOpenReceivables(organization.id, customerId)),
+      attempt(() => loadCustomerOptions(organization.id)),
+    ]);
     return (
       <>
         <PageHeader title="Record customer receipt" description="Choose the invoice the money is for." />
+        <PartyFilter
+          label="Customer"
+          param="customerId"
+          value={customerId}
+          options={partyOptions.ok ? partyOptions.data.map((p) => ({ id: p.id, label: p.name })) : []}
+        />
         {invoices.ok ? (
           <OpenReceivables
             invoices={invoices.data}

@@ -379,6 +379,8 @@ Only on its second real use. Checklist: `component-design.md` §6.
 | `pkill -f ...` inside a command killed the shell running it (exit 144) | Stop servers by listening port (`ss -ltnp`), never `pkill` |
 | A safety behaviour (organization check in a loader, `invalidates` in a mutation) had no test: removing it left every test green | Prove it with a test that fails without it — `features/org-scope.test.ts` (add the loader to `cases`), `mutation-invalidation.test.ts` (add the expected keys to `STALE_AFTER` for a document write). Guards fail on a new loader/mutation that skips the rule |
 | A wait loop `until grep -q X file` with no timeout ran for hours after the process feeding it was killed | Every wait has a timeout; check the process is alive, or wait on the tool's own completion |
+| A form button disables only after React re-renders, so a double click sent two requests | `useSubmitForm` ignores a submit while one runs (do not add per-form guards); the Idempotency-Key is still the backstop |
+| A finished screen nobody could reach (the direct-purchase form had no link) | Every new route gets a button/link on the page the user is on before it; the e2e journey starts from the list, not from the URL |
 
 ---
 

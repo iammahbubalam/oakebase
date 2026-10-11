@@ -147,3 +147,12 @@ suite("describe", () => {
     expect(describe(null)).toMatchObject({ action: "retry" });
   });
 });
+
+suite("a list that is too long to show whole", () => {
+  it("tells the user to narrow it — it is not a fault and not a retry", () => {
+    const d = describe({ category: "unprocessable", code: "WEB.LIST_TOO_LONG" });
+    expect(d.title).toBe("There are too many to list at once.");
+    expect(d.detail).toMatch(/filter/);
+    expect(d.action).toBe("none");
+  });
+});

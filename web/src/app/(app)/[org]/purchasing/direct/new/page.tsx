@@ -41,6 +41,7 @@ export default async function NewDirectPurchaseRoute({
         organizationId={organization.id}
         orgSlug={organization.slug}
         timeZone={organization.timezone}
+        currency={organization.baseCurrency}
         branches={branches}
         // Only the warehouses this user may buy into (DIRECT_PURCHASE is a warehouse-scope permission).
         warehouses={warehouses.filter((w) => canDirectPurchaseAt(session, organization.id, w.id))}

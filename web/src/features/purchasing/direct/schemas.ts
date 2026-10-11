@@ -3,7 +3,15 @@ import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
-import { formatDecimal, parseDecimal, QUANTITY_SCALE, MONEY_SCALE, compareDecimals } from "@/domain/decimal";
+import {
+  MONEY_SCALE,
+  QUANTITY_SCALE,
+  compareDecimals,
+  formatDecimal,
+  lineTotal,
+  parseDecimal,
+  sumDecimals,
+} from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
@@ -16,39 +24,41 @@ export const DIRECT_PURCHASE_FILTERS = {
 
 type RecordDirectPurchaseRequest = components["schemas"]["RecordDirectPurchaseRequest"];
 
+const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;
+const COST = /^[0-9]+(\.[0-9]{1,4})?$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const optionalDate = (message: string) =>
+  z.optional(z.string().check(z.refine((v) => v.trim() === "" || DATE.test(v.trim()), message)));
+
+/** One product line as typed (every input is text). The unit is the product's base unit. */
 export const directPurchaseLineSchema = z.object({
-  id: z.string(), // Client-side line ID
-  productId: z.string().check(z.minLength(1, "Select product.")),
-  uomId: z.string().check(z.minLength(1, "Select UoM.")),
+  productId: z.string().check(z.minLength(1, "Choose a product.")),
   quantity: z
     .string()
     .check(
       z.refine(
-        (v) => /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
-        "Enter positive quantity.",
+        (v) => QUANTITY.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
+        "Enter a quantity above 0 (up to 6 decimals).",
       ),
     ),
   unitCost: z
     .string()
-    .check(
-      z.refine(
-        (v) =>
-          /^[0-9]+(\.[0-9]{1,4})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) >= 0,
-        "Enter valid unit cost.",
-      ),
-    ),
-  batchNo: optionalText(100),
-  manufacturedOn: optionalText(50),
-  expiresOn: optionalText(50),
+    .check(z.refine((v) => COST.test(v.trim()), "Enter the cost per unit (up to 4 decimals).")),
+  batchNo: optionalText(60),
+  manufacturedOn: optionalDate("Enter a date."),
+  expiresOn: optionalDate("Enter a date."),
 });
 
+export type DirectPurchaseLineValues = z.infer<typeof directPurchaseLineSchema>;
+
 export const directPurchaseFormSchema = z.object({
-  branchId: z.string().check(z.minLength(1, "Select branch.")),
-  warehouseId: z.string().check(z.minLength(1, "Select receiving warehouse.")),
-  supplierId: z.string().check(z.minLength(1, "Select supplier.")),
-  occurredAt: requiredText(50, "Enter business date/time."),
-  memo: optionalText(2000),
-  lines: z.array(directPurchaseLineSchema),
+  branchId: z.string().check(z.minLength(1, "Choose the branch.")),
+  warehouseId: z.string().check(z.minLength(1, "Choose the receiving warehouse.")),
+  supplierId: z.string().check(z.minLength(1, "Choose the supplier.")),
+  occurredAt: requiredText(50, "Enter the purchase date and time."),
+  memo: optionalText(500),
+  lines: z.array(directPurchaseLineSchema).check(z.minLength(1, "Add at least one product.")),
 });
 
 export type DirectPurchaseFormValues = z.infer<typeof directPurchaseFormSchema>;
@@ -65,34 +75,71 @@ export const DIRECT_PURCHASE_FORM_FIELDS = [
 export const DIRECT_PURCHASE_ERROR_FIELDS: Record<string, FieldErrorRule<DirectPurchaseFormValues>> = {
   "PURCHASING.DIRECT_PURCHASE_REQUIRES_ACTIVE_SUPPLIER": {
     field: "supplierId",
-    message: "Direct purchase requires an active supplier.",
+    message: "This supplier is archived or no longer exists. Choose another.",
+  },
+  "PURCHASING.BRANCH_INACTIVE": {
+    field: "branchId",
+    message: "This branch is archived or no longer exists. Choose another.",
+  },
+  "PURCHASING.PRODUCT_INACTIVE": {
+    field: "lines",
+    message: "One of the products is archived or no longer exists. Remove it and try again.",
   },
   "INVENTORY.BATCH_REQUIRED": {
     field: "lines",
-    message: "Batch number is required for batch-tracked products.",
+    message: "A batch-tracked product needs a batch number.",
   },
 };
 
+export const EMPTY_DIRECT_LINE: DirectPurchaseLineValues = {
+  productId: "",
+  quantity: "",
+  unitCost: "",
+  batchNo: "",
+  manufacturedOn: "",
+  expiresOn: "",
+};
+
+/** The form's starting values: the only branch / warehouse is chosen for the user, several are left to choose. */
 export function directPurchaseFormDefaults(
-  branchId: string,
-  warehouseId: string | undefined,
-  supplierId: string | undefined,
+  defaults: { branchId?: string; warehouseId?: string; supplierId?: string },
   timeZone: string | null,
 ): DirectPurchaseFormValues {
   return {
-    branchId,
-    warehouseId: warehouseId ?? "",
-    supplierId: supplierId ?? "",
+    branchId: defaults.branchId ?? "",
+    warehouseId: defaults.warehouseId ?? "",
+    supplierId: defaults.supplierId ?? "",
     occurredAt: nowLocalInput(timeZone),
     memo: "",
-    lines: [],
+    lines: [{ ...EMPTY_DIRECT_LINE }],
   };
 }
 
+/** What one line is worth, exact; `null` while quantity or cost is not a valid number yet. */
+export function directPurchaseLineAmount(
+  line: Pick<DirectPurchaseLineValues, "quantity" | "unitCost">,
+): string | null {
+  if (!QUANTITY.test(line.quantity.trim()) || !COST.test(line.unitCost.trim())) return null;
+  return lineTotal(line.quantity.trim(), line.unitCost.trim());
+}
+
+/** The purchase's total over the lines that have a valid amount so far. */
+export function directPurchaseFormTotal(lines: readonly DirectPurchaseLineValues[]): string {
+  return sumDecimals(
+    lines.flatMap((line) => directPurchaseLineAmount(line) ?? []),
+    MONEY_SCALE,
+  );
+}
+
+/**
+ * The request body. Each line's unit is its product's base unit (`uomOf`); batch details go only for batch-tracked
+ * products (`isBatchTracked`), so a number typed and then abandoned by changing the product is never sent.
+ */
 export function toRecordDirectPurchaseRequest(
   values: DirectPurchaseFormValues,
   organizationId: string,
   timeZone: string | null,
+  products: { uomOf: (productId: string) => string; isBatchTracked: (productId: string) => boolean },
 ): EveryField<RecordDirectPurchaseRequest> {
   return {
     organizationId,
@@ -101,14 +148,17 @@ export function toRecordDirectPurchaseRequest(
     supplierId: values.supplierId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
-    lines: values.lines.map((l) => ({
-      productId: l.productId,
-      uomId: l.uomId,
-      quantity: formatDecimal(parseDecimal(l.quantity, QUANTITY_SCALE), QUANTITY_SCALE),
-      unitCost: formatDecimal(parseDecimal(l.unitCost, MONEY_SCALE), MONEY_SCALE),
-      batchNo: l.batchNo?.trim() || undefined,
-      manufacturedOn: l.manufacturedOn?.trim() || undefined,
-      expiresOn: l.expiresOn?.trim() || undefined,
-    })),
+    lines: values.lines.map((line) => {
+      const tracked = products.isBatchTracked(line.productId);
+      return {
+        productId: line.productId,
+        uomId: products.uomOf(line.productId),
+        quantity: formatDecimal(parseDecimal(line.quantity, QUANTITY_SCALE), QUANTITY_SCALE),
+        unitCost: formatDecimal(parseDecimal(line.unitCost, MONEY_SCALE), MONEY_SCALE),
+        batchNo: tracked ? line.batchNo?.trim() || undefined : undefined,
+        manufacturedOn: tracked ? line.manufacturedOn?.trim() || undefined : undefined,
+        expiresOn: tracked ? line.expiresOn?.trim() || undefined : undefined,
+      };
+    }),
   };
 }

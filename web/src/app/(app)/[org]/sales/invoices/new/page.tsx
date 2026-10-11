@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
+import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DeliveriesToInvoice, SalesInvoiceForm } from "@/features/sales";
@@ -11,6 +12,9 @@ import {
   loadInvoiceContext,
   loadInvoiceableDeliveries,
 } from "@/features/sales/server";
+import { loadCustomerOptions } from "@/features/customer/server";
+import { idParam } from "@/lib/url/filter-fields";
+import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Record sales invoice" };
 
@@ -33,10 +37,20 @@ export default async function NewSalesInvoiceRoute({
 
   const deliveryId = typeof query.deliveryId === "string" ? query.deliveryId : undefined;
   if (!deliveryId) {
-    const deliveries = await attempt(() => loadInvoiceableDeliveries(organization.id));
+    const { customerId } = parseSearchParams({ customerId: idParam() }, query);
+    const [deliveries, partyOptions] = await Promise.all([
+      attempt(() => loadInvoiceableDeliveries(organization.id, customerId)),
+      attempt(() => loadCustomerOptions(organization.id)),
+    ]);
     return (
       <>
         <PageHeader title="Record sales invoice" description="Choose the delivery the invoice is for." />
+        <PartyFilter
+          label="Customer"
+          param="customerId"
+          value={customerId}
+          options={partyOptions.ok ? partyOptions.data.map((p) => ({ id: p.id, label: p.name })) : []}
+        />
         {deliveries.ok ? (
           <DeliveriesToInvoice
             deliveries={deliveries.data}

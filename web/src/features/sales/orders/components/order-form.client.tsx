@@ -104,10 +104,17 @@ export function SalesOrderForm({
       product.baseUomId,
     ).catch(() => null);
     const current = form.getValues(`lines.${index}`);
-    // The row may have changed while we waited: only fill what is still the same product and untouched.
-    // RHF marks every appended row dirty, so "typed by hand" is tracked explicitly in `priceSource`.
-    if (current?.productId !== productId || current.priceSource === "TYPED") return;
-    if (suggestion) form.setValue(`lines.${index}.unitPrice`, trimDecimal(suggestion.unitPrice));
+    // The row or the customer may have changed while we waited: an answer for the previous customer or product is
+    // stale and must not fill anything (audit 2026-10-11 M-4). RHF marks every appended row dirty, so "typed by hand"
+    // is tracked explicitly in `priceSource`.
+    if (current?.productId !== productId || form.getValues("customerId") !== customerId) return;
+    if (current.priceSource === "TYPED") return;
+    if (suggestion) {
+      form.setValue(`lines.${index}.unitPrice`, trimDecimal(suggestion.unitPrice));
+    } else if (current.priceSource === "CUSTOMER" || current.priceSource === "CATALOG") {
+      // The earlier suggestion no longer applies and nothing replaces it: do not leave a price nobody chose.
+      form.setValue(`lines.${index}.unitPrice`, "");
+    }
     form.setValue(`lines.${index}.priceSource`, suggestion?.source ?? "NONE");
   }
 

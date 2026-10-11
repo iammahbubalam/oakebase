@@ -35,6 +35,9 @@ export type ErrorDescription = {
 
 const SERVER_FAULT = "Something went wrong on our side.";
 
+/** Raised by `allPages` when a list does not end within its page limit: not a fault, the list needs narrowing. */
+export const LIST_TOO_LONG = "WEB.LIST_TOO_LONG";
+
 /**
  * Turns an error into what the user sees and how they recover — the table in
  * docs/web/architecture/errors-and-recovery.md, row by row. Pure: no React, no side effects.
@@ -45,6 +48,14 @@ export function describe(error: unknown): ErrorDescription {
     return { title: "Something went wrong.", action: "retry", showCorrelationId: false };
   }
   const { category, code, message } = error;
+  if (code === LIST_TOO_LONG) {
+    return {
+      title: "There are too many to list at once.",
+      detail: "Narrow the list with the supplier or customer filter.",
+      action: "none",
+      showCorrelationId: false,
+    };
+  }
   switch (category) {
     case "network":
       return {

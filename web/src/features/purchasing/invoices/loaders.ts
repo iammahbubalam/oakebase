@@ -86,10 +86,19 @@ export async function loadInvoiceContext(
   return toInvoiceableReceipt(view);
 }
 
-/** Receipts that can be invoiced, newest first (reversals are left out). Whether one is already billed is the backend's call. */
-export async function loadInvoiceableReceipts(organizationId: string): Promise<InvoiceableReceipt[]> {
+/**
+ * Receipts that can be invoiced, newest first (reversals are left out), optionally one supplier's. Whether one is
+ * already billed is the backend's call (F-006). Without a supplier this reads every receipt — a list that is too long
+ * fails with `WEB.LIST_TOO_LONG` and the page asks for a supplier.
+ */
+export async function loadInvoiceableReceipts(
+  organizationId: string,
+  supplierId?: string,
+): Promise<InvoiceableReceipt[]> {
   const receipts = await allPages((cursor) =>
-    serverApi.GET("/api/v1/goods-receipts", { params: { query: { organizationId, cursor, limit: 200 } } }),
+    serverApi.GET("/api/v1/goods-receipts", {
+      params: { query: { organizationId, supplierId, cursor, limit: 200 } },
+    }),
   );
   return receipts
     .filter((receipt) => !receipt.reversalOfId)
