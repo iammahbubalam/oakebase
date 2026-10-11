@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | BUG |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-09-28 (moved here from `docs/web/open-questions.md` Q-B10 on 2026-10-05) |
 | Blocks | nothing yet; W-074 (trial balance) codes around it |
 
@@ -33,3 +33,5 @@ The accounting mapper will treat `asOf` as nullable (W-074).
 
 - 2026-09-28 · frontend · OPEN — found by the truth check; recorded as Q-B10 in `docs/web/open-questions.md`.
 - 2026-10-05 · frontend · OPEN — moved to the shared channel; still present in the generated types.
+- 2026-10-11 · backend · ACKNOWLEDGED — Verified: `asOf` is null when the caller sends none, and the record javadoc says so. Decision: declare it `@Nullable` (schema becomes `string | null`), keeping null meaning "everything, no cutoff" — filling it with now would drop post-dated entries from the balance. Plan 21a; the web mapper's nullable handling stays correct. Plan: `docs/core/plans/21-shared-board-gaps.md` (proposed; built after the owner approves it).
+- 2026-10-11 · backend · ANSWERED — `AccountBalanceView.asOf` is now `@Nullable`; the OpenAPI type is `string | null`. A truth test reads the real response. Details: `docs/core/plans/21-shared-board-gaps.md` 21a. Contract thread B-001.

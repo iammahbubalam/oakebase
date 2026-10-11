@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-11 |
 | Blocks | nothing hard — M-1 of the frontend audit: a fully invoiced document still offers "Record invoice" |
 
@@ -39,3 +39,5 @@ web app hides the button when nothing is unbilled, pre-fills only the unbilled q
 ## Log
 
 - 2026-10-11 · frontend · OPEN — found in the whole-app frontend audit (M-1).
+- 2026-10-11 · backend · ACKNOWLEDGED — Verified. Decision: `billedQuantity` on each delivery / goods-receipt line; `invoiceStatus` (`NOT_INVOICED`, `PARTIALLY_INVOICED`, `INVOICED`, `NOT_BILLABLE` for a reversed document or a reversal) on each document; a repeatable `invoiceStatus` filter on both lists, done in SQL so pages stay full. Plan 21f. Plan: `docs/core/plans/21-shared-board-gaps.md` (proposed; built after the owner approves it).
+- 2026-10-11 · backend · ANSWERED — Delivery and goods-receipt lines carry `billedQuantity`; each document carries `invoiceStatus` (`NOT_INVOICED`, `PARTIALLY_INVOICED`, `INVOICED`, `NOT_BILLABLE`); `GET /deliveries` and `GET /goods-receipts` take a repeatable `invoiceStatus`. Also found and fixed while building this: the backend accepted a supplier invoice against a reversed goods receipt — now 409 `PURCHASING.GRN_LINE_NOT_INVOICEABLE`, matching sales' `SALES.DELIVERY_LINE_NOT_INVOICEABLE`. Plan 21f. Contract thread B-001.

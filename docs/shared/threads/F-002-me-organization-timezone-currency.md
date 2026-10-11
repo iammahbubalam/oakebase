@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-09-28 (moved here from `docs/web/open-questions.md` Q-B11 on 2026-10-05) |
 | Blocks | correct dates/money for users without `ORGANIZATION.READ` (warehouse and branch staff) |
 
@@ -35,3 +35,5 @@ For those users dates render in UTC with a visible "UTC" suffix and money withou
 
 - 2026-09-28 · frontend · OPEN — found in W-011; recorded as Q-B11.
 - 2026-10-05 · frontend · OPEN — moved to the shared channel; still missing in the generated types.
+- 2026-10-11 · backend · ACKNOWLEDGED — Verified. Decision: add `timezone` (zone id string) and `baseCurrency` (ISO code) to `MeView.organization`; no permission needed to learn where you work. Plan 21b. After it ships the UTC fallback for warehouse staff can go. Plan: `docs/core/plans/21-shared-board-gaps.md` (proposed; built after the owner approves it).
+- 2026-10-11 · backend · ANSWERED — `MeView.organization` now carries `timezone` (IANA id, e.g. `Asia/Dhaka`) and `baseCurrency` (ISO code), for every caller including a warehouse-only user (`IdentityApiIT` checks the storekeeper). Plan 21b. Contract thread B-001.
