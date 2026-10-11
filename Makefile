@@ -4,7 +4,7 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: help env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
+.PHONY: help credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
         logs-prod-be logs-prod-fe be-dev be-prod fe-dev fe-prod db-create db-create-dev db-create-prod db-backup \
         db-restore db-drop psql-dev psql-prod rebuild up-db web-check demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
@@ -259,3 +259,10 @@ db-drop: ## DELETE a database (asks you to type its name): make db-drop ENV=dev|
 
 web-check: ## Web quality gates: lint, types, unit tests, format, API contract
 	cd web && pnpm check
+
+credentials: ## Print the web logins and database passwords of both stacks (read from env/*.env)
+	@for e in dev prod; do \
+		. ./env/backend.$$e.env; . ./env/web.$$e.env; \
+		echo "$$e  web http://localhost:$$WEB_PORT   login $$BOOTSTRAP_ADMIN_USERNAME / $$BOOTSTRAP_ADMIN_PASSWORD"; \
+		echo "$$e  api http://localhost:$$SERVER_PORT   db $$POSTGRES_DB   user $${DB_USERNAME:-$$POSTGRES_USER} / $${DB_PASSWORD:-$$POSTGRES_PASSWORD}"; \
+	done

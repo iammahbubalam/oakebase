@@ -47,3 +47,4 @@ scripts/demo/.demo-state.json
 env/*.env
 .run/
 backups/
+env/credentials.txt
