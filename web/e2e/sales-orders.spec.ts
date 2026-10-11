@@ -12,6 +12,8 @@ let org: { id: string; slug: string };
 let order: { id: string; orderNo: string };
 const riceCode = uniqueCode("RICE");
 const milkCode = uniqueCode("MILK");
+const caseCode = uniqueCode("CASE");
+const caseUnit = uniqueCode("CS");
 
 test.beforeAll(async () => {
   backend = await Backend.signedIn();
@@ -30,6 +32,9 @@ test.beforeAll(async () => {
   const rice = await backend.createProduct(org.id, { code: riceCode, name: "Rice 5 kg", baseUomId: uom.id });
   await backend.setProductPrice(org.id, rice.id, "70");
   await backend.createProduct(org.id, { code: milkCode, name: "Milk 1 L", baseUomId: uom.id }); // no price set
+  const caseUom = await backend.createUom(org.id, caseUnit, "Carton");
+  const soda = await backend.createProduct(org.id, { code: caseCode, name: "Soda", baseUomId: uom.id });
+  await backend.createConversion(soda.id, caseUom.id, uom.id, "12");
   const created = await backend.createSalesOrder({
     organizationId: org.id,
     branchId: branch.id,
@@ -117,4 +122,20 @@ test("create an order through the form: the list price is suggested; a product w
   await page.getByLabel(/^Unit price/).fill("15");
   await page.getByRole("button", { name: "Save price" }).click();
   await expect(page.getByText("৳240.00").first()).toBeVisible(); // 3 × 70 + 2 × 15
+});
+
+test("a product sold by the carton: the unit is chosen on the line and kept on the saved order", async ({
+  page,
+}) => {
+  await page.goto(`/${org.slug}/sales/orders/new`);
+  await page.getByRole("combobox", { name: /^Customer/ }).fill("Test Shop");
+  const line1 = page.getByRole("group", { name: "Line 1" });
+  await line1.getByRole("combobox", { name: "Product" }).fill(caseCode);
+  await line1.getByLabel("Unit of line 1").selectOption({ index: 1 });
+  await line1.getByLabel("Quantity").fill("2");
+  await line1.getByLabel("Unit price").fill("500");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.waitForURL(/\/sales\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(caseUnit).first()).toBeVisible();
+  await expect(page.getByText("৳1,000.00").first()).toBeVisible();
 });

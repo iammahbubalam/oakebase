@@ -130,7 +130,12 @@ export class Backend {
 
   /** The catalog (list) price of a product — what the sales order form suggests when the customer has none. */
   /** 1 `fromUomId` = `factor` × `toUomId` (a case is 12 pieces). */
-  async createConversion(productId: string, fromUomId: string, toUomId: string, factor: string): Promise<void> {
+  async createConversion(
+    productId: string,
+    fromUomId: string,
+    toUomId: string,
+    factor: string,
+  ): Promise<void> {
     await this.post(`/api/v1/products/${productId}/conversions`, { fromUomId, toUomId, factor });
   }
 
