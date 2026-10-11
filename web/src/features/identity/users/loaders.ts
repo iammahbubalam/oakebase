@@ -5,25 +5,30 @@ import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
 import { usersKeys } from "./keys";
+import type { UserFilters } from "./schemas";
 import { toUserDetail, toUserRow, type UserRow } from "./mappers";
 
 async function loadUsersPage(
   organizationId: string,
+  filters: UserFilters,
   cursor: string | undefined,
   limit: number,
 ): Promise<CursorPage<UserRow>> {
   const page = await unwrap(
     serverApi.GET("/api/v1/users", {
-      params: { query: { organizationId, cursor, limit } },
+      params: { query: { organizationId, q: filters.q, cursor, limit } },
     }),
   );
   return { items: page.items.map(toUserRow), nextCursor: page.nextCursor };
 }
 
-export async function loadUsersScreen(organizationId: string): Promise<DehydratedState> {
+export async function loadUsersScreen(
+  organizationId: string,
+  filters: UserFilters,
+): Promise<DehydratedState> {
   return prefetched((client) =>
-    prefetchCursorList(client, usersKeys.list(organizationId), (cursor, limit) =>
-      loadUsersPage(organizationId, cursor, limit),
+    prefetchCursorList(client, usersKeys.list(organizationId, filters), (cursor, limit) =>
+      loadUsersPage(organizationId, filters, cursor, limit),
     ),
   );
 }

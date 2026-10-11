@@ -196,13 +196,9 @@ export function customerAddressFormDefaults(address?: CustomerAddressRow | null)
 type CreateCustomerAddressRequest = components["schemas"]["CreateCustomerAddressRequest"];
 type UpdateCustomerAddressRequest = components["schemas"]["UpdateCustomerAddressRequest"];
 
-/**
- * `defaultOrFalse` is a getter the backend published in its OpenAPI by mistake; sending it is refused as
- * "the request could not be read" (thread F-007), so it is left out.
- */
 export function toCustomerAddressRequest(
   values: CustomerAddressFormValues,
-): EveryField<Omit<CreateCustomerAddressRequest & UpdateCustomerAddressRequest, "defaultOrFalse">> {
+): EveryField<CreateCustomerAddressRequest & UpdateCustomerAddressRequest> {
   return {
     addressType: values.addressType,
     address: {

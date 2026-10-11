@@ -6,6 +6,12 @@ import type { components } from "@/generated/schema";
 type CreateUserRequest = components["schemas"]["CreateUserRequest"];
 type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"];
 
+export const USER_FILTERS = {
+  q: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(100))),
+};
+
+export type UserFilters = { q?: string };
+
 export const createUserSchema = z.object({
   username: z.string().check(z.trim(), z.minLength(3, "Enter at least 3 characters."), z.maxLength(50)),
   displayName: requiredText(200, "Enter a display name."),

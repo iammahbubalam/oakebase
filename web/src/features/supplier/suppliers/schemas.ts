@@ -236,13 +236,9 @@ export function supplierAddressFormDefaults(address?: SupplierAddressRow | null)
 type CreateSupplierAddressRequest = components["schemas"]["CreateSupplierAddressRequest"];
 type UpdateSupplierAddressRequest = components["schemas"]["UpdateSupplierAddressRequest"];
 
-/**
- * `defaultOrFalse` is a getter the backend published in its OpenAPI by mistake; sending it is refused as
- * "the request could not be read" (thread F-007), so it is left out.
- */
 export function toSupplierAddressRequest(
   values: SupplierAddressFormValues,
-): EveryField<Omit<CreateSupplierAddressRequest & UpdateSupplierAddressRequest, "defaultOrFalse">> {
+): EveryField<CreateSupplierAddressRequest & UpdateSupplierAddressRequest> {
   return {
     addressType: values.addressType,
     address: {

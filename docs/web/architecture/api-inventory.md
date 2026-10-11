@@ -74,7 +74,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/me/sessions` | `getMeSessions` | 200 | `array of SessionView` | signed in | — | — |
 | DELETE | `/api/v1/me/sessions/{id}` | `deleteMeSessionsById` | 204 | `—` | signed in | — | — |
 | POST | `/api/v1/users/{accountId}/revoke-sessions?organizationId*` | `postUsersByAccountIdRevokeSessions` | 200 | `RevocationView` | IDENTITY.SESSION_REVOKE @ organization | — | — |
-| GET | `/api/v1/users?organizationId*&cursor&limit` | `getUsers` | 200 | `CursorPageUserView` | IDENTITY.USER_READ @ organization | — | — |
+| GET | `/api/v1/users?organizationId*&q&cursor&limit` | `getUsers` | 200 | `CursorPageUserView` | IDENTITY.USER_READ @ organization | — | — |
 | GET | `/api/v1/users/{id}?organizationId*` | `getUsersById` | 200 | `UserView` | IDENTITY.USER_READ @ organization | — | — |
 | POST | `/api/v1/users?organizationId*` | `postUsers` | 201 | `UserView` | IDENTITY.USER_MANAGE @ organization | optional | — |
 | POST | `/api/v1/users/{id}/password?organizationId*` | `postUsersByIdPassword` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |

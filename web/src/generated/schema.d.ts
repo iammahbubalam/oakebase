@@ -2273,7 +2273,6 @@ export interface components {
       addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
       address?: components["schemas"]["Address"];
       isDefault?: boolean;
-      defaultOrFalse?: boolean;
     };
     SupplierAddressView: {
       /** Format: uuid */
@@ -2757,7 +2756,6 @@ export interface components {
       addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
       address?: components["schemas"]["Address"];
       isDefault?: boolean;
-      defaultOrFalse?: boolean;
     };
     CustomerAddressView: {
       /** Format: uuid */
@@ -3018,7 +3016,6 @@ export interface components {
       addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
       address?: components["schemas"]["Address"];
       isDefault?: boolean;
-      defaultOrFalse?: boolean;
     };
     RecordSupplierPaymentRequest: {
       /** Format: uuid */
@@ -4125,7 +4122,6 @@ export interface components {
       addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
       address?: components["schemas"]["Address"];
       isDefault?: boolean;
-      defaultOrFalse?: boolean;
     };
     RecordCustomerReceiptRequest: {
       /** Format: uuid */
@@ -9273,6 +9269,7 @@ export interface operations {
     parameters: {
       query: {
         organizationId: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };

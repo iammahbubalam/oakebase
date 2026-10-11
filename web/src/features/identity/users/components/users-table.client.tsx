@@ -11,22 +11,28 @@ import { useCursorList } from "@/data/query/cursor-list";
 import { orgPath } from "@/lib/url/org-path";
 import { fetchUsersPage } from "../queries";
 import { usersKeys } from "../keys";
+import type { UserFilters } from "../schemas";
 import { USER_STATUS } from "../status";
 
 export function UsersTable({
   organizationId,
   orgSlug,
   timeZone,
+  filters,
 }: {
   organizationId: string;
   orgSlug: string;
   timeZone: string;
+  filters: UserFilters;
 }) {
-  const list = useCursorList(usersKeys.list(organizationId), fetchUsersPage(organizationId));
+  const list = useCursorList(
+    usersKeys.list(organizationId, filters),
+    fetchUsersPage(organizationId, filters),
+  );
 
   if (list.error) return <ErrorState error={list.error} />;
   if (!list.isLoadingFirstPage && list.rows.length === 0) {
-    return <EmptyState title="No users found" />;
+    return <EmptyState title={filters.q ? "No user matches that search" : "No users found"} />;
   }
 
   return (

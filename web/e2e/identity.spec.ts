@@ -41,6 +41,15 @@ test("create a user: a short password is refused, then it works and the user is 
   await expect(page.getByRole("table").getByText(username)).toBeVisible();
 });
 
+test("the users list finds a user by name or username", async ({ page }) => {
+  await page.goto(url("/users"));
+  const search = page.getByRole("searchbox", { name: "Search users by username or name" });
+  await search.fill("Nadia");
+  await expect(page.getByRole("table").getByText(username)).toBeVisible();
+  await search.fill("nobody-has-this-name");
+  await expect(page.getByText("No user matches that search")).toBeVisible();
+});
+
 test("a username that is taken is refused and the typed values stay", async ({ page }) => {
   await page.goto(url("/users/new"));
   await page.getByLabel(/^Username/).fill(username);

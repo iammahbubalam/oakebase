@@ -5640,6 +5640,14 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -25320,9 +25328,6 @@
           },
           "isDefault": {
             "type": "boolean"
-          },
-          "defaultOrFalse": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -26989,9 +26994,6 @@
           },
           "isDefault": {
             "type": "boolean"
-          },
-          "defaultOrFalse": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -27789,9 +27791,6 @@
             "$ref": "#/components/schemas/Address"
           },
           "isDefault": {
-            "type": "boolean"
-          },
-          "defaultOrFalse": {
             "type": "boolean"
           }
         },
@@ -30871,9 +30870,6 @@
             "$ref": "#/components/schemas/Address"
           },
           "isDefault": {
-            "type": "boolean"
-          },
-          "defaultOrFalse": {
             "type": "boolean"
           }
         },
