@@ -1,5 +1,6 @@
 "use client"; // batches list subscribes to cursor pagination and handles inactive filter toggling
 
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { useState } from "react";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
@@ -22,6 +23,8 @@ export function BatchesList({ organizationId, productId, canAdjust }: BatchesLis
     batchesKeys.list(organizationId, productId, includeInactive),
     fetchBatchesPage(productId, includeInactive),
   );
+
+  if (list.error) return <ErrorState error={list.error} />;
 
   return (
     <div className="space-y-4">

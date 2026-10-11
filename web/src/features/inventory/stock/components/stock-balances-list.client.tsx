@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { MoneyText } from "@/components/patterns/money-text";
@@ -27,6 +28,8 @@ export function StockBalancesList({
     stocksKeys.list(organizationId, warehouseId, filters),
     fetchStockBalancesPage(organizationId, warehouseId, filters),
   );
+
+  if (list.error) return <ErrorState error={list.error} />;
 
   if (!list.isLoadingFirstPage && list.rows.length === 0) {
     return (

@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
@@ -17,16 +18,14 @@ import type { ReceivableLine } from "./mappers";
 
 type ReceiveGoodsRequest = components["schemas"]["ReceiveGoodsRequest"];
 
-const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
-
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const RECEIPT_FILTERS = {
-  branchId: filterText(),
-  warehouseId: filterText(),
-  supplierId: filterText(),
-  purchaseOrderId: filterText(),
-  from: filterText(),
-  to: filterText(),
+  branchId: idParam(),
+  warehouseId: idParam(),
+  supplierId: idParam(),
+  purchaseOrderId: idParam(),
+  from: dateParam(),
+  to: dateParam(),
 };
 
 const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;

@@ -76,9 +76,13 @@ describe("deliver form", () => {
 describe("deliveries URL filters", () => {
   it("accept the backend's filters and nothing else; malformed reads as not set", () => {
     expect(
-      parseSearchParams(DELIVERY_FILTERS, { salesOrderId: "so-1", from: "2026-10-01", other: "x" }),
+      parseSearchParams(DELIVERY_FILTERS, {
+        salesOrderId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
+        from: "2026-10-01",
+        other: "x",
+      }),
     ).toEqual({
-      salesOrderId: "so-1",
+      salesOrderId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
       from: "2026-10-01",
     });
     expect(parseSearchParams(DELIVERY_FILTERS, {})).toEqual({});

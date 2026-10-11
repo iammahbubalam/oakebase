@@ -1,12 +1,11 @@
 import * as z from "zod/mini";
-
-const text = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
+import { idParam } from "@/lib/url/filter-fields";
 
 /** The URL parameters of stock on hand (rule D4). `includeEmpty` is "true" or not set. */
 export const STOCK_FILTERS = {
-  warehouseId: text(),
-  productId: text(),
-  batchId: text(),
+  warehouseId: idParam(),
+  productId: idParam(),
+  batchId: idParam(),
   includeEmpty: z.optional(z.enum(["true"])),
 };
 

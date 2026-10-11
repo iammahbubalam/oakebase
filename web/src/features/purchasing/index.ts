@@ -26,5 +26,6 @@ export { DirectPurchaseForm } from "./direct/components/direct-purchase-form.cli
 export { useCreateDirectPurchase } from "./direct/mutations";
 
 export { SupplierStatementTable } from "./statement/components/statement-table";
+export { StatementFiltersForm } from "./statement/components/statement-filters.client";
 export { ReceiveForm } from "./receipts/components/receive-form.client";
 export { ReceivableOrders } from "./receipts/components/receivable-orders";

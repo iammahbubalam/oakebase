@@ -16,6 +16,7 @@ import {
   loadSalesInvoicesScreen,
 } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Sales invoices" };
@@ -33,7 +34,7 @@ export default async function SalesinvoicesRoute({
     return <NoPermission what="viewing sales invoices" />;
   }
 
-  const filters = parseSearchParams(SALES_INVOICE_FILTERS, raw);
+  const filters = dateRangeToInstants(parseSearchParams(SALES_INVOICE_FILTERS, raw), organization.timezone);
   const state = await attempt(() => loadSalesInvoicesScreen(organization.id, filters));
   if (!state.ok) {
     return (

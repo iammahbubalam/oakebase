@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
@@ -17,14 +18,12 @@ import type { InvoiceableLine } from "./mappers";
 
 type RecordSalesInvoiceRequest = components["schemas"]["RecordSalesInvoiceRequest"];
 
-const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
-
 /** The URL parameters of the sales invoices list (rule D4). A malformed value reads as "not set". */
 export const SALES_INVOICE_FILTERS = {
-  branchId: filterText(),
-  customerId: filterText(),
-  from: filterText(),
-  to: filterText(),
+  branchId: idParam(),
+  customerId: idParam(),
+  from: dateParam(),
+  to: dateParam(),
 };
 
 export type SalesInvoiceFilters = { branchId?: string; customerId?: string; from?: string; to?: string };

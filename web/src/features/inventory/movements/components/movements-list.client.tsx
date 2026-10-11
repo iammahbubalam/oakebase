@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorState } from "@/components/patterns/error-state.client";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
@@ -23,6 +24,8 @@ export function MovementsList({ organizationId, warehouseId, filters, timeZone }
     movementsKeys.list(organizationId, warehouseId, filters),
     fetchMovementsPage(organizationId, warehouseId, filters),
   );
+
+  if (list.error) return <ErrorState error={list.error} />;
 
   if (!list.isLoadingFirstPage && list.rows.length === 0) {
     return (

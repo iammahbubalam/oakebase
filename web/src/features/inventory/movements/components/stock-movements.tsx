@@ -1,5 +1,7 @@
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import Link from "next/link";
+import { ErrorState } from "@/components/patterns/error-state.client";
+import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { PageHeader } from "@/components/patterns/page-header";
 import { orgPath } from "@/lib/url/org-path";
 import { MovementFiltersForm } from "./movement-filters.client";
@@ -11,9 +13,14 @@ export interface StockMovementsProps {
   orgSlug: string;
   warehouseId: string;
   warehouses: { id: string; code: string; name: string }[];
+  /** What the request uses (dates already turned into instants). */
   filters: MovementFilters;
+  /** What the URL says (dates as typed) — the filter bar shows these. */
+  urlFilters: MovementFilters;
+  productOptions: readonly PickerOption[];
   timeZone: string | null;
-  state: DehydratedState;
+  /** The first page — or why there is none. The filter bar stays either way, so a filter can be undone. */
+  result: { state: DehydratedState; error?: undefined } | { error: unknown; state?: undefined };
 }
 
 export function StockMovements({
@@ -22,8 +29,10 @@ export function StockMovements({
   warehouseId,
   warehouses,
   filters,
+  urlFilters,
+  productOptions,
   timeZone,
-  state,
+  result,
 }: StockMovementsProps) {
   return (
     <div className="space-y-6">
@@ -39,16 +48,25 @@ export function StockMovements({
         description="Immutable record of every receipt, issue, transfer and adjustment."
       />
 
-      <MovementFiltersForm warehouses={warehouses} currentWarehouseId={warehouseId} />
+      <MovementFiltersForm
+        warehouses={warehouses}
+        currentWarehouseId={warehouseId}
+        urlFilters={urlFilters}
+        productOptions={productOptions}
+      />
 
-      <HydrationBoundary state={state}>
-        <MovementsList
-          organizationId={organizationId}
-          warehouseId={warehouseId}
-          filters={filters}
-          timeZone={timeZone}
-        />
-      </HydrationBoundary>
+      {result.state ? (
+        <HydrationBoundary state={result.state}>
+          <MovementsList
+            organizationId={organizationId}
+            warehouseId={warehouseId}
+            filters={filters}
+            timeZone={timeZone}
+          />
+        </HydrationBoundary>
+      ) : (
+        <ErrorState error={result.error} />
+      )}
     </div>
   );
 }

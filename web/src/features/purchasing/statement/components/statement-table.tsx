@@ -4,7 +4,6 @@ import { MoneyText } from "@/components/patterns/money-text";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { compareDecimals, formatDecimal, parseDecimal, MONEY_SCALE } from "@/domain/decimal";
 import type { SupplierStatementRow } from "../mappers";
-import { StatementFiltersForm } from "./statement-filters.client";
 
 export interface SupplierStatementTableProps {
   orgSlug: string;
@@ -34,10 +33,6 @@ export function SupplierStatementTable({ orgSlug, currency, timeZone, lines }: S
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <StatementFiltersForm />
-      </div>
-
       <div className="rounded-lg border bg-card">
         <Table>
           <TableHeader>

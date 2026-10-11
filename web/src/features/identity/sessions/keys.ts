@@ -1,4 +1,6 @@
-/** Cache keys for current user's active sessions. */
+import { globalKey } from "@/data/query/keys";
+
+/** Cache keys for the current user's active sessions: about the signed-in person, not about one organization (rule D5). */
 export const mySessionsKeys = {
-  all: () => ["me", "sessions"] as const,
+  all: () => globalKey("me", "sessions"),
 };

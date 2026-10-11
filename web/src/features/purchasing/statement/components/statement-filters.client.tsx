@@ -1,41 +1,13 @@
-"use client"; // statement filters manage date range query params
+"use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { FormField } from "@/components/patterns/form-field";
-import { Input } from "@/components/ui/input";
+import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
+import type { StatementFilters } from "../schemas";
 
-export function StatementFiltersForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const update = (key: string, value: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (value) params.set(key, value);
-    else params.delete(key);
-    router.push(`?${params.toString()}`);
-  };
-
+/** The statement's date range. `urlFilters` are the dates the URL holds, not the request's instants. */
+export function StatementFiltersForm({ urlFilters }: { urlFilters: StatementFilters }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <FormField label="From date">
-        {() => (
-          <Input
-            type="date"
-            defaultValue={searchParams.get("from") ?? ""}
-            onChange={(e) => update("from", e.target.value)}
-          />
-        )}
-      </FormField>
-
-      <FormField label="To date">
-        {() => (
-          <Input
-            type="date"
-            defaultValue={searchParams.get("to") ?? ""}
-            onChange={(e) => update("to", e.target.value)}
-          />
-        )}
-      </FormField>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 rounded-lg border bg-card p-4">
+      <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
     </div>
   );
 }

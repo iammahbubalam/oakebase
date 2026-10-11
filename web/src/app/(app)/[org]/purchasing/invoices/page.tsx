@@ -16,6 +16,7 @@ import {
   loadSupplierInvoicesScreen,
   canInvoicePurchasing,
 } from "@/features/purchasing/server";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Supplier Invoices" };
@@ -33,7 +34,7 @@ export default async function SupplierInvoicesRoute({
     return <NoPermission what="viewing supplier invoices" />;
   }
 
-  const filters = parseSearchParams(INVOICE_FILTERS, raw);
+  const filters = dateRangeToInstants(parseSearchParams(INVOICE_FILTERS, raw), organization.timezone);
   const state = await attempt(() => loadSupplierInvoicesScreen(organization.id, filters));
   if (!state.ok) {
     return (

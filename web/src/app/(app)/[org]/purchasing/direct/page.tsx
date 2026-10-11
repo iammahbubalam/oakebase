@@ -11,6 +11,7 @@ import {
   canReadPurchasing,
   loadDirectPurchasesScreen,
 } from "@/features/purchasing/server";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Direct Purchases" };
@@ -28,7 +29,7 @@ export default async function DirectPurchasesRoute({
     return <NoPermission what="viewing direct purchases" />;
   }
 
-  const filters = parseSearchParams(DIRECT_PURCHASE_FILTERS, raw);
+  const filters = dateRangeToInstants(parseSearchParams(DIRECT_PURCHASE_FILTERS, raw), organization.timezone);
   const state = await attempt(() => loadDirectPurchasesScreen(organization.id, filters));
   if (!state.ok) {
     return (

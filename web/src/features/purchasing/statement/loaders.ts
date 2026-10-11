@@ -14,8 +14,8 @@ export async function loadSupplierStatement(
         path: { supplierId },
         query: {
           organizationId,
-          from: filters?.from || undefined,
-          to: filters?.to || undefined,
+          from: filters?.from,
+          to: filters?.to,
         },
       },
     }),

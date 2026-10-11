@@ -34,6 +34,7 @@ export {
 } from "./direct/loaders";
 export { canDirectPurchase, canDirectPurchaseAt } from "./direct/policies";
 export { loadSupplierStatement } from "./statement/loaders";
+export { STATEMENT_FILTERS } from "./statement/schemas";
 export { PO_FILTERS } from "./orders/schemas";
 export { RECEIPT_FILTERS } from "./receipts/schemas";
 export { canReceiveStatus } from "./orders/commands";

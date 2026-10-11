@@ -10,14 +10,24 @@ describe("movement ledger URL filters", () => {
 
   it("keeps good values, drops a malformed reason instead of failing", () => {
     expect(
-      parseSearchParams(MOVEMENT_FILTERS, { reasonCode: "DAMAGE", from: "2026-10-01", productId: "p-1" }),
-    ).toEqual({ reasonCode: "DAMAGE", from: "2026-10-01", productId: "p-1" });
+      parseSearchParams(MOVEMENT_FILTERS, {
+        reasonCode: "DAMAGE",
+        from: "2026-10-01",
+        productId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
+      }),
+    ).toEqual({
+      reasonCode: "DAMAGE",
+      from: "2026-10-01",
+      productId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
+    });
     expect(parseSearchParams(MOVEMENT_FILTERS, { reasonCode: "NOT_A_REASON" })).toEqual({});
   });
 
   it("an empty or repeated parameter reads as not set / its first value", () => {
     expect(parseSearchParams(MOVEMENT_FILTERS, { from: "" })).toEqual({});
-    expect(parseSearchParams(MOVEMENT_FILTERS, { productId: ["a", "b"] })).toEqual({ productId: "a" });
+    expect(
+      parseSearchParams(MOVEMENT_FILTERS, { productId: ["01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d", "b"] }),
+    ).toEqual({ productId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d" });
   });
 });
 

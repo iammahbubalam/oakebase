@@ -82,3 +82,34 @@ function offsetAt(epochMs: number, timeZone: string): number {
   const p = parts(new Date(epochMs), timeZone);
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(epochMs / 1000) * 1000;
 }
+
+/** `YYYY-MM-DD` that is a real calendar date (`2026-02-30` is not). */
+export function isCalendarDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+}
+
+/**
+ * The first instant of a calendar day in the organization's timezone — the `from` of a date range:
+ * `2026-10-01` in `Asia/Dhaka` -> `2026-09-30T18:00:00.000Z`. A missing zone reads as UTC, like the display.
+ */
+export function startOfDayInstant(date: string, timeZone: string | null): string {
+  if (!isCalendarDate(date)) throw new RangeError(`not a calendar date: "${date}"`);
+  return fromLocalInput(`${date}T00:00`, timeZone ?? "UTC");
+}
+
+/**
+ * The last instant of a calendar day in the organization's timezone — the `to` of a date range. The
+ * backend's `to` is inclusive (`occurred_at <= to`), so the whole chosen day is included.
+ */
+export function endOfDayInstant(date: string, timeZone: string | null): string {
+  if (!isCalendarDate(date)) throw new RangeError(`not a calendar date: "${date}"`);
+  const next = new Date(
+    Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)) + 1),
+  );
+  const nextDay = `${next.getUTCFullYear()}-${two(next.getUTCMonth() + 1)}-${two(next.getUTCDate())}`;
+  return new Date(Date.parse(startOfDayInstant(nextDay, timeZone)) - 1).toISOString();
+}

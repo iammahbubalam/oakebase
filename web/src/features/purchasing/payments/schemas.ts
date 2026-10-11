@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
@@ -12,14 +13,12 @@ import {
 } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
-const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
-
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const PAYMENT_FILTERS = {
-  supplierId: filterText(),
-  branchId: filterText(),
-  from: filterText(),
-  to: filterText(),
+  supplierId: idParam(),
+  branchId: idParam(),
+  from: dateParam(),
+  to: dateParam(),
 };
 
 type RecordSupplierPaymentRequest = components["schemas"]["RecordSupplierPaymentRequest"];

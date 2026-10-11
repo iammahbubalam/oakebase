@@ -118,8 +118,13 @@ describe("the delivery an invoice is for", () => {
 
 describe("sales invoices URL filters", () => {
   it("accept the backend's filters only", () => {
-    expect(parseSearchParams(SALES_INVOICE_FILTERS, { customerId: "c-1", other: "x" })).toEqual({
-      customerId: "c-1",
+    expect(
+      parseSearchParams(SALES_INVOICE_FILTERS, {
+        customerId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
+        other: "x",
+      }),
+    ).toEqual({
+      customerId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
     });
   });
 });

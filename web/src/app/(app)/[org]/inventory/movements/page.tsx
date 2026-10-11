@@ -12,7 +12,9 @@ import {
   canReadInventoryAt,
   loadMovementsScreen,
 } from "@/features/inventory/server";
+import { loadProductFilterOptions } from "@/features/catalog/server";
 import { loadWarehouses } from "@/features/organization/server";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Movement ledger" };
@@ -30,8 +32,12 @@ export default async function MovementsRoute({
     return <NoPermission what="viewing the movement ledger" />;
   }
 
-  const filters = parseSearchParams(MOVEMENT_FILTERS, raw);
-  const warehouses = await attempt(() => loadWarehouses(organization.id));
+  const urlFilters = parseSearchParams(MOVEMENT_FILTERS, raw);
+  const filters = dateRangeToInstants(urlFilters, organization.timezone);
+  const [warehouses, productOptions] = await Promise.all([
+    attempt(() => loadWarehouses(organization.id)),
+    attempt(() => loadProductFilterOptions(organization.id)),
+  ]);
   if (!warehouses.ok) {
     return (
       <>
@@ -53,14 +59,6 @@ export default async function MovementsRoute({
   // The same filters feed the loader and the client list, so both use one cache key.
   const effective = { ...filters, warehouseId: active.id };
   const state = await attempt(() => loadMovementsScreen(organization.id, active.id, effective));
-  if (!state.ok) {
-    return (
-      <>
-        <PageHeader title="Movement ledger" />
-        <ErrorState error={state.error} />
-      </>
-    );
-  }
 
   return (
     <StockMovements
@@ -70,7 +68,9 @@ export default async function MovementsRoute({
       warehouses={readable.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
       filters={effective}
       timeZone={organization.timezone}
-      state={state.data}
+      urlFilters={urlFilters}
+      productOptions={productOptions.ok ? productOptions.data : []}
+      result={state.ok ? { state: state.data } : { error: state.error }}
     />
   );
 }

@@ -16,6 +16,7 @@ import {
   canReceivePurchasing,
   loadGoodsReceiptsScreen,
 } from "@/features/purchasing/server";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Goods Receipts" };
@@ -33,7 +34,7 @@ export default async function GoodsReceiptsRoute({
     return <NoPermission what="viewing goods receipts" />;
   }
 
-  const filters = parseSearchParams(RECEIPT_FILTERS, raw);
+  const filters = dateRangeToInstants(parseSearchParams(RECEIPT_FILTERS, raw), organization.timezone);
   const state = await attempt(() => loadGoodsReceiptsScreen(organization.id, filters));
   if (!state.ok) {
     return (

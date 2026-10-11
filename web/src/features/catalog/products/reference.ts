@@ -81,3 +81,21 @@ export async function loadProductOptions(organizationId: string): Promise<Produc
     }))
     .sort((a, b) => a.code.localeCompare(b.code));
 }
+
+/**
+ * Every product, active or not, as a filter offers it — a ledger or report must find the movements of a
+ * product that was archived since. A user who may not read products gets an empty list (the filter then
+ * hides its product box) instead of a failed page.
+ */
+export async function loadProductFilterOptions(
+  organizationId: string,
+): Promise<{ id: string; label: string; keys: string[] }[]> {
+  const products = await readable(
+    allPages((cursor) =>
+      serverApi.GET("/api/v1/products", { params: { query: { organizationId, cursor, limit: 200 } } }),
+    ),
+  );
+  return products
+    .map((p) => ({ id: p.id, label: `${p.code} — ${p.name}`, keys: [p.code] }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}

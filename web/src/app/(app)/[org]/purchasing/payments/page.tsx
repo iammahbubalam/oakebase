@@ -16,6 +16,7 @@ import {
   loadSupplierPaymentsScreen,
   canPayPurchasing,
 } from "@/features/purchasing/server";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Supplier Payments" };
@@ -33,7 +34,7 @@ export default async function SupplierPaymentsRoute({
     return <NoPermission what="viewing supplier payments" />;
   }
 
-  const filters = parseSearchParams(PAYMENT_FILTERS, raw);
+  const filters = dateRangeToInstants(parseSearchParams(PAYMENT_FILTERS, raw), organization.timezone);
   const state = await attempt(() => loadSupplierPaymentsScreen(organization.id, filters));
   if (!state.ok) {
     return (

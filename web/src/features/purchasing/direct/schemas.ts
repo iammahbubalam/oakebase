@@ -1,18 +1,17 @@
 import * as z from "zod/mini";
+import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import { formatDecimal, parseDecimal, QUANTITY_SCALE, MONEY_SCALE, compareDecimals } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
-const filterText = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(64)));
-
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const DIRECT_PURCHASE_FILTERS = {
-  supplierId: filterText(),
-  warehouseId: filterText(),
-  from: filterText(),
-  to: filterText(),
+  supplierId: idParam(),
+  warehouseId: idParam(),
+  from: dateParam(),
+  to: dateParam(),
 };
 
 type RecordDirectPurchaseRequest = components["schemas"]["RecordDirectPurchaseRequest"];

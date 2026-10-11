@@ -16,6 +16,7 @@ import {
   loadCustomerReceiptsScreen,
 } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Customer receipts" };
@@ -33,7 +34,10 @@ export default async function CustomerreceiptsRoute({
     return <NoPermission what="viewing customer receipts" />;
   }
 
-  const filters = parseSearchParams(CUSTOMER_RECEIPT_FILTERS, raw);
+  const filters = dateRangeToInstants(
+    parseSearchParams(CUSTOMER_RECEIPT_FILTERS, raw),
+    organization.timezone,
+  );
   const state = await attempt(() => loadCustomerReceiptsScreen(organization.id, filters));
   if (!state.ok) {
     return (

@@ -1,5 +1,6 @@
 "use client"; // roles table subscribes to cursor pagination and handles client-side load more
 
+import { ErrorState } from "@/components/patterns/error-state.client";
 import Link from "next/link";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
@@ -18,6 +19,8 @@ export interface RolesTableProps {
 
 export function RolesTable({ organizationId, orgSlug }: RolesTableProps) {
   const list = useCursorList(rolesKeys.list(organizationId), fetchRolesPage(organizationId));
+
+  if (list.error) return <ErrorState error={list.error} />;
 
   return (
     <div className="space-y-4">

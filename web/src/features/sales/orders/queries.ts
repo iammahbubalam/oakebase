@@ -15,10 +15,7 @@ export function fetchSalesOrdersPage(
           query: {
             organizationId,
             warehouseId: filters?.warehouseId,
-            customerId: filters?.customerId,
             status: filters?.status,
-            from: filters?.from,
-            to: filters?.to,
             cursor,
             limit,
           },

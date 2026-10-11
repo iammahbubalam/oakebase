@@ -16,6 +16,7 @@ import {
   loadDeliveriesScreen,
 } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
+import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Deliveries" };
@@ -33,7 +34,7 @@ export default async function DeliveriesRoute({
     return <NoPermission what="viewing deliveries" />;
   }
 
-  const filters = parseSearchParams(DELIVERY_FILTERS, raw);
+  const filters = dateRangeToInstants(parseSearchParams(DELIVERY_FILTERS, raw), organization.timezone);
   const state = await attempt(() => loadDeliveriesScreen(organization.id, filters));
   if (!state.ok) {
     return (

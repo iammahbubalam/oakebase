@@ -1,0 +1,41 @@
+# Frontend audit — 2026-10-11
+
+Auditor: `frontend-auditor` (whole app, one pass). Verdict: **not done** — 4 HIGH, 0 BLOCKER.
+Gates: `pnpm check` green (682 tests, 1 known lint warning), `pnpm build` green, `pnpm e2e` 49/49.
+Throwaway DB `oakebase_web_fe2` received one more e2e run (E2E… organizations). Port 3000 untouched.
+
+Covered in depth: purchasing, sales, inventory, policies, shared data/domain/session code, ESLint config, secrets scan.
+Sampled: customer, supplier, identity, organization, catalog. Accounting is a placeholder.
+Not covered: visual polish, screen-reader pass, bundle sizes (no budget script W-077).
+
+## HIGH
+- **H-1** Date filters (movement ledger, supplier statement) send `2026-10-01` to date-time params -> `COMMON.VALIDATION_FAILED`, filter bar disappears, URL edit is the only way back. Same for a partial "Product ID" in the ledger. Files: `inventory/movements/components/movement-filters.client.tsx:34-77`, `purchasing/statement/components/statement-filters.client.tsx:20-38`, `inventory/movements/schemas.ts`, `purchasing/statement/schemas.ts`. W-059 is REVIEW but its "date range in URL" item fails. Fix: convert to org-timezone instant, product picker, validate in schema, keep filter bar on error.
+- **H-2** "Choose a document" steps read all history with `allPages` and filter client-side: `sales/invoices/loaders.ts:79`, `sales/receipts/loaders.ts:70`, `purchasing/invoices/loaders.ts:90`, `purchasing/payments/loaders.ts:93`. Past 25 pages `allPages` throws a plain `Error`, `attempt()` rethrows it -> generic error page. Up to 25 sequential requests per visit. Backend has no unpaid/uninvoiced filter and no thread exists. Fix: shared thread asking for `?paymentStatus=` / `?uninvoiced=`; meanwhile a bounded first page + search.
+- **H-3** (docs) Task files W-049, W-050, W-052…W-061 were overwritten to 2–5 lines by commits `b634385` and `166a135`; Scope/Acceptance gone, including the REVIEW tasks W-054…W-059. Restore from `a0a6ff5` / `63f31bf`, append slice notes instead.
+- **H-4** (test cannot fail) Cross-organization record check has no test in ~15 detail loaders (e.g. `sales/orders/loaders.ts:58`). Mutation `if (false && …)` left 682/682 green. Runtime check works. Fix: one stubbed-`serverApi` test per loader expecting 404.
+
+## MED
+- **M-1** Invoiced/paid delivery and receipt still offer "Record … invoice" pre-filled with the full quantity; backend refuses ("A line bills more than the delivery still has unbilled"). `sales/deliveries/components/delivery-detail.tsx:57`, `purchasing/receipts/components/receipt-detail.tsx:43`, `sales/invoices/schemas.ts:101-113`. Needs backend thread (billed quantities).
+- **M-2** Order/PO forms support only the product base unit; "unit" is in W-054/W-062 scope and the gap is unrecorded. Add unit picker from conversions or record the deviation (ADR).
+- **M-3** (latent) Sales invoice form always sends `unitPrice`, disabling the backend's exact billing from the order quote; invoice line response has no `lineTotal`. `sales/invoices/schemas.ts:147-157`.
+- **M-4** Price-suggestion race: after waiting, only product is compared, not customer; a late answer can fill another customer's price. `sales/orders/components/order-form.client.tsx:97-112`.
+- **M-5** `*_FILTERS` accept any text for `from`/`to`/ids (rule D4); `/sales/invoices?from=garbage` shows an error. `loadSalesOrdersPage` sends `customerId/from/to` the endpoint ignores.
+- **M-6** Accessibility: 7 filter inputs have unlinked labels (FormField render ignores field wiring); `/purchasing/direct/new` has no `h1`.
+- **M-7** Direct-purchase form is off the recipe: native selects, no live total, `form.watch` (the lint warning), lands on list, no tests. W-058 is REVIEW.
+- **M-8** Removing `invalidates`/`refresh` in `sales/receipts/mutations.ts:18-19` leaves all tests green; e2e reloads so cannot catch it. Add a mutation-hook invalidation test.
+
+## LOW
+L-1 roles table has no error state. L-2 `identity/sessions/keys.ts` raw key outside `orgKey`. L-3 real-timer sleep in `sales/orders/components/order-form.test.tsx:100`. L-4 e2e base URL defaults to :3000. L-5 placeholder page shows developer text. L-6 `inventoryLinks` in `inventory/server.ts`; `reversalLinkOf` duplicated (receipts + deliveries) -> move to `domain/`. L-7 not-found pages answer HTTP 200. L-8 docs: PROGRESS "Next action" garbled and says 679 tests; W-025 and W-070 still BACKLOG though built; new traps (400 `SALES.PRICE_REQUIRED`, RHF appended rows dirty, backend does not mark reversed documents) missing from HANDBOOK; `allPages` missing from catalog; no ADR for base-unit-only / explicit invoice price.
+
+## Mutation checks: 2 of 4 caught
+Caught: customer overpayment, invoicing permission. Survived: cross-org check (H-4), cache invalidation (M-8).
+
+## Already known (audit-2026-10-10)
+Fixed: P-01…P-10, P-13…P-18, P-27, P-30, P-39, P-47, P-50. Partly: P-11, P-44, P-46. Still open: P-12/F-004, P-19, P-21, P-22, P-24, P-25/F-003, P-26, P-29/F-001,F-002, P-34, P-35, P-36, P-38, direct-purchase lint warning.
+
+## Verdict
+Not done. Blocking: H-1…H-4. Certain: H-1, H-3, H-4, M-1, M-5, M-6, M-8 and the gates. From code reading only: H-2 (thresholds estimated), M-3, M-4.
+
+## Fix log
+- **E1 (2026-10-11)** closes H-1, M-5, M-6 and L-1 (see `../plans/E1-filter-handling.md`). Open: H-2, H-3, H-4, M-1…M-4, M-7, M-8, L-2…L-8.
+- **E2 (2026-10-11)** closes H-4, M-8, L-2, L-3 (see `../plans/E2-tests-that-can-fail.md`). 20 loaders × 2 cases, a guard over every `loaders.ts`, 94 mutation hooks checked for scoped non-empty invalidation, 9 document-chain expectations. Mutation checks: 3 loaders and 4 hooks broken on purpose, every one failed a test. Open: H-2, H-3, M-1…M-4, M-7, L-1(done in E1), L-4…L-8.

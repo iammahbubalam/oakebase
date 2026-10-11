@@ -373,6 +373,12 @@ Only on its second real use. Checklist: `component-design.md` §6.
 | A big client import in an entry page blew the JS budget | No zod on login; `"sideEffects": ["*.css"]` stays; check budgets (ADR-034) |
 | Long blocking server starts annoyed the owner | Start servers in the background; never sleep-wait in the foreground |
 | Customer **stage** `INACTIVE` vs record **status** `ARCHIVED` | Different things: stage is the pipeline, status is lifecycle. Both exist on one customer |
+| A date or id filter sent raw to the backend: `from`/`to` are date-times, ids are UUIDs, so `2026-10-01` or a typed fragment returned 400 and the page became an error | URL holds plain dates/UUIDs: declare them with `dateParam()` / `idParam()` (`lib/url/filter-fields.ts`), convert once in the route with `dateRangeToInstants(filters, organization.timezone)`; `to` is inclusive so it becomes the end of that day. Use `<DateRangeFilter>` for the inputs |
+| A filter bar rendered only when the data loaded, so a failing filter hid its own undo | Render the bar first, put `<ErrorState>` where the list would be |
+| `SALES.PRICE_REQUIRED` is a 400, not a 404; React Hook Form marks `append`ed rows dirty; the backend marks nothing on a reversed delivery/receipt (the reversal is a second document pointing back) | Handle the 400 as "no price"; track price origin explicitly; find the link with `reversalLinkOf` |
+| `pkill -f ...` inside a command killed the shell running it (exit 144) | Stop servers by listening port (`ss -ltnp`), never `pkill` |
+| A safety behaviour (organization check in a loader, `invalidates` in a mutation) had no test: removing it left every test green | Prove it with a test that fails without it — `features/org-scope.test.ts` (add the loader to `cases`), `mutation-invalidation.test.ts` (add the expected keys to `STALE_AFTER` for a document write). Guards fail on a new loader/mutation that skips the rule |
+| A wait loop `until grep -q X file` with no timeout ran for hours after the process feeding it was killed | Every wait has a timeout; check the process is alive, or wait on the tool's own completion |
 
 ---
 

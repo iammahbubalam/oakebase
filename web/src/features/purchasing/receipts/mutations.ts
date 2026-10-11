@@ -1,5 +1,6 @@
 import { api, unwrap } from "@/data/api/browser";
 import { useApiMutation } from "@/data/query/mutation";
+import { purchasingKeys } from "../orders/keys";
 import { receiptsKeys } from "./keys";
 import type { EveryField } from "@/data/forms/fields";
 import type { components } from "@/generated/schema";
@@ -18,7 +19,8 @@ export function useCreateGoodsReceipt(organizationId: string) {
           body,
         }),
       ),
-    invalidates: () => [receiptsKeys.all(organizationId)],
+    // Receiving moves the order to Partially received / Received, so its cached list is stale too.
+    invalidates: () => [receiptsKeys.all(organizationId), purchasingKeys.all(organizationId)],
     refresh: true,
   });
 }
@@ -35,7 +37,12 @@ export function useReverseGoodsReceipt(organizationId: string, id: string) {
           body,
         }),
       ),
-    invalidates: () => [receiptsKeys.all(organizationId), receiptsKeys.detail(organizationId, id)],
+    // A reversal puts the order back, so its cached list is stale too.
+    invalidates: () => [
+      receiptsKeys.all(organizationId),
+      receiptsKeys.detail(organizationId, id),
+      purchasingKeys.all(organizationId),
+    ],
     refresh: true,
   });
 }

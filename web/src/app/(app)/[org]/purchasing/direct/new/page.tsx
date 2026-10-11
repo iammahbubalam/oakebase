@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
+import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DirectPurchaseForm } from "@/features/purchasing";
@@ -32,6 +33,10 @@ export default async function NewDirectPurchaseRoute({
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        title="Record direct purchase"
+        description="Goods bought and received at once, without a purchase order."
+      />
       <DirectPurchaseForm
         organizationId={organization.id}
         orgSlug={organization.slug}
