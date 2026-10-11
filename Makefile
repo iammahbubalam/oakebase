@@ -4,7 +4,9 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: help demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
+.PHONY: help env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
+        logs-prod-be logs-prod-fe be-dev be-prod fe-dev fe-prod db-create db-create-dev db-create-prod db-backup \
+        db-restore db-drop psql-dev psql-prod rebuild up-db web-check demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
         test it verify boundary check pgadmin env doctor
 
@@ -33,7 +35,8 @@ help: ## List available commands
 	@grep -hE '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 	@echo ""
-	@echo "  first run:  make env && make up && make run"
+	@echo "  first run:  make env-init && make dev      (dev stack: postgres + backend + web)"
+	@echo "              make env-init && make prod     (production-profile stack, its own database)"
 
 # ---------------------------------------------------------------- environment
 
@@ -155,3 +158,104 @@ doctor: ## Check that the local toolchain is usable
 	@test -f .env && echo ".env    present" || echo ".env    MISSING — run 'make env'"
 	@$(COMPOSE) ps --status running --format '{{.Service}}' 2>/dev/null \
 		| sed 's/^/running /' || true
+
+# ---------------------------------------------------------------- environments (dev / prod)
+#
+# Two complete, independent stacks, each with its own env files, database, ports and logs:
+#
+#              backend   web     database         env files
+#   dev        :8080     :3100   oakebase_web_fe2 env/backend.dev.env  env/web.dev.env
+#   prod       :8081     :3200   oakebase_prod    env/backend.prod.env env/web.prod.env
+#
+# The env files are real, not templates — edit them, then `make restart-dev` / `make restart-prod`.
+# Process ids, logs and the jar each stack runs live in .run/ (git-ignored).
+
+STACK := ./scripts/stack.sh
+ENV  ?= dev
+
+env-init: ## Create env/*.env (real files, generated keys and passwords) if they do not exist
+	@$(STACK) init
+
+up-db: ## Start postgres only (docker), waits until it is healthy
+	@$(COMPOSE) up -d --wait postgres
+
+dev: up-db db-create-dev ## DEV: postgres + database + backend + web, all in the background
+	@$(STACK) start dev
+	@echo ""; $(STACK) status
+
+prod: up-db db-create-prod ## PROD: postgres + database + backend (prod profile) + web (production build)
+	@$(STACK) start prod
+	@echo ""; $(STACK) status
+
+stop: stop-dev stop-prod ## Stop both stacks (postgres keeps running; `make down` stops it)
+
+stop-dev: ## Stop the dev backend and web
+	@$(STACK) stop dev
+
+stop-prod: ## Stop the prod backend and web
+	@$(STACK) stop prod
+
+restart-dev: ## Restart the dev stack (picks up env/*.dev.env and a rebuilt jar)
+	@$(STACK) stop dev
+	@$(STACK) start dev
+
+restart-prod: ## Restart the prod stack (rebuilds the web app)
+	@$(STACK) stop prod
+	@$(STACK) start prod
+
+be-dev: ## Start only the dev backend
+	@$(STACK) start dev be
+
+be-prod: ## Start only the prod backend
+	@$(STACK) start prod be
+
+fe-dev: ## Start only the dev web app (next dev, hot reload)
+	@$(STACK) start dev fe
+
+fe-prod: ## Build and start only the prod web app
+	@$(STACK) start prod fe
+
+rebuild: ## Rebuild the backend jar (then `make restart-dev` / `restart-prod`)
+	$(MVN) -q package -DskipTests
+
+status: ## What is running: both stacks, ports and databases
+	@$(STACK) status
+
+logs-dev-be: ## Follow the dev backend log
+	@$(STACK) logs dev be
+
+logs-dev-fe: ## Follow the dev web log
+	@$(STACK) logs dev fe
+
+logs-prod-be: ## Follow the prod backend log
+	@$(STACK) logs prod be
+
+logs-prod-fe: ## Follow the prod web log
+	@$(STACK) logs prod fe
+
+db-create-dev: ## Create the dev database if missing
+	@$(STACK) db-create dev
+
+db-create-prod: ## Create the prod database and role if missing
+	@$(STACK) db-create prod
+
+db-create: ## Create a database: make db-create ENV=dev|prod
+	@$(STACK) db-create $(ENV)
+
+psql-dev: ## psql shell on the dev database
+	@$(STACK) psql dev
+
+psql-prod: ## psql shell on the prod database
+	@$(STACK) psql prod
+
+db-backup: ## Dump a database to backups/: make db-backup ENV=dev|prod
+	@$(STACK) db-backup $(ENV)
+
+db-restore: ## Restore a dump into a database: make db-restore ENV=dev FILE=backups/x.sql.gz
+	@$(STACK) db-restore $(ENV) $(FILE)
+
+db-drop: ## DELETE a database (asks you to type its name): make db-drop ENV=dev|prod
+	@$(STACK) db-drop $(ENV)
+
+web-check: ## Web quality gates: lint, types, unit tests, format, API contract
+	cd web && pnpm check

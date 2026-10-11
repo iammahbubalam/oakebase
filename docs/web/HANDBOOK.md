@@ -406,3 +406,16 @@ Only on its second real use. Checklist: `component-design.md` §6.
 | Loader / query / mutation | Server read / browser read / browser write of one object |
 | Area / object | Backend module folder / one business object inside it |
 | Shared channel | `docs/shared/` — where backend and frontend sessions talk |
+
+## Running the whole stack (dev and prod)
+
+Two independent stacks, driven by `make` from the repository root (details in the `Makefile` and `scripts/stack.sh`):
+
+| | backend | web | database | env files |
+|---|---|---|---|---|
+| dev | :8080 | :3100 (`next dev`) | `oakebase_web_fe2` | `env/backend.dev.env`, `env/web.dev.env` |
+| prod | :8081 (prod profile) | :3200 (`next build` + `next start`) | `oakebase_prod`, its own role | `env/backend.prod.env`, `env/web.prod.env` |
+
+`make env-init` (once) · `make dev` / `make prod` · `make status` · `make stop` · `make restart-dev` · `make logs-dev-be` ·
+`make psql-dev` · `make db-backup ENV=prod`. The env files are real and git-ignored (`env/*.env`); pids, logs and the jar
+each stack runs are in `.run/`. Playwright e2e still uses its own throwaway setup, not these stacks.

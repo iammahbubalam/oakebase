@@ -42,3 +42,7 @@ build/
 
 ### Demo data (make demo): generated demo-user passwords and the run's base date ###
 scripts/demo/.demo-state.json
+
+# Per-environment files: real values are git-ignored, only the *.example templates are committed.
+env/*.env
+.run/
