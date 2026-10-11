@@ -199,6 +199,16 @@ class OpenApiContractIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("address requests publish isDefault only — the isDefaultOrFalse helper is not a property (F-007)")
+    void addressRequestsHaveNoHelperProperty() {
+        for (String name : List.of("CreateCustomerAddressRequest", "UpdateCustomerAddressRequest",
+                "CreateSupplierAddressRequest", "UpdateSupplierAddressRequest")) {
+            Set<String> properties = texts(fieldNames(schema(name).get("properties")));
+            assertThat(properties).as(name).contains("isDefault").doesNotContain("defaultOrFalse");
+        }
+    }
+
+    @Test
     @DisplayName("request bodies keep Bean Validation's required list, not every field")
     void requestBodiesAreNotAllRequired() {
         Set<String> required = texts(schema("CreateCategoryRequest").get("required"));

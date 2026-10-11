@@ -47,6 +47,28 @@ class OpenApiContractRulesTest {
     private static final String IDEMPOTENCY_KEY = "com.oakebase.platform.api.web.IdempotencyKey";
 
     @Test
+    @DisplayName("a request record's helper methods are @JsonIgnore'd — else they become properties the server refuses (F-007)")
+    void requestHelpersAreNotProperties() {
+        List<String> wrong = new ArrayList<>();
+        long requests = CLASSES.stream()
+                .filter(c -> c.getPackageName().contains(".web.request") && c.isRecord()).count();
+        assertThat(requests).as("request records found").isGreaterThan(40);
+        CLASSES.stream().filter(c -> c.getPackageName().contains(".web.request") && c.isRecord()).forEach(request -> {
+            Set<String> components = Stream.of(request.reflect().getRecordComponents())
+                    .map(java.lang.reflect.RecordComponent::getName).collect(Collectors.toSet());
+            Stream.of(request.reflect().getDeclaredMethods())
+                    .filter(m -> java.lang.reflect.Modifier.isPublic(m.getModifiers())
+                            && !java.lang.reflect.Modifier.isStatic(m.getModifiers())
+                            && m.getParameterCount() == 0 && !m.isSynthetic()
+                            && (m.getName().startsWith("is") || m.getName().startsWith("get"))
+                            && !components.contains(m.getName())
+                            && !m.isAnnotationPresent(com.fasterxml.jackson.annotation.JsonIgnore.class))
+                    .forEach(m -> wrong.add(request.getName() + "." + m.getName() + "()"));
+        });
+        assertThat(wrong).as("add @JsonIgnore: Jackson reads isX()/getX() as a property").isEmpty();
+    }
+
+    @Test
     @DisplayName("a handler that answers created() or noContent() documents 201 or 204")
     void successStatusesAreDocumented() {
         // A filter that matched nothing would pass every rule here forever.
