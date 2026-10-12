@@ -84,6 +84,14 @@ describe("manual journal form", () => {
   });
 });
 
+describe("a journal entry without a branch", () => {
+  it("is allowed (it belongs to the whole company) and sends no branch", () => {
+    const values = { ...valid(), branchId: "" };
+    expect(journalFormSchema.safeParse(values).success).toBe(true);
+    expect(toCreateJournalRequest(values, "org-1", "UTC").branchId).toBeUndefined();
+  });
+});
+
 describe("journal URL filters", () => {
   it("keeps a known source type, a real id and plain dates; garbage reads as unfiltered", () => {
     const id = "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d";

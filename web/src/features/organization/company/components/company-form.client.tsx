@@ -12,20 +12,15 @@ import { StaleBanner } from "@/components/patterns/stale-banner";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
+import { timezoneOptions } from "@/domain/timezones";
 import { MONTHS, type CompanyDetails } from "../mappers";
 import { useUpdateCompany } from "../mutations";
 import { COMPANY_FORM_FIELDS, companyFormSchema, type CompanyFormValues } from "../schemas";
 
-/** Every IANA timezone the browser knows, with the current one kept even if it is not listed. */
-function timezones(current: string): string[] {
-  const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return all.includes(current) ? all : [current, ...all];
-}
-
 /** Edit the company details (W-035). Lives in a FormDialog; the code and currency never change. */
 export function CompanyForm({ company, onDone }: { company: CompanyDetails; onDone: () => void }) {
   const router = useRouter();
-  const zones = useMemo(() => timezones(company.timezone), [company.timezone]);
+  const zones = useMemo(() => timezoneOptions(company.timezone), [company.timezone]);
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
     defaultValues: {

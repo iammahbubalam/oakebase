@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { OptionPicker, matchOption, type PickerOption } from "./option-picker.client";
+import { OptionPicker, matchOption, suggestionsFor, type PickerOption } from "./option-picker.client";
 
 const options: PickerOption[] = [
   { id: "1", label: "MILK-1L — Fresh milk 1 L", keys: ["MILK-1L"] },
@@ -41,12 +41,57 @@ function Harness({ onChange }: { onChange: (id: string) => void }) {
   );
 }
 
+describe("suggestionsFor", () => {
+  it("matches the label or the code, everything when nothing is typed, capped", () => {
+    expect(suggestionsFor(options, "")).toHaveLength(3);
+    expect(suggestionsFor(options, "ghee").map((o) => o.id)).toEqual(["3"]);
+    expect(suggestionsFor(options, "milk-2").map((o) => o.id)).toEqual(["2"]);
+    const many = Array.from({ length: 80 }, (_, i) => ({ id: String(i), label: `Item ${i}` }));
+    expect(suggestionsFor(many, "")).toHaveLength(50);
+  });
+});
+
 describe("OptionPicker", () => {
   afterEach(cleanup);
 
-  it("offers every option as a suggestion", () => {
+  it("opens a list of suggestions of its own (not the browser's datalist) when the box is focused", () => {
     const { container } = render(<Harness onChange={vi.fn()} />);
-    expect(container.querySelectorAll("datalist option")).toHaveLength(3);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.focus(screen.getByLabelText("Product"));
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(container.querySelector("datalist")).toBeNull();
+  });
+
+  it("typing narrows the suggestions; clicking one picks it and closes the list", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const box = screen.getByLabelText("Product") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "milk" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "MILK-1L — Fresh milk 1 L",
+      "MILK-2L — Fresh milk 2 L",
+    ]);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /2 L/ }));
+    expect(onChange).toHaveBeenLastCalledWith("2");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(box.value).toBe("MILK-2L — Fresh milk 2 L");
+  });
+
+  it("arrow keys move and Enter picks (without submitting a form); Escape closes", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const box = screen.getByLabelText("Product");
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(box.getAttribute("aria-activedescendant")).toBe(screen.getAllByRole("option")[2]!.id);
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    box.dispatchEvent(enter);
+    expect(onChange).toHaveBeenLastCalledWith("3");
+    expect(enter.defaultPrevented).toBe(true);
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("typing a code selects it, and leaving the box shows the full label", () => {

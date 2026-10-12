@@ -65,6 +65,9 @@
 }
 
 :root {
+  /* The app has one (light) theme. Saying so makes the browser draw its own pop-ups (the lists of a <select>) light
+     too; without it a dark operating-system theme gave black lists under white fields. */
+  color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -117,6 +120,11 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  select,
+  option {
+    background-color: var(--background);
+    color: var(--foreground);
   }
   html {
     @apply font-sans;

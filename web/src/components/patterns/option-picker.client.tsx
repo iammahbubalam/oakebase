@@ -1,6 +1,7 @@
 "use client"; // typing, a suggestion list and blur handling
 
 import { useId, useState } from "react";
+import { cn } from "@/lib/cn";
 import { Input } from "@/components/ui/input";
 
 export type PickerOption = {
@@ -26,12 +27,28 @@ export function matchOption(options: readonly PickerOption[], text: string): Pic
   return partial.length === 1 ? partial[0] : undefined;
 }
 
+/** How many suggestions are drawn at once; typing narrows the rest. */
+const MAX_SUGGESTIONS = 50;
+
+/** The options the typed text narrows to (label or code contains it); everything, capped, when nothing is typed. */
+export function suggestionsFor(options: readonly PickerOption[], text: string): PickerOption[] {
+  const needle = text.trim().toLowerCase();
+  const found = needle
+    ? options.filter(
+        (o) =>
+          o.label.toLowerCase().includes(needle) || o.keys?.some((key) => key.toLowerCase().includes(needle)),
+      )
+    : options;
+  return found.slice(0, MAX_SUGGESTIONS);
+}
+
 /**
  * Type-ahead choice from a list of options — for suppliers, products and other lists too long for a
- * `<select>`. Uses the platform's `<datalist>`: no dependency, works on phones, and a screen reader
- * announces the suggestions. The form stores the option's **id**; the box shows its label. Text that
- * matches no option clears the value (the form's "required" message then speaks) and is replaced by the
- * chosen option's label when the user leaves the box.
+ * `<select>`. The suggestions are our own list under the box (not the browser's `<datalist>`, whose pop-up cannot
+ * be styled and is drawn by the operating system: black under a white field, or away from the field). Arrow keys
+ * move, Enter picks, Escape closes; a screen reader announces it as a combobox with a listbox. The form stores the
+ * option's **id**; the box shows its label. Text that matches no option clears the value (the form's "required"
+ * message then speaks) and is replaced by the chosen option's label when the user leaves the box.
  */
 export function OptionPicker({
   options,
@@ -60,32 +77,94 @@ export function OptionPicker({
   const selected = options.find((o) => o.id === value);
   // While the user is typing the box shows what they typed; otherwise the selected option's label.
   const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+
+  const suggestions = open ? suggestionsFor(options, draft ?? "") : [];
+  const optionId = (index: number) => `${listId}-${index}`;
+
+  const choose = (option: PickerOption) => {
+    setDraft(null);
+    setOpen(false);
+    onChange(option.id);
+  };
 
   return (
-    <>
+    <div className="relative">
       <Input
         {...field}
         ref={ref}
         type="text"
         role="combobox"
         aria-autocomplete="list"
-        aria-expanded={false}
+        aria-expanded={suggestions.length > 0}
+        aria-controls={suggestions.length > 0 ? listId : undefined}
+        aria-activedescendant={suggestions.length > 0 ? optionId(active) : undefined}
         autoComplete="off"
-        list={listId}
         disabled={disabled}
         placeholder={placeholder}
         value={draft ?? selected?.label ?? ""}
+        onFocus={() => {
+          setOpen(true);
+          setActive(0);
+        }}
         onChange={(event) => {
           setDraft(event.target.value);
+          setOpen(true);
+          setActive(0);
           onChange(matchOption(options, event.target.value)?.id ?? "");
         }}
-        onBlur={() => setDraft(null)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+            const count = Math.max(suggestions.length, 1);
+            setActive((i) => (event.key === "ArrowDown" ? (i + 1) % count : (i - 1 + count) % count));
+          } else if (event.key === "Enter" && suggestions.length > 0 && open) {
+            const option = suggestions[active];
+            if (option) {
+              event.preventDefault(); // pick the suggestion, do not submit the form
+              choose(option);
+            }
+          } else if (event.key === "Escape" && open) {
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
+        onBlur={() => {
+          setDraft(null);
+          setOpen(false);
+        }}
       />
-      <datalist id={listId}>
-        {options.map((o) => (
-          <option key={o.id} value={o.label} />
-        ))}
-      </datalist>
-    </>
+      {suggestions.length > 0 && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="absolute top-full right-0 left-0 z-50 mt-1 max-h-60 overflow-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+        >
+          {suggestions.map((option, index) => (
+            <li
+              key={option.id}
+              id={optionId(index)}
+              role="option"
+              aria-selected={option.id === value}
+              // mousedown, not click: the box must not lose focus (and close the list) before the pick lands
+              onMouseDown={(event) => {
+                event.preventDefault();
+                choose(option);
+              }}
+              onMouseEnter={() => setActive(index)}
+              className={cn(
+                "cursor-pointer rounded-md px-2 py-1.5",
+                index === active && "bg-muted",
+                option.id === value && "font-medium",
+              )}
+            >
+              {option.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

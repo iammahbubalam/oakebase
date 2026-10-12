@@ -417,5 +417,5 @@ Two independent stacks, driven by `make` from the repository root (details in th
 | prod | :8081 (prod profile) | :3002 (`next build` + `next start`) | `oakebase_prod`, its own role | `env/backend.prod.env`, `env/web.prod.env` |
 
 `make env-init` (once) · `make dev` / `make prod` · `make status` · `make stop` · `make restart-dev` · `make logs-dev-be` ·
-`make psql-dev` · `make db-backup ENV=prod`. The env files are real and git-ignored (`env/*.env`); pids, logs and the jar
+`make psql-dev` · `make db-backup ENV=prod` · `make web-gates` (check, build, budget, audit, end-to-end in one command; `make web-e2e ARGS="e2e/x.spec.ts"` for one file). The env files are real and git-ignored (`env/*.env`); pids, logs and the jar
 each stack runs are in `.run/`. Playwright e2e still uses its own throwaway setup, not these stacks.

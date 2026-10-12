@@ -11,5 +11,12 @@ export const manifest: AreaManifest = {
       permission: "ORGANIZATION.READ",
       description: "Company, branches and warehouses",
     }),
+    menuEntry({
+      href: "/organizations",
+      label: "Companies",
+      icon: "organization",
+      superAdminOnly: true,
+      description: "Create and manage every company",
+    }),
   ],
 };

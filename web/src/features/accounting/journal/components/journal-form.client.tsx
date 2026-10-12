@@ -107,10 +107,14 @@ export function JournalForm({
         <FormField label="Date and time" required error={errors.occurredAt?.message}>
           {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
         </FormField>
-        <FormField label="Branch" required error={errors.branchId?.message}>
+        <FormField
+          label="Branch"
+          description="Leave empty for an entry that belongs to the whole company."
+          error={errors.branchId?.message}
+        >
           {(field) => (
             <Select {...field} {...form.register("branchId")}>
-              {branches.length !== 1 && <option value="">Choose a branch…</option>}
+              <option value="">Whole company (no branch)</option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

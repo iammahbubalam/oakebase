@@ -4,7 +4,7 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: help credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
+.PHONY: help web-e2e web-gates credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
         logs-prod-be logs-prod-fe be-dev be-prod fe-dev fe-prod db-create db-create-dev db-create-prod db-backup \
         db-restore db-drop psql-dev psql-prod rebuild up-db web-check demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
@@ -266,3 +266,9 @@ credentials: ## Print the web logins and database passwords of both stacks (read
 		echo "$$e  web http://localhost:$$WEB_PORT   login $$BOOTSTRAP_ADMIN_USERNAME / $$BOOTSTRAP_ADMIN_PASSWORD"; \
 		echo "$$e  api http://localhost:$$SERVER_PORT   db $$POSTGRES_DB   user $${DB_USERNAME:-$$POSTGRES_USER} / $${DB_PASSWORD:-$$POSTGRES_PASSWORD}"; \
 	done
+
+web-e2e: ## Web end-to-end tests against the real backend on the dev database (ARGS="e2e/sales-flow.spec.ts" for one file)
+	@./scripts/e2e.sh $(ARGS)
+
+web-gates: ## Every web gate: check, build, budget, audit, end-to-end
+	@./scripts/web-gates.sh

@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [O-001](threads/O-001-branch-and-warehouse-on-documents.md) | Must every document carry both a branch and a warehouse? | frontend → backend / owner | QUESTION | OPEN | 2026-10-12 |
 | [F-011](threads/F-011-password-policy.md) | No password policy on the backend | frontend → backend | GAP | OPEN | 2026-10-12 |
 | [F-010](threads/F-010-line-views-base-unit-and-entered-values.md) | Line views do not say which unit their quantities are in | frontend → backend | GAP | OPEN | 2026-10-12 |
 | [F-009](threads/F-009-find-documents-by-number.md) | Documents cannot be found by number; sales orders cannot be filtered by customer | frontend → backend | GAP | OPEN | 2026-10-12 |
@@ -28,4 +29,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-012` · `B-002` · `O-001`
+`F-012` · `B-002` · `O-002`

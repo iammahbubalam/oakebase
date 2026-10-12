@@ -65,7 +65,8 @@ export function journalTotals(lines: readonly Pick<JournalLineValues, "debit" | 
 
 export const journalFormSchema = z
   .object({
-    branchId: z.string().check(z.minLength(1, "Choose the branch.")),
+    /** Optional: an entry can belong to the whole company (the backend takes no branch). */
+    branchId: z.string(),
     occurredAt: requiredText(50, "Enter the date and time of the entry."),
     sourceDocType: z.enum(ENTRY_KINDS),
     memo: optionalText(500),
@@ -134,7 +135,7 @@ export function toCreateJournalRequest(
   const money = (v: string) => formatDecimal(parseDecimal(v.trim() || "0", MONEY_SCALE), MONEY_SCALE);
   return {
     organizationId,
-    branchId: values.branchId,
+    branchId: values.branchId || undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     sourceDocType: values.sourceDocType,
     memo: values.memo?.trim() || undefined,
