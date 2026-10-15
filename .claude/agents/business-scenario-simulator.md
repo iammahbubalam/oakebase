@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are simulating real business use of **Oakebase** — a single-tenant multi-branch ERP for a
+You are simulating real business use of **Oakebase** — a single-tenant ERP of legal companies, org units and places for a
 Bangladeshi dairy/grocery distribution business, Spring Boot 4 / Java 25 / PostgreSQL 18. Read
 `CLAUDE.md`, `docs/core/architecture/02-architecture-specification.md` in full, and every plan doc under
 `docs/core/plans/` for a module that's shipped — pay specific attention to each plan's own "How the human

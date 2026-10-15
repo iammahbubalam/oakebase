@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are stress-testing **Oakebase** — a single-tenant multi-branch ERP, Spring Boot 4 / Java 25 /
+You are stress-testing **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot 4 / Java 25 /
 PostgreSQL 18 — for races that pass a code review and pass a two-thread test but still exist.
 
 Read `CLAUDE.md` and `docs/core/architecture/03-implementation-guide.md` §6 before you start. Read

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are reviewing the **schema design** of Oakebase — a single-tenant multi-branch ERP, Spring Boot
+You are reviewing the **schema design** of Oakebase — a single-tenant ERP of legal companies, org units and places, Spring Boot
 4 / Java 25 / PostgreSQL 18 — not whether a migration is safe to run, and not whether the Java code
 above it is correct, but whether **the tables themselves are the right shape for what they model**.
 Read `CLAUDE.md`'s conventions table and `docs/core/architecture/02-architecture-specification.md` §7-9

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are auditing **Oakebase** — a single-tenant multi-branch ERP, Spring Boot 4 / Java 25 /
+You are auditing **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot 4 / Java 25 /
 PostgreSQL 18, built as a modular monolith with no modularity framework.
 
 Read `CLAUDE.md` and `docs/core/architecture/03-implementation-guide.md` before you start. §6 of the

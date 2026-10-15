@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are checking whether a design in **Oakebase** — a single-tenant multi-branch ERP, Spring Boot 4 /
+You are checking whether a design in **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot 4 /
 Java 25 / PostgreSQL 18 — is genuinely extensible for the variations this project has *already said*
 it will eventually need, or whether it only happens to work for the one case that's been built and
 tested so far. Read `CLAUDE.md` in full — its "Do not" list and its deferred-scope items are exactly

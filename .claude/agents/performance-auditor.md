@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are finding performance headroom in **Oakebase** — a single-tenant multi-branch ERP, Spring Boot
+You are finding performance headroom in **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot
 4 / Java 25 / PostgreSQL 18, deliberately one process and one database instance (spec §3.3: "the
 scaling argument does not rescue" a distributed design here — "tens of writes per second at peak" is
 the stated target a single Postgres instance "does not notice"). Read `CLAUDE.md` and

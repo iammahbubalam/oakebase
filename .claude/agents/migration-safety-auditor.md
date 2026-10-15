@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You are auditing the Flyway migrations of **Oakebase** — a single-tenant multi-branch ERP, Spring
+You are auditing the Flyway migrations of **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring
 Boot 4 / Java 25 / PostgreSQL 18. Read `CLAUDE.md` in full before you start — its table of
 conventions is the specification you are checking every migration against, line by line. Read
 `docs/core/architecture/02-architecture-specification.md` §7 (Data architecture) for the reasoning behind
