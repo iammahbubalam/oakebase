@@ -1,6 +1,6 @@
 # Oakebase
 
-Single-tenant, multi-branch ERP. Spring Boot 4.1.1 · Java 25 · PostgreSQL 18. One deployment per business, configured not modified. Solo developer.
+Single-tenant ERP for one business: one or more legal companies, each with an optional tree of **org units** (who is responsible) and a tree of **locations** (where things physically are). Spring Boot 4.1.1 · Java 25 · PostgreSQL 18. One deployment per business, configured not modified. Solo developer.
 
 **Read `docs/core/PROGRESS.md` first, every session** — phase, next slice, decision log.
 Before writing a module: `docs/core/architecture/03-implementation-guide.md` — §1 structure · §2 how
@@ -24,12 +24,16 @@ honest, a false `[test]` buys false confidence. `[test]` build fails · `[db]` d
 9. `[review]` **Every document and ledger movement carries `occurred_at`** — when it happened in the business. `created_at` is when this system was told. Never one column for both.
 10. `[config]` **All schema through Flyway.** `ddl-auto` stays `validate` forever.
 11. `[review]` **Entities are never exposed by controllers.** DTOs are records.
-12. `[plan 02]` **Authorization checks permission AND scope**, at the application service boundary — never only in a controller.
-13. `[plan 03]` **Every state-changing endpoint accepts `Idempotency-Key`.**
+12. `[plan 02]` **Authorization checks permission AND scope**, at the application service boundary — never only in a controller. A scope is an organization, an org unit or a location (plan 25; until slice 25b: organization, branch or warehouse); a grant covers everything under it.
+13. `[test]` **Every state-changing endpoint is safe to retry.** Document writes *require* `Idempotency-Key`; master-data creates *accept* it; master-data updates require `If-Match`; lifecycle transitions cannot apply twice.
 14. `[review]` **Every event handler is idempotent.** Delivery is at-least-once.
 15. `[review]` **No secret in any committed file.** No hardcoded fallback signing secret — absent secret means refuse to start.
 16. `[plan 02]` **Out-of-scope entities return 404, not 403** — with the same error code as a nonexistent id, or the pair still reveals which ids are real.
 17. `[review]` **Rich aggregates, not anemic ones.** Rules live in aggregate methods; services orchestrate and own the transaction.
+18. `[plan 25]` **Two keys: capability and permission.** An operation at a location needs the location to be *able* (a capability: `SELL`, `RECEIVE`, `HOLD_STOCK`) and the person to be *allowed* (a permission at that location). Each module checks its own capability in its application service; stock can always leave a location.
+19. `[plan 25]` **Stamp, don't look up.** Documents, journal lines and stock movements store `location_id` and `org_unit_id` as they were when recorded; a reorganization changes the future, never the past. Anything append-only that may need a dimension gets it now — it cannot be added later.
+20. `[plan 25]` **Code never depends on a business-defined type.** `location_type` codes and org-unit `kind` are the business's own words; a rule keys on a capability or on `location.usage`, never on a type code.
+21. `[plan 25]` **Changing the structure needs authority over the container, and is audited.** Moving, retyping, re-capabilitying or archiving a location (or org unit) needs the manage permission at its container *and* at the destination — never only at the location itself — and writes an audit entry with before/after.
 
 ## Module map
 
@@ -37,7 +41,7 @@ honest, a false `[test]` buys false confidence. `[test]` build fails · `[db]` d
 shared        value types (Money, Quantity). Depends on nothing.
 platform      errors · idempotency · audit · sequences · events · security
 identity      users · roles · permissions · scope assignments      → organization
-organization  organization · branch · warehouse
+organization  organization · org unit · location · location types and capabilities   (plan 25 replaces branch · warehouse; lands in slices 25a–25b)
 catalog       product · category · UoM · tax code · price
 customer      customer, address, contact — the buyer side; grows into CRM later
 supplier      supplier, address, contact — the sourcing side; stays a lean vendor master
@@ -63,7 +67,10 @@ the boundary test proves it. Never name a package `interface` (reserved word).
 
 **Authorization is inverted, and `identity` has no `api/`.** Nothing may import it; the contract
 (`AuthorizationService`, `CurrentUser`, `Permission`, `ScopeRef`) lives in `platform/api/security`
-and `identity` implements it. Reasoning in `identity/package-info.java`.
+and `identity` implements it. Reasoning in `identity/package-info.java`. The same inverted shape serves
+every question a module cannot ask its callers: `ScopeHierarchy` (what contains this scope?) and, from
+plan 25, `LocationArchiveGuard` (does anything still use this location?) — contracts in `platform/api`, implemented
+by the module that owns the answer, collected by the module that asks.
 
 **Structure lives in guide §1** — the tree and what each package may hold. Two rules govern it:
 *one package, one kind of thing*; *create a package when its first file exists, never in advance*.
@@ -76,6 +83,7 @@ test can agree with a bug and pass.
 | | |
 |---|---|
 | Schema | One Postgres schema per module |
+| Migrations | **Pre-launch: edit in place.** Nothing is deployed and no real data exists, so a change to an existing table goes into that module's own migration (`V2` organization, `V9` inventory, `V13` purchasing, `V14` sales…) as if the table had always been that way — no `ALTER TABLE … RENAME`, no backfill, no data migration. A new `Vn` file is only for something genuinely new (a new module, or a new feature's own tables). Editing an applied migration changes its checksum, so local databases are rebuilt (`make fresh`); never wipe one for the owner. This ends the day the owner says the system has launched. |
 | Keys | **UUIDv7.** Entities `@UuidGenerator(style = VERSION_7)`; raw SQL `DEFAULT uuidv7()`. **Never hand-roll one.** |
 | Tables | `snake_case`, singular, `*_id` references |
 | Enums | `varchar` + `CHECK`. Not Postgres enum types, never ordinals. Never `char(n)`. |
@@ -95,7 +103,7 @@ They substitute for the code review a solo developer does not have. Last thing t
 3. Trial balance exactly zero after a full purchase→sale cycle
 4. Concurrency — two parallel deliveries for the last unit: one succeeds, one fails, stock never negative
 5. Idempotency — replayed key returns the stored response, creates nothing
-6. Authorization negative — branch A user cannot reach branch B by direct id
+6. Authorization negative — a user granted at one location or org unit cannot reach another's documents by direct id
 7. Immutability — `UPDATE`/`DELETE` on a ledger row fails at the database
 8. Posting into a closed fiscal period is rejected
 9. End-to-end purchase→sale with stock, AR, AP and trial balance asserted
@@ -108,7 +116,8 @@ They substitute for the code review a solo developer does not have. Last thing t
 - Add a `ValuationMethod` enum. Valuation is moving weighted average. One decision, made.
 - Build a workflow engine. Document state machines with configurable-optional steps.
 - Write speculative extraction plans, or create abstractions before a second implementation exists.
-- Expand scope. Deferred: production/BOM, multi-currency, returns, reporting, FEFO, serial numbers, landed cost, bins, cost centres, budgets, financial statements.
+- Add a table, scope type or enum for a *kind* of location (shop, warehouse, factory, office…). A new kind is a `location_type` row; a new ability is a capability, added with the module that checks it.
+- Expand scope. Deferred: production/BOM, multi-currency, returns, reporting, FEFO, serial numbers, landed cost, bins, cost-centre reporting (the org-unit tag on journal lines is carried; the reports are not built), budgets, financial statements.
 
 ## How we work together
 
