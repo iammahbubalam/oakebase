@@ -31,9 +31,18 @@ public final class SourceDocType {
     public static final String STOCK_ADJUSTMENT = "STOCK_ADJUSTMENT";
     /** {@code inventory} in-transit write-off (a transfer received short): Dr Inventory Loss / Cr Inventory. */
     public static final String TRANSIT_LOSS = "TRANSIT_LOSS";
+    /** An accountant's manual opening-balance entry. Describes the past by nature - exempt from the back-dating window (plan 27). */
+    public static final String OPENING_BALANCE = "OPENING_BALANCE";
+    /** {@code inventory} opening stock: Dr Inventory / Cr Opening Balance Equity. Exempt from the back-dating window (plan 27). */
+    public static final String OPENING_STOCK = "OPENING_STOCK";
     /** A reversing mirror posted by {@code PostingService.reverse}. */
     public static final String REVERSAL = "REVERSAL";
 
     private SourceDocType() {
+    }
+
+    /** Facts that describe the past by nature, so the back-dating window does not apply to them (the future limit always does). */
+    public static boolean isHistorical(String sourceDocType) {
+        return OPENING_BALANCE.equals(sourceDocType) || OPENING_STOCK.equals(sourceDocType);
     }
 }

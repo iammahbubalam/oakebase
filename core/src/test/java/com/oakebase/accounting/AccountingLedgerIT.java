@@ -138,7 +138,7 @@ class AccountingLedgerIT extends AbstractIntegrationTest {
                 cr("founderA", "500000"), cr("founderB", "300000"), cr("founderC", "200000")) + "]");
 
         // 2 — a new investor pays 1,000,000 for shares nominally worth 600,000
-        postJournal("2026-11-15T10:00:00Z", "MANUAL", "[" + String.join(",",
+        postJournal("2026-09-15T10:00:00Z", "MANUAL", "[" + String.join(",",
                 dr("bank", "1000000"), cr("shareCapital", "600000"), cr("sharePremium", "400000")) + "]");
 
         // 3 — opening balances of a business adopting the system mid-life

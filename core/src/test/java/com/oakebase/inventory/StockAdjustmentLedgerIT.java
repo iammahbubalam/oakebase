@@ -78,7 +78,7 @@ class StockAdjustmentLedgerIT extends AbstractIntegrationTest {
     void openingBalance() throws Exception {
         assertThat(adjust(shop, "10", "20", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
 
-        List<Map<String, Object>> lines = entryLines("STOCK_ADJUSTMENT");
+        List<Map<String, Object>> lines = entryLines("OPENING_STOCK");
         assertThat(lines).hasSize(2);
         assertThat(lines.get(0)).containsEntry("role", "INVENTORY");
         assertThat((BigDecimal) lines.get(0).get("debit")).isEqualByComparingTo("200");
@@ -97,10 +97,10 @@ class StockAdjustmentLedgerIT extends AbstractIntegrationTest {
         assertThat(adjust(shop, "3", "20", "RECOUNT").getResponse().getStatus()).isEqualTo(201);
 
         List<Map<String, Object>> lines = entryLines("STOCK_ADJUSTMENT");
-        assertThat(lines).hasSize(4);
-        assertThat(lines.get(2)).containsEntry("role", "INVENTORY");
-        assertThat(lines.get(3)).containsEntry("role", "INVENTORY_GAIN");
-        assertThat((BigDecimal) lines.get(3).get("credit")).isEqualByComparingTo("60");
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(0)).containsEntry("role", "INVENTORY");
+        assertThat(lines.get(1)).containsEntry("role", "INVENTORY_GAIN");
+        assertThat((BigDecimal) lines.get(1).get("credit")).isEqualByComparingTo("60");
     }
 
     @Test
@@ -110,17 +110,17 @@ class StockAdjustmentLedgerIT extends AbstractIntegrationTest {
         assertThat(adjust(shop, "-4", "999", "WASTAGE").getResponse().getStatus()).isEqualTo(201);
 
         List<Map<String, Object>> lines = entryLines("STOCK_ADJUSTMENT");
-        assertThat(lines.get(2)).containsEntry("role", "INVENTORY_LOSS");
-        assertThat((BigDecimal) lines.get(2).get("debit")).as("4 litres at the average of 20, not the 999 sent").isEqualByComparingTo("80");
-        assertThat(lines.get(3)).containsEntry("role", "INVENTORY");
-        assertThat((BigDecimal) lines.get(3).get("credit")).isEqualByComparingTo("80");
+        assertThat(lines.get(0)).containsEntry("role", "INVENTORY_LOSS");
+        assertThat((BigDecimal) lines.get(0).get("debit")).as("4 litres at the average of 20, not the 999 sent").isEqualByComparingTo("80");
+        assertThat(lines.get(1)).containsEntry("role", "INVENTORY");
+        assertThat((BigDecimal) lines.get(1).get("credit")).isEqualByComparingTo("80");
     }
 
     @Test
     @DisplayName("a zero-value adjustment posts nothing - but a closed period still refuses it")
     void zeroValue() throws Exception {
         assertThat(adjust(shop, "5", "0", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
-        assertThat(entryLines("STOCK_ADJUSTMENT")).isEmpty();
+        assertThat(entryLines("OPENING_STOCK")).isEmpty();
 
         jdbc.update("UPDATE accounting.fiscal_period SET status = 'CLOSED' WHERE fiscal_year_id IN "
                 + "(SELECT id FROM accounting.fiscal_year WHERE organization_id = ?)", org);
@@ -163,7 +163,7 @@ class StockAdjustmentLedgerIT extends AbstractIntegrationTest {
         assertThat(adjust(shop, "10", "20", "OPENING_BALANCE", key).getResponse().getStatus()).isEqualTo(201);
         assertThat(adjust(shop, "10", "20", "OPENING_BALANCE", key).getResponse().getStatus()).isEqualTo(201);
 
-        assertThat(entryLines("STOCK_ADJUSTMENT")).hasSize(2);
+        assertThat(entryLines("OPENING_STOCK")).hasSize(2);
         assertThat(movements()).isEqualTo(1);
     }
 
@@ -172,7 +172,7 @@ class StockAdjustmentLedgerIT extends AbstractIntegrationTest {
     void notReversibleThroughTheJournal() throws Exception {
         adjust(shop, "10", "20", "OPENING_BALANCE");
         UUID entry = jdbc.queryForObject("SELECT id FROM accounting.journal_entry WHERE organization_id = ? "
-                + "AND source_doc_type = 'STOCK_ADJUSTMENT'", UUID.class, org);
+                + "AND source_doc_type = 'OPENING_STOCK'", UUID.class, org);
 
         MvcResult refused = mvc.perform(post("/api/v1/journal-entries/" + entry + "/reverse")
                 .header(HttpHeaders.AUTHORIZATION, bearer).header("Idempotency-Key", UUID.randomUUID().toString())
@@ -319,7 +319,7 @@ class StockAdjustmentLedgerIT extends AbstractIntegrationTest {
     private void assertNothingWritten() {
         assertThat(movements()).isZero();
         assertThat(onHand(shop)).isEqualByComparingTo("0");
-        assertThat(entryLines("STOCK_ADJUSTMENT")).isEmpty();
+        assertThat(entryLines("OPENING_STOCK")).isEmpty();
     }
 
     private String code(MvcResult result) throws Exception {

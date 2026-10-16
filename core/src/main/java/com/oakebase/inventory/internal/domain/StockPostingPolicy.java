@@ -44,7 +44,7 @@ public final class StockPostingPolicy {
     private static Recipe gainOrOpening(AdjustmentReason reason) {
         return switch (reason) {
             case OPENING_BALANCE ->
-                    new Recipe(AccountRole.INVENTORY, AccountRole.OPENING_BALANCE_EQUITY, SourceDocType.STOCK_ADJUSTMENT);
+                    new Recipe(AccountRole.INVENTORY, AccountRole.OPENING_BALANCE_EQUITY, SourceDocType.OPENING_STOCK);
             case CUSTOMER_RETURN, RECOUNT, OTHER ->
                     new Recipe(AccountRole.INVENTORY, AccountRole.INVENTORY_GAIN, SourceDocType.STOCK_ADJUSTMENT);
             case WASTAGE, DAMAGE, PROCESS_LOSS, EXPIRY, THEFT, TRANSIT_LOSS ->

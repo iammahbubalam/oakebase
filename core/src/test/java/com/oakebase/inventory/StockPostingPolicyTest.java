@@ -34,7 +34,7 @@ class StockPostingPolicyTest {
         Recipe recipe = StockPostingPolicy.recipeFor(MovementType.ADJUSTMENT_IN, AdjustmentReason.OPENING_BALANCE).orElseThrow();
         assertThat(recipe.debit()).isEqualTo(AccountRole.INVENTORY);
         assertThat(recipe.credit()).isEqualTo(AccountRole.OPENING_BALANCE_EQUITY);
-        assertThat(recipe.sourceDocType()).isEqualTo(SourceDocType.STOCK_ADJUSTMENT);
+        assertThat(recipe.sourceDocType()).as("its own type, so the back-dating window can exempt it").isEqualTo(SourceDocType.OPENING_STOCK);
     }
 
     @ParameterizedTest

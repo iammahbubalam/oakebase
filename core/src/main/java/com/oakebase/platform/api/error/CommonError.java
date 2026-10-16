@@ -18,6 +18,14 @@ public enum CommonError implements ErrorCode {
     ALREADY_ACTIVE("COMMON.ALREADY_ACTIVE", Problem.CONFLICT,
             "The record is already active."),
 
+    DATE_TOO_FAR_AHEAD("COMMON.DATE_TOO_FAR_AHEAD", Problem.UNPROCESSABLE,
+            "The date is further in the future than this system accepts for a posting (24 hours by default). "
+                    + "Check the date; a typo in the year is the usual cause."),
+
+    DATE_TOO_FAR_BACK("COMMON.DATE_TOO_FAR_BACK", Problem.UNPROCESSABLE,
+            "The date is older than the posting window this deployment allows. Ask an administrator, or use a date inside the window. "
+                    + "(Opening balances are exempt.)"),
+
     VERSION_CONFLICT("COMMON.VERSION_CONFLICT", Problem.CONCURRENCY,
             "The record changed since you loaded it. Fetch it again and reapply your change."),
 

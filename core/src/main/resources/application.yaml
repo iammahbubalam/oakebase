@@ -71,6 +71,13 @@ spring:
         size: 4
 
 oakebase:
+  # The dates a ledger fact (a journal entry, a stock movement) may carry - core plan 27.
+  business-date:
+    # How far ahead of now. 24 hours covers every timezone; "tomorrow" is never a real posting date.
+    max-future: ${BUSINESS_DATE_MAX_FUTURE:PT24H}
+    # How far back, or empty for no window. Closing fiscal periods already governs back-dating; set this (for example P31D)
+    # only if the business also wants a posting window. Opening balances are exempt.
+    max-backdate: ${BUSINESS_DATE_MAX_BACKDATE:}
   security:
     # Attempts per minute per calling address on /api/v1/auth/**, before any password is hashed.
     # Lockout protects one account from being guessed; this protects the server from an attacker

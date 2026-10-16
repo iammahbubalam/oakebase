@@ -114,7 +114,7 @@ class StockPostingConcurrencyIT extends AbstractIntegrationTest {
             assertThat(adjusted).as("adjustments that went through").isEqualTo(16);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM accounting.journal_entry WHERE organization_id = ? "
                     + "AND source_doc_type = 'STOCK_ADJUSTMENT'", Integer.class, org))
-                    .as("one entry per adjustment, plus the opening balance").isEqualTo(adjusted + 1);
+                    .as("one entry per adjustment (the opening balance is its own type)").isEqualTo(adjusted);
         } finally {
             pool.shutdownNow();
         }

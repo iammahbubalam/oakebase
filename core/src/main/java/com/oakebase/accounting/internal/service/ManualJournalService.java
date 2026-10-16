@@ -166,7 +166,7 @@ public class ManualJournalService {
     private static final Set<String> ENTRY_OWNING_DOCUMENT_TYPES =
             Set.of(SourceDocType.DELIVERY, SourceDocType.GRN, SourceDocType.SALES_INVOICE,
                     SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE,
-                    SourceDocType.STOCK_ADJUSTMENT, SourceDocType.TRANSIT_LOSS);
+                    SourceDocType.STOCK_ADJUSTMENT, SourceDocType.TRANSIT_LOSS, SourceDocType.OPENING_STOCK);
 
     /**
      * An entry the caller may reverse: in their scope (else 404, rule 16), with

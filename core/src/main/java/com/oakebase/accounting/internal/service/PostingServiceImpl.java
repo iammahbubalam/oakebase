@@ -12,6 +12,8 @@ import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
 import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
+import com.oakebase.platform.api.time.BusinessDates;
+import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.organization.api.query.LocationQuery;
 import com.oakebase.organization.api.query.OrgUnitQuery;
 import com.oakebase.organization.api.view.LocationView;
@@ -70,13 +72,15 @@ public class PostingServiceImpl implements PostingService {
     private final JdbcTemplate jdbc;
     private final PaymentAllocationRepository allocations;
     private final JournalViews views;
+    private final BusinessDates businessDates;
 
     PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
                        JournalEntryRepository entries, SequenceService sequences,
-                       OrganizationQuery organizations, LocationQuery locations, OrgUnitQuery orgUnits,
+                       OrganizationQuery organizations, LocationQuery locations, OrgUnitQuery orgUnits, BusinessDates businessDates,
                        AuthorizationService authorization, JdbcTemplate jdbc,
                        PaymentAllocationRepository allocations, JournalViews views) {
         this.views = views;
+        this.businessDates = businessDates;
         this.accounts = accounts;
         this.periods = periods;
         this.entries = entries;
@@ -96,6 +100,8 @@ public class PostingServiceImpl implements PostingService {
 
     @Override
     public JournalEntryView post(JournalCommand command) {
+        // First: before any lock or write, so a refused date leaves nothing behind (core plan 27).
+        businessDates.requireAcceptable(command.occurredAt(), SourceDocType.isHistorical(command.sourceDocType()));
         FiscalPeriod period = resolvePeriod(command.organizationId(), command.occurredAt());
         Tags tags = resolveTags(command.organizationId(), command.locationId(), command.orgUnitId());
         List<PostingLine> lines = resolveLines(command.organizationId(), command.lines(), tags);
@@ -108,6 +114,7 @@ public class PostingServiceImpl implements PostingService {
 
     @Override
     public JournalEntryView reverse(UUID entryId, Instant occurredAt) {
+        businessDates.requireAcceptable(occurredAt, false);
         // Period locked BEFORE the entry row — module-auditor/definition-of-done-auditor, sixth
         // pass, live (deterministic blocker-connection reproduction): CustomerReceiptService's own
         // path to AllocationServiceImpl.allocate() locks the period first (via posting.post for the

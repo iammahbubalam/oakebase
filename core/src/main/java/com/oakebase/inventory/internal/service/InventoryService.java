@@ -28,6 +28,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.time.BusinessDates;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import org.jspecify.annotations.Nullable;
@@ -91,13 +92,16 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private final ProductQuery products;
     private final JdbcTemplate jdbc;
     private final StockJournal stockJournal;
+    private final BusinessDates businessDates;
 
     InventoryService(StockBalanceRepository balances, StockMovementRepository movements,
                      BatchRepository batches, LocationQuery locations, LocationSettingRepository settings,
                      OrganizationQuery organizations, ProductQuery products,
                      AuthorizationService authorization, AuditLog audit,
-                     IdempotencyGuard idempotency, JdbcTemplate jdbc, StockJournal stockJournal) {
+                     IdempotencyGuard idempotency, JdbcTemplate jdbc, StockJournal stockJournal,
+                     BusinessDates businessDates) {
         this.stockJournal = stockJournal;
+        this.businessDates = businessDates;
         this.balances = balances;
         this.movements = movements;
         this.batches = batches;
@@ -193,6 +197,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      */
     MovementPair postTransferPair(LocationView from, LocationView to, UUID productId, UUID batchId,
                                         BigDecimal quantity, UUID sourceDocId, Instant occurredAt) {
+        businessDates.requireAcceptable(occurredAt, false);
         if (quantity == null || quantity.signum() <= 0) {
             throw new IllegalArgumentException("transfer quantity must be positive");
         }
@@ -348,6 +353,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                                             String reasonDetail, String sourceDocType,
                                             UUID sourceDocId, Instant occurredAt,
                                             boolean ignoreReservedFloor) {
+        // First: before any lock or write (core plan 27). An opening balance describes the past by nature.
+        businessDates.requireAcceptable(occurredAt, reasonCode == AdjustmentReason.OPENING_BALANCE);
         if (type.isReceiving()) {
             // Stock arriving makes the location "in use": hold it so a concurrent archive either waits for this
             // and then sees the stock, or wins and this is refused (core plan 25). Whether it may hold stock at
