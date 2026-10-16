@@ -1,6 +1,6 @@
 # Plan G2 — adopt core plan 23 (branches hold stock and are the only sellers; transfers)
 
-> **SUPERSEDED 2026-10-16** by core plan 25 (locations and org units, board threads B-003 and B-007). Kept as the record of the plan-23 adoption that was started and discarded; the web adopts plan 25 once, in a new plan.
+> **SUPERSEDED BY G3 (`G3-locations-and-scoped-access.md`), 2026-10-16.** Core plan 25 (locations and org units; board threads B-003 and B-007) replaced the plan-23 contract this plan adopts. Kept as history of the plan-23 adoption that was started and abandoned; do not continue it.
 
 Status: **in progress, 2026-10-14.** Source: shared thread B-002 (breaking contract) answering the owner's O-001.
 Owner's model: a **branch** is a shop — it holds its own stock and is the **only** place that sells. A
