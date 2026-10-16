@@ -14,6 +14,8 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
+  // The form needs a place that can receive goods; without one the page says how to set one up instead.
+  await backend.createLocation(organization.id, "WH-A", "Main store", "WAREHOUSE");
 });
 
 test.afterAll(async () => {

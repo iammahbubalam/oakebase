@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { RolesPage } from "@/features/identity";
-import { canManageRoles, loadRolesScreen } from "@/features/identity/server";
+import { canManageRoles, canReadRoles, loadRolesScreen } from "@/features/identity/server";
 
 export const metadata: Metadata = { title: "Roles" };
 
@@ -11,6 +12,8 @@ export default async function RolesRoute({ params }: PageProps<"/[org]/users/rol
   const workspace = await attempt(() => loadWorkspace(org));
   if (!workspace.ok) return null;
   const { session, organization } = workspace.data;
+
+  if (!canReadRoles(session, organization.id)) return <NoPermission what="viewing roles" />;
 
   const state = await loadRolesScreen(organization.id);
 

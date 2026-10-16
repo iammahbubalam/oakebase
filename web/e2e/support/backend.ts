@@ -21,6 +21,17 @@ type SupplierView = components["schemas"]["SupplierView"];
 export class Backend {
   private constructor(private readonly http: APIRequestContext) {}
 
+  /** A client signed in as a given user — the persona suites call the API exactly as that person's browser would. */
+  static async asUser(username: string, password: string): Promise<Backend> {
+    const http = await request.newContext({
+      baseURL: e2eEnv.baseURL,
+      extraHTTPHeaders: { Origin: e2eEnv.baseURL },
+    });
+    const login = await http.post("/api/auth/login", { data: { username, password } });
+    if (!login.ok()) throw new Error(`login as ${username} → ${login.status()} ${await login.text()}`);
+    return new Backend(http);
+  }
+
   static async signedIn(): Promise<Backend> {
     const http = await request.newContext({
       baseURL: e2eEnv.baseURL,
@@ -63,6 +74,8 @@ export class Backend {
     type: "STORE" | "WAREHOUSE" | "STOCK_ROOM" | "OFFICE" = "STORE",
     parentLocationId?: string,
     operatedByOrgUnitId?: string,
+    /** Override the type's starting abilities (e.g. a warehouse that also sells). */
+    capabilities?: string[],
   ): Promise<LocationView> {
     const types = await this.get<LocationTypeView[]>(
       `/api/v1/organizations/${organizationId}/location-types`,
@@ -76,7 +89,51 @@ export class Backend {
       locationTypeId,
       parentLocationId,
       operatedByOrgUnitId,
+      capabilities,
     });
+  }
+
+  /** Change what a place can do (a whole-record `PUT`, as the screen does): switching selling off, say. */
+  async setCapabilities(locationId: string, capabilities: string[]): Promise<LocationView> {
+    const current = await this.get<LocationView>(`/api/v1/locations/${locationId}`);
+    const response = await this.http.put(`/api/backend/api/v1/locations/${locationId}`, {
+      data: {
+        name: current.name,
+        address: current.address,
+        phone: current.phone ?? undefined,
+        email: current.email ?? undefined,
+        parentLocationId: current.parentLocationId ?? undefined,
+        locationTypeId: current.locationTypeId,
+        operatedByOrgUnitId: current.operatedByOrgUnitId ?? undefined,
+        capabilities,
+      },
+      headers: { "If-Match": `"${current.version}"` },
+    });
+    if (!response.ok()) throw new Error(`PUT location → ${response.status()} ${await response.text()}`);
+    return (await response.json()) as LocationView;
+  }
+
+  async listOrgUnits(organizationId: string): Promise<OrgUnitView[]> {
+    return this.get(`/api/v1/organizations/${organizationId}/org-units`);
+  }
+
+  /** Any create through the same door the browser uses. */
+  async create<T>(path: string, body: unknown): Promise<T> {
+    return this.post<T>(path, body);
+  }
+
+  /** `GET /me` — the grants and the flag the screens decide from. */
+  async me(): Promise<{
+    superAdmin: boolean;
+    userId: string;
+    grants: { permission: string; scopeType: string; scopeId: string }[];
+  }> {
+    return this.get("/api/v1/me");
+  }
+
+  /** A read whose refusal is the point: the status only (a persona reading a document it may not see). */
+  async status(path: string): Promise<number> {
+    return (await this.http.get(`/api/backend${path}`)).status();
   }
 
   /** Every place of the organization (the administrator sees all of them). */
