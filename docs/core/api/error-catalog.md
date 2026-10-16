@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 239 | 14 |
+| 244 | 14 |
 
 ## ACCOUNTING
 
@@ -143,6 +143,11 @@ The `message` is written for a human reading a log and may change at any time.
 | `INVENTORY.BATCH_NOT_FOUND` | not_found | No batch exists with that id, or it is outside your scope. |
 | `INVENTORY.BATCH_NO_TAKEN` | conflict | Another batch for this product already uses this batch number. |
 | `INVENTORY.BATCH_REQUIRED` | validation | This product is batch-tracked; every movement against it must name a real batch. |
+| `INVENTORY.COUNT_EMPTY` | unprocessable | No line of this count has a counted quantity yet. Enter what was counted (0 if there is none) before posting. |
+| `INVENTORY.COUNT_LINE_INVALID` | unprocessable | A count line is not valid: the same product and batch appears twice, the counted quantity or cost is negative, or the reason is not one a count can give. |
+| `INVENTORY.COUNT_NOT_DRAFT` | conflict | This stock count is already posted or cancelled, so it can no longer be changed, posted or cancelled. |
+| `INVENTORY.COUNT_NOT_FOUND` | not_found | No stock count exists with that id, or it is outside your scope. Both are reported the same way so the response cannot be used to probe for existence. |
+| `INVENTORY.COUNT_UNIT_COST_REQUIRED` | unprocessable | More was found than the books hold, and the item has no average cost yet. Give the line a unit cost. |
 | `INVENTORY.INSUFFICIENT_STOCK` | conflict | There is not enough stock to cover this — the location does not have enough on hand, enough of it is already held by other confirmed orders, or stock held for this order was lost after it was reserved. See the onHand/reserved/available/requested details for the breakdown. |
 | `INVENTORY.LOCATION_CANNOT_HOLD_STOCK` | conflict | This location is not set up to hold stock, so stock cannot arrive there (a receipt, a positive adjustment or a transfer's destination). Switch on "holds stock" for the location - a manager of its parent location or org unit can - or choose another location. Stock can always leave a location, whatever its switches say. |
 | `INVENTORY.LOCATION_INACTIVE` | conflict | The location does not exist, is archived, or is the system transit location, which holds stock only between a dispatch and its receiving. |

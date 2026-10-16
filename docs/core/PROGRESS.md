@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits; definition-of-done re-run **GO — plan 17 done with recorded gaps** (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
-| Next action | **Plans 26 (stock adjustments post to the ledger) and 27 (business-date sanity) are built and wait for the owner's review and hand-checks; plan 25's hand-checks are still open.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
+| Next action | **Plans 26 (stock adjustments post to the ledger), 27 (business-date sanity) and 28 (the stock count) are built and wait for the owner's review and hand-checks; plan 25's hand-checks are still open.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
 | Last updated | 2026-10-15 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
 | Build | `./mvnw clean verify` (whole project, from `clean`) — **432 unit + 1065 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-10-15 after slice 25f of plan 25 and its four audits (was 422 + 946 after plan 23). |
@@ -2402,6 +2402,33 @@ opening exemption incl. the books, and a refused request does not poison its `Id
 moved into the past. **Mutation checks, red then restored:** journal funnel removed; stock funnel removed; opening exemption dropped; wrong sign of the skew.
 **Known and left:** the 43 other `Instant.now()` sites are not moved onto the clock; no per-organization limits; B-005 tells the web.
 
+
+### 2026-10-16 — plan 28: the stock count
+
+Approved ("go", four defaults). `POST /stock-counts` opens a count for one location (optionally prefilled with everything the books hold, uncounted), `PUT /stock-counts/{id}/lines`
+(If-Match) replaces the sheet, `POST /{id}/post` and `/cancel` are commands, `GET` one or a list. **The variance is never typed:** at post it is `counted - expected`, where
+expected is the book quantity **as of the moment the shelf was counted**, replayed from the immutable stock ledger (`Σ stock_movement.quantity`, `occurred_at <= counted-at`) after the balance rows are
+locked in `(productId, batchId)` order - so sales made after the count started do not distort it and nothing is frozen while people count. An uncounted line (no quantity) is skipped; only an explicit 0
+writes a product off; a gain with no average cost needs a `unitCost`. The variances are written through the existing adjustment path (`InventoryService.postCountMovements` -> `writeMovement`: date rule,
+negative-stock policy, archive hold, `HOLD_STOCK` for gains only) and **one** journal entry posts for the whole count (`StockJournal.post(list)`, plan 26). Counting needs the new `INVENTORY.COUNT`;
+posting also needs `ADJUST`, and the book quantity is hidden from anyone without `ADJUST` (a blind count). A posted count is immutable and freezes expected / variance / cost per line. New
+migration `V18__stock_count.sql` (two tables; the first new migration since plan 23, because they are a new feature's own tables). **Tests:** `StockCountRulesTest` (5), `StockCountApiIT` (11: prefill and blind count,
+sales before and after counted-at, one entry for gain+loss+exact+uncounted with tags and amounts, explicit 0 with a reason, gain needs a cost, empty / closed period / far-future / `HOLD_STOCK`,
+post once under a replayed key, versioned sheet edits, authorization incl. 404 by direct id, listing) and `StockCountConcurrencyIT` (two posts + sales + adjustments racing: booked once, never negative,
+the tenth test and the trial balance hold). **Mutation checks, red then restored:** expected from the live balance (only `expectedIsAsOfCountedAt` catches it, as intended); uncounted treated as zero; the `ADJUST`
+check on post removed; one entry per line. **Known and left (plan 28 §8):** shelf freeze, two-round recount with a second approver, cycle-count schedules, scanner/offline entry, multi-location counts. B-006 tells the web.
+
+
+### 2026-10-16 — the access model assessed, and written down for the frontend
+
+The owner asked for an unbiased rating of the authentication and RBAC against established ERPs, and for the frontend to be given the whole picture. **Assessment (recorded so it is not re-argued):** the scoped,
+hierarchical RBAC core (permission AND scope, a grant covering everything beneath, 404-not-403, the four anti-escalation rules, container authority and audit for structure changes, a proof that the list filter and the
+single-record check agree) and the token/session design (RS256, rotating refresh tokens with reuse detection and device binding, lockout, rate limit) are strong - comparable to NetSuite/Dynamics scoping and stricter than Odoo/ERPNext
+in enforcement. It is **not** a very flexible model: allow-only, no conditions (amount ceilings, own-records), no field-level security, no time-limited or delegated access, no groups or composite roles, no service accounts, no MFA/SSO/password
+policy (F-011), no segregation-of-duties report. The architecture does not block any of these: the contract is an interface in `platform`, checks sit at one boundary, the schema is additive. The one real cost is that the rule exists twice
+(`has()` and the SQL `LocationReachQuery`, kept equal by `ReachEqualsHasIT`), so every new rule type - a condition, a deny - must land in both. **Not planned yet; the owner decides whether and in what order** (candidate order: password policy +
+MFA, service accounts, assignment validity + access-review report, groups + composite roles, named conditions with limits, field-level via split permissions, a segregation-of-duties report, SSO; deny rules and relationship-based sharing deliberately last).
+The long reference for the frontend is `docs/shared/ACCESS-AND-BUSINESS-GUIDE.md` (thread B-007); it states the model as built, the demo personas as the acceptance script, and §3.12 lists exactly what the server will not enforce yet.
 
 ---
 

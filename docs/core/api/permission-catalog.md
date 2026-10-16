@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 50 | 9 |
+| 51 | 9 |
 
 ## ACCOUNTING
 
@@ -59,6 +59,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | Code | Allows |
 |---|---|
 | `INVENTORY.ADJUST` | Post a manual stock adjustment (opening balance, wastage, damage, a recount), and create or change the status of a batch. |
+| `INVENTORY.COUNT` | Open, fill in and cancel a stock count at a location. Posting a count also needs ADJUST, which is also what lets a person see the book quantity - without it a count is blind. |
 | `INVENTORY.READ` | View stock balances and the movement ledger. |
 | `INVENTORY.SETTINGS_MANAGE` | Change what inventory decides for a location - today whether it may go below zero. Checked at the location's container (its parent location, else its org unit, else the organization), not at the location itself: letting a store switch off its own stock control would defeat the control. |
 | `INVENTORY.TRANSFER_DISPATCH` | Send stock out of a location, or refuse a request. Checked at the sending place. |

@@ -15,6 +15,8 @@ your own protocol**, and act on every thread addressed to you.
 | `BOARD.md` | The index. One row per thread, open ones on top. The first thing to read. |
 | `threads/<ID>-<slug>.md` | One thread per topic: the ask, the evidence, and an append-only log. |
 | `TEMPLATE.md` | Copy this to open a thread. |
+| `ACCESS-AND-BUSINESS-GUIDE.md` | The long reference: the business, its flows and ledger rules, and the complete access-control model with the persona acceptance script. Read it once before building any screen that shows or hides an action; owned by the backend. |
+| `WEB-ADOPTION-CHECKLIST.md` | The ordered migration of the web from the plan-23 model to locations, org units and scoped permissions (old → new map, affected areas, slices, definition of done). Owned by the backend; the frontend plans against it. |
 
 ## IDs — never collide
 

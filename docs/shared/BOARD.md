@@ -7,6 +7,8 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [B-007](threads/B-007-access-and-business-guide.md) | **Read `ACCESS-AND-BUSINESS-GUIDE.md`** — the business, its rules, and the complete scoped-permission model (what to build, what the server will never do); adopt B-003 once against it (**work order: `WEB-ADOPTION-CHECKLIST.md`; G2 is superseded**) | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
+| [B-006](threads/B-006-stock-count.md) | New document: `/stock-counts` — count a location, post the differences as adjustments and one journal entry; new `INVENTORY.COUNT`; blind count | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
 | [B-005](threads/B-005-business-date-limits.md) | A ledger date more than 24 h ahead is refused (`COMMON.DATE_TOO_FAR_AHEAD`); optional back window - show the message at the date field | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
 | [B-004](threads/B-004-stock-adjustments-post-to-the-ledger.md) | Stock adjustments and transit losses now post to the ledger — three new refusals (closed period, no period, role not mapped) | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
 | [B-003](threads/B-003-location-and-org-unit-model.md) | Core plan 25 — branches and warehouses become **locations** and **org units** (scopes `ORG_UNIT` / `LOCATION`, capabilities, `locationId` everywhere) — **breaking; the FINAL CONTRACT is posted (25f); the web may now adopt once, against it** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
@@ -33,4 +35,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-012` · `B-004` · `O-002`
+`F-012` · `B-008` · `O-002`
