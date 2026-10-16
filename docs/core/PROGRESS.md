@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits; definition-of-done re-run **GO — plan 17 done with recorded gaps** (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
-| Next action | **Plan 26 (stock adjustments post to the ledger) is built and waiting for the owner's review and hand-check; plan 25's hand-checks are still open.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
+| Next action | **Plans 26 (stock adjustments post to the ledger) and 27 (business-date sanity) are built and wait for the owner's review and hand-checks; plan 25's hand-checks are still open.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
 | Last updated | 2026-10-15 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
 | Build | `./mvnw clean verify` (whole project, from `clean`) — **432 unit + 1065 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-10-15 after slice 25f of plan 25 and its four audits (was 422 + 946 after plan 23). |
@@ -2385,6 +2385,22 @@ now has asserted amount, location **and** org unit, closed-period refusal, and n
 Accepted: an `ADJUST` holder creates ledger entries without an accounting permission - the existing design for every operational module.
 **Known and left:** two near-identical `RequiredAccounts` classes remain in sales and purchasing (their error codes are web contract - a
 separate consolidation); business-date sanity (plan 24 P0 item 2) is not built; GL inventory is not split by org unit.
+
+
+### 2026-10-16 — plan 27: a date the business can believe
+
+Approved ("go", three defaults). A ledger fact may not be dated later than now + 24 h (`oakebase.business-date.max-future`, default `PT24H`) and, only if
+the deployment sets `max-backdate`, not older than the window (off by default - closing fiscal periods already governs the past). Enforced at the **two
+places a date becomes permanent**, not in 22 request records: `PostingServiceImpl.post` / `.reverse` (every journal entry) and `InventoryService.writeMovement` /
+`postTransferPair` (every stock movement, including the stock-only transfer legs that no period check ever covered). Future-dated drafts and orders create no
+ledger fact and are untouched. New published contract `platform/api/time/BusinessDates`, `BusinessDatePolicy` (pure comparison against an injected `Clock` bean,
+so rules about "now" are testable), `BusinessDateProperties`; errors `COMMON.DATE_TOO_FAR_AHEAD` / `COMMON.DATE_TOO_FAR_BACK` (422) carrying the date and the limit.
+Opening balances skip the back window (never the future limit): opening *stock* now posts under its own source type `OPENING_STOCK` (also blocked from generic reversal),
+and `SourceDocType.isHistorical` is the one place that says which types describe the past. **Tests:** `BusinessDatePolicyTest` (5, fixed clock: edges, details,
+historical, bad settings), `BusinessDateLedgerIT` (6: adjustment / transfer / journal / reversal refused with nothing written, drafts still accepted, 31-day window,
+opening exemption incl. the books, and a refused request does not poison its `Idempotency-Key`). One existing test dated a ledger fact a month ahead and was
+moved into the past. **Mutation checks, red then restored:** journal funnel removed; stock funnel removed; opening exemption dropped; wrong sign of the skew.
+**Known and left:** the 43 other `Instant.now()` sites are not moved onto the clock; no per-organization limits; B-005 tells the web.
 
 
 ---

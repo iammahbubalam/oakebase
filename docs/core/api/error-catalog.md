@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 237 | 14 |
+| 239 | 14 |
 
 ## ACCOUNTING
 
@@ -74,6 +74,8 @@ The `message` is written for a human reading a log and may change at any time.
 | `COMMON.ALREADY_ARCHIVED` | conflict | The record is already archived. |
 | `COMMON.ARCHIVED` | conflict | The record is archived and cannot be modified. Reactivate it first. |
 | `COMMON.CONCURRENT_CONTENTION` | concurrency | The database could not complete this within its lock wait budget, because another operation was using the same rows, or a deadlock was detected and this transaction was cancelled to resolve it. Retry the request. |
+| `COMMON.DATE_TOO_FAR_AHEAD` | unprocessable | The date is further in the future than this system accepts for a posting (24 hours by default). Check the date; a typo in the year is the usual cause. |
+| `COMMON.DATE_TOO_FAR_BACK` | unprocessable | The date is older than the posting window this deployment allows. Ask an administrator, or use a date inside the window. (Opening balances are exempt.) |
 | `COMMON.ENDPOINT_NOT_FOUND` | not_found | No endpoint answers that path. Check the method and the spelling; this is not a statement about whether any particular record exists. |
 | `COMMON.FORBIDDEN` | forbidden | You do not hold this permission within the scope of the record you are acting on. |
 | `COMMON.IDEMPOTENCY_KEY_CONFLICT` | conflict | This Idempotency-Key was already used with a different request, or is still being processed. Send a new key, or wait and retry with the same one. |

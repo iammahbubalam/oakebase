@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [B-005](threads/B-005-business-date-limits.md) | A ledger date more than 24 h ahead is refused (`COMMON.DATE_TOO_FAR_AHEAD`); optional back window - show the message at the date field | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
 | [B-004](threads/B-004-stock-adjustments-post-to-the-ledger.md) | Stock adjustments and transit losses now post to the ledger — three new refusals (closed period, no period, role not mapped) | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
 | [B-003](threads/B-003-location-and-org-unit-model.md) | Core plan 25 — branches and warehouses become **locations** and **org units** (scopes `ORG_UNIT` / `LOCATION`, capabilities, `locationId` everywhere) — **breaking; the FINAL CONTRACT is posted (25f); the web may now adopt once, against it** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
 | [B-002](threads/B-002-plan-23-stock-points.md) | Contract changes of core plan 23 — branches hold stock and are the only sellers; `warehouseId` → `stockPointId`; transfers; scopes — **breaking**; revised 2026-10-14; **its stock-point / branch / warehouse parts are superseded by B-003 (2026-10-15) — do not adopt them in the web, wait for B-003** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
