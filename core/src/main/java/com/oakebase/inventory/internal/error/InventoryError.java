@@ -79,6 +79,18 @@ public enum InventoryError implements ErrorCode {
             "A batch with this number already exists for this product, with a different "
                     + "manufactured/expiry date than the one just supplied."),
 
+    COUNT_NOT_FOUND("INVENTORY.COUNT_NOT_FOUND", Problem.NOT_FOUND,
+            "No stock count exists with that id, or it is outside your scope. Both are reported the same way so the "
+                    + "response cannot be used to probe for existence."),
+    COUNT_NOT_DRAFT("INVENTORY.COUNT_NOT_DRAFT", Problem.CONFLICT,
+            "This stock count is already posted or cancelled, so it can no longer be changed, posted or cancelled."),
+    COUNT_EMPTY("INVENTORY.COUNT_EMPTY", Problem.UNPROCESSABLE,
+            "No line of this count has a counted quantity yet. Enter what was counted (0 if there is none) before posting."),
+    COUNT_UNIT_COST_REQUIRED("INVENTORY.COUNT_UNIT_COST_REQUIRED", Problem.UNPROCESSABLE,
+            "More was found than the books hold, and the item has no average cost yet. Give the line a unit cost."),
+    COUNT_LINE_INVALID("INVENTORY.COUNT_LINE_INVALID", Problem.UNPROCESSABLE,
+            "A count line is not valid: the same product and batch appears twice, the counted quantity or cost is negative, "
+                    + "or the reason is not one a count can give."),
     TRANSFER_NOT_FOUND("INVENTORY.TRANSFER_NOT_FOUND", Problem.NOT_FOUND,
             "No stock transfer exists with that id, or it is outside your scope. Both are reported the "
                     + "same way so the response cannot be used to probe for existence."),

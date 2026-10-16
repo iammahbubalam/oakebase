@@ -27,6 +27,9 @@ public enum InventoryPermission implements Permission {
             "Send stock out of a location, or refuse a request. Checked at the sending place."),
     TRANSFER_RECEIVE("INVENTORY.TRANSFER_RECEIVE",
             "Confirm stock that arrived at a location. Checked at the receiving place."),
+    COUNT("INVENTORY.COUNT",
+            "Open, fill in and cancel a stock count at a location. Posting a count also needs ADJUST, which is also "
+                    + "what lets a person see the book quantity - without it a count is blind."),
     SETTINGS_MANAGE("INVENTORY.SETTINGS_MANAGE",
             "Change what inventory decides for a location - today whether it may go below zero. Checked at the "
                     + "location's container (its parent location, else its org unit, else the organization), "

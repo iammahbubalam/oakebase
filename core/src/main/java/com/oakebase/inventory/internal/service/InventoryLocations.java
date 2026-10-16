@@ -19,7 +19,7 @@ import java.util.UUID;
  * Which locations a person may know about, by the inventory permissions they hold there - the one place
  * that answers it, so a transfer, the picker and the availability read cannot disagree.
  *
- * <p>Holding any of {@code READ} and the three transfer permissions at a location means you may know it
+ * <p>Holding any of {@code READ}, the three transfer permissions, {@code COUNT} and {@code ADJUST} at a location means you may know it
  * exists and what is in the transfers that touch it. A grant at an org unit or a location covers everything
  * beneath it (core plan 25), so a regional manager sees every store in the region without being granted
  * each one. Separately, a person who may <em>request</em> stock anywhere in the organization may see every
@@ -32,7 +32,7 @@ class InventoryLocations {
     /** Holding any of these at a location is enough to know it exists. */
     private static final List<InventoryPermission> SEE = List.of(InventoryPermission.READ,
             InventoryPermission.TRANSFER_REQUEST, InventoryPermission.TRANSFER_DISPATCH,
-            InventoryPermission.TRANSFER_RECEIVE);
+            InventoryPermission.TRANSFER_RECEIVE, InventoryPermission.COUNT, InventoryPermission.ADJUST);
 
     private final AuthorizationService authorization;
     private final LocationQuery locations;

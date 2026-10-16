@@ -9,6 +9,7 @@ import com.oakebase.inventory.internal.domain.StockMovement;
 import com.oakebase.inventory.internal.domain.StockPostingPolicy;
 import com.oakebase.inventory.internal.domain.StockPostingPolicy.Recipe;
 import com.oakebase.organization.api.view.LocationView;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -57,6 +58,21 @@ class StockJournal {
      *                 write-off, whose movement sits at the system transit location accounting refuses as a tag
      */
     void post(List<StockMovement> movements, LocationView chargeTo) {
+        post(movements, chargeTo, null);
+    }
+
+    /** The fiscal calendar's answer for a date, for a command that wrote nothing worth posting but must still respect a closed period. */
+    void requireOpenPeriod(UUID organizationId, Instant occurredAt) {
+        posting.requireOpenPeriod(organizationId, occurredAt);
+    }
+
+    /**
+     * As {@link #post(List, LocationView)}, with the org unit the <em>document</em> was stamped with when it was opened
+     * (rule 19) instead of whoever answers for the place now - a count opened before a reorganization keeps its unit.
+     *
+     * @param orgUnitStamp the document's stamp, or {@code null} for the place's current unit
+     */
+    void post(List<StockMovement> movements, LocationView chargeTo, @Nullable UUID orgUnitStamp) {
         Map<Recipe, BigDecimal> totals = new LinkedHashMap<>();
         StockMovement first = null;
         for (StockMovement movement : movements) {
@@ -88,7 +104,7 @@ class StockJournal {
                     describe(recipe)));
         }
         Recipe sourceRecipe = totals.keySet().iterator().next();
-        posting.post(new JournalCommand(organizationId, chargeTo.id(), chargeTo.effectiveOrgUnitId(), occurredAt,
+        posting.post(new JournalCommand(organizationId, chargeTo.id(), orgUnitStamp != null ? orgUnitStamp : chargeTo.effectiveOrgUnitId(), occurredAt,
                 sourceRecipe.sourceDocType(), sourceDocId, describe(sourceRecipe), lines));
     }
 

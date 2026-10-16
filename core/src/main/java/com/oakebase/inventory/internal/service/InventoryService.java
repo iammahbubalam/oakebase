@@ -45,6 +45,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -243,6 +244,62 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                                    UUID transferId, Instant occurredAt) {
         return writeMovement(null, transit, productId, batchId, quantity.negate(), BigDecimal.ZERO,
                 MovementType.ADJUSTMENT_OUT, AdjustmentReason.TRANSIT_LOSS, null, "TRANSFER", transferId, occurredAt, true);
+    }
+
+    /** One item of a stock count to lock: the balance row a count line will change. */
+    record CountItem(UUID productId, UUID batchId) {
+    }
+
+    /** One variance of a stock count, ready to be written as an adjustment. */
+    record CountVariance(UUID productId, UUID batchId, BigDecimal variance, BigDecimal gainUnitCost,
+                         AdjustmentReason reason) {
+    }
+
+    /**
+     * Locks the balance rows of a count's items - <strong>in {@code (productId, batchId)} order</strong>, the order every
+     * stock-touching command takes them - and returns each one's current moving-average cost. The caller computes the
+     * book quantity only after this, so a movement that commits meanwhile cannot slip between the two.
+     */
+    Map<CountItem, BigDecimal> lockForCount(UUID locationId, List<CountItem> items) {
+        Map<CountItem, BigDecimal> averageCosts = new java.util.LinkedHashMap<>();
+        items.stream().sorted(Comparator.comparing(CountItem::productId).thenComparing(CountItem::batchId))
+                .forEach(item -> averageCosts.put(item,
+                        lockOrCreateBalance(locationId, item.productId(), item.batchId()).getAvgUnitCost()));
+        return averageCosts;
+    }
+
+    /**
+     * Writes the variances of a stock count as ordinary adjustments - the same write path as any adjustment, so
+     * the date rule, the negative-stock policy and the archive hold all apply - and posts <strong>one</strong> journal entry
+     * for the whole count. A gain asks whether the location may hold stock; a loss may take stock below what is set aside,
+     * like any adjustment out. Written in the order given (the caller sorts), dated when the shelf was counted.
+     *
+     * @param orgUnitStamp the org unit the count was stamped with when it was opened (rule 19)
+     * @return the movements written, one per non-zero variance
+     */
+    List<StockMovement> postCountMovements(LocationView point, List<CountVariance> variances, UUID countId, Instant countedAt,
+                                           @Nullable UUID orgUnitStamp) {
+        if (variances.stream().anyMatch(v -> v.variance().signum() > 0)) {
+            requireCanHold(point);
+        }
+        List<StockMovement> written = new ArrayList<>();
+        for (CountVariance variance : variances) {
+            if (variance.variance().signum() == 0) {
+                continue;
+            }
+            boolean gain = variance.variance().signum() > 0;
+            written.add(writeMovement(orgUnitStamp, point, variance.productId(), variance.batchId(), variance.variance(),
+                    gain ? variance.gainUnitCost() : BigDecimal.ZERO,
+                    gain ? MovementType.ADJUSTMENT_IN : MovementType.ADJUSTMENT_OUT,
+                    variance.reason() == null ? AdjustmentReason.RECOUNT : variance.reason(), null,
+                    "STOCK_COUNT", countId, countedAt, true));
+        }
+        if (written.isEmpty()) {
+            // A count where every line came out exact writes nothing - but it is still dated, and a closed period refuses it.
+            stockJournal.requireOpenPeriod(point.organizationId(), countedAt);
+        }
+        stockJournal.post(written, point, orgUnitStamp);
+        return written;
     }
 
     /**
