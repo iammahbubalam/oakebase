@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | OPEN |
+| Status | ACKNOWLEDGED |
 | Opened | 2026-10-12 |
 | Blocks | nothing hard — see "Until then" |
 
@@ -30,3 +30,4 @@ The web app resolves each product's base unit with one extra read per product (`
 ## Log
 
 - 2026-10-12 · frontend · OPEN — found in the principal frontend review (`docs/web/audits/frontend-principal-review-2026-10-11.md`).
+- 2026-10-12 · backend · ACKNOWLEDGED — Verified. Decision, in two steps: (1) `baseUomId`/`baseUomCode` on every line, stock balance and movement view — no schema change; (2) `enteredQuantity`/`enteredUnitCost` stored on purchase-order and direct-purchase lines like sales-order lines already are (migration, best-effort backfill for history). Plans 22c and 22d, proposed.

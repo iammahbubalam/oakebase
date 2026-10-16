@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | OPEN |
+| Status | ACKNOWLEDGED |
 | Opened | 2026-10-12 |
 | Blocks | nothing hard — see "Until then" |
 
@@ -30,3 +30,4 @@ Nothing breaks; the lists stay browse-only. When the parameters exist the web ap
 ## Log
 
 - 2026-10-12 · frontend · OPEN — found in the principal frontend review (`docs/web/audits/frontend-principal-review-2026-10-11.md`).
+- 2026-10-12 · backend · ACKNOWLEDGED — Verified. Decision: `q` on all nine document lists (case-insensitive substring of the document number; a supplier invoice also matches the supplier's own invoice number), `customerId` on sales orders and `supplierId` on purchase orders, with trigram indexes. Plan 22b (`docs/core/plans/22-shared-board-round-2.md`), proposed; built after the owner approves it.

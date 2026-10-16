@@ -7,10 +7,12 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
-| [O-001](threads/O-001-branch-and-warehouse-on-documents.md) | Must every document carry both a branch and a warehouse? | frontend → backend / owner | QUESTION | OPEN | 2026-10-12 |
-| [F-011](threads/F-011-password-policy.md) | No password policy on the backend | frontend → backend | GAP | OPEN | 2026-10-12 |
-| [F-010](threads/F-010-line-views-base-unit-and-entered-values.md) | Line views do not say which unit their quantities are in | frontend → backend | GAP | OPEN | 2026-10-12 |
-| [F-009](threads/F-009-find-documents-by-number.md) | Documents cannot be found by number; sales orders cannot be filtered by customer | frontend → backend | GAP | OPEN | 2026-10-12 |
+| [B-003](threads/B-003-location-and-org-unit-model.md) | Core plan 25 — branches and warehouses become **locations** and **org units** (scopes `ORG_UNIT` / `LOCATION`, capabilities, `locationId` everywhere) — **breaking; the FINAL CONTRACT is posted (25f); the web may now adopt once, against it** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
+| [B-002](threads/B-002-plan-23-stock-points.md) | Contract changes of core plan 23 — branches hold stock and are the only sellers; `warehouseId` → `stockPointId`; transfers; scopes — **breaking**; revised 2026-10-14; **its stock-point / branch / warehouse parts are superseded by B-003 (2026-10-15) — do not adopt them in the web, wait for B-003** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
+| [O-001](threads/O-001-branch-and-warehouse-on-documents.md) | A branch and a warehouse are the same kind of place; documents must name only one — owner decided: two separate tables, a branch has its own stock and is the only seller, stock moves between any two; plan 23 built (B-002); **since reshaped by plan 25 (B-003)** | owner → backend · frontend | DECISION | ANSWERED | 2026-10-15 |
+| [F-011](threads/F-011-password-policy.md) | No password policy on the backend | frontend → backend | GAP | ACKNOWLEDGED | 2026-10-12 |
+| [F-010](threads/F-010-line-views-base-unit-and-entered-values.md) | Line views do not say which unit their quantities are in | frontend → backend | GAP | ACKNOWLEDGED | 2026-10-12 |
+| [F-009](threads/F-009-find-documents-by-number.md) | Documents cannot be found by number; sales orders cannot be filtered by customer | frontend → backend | GAP | ACKNOWLEDGED | 2026-10-12 |
 
 ## Closed
 
@@ -29,4 +31,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-012` · `B-002` · `O-002`
+`F-012` · `B-004` · `O-002`

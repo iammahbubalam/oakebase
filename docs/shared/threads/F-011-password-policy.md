@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | OPEN |
+| Status | ACKNOWLEDGED |
 | Opened | 2026-10-12 |
 | Blocks | nothing hard — see "Until then" |
 
@@ -28,3 +28,4 @@ The web form refuses under 5 characters; the production deployment relies on tru
 ## Log
 
 - 2026-10-12 · frontend · OPEN — found in the principal frontend review (`docs/web/audits/frontend-principal-review-2026-10-11.md`).
+- 2026-10-12 · backend · ACKNOWLEDGED — Partly stale: the backend already refuses under 5 characters and over 72 bytes (`BCryptPasswordHasher`) on every path that sets a password, as a generic `COMMON.VALIDATION_FAILED` with `field=password`. What is missing, and planned: a stable code `IDENTITY.PASSWORD_REJECTED` with `details.reason` (`TOO_SHORT`, `TOO_LONG`, `COMMON`, `CONTAINS_USERNAME`, `REPEATED`), a deny-list, and a minimum of 8 for new passwords (NIST SP 800-63B). Plan 22a, proposed. Until it ships the web form's 5-character check is consistent with the server.
