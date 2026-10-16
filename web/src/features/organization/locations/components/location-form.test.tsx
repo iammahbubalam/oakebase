@@ -27,7 +27,7 @@ const context: LocationFormContext = {
   organizationId: "org-1",
   types: [
     { id: "t-store", code: "STORE", name: "Shop", capabilities: ["HOLD_STOCK", "SELL", "RECEIVE"] },
-    { id: "t-wh", code: "WAREHOUSE", name: "Warehouse", capabilities: ["HOLD_STOCK", "RECEIVE"] },
+    { id: "t-wh", code: "DEPOT", name: "Warehouse", capabilities: ["HOLD_STOCK", "RECEIVE"] },
   ],
   parents: [
     { id: "shop", label: "Gulshan shop (GUL)", depth: 0 },
@@ -105,7 +105,7 @@ describe("LocationForm — new place", () => {
     fireEvent.change(label(/^Name/), { target: { value: "Gulshan shop" } });
     fireEvent.change(label(/^Type/), { target: { value: "t-store" } });
     fireEvent.change(label(/^Responsible org unit/), { target: { value: "__new__" } });
-    fireEvent.change(label(/^Unit kind/), { target: { value: "Branch" } });
+    fireEvent.change(label(/^Unit kind/), { target: { value: "Shop" } });
     fireEvent.change(label(/^Unit code/), { target: { value: "gul-b" } });
     fireEvent.change(label(/^Unit name/), { target: { value: "Gulshan branch" } });
     fireEvent.click(screen.getByRole("button", { name: "Create location" }));
@@ -118,7 +118,7 @@ describe("LocationForm — new place", () => {
       code: "GUL",
       locationTypeId: "t-store",
       operatedByOrgUnitId: undefined,
-      newOrgUnit: { kind: "BRANCH", code: "GUL-B", name: "Gulshan branch" },
+      newOrgUnit: { kind: "SHOP", code: "GUL-B", name: "Gulshan branch" },
       capabilities: ["HOLD_STOCK", "SELL", "RECEIVE"],
     });
     await waitFor(() => expect(success).toHaveBeenCalledWith("Gulshan shop created"));

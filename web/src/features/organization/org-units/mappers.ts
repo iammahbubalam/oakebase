@@ -85,7 +85,7 @@ export function orgUnitFilterOptions(units: readonly OrgUnitOption[]): { value: 
   return units.map((u) => ({ value: u.id, label: u.label }));
 }
 
-/** `BRANCH` → "Branch": the business's own word, made readable. Display only — nothing branches on it. */
+/** `SHOP` → "Shop": the business's own word, made readable. Display only — nothing branches on it. */
 export function kindLabel(kind: string): string {
   const text = kind.trim().toLowerCase().replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);

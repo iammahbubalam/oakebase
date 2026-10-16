@@ -89,7 +89,7 @@ describe("the requests", () => {
     const request = toCreateLocationRequest(
       valid({
         operatedBy: NEW_UNIT,
-        newUnitKind: "branch",
+        newUnitKind: "shop",
         newUnitCode: "gul-b",
         newUnitName: "Gulshan branch",
         parentLocationId: "p-1",
@@ -98,7 +98,7 @@ describe("the requests", () => {
     );
     expect(request.operatedByOrgUnitId).toBeUndefined();
     expect(request.newOrgUnit).toEqual({
-      kind: "BRANCH",
+      kind: "SHOP",
       code: "GUL-B",
       name: "Gulshan branch",
       parentOrgUnitId: undefined,

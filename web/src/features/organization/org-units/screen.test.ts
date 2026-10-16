@@ -19,7 +19,7 @@ const unit = (over: Partial<OrgUnitView>): OrgUnitView => ({
 const units = [
   unit({ id: "dhaka", code: "DHK", name: "Dhaka" }),
   unit({ id: "gulshan", code: "GUL", name: "Gulshan", kind: "AREA", parentOrgUnitId: "dhaka" }),
-  unit({ id: "branch", code: "GB", name: "Gulshan branch", kind: "BRANCH", parentOrgUnitId: "gulshan" }),
+  unit({ id: "branch", code: "GB", name: "Gulshan branch", kind: "SHOP", parentOrgUnitId: "gulshan" }),
   unit({ id: "ctg", code: "CTG", name: "Chattogram" }),
   unit({ id: "old", code: "OLD", name: "Old", status: "ARCHIVED" }),
 ];

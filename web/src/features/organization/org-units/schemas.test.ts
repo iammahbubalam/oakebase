@@ -50,11 +50,11 @@ describe("the org unit form", () => {
     const row = {
       code: "GB",
       name: "Gulshan branch",
-      kind: "BRANCH",
+      kind: "SHOP",
       parentOrgUnitId: "g",
     } as unknown as OrgUnitRow;
     const values = orgUnitToFormValues(row);
-    expect(values).toMatchObject({ kind: "Branch", parentOrgUnitId: "g" });
-    expect(toUpdateOrgUnitRequest(values).kind).toBe("BRANCH");
+    expect(values).toMatchObject({ kind: "Shop", parentOrgUnitId: "g" });
+    expect(toUpdateOrgUnitRequest(values).kind).toBe("SHOP");
   });
 });
