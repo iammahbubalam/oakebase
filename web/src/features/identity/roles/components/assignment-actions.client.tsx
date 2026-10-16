@@ -16,12 +16,14 @@ export function AssignRoleButton({
   accountId,
   roles,
   orgUnits,
+  canOrganization,
   locations,
 }: {
   organizationId: string;
   accountId: string;
   roles: { id: string; code: string; name: string }[];
   orgUnits: LocationChoice[];
+  canOrganization: boolean;
   locations: LocationChoice[];
 }) {
   return (
@@ -40,6 +42,7 @@ export function AssignRoleButton({
           accountId={accountId}
           roles={roles}
           orgUnits={orgUnits}
+          canOrganization={canOrganization}
           locations={locations}
           onDone={close}
         />

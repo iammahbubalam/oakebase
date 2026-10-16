@@ -588,3 +588,12 @@ Receiving and direct purchases already use the shared place loader, capability n
 - **Journal form:** an optional org unit beside the optional place (the server stamps both on every line); the date/period refusals land on the date field (slice 3's shared table). **Journal detail:** the lines show "place · org unit" by name when any line is tagged. **Journal list:** narrows by place and org unit (`PlaceFilters`). New source labels: Stock adjustment, Lost in transit, Opening stock — not reversible from the journal (their own documents correct them).
 - **Audit entries** lost `branchId` in slice 1; nothing else changed there.
 - e2e (`accounting.spec.ts`): an entry tagged to a place and an org unit shows the tag on both lines and is the only one the place/org-unit filters keep; a far-future date is refused on the date field.
+
+---
+
+## 19. Slice 8 — identity
+
+- **Assignment dialog from the real trees, limited to where the person holds `ROLE_ASSIGN`** (guide R1): `buildAssignScopes` offers the organization only to someone who may assign over it; org units and locations only where `ROLE_ASSIGN` reaches them; archived places/units and the system in-transit place never. Each scope shows what it **covers today** ("North (N) — covers 2 places"): information, never a promise. A kind of scope with nothing to choose is not in the list; the form starts on the first that is. The Assign button shows to anyone with `ROLE_ASSIGN` _somewhere_ (it used to need it at the organization).
+- **Role editor offers only what the person may grant** (`grantablePermissions`): everything for a super admin; otherwise only permissions they hold somewhere (R2) and never `IDENTITY.*` (R4); modules with nothing grantable are not shown; a permission already in the role stays visible.
+- **R2/R3/R4 refusals in plain words** on the role field of both forms, never naming the permission: "You can only give a role whose permissions you hold at that place." · "Another administrator has to assign this role — it keeps who granted it on record." · "Only the system owner can give access-management permissions."
+- e2e `access-assignments.spec.ts`: a role given at an org unit with the coverage shown and the assignment listed by name; a delegate with `ROLE_ASSIGN` is refused assigning to themselves (R3) and a role beyond their permissions (R2) without the permission being named.

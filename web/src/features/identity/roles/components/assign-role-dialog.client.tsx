@@ -24,6 +24,8 @@ export interface AssignRoleFormProps {
   roles: { id: string; code: string; name: string }[];
   /** Org units the role can be held over, in tree order (depth indents). */
   orgUnits: LocationChoice[];
+  /** May the whole organization be chosen (`ROLE_ASSIGN` at the organization). */
+  canOrganization: boolean;
   /** Locations the role can be held at, in tree order. */
   locations: LocationChoice[];
   onDone?: () => void;
@@ -34,12 +36,19 @@ export function AssignRoleForm({
   accountId,
   roles,
   orgUnits,
+  canOrganization,
   locations,
   onDone,
 }: AssignRoleFormProps) {
+  // Only the kinds of scope this person may grant at; the first of them is where the form starts.
+  const firstScopeType = canOrganization ? "ORGANIZATION" : orgUnits.length > 0 ? "ORG_UNIT" : "LOCATION";
   const form = useForm<AssignRoleFormValues>({
     resolver: zodResolver(assignRoleSchema),
-    defaultValues: assignRoleDefaults(organizationId),
+    defaultValues: {
+      ...assignRoleDefaults(organizationId),
+      scopeType: firstScopeType,
+      scopeId: firstScopeType === "ORGANIZATION" ? organizationId : "",
+    },
   });
 
   const assign = useAssignRole(organizationId, accountId);
@@ -90,9 +99,13 @@ export function AssignRoleForm({
               },
             })}
           >
-            <option value="ORGANIZATION">Organization (everything)</option>
-            <option value="ORG_UNIT">Org unit (that unit and everything under it)</option>
-            <option value="LOCATION">Location (that place and everything inside it)</option>
+            {canOrganization && <option value="ORGANIZATION">Organization (everything)</option>}
+            {orgUnits.length > 0 && (
+              <option value="ORG_UNIT">Org unit (that unit and everything under it)</option>
+            )}
+            {locations.length > 0 && (
+              <option value="LOCATION">Location (that place and everything inside it)</option>
+            )}
           </Select>
         )}
       </FormField>

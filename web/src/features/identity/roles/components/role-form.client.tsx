@@ -31,9 +31,11 @@ export interface RoleFormProps {
   organizationId: string;
   orgSlug: string;
   initial?: RoleDetail | null;
+  /** What this person may put in a role; `null` = everything (super admin). */
+  grantable?: ReadonlySet<string> | null;
 }
 
-export function RoleForm({ organizationId, orgSlug, initial }: RoleFormProps) {
+export function RoleForm({ organizationId, orgSlug, initial, grantable = null }: RoleFormProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const form = useForm<RoleFormValues>({
@@ -136,6 +138,7 @@ export function RoleForm({ organizationId, orgSlug, initial }: RoleFormProps) {
                 onChange={field.onChange}
                 error={errors.permissions?.message}
                 disabled={mutation.isPending}
+                grantable={grantable}
               />
             )}
           />

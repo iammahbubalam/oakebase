@@ -13,9 +13,15 @@ export { canManageLocationTypes, canReadLocationTypes } from "./location-types/p
 export {
   hasUsablePlace,
   locationChoices,
+  toLocationOptions,
   locationFilterOptions,
   selectableLocations,
   type LocationOption,
 } from "./locations/mappers";
 export { loadOrgUnitNames, loadOrgUnitOptions, loadOrgUnitsScreen } from "./org-units/loaders";
-export { orgUnitFilterOptions, orgUnitNameOf, type OrgUnitOption } from "./org-units/mappers";
+export {
+  orgUnitFilterOptions,
+  orgUnitNameOf,
+  toOrgUnitOptions,
+  type OrgUnitOption,
+} from "./org-units/mappers";

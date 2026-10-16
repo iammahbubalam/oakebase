@@ -183,3 +183,38 @@ describe("RoleDetail", () => {
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
   });
 });
+
+describe("RoleForm — what this person may grant (guide R2, R4)", () => {
+  afterEach(() => {
+    cleanup();
+    POST.mockReset();
+  });
+
+  it("offers only the permissions the person holds; whole modules they hold nothing in are not shown", () => {
+    wrap(<RoleForm organizationId="o1" orgSlug="demo" grantable={new Set(["SALES.READ", "SALES.SELL"])} />);
+    expect(screen.getByLabelText(/View sales/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/Adjust|adjustments/i)).toBeNull();
+    expect(screen.queryByText("Accounting")).toBeNull();
+    expect(screen.getByText("Sales")).toBeTruthy();
+  });
+
+  it("a super admin (grantable = all) sees every module", () => {
+    wrap(<RoleForm organizationId="o1" orgSlug="demo" grantable={null} />);
+    for (const heading of ["Sales", "Accounting", "Identity & Access"])
+      expect(screen.getByText(heading)).toBeTruthy();
+  });
+
+  it("access-management permissions are refused in plain words when the server says so", async () => {
+    POST.mockResolvedValue(
+      reply(403, { code: "IDENTITY.PERMISSIONS_RESTRICTED", message: "x", correlationId: "c" }),
+    );
+    wrap(<RoleForm organizationId="o1" orgSlug="demo" />);
+    fireEvent.change(screen.getByLabelText(/^Role code/), { target: { value: "boss" } });
+    fireEvent.change(screen.getByLabelText(/^Role name/), { target: { value: "Boss" } });
+    fireEvent.click(screen.getByLabelText(/View sales/i));
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    expect(
+      await screen.findByText("Only the system owner can give access-management permissions."),
+    ).toBeTruthy();
+  });
+});

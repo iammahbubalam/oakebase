@@ -7,7 +7,8 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { UserDetail } from "@/features/identity";
 import {
-  canAssignRoles,
+  buildAssignScopes,
+  canAssignRolesAnywhere,
   canManageUsers,
   canReadUsers,
   canRevokeUserSessions,
@@ -15,15 +16,9 @@ import {
   loadUser,
   loadUserAssignments,
 } from "@/features/identity/server";
-import { loadLocationOptions, loadOrgUnitOptions, selectableLocations } from "@/features/organization/server";
+import { loadStructureViews } from "@/data/session/structure";
 
 export const metadata: Metadata = { title: "User" };
-
-const toChoice = (o: { id: string; label: string; depth: number }) => ({
-  id: o.id,
-  label: o.label,
-  depth: o.depth,
-});
 
 export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]">) {
   const { org, id } = await params;
@@ -34,14 +29,19 @@ export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]
 
   if (!canReadUsers(session, organization.id)) return <NoPermission what="viewing users" />;
 
-  const [user, assignments, activeRoles, locations, orgUnits] = await Promise.all([
+  const [user, assignments, activeRoles, structure] = await Promise.all([
     attempt(() => loadUser(organization.id, id)),
     attempt(() => loadUserAssignments(organization.id, id)),
     attempt(() => loadActiveRoles(organization.id)),
-    attempt(() => loadLocationOptions(organization.id)),
-    attempt(() => loadOrgUnitOptions(organization.id)),
+    attempt(() => loadStructureViews(organization.id)),
   ]);
   if (!user.ok) return <ErrorState error={user.error} />;
+  // Where this person may grant a role: only scopes they hold ROLE_ASSIGN at (guide R1), with what each covers today.
+  const scopes = buildAssignScopes(
+    session,
+    organization.id,
+    structure.ok ? structure.data : { locations: [], orgUnits: [] },
+  );
 
   return (
     <UserDetail
@@ -51,11 +51,12 @@ export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]
       timeZone={organization.timezone}
       canManage={canManageUsers(session, organization.id)}
       canRevoke={canRevokeUserSessions(session, organization.id)}
-      canAssign={canAssignRoles(session, organization.id)}
+      canAssign={canAssignRolesAnywhere(session, organization.id)}
       assignments={assignments.ok ? assignments.data : []}
       roles={activeRoles.ok ? activeRoles.data : []}
-      locations={locations.ok ? selectableLocations(locations.data).map(toChoice) : []}
-      orgUnits={orgUnits.ok ? orgUnits.data.filter((u) => u.status === "ACTIVE").map(toChoice) : []}
+      locations={scopes.locations}
+      orgUnits={scopes.orgUnits}
+      canOrganization={scopes.organization}
     />
   );
 }

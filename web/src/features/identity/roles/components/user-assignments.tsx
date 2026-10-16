@@ -15,6 +15,7 @@ export interface UserAssignmentsProps {
   assignments: AssignmentRow[];
   roles: { id: string; code: string; name: string }[];
   orgUnits: LocationChoice[];
+  canOrganization: boolean;
   locations: LocationChoice[];
   canAssign: boolean;
 }
@@ -27,6 +28,7 @@ export function UserAssignments({
   assignments,
   roles,
   orgUnits,
+  canOrganization,
   locations,
   canAssign,
 }: UserAssignmentsProps) {
@@ -44,6 +46,7 @@ export function UserAssignments({
               accountId={accountId}
               roles={roles}
               orgUnits={orgUnits}
+              canOrganization={canOrganization}
               locations={locations}
             />
           </CardAction>
