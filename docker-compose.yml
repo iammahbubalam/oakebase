@@ -23,7 +23,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-oakebase}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oakebase}
-      POSTGRES_DB: ${POSTGRES_DB:-oakebase}
+      POSTGRES_DB: ${POSTGRES_DB:-oakebase_dev}
       # Keep the server's clock in UTC. The application stores timestamptz and converts at the
       # edge; a server in Asia/Dhaka would make psql output disagree with the application's.
       TZ: UTC
@@ -36,7 +36,7 @@ services:
       # Postgres 17 — silently gives you a container that loses everything on recreate.
       - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oakebase} -d ${POSTGRES_DB:-oakebase}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-oakebase} -d ${POSTGRES_DB:-oakebase_dev}"]
       interval: 5s
       timeout: 5s
       retries: 10

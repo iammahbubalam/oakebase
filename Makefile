@@ -17,14 +17,15 @@ COMPOSE := docker compose
 # DB_USER and DB_NAME are assigned below, and would silently produce 'psql -U  -d '.
 PSQL     = $(COMPOSE) exec -T postgres psql -U $(DB_USER) -d $(DB_NAME)
 
-# Read from .env when present, otherwise the same defaults docker-compose uses.
+# User, port and password come from .env (the Postgres container); the database name from env/backend.dev.env,
+# the one place it is written. Defaults match docker-compose.
 DB_USER := $(shell grep -E '^POSTGRES_USER=' .env 2>/dev/null | cut -d= -f2)
-DB_NAME := $(shell grep -E '^POSTGRES_DB=' .env 2>/dev/null | cut -d= -f2)
+DB_NAME := $(shell grep -E '^POSTGRES_DB=' env/backend.dev.env 2>/dev/null | cut -d= -f2)
 DB_PORT := $(shell grep -E '^POSTGRES_PORT=' .env 2>/dev/null | cut -d= -f2)
 DB_PASS := $(shell grep -E '^POSTGRES_PASSWORD=' .env 2>/dev/null | cut -d= -f2)
 PG_PORT := $(shell grep -E '^PGADMIN_PORT=' .env 2>/dev/null | cut -d= -f2)
 DB_USER := $(if $(DB_USER),$(DB_USER),oakebase)
-DB_NAME := $(if $(DB_NAME),$(DB_NAME),oakebase)
+DB_NAME := $(if $(DB_NAME),$(DB_NAME),oakebase_dev)
 DB_PORT := $(if $(DB_PORT),$(DB_PORT),5432)
 DB_PASS := $(if $(DB_PASS),$(DB_PASS),oakebase)
 PG_PORT := $(if $(PG_PORT),$(PG_PORT),5050)
@@ -86,7 +87,7 @@ pgadmin: ## Open pgadmin in a browser
 
 jwt-keygen: ## Generate an RSA-2048 signing key pair for JWT_PRIVATE_KEY
 	@command -v openssl >/dev/null || { echo "openssl not found"; exit 1; }
-	@echo "# Paste the line below into .env — it is a private key, never commit it."
+	@echo "# Paste the line below into env/backend.dev.env (or .prod.env) — it is a private key, never commit it."
 	@echo ""
 	@openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null \
 		| awk '{ printf "%s\\n", $$0 }' \
@@ -97,10 +98,8 @@ jwt-keygen: ## Generate an RSA-2048 signing key pair for JWT_PRIVATE_KEY
 	@echo "  GET /.well-known/jwks.json"
 	@echo "so there is nothing else to generate or store."
 
-run: ## Run the application with the dev profile
-	@JWT_PRIVATE_KEY="$$(grep -E '^JWT_PRIVATE_KEY=' .env 2>/dev/null | cut -d= -f2-)" \
-	BOOTSTRAP_ADMIN_USERNAME="$${BOOTSTRAP_ADMIN_USERNAME:-$$(grep -E '^BOOTSTRAP_ADMIN_USERNAME=' .env 2>/dev/null | cut -d= -f2-)}" \
-	BOOTSTRAP_ADMIN_PASSWORD="$${BOOTSTRAP_ADMIN_PASSWORD:-$$(grep -E '^BOOTSTRAP_ADMIN_PASSWORD=' .env 2>/dev/null | cut -d= -f2-)}" \
+run: ## Run the application with the dev profile (settings from env/backend.dev.env)
+	@set -a; . ./env/backend.dev.env; set +a; \
 	$(MVN) spring-boot:run -Dspring-boot.run.profiles=dev
 
 demo: ## Load the demo company through the running API (needs `make run`; DEMO_ADMIN_PASSWORD=...)
@@ -164,7 +163,7 @@ doctor: ## Check that the local toolchain is usable
 # Two complete, independent stacks, each with its own env files, database, ports and logs:
 #
 #              backend   web     database         env files
-#   dev        :8080     :3001   oakebase_web_fe2 env/backend.dev.env  env/web.dev.env
+#   dev        :8080     :3001   oakebase_dev env/backend.dev.env  env/web.dev.env
 #   prod       :8081     :3002   oakebase_prod    env/backend.prod.env env/web.prod.env
 #
 # The env files are real, not templates — edit them, then `make restart-dev` / `make restart-prod`.

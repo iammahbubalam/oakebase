@@ -57,7 +57,7 @@ SERVER_PORT=8080
 # Database: its own database, separate from production's.
 DB_HOST=localhost
 POSTGRES_PORT=5432
-POSTGRES_DB=oakebase_web_fe2
+POSTGRES_DB=oakebase_dev
 POSTGRES_USER=$pg_user
 POSTGRES_PASSWORD=$pg_pass
 # Security

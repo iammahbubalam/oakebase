@@ -48,3 +48,4 @@ env/*.env
 .run/
 backups/
 env/credentials.txt
+__pycache__/
