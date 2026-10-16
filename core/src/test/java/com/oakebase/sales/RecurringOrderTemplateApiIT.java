@@ -480,11 +480,11 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
     @DisplayName("SELL at one location does not prepare drafts for another location's customer (rule 12)")
     void prepareNeedsSellAtTheTemplatesLocation() throws Exception {
         UUID id = id(createWeeklyTemplate());
-        UUID otherLocation = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "Depot", null, false);
-        UUID clerk = TestIdentities.account(jdbc, "depotclerk", organization);
+        UUID otherLocation = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "StockLocation", null, false);
+        UUID clerk = TestIdentities.account(jdbc, "stockLocationclerk", organization);
         TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DRD", "Reader", organization, "SALES.READ"),
                 "ORGANIZATION", organization);
-        TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DSL", "Depot seller", organization, "SALES.SELL"),
+        TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DSL", "StockLocation seller", organization, "SALES.SELL"),
                 "LOCATION", otherLocation);
 
         MvcResult refused = mvc.perform(post(TEMPLATES + "/due/drafts")

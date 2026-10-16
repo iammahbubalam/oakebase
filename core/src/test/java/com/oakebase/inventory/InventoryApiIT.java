@@ -57,8 +57,8 @@ class InventoryApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID depotA;
-    private UUID depotB;
+    private UUID stockLocationA;
+    private UUID stockLocationB;
     private UUID product;
     private UUID trackedProduct;
 
@@ -73,9 +73,9 @@ class InventoryApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("AO"));
         TestIdentities.transitLocation(jdbc, organization);
 
-        depotA = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WA"), "Dhaka Store", null, false);
+        stockLocationA = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WA"), "Dhaka Store", null, false);
 
-        depotB = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WB"), "Chattogram Store", null, false);
+        stockLocationB = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WB"), "Chattogram Store", null, false);
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -140,10 +140,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":500,"unitCost":45.50,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             JsonNode balance = perform(get(BALANCES)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString()
                     .transform(s -> {
@@ -158,10 +158,10 @@ class InventoryApiIT extends AbstractIntegrationTest {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":500,"unitCost":47.50,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             JsonNode found = perform(get(BALANCES)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString()
                     .transform(s -> {
@@ -181,7 +181,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
             MvcResult result = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","quantity":10,
                      "unitCost":1,"reasonCode":"WASTAGE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue())
@@ -193,23 +193,23 @@ class InventoryApiIT extends AbstractIntegrationTest {
         void reasonCodeRequired() throws Exception {
             MvcResult result = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","quantity":10,"unitCost":1}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
         }
 
         @Test
-        @DisplayName("an issue larger than what's on hand, on a depot that denies negative stock, is refused")
+        @DisplayName("an issue larger than what's on hand, on a stock location that denies negative stock, is refused")
         void insufficientStockRefused() throws Exception {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":5,"unitCost":10,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             MvcResult result = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","quantity":-500,
                      "unitCost":0,"reasonCode":"RECOUNT"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
@@ -221,12 +221,12 @@ class InventoryApiIT extends AbstractIntegrationTest {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":100,"unitCost":5,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             JsonNode wastage = adjust("""
                     {"locationId":"%s","productId":"%s","quantity":-10,"unitCost":999,
                      "reasonCode":"WASTAGE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             assertThat(wastage.get("unitCost").asDecimal()).isEqualByComparingTo("5.0000");
         }
@@ -237,15 +237,15 @@ class InventoryApiIT extends AbstractIntegrationTest {
             MvcResult result = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","quantity":1,
                      "unitCost":1,"reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, trackedProduct));
+                    """.formatted(stockLocationA, trackedProduct));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_REQUIRED");
         }
 
         @Test
-        @DisplayName("a depot that permits negative stock can be issued below zero")
-        void negativeStockAllowedWhenDepotPermitsIt() throws Exception {
+        @DisplayName("a stock location that permits negative stock can be issued below zero")
+        void negativeStockAllowedWhenStockLocationPermitsIt() throws Exception {
             UUID permissive = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("NW"), "Shop Floor", null, true);
 
             adjust("""
@@ -276,17 +276,17 @@ class InventoryApiIT extends AbstractIntegrationTest {
     class Transfers {
 
         @Test
-        @DisplayName("moves stock from one depot to another, both movements in the ledger")
+        @DisplayName("moves stock from one stock location to another, both movements in the ledger")
         void transferMovesStock() throws Exception {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":500,"unitCost":10,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             MvcResult result = postLedger(TRANSFERS, """
                     {"productId":"%s","quantity":100,
                      "fromLocationId":"%s","toLocationId":"%s"}
-                    """.formatted(product, depotA, depotB));
+                    """.formatted(product, stockLocationA, stockLocationB));
             assertThat(result.getResponse().getStatus()).isEqualTo(201);
             assertThat(body(result).get("out").get("movementType").stringValue()).isEqualTo("TRANSFER_OUT");
             assertThat(body(result).get("in").get("movementType").stringValue()).isEqualTo("TRANSFER_IN");
@@ -300,14 +300,14 @@ class InventoryApiIT extends AbstractIntegrationTest {
                     WHERE w.organization_id = ?""", java.math.BigDecimal.class, organization)).isEqualByComparingTo("0");
 
             String balancesA = perform(get(BALANCES)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString();
             assertThat(json.readTree(balancesA).get("items").get(0).get("quantityOnHand").asDecimal())
                     .isEqualByComparingTo("400");
 
             String balancesB = perform(get(BALANCES)
-                            .param("locationId", depotB.toString())
+                            .param("locationId", stockLocationB.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString();
             assertThat(json.readTree(balancesB).get("items").get(0).get("quantityOnHand").asDecimal())
@@ -315,12 +315,12 @@ class InventoryApiIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("source and destination the same depot is refused")
-        void sameDepotRefused() throws Exception {
+        @DisplayName("source and destination the same stock location is refused")
+        void sameStockLocationRefused() throws Exception {
             MvcResult result = postLedger(TRANSFERS, """
                     {"productId":"%s","quantity":1,
                      "fromLocationId":"%s","toLocationId":"%s"}
-                    """.formatted(product, depotA, depotA));
+                    """.formatted(product, stockLocationA, stockLocationA));
 
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(body(result).get("code").stringValue())
@@ -340,14 +340,14 @@ class InventoryApiIT extends AbstractIntegrationTest {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":100,"unitCost":10,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":-5,"unitCost":0,
                      "reasonCode":"WASTAGE"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             String body = perform(get(MOVEMENTS)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("reasonCode", "WASTAGE"))
                     .andReturn().getResponse().getContentAsString();
 
@@ -363,14 +363,14 @@ class InventoryApiIT extends AbstractIntegrationTest {
                 adjust("""
                         {"locationId":"%s","productId":"%s","quantity":1,"unitCost":1,
                          "reasonCode":"OPENING_BALANCE"}
-                        """.formatted(depotA, product));
+                        """.formatted(stockLocationA, product));
             }
 
             java.util.List<String> seen = new java.util.ArrayList<>();
             String cursor = null;
             for (int page = 0; page < 10; page++) {
                 var request = get(MOVEMENTS)
-                        .param("locationId", depotA.toString())
+                        .param("locationId", stockLocationA.toString())
                         .param("limit", "3");
                 if (cursor != null) {
                     request.param("cursor", cursor);
@@ -395,14 +395,14 @@ class InventoryApiIT extends AbstractIntegrationTest {
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":1,"unitCost":1,
                      "reasonCode":"OPENING_BALANCE","occurredAt":"2020-01-01T00:00:00Z"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
             adjust("""
                     {"locationId":"%s","productId":"%s","quantity":1,"unitCost":1,
                      "reasonCode":"OPENING_BALANCE","occurredAt":"2026-06-15T00:00:00Z"}
-                    """.formatted(depotA, product));
+                    """.formatted(stockLocationA, product));
 
             JsonNode body = json.readTree(perform(get(MOVEMENTS)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("from", "2026-01-01T00:00:00Z")
                             .param("to", "2026-12-31T00:00:00Z"))
                     .andReturn().getResponse().getContentAsString());
@@ -426,7 +426,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
             String bodyJson = """
                     {"locationId":"%s","productId":"%s","quantity":25,"unitCost":10,
                      "reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, product);
+                    """.formatted(stockLocationA, product);
 
             MvcResult first = postLedger(ADJUSTMENTS, key, bodyJson);
             MvcResult second = postLedger(ADJUSTMENTS, key, bodyJson);
@@ -437,13 +437,13 @@ class InventoryApiIT extends AbstractIntegrationTest {
                     .isEqualTo(body(second).get("id").stringValue());
 
             JsonNode movements = json.readTree(perform(get(MOVEMENTS)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString());
             assertThat(movements.get("items")).as("only one movement, not two").hasSize(1);
 
             JsonNode balance = json.readTree(perform(get(BALANCES)
-                            .param("locationId", depotA.toString())
+                            .param("locationId", stockLocationA.toString())
                             .param("productId", product.toString()))
                     .andReturn().getResponse().getContentAsString()).get("items").get(0);
             assertThat(balance.get("quantityOnHand").asDecimal()).isEqualByComparingTo("25");
@@ -457,7 +457,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
                             .content("""
                                     {"locationId":"%s","productId":"%s","quantity":1,"unitCost":1,
                                      "reasonCode":"OPENING_BALANCE"}
-                                    """.formatted(depotA, product)))
+                                    """.formatted(stockLocationA, product)))
                     .andReturn();
             assertThat(result.getResponse().getStatus()).isEqualTo(428);
         }
@@ -490,7 +490,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
             MvcResult result = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","batchId":"%s",
                      "quantity":50,"unitCost":45,"reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, trackedProduct, batchId));
+                    """.formatted(stockLocationA, trackedProduct, batchId));
             assertThat(result.getResponse().getStatus()).isEqualTo(201);
         }
 
@@ -513,11 +513,11 @@ class InventoryApiIT extends AbstractIntegrationTest {
             MvcResult withForeignBatch = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","batchId":"%s",
                      "quantity":1,"unitCost":1,"reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, trackedProduct, foreignBatch));
+                    """.formatted(stockLocationA, trackedProduct, foreignBatch));
             MvcResult withNonexistentBatch = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","batchId":"%s",
                      "quantity":1,"unitCost":1,"reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, trackedProduct, UUID.randomUUID()));
+                    """.formatted(stockLocationA, trackedProduct, UUID.randomUUID()));
 
             assertThat(withForeignBatch.getResponse().getStatus()).isEqualTo(404);
             assertThat(withNonexistentBatch.getResponse().getStatus()).isEqualTo(404);
@@ -565,20 +565,20 @@ class InventoryApiIT extends AbstractIntegrationTest {
             adjust("""
                     {"locationId":"%s","productId":"%s","batchId":"%s","quantity":10,
                      "unitCost":5,"reasonCode":"OPENING_BALANCE"}
-                    """.formatted(depotA, trackedProduct, batchId));
+                    """.formatted(stockLocationA, trackedProduct, batchId));
             perform(post(BATCHES + "/" + batchId + "/block"));
 
             MvcResult transfer = postLedger(TRANSFERS, """
                     {"productId":"%s","batchId":"%s","quantity":1,
                      "fromLocationId":"%s","toLocationId":"%s"}
-                    """.formatted(trackedProduct, batchId, depotA, depotB));
+                    """.formatted(trackedProduct, batchId, stockLocationA, stockLocationB));
             assertThat(transfer.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(transfer).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
 
             MvcResult writeOff = postLedger(ADJUSTMENTS, """
                     {"locationId":"%s","productId":"%s","batchId":"%s",
                      "quantity":-1,"unitCost":0,"reasonCode":"WASTAGE"}
-                    """.formatted(depotA, trackedProduct, batchId));
+                    """.formatted(stockLocationA, trackedProduct, batchId));
             assertThat(writeOff.getResponse().getStatus()).isEqualTo(201);
         }
 
@@ -603,7 +603,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
             MvcResult issueResult = postLedger(TRANSFERS, """
                     {"productId":"%s","batchId":"%s","quantity":1,
                      "fromLocationId":"%s","toLocationId":"%s"}
-                    """.formatted(trackedProduct, batchId, depotA, depotB));
+                    """.formatted(trackedProduct, batchId, stockLocationA, stockLocationB));
             assertThat(issueResult.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(issueResult).get("code").stringValue()).isEqualTo("INVENTORY.BATCH_NOT_ACTIVE");
         }

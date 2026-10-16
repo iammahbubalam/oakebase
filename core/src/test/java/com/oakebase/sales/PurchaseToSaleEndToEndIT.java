@@ -69,8 +69,8 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
     private UUID organization;
     private UUID location;
     private UUID shopUnit;
-    private UUID depotUnit;
-    private UUID depot;
+    private UUID stockLocationUnit;
+    private UUID stockLocation;
     private UUID baseUom;
     private UUID product;
     private UUID supplier;
@@ -95,12 +95,12 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
 
         // Each place is run by its own org unit, so the tags this cycle leaves can be told apart (core plan 25).
         shopUnit = TestIdentities.orgUnit(jdbc, organization, "SHOPS", null);
-        depotUnit = TestIdentities.orgUnit(jdbc, organization, "SUPPLY", null);
+        stockLocationUnit = TestIdentities.orgUnit(jdbc, organization, "SUPPLY", null);
         location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
         jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", shopUnit, location);
 
-        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
-        jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", depotUnit, depot);
+        stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
+        jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", stockLocationUnit, stockLocation);
 
         TestIdentities.transitLocation(jdbc, organization);
 
@@ -193,21 +193,21 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
         MvcResult grnResult = postJson(GOODS_RECEIPTS, key(), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":100,"unitCost":50.0000}]}
-                """.formatted(poId, depot, poLineId, baseUom));
+                """.formatted(poId, stockLocation, poLineId, baseUom));
         assertThat(grnResult.getResponse().getStatus()).isEqualTo(201);
         JsonNode grn = body(grnResult);
         UUID grnLineId = UUID.fromString(grn.get("lines").get(0).get("id").stringValue());
 
         assertThat(jdbc.queryForObject(
                 "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ?",
-                BigDecimal.class, depot, product)).isEqualByComparingTo("100");
+                BigDecimal.class, stockLocation, product)).isEqualByComparingTo("100");
         assertThat(ledger.accountBalance(inventoryAccount, null)).isEqualByComparingTo("5000.0000");
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("-5000.0000");
 
-        // The depot stores; only the location sells — so the goods move to the shop first (core plan 23).
+        // The stock location stores; only the location sells — so the goods move to the shop first (core plan 23).
         MvcResult moved = postJson("/api/v1/inventory/transfers", key(), """
                 {"productId":"%s","quantity":100,"fromLocationId":"%s","toLocationId":"%s"}
-                """.formatted(product, depot, location));
+                """.formatted(product, stockLocation, location));
         assertThat(moved.getResponse().getStatus()).as(moved.getResponse().getContentAsString()).isEqualTo(201);
         assertThat(ledger.accountBalance(inventoryAccount, null)).as("a move changes where, not how much")
                 .isEqualByComparingTo("5000.0000");
@@ -300,8 +300,8 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
                 .isEqualByComparingTo("0");
 
         // ---------------------------------------------------------------- tags: where and who, on every fact (rule 19)
-        // Goods came in at the depot, the sale happened at the shop; documents with no place carry none.
-        assertThat(tagsOf("GRN")).containsExactly(depot + "/" + depotUnit);
+        // Goods came in at the stock location, the sale happened at the shop; documents with no place carry none.
+        assertThat(tagsOf("GRN")).containsExactly(stockLocation + "/" + stockLocationUnit);
         assertThat(tagsOf("DELIVERY")).containsExactly(location + "/" + shopUnit);
         assertThat(tagsOf("SALES_INVOICE")).containsExactly(location + "/" + shopUnit);
         assertThat(tagsOf("RECEIPT")).containsExactly(location + "/" + shopUnit);
@@ -313,10 +313,10 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
                     UUID.class, organization)).as(table).containsExactly(shopUnit);
         }
         assertThat(jdbc.queryForList("SELECT DISTINCT org_unit_id FROM purchasing.goods_receipt WHERE organization_id = ?",
-                UUID.class, organization)).containsExactly(depotUnit);
-        // Stock movements: the depot's side says "supply", the shop's side says "shops" - including the transfer.
+                UUID.class, organization)).containsExactly(stockLocationUnit);
+        // Stock movements: the stock location's side says "supply", the shop's side says "shops" - including the transfer.
         assertThat(jdbc.queryForList("SELECT DISTINCT org_unit_id FROM inventory.stock_movement WHERE location_id = ?",
-                UUID.class, depot)).containsExactly(depotUnit);
+                UUID.class, stockLocation)).containsExactly(stockLocationUnit);
         assertThat(jdbc.queryForList("SELECT DISTINCT org_unit_id FROM inventory.stock_movement WHERE location_id = ?",
                 UUID.class, location)).containsExactly(shopUnit);
         // And the point of carrying them: income by org unit is one GROUP BY on the journal lines.

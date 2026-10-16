@@ -279,13 +279,13 @@ class IdentityApiIT extends AbstractIntegrationTest {
             UUID role = TestIdentities.role(jdbc, "PACK", "Packer", organization,
                     TestPermissions.Code.ALPHA.code());
             String roleCode = jdbc.queryForObject("SELECT code FROM identity.role WHERE id = ?", String.class, role);
-            UUID depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "DOCK", "Loading Dock", null, false);
+            UUID stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "DOCK", "Loading Dock", null, false);
 
             as(owner, post("/api/v1/users/" + target + "/roles")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
                             {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}
-                            """.formatted(role, depot))))
+                            """.formatted(role, stockLocation))))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.roleCode").value(roleCode))
                     .andExpect(jsonPath("$.roleName").value("Packer"))
@@ -431,15 +431,15 @@ class IdentityApiIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("names the caller's organization, even when every grant is at one depot")
-        void namesTheOrganizationOfADepotOnlyUser() throws Exception {
-            // A storekeeper: one grant, at a depot. GET /organizations lists only organizations
+        @DisplayName("names the caller's organization, even when every grant is at one stock location")
+        void namesTheOrganizationOfAStockLocationOnlyUser() throws Exception {
+            // A storekeeper: one grant, at a stock location. GET /organizations lists only organizations
             // readable at organization scope, so it is empty for them — /me is the only place the
             // web app can learn which organization id to send (plan 18, G).
-            UUID depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "WH1", "Main", null, false);
+            UUID stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "WH1", "Main", null, false);
             UUID storekeeper = TestIdentities.account(jdbc, "store", organization);
             UUID role = TestIdentities.role(jdbc, "STORE", "Storekeeper", organization, "INVENTORY.READ");
-            TestIdentities.assign(jdbc, storekeeper, role, "LOCATION", depot);
+            TestIdentities.assign(jdbc, storekeeper, role, "LOCATION", stockLocation);
             String code = jdbc.queryForObject("SELECT code FROM organization.organization WHERE id = ?",
                     String.class, organization);
 

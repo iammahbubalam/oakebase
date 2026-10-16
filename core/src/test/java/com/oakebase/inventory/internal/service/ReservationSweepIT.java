@@ -38,7 +38,7 @@ class ReservationSweepIT extends AbstractIntegrationTest {
     private ReservationExpirySweeper reservationSweeper;
 
     private UUID organization;
-    private UUID depot;
+    private UUID stockLocation;
     private UUID product;
 
     private static String unique(String prefix) {
@@ -57,7 +57,7 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Sweep Co') RETURNING id
                 """, UUID.class, unique("SO"));
-        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
+        stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
                 """, UUID.class, unique("KG"));
@@ -121,13 +121,13 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 100, 40)
-                """, depot, product);
+                """, stockLocation, product);
         UUID reservation = jdbc.queryForObject("""
                 INSERT INTO inventory.stock_reservation
                     (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 40, 'SALES_ORDER', ?, ?, ?) RETURNING id
-                """, UUID.class, depot, product, UUID.randomUUID(), UUID.randomUUID(),
+                """, UUID.class, stockLocation, product, UUID.randomUUID(), UUID.randomUUID(),
                 Timestamp.from(Instant.now().minusSeconds(60)));
 
         int before = auditRowCount("INVENTORY.RESERVATIONS_EXPIRED");
@@ -136,7 +136,7 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         String status = jdbc.queryForObject(
                 "SELECT status FROM inventory.stock_reservation WHERE id = ?", String.class, reservation);
         assertThat(status).isEqualTo("EXPIRED");
-        assertThat(availability.available(depot, product, null)).isEqualByComparingTo("100");
+        assertThat(availability.available(stockLocation, product, null)).isEqualByComparingTo("100");
         assertThat(auditRowCount("INVENTORY.RESERVATIONS_EXPIRED")).isEqualTo(before + 1);
     }
 
@@ -146,13 +146,13 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 100, 40)
-                """, depot, product);
+                """, stockLocation, product);
         UUID reservation = jdbc.queryForObject("""
                 INSERT INTO inventory.stock_reservation
                     (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 40, 'SALES_ORDER', ?, ?, ?) RETURNING id
-                """, UUID.class, depot, product, UUID.randomUUID(), UUID.randomUUID(),
+                """, UUID.class, stockLocation, product, UUID.randomUUID(), UUID.randomUUID(),
                 Timestamp.from(Instant.now().plusSeconds(3600)));
 
         reservationSweeper.sweep();
@@ -160,7 +160,7 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         String status = jdbc.queryForObject(
                 "SELECT status FROM inventory.stock_reservation WHERE id = ?", String.class, reservation);
         assertThat(status).isEqualTo("ACTIVE");
-        assertThat(availability.available(depot, product, null)).isEqualByComparingTo("60");
+        assertThat(availability.available(stockLocation, product, null)).isEqualByComparingTo("60");
     }
 
     @Test
@@ -181,13 +181,13 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, ?, 100, 10)
-                """, depot, product, batch);
+                """, stockLocation, product, batch);
         jdbc.update("""
                 INSERT INTO inventory.stock_reservation
                     (location_id, product_id, batch_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, ?, 10, 'SALES_ORDER', ?, ?, now() + interval '30 days')
-                """, depot, product, batch, UUID.randomUUID(), UUID.randomUUID());
+                """, stockLocation, product, batch, UUID.randomUUID(), UUID.randomUUID());
 
         int before = auditRowCount("INVENTORY.BATCHES_EXPIRED");
         batchSweeper.sweep();

@@ -27,8 +27,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Core plan 23b: a location holds stock like a depot, and who may touch it follows the scope of the
- * place — a location role reaches its own location, a depot role its own depot, an organization
+ * Core plan 23b: a location holds stock like a stock location, and who may touch it follows the scope of the
+ * place — a location role reaches its own location, a stock location role its own stock location, an organization
  * role both, and nobody reaches another place or another organization (404, the answer an unknown id
  * gets — rule 16). The same actors try the same two actions at every place and the whole matrix is
  * asserted, so a check that quietly uses the wrong scope for one kind fails here.
@@ -154,12 +154,12 @@ class InventoryLocationAccessIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("an archived place, the system transit depot, and an unknown id all refuse stock — the transit place still reads")
+    @DisplayName("an archived place, the system transit stock location, and an unknown id all refuse stock — the transit place still reads")
     void unusablePlaces() throws Exception {
         jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", shopTwo);
 
         assertThat(adjust("super admin", shopTwo)).as("archived location").isEqualTo(409);
-        assertThat(adjust("super admin", transit)).as("system transit depot").isEqualTo(409);
+        assertThat(adjust("super admin", transit)).as("system transit stockLocation").isEqualTo(409);
         assertThat(adjust("super admin", UUID.randomUUID())).as("unknown id").isEqualTo(404);
         assertThat(read("super admin", transit)).as("what is in transit can be looked at").isEqualTo(200);
         assertThat(adjust("super admin", foreignShop)).as("another organization's location is still a location, but the product is not its own")

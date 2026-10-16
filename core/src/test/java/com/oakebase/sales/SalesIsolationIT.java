@@ -135,14 +135,14 @@ class SalesIsolationIT extends AbstractIntegrationTest {
 
         UUID account = TestIdentities.account(jdbc, "staff", organizationA);
         // Deliberately does NOT include SELL — an ORGANIZATION-scoped assignment implies every
-        // depot beneath it (spec §12.1), so granting it here would defeat the whole point of
-        // the narrower, depot-scoped role below (mirrors PurchasingIsolationIT's own split).
+        // stock location beneath it (spec §12.1), so granting it here would defeat the whole point of
+        // the narrower, stock location-scoped role below (mirrors PurchasingIsolationIT's own split).
         UUID role = TestIdentities.role(jdbc, "SAL", "Sales Staff", organizationA,
                 "SALES.READ", "SALES.MANAGE", "SALES.RECEIVE", "SALES.MANAGE_TEMPLATES");
         TestIdentities.assign(jdbc, account, role, "ORGANIZATION", organizationA);
-        UUID depotRole = TestIdentities.role(jdbc, "SALW", "Sales Depot Staff", organizationA,
+        UUID stockLocationRole = TestIdentities.role(jdbc, "SALW", "Sales StockLocation Staff", organizationA,
                 "SALES.READ", "SALES.SELL");
-        TestIdentities.assign(jdbc, account, depotRole, "LOCATION", locationA);
+        TestIdentities.assign(jdbc, account, stockLocationRole, "LOCATION", locationA);
 
         staffAtA = "Bearer " + tokens.issue(PrincipalType.STAFF, account);
     }
@@ -315,7 +315,7 @@ class SalesIsolationIT extends AbstractIntegrationTest {
 
     @Test
     @DisplayName("a caller who can see the order (via org READ) but holds no SELL at a specific other "
-            + "depot is refused with an ordinary 403, not a silent no-op")
+            + "stock location is refused with an ordinary 403, not a silent no-op")
     void cannotSellIntoAnotherLocationWithoutSellPermission() throws Exception {
         MvcResult result = asStaff(post(SALES_ORDERS)
                         .header("Idempotency-Key", key())
@@ -328,8 +328,8 @@ class SalesIsolationIT extends AbstractIntegrationTest {
                                 product, baseUom)))
                 .andReturn();
         // staffAtA holds SALES.READ at the whole organization, which hierarchically covers
-        // locationAOther too — the depot is genuinely visible. What's missing is SELL
-        // specifically at that one depot.
+        // locationAOther too — the stock location is genuinely visible. What's missing is SELL
+        // specifically at that one stock location.
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("COMMON.FORBIDDEN");
@@ -453,10 +453,10 @@ class SalesIsolationIT extends AbstractIntegrationTest {
         UUID blindAccount = TestIdentities.account(jdbc, "blind", organizationA);
         UUID blindRole = TestIdentities.role(jdbc, "SALB", "Blind Sales Staff", organizationA,
                 "SALES.READ", "SALES.SELL");
-        // Scoped to the organization's *other* depot. A depot grant is enough to deliver at
-        // that depot (core plan 19f.3), so doDeliver checks READ at the order's own location
+        // Scoped to the organization's *other* stock location. A stock location grant is enough to deliver at
+        // that stock location (core plan 19f.3), so doDeliver checks READ at the order's own location
         // before anything else — and this account fails there, identically to an order that was
-        // never created. LocationScopedReadIT covers the same account at the right depot.
+        // never created. LocationScopedReadIT covers the same account at the right stock location.
         TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", locationAOther);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
@@ -596,7 +596,7 @@ class SalesIsolationIT extends AbstractIntegrationTest {
 
     @Test
     @DisplayName("a caller who can see the delivery (org READ) but holds no SELL at its own "
-            + "depot cannot reverse it — module-auditor, second pass: this permission gate was "
+            + "stock location cannot reverse it — module-auditor, second pass: this permission gate was "
             + "never exercised")
     void cannotReverseWithoutSellAtTheDeliverysLocation() throws Exception {
         UUID orderId = createAndConfirmOrder(organizationA, locationA, customerA);
@@ -616,7 +616,7 @@ class SalesIsolationIT extends AbstractIntegrationTest {
         UUID deliveryId = UUID.fromString(JsonPath.read(
                 delivery.getResponse().getContentAsString(), "$.id"));
 
-        // Org-level READ (the delivery is genuinely visible) but SELL only at the OTHER depot.
+        // Org-level READ (the delivery is genuinely visible) but SELL only at the OTHER stock location.
         UUID otherLocationSeller = TestIdentities.account(jdbc, "otherseller", organizationA);
         UUID readRole = TestIdentities.role(jdbc, "SALOR", "Read Org", organizationA, "SALES.READ");
         TestIdentities.assign(jdbc, otherLocationSeller, readRole, "ORGANIZATION", organizationA);
@@ -678,7 +678,7 @@ class SalesIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("sanity: the staff account CAN operate within its own organization and depot")
+    @DisplayName("sanity: the staff account CAN operate within its own organization and stock location")
     void staffCanOperateWithinItsOwnScope() throws Exception {
         UUID orderId = createAndConfirmOrder(organizationA, locationA, customerA);
         assertThat(asStaff(get(SALES_ORDERS + "/" + orderId)).andReturn().getResponse().getStatus())

@@ -60,7 +60,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     private List<PrincipalResolver> resolvers;
 
     private UUID organization;
-    private UUID depot;
+    private UUID stockLocation;
     private UUID untrackedProduct;
     private UUID trackedProduct;
     private UUID batch;
@@ -77,7 +77,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
                 RETURNING id
                 """, UUID.class, unique("LO"));
 
-        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main Store", null, false);
+        stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main Store", null, false);
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -124,33 +124,33 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     @DisplayName("post accepts a RECEIPT and computes total cost")
     void postReceipt() {
         StockMovementView view = ledger.post(new PostMovementCommand(
-                depot, untrackedProduct, null, new BigDecimal("100"), new BigDecimal("5.00"),
+                stockLocation, untrackedProduct, null, new BigDecimal("100"), new BigDecimal("5.00"),
                 MovementType.RECEIPT, "GRN", UUID.randomUUID(), Instant.now()));
 
         assertThat(view.movementType()).isEqualTo(MovementType.RECEIPT);
         assertThat(view.totalCost()).isEqualByComparingTo("500.0000");
-        assertThat(availability.onHand(depot, untrackedProduct, null)).isEqualByComparingTo("100");
+        assertThat(availability.onHand(stockLocation, untrackedProduct, null)).isEqualByComparingTo("100");
     }
 
     @Test
     @DisplayName("post accepts an ISSUE and values it at the current average, ignoring the caller's unit cost")
     void postIssueValuedAtAverage() {
-        ledger.post(new PostMovementCommand(depot, untrackedProduct, null,
+        ledger.post(new PostMovementCommand(stockLocation, untrackedProduct, null,
                 new BigDecimal("100"), new BigDecimal("5.00"), MovementType.RECEIPT,
                 "GRN", UUID.randomUUID(), Instant.now()));
 
-        StockMovementView issued = ledger.post(new PostMovementCommand(depot, untrackedProduct,
+        StockMovementView issued = ledger.post(new PostMovementCommand(stockLocation, untrackedProduct,
                 null, new BigDecimal("-40"), new BigDecimal("999"), MovementType.ISSUE,
                 "DELIVERY", UUID.randomUUID(), Instant.now()));
 
         assertThat(issued.unitCost()).isEqualByComparingTo("5.0000");
-        assertThat(availability.onHand(depot, untrackedProduct, null)).isEqualByComparingTo("60");
+        assertThat(availability.onHand(stockLocation, untrackedProduct, null)).isEqualByComparingTo("60");
     }
 
     @Test
     @DisplayName("post rejects anything other than RECEIPT or ISSUE")
     void postRejectsNonReceivingOrIssuingTypes() {
-        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(depot, untrackedProduct,
+        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(stockLocation, untrackedProduct,
                 null, new BigDecimal("1"), BigDecimal.TEN, MovementType.ADJUSTMENT_IN,
                 "X", UUID.randomUUID(), Instant.now())))
                 .isInstanceOf(DomainException.class)
@@ -161,7 +161,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("the command's own compact constructor rejects a null quantity — not a deep NPE")
     void commandRejectsNullQuantity() {
-        assertThatThrownBy(() -> new PostMovementCommand(depot, untrackedProduct, null,
+        assertThatThrownBy(() -> new PostMovementCommand(stockLocation, untrackedProduct, null,
                 null, BigDecimal.TEN, MovementType.RECEIPT, "GRN", UUID.randomUUID(), Instant.now()))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("quantity");
@@ -170,7 +170,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("post on a batch-tracked product without a batch is refused")
     void postRequiresBatchWhenTracked() {
-        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(depot, trackedProduct,
+        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(stockLocation, trackedProduct,
                 null, new BigDecimal("1"), BigDecimal.TEN, MovementType.RECEIPT,
                 "GRN", UUID.randomUUID(), Instant.now())))
                 .isInstanceOf(DomainException.class)
@@ -181,11 +181,11 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("post an ISSUE against a blocked batch is refused")
     void postIssueAgainstBlockedBatchRefused() {
-        ledger.post(new PostMovementCommand(depot, trackedProduct, batch,
+        ledger.post(new PostMovementCommand(stockLocation, trackedProduct, batch,
                 new BigDecimal("10"), BigDecimal.TEN, MovementType.RECEIPT,
                 "GRN", UUID.randomUUID(), Instant.now()));
 
-        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(depot, trackedProduct,
+        assertThatThrownBy(() -> ledger.post(new PostMovementCommand(stockLocation, trackedProduct,
                 blockedBatch, new BigDecimal("-1"), BigDecimal.ZERO, MovementType.ISSUE,
                 "DELIVERY", UUID.randomUUID(), Instant.now())))
                 .isInstanceOf(DomainException.class)
@@ -198,7 +198,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("onHand is zero for a triple with no balance row, never an error")
     void onHandZeroWhenNoRow() {
-        assertThat(availability.onHand(depot, untrackedProduct, null)).isEqualByComparingTo("0");
+        assertThat(availability.onHand(stockLocation, untrackedProduct, null)).isEqualByComparingTo("0");
         assertThat(availability.available(UUID.randomUUID(), UUID.randomUUID(), null))
                 .isEqualByComparingTo("0");
     }
@@ -209,16 +209,16 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand)
                 VALUES (?, ?, 42.5)
-                """, depot, untrackedProduct);
+                """, stockLocation, untrackedProduct);
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand)
                 VALUES (?, ?, ?, 7)
-                """, depot, trackedProduct, batch);
+                """, stockLocation, trackedProduct, batch);
 
-        assertThat(availability.onHand(depot, untrackedProduct, null)).isEqualByComparingTo("42.5");
-        assertThat(availability.onHand(depot, trackedProduct, batch)).isEqualByComparingTo("7");
+        assertThat(availability.onHand(stockLocation, untrackedProduct, null)).isEqualByComparingTo("42.5");
+        assertThat(availability.onHand(stockLocation, trackedProduct, batch)).isEqualByComparingTo("7");
         // batchId == null on a tracked product addresses only the nil-batch row, which has none.
-        assertThat(availability.onHand(depot, trackedProduct, null)).isEqualByComparingTo("0");
+        assertThat(availability.onHand(stockLocation, trackedProduct, null)).isEqualByComparingTo("0");
     }
 
     // ---------------------------------------------------------------- BatchQuery

@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>This decides how far a grant reaches. Getting it wrong in either direction is a real failure:
  * too narrow and a manager cannot do their job, too wide and a store manager quietly controls the
- * central depot. The unhappy paths matter as much as the happy one - every one of them must
+ * central stock location. The unhappy paths matter as much as the happy one - every one of them must
  * narrow access, never widen it.
  *
  * <p>Seeded with raw SQL, so a bug in a service cannot make this pass by agreeing with it.

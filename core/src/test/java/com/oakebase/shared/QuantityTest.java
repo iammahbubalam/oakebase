@@ -98,10 +98,10 @@ class QuantityTest {
         }
 
         @Test
-        @DisplayName("subtracting past zero is allowed here — the depot decides, not the type")
+        @DisplayName("subtracting past zero is allowed here — the stock location decides, not the type")
         void allowsNegativeResult() {
             // Quantity must not enforce non-negativity: whether stock may go below zero is a
-            // per-depot policy, checked by the aggregate that knows the depot.
+            // per-stock location policy, checked by the aggregate that knows the stock location.
             assertThat(Quantity.of("5").subtract(Quantity.of("8")))
                     .isEqualTo(Quantity.of("-3"));
         }

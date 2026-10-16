@@ -37,9 +37,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Core plan 23c, the owner's story end to end: a location runs out and asks a depot; the depot
- * sends what it has; the location confirms what arrived. Also depot to depot, location to location and
- * location to depot, the two other ways of starting a transfer, every refusal, who may do what at which
+ * Core plan 23c, the owner's story end to end: a location runs out and asks a stock location; the stock location
+ * sends what it has; the location confirms what arrived. Also stock location to stock location, location to location and
+ * location to stock location, the two other ways of starting a transfer, every refusal, who may do what at which
  * place, replay, and two people racing for the last unit.
  *
  * <p>Stock is seeded through the real adjustment endpoint, never by inserting balances, so the ledger
@@ -68,8 +68,8 @@ class StockTransferIT extends AbstractIntegrationTest {
 
     private UUID org;
     private UUID otherOrg;
-    private UUID central;     // depot
-    private UUID cold;        // depot
+    private UUID central;     // stockLocation
+    private UUID cold;        // stockLocation
     private UUID shopOne;     // location
     private UUID shopTwo;     // location
     private UUID closedShop;  // archived location
@@ -108,7 +108,7 @@ class StockTransferIT extends AbstractIntegrationTest {
         actors.put("no roles", bearer(TestIdentities.accountWithoutRoles(jdbc)));
         actors.put("other organization", bearer(grant(otherOrg, "ORGANIZATION", otherOrg, READ, ADJUST, REQUEST, DISPATCH, RECEIVE)));
 
-        // Opening stock at the central depot, through the front door: 100 litres of milk at 50, and ghee in two batches.
+        // Opening stock at the central stock location, through the front door: 100 litres of milk at 50, and ghee in two batches.
         adjust(central, milk, null, "100", "50");
         adjust(central, ghee, gheeOld, "30", "400");
         adjust(central, ghee, gheeNew, "20", "420");
@@ -117,7 +117,7 @@ class StockTransferIT extends AbstractIntegrationTest {
     // ---------------------------------------------------------------- the owner's story
 
     @Test
-    @DisplayName("a location asks a depot, the depot sends part, the location counts it in short: every unit is at one place all the way")
+    @DisplayName("a location asks a stock location, the stock location sends part, the location counts it in short: every unit is at one place all the way")
     void stagedRequestDispatchReceive() throws Exception {
         JsonNode requested = open("manager one", "REQUEST", central, shopOne, line(milk, null, "40"));
         String id = requested.get("id").stringValue();
@@ -151,7 +151,7 @@ class StockTransferIT extends AbstractIntegrationTest {
                 """, Integer.class, id, transit)).isEqualTo(1);
         assertThat(avgCost(shopOne, milk)).as("it arrived at the cost it left at").isEqualByComparingTo("50");
 
-        // Each step names who did it: the depot keeper sent it, the shop manager counted it in.
+        // Each step names who did it: the stock location keeper sent it, the shop manager counted it in.
         assertThat(received.get("dispatchedBy").stringValue()).isNotBlank();
         assertThat(received.get("receivedBy").stringValue()).isNotBlank().isNotEqualTo(received.get("dispatchedBy").stringValue());
         assertThat(requested.get("dispatchedBy").isNull()).as("not sent yet, nobody to name").isTrue();
@@ -191,7 +191,7 @@ class StockTransferIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a depot can send without being asked; the location still confirms, and a receipt with no lines takes it all")
+    @DisplayName("a stock location can send without being asked; the location still confirms, and a receipt with no lines takes it all")
     void sendThenReceiveInFull() throws Exception {
         JsonNode sent = open("central keeper", "SEND", central, shopOne, line(milk, null, "10"));
         assertThat(sent.get("status").stringValue()).isEqualTo("DISPATCHED");
@@ -206,12 +206,12 @@ class StockTransferIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("stock moves between every pair of kinds: depot to depot, depot to location, location to location, location to depot")
+    @DisplayName("stock moves between every pair of kinds: stock location to stock location, stock location to location, location to location, location to stock location")
     void everyPairOfKinds() throws Exception {
-        move(central, cold, "10");      // depot -> depot (the manufacturing wing to the store, say)
-        move(cold, shopOne, "6");       // depot -> location
+        move(central, cold, "10");      // stockLocation -> stockLocation (the manufacturing wing to the store, say)
+        move(cold, shopOne, "6");       // stockLocation -> location
         move(shopOne, shopTwo, "4");    // location -> location
-        move(shopTwo, central, "1");    // location -> depot
+        move(shopTwo, central, "1");    // location -> stockLocation
 
         assertThat(onHand(central, milk)).isEqualByComparingTo("91");
         assertThat(onHand(cold, milk)).isEqualByComparingTo("4");
@@ -339,7 +339,7 @@ class StockTransferIT extends AbstractIntegrationTest {
         MvcResult tooMuch = rawAct("central keeper", id, "dispatch", "{\"lines\":[{\"lineNo\":1,\"quantity\":40}]}");
         assertThat(tooMuch.getResponse().getStatus()).isEqualTo(409);
         assertThat(code(tooMuch)).isEqualTo("INVENTORY.INSUFFICIENT_STOCK");
-        assertThat(onHand(central, milk)).as("nothing left the depot").isEqualByComparingTo("100");
+        assertThat(onHand(central, milk)).as("nothing left the stockLocation").isEqualByComparingTo("100");
 
         JsonNode partly = act("central keeper", id, "dispatch", "{\"lines\":[{\"lineNo\":1,\"quantity\":20}]}", 200);
         assertThat(partly.get("lines").get(0).get("dispatchedQuantity").asDecimal()).isEqualByComparingTo("20");
@@ -347,7 +347,7 @@ class StockTransferIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("same place twice, an archived place, the system transit depot and another organization's place are all refused")
+    @DisplayName("same place twice, an archived place, the system transit stock location and another organization's place are all refused")
     void impossibleEnds() throws Exception {
         assertThat(code(rawOpen("admin", "SEND", central, central, line(milk, null, "1"))))
                 .isEqualTo("INVENTORY.SAME_LOCATION_TRANSFER");
@@ -371,7 +371,7 @@ class StockTransferIT extends AbstractIntegrationTest {
         // REQUEST central -> shop one: needs TRANSFER_REQUEST at shop one (the receiving end).
         Map<String, Integer> request = new LinkedHashMap<>();
         request.put("admin", 201);
-        request.put("manager one", 201);         // holds nothing at the central depot — and need not
+        request.put("manager one", 201);         // holds nothing at the central stockLocation — and need not
         request.put("requester one", 201);       // only TRANSFER_REQUEST, no READ: asking is enough
         request.put("manager two", 404);         // a location role at another location
         request.put("central keeper", 404);      // no grant at shop one: it does not exist for them
@@ -385,9 +385,9 @@ class StockTransferIT extends AbstractIntegrationTest {
 
         // DISPATCH of a live request: needs TRANSFER_DISPATCH at the sender (central).
         Map<String, Integer> dispatch = new LinkedHashMap<>();
-        dispatch.put("manager one", 404);        // can see the transfer (it is theirs) but not the central depot
+        dispatch.put("manager one", 404);        // can see the transfer (it is theirs) but not the central stockLocation
         dispatch.put("manager two", 404);        // cannot see the transfer at all
-        dispatch.put("cold keeper", 404);        // a depot role at the wrong depot
+        dispatch.put("cold keeper", 404);        // a stockLocation role at the wrong stockLocation
         dispatch.put("no roles", 404);
         dispatch.put("other organization", 404);
         for (Map.Entry<String, Integer> row : dispatch.entrySet()) {
@@ -408,7 +408,7 @@ class StockTransferIT extends AbstractIntegrationTest {
 
         // SEND needs TRANSFER_DISPATCH at the sender.
         assertThat(rawOpen("manager one", "SEND", central, shopOne, line(milk, null, "1")).getResponse().getStatus())
-                .as("a location manager cannot push a depot's stock").isEqualTo(404);
+                .as("a location manager cannot push a stockLocation's stock").isEqualTo(404);
         assertThat(rawOpen("central keeper", "SEND", central, shopOne, line(milk, null, "1")).getResponse().getStatus())
                 .isEqualTo(201);
 
@@ -464,10 +464,10 @@ class StockTransferIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("the picker: who may ask sees every place to ask; a reader sees only their own; nobody sees the system place or another organization")
     void picker() throws Exception {
-        assertThat(codes("manager one")).as("a location manager must be able to choose the depot to ask")
+        assertThat(codes("manager one")).as("a location manager must be able to choose the stockLocation to ask")
                 .containsExactly("CENTRAL", "COLD", "ONE", "TWO").doesNotContain("SYS-TRANSIT", "OLD");
         assertThat(codes("admin")).as("archived places are not offered").containsExactly("CENTRAL", "COLD", "ONE", "TWO");
-        assertThat(codes("central keeper")).as("holds a grant at one depot only").containsExactly("CENTRAL");
+        assertThat(codes("central keeper")).as("holds a grant at one stockLocation only").containsExactly("CENTRAL");
         assertThat(codes("no roles")).isEmpty();
         assertThat(codes("other organization")).as("another organization's caller asking about this one").isEmpty();
         assertThat(codes("manager one", "q", "col")).containsExactly("COLD");
@@ -554,7 +554,7 @@ class StockTransferIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a send racing a request for the last unit at the same depot never drives it negative")
+    @DisplayName("a send racing a request for the last unit at the same stock location never drives it negative")
     void concurrentSendAndInstantTransfer() throws Exception {
         List<MvcResult> results = race(
                 () -> rawOpen("central keeper", "SEND", central, shopOne, line(milk, null, "70")),

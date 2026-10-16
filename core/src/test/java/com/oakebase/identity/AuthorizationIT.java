@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The authorization decision: permission <em>and</em> scope, both, every time.
  *
  * <p>This is the security core of the module. A permission check without a scope check is a
- * cross-location data leak — a manager who may adjust stock at their own depot must not reach
+ * cross-location data leak — a manager who may adjust stock at their own stock location must not reach
  * another one by supplying a different id — and it is the specific hazard of a multi-location system.
  *
  * <p>Fixtures are seeded with raw SQL rather than through the services that normally create them.
@@ -71,8 +71,8 @@ class AuthorizationIT extends AbstractIntegrationTest {
         return TestIdentities.locationOf(jdbc, "STORE", organizationId, UniqueCode.of("B"), "Test Location", null, false);
     }
 
-    private UUID depot(UUID organizationId) {
-        return TestIdentities.locationOf(jdbc, "WAREHOUSE", organizationId, UniqueCode.of("W"), "Test Depot", null, false);
+    private UUID stockLocation(UUID organizationId) {
+        return TestIdentities.locationOf(jdbc, "WAREHOUSE", organizationId, UniqueCode.of("W"), "Test StockLocation", null, false);
     }
 
     private UUID staffHolding(String scopeType, UUID scopeId, IdentityPermission... permissions) {
@@ -112,20 +112,20 @@ class AuthorizationIT extends AbstractIntegrationTest {
         @DisplayName("a grant applies at the exact scope it was made")
         void exactScope() {
             UUID org = organization();
-            UUID depot = depot(org);
-            authenticateAs(staffHolding("LOCATION", depot, PERMISSION));
+            UUID stockLocation = stockLocation(org);
+            authenticateAs(staffHolding("LOCATION", stockLocation, PERMISSION));
 
-            assertThat(authorization.has(PERMISSION, ScopeRef.location(depot))).isTrue();
+            assertThat(authorization.has(PERMISSION, ScopeRef.location(stockLocation))).isTrue();
         }
 
         @Test
-        @DisplayName("a grant at one depot does not reach another")
+        @DisplayName("a grant at one stock location does not reach another")
         void doesNotLeakSideways() {
             // The cross-location leak, stated plainly. Holding the permission is not enough; the
             // target has to be inside a scope this account was actually assigned.
             UUID org = organization();
-            UUID mine = depot(org);
-            UUID theirs = depot(org);
+            UUID mine = stockLocation(org);
+            UUID theirs = stockLocation(org);
             authenticateAs(staffHolding("LOCATION", mine, PERMISSION));
 
             assertThat(authorization.has(PERMISSION, ScopeRef.location(theirs))).isFalse();
@@ -153,36 +153,36 @@ class AuthorizationIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("a grant at the organization cascades to its depots")
-        void organizationCoversDepots() {
+        @DisplayName("a grant at the organization cascades to its stock locations")
+        void organizationCoversStockLocations() {
             UUID org = organization();
-            UUID depot = depot(org);
+            UUID stockLocation = stockLocation(org);
             authenticateAs(staffHolding("ORGANIZATION", org, PERMISSION));
 
-            assertThat(authorization.has(PERMISSION, ScopeRef.location(depot))).isTrue();
+            assertThat(authorization.has(PERMISSION, ScopeRef.location(stockLocation))).isTrue();
         }
 
         @Test
-        @DisplayName("a grant at a location does not reach a depot — they are siblings")
-        void locationDoesNotCoverDepot() {
-            // Location and depot both hang off the organization; neither contains the other.
+        @DisplayName("a grant at a location does not reach a stock location — they are siblings")
+        void locationDoesNotCoverStockLocation() {
+            // Location and stock location both hang off the organization; neither contains the other.
             // Assuming otherwise would hand every location manager the whole company's stock.
             UUID org = organization();
             UUID location = location(org);
-            UUID depot = depot(org);
+            UUID stockLocation = stockLocation(org);
             authenticateAs(staffHolding("LOCATION", location, PERMISSION));
 
-            assertThat(authorization.has(PERMISSION, ScopeRef.location(depot))).isFalse();
+            assertThat(authorization.has(PERMISSION, ScopeRef.location(stockLocation))).isFalse();
         }
 
         @Test
         @DisplayName("a grant does not cascade upward")
         void doesNotCascadeUpward() {
-            // Holding a permission at one depot must not confer it over the organization,
-            // which would include every other depot and location in it.
+            // Holding a permission at one stock location must not confer it over the organization,
+            // which would include every other stock location and location in it.
             UUID org = organization();
-            UUID depot = depot(org);
-            authenticateAs(staffHolding("LOCATION", depot, PERMISSION));
+            UUID stockLocation = stockLocation(org);
+            authenticateAs(staffHolding("LOCATION", stockLocation, PERMISSION));
 
             assertThat(authorization.has(PERMISSION, ScopeRef.organization(org))).isFalse();
         }
@@ -192,10 +192,10 @@ class AuthorizationIT extends AbstractIntegrationTest {
         void organizationsAreIsolated() {
             UUID mine = organization();
             UUID theirs = organization();
-            UUID theirDepot = depot(theirs);
+            UUID theirStockLocation = stockLocation(theirs);
             authenticateAs(staffHolding("ORGANIZATION", mine, PERMISSION));
 
-            assertThat(authorization.has(PERMISSION, ScopeRef.location(theirDepot))).isFalse();
+            assertThat(authorization.has(PERMISSION, ScopeRef.location(theirStockLocation))).isFalse();
         }
     }
 
@@ -277,7 +277,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
             // gap is invisible until the owner cannot do something they own.
             UUID assigned = organization();
             UUID unrelated = organization();
-            UUID unrelatedDepot = depot(unrelated);
+            UUID unrelatedStockLocation = stockLocation(unrelated);
 
             UUID accountId = TestIdentities.account(jdbc, "owner", organization());
             TestIdentities.assign(jdbc, accountId, TestIdentities.superAdminRole(jdbc),
@@ -289,7 +289,7 @@ class AuthorizationIT extends AbstractIntegrationTest {
             assertThat(user.permissionCodes())
                     .as("the bypass is a location in the service, not a pile of granted permissions")
                     .isEmpty();
-            assertThat(authorization.has(PERMISSION, ScopeRef.location(unrelatedDepot)))
+            assertThat(authorization.has(PERMISSION, ScopeRef.location(unrelatedStockLocation)))
                     .isTrue();
             assertThat(authorization.has(OTHER_PERMISSION, ScopeRef.organization(unrelated)))
                     .isTrue();

@@ -71,14 +71,14 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
     private UUID org;
     private UUID unitA;
     private UUID unitB;
-    private UUID depot;       // depot under unit A, sells nothing, holds stock
-    private UUID backRoom;    // sub-location of depot with no unit of its own
+    private UUID stockLocation;       // stockLocation under unit A, sells nothing, holds stock
+    private UUID backRoom;    // sub-location of stockLocation with no unit of its own
     private UUID shop;        // store, no org unit
     private UUID office;      // holds nothing
     private UUID product;
     private String admin;
     private String shopManager;
-    private String depotManager;
+    private String stockLocationManager;
 
     @BeforeEach
     void seed() {
@@ -86,8 +86,8 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
         TestIdentities.transitLocation(jdbc, org);
         unitA = TestIdentities.orgUnit(jdbc, org, "UA", null);
         unitB = TestIdentities.orgUnit(jdbc, org, "UB", null);
-        depot = TestIdentities.location(jdbc, org, "DEP", null, unitA, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
-        backRoom = TestIdentities.location(jdbc, org, "BAK", depot, null, "STOCK_ROOM", "HOLD_STOCK");
+        stockLocation = TestIdentities.location(jdbc, org, "DEP", null, unitA, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
+        backRoom = TestIdentities.location(jdbc, org, "BAK", stockLocation, null, "STOCK_ROOM", "HOLD_STOCK");
         shop = TestIdentities.location(jdbc, org, "SHP", null, null, "STORE", "HOLD_STOCK", "SELL", "RECEIVE");
         office = TestIdentities.location(jdbc, org, "OFC", null, null, "OFFICE");
         UUID uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id",
@@ -100,8 +100,8 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
                 LOCATION_READ, LOCATION_MANAGE));
         // Runs the shop: may count and adjust stock there and read the location - but the shop is not "his" container.
         shopManager = bearer(grant("LOCATION", shop, READ, ADJUST, SETTINGS, LOCATION_READ));
-        // Manages the depot's contents and settings. The container of the back room is the depot.
-        depotManager = bearer(grant("LOCATION", depot, READ, ADJUST, SETTINGS, LOCATION_READ));
+        // Manages the stock location's contents and settings. The container of the back room is the stock location.
+        stockLocationManager = bearer(grant("LOCATION", stockLocation, READ, ADJUST, SETTINGS, LOCATION_READ));
     }
 
     // ------------------------------------------------------------------ HOLD_STOCK
@@ -115,40 +115,40 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
         assertThat(message(in)).contains("Locations");
         assertThat(movements(office)).as("nothing was written").isZero();
 
-        assertThat(adjust(admin, depot, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         MvcResult send = send(admin, "/api/v1/stock-transfers", """
                 {"mode":"SEND","fromLocationId":"%s","toLocationId":"%s",
-                 "lines":[{"productId":"%s","quantity":4}]}""".formatted(depot, office, product));
+                 "lines":[{"productId":"%s","quantity":4}]}""".formatted(stockLocation, office, product));
         assertThat(send.getResponse().getStatus()).isEqualTo(409);
         assertThat(code(send)).isEqualTo("INVENTORY.LOCATION_CANNOT_HOLD_STOCK");
-        assertThat(onHand(depot)).as("the refused transfer took nothing").isEqualByComparingTo("10");
+        assertThat(onHand(stockLocation)).as("the refused transfer took nothing").isEqualByComparingTo("10");
     }
 
     @Test
     @DisplayName("switching HOLD_STOCK off never strands stock: it can still leave, nothing new can arrive")
     void stockCanAlwaysLeave() throws Exception {
-        assertThat(adjust(admin, depot, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         jdbc.update("DELETE FROM organization.location_capability WHERE location_id = ? AND capability = 'HOLD_STOCK'",
-                depot);
+                stockLocation);
 
-        assertThat(adjust(admin, depot, "5", "OPENING_BALANCE").getResponse().getStatus())
+        assertThat(adjust(admin, stockLocation, "5", "OPENING_BALANCE").getResponse().getStatus())
                 .as("arrival refused").isEqualTo(409);
-        assertThat(adjust(admin, depot, "-3", "WASTAGE").getResponse().getStatus())
+        assertThat(adjust(admin, stockLocation, "-3", "WASTAGE").getResponse().getStatus())
                 .as("an issue still works").isEqualTo(201);
         MvcResult send = send(admin, "/api/v1/stock-transfers", """
                 {"mode":"SEND","fromLocationId":"%s","toLocationId":"%s",
-                 "lines":[{"productId":"%s","quantity":4}]}""".formatted(depot, shop, product));
+                 "lines":[{"productId":"%s","quantity":4}]}""".formatted(stockLocation, shop, product));
         assertThat(send.getResponse().getStatus()).as("a transfer out still works").isEqualTo(201);
-        assertThat(onHand(depot)).isEqualByComparingTo("3");
+        assertThat(onHand(stockLocation)).isEqualByComparingTo("3");
     }
 
     @Test
     @DisplayName("stock already on the road is received even if the destination stopped holding stock meanwhile")
     void onTheRoadIsNotStranded() throws Exception {
-        assertThat(adjust(admin, depot, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         MvcResult send = send(admin, "/api/v1/stock-transfers", """
                 {"mode":"SEND","fromLocationId":"%s","toLocationId":"%s",
-                 "lines":[{"productId":"%s","quantity":4}]}""".formatted(depot, shop, product));
+                 "lines":[{"productId":"%s","quantity":4}]}""".formatted(stockLocation, shop, product));
         assertThat(send.getResponse().getStatus()).isEqualTo(201);
         String transferId = json.readTree(send.getResponse().getContentAsString()).get("id").stringValue();
 
@@ -161,10 +161,10 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("the transit location, which holds stock between dispatch and receipt, is not blocked by the check")
     void transitStillWorks() throws Exception {
-        assertThat(adjust(admin, depot, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         MvcResult send = send(admin, "/api/v1/stock-transfers", """
                 {"mode":"SEND","fromLocationId":"%s","toLocationId":"%s",
-                 "lines":[{"productId":"%s","quantity":6}]}""".formatted(depot, shop, product));
+                 "lines":[{"productId":"%s","quantity":6}]}""".formatted(stockLocation, shop, product));
         assertThat(send.getResponse().getStatus()).isEqualTo(201);
         UUID transit = jdbc.queryForObject(
                 "SELECT id FROM organization.location WHERE organization_id = ? AND usage = 'TRANSIT'", UUID.class, org);
@@ -179,7 +179,7 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         List<String> ids = json.readTree(result.getResponse().getContentAsString()).valueStream()
                 .map(node -> node.get("id").stringValue()).toList();
-        assertThat(ids).contains(depot.toString(), shop.toString(), backRoom.toString())
+        assertThat(ids).contains(stockLocation.toString(), shop.toString(), backRoom.toString())
                 .doesNotContain(office.toString());
     }
 
@@ -188,20 +188,20 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a movement is stamped with the org unit that answered for its location, and a reorganization changes only later rows")
     void movementsAreStamped() throws Exception {
-        assertThat(adjust(admin, depot, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "10", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         assertThat(adjust(admin, backRoom, "2", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         assertThat(adjust(admin, shop, "3", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
 
-        assertThat(stamp(depot)).as("its own unit").isEqualTo(unitA);
-        assertThat(stamp(backRoom)).as("inherited from the depot").isEqualTo(unitA);
+        assertThat(stamp(stockLocation)).as("its own unit").isEqualTo(unitA);
+        assertThat(stamp(backRoom)).as("inherited from the stockLocation").isEqualTo(unitA);
         assertThat(stamp(shop)).as("no unit anywhere above it").isNull();
 
-        jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", unitB, depot);
-        assertThat(adjust(admin, depot, "1", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", unitB, stockLocation);
+        assertThat(adjust(admin, stockLocation, "1", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
 
         List<UUID> stamps = jdbc.queryForList(
                 "SELECT org_unit_id FROM inventory.stock_movement WHERE location_id = ? ORDER BY created_at, id",
-                UUID.class, depot);
+                UUID.class, stockLocation);
         assertThat(stamps).as("the old row still says A, the new one B").containsExactly(unitA, unitB);
         assertThat(stamp(backRoom)).as("the back room follows its container").isEqualTo(unitA);
     }
@@ -246,7 +246,7 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
     @DisplayName("allowing negative stock changes what an issue may do - and only at that location")
     void negativeStockSettingTakesEffect() throws Exception {
         assertThat(adjust(admin, shop, "2", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
-        assertThat(adjust(admin, depot, "2", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "2", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
 
         MvcResult refused = adjust(admin, shop, "-5", "WASTAGE");
         assertThat(refused.getResponse().getStatus()).isEqualTo(409);
@@ -255,8 +255,8 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
         assertThat(putSettings(admin, shop, "\"0\"", true).getResponse().getStatus()).isEqualTo(200);
         assertThat(adjust(admin, shop, "-5", "WASTAGE").getResponse().getStatus()).isEqualTo(201);
         assertThat(onHand(shop)).isEqualByComparingTo("-3");
-        assertThat(adjust(admin, depot, "-5", "WASTAGE").getResponse().getStatus())
-                .as("the depot did not change").isEqualTo(409);
+        assertThat(adjust(admin, stockLocation, "-5", "WASTAGE").getResponse().getStatus())
+                .as("the stockLocation did not change").isEqualTo(409);
     }
 
     @Test
@@ -268,20 +268,20 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory.location_setting WHERE location_id = ?",
                 Integer.class, shop)).as("nothing was written").isZero();
 
-        // The depot's manager is at the container of the back room, but may not LOOSEN it beyond what the depot
+        // The stock location's manager is at the container of the back room, but may not LOOSEN it beyond what the stock location
         // itself allows: that would let him enable negative stock for himself through a back room (rules 18, 21).
-        assertThat(putSettings(depotManager, backRoom, "\"0\"", true).getResponse().getStatus()).isEqualTo(403);
-        // Once the depot's own container (the organization admin) permits it at the depot, the manager may pass it on.
-        assertThat(putSettings(admin, depot, "\"0\"", true).getResponse().getStatus()).isEqualTo(200);
-        assertThat(putSettings(depotManager, backRoom, "\"0\"", true).getResponse().getStatus()).isEqualTo(200);
-        // ...and never the depot's own, whose container is its org unit / the organization.
-        assertThat(putSettings(depotManager, depot, "\"1\"", false).getResponse().getStatus()).isEqualTo(403);
+        assertThat(putSettings(stockLocationManager, backRoom, "\"0\"", true).getResponse().getStatus()).isEqualTo(403);
+        // Once the stock location's own container (the organization admin) permits it at the stock location, the manager may pass it on.
+        assertThat(putSettings(admin, stockLocation, "\"0\"", true).getResponse().getStatus()).isEqualTo(200);
+        assertThat(putSettings(stockLocationManager, backRoom, "\"0\"", true).getResponse().getStatus()).isEqualTo(200);
+        // ...and never the stock location's own, whose container is its org unit / the organization.
+        assertThat(putSettings(stockLocationManager, stockLocation, "\"1\"", false).getResponse().getStatus()).isEqualTo(403);
 
         // Reading needs only INVENTORY.READ at the location; an unrelated location is a 404 (rule 16).
         assertThat(mvc.perform(get("/api/v1/inventory/locations/" + shop + "/settings")
                 .header(HttpHeaders.AUTHORIZATION, shopManager)).andReturn().getResponse().getStatus()).isEqualTo(200);
         assertThat(mvc.perform(get("/api/v1/inventory/locations/" + shop + "/settings")
-                .header(HttpHeaders.AUTHORIZATION, depotManager)).andReturn().getResponse().getStatus()).isEqualTo(404);
+                .header(HttpHeaders.AUTHORIZATION, stockLocationManager)).andReturn().getResponse().getStatus()).isEqualTo(404);
     }
 
     // ------------------------------------------------------------------ archive guard
@@ -313,10 +313,10 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
         assertThat(message(reserved)).contains("stock set aside here");
         jdbc.update("UPDATE inventory.stock_reservation SET status = 'RELEASED' WHERE location_id = ?", backRoom);
 
-        assertThat(adjust(admin, depot, "5", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
+        assertThat(adjust(admin, stockLocation, "5", "OPENING_BALANCE").getResponse().getStatus()).isEqualTo(201);
         MvcResult requested = send(admin, "/api/v1/stock-transfers", """
                 {"mode":"REQUEST","fromLocationId":"%s","toLocationId":"%s",
-                 "lines":[{"productId":"%s","quantity":1}]}""".formatted(depot, shop, product));
+                 "lines":[{"productId":"%s","quantity":1}]}""".formatted(stockLocation, shop, product));
         assertThat(requested.getResponse().getStatus()).isEqualTo(201);
 
         MvcResult open = send(admin, "/api/v1/locations/" + shop + "/archive", null);

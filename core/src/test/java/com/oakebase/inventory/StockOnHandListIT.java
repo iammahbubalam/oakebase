@@ -29,14 +29,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
- * Core plan 19d: what is in a depot — {@code GET /inventory/balances} as a cursor page of
+ * Core plan 19d: what is in a stock location — {@code GET /inventory/balances} as a cursor page of
  * balance rows, product by product (one row per batch for a tracked product), each naming its
  * product, empty rows hidden unless asked for. Balances are seeded with raw SQL straight into
  * {@code stock_balance}, so the list is read against rows the ledger code did not write.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
-@DisplayName("stock on hand for a depot")
+@DisplayName("stock on hand for a stock location")
 class StockOnHandListIT extends AbstractIntegrationTest {
 
     private static final String NIL_BATCH = "00000000-0000-0000-0000-000000000000";
@@ -53,7 +53,7 @@ class StockOnHandListIT extends AbstractIntegrationTest {
     private EntityManagerFactory entityManagerFactory;
 
     private String bearer;
-    private UUID depot;
+    private UUID stockLocation;
     private UUID milk;
     private UUID ghee;
     private UUID soap;
@@ -64,7 +64,7 @@ class StockOnHandListIT extends AbstractIntegrationTest {
     void seed() {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         UUID org = TestIdentities.organization(jdbc, "STK");
-        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
+        stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
         UUID other = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "SHOP", "Shop", null, false);
         UUID uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id",
                 UUID.class, UniqueCode.of("L"));
@@ -75,11 +75,11 @@ class StockOnHandListIT extends AbstractIntegrationTest {
         gheeLot1 = batch(ghee, "LOT-1");
         gheeLot2 = batch(ghee, "LOT-2");
 
-        balance(depot, milk, NIL_BATCH, "40", "5");
-        balance(depot, ghee, gheeLot1.toString(), "10", "0");
-        balance(depot, ghee, gheeLot2.toString(), "3", "0");
-        balance(depot, soap, NIL_BATCH, "0", "0"); // emptied — the row stays, the list hides it
-        balance(other, milk, NIL_BATCH, "99", "0");    // another depot's stock never appears
+        balance(stockLocation, milk, NIL_BATCH, "40", "5");
+        balance(stockLocation, ghee, gheeLot1.toString(), "10", "0");
+        balance(stockLocation, ghee, gheeLot2.toString(), "3", "0");
+        balance(stockLocation, soap, NIL_BATCH, "0", "0"); // emptied — the row stays, the list hides it
+        balance(other, milk, NIL_BATCH, "99", "0");    // another stockLocation's stock never appears
     }
 
     private UUID product(UUID org, String code, String name, UUID uom, boolean batchTracked) {
@@ -103,7 +103,7 @@ class StockOnHandListIT extends AbstractIntegrationTest {
 
     private JsonNode page(String... params) throws Exception {
         MockHttpServletRequestBuilder request = get("/api/v1/inventory/balances").header(HttpHeaders.AUTHORIZATION, bearer)
-                .param("locationId", depot.toString());
+                .param("locationId", stockLocation.toString());
         for (int i = 0; i < params.length; i += 2) {
             request.param(params[i], params[i + 1]);
         }
@@ -134,8 +134,8 @@ class StockOnHandListIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("walks the depot product by product, a row per batch, empty rows hidden, other depots absent")
-    void walksTheDepot() throws Exception {
+    @DisplayName("walks the stock location product by product, a row per batch, empty rows hidden, other stock locations absent")
+    void walksTheStockLocation() throws Exception {
         assertThat(walk()).containsExactly("MILK/- 40", "GHEE/LOT-1 10", "GHEE/LOT-2 3");
 
         JsonNode first = page("limit", "1").get("items").get(0);

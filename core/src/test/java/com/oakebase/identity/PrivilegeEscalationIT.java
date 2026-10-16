@@ -442,7 +442,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
          * whose <em>code</em> was the literal string {@code SUPER_ADMIN}, assigned it to an
          * accomplice, and {@code PrincipalLookup} (matching the bypass on the code alone) made that
          * accomplice a genuine platform super admin: unconditional read/write on every
-         * organization, location and depot, and the power to create new organizations
+         * organization, location and stock location, and the power to create new organizations
          * ({@code OrganizationService.create}'s only gate is the same flag). R2 could not stop it —
          * the role carried no {@code IDENTITY.*} permission at all, so R4's own subset check was
          * vacuously satisfied, the identical shape {@code systemRolesCannotBeDelegated} above

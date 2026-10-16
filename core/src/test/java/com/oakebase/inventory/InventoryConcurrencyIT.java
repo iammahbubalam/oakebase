@@ -71,9 +71,9 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
     private UUID organization;
     private UUID transit;
-    private UUID depot;
-    private UUID depotA;
-    private UUID depotB;
+    private UUID stockLocation;
+    private UUID stockLocationA;
+    private UUID stockLocationB;
     private UUID product;
     private CurrentUser currentUser;
 
@@ -92,9 +92,9 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Race Co') RETURNING id
                 """, UUID.class, unique("RO"));
         transit = TestIdentities.transitLocation(jdbc, organization);
-        depot = depot();
-        depotA = depot();
-        depotB = depot();
+        stockLocation = stockLocation();
+        stockLocationA = stockLocation();
+        stockLocationB = stockLocation();
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -112,7 +112,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         authenticateCurrentThread();
     }
 
-    private UUID depot() {
+    private UUID stockLocation() {
         return TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
     }
 
@@ -146,7 +146,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("two concurrent issues for the last unit: exactly one succeeds, on-hand never negative")
     void concurrentIssuesForTheLastUnit() throws Exception {
-        inTransaction(() -> adjust(new AdjustStockCommand(depot, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(stockLocation, product, null,
                 BigDecimal.ONE, BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
 
         CountDownLatch bothReady = new CountDownLatch(2);
@@ -157,7 +157,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             bothReady.countDown();
             go.await();
             try {
-                return inTransaction(() -> adjust(new AdjustStockCommand(depot,
+                return inTransaction(() -> adjust(new AdjustStockCommand(stockLocation,
                         product, null, BigDecimal.ONE.negate(), BigDecimal.ZERO,
                         AdjustmentReason.RECOUNT, null, null)));
             } catch (DomainException e) {
@@ -192,16 +192,16 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depot, product);
+                """, BigDecimal.class, stockLocation, product);
         assertThat(onHand).as("never negative").isEqualByComparingTo("0");
     }
 
     @Test
     @DisplayName("two transfers in opposite directions on the same product complete without deadlock")
     void oppositeTransfersDoNotDeadlock() throws Exception {
-        inTransaction(() -> adjust(new AdjustStockCommand(depotA, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(stockLocationA, product, null,
                 new BigDecimal("100"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
-        inTransaction(() -> adjust(new AdjustStockCommand(depotB, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(stockLocationB, product, null,
                 new BigDecimal("100"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
 
         CountDownLatch bothReady = new CountDownLatch(2);
@@ -212,14 +212,14 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             bothReady.countDown();
             go.await();
             return inTransaction(() -> transfers.transfer(UUID.randomUUID().toString(),
-                    new TransferStockCommand(product, null, BigDecimal.ONE, depotA, depotB, null)));
+                    new TransferStockCommand(product, null, BigDecimal.ONE, stockLocationA, stockLocationB, null)));
         };
         Callable<Object> bToA = () -> {
             authenticateCurrentThread();
             bothReady.countDown();
             go.await();
             return inTransaction(() -> transfers.transfer(UUID.randomUUID().toString(),
-                    new TransferStockCommand(product, null, BigDecimal.ONE, depotB, depotA, null)));
+                    new TransferStockCommand(product, null, BigDecimal.ONE, stockLocationB, stockLocationA, null)));
         };
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -242,11 +242,11 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         BigDecimal onHandA = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depotA, product);
+                """, BigDecimal.class, stockLocationA, product);
         BigDecimal onHandB = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depotB, product);
+                """, BigDecimal.class, stockLocationB, product);
         // Net effect of +1 A->B and +1 B->A is zero change to each side.
         assertThat(onHandA).isEqualByComparingTo("100");
         assertThat(onHandB).isEqualByComparingTo("100");
@@ -265,7 +265,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             bothReady.countDown();
             go.await();
             try {
-                return inTransaction(() -> adjust(new AdjustStockCommand(depot, product, null,
+                return inTransaction(() -> adjust(new AdjustStockCommand(stockLocation, product, null,
                         new BigDecimal("10"), BigDecimal.TEN, AdjustmentReason.OPENING_BALANCE, null, null)));
             } catch (RuntimeException e) {
                 return e;
@@ -290,7 +290,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depot, product);
+                """, BigDecimal.class, stockLocation, product);
         assertThat(onHand).as("both 10s landed").isEqualByComparingTo("20");
     }
 
@@ -302,7 +302,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("two concurrent reserve() calls for the last unit: exactly one succeeds, reserved never exceeds on-hand")
     void concurrentReservationsForTheLastUnit() throws Exception {
-        inTransaction(() -> adjust(new AdjustStockCommand(depot, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(stockLocation, product, null,
                 BigDecimal.TEN, BigDecimal.ONE, AdjustmentReason.OPENING_BALANCE, null, null)));
 
         CountDownLatch bothReady = new CountDownLatch(2);
@@ -313,7 +313,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             bothReady.countDown();
             go.await();
             try {
-                return inTransaction(() -> reserve(new ReserveStockCommand(depot, product, null,
+                return inTransaction(() -> reserve(new ReserveStockCommand(stockLocation, product, null,
                         BigDecimal.TEN, "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(),
                         java.time.Instant.now().plusSeconds(3600))));
             } catch (DomainException e) {
@@ -348,11 +348,11 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depot, product);
+                """, BigDecimal.class, stockLocation, product);
         BigDecimal reserved = jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depot, product);
+                """, BigDecimal.class, stockLocation, product);
         assertThat(reserved).as("reserved never exceeds on-hand").isLessThanOrEqualTo(onHand);
         assertThat(reserved).isEqualByComparingTo("10");
     }
@@ -382,7 +382,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     @DisplayName("plan 17: a reserve() and a loss ADJUSTMENT_OUT on the same balance, reserve forced "
             + "first — they serialise, and the loss still lands, leaving on-hand below the hold")
     void reserveVersusAdjustmentSerialises() throws Exception {
-        inTransaction(() -> adjust(new AdjustStockCommand(depot, product, null,
+        inTransaction(() -> adjust(new AdjustStockCommand(stockLocation, product, null,
                 new BigDecimal("20"), BigDecimal.ONE, AdjustmentReason.OPENING_BALANCE, null, null)));
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -396,20 +396,20 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             try (java.sql.PreparedStatement ps = blocker.prepareStatement("""
                     select 1 from inventory.stock_balance
                     where location_id = ? and product_id = ? for update""")) {
-                ps.setObject(1, depot);
+                ps.setObject(1, stockLocation);
                 ps.setObject(2, product);
                 ps.executeQuery();
             }
             Future<Object> reserveFuture = pool.submit(() -> {
                 authenticateCurrentThread();
-                return inTransaction(() -> reserve(new ReserveStockCommand(depot, product, null,
+                return inTransaction(() -> reserve(new ReserveStockCommand(stockLocation, product, null,
                         new BigDecimal("15"), "SALES_ORDER", UUID.randomUUID(), UUID.randomUUID(),
                         java.time.Instant.now().plusSeconds(3600))));
             });
             awaitWaiters(1);
             Future<Object> adjustFuture = pool.submit(() -> {
                 authenticateCurrentThread();
-                return inTransaction(() -> adjust(new AdjustStockCommand(depot, product, null,
+                return inTransaction(() -> adjust(new AdjustStockCommand(stockLocation, product, null,
                         new BigDecimal("-10"), BigDecimal.ZERO, AdjustmentReason.WASTAGE, null, null)));
             });
             awaitWaiters(2);
@@ -424,11 +424,11 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depot, product);
+                """, BigDecimal.class, stockLocation, product);
         BigDecimal reserved = jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, BigDecimal.class, depot, product);
+                """, BigDecimal.class, stockLocation, product);
         assertThat(reserved).as("the hold landed first and is untouched").isEqualByComparingTo("15");
         assertThat(onHand).as("the loss landed exactly once, below the hold").isEqualByComparingTo("10");
     }

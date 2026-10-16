@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * HTTP vertical slice for {@code SalesOrder}'s own lifecycle — create (including the validation
- * every posting site in this module shares: active location/depot/product), confirm (credit
+ * every posting site in this module shares: active location/stock location/product), confirm (credit
  * check + reservation), cancel, and the keyset-paginated list endpoint. {@code
  * cancel}/{@code close}'s downstream interaction with a real {@code Delivery} lives in {@code
  * SalesInvoiceApiIT} instead, which already has delivery/accounting fixtures set up. Fixtures are

@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Test 6: a caller scoped to depot A cannot reach depot B by direct id. Conventions as in
+ * Test 6: a caller scoped to stock location A cannot reach stock location B by direct id. Conventions as in
  * {@code LocationApiIT} and {@code ContainerAuthorityIT}.
  */
 @DisplayName("inventory isolation")
@@ -44,11 +44,11 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
 
     private UUID organization;
-    private UUID depotA;
-    private UUID depotB;
+    private UUID stockLocationA;
+    private UUID stockLocationB;
     private UUID product;
 
-    /** Holds INVENTORY.READ and INVENTORY.ADJUST, but only at depot A. */
+    /** Holds INVENTORY.READ and INVENTORY.ADJUST, but only at stock location A. */
     private String staffAtA;
 
     private static String unique(String prefix) {
@@ -61,8 +61,8 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Iso Co') RETURNING id
                 """, UUID.class, unique("IO"));
 
-        depotA = depot();
-        depotB = depot();
+        stockLocationA = stockLocation();
+        stockLocationB = stockLocation();
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -76,19 +76,19 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
         UUID role = TestIdentities.role(jdbc, "INV", "Inventory Staff",
                 InventoryPermission.READ.code(), InventoryPermission.ADJUST.code(),
                 InventoryPermission.TRANSFER_DISPATCH.code(), InventoryPermission.TRANSFER_RECEIVE.code());
-        TestIdentities.assign(jdbc, account, role, "LOCATION", depotA);
+        TestIdentities.assign(jdbc, account, role, "LOCATION", stockLocationA);
 
-        // A balance to read in depot B, seeded directly — the point is that staffAtA cannot
+        // A balance to read in stock location B, seeded directly — the point is that staffAtA cannot
         // see it, not that it takes an HTTP call to create it.
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand)
                 VALUES (?, ?, 100)
-                """, depotB, product);
+                """, stockLocationB, product);
 
         staffAtA = "Bearer " + tokens.issue(PrincipalType.STAFF, account);
     }
 
-    private UUID depot() {
+    private UUID stockLocation() {
         return TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
     }
 
@@ -97,28 +97,28 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("can read balances at their own depot")
-    void readsOwnDepotBalances() throws Exception {
+    @DisplayName("can read balances at their own stock location")
+    void readsOwnStockLocationBalances() throws Exception {
         asStaff(get("/api/v1/inventory/balances")
-                .param("locationId", depotA.toString())
+                .param("locationId", stockLocationA.toString())
                 .param("productId", product.toString()))
                 .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("reading balances at another depot by direct id is 404, not 403")
-    void cannotReadAnotherDepotBalances() throws Exception {
+    @DisplayName("reading balances at another stock location by direct id is 404, not 403")
+    void cannotReadAnotherStockLocationBalances() throws Exception {
         asStaff(get("/api/v1/inventory/balances")
-                .param("locationId", depotB.toString())
+                .param("locationId", stockLocationB.toString())
                 .param("productId", product.toString()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("an out-of-scope depot and a nonexistent one return the identical error code, not just the same status")
+    @DisplayName("an out-of-scope stock location and a nonexistent one return the identical error code, not just the same status")
     void outOfScopeAndNonexistentAreIndistinguishable() throws Exception {
         String outOfScope = asStaff(get("/api/v1/inventory/balances")
-                        .param("locationId", depotB.toString())
+                        .param("locationId", stockLocationB.toString())
                         .param("productId", product.toString()))
                 .andExpect(status().isNotFound())
                 .andReturn().getResponse().getContentAsString();
@@ -134,46 +134,46 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("reading the movement ledger at another depot is 404, not 403")
-    void cannotReadAnotherDepotMovements() throws Exception {
+    @DisplayName("reading the movement ledger at another stock location is 404, not 403")
+    void cannotReadAnotherStockLocationMovements() throws Exception {
         asStaff(get("/api/v1/inventory/movements")
-                .param("locationId", depotB.toString()))
+                .param("locationId", stockLocationB.toString()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("adjusting stock at another depot by direct id is 404, not 403")
-    void cannotAdjustAnotherDepot() throws Exception {
+    @DisplayName("adjusting stock at another stock location by direct id is 404, not 403")
+    void cannotAdjustAnotherStockLocation() throws Exception {
         asStaff(post("/api/v1/inventory/adjustments")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .content("""
                         {"locationId":"%s","productId":"%s","quantity":10,"unitCost":1,
                          "reasonCode":"OPENING_BALANCE"}
-                        """.formatted(depotB, product)))
+                        """.formatted(stockLocationB, product)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("transferring out of a depot not held is 404, not 403")
-    void cannotTransferFromAnotherDepot() throws Exception {
+    @DisplayName("transferring out of a stock location not held is 404, not 403")
+    void cannotTransferFromAnotherStockLocation() throws Exception {
         asStaff(post("/api/v1/inventory/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .content("""
                         {"productId":"%s","quantity":1,
                          "fromLocationId":"%s","toLocationId":"%s"}
-                        """.formatted(product, depotB, depotA)))
+                        """.formatted(product, stockLocationB, stockLocationA)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("transferring into a depot not held is refused even though the source is held")
-    void cannotTransferIntoAnotherDepot() throws Exception {
+    @DisplayName("transferring into a stock location not held is refused even though the source is held")
+    void cannotTransferIntoAnotherStockLocation() throws Exception {
         jdbc.update("""
                 INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand)
                 VALUES (?, ?, 100)
-                """, depotA, product);
+                """, stockLocationA, product);
 
         asStaff(post("/api/v1/inventory/transfers")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -181,7 +181,7 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
                 .content("""
                         {"productId":"%s","quantity":1,
                          "fromLocationId":"%s","toLocationId":"%s"}
-                        """.formatted(product, depotA, depotB)))
+                        """.formatted(product, stockLocationA, stockLocationB)))
                 .andExpect(status().isNotFound());
     }
 
@@ -189,33 +189,33 @@ class InventoryIsolationIT extends AbstractIntegrationTest {
     @DisplayName("an unauthenticated caller gets 401, not 404")
     void unauthenticatedIsUnauthorized() throws Exception {
         mvc.perform(get("/api/v1/inventory/balances")
-                        .param("locationId", depotA.toString())
+                        .param("locationId", stockLocationA.toString())
                         .param("productId", product.toString()))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
-    @DisplayName("reading reservations at another depot by direct id is 404, not an empty list")
-    void cannotReadAnotherDepotReservations() throws Exception {
+    @DisplayName("reading reservations at another stock location by direct id is 404, not an empty list")
+    void cannotReadAnotherStockLocationReservations() throws Exception {
         jdbc.update("""
                 UPDATE inventory.stock_balance SET quantity_reserved = 10
                 WHERE location_id = ? AND product_id = ?
-                """, depotB, product);
+                """, stockLocationB, product);
         jdbc.update("""
                 INSERT INTO inventory.stock_reservation
                     (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 10, 'SALES_ORDER', ?, ?, now() + interval '1 day')
-                """, depotB, product, UUID.randomUUID(), UUID.randomUUID());
+                """, stockLocationB, product, UUID.randomUUID(), UUID.randomUUID());
 
-        asStaff(get("/api/v1/inventory/reservations").param("locationId", depotB.toString()))
+        asStaff(get("/api/v1/inventory/reservations").param("locationId", stockLocationB.toString()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("reading reservations at their own depot succeeds")
-    void readsOwnDepotReservations() throws Exception {
-        asStaff(get("/api/v1/inventory/reservations").param("locationId", depotA.toString()))
+    @DisplayName("reading reservations at their own stock location succeeds")
+    void readsOwnStockLocationReservations() throws Exception {
+        asStaff(get("/api/v1/inventory/reservations").param("locationId", stockLocationA.toString()))
                 .andExpect(status().isOk());
     }
 }

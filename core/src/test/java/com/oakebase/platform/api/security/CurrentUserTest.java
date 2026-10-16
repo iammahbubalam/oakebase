@@ -23,7 +23,7 @@ class CurrentUserTest {
 
     private static final UUID ORG = UUID.randomUUID();
     private static final UUID STORE = UUID.randomUUID();
-    private static final UUID DEPOT = UUID.randomUUID();
+    private static final UUID STOCK_LOCATION = UUID.randomUUID();
 
     /** Test-only permissions. Real ones live in the modules that declare them. */
     private enum TestPermission implements Permission {
@@ -55,9 +55,9 @@ class CurrentUserTest {
         void exactScope() {
             // A location-scoped grant on a location target. The hierarchy is irrelevant here,
             // which is why an empty ancestor set must still allow it.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION), Set.of()))
                     .isTrue();
         }
 
@@ -68,7 +68,7 @@ class CurrentUserTest {
             // the location's ancestors and passed both in.
             CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT),
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION),
                     Set.of(ScopeRef.organization(ORG)))).isTrue();
         }
 
@@ -77,10 +77,10 @@ class CurrentUserTest {
         void oneOfSeveral() {
             CurrentUser user = userWith(
                     Grant.of(TestPermission.READ, ScopeRef.location(STORE)),
-                    Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION)),
                     Grant.of(TestPermission.POST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION), Set.of()))
                     .isTrue();
         }
     }
@@ -92,9 +92,9 @@ class CurrentUserTest {
         @Test
         @DisplayName("the right scope with the wrong permission")
         void wrongPermission() {
-            CurrentUser user = userWith(Grant.of(TestPermission.READ, ScopeRef.location(DEPOT)));
+            CurrentUser user = userWith(Grant.of(TestPermission.READ, ScopeRef.location(STOCK_LOCATION)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION), Set.of()))
                     .isFalse();
         }
 
@@ -123,7 +123,7 @@ class CurrentUserTest {
         @DisplayName("a narrower grant against a wider target")
         void doesNotCascadeUpward() {
             // Location scope does not confer organization scope. Cascade runs downward only.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION)));
 
             assertThat(user.holds(TestPermission.ADJUST, ScopeRef.organization(ORG), Set.of()))
                     .isFalse();
@@ -136,7 +136,7 @@ class CurrentUserTest {
             // the organization then has no path to the location, and must not reach it.
             CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION), Set.of()))
                     .isFalse();
         }
 
@@ -145,7 +145,7 @@ class CurrentUserTest {
         void nullAncestorsDeny() {
             CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), null))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION), null))
                     .isFalse();
         }
 
@@ -155,7 +155,7 @@ class CurrentUserTest {
             // The reason target and ancestors are separate parameters. With one combined set, a
             // caller passing only hierarchy.ancestorsOf(target) would silently deny every exact
             // grant, and nothing would say so.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION)));
 
             assertThatThrownBy(() -> user.holds(TestPermission.ADJUST, null, Set.of()))
                     .isInstanceOf(NullPointerException.class);
@@ -164,7 +164,7 @@ class CurrentUserTest {
         @Test
         @DisplayName("a user with no grants at all")
         void noGrants() {
-            assertThat(userWith().holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
+            assertThat(userWith().holds(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION), Set.of()))
                     .isFalse();
         }
 
@@ -274,8 +274,8 @@ class CurrentUserTest {
         void permissionCodes() {
             CurrentUser user = userWith(
                     Grant.of(TestPermission.READ, ScopeRef.location(STORE)),
-                    Grant.of(TestPermission.READ, ScopeRef.location(DEPOT)),
-                    Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
+                    Grant.of(TestPermission.READ, ScopeRef.location(STOCK_LOCATION)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.location(STOCK_LOCATION)));
 
             assertThat(user.permissionCodes())
                     .containsExactlyInAnyOrder("INVENTORY.READ", "INVENTORY.ADJUST");

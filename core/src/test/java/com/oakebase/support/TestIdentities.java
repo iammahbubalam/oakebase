@@ -89,7 +89,7 @@ public final class TestIdentities {
     /**
      * A location of a system type, created the way the service creates one: with that type's default
      * capabilities, and (for the three old-style fixtures that need it) a negative-stock setting. For tests whose
-     * raw SQL used to insert a shop or a depot and want the same thing in one line.
+     * raw SQL used to insert a shop or a stock location and want the same thing in one line.
      *
      * @param typeCode  a system location type: {@code STORE} sells, receives and holds; {@code WAREHOUSE}
      *                  receives and holds

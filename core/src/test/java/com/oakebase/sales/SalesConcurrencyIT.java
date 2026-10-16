@@ -230,7 +230,7 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
     @DisplayName("an invoice and a reversal racing the same delivery line: exactly one succeeds, "
             + "never both — module-auditor, second pass, live: without a lock shared with "
             + "SalesInvoiceService.doRecord, both returned 201, billing AR and revenue for stock "
-            + "that also physically returned to the depot")
+            + "that also physically returned to the stock location")
     void concurrentInvoiceAndReverseAreRacedNotBothApplied() throws Exception {
         JsonNode order = createAndConfirmOrder("10", "70.0000");
         UUID orderId = UUID.fromString(order.get("id").stringValue());

@@ -228,7 +228,7 @@ class MasterListPagingIT extends AbstractIntegrationTest {
     void recurringOrderTemplates() throws Exception {
         UUID customer = customer("C-REC", "CUSTOMER");
         UUID location = TestIdentities.locationOf(jdbc, "STORE", organization, "HQ", "HQ", null, false);
-        UUID depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "WH", "Main", null, false);
+        UUID stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "WH", "Main", null, false);
         Object[][] rows = {{"oldest", "2026-01-01T00:00:00Z", "ARCHIVED"}, {"newest", "2026-04-01T00:00:00Z", "ACTIVE"},
                 {"middle", "2026-02-01T00:00:00Z", "ARCHIVED"}};
         for (Object[] row : rows) {

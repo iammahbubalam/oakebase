@@ -50,8 +50,8 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
     private UUID region;
     private UUID area;
     private UUID elsewhere;
-    private UUID depotA;       // under the area
-    private UUID depotB;       // under "elsewhere"
+    private UUID stockLocationA;       // under the area
+    private UUID stockLocationB;       // under "elsewhere"
     private UUID packaging;    // holds stock, does not receive
     private UUID supplier;
     private UUID product;
@@ -61,7 +61,7 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
 
     private String orgAdmin;
     private String regionManager;
-    private String depotBManager;
+    private String stockLocationBManager;
 
     @BeforeEach
     void seed() throws Exception {
@@ -70,8 +70,8 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
         region = TestIdentities.orgUnit(jdbc, organization, "RG", null);
         area = TestIdentities.orgUnit(jdbc, organization, "AR", region);
         elsewhere = TestIdentities.orgUnit(jdbc, organization, "EL", null);
-        depotA = TestIdentities.location(jdbc, organization, "DA", null, area, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
-        depotB = TestIdentities.location(jdbc, organization, "DB", null, elsewhere, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
+        stockLocationA = TestIdentities.location(jdbc, organization, "DA", null, area, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
+        stockLocationB = TestIdentities.location(jdbc, organization, "DB", null, elsewhere, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
         packaging = TestIdentities.location(jdbc, organization, "PK", null, area, "PACKAGING", "HOLD_STOCK");
         uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id", UUID.class,
                 UniqueCode.of("L"));
@@ -93,7 +93,7 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
 
         orgAdmin = actor("orgadmin", "ORGANIZATION", organization, ALL);
         regionManager = actor("regionmgr", "ORG_UNIT", region, ALL);
-        depotBManager = actor("depotbmgr", "LOCATION", depotB, ALL);
+        stockLocationBManager = actor("stockLocationbmgr", "LOCATION", stockLocationB, ALL);
 
         MvcResult created = send(orgAdmin, post("/api/v1/purchase-orders"), """
                 {"organizationId":"%s","supplierId":"%s","occurredAt":"2026-09-20T09:00:00Z",
@@ -129,10 +129,10 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("switching RECEIVE off never strands a receipt already taken: it can still be reversed")
     void reversalSurvivesSwitchingReceiveOff() throws Exception {
-        String grnId = JsonPath.read(receive(orgAdmin, depotA).getResponse().getContentAsString(), "$.id");
-        jdbc.update("DELETE FROM organization.location_capability WHERE location_id = ? AND capability = 'RECEIVE'", depotA);
+        String grnId = JsonPath.read(receive(orgAdmin, stockLocationA).getResponse().getContentAsString(), "$.id");
+        jdbc.update("DELETE FROM organization.location_capability WHERE location_id = ? AND capability = 'RECEIVE'", stockLocationA);
 
-        assertThat(receive(orgAdmin, depotA).getResponse().getStatus()).as("a new receipt is refused").isEqualTo(409);
+        assertThat(receive(orgAdmin, stockLocationA).getResponse().getStatus()).as("a new receipt is refused").isEqualTo(409);
         MvcResult reversed = send(orgAdmin, post(GRN + "/" + grnId + "/reverse"),
                 "{\"occurredAt\":\"2026-09-22T09:00:00Z\"}");
         assertThat(reversed.getResponse().getStatus()).as(reversed.getResponse().getContentAsString()).isEqualTo(201);
@@ -143,8 +143,8 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("receipts and direct purchases keep the org unit of their time - on the document, journal lines and stock movements")
     void stampsSurviveReorganization() throws Exception {
-        MvcResult grn = receive(orgAdmin, depotA);
-        MvcResult direct = direct(orgAdmin, depotA);
+        MvcResult grn = receive(orgAdmin, stockLocationA);
+        MvcResult direct = direct(orgAdmin, stockLocationA);
         String grnJson = grn.getResponse().getContentAsString();
         String directJson = direct.getResponse().getContentAsString();
         assertThat(JsonPath.<String>read(grnJson, "$.orgUnitId")).isEqualTo(area.toString());
@@ -155,8 +155,8 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForList("SELECT DISTINCT org_unit_id FROM inventory.stock_movement WHERE source_doc_id = ?::uuid",
                 UUID.class, grnId)).containsOnly(area);
 
-        jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", elsewhere, depotA);
-        MvcResult later = receive(orgAdmin, depotA);
+        jdbc.update("UPDATE organization.location SET operated_by_org_unit_id = ? WHERE id = ?", elsewhere, stockLocationA);
+        MvcResult later = receive(orgAdmin, stockLocationA);
         assertThat(JsonPath.<String>read(later.getResponse().getContentAsString(), "$.orgUnitId"))
                 .isEqualTo(elsewhere.toString());
         assertThat(lineUnits("GRN", JsonPath.read(later.getResponse().getContentAsString(), "$.id"))).containsOnly(elsewhere);
@@ -171,39 +171,39 @@ class PurchasingLocationBehaviorIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("an org-unit grant lists and opens the receipts of the locations the unit runs, and nothing else")
     void orgUnitGrantCascades() throws Exception {
-        String inA = idOf(receive(orgAdmin, depotA));
-        String inB = idOf(receive(orgAdmin, depotB));
-        String directInA = idOf(direct(orgAdmin, depotA));
-        String directInB = idOf(direct(orgAdmin, depotB));
+        String inA = idOf(receive(orgAdmin, stockLocationA));
+        String inB = idOf(receive(orgAdmin, stockLocationB));
+        String directInA = idOf(direct(orgAdmin, stockLocationA));
+        String directInB = idOf(direct(orgAdmin, stockLocationB));
 
         assertThat(list(orgAdmin, GRN)).containsExactlyInAnyOrder(inA, inB);
         assertThat(list(regionManager, GRN)).containsExactly(inA);
-        assertThat(list(depotBManager, GRN)).containsExactly(inB);
+        assertThat(list(stockLocationBManager, GRN)).containsExactly(inB);
         assertThat(list(regionManager, DIRECT)).containsExactly(directInA);
-        assertThat(list(depotBManager, DIRECT)).containsExactly(directInB);
+        assertThat(list(stockLocationBManager, DIRECT)).containsExactly(directInB);
 
         assertThat(status(regionManager, GRN + "/" + inA)).isEqualTo(200);
         assertThat(status(regionManager, GRN + "/" + inB)).as("outside the unit: a 404, not a 403").isEqualTo(404);
-        assertThat(status(depotBManager, GRN + "/" + inA)).isEqualTo(404);
+        assertThat(status(stockLocationBManager, GRN + "/" + inA)).isEqualTo(404);
         assertThat(status(regionManager, DIRECT + "/" + directInB)).isEqualTo(404);
 
-        assertThat(receive(regionManager, depotA).getResponse().getStatus()).isEqualTo(201);
-        assertThat(receive(regionManager, depotB).getResponse().getStatus()).as("the region does not run depot B")
+        assertThat(receive(regionManager, stockLocationA).getResponse().getStatus()).isEqualTo(201);
+        assertThat(receive(regionManager, stockLocationB).getResponse().getStatus()).as("the region does not run stockLocation B")
                 .isEqualTo(404);
     }
 
     @Test
     @DisplayName("the lists narrow by location and org unit (the unit and everything beneath it), never widening the reach")
     void listFilters() throws Exception {
-        String inA = idOf(receive(orgAdmin, depotA));
-        String inB = idOf(receive(orgAdmin, depotB));
+        String inA = idOf(receive(orgAdmin, stockLocationA));
+        String inB = idOf(receive(orgAdmin, stockLocationB));
 
         assertThat(list(orgAdmin, GRN, "orgUnitId", area.toString())).containsExactly(inA);
         assertThat(list(orgAdmin, GRN, "orgUnitId", region.toString())).as("a unit includes its sub-units").containsExactly(inA);
         assertThat(list(orgAdmin, GRN, "orgUnitId", elsewhere.toString())).containsExactly(inB);
-        assertThat(list(orgAdmin, GRN, "locationId", depotB.toString())).containsExactly(inB);
+        assertThat(list(orgAdmin, GRN, "locationId", stockLocationB.toString())).containsExactly(inB);
         assertThat(list(orgAdmin, GRN, "orgUnitId", UUID.randomUUID().toString())).isEmpty();
-        assertThat(list(regionManager, GRN, "locationId", depotB.toString())).isEmpty();
+        assertThat(list(regionManager, GRN, "locationId", stockLocationB.toString())).isEmpty();
         assertThat(list(regionManager, GRN, "orgUnitId", elsewhere.toString())).isEmpty();
         assertThat(list(regionManager, GRN, "orgUnitId", area.toString())).containsExactly(inA);
     }

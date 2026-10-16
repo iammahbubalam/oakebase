@@ -77,7 +77,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
     private String bearer;
     private UUID organization;
     private UUID location;
-    private UUID depot;
+    private UUID stockLocation;
     private UUID baseUom;
     private UUID caseUom;
     private UUID product;
@@ -96,7 +96,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
 
         location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
+        stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
@@ -189,7 +189,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         String receiveBody = """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
-                """.formatted(orderId, depot, lineId, caseUom);
+                """.formatted(orderId, stockLocation, lineId, caseUom);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -245,7 +245,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         MvcResult receiptResult = postJson(GOODS_RECEIPTS, key(), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":2,"unitCost":120.0000}]}
-                """.formatted(orderId, depot, lineId, caseUom));
+                """.formatted(orderId, stockLocation, lineId, caseUom));
         assertThat(receiptResult.getResponse().getStatus()).isEqualTo(201);
         UUID grnLineId = UUID.fromString(body(receiptResult).get("lines").get(0).get("id").stringValue());
 
@@ -323,7 +323,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         String receiveBody = """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
-                """.formatted(orderId, depot, lineId, caseUom);
+                """.formatted(orderId, stockLocation, lineId, caseUom);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -395,7 +395,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":1000.0000}]}
-                """.formatted(organization, depot, supplier, product, baseUom));
+                """.formatted(organization, stockLocation, supplier, product, baseUom));
         assertThat(purchaseResult.getResponse().getStatus()).isEqualTo(201);
         UUID purchaseId = UUID.fromString(body(purchaseResult).get("id").stringValue());
 

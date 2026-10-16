@@ -62,7 +62,7 @@ class SalesLocationBehaviorIT extends AbstractIntegrationTest {
     private UUID shopA;       // store run by the area
     private UUID backRoom;    // sub-location of shopA, no unit of its own
     private UUID shopB;       // store run by "elsewhere"
-    private UUID depot;       // depot: holds stock, does not sell
+    private UUID stockLocation;       // stockLocation: holds stock, does not sell
     private UUID customer;
     private UUID product;
     private UUID uom;
@@ -82,14 +82,14 @@ class SalesLocationBehaviorIT extends AbstractIntegrationTest {
         shopA = TestIdentities.location(jdbc, organization, "SA", null, area, "STORE", "HOLD_STOCK", "SELL", "RECEIVE");
         backRoom = TestIdentities.location(jdbc, organization, "BK", shopA, null, "STOCK_ROOM", "HOLD_STOCK", "SELL");
         shopB = TestIdentities.location(jdbc, organization, "SB", null, elsewhere, "STORE", "HOLD_STOCK", "SELL", "RECEIVE");
-        depot = TestIdentities.location(jdbc, organization, "DP", null, region, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
+        stockLocation = TestIdentities.location(jdbc, organization, "DP", null, region, "WAREHOUSE", "HOLD_STOCK", "RECEIVE");
         uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id",
                 UUID.class, UniqueCode.of("L"));
         product = jdbc.queryForObject("""
                 INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?)
                 RETURNING id
                 """, UUID.class, organization, UniqueCode.of("MILK"), uom);
-        for (UUID place : List.of(shopA, backRoom, shopB, depot)) {
+        for (UUID place : List.of(shopA, backRoom, shopB, stockLocation)) {
             jdbc.update("""
                     INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                     VALUES (?, ?, 1000, 50.0000)
@@ -122,18 +122,18 @@ class SalesLocationBehaviorIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a location that cannot sell refuses a new order and a quick sale, naming itself and the fix")
     void cannotSellRefused() throws Exception {
-        MvcResult quick = quickSale(orgAdmin, depot);
+        MvcResult quick = quickSale(orgAdmin, stockLocation);
         assertThat(quick.getResponse().getStatus()).isEqualTo(409);
         assertThat(code(quick)).isEqualTo("SALES.LOCATION_CANNOT_SELL");
         assertThat(message(quick)).contains("is not set up to sell").contains("Locations");
 
-        MvcResult order = draft(orgAdmin, depot);
+        MvcResult order = draft(orgAdmin, stockLocation);
         assertThat(order.getResponse().getStatus()).isEqualTo(409);
         assertThat(code(order)).isEqualTo("SALES.LOCATION_CANNOT_SELL");
-        assertThat(orderCount(depot)).as("nothing was written").isZero();
+        assertThat(orderCount(stockLocation)).as("nothing was written").isZero();
 
-        jdbc.update("INSERT INTO organization.location_capability (location_id, capability) VALUES (?, 'SELL')", depot);
-        assertThat(quickSale(orgAdmin, depot).getResponse().getStatus()).as("once it can sell").isEqualTo(201);
+        jdbc.update("INSERT INTO organization.location_capability (location_id, capability) VALUES (?, 'SELL')", stockLocation);
+        assertThat(quickSale(orgAdmin, stockLocation).getResponse().getStatus()).as("once it can sell").isEqualTo(201);
     }
 
     @Test
@@ -154,7 +154,7 @@ class SalesLocationBehaviorIT extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"organizationId":"%s","locationId":"%s","customerId":"%s","startsOn":"2026-10-01",
                          "slots":[{"kind":"WEEKDAY","weekday":1,"productId":"%s","uomId":"%s","quantity":1}]}
-                        """.formatted(organization, depot, customer, product, uom))).andReturn();
+                        """.formatted(organization, stockLocation, customer, product, uom))).andReturn();
         assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString()).isEqualTo(409);
         assertThat(code(result)).isEqualTo("SALES.LOCATION_CANNOT_SELL");
     }

@@ -272,16 +272,16 @@ class LocationApiIT extends AbstractLocationHttpIT {
             UUID unit = TestIdentities.orgUnit(jdbc, organization, "U", null);
             UUID storeA = TestIdentities.location(jdbc, organization, "AAA", null, unit, "STORE", "SELL", "HOLD_STOCK");
             UUID roomA = TestIdentities.location(jdbc, organization, "AAB", storeA, null, "STOCK_ROOM", "HOLD_STOCK");
-            UUID depot = TestIdentities.location(jdbc, organization, "ZZZ", null, null, "WAREHOUSE", "HOLD_STOCK");
-            jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", depot);
+            UUID stockLocation = TestIdentities.location(jdbc, organization, "ZZZ", null, null, "WAREHOUSE", "HOLD_STOCK");
+            jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", stockLocation);
             String url = "/api/v1/organizations/" + organization + "/locations";
 
             assertThat(codes(send(admin, get(url)))).hasSize(3).isSorted();
             assertThat(ids(send(admin, get(url + "?locationTypeId=" + systemType("STOCK_ROOM"))))).containsExactly(roomA);
             assertThat(ids(send(admin, get(url + "?capability=SELL")))).containsExactly(storeA);
             assertThat(ids(send(admin, get(url + "?parentLocationId=" + storeA)))).containsExactly(roomA);
-            assertThat(ids(send(admin, get(url + "?status=ARCHIVED")))).containsExactly(depot);
-            assertThat(ids(send(admin, get(url).param("q", "zzz")))).containsExactly(depot);
+            assertThat(ids(send(admin, get(url + "?status=ARCHIVED")))).containsExactly(stockLocation);
+            assertThat(ids(send(admin, get(url).param("q", "zzz")))).containsExactly(stockLocation);
             assertThat(ids(send(admin, get(url).param("q", "location aab")))).containsExactly(roomA);
         }
 
