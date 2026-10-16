@@ -88,7 +88,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         org = id(send(post("/api/v1/organizations"), """
                 {"code":"%s","name":"Buy Co"}""".formatted(unique("BUY"))), "id");
         UUID location = TestIdentities.locationOf(jdbc, "STORE", org, "HQ", "HQ", null, false);
-        UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
+        UUID depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
         uomCode = unique("L");
         UUID uom = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", uomCode);
         productCode = unique("MILK");
@@ -108,7 +108,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         receipt = send(post("/api/v1/goods-receipts").header("Idempotency-Key", key()), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"%s",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":10,"unitCost":50.0000}]}"""
-                .formatted(orderId, warehouse, at(0), order.get("lines").get(0).get("id").stringValue(), uom));
+                .formatted(orderId, depot, at(0), order.get("lines").get(0).get("id").stringValue(), uom));
         invoice = send(post("/api/v1/supplier-invoices").header("Idempotency-Key", key()), """
                 {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"%s","dueDate":"%s","occurredAt":"%s",
@@ -116,17 +116,17 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
                 .formatted(org, farm, unique("BILL"), at(1).substring(0, 10), at(1).substring(0, 10), at(1),
                         receipt.get("lines").get(0).get("id").stringValue()));
         invoicePayment = pay(location, farm, "200.0000", "SUPPLIER_INVOICE", invoice, at(2));
-        unpaidPurchase = directPurchase(location, warehouse, dairy, product, uom, "4", at(3));
-        paidPurchase = directPurchase(location, warehouse, farm, product, uom, "2", at(4));
+        unpaidPurchase = directPurchase(location, depot, dairy, product, uom, "4", at(3));
+        paidPurchase = directPurchase(location, depot, farm, product, uom, "2", at(4));
         purchasePayment = pay(location, farm, "50.0000", "DIRECT_PURCHASE", paidPurchase, at(5));
     }
 
-    private JsonNode directPurchase(UUID location, UUID warehouse, UUID supplier, UUID product, UUID uom,
+    private JsonNode directPurchase(UUID location, UUID depot, UUID supplier, UUID product, UUID uom,
                                     String quantity, String when) throws Exception {
         return send(post("/api/v1/direct-purchases").header("Idempotency-Key", key()), """
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitCost":25.0000}]}"""
-                .formatted(org, warehouse, supplier, when, product, uom, quantity));
+                .formatted(org, depot, supplier, when, product, uom, quantity));
     }
 
     private JsonNode pay(UUID location, UUID supplier, String amount, String type, JsonNode document, String when)
@@ -216,7 +216,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
     @DisplayName("goods receipts say how much is billed and whether anything is left to invoice; the list filters on it (shared board F-006)")
     void receiptsCarryInvoiceStatus() throws Exception {
         UUID location = jdbc.queryForObject("SELECT id FROM organization.location WHERE organization_id = ? AND code = 'HQ'", UUID.class, org);
-        UUID warehouse = jdbc.queryForObject("SELECT id FROM organization.location WHERE organization_id = ? AND code = 'MAIN'", UUID.class, org);
+        UUID depot = jdbc.queryForObject("SELECT id FROM organization.location WHERE organization_id = ? AND code = 'MAIN'", UUID.class, org);
         UUID product = jdbc.queryForObject("SELECT id FROM catalog.product WHERE organization_id = ?", UUID.class, org);
         UUID uom = jdbc.queryForObject("SELECT base_uom_id FROM catalog.product WHERE id = ?", UUID.class, product);
         JsonNode po = send(post("/api/v1/purchase-orders").header("Idempotency-Key", key()), """
@@ -227,9 +227,9 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         String poLine = po.get("lines").get(0).get("id").stringValue();
         mvc.perform(post("/api/v1/purchase-orders/" + poId + "/approve").header(HttpHeaders.AUTHORIZATION, bearer)
                 .header("Idempotency-Key", key())).andReturn();
-        JsonNode part = receive(poId, poLine, warehouse, uom, 4, 6);
-        JsonNode plain = receive(poId, poLine, warehouse, uom, 3, 7);
-        JsonNode reversed = receive(poId, poLine, warehouse, uom, 2, 8);
+        JsonNode part = receive(poId, poLine, depot, uom, 4, 6);
+        JsonNode plain = receive(poId, poLine, depot, uom, 3, 7);
+        JsonNode reversed = receive(poId, poLine, depot, uom, 2, 8);
         JsonNode reversal = send(post("/api/v1/goods-receipts/" + idOf(reversed) + "/reverse").header("Idempotency-Key", key()),
                 "{\"occurredAt\":\"%s\"}".formatted(at(9)));
         send(post("/api/v1/supplier-invoices").header("Idempotency-Key", key()), """
@@ -272,11 +272,11 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
                 .stream().sorted().toList()).isEqualTo(List.of(idOf(part), idOf(plain)).stream().sorted().toList());
     }
 
-    private JsonNode receive(String poId, String poLine, UUID warehouse, UUID uom, int quantity, int hour) throws Exception {
+    private JsonNode receive(String poId, String poLine, UUID depot, UUID uom, int quantity, int hour) throws Exception {
         return send(post("/api/v1/goods-receipts").header("Idempotency-Key", key()), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"%s",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":%d,"unitCost":50.0000}]}"""
-                .formatted(poId, warehouse, at(hour), poLine, uom, quantity));
+                .formatted(poId, depot, at(hour), poLine, uom, quantity));
     }
 
     @Test

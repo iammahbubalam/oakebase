@@ -12,7 +12,7 @@ import java.util.UUID;
  * Stock is {@code inventory}'s, so whether a location may be archived is partly its answer (core plan 25): a
  * location that still holds stock, has stock set aside for an order, or sits at an end of a transfer that has not
  * finished would be stranded - the ledger would keep quantities at a place nobody can reach. This closes the
- * "archive must refuse while stock exists" gap that {@code WarehouseService} carried as a TODO since the
+ * "archive must refuse while stock exists" gap that the old warehouse service carried as a TODO since the
  * first phase.
  *
  * <p>A read inside the archiving transaction: no authorization, no writes, and a location this module has never

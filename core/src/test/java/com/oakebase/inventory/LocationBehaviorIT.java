@@ -71,7 +71,7 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
     private UUID org;
     private UUID unitA;
     private UUID unitB;
-    private UUID depot;       // warehouse under unit A, sells nothing, holds stock
+    private UUID depot;       // depot under unit A, sells nothing, holds stock
     private UUID backRoom;    // sub-location of depot with no unit of its own
     private UUID shop;        // store, no org unit
     private UUID office;      // holds nothing

@@ -30,12 +30,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * next plan) — a test built by seeding the field reflectively would prove the location compiles, not
  * that it is reachable the way the system actually reaches it. {@code InventoryApiIT} seeds an
  * {@code EXPIRED} row with raw SQL instead, the same "state the aggregate cannot produce yet" case
- * {@code WarehouseIsolationIT} already handles by seeding an archived location directly.
+ * {@code LocationApiIT} already handles by seeding an archived location directly.
  */
 @DisplayName("inventory aggregates")
 class InventoryRulesTest {
 
-    private static final UUID WAREHOUSE = UUID.randomUUID();
+    private static final UUID DEPOT = UUID.randomUUID();
     private static final UUID PRODUCT = UUID.randomUUID();
     private static final UUID BATCH = UUID.randomUUID();
     private static final UUID SOURCE_DOC = UUID.randomUUID();
@@ -44,7 +44,7 @@ class InventoryRulesTest {
 
     private static StockMovement anAdjustment(BigDecimal quantity, MovementType type,
                                               AdjustmentReason reason) {
-        return StockMovement.post(WAREHOUSE, null, PRODUCT, BATCH, quantity, BigDecimal.TEN, type,
+        return StockMovement.post(DEPOT, null, PRODUCT, BATCH, quantity, BigDecimal.TEN, type,
                 reason, null, "ADJUSTMENT", SOURCE_DOC, NOW, ACTOR);
     }
 
@@ -78,7 +78,7 @@ class InventoryRulesTest {
         @Test
         @DisplayName("unit cost must not be negative")
         void unitCostNotNegative() {
-            assertThatThrownBy(() -> StockMovement.post(WAREHOUSE, null, PRODUCT, BATCH, BigDecimal.ONE,
+            assertThatThrownBy(() -> StockMovement.post(DEPOT, null, PRODUCT, BATCH, BigDecimal.ONE,
                     BigDecimal.ONE.negate(), MovementType.ADJUSTMENT_IN,
                     AdjustmentReason.OPENING_BALANCE, null, "ADJUSTMENT", SOURCE_DOC, NOW, ACTOR))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -139,7 +139,7 @@ class InventoryRulesTest {
         @Test
         @DisplayName("a non-adjustment movement never carries a reason, even if one is passed")
         void nonAdjustmentIgnoresReason() {
-            StockMovement receipt = StockMovement.post(WAREHOUSE, null, PRODUCT, BATCH, BigDecimal.ONE,
+            StockMovement receipt = StockMovement.post(DEPOT, null, PRODUCT, BATCH, BigDecimal.ONE,
                     BigDecimal.TEN, MovementType.RECEIPT, AdjustmentReason.WASTAGE, null,
                     "GRN", SOURCE_DOC, NOW, ACTOR);
             assertThat(receipt.getReasonCode()).isNull();
@@ -163,7 +163,7 @@ class InventoryRulesTest {
         @Test
         @DisplayName("moving average, worked example — plan 09's own hand-verify numbers")
         void movingAverageArithmetic() {
-            StockBalance balance = StockBalance.zero(WAREHOUSE, PRODUCT, BATCH);
+            StockBalance balance = StockBalance.zero(DEPOT, PRODUCT, BATCH);
 
             balance.receive(new BigDecimal("500"), new BigDecimal("45.50"));
             assertThat(balance.getQuantityOnHand()).isEqualByComparingTo("500");
@@ -178,7 +178,7 @@ class InventoryRulesTest {
         @Test
         @DisplayName("an issue leaves the average unchanged")
         void issueDoesNotMoveTheAverage() {
-            StockBalance balance = StockBalance.zero(WAREHOUSE, PRODUCT, BATCH);
+            StockBalance balance = StockBalance.zero(DEPOT, PRODUCT, BATCH);
             balance.receive(new BigDecimal("100"), new BigDecimal("10"));
 
             balance.issue(new BigDecimal("-40"), false);
@@ -188,9 +188,9 @@ class InventoryRulesTest {
         }
 
         @Test
-        @DisplayName("an issue that would go negative is refused unless the warehouse allows it")
+        @DisplayName("an issue that would go negative is refused unless the depot allows it")
         void issueRefusedWhenNegativeDenied() {
-            StockBalance balance = StockBalance.zero(WAREHOUSE, PRODUCT, BATCH);
+            StockBalance balance = StockBalance.zero(DEPOT, PRODUCT, BATCH);
             balance.receive(new BigDecimal("10"), new BigDecimal("1"));
 
             assertThatThrownBy(() -> balance.issue(new BigDecimal("-11"), false))
@@ -204,7 +204,7 @@ class InventoryRulesTest {
         }
 
         private static StockBalance tenOnHandAllReserved() {
-            StockBalance balance = StockBalance.zero(WAREHOUSE, PRODUCT, BATCH);
+            StockBalance balance = StockBalance.zero(DEPOT, PRODUCT, BATCH);
             balance.receive(new BigDecimal("10"), new BigDecimal("1"));
             balance.addReservation(new BigDecimal("10"));
             return balance;
@@ -222,7 +222,7 @@ class InventoryRulesTest {
         }
 
         @Test
-        @DisplayName("plan 17: a recorded loss still may not go below zero when the warehouse denies it")
+        @DisplayName("plan 17: a recorded loss still may not go below zero when the depot denies it")
         void lossStillRespectsNegativePolicy() {
             StockBalance balance = tenOnHandAllReserved();
 
@@ -246,7 +246,7 @@ class InventoryRulesTest {
         }
 
         @Test
-        @DisplayName("plan 17: after a loss, consuming the full hold may not drive a deny-negative warehouse below zero")
+        @DisplayName("plan 17: after a loss, consuming the full hold may not drive a deny-negative depot below zero")
         void consumeReservationRespectsNegativePolicyAfterALoss() {
             StockBalance balance = tenOnHandAllReserved();
             balance.issueBelowReserved(new BigDecimal("-3"), false);

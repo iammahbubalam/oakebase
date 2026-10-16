@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * HTTP vertical slice for the whole purchasing module — the full document chain
  * (PurchaseOrder → GoodsReceipt → SupplierInvoice → SupplierPayment) plus DirectPurchase, exercised
  * through {@code /api/v1} exactly as a real caller would. Fixtures (organization, location,
- * warehouse, product, UoM conversion, suppliers, chart of accounts, tax code, fiscal year) are raw
+ * depot, product, UoM conversion, suppliers, chart of accounts, tax code, fiscal year) are raw
  * SQL, never built through a service, for the same reason {@code PublishedApiIT}s across this
  * codebase do it that way.
  *
@@ -77,7 +77,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     private String bearer;
     private UUID organization;
     private UUID location;
-    private UUID warehouse;
+    private UUID depot;
     private UUID baseUom;
     private UUID caseUom;
     private UUID product;
@@ -110,7 +110,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
+        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
@@ -226,7 +226,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         MvcResult result = postJson(GOODS_RECEIPTS, key(), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":%s,"unitCost":%s}]}
-                """.formatted(purchaseOrderId, warehouse, purchaseOrderLineId, caseUom, caseQuantity,
+                """.formatted(purchaseOrderId, depot, purchaseOrderLineId, caseUom, caseQuantity,
                 unitCostPerCase));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         return body(result);
@@ -263,7 +263,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 String.class, batchId)).startsWith("LOT-20260920");
         assertThat(jdbc.queryForObject(
                 "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ? and batch_id = ?",
-                BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("120");
+                BigDecimal.class, depot, product, batchId)).isEqualByComparingTo("120");
 
         JsonNode order2 = body(perform(get(PURCHASE_ORDERS + "/" + orderId)).andReturn());
         assertThat(order2.get("status").stringValue()).isEqualTo("RECEIVED");
@@ -323,7 +323,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z","memo":"t",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":24,"unitCost":50.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom));
+                """.formatted(organization, depot, noBinSupplier, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode purchase = body(result);
         assertThat(purchase.get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("24");
@@ -418,7 +418,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             MvcResult result = postJson(GOODS_RECEIPTS, key(), """
                     {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
                      "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":11,"unitCost":100.0000}]}
-                    """.formatted(orderId, warehouse, lineId, caseUom));
+                    """.formatted(orderId, depot, lineId, caseUom));
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.OVER_RECEIPT");
             assertThat(jdbc.queryForObject(
@@ -670,7 +670,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         String receiveBody = """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(orderId, warehouse, lineId, caseUom);
+                """.formatted(orderId, depot, lineId, caseUom);
 
         String firstId = body(postJson(GOODS_RECEIPTS, idempotencyKey, receiveBody)).get("id").stringValue();
         MvcResult replay = postJson(GOODS_RECEIPTS, idempotencyKey, receiveBody);
@@ -738,7 +738,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom);
+                """.formatted(organization, depot, noBinSupplier, product, baseUom);
         UUID purchaseId = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), purchaseBody))
                 .get("id").stringValue());
 
@@ -770,7 +770,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom);
+                """.formatted(organization, depot, noBinSupplier, product, baseUom);
 
         String firstId = body(postJson(DIRECT_PURCHASES, idempotencyKey, purchaseBody)).get("id").stringValue();
         MvcResult replay = postJson(DIRECT_PURCHASES, idempotencyKey, purchaseBody);
@@ -796,7 +796,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("-1200.0000");
         assertThat(jdbc.queryForObject(
                 "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ? and batch_id = ?",
-                BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("120");
+                BigDecimal.class, depot, product, batchId)).isEqualByComparingTo("120");
 
         MvcResult reversed = reverseRequest(receiptId, key());
         assertThat(reversed.getResponse().getStatus()).isEqualTo(201);
@@ -806,7 +806,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject(
                 "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ? and batch_id = ?",
-                BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("0");
+                BigDecimal.class, depot, product, batchId)).isEqualByComparingTo("0");
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
 
         JsonNode orderAfterReversal = body(perform(get(PURCHASE_ORDERS + "/" + orderId)).andReturn());
@@ -867,7 +867,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         MvcResult result = postJson(GOODS_RECEIPTS, key(), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
-                """.formatted(orderId, warehouse, lineId, caseUom));
+                """.formatted(orderId, depot, lineId, caseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(422);
         assertThat(body(result).get("code").stringValue()).isEqualTo("ACCOUNTING.PERIOD_CLOSED");
 
@@ -978,7 +978,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":20,"unitCost":50.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom)))
+                """.formatted(organization, depot, noBinSupplier, product, baseUom)))
                 .get("id").stringValue());
 
         postJson(SUPPLIER_PAYMENTS, key(), """
@@ -991,7 +991,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-21T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":6,"unitCost":50.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom)))
+                """.formatted(organization, depot, noBinSupplier, product, baseUom)))
                 .get("id").stringValue());
         postJson(SUPPLIER_PAYMENTS, key(), """
                 {"organizationId":"%s","supplierId":"%s","amount":300.0000,
@@ -1028,7 +1028,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom)))
+                """.formatted(organization, depot, noBinSupplier, product, baseUom)))
                 .get("id").stringValue());
 
         String payFake = """
@@ -1072,7 +1072,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":20,"unitCost":50.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom));
+                """.formatted(organization, depot, noBinSupplier, product, baseUom));
         UUID purchaseId = UUID.fromString(body(created).get("id").stringValue());
         UUID entryId = ledger.entriesForDocument("DIRECT_PURCHASE", purchaseId).get(0).id();
 
@@ -1117,7 +1117,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1.000001,"unitCost":1.0000}]}
-                """.formatted(organization, warehouse, noBinSupplier, product, baseUom));
+                """.formatted(organization, depot, noBinSupplier, product, baseUom));
         JsonNode purchase = body(created);
         UUID purchaseId = UUID.fromString(purchase.get("id").stringValue());
         // Rounded once at the source: 1.000001 -> 1.0000, not left as a 10-decimal figure.

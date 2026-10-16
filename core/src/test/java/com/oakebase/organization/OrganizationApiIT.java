@@ -164,10 +164,10 @@ class OrganizationApiIT extends AbstractIntegrationTest {
          */
         /**
          * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
-         * {@code WarehouseService.create}'s service-level {@code requireCodeAvailable} check and
+         * the old depot service's service-level {@code requireCodeAvailable} check and
          * the suite stayed green — the database constraint still catches the duplicate, but as a
          * generic {@code COMMON.VALIDATION_FAILED} 409 rather than the module's own
-         * {@code WAREHOUSE.CODE_TAKEN}, so this also locks in the specific error contract.
+         * {@code LOCATION.CODE_TAKEN}, so this also locks in the specific error contract.
          */
         @Test
         @DisplayName("an unknown id is 404, and says which kind of thing was missing")

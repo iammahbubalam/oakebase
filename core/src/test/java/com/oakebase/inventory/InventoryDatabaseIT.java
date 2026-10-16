@@ -28,7 +28,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-    private UUID warehouse;
+    private UUID depot;
     private UUID product;
 
     private static String unique(String prefix) {
@@ -40,7 +40,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
         UUID organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'DB Co') RETURNING id
                 """, UUID.class, unique("CO"));
-        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
+        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
                 """, UUID.class, unique("KG"));
@@ -57,7 +57,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
                      source_doc_type, source_doc_id, occurred_at)
                 VALUES (?, ?, CAST(? AS numeric), 5, ?, ?, 'TEST', gen_random_uuid(), now())
                 RETURNING id
-                """, UUID.class, warehouse, product, quantity, type, reasonCode);
+                """, UUID.class, depot, product, quantity, type, reasonCode);
     }
 
     // ---------------------------------------------------------------- test 7: immutability
@@ -144,7 +144,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
                     (location_id, product_id, quantity, unit_cost, movement_type,
                      source_doc_type, source_doc_id, occurred_at)
                 VALUES (?, ?, 10, -1, 'RECEIPT', 'TEST', gen_random_uuid(), now())
-                """, warehouse, product))
+                """, depot, product))
                 .hasMessageContaining("stock_movement_unit_cost_not_negative");
     }
 
@@ -155,11 +155,11 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
                 INSERT INTO inventory.stock_balance
                     (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 40, 12.5)
-                """, warehouse, product);
+                """, depot, product);
         java.math.BigDecimal totalValue = jdbc.queryForObject("""
                 SELECT total_value FROM inventory.stock_balance
                 WHERE location_id = ? AND product_id = ?
-                """, java.math.BigDecimal.class, warehouse, product);
+                """, java.math.BigDecimal.class, depot, product);
         assertThat(totalValue).isEqualByComparingTo("500.0000");
     }
 
@@ -177,18 +177,18 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
                 INSERT INTO inventory.stock_balance
                     (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 10, 20)
-                """, warehouse, product);
+                """, depot, product);
         assertThat(inserted).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("a negative on-hand with zero reserved is permitted — the warehouse's own negative-stock policy")
+    @DisplayName("a negative on-hand with zero reserved is permitted — the depot's own negative-stock policy")
     void negativeOnHandPermittedWhenNothingReserved() {
         int inserted = jdbc.update("""
                 INSERT INTO inventory.stock_balance
                     (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, -5, 0)
-                """, warehouse, product);
+                """, depot, product);
         assertThat(inserted).isEqualTo(1);
     }
 
@@ -199,7 +199,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
                 INSERT INTO inventory.stock_balance
                     (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 10, -1)
-                """, warehouse, product))
+                """, depot, product))
                 .hasMessageContaining("stock_balance_reserved_not_negative");
     }
 

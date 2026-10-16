@@ -47,7 +47,7 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Immutable Co') RETURNING id
                 """, UUID.class, unique("IM"));
         UUID location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
-        UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
+        UUID depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
                 """, UUID.class, unique("PC"));
@@ -75,7 +75,7 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
                 INSERT INTO purchasing.goods_receipt
                     (organization_id, location_id, supplier_id, purchase_order_id, grn_no, occurred_at)
                 VALUES (?, ?, ?, ?, ?, now()) RETURNING id
-                """, UUID.class, organization, warehouse, supplier, purchaseOrderId, unique("GRN"));
+                """, UUID.class, organization, depot, supplier, purchaseOrderId, unique("GRN"));
         goodsReceiptLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.goods_receipt_line
                     (goods_receipt_id, purchase_order_id, purchase_order_line_id, line_no, product_id,
@@ -105,7 +105,7 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
                 INSERT INTO purchasing.direct_purchase
                     (organization_id, location_id, supplier_id, reference_no, occurred_at)
                 VALUES (?, ?, ?, ?, now()) RETURNING id
-                """, UUID.class, organization, warehouse, supplier, unique("DP"));
+                """, UUID.class, organization, depot, supplier, unique("DP"));
         directPurchaseLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase_line
                     (direct_purchase_id, line_no, product_id, uom_id, quantity, unit_cost)

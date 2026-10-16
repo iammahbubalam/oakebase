@@ -27,8 +27,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Core plan 23e: goods go into a warehouse <em>or</em> straight into a shop, and who may receive them
- * follows the receiving place — a storekeeper holds {@code RECEIVE} at one warehouse, a shop manager at
+ * Core plan 23e: goods go into a depot <em>or</em> straight into a shop, and who may receive them
+ * follows the receiving place — a storekeeper holds {@code RECEIVE} at one depot, a shop manager at
  * one location, an organization admin at both. A place the caller cannot see is a 404 identical to an
  * unknown id (rule 16); one they can see but may not act at is a 403 (rule 12). Buying belongs to the
  * organization — no purchasing document names a location — and a posting made where goods land in a shop
@@ -51,8 +51,8 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
     private UUID organization;
     private UUID locationA;
     private UUID locationB;
-    private UUID warehouse;
-    private UUID otherWarehouse;
+    private UUID depot;
+    private UUID otherDepot;
     private UUID supplier;
     private UUID product;
     private UUID uom;
@@ -74,8 +74,8 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
         TestIdentities.transitLocation(jdbc, organization);
         locationA = TestIdentities.locationOf(jdbc, "STORE", organization, UniqueCode.of("BR"), "Shop A", null, false);
         locationB = TestIdentities.locationOf(jdbc, "STORE", organization, UniqueCode.of("BR"), "Shop B", null, false);
-        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, UniqueCode.of("WH"), "Central", null, false);
-        otherWarehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, UniqueCode.of("WH"), "Cold", null, false);
+        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, UniqueCode.of("WH"), "Central", null, false);
+        otherDepot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, UniqueCode.of("WH"), "Cold", null, false);
         uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id", UUID.class, UniqueCode.of("L"));
         product = jdbc.queryForObject("""
                 INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?) RETURNING id
@@ -94,7 +94,7 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
                 "PURCHASING.DIRECT_PURCHASE", "PURCHASING.INVOICE", "PURCHASING.PAY"};
         superAdmin = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         orgAdmin = actor("orgadmin", "ORGANIZATION", organization, all);
-        keeper = actor("keeper", "LOCATION", warehouse, "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE");
+        keeper = actor("keeper", "LOCATION", depot, "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE");
         managerA = actor("managera", "LOCATION", locationA, "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE");
         managerB = actor("managerb", "LOCATION", locationB, "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE");
         readerA = actor("readera", "LOCATION", locationA, "PURCHASING.READ");
@@ -119,36 +119,36 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("receiving against an order: org admin and super admin anywhere; a storekeeper at their warehouse; "
+    @DisplayName("receiving against an order: org admin and super admin anywhere; a storekeeper at their depot; "
             + "a shop manager at their shop — and each is a stranger (404) at the others")
     void whoMayReceiveWhere() throws Exception {
-        assertThat(receive(superAdmin, warehouse)).isEqualTo(201);
-        assertThat(receive(orgAdmin, otherWarehouse)).isEqualTo(201);
+        assertThat(receive(superAdmin, depot)).isEqualTo(201);
+        assertThat(receive(orgAdmin, otherDepot)).isEqualTo(201);
         assertThat(receive(orgAdmin, locationB)).as("an organization grant covers a location").isEqualTo(201);
-        assertThat(receive(keeper, warehouse)).isEqualTo(201);
+        assertThat(receive(keeper, depot)).isEqualTo(201);
         assertThat(receive(managerA, locationA)).as("goods straight into a shop").isEqualTo(201);
 
-        assertThat(receive(keeper, otherWarehouse)).as("a warehouse grant is one warehouse").isEqualTo(404);
-        assertThat(receive(keeper, locationA)).as("a warehouse grant is not a location grant").isEqualTo(404);
-        assertThat(receive(managerA, warehouse)).isEqualTo(404);
+        assertThat(receive(keeper, otherDepot)).as("a depot grant is one depot").isEqualTo(404);
+        assertThat(receive(keeper, locationA)).as("a depot grant is not a location grant").isEqualTo(404);
+        assertThat(receive(managerA, depot)).isEqualTo(404);
         assertThat(receive(managerB, locationA)).isEqualTo(404);
-        assertThat(receive(noRoles, warehouse)).isEqualTo(404);
-        assertThat(receive(otherOrganizationAdmin, warehouse)).as("another organization's order").isEqualTo(404);
+        assertThat(receive(noRoles, depot)).isEqualTo(404);
+        assertThat(receive(otherOrganizationAdmin, depot)).as("another organization's order").isEqualTo(404);
         assertThat(receive(readerA, locationA)).as("read, but not receive").isEqualTo(403);
     }
 
     @Test
-    @DisplayName("a receipt is stocked where it landed and its ledger entry is tagged with that location, shop or warehouse")
+    @DisplayName("a receipt is stocked where it landed and its ledger entry is tagged with that location, shop or depot")
     void receiptCarriesItsPlace() throws Exception {
         MvcResult intoShop = receiveResult(managerA, locationA);
         assertThat(JsonPath.<String>read(intoShop.getResponse().getContentAsString(), "$.location.id")).isEqualTo(locationA.toString());
         assertThat(entryLocation("GRN", JsonPath.read(intoShop.getResponse().getContentAsString(), "$.id"))).isEqualTo(locationA);
         assertThat(onHand(locationA)).isEqualByComparingTo("1");
 
-        MvcResult intoWarehouse = receiveResult(keeper, warehouse);
-        assertThat(JsonPath.<String>read(intoWarehouse.getResponse().getContentAsString(), "$.location.id")).isEqualTo(warehouse.toString());
-        assertThat(entryLocation("GRN", JsonPath.read(intoWarehouse.getResponse().getContentAsString(), "$.id"))).isEqualTo(warehouse);
-        assertThat(onHand(warehouse)).isEqualByComparingTo("1");
+        MvcResult intoDepot = receiveResult(keeper, depot);
+        assertThat(JsonPath.<String>read(intoDepot.getResponse().getContentAsString(), "$.location.id")).isEqualTo(depot.toString());
+        assertThat(entryLocation("GRN", JsonPath.read(intoDepot.getResponse().getContentAsString(), "$.id"))).isEqualTo(depot);
+        assertThat(onHand(depot)).isEqualByComparingTo("1");
     }
 
     @Test
@@ -159,8 +159,8 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
         assertThat(toTransit.getResponse().getStatus()).isEqualTo(409);
         assertThat(JsonPath.<String>read(toTransit.getResponse().getContentAsString(), "$.code")).isEqualTo("PURCHASING.LOCATION_INACTIVE");
 
-        jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", otherWarehouse);
-        assertThat(receive(superAdmin, otherWarehouse)).isEqualTo(409);
+        jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", otherDepot);
+        assertThat(receive(superAdmin, otherDepot)).isEqualTo(409);
 
         // A caller who can see everything still cannot receive an order's goods into another company's place.
         UUID foreign = TestIdentities.locationOf(jdbc, "WAREHOUSE", TestIdentities.organization(jdbc, "FOR"),
@@ -172,31 +172,31 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("direct purchases follow the same locations; each ledger entry is tagged with the location it was made at")
     void directPurchasesFollowThePlace() throws Exception {
-        assertThat(direct(superAdmin, warehouse)).isEqualTo(201);
-        assertThat(direct(keeper, warehouse)).isEqualTo(201);
+        assertThat(direct(superAdmin, depot)).isEqualTo(201);
+        assertThat(direct(keeper, depot)).isEqualTo(201);
         assertThat(direct(managerA, locationA)).isEqualTo(201);
         assertThat(direct(managerB, locationA)).isEqualTo(404);
         assertThat(direct(keeper, locationA)).isEqualTo(404);
         assertThat(direct(readerA, locationA)).isEqualTo(403);
-        assertThat(direct(otherOrganizationAdmin, warehouse)).as("a place of another organization").isEqualTo(404);
+        assertThat(direct(otherOrganizationAdmin, depot)).as("a place of another organization").isEqualTo(404);
 
         MvcResult inShop = directResult(managerA, locationA);
         assertThat(entryLocation("DIRECT_PURCHASE", JsonPath.read(inShop.getResponse().getContentAsString(), "$.id"))).isEqualTo(locationA);
-        MvcResult inWarehouse = directResult(keeper, warehouse);
-        assertThat(entryLocation("DIRECT_PURCHASE", JsonPath.read(inWarehouse.getResponse().getContentAsString(), "$.id"))).isEqualTo(warehouse);
+        MvcResult inDepot = directResult(keeper, depot);
+        assertThat(entryLocation("DIRECT_PURCHASE", JsonPath.read(inDepot.getResponse().getContentAsString(), "$.id"))).isEqualTo(depot);
     }
 
     @Test
     @DisplayName("reading: a receipt is visible where it was received and a 404 elsewhere; lists follow the named place")
     void readsFollowThePlace() throws Exception {
-        String inWarehouse = JsonPath.read(receiveResult(keeper, warehouse).getResponse().getContentAsString(), "$.id");
+        String inDepot = JsonPath.read(receiveResult(keeper, depot).getResponse().getContentAsString(), "$.id");
         String inShop = JsonPath.read(receiveResult(managerA, locationA).getResponse().getContentAsString(), "$.id");
 
-        assertThat(status(keeper, GRN + "/" + inWarehouse)).isEqualTo(200);
+        assertThat(status(keeper, GRN + "/" + inDepot)).isEqualTo(200);
         assertThat(status(keeper, GRN + "/" + inShop)).isEqualTo(404);
         assertThat(status(managerA, GRN + "/" + inShop)).isEqualTo(200);
         assertThat(status(readerA, GRN + "/" + inShop)).isEqualTo(200);
-        assertThat(status(managerA, GRN + "/" + inWarehouse)).isEqualTo(404);
+        assertThat(status(managerA, GRN + "/" + inDepot)).isEqualTo(404);
         assertThat(status(managerB, GRN + "/" + inShop)).isEqualTo(404);
         assertThat(status(noRoles, GRN + "/" + inShop)).isEqualTo(404);
         assertThat(status(otherOrganizationAdmin, GRN + "/" + inShop)).isEqualTo(404);
@@ -204,10 +204,10 @@ class PurchasingLocationAccessIT extends AbstractIntegrationTest {
         String unknown = body(keeper, GRN + "/" + UUID.randomUUID());
         assertThat(JsonPath.<String>read(hidden, "$.code")).isEqualTo(JsonPath.read(unknown, "$.code"));
 
-        assertThat(ids(orgAdmin, GRN, null)).containsExactlyInAnyOrder(inWarehouse, inShop);
-        assertThat(ids(keeper, GRN, warehouse)).containsExactly(inWarehouse);
+        assertThat(ids(orgAdmin, GRN, null)).containsExactlyInAnyOrder(inDepot, inShop);
+        assertThat(ids(keeper, GRN, depot)).containsExactly(inDepot);
         assertThat(ids(keeper, GRN, locationA)).isEmpty();
-        assertThat(ids(keeper, GRN, null)).as("no place named lists what the grant reaches").containsExactly(inWarehouse);
+        assertThat(ids(keeper, GRN, null)).as("no place named lists what the grant reaches").containsExactly(inDepot);
         assertThat(ids(managerA, GRN, locationA)).containsExactly(inShop);
         assertThat(ids(managerB, GRN, locationA)).isEmpty();
         assertThat(ids(noRoles, GRN, locationA)).isEmpty();

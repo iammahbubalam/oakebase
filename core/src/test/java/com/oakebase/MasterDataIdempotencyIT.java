@@ -52,7 +52,7 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
     private String bearer;
     private UUID org;
     private UUID location;
-    private UUID warehouse;
+    private UUID depot;
     private UUID litre;
     private UUID crate;
     private UUID product;
@@ -69,7 +69,7 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         org = TestIdentities.organization(jdbc, "IDM");
         location = TestIdentities.locationOf(jdbc, "STORE", org, "HQ", "HQ", null, false);
-        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
+        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
         litre = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", UniqueCode.of("L"));
         crate = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Crate')", UniqueCode.of("CR"));
         product = insert("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, 'MILK', 'Milk', ?)",
@@ -136,7 +136,7 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
         UUID grantee = TestIdentities.account(jdbc, "grantee", org);
         all.add(new Create("role assignment", "/api/v1/users/" + grantee + "/roles", t -> """
                 {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}"""
-                .formatted(TestIdentities.role(jdbc, "AS", "Role " + t, org, "INVENTORY.READ"), warehouse)));
+                .formatted(TestIdentities.role(jdbc, "AS", "Role " + t, org, "INVENTORY.READ"), depot)));
         return all;
     }
 

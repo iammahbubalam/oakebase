@@ -33,14 +33,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Core plan 19f.3 / 23: staff work inside their own location. A counter cashier holding
  * {@code SALES.READ} + {@code SALES.SELL} at one location (the only place that sells), and a storekeeper
- * holding {@code PURCHASING.READ} + {@code PURCHASING.RECEIVE} at one warehouse, can do their whole
+ * holding {@code PURCHASING.READ} + {@code PURCHASING.RECEIVE} at one depot, can do their whole
  * job — sell, deliver, receive against a purchase order, and read what they did — without
- * organization-wide read. What belongs to another location or warehouse stays invisible (404, the same
+ * organization-wide read. What belongs to another location or depot stays invisible (404, the same
  * answer as an id that does not exist — rule 16).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
-@DisplayName("location- and warehouse-scoped reads")
+@DisplayName("location- and depot-scoped reads")
 class LocationScopedReadIT extends AbstractIntegrationTest {
 
     @Autowired
@@ -77,9 +77,9 @@ class LocationScopedReadIT extends AbstractIntegrationTest {
         cold = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "COLD", "Cold Room", null, false);
         uom = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", UniqueCode.of("L"));
         product = insert("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, 'MILK', 'Milk', ?)", org, uom);
-        for (UUID warehouse : List.of(main, cold, location, shopTwo)) {
+        for (UUID depot : List.of(main, cold, location, shopTwo)) {
             jdbc.update("INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
-                    warehouse, product);
+                    depot, product);
         }
         customer = insert("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, 'SHOP', 'Corner Shop')", org);
         supplier = insert("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, 'FARM', 'Green Farm')", org);
@@ -88,10 +88,10 @@ class LocationScopedReadIT extends AbstractIntegrationTest {
         storekeeper = staff("store", "LOCATION", main, "PURCHASING.READ", "PURCHASING.RECEIVE");
     }
 
-    /** A user whose only grant is a role at one location or warehouse. */
+    /** A user whose only grant is a role at one location or depot. */
     private String staff(String prefix, String scopeType, UUID scope, String... permissions) {
         UUID account = TestIdentities.account(jdbc, prefix, org);
-        UUID role = TestIdentities.role(jdbc, "WH", "Warehouse " + prefix, org, permissions);
+        UUID role = TestIdentities.role(jdbc, "WH", "Depot " + prefix, org, permissions);
         TestIdentities.assign(jdbc, account, role, scopeType, scope);
         return "Bearer " + tokens.issue(PrincipalType.STAFF, account);
     }
@@ -141,7 +141,7 @@ class LocationScopedReadIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a storekeeper opens a purchase order, receives against it, and reads only their warehouse's receipts")
+    @DisplayName("a storekeeper opens a purchase order, receives against it, and reads only their depot's receipts")
     void storekeeper() throws Exception {
         JsonNode po = send(admin, post("/api/v1/purchase-orders"), 201, """
                 {"organizationId":"%s","supplierId":"%s","occurredAt":"%s",
@@ -150,7 +150,7 @@ class LocationScopedReadIT extends AbstractIntegrationTest {
         String poId = po.get("id").stringValue();
         send(admin, post("/api/v1/purchase-orders/" + poId + "/approve"), 200, "");
 
-        // A purchase order names no warehouse: READ at any warehouse of its organization opens it.
+        // A purchase order names no depot: READ at any depot of its organization opens it.
         assertThat(status(storekeeper, "/api/v1/purchase-orders/" + poId)).isEqualTo(200);
         assertThat(walk(storekeeper, "/api/v1/purchase-orders")).containsExactly(poId);
 
@@ -179,7 +179,7 @@ class LocationScopedReadIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a warehouse grant opens nothing in another organization")
+    @DisplayName("a depot grant opens nothing in another organization")
     void otherOrganization() throws Exception {
         UUID otherOrg = UUID.fromString(send(admin, post("/api/v1/organizations"), 201,
                 "{\"code\":\"%s\",\"name\":\"Other Co\"}".formatted(UniqueCode.of("OTH"))).get("id").stringValue());
@@ -195,7 +195,7 @@ class LocationScopedReadIT extends AbstractIntegrationTest {
 
         assertThat(status(storekeeper, "/api/v1/purchase-orders/" + poId)).isEqualTo(404);
         assertThat(walk(storekeeper, "/api/v1/purchase-orders", "organizationId", otherOrg.toString())).isEmpty();
-        // Receiving into their own warehouse against a foreign order: the order does not exist for them.
+        // Receiving into their own depot against a foreign order: the order does not exist for them.
         MvcResult receive = perform(storekeeper, post("/api/v1/goods-receipts"), """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"%s",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":50}]}"""

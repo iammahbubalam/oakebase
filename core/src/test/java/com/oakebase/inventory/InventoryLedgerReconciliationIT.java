@@ -28,14 +28,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Test 2: replay every {@code stock_movement} row and assert the sum per (warehouse, product,
+ * Test 2: replay every {@code stock_movement} row and assert the sum per (depot, product,
  * batch) equals the {@code stock_balance} the service maintained alongside it. This is the claim
  * that makes {@code stock_balance} a cache rather than a second source of truth (spec §8.2) — if
  * it ever drifts, everything downstream is wrong.
  *
  * <p>The scheduled production version of this same query is the next inventory plan's job; here it
  * runs once, over a deliberately varied set of movements: receipts and issues, tracked and
- * untracked products, several warehouses, and a transfer whose two halves must net to zero across
+ * untracked products, several depots, and a transfer whose two halves must net to zero across
  * the pair.
  */
 @DisplayName("inventory ledger reconciliation")
@@ -55,8 +55,8 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
 
     private UUID organization;
     private UUID transit;
-    private UUID warehouseA;
-    private UUID warehouseB;
+    private UUID depotA;
+    private UUID depotB;
     private UUID looseProduct;
     private UUID packetProduct;
     private UUID batch;
@@ -76,8 +76,8 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Recon Co') RETURNING id
                 """, UUID.class, unique("CO"));
         transit = TestIdentities.transitLocation(jdbc, organization);
-        warehouseA = warehouse();
-        warehouseB = warehouse();
+        depotA = depot();
+        depotB = depot();
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -104,7 +104,7 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                 new UsernamePasswordAuthenticationToken(principal, null, List.of()));
     }
 
-    private UUID warehouse() {
+    private UUID depot() {
         return TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
     }
 
@@ -113,17 +113,17 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
     @DisplayName("stock_balance equals the replayed ledger, movement for movement")
     void balancesReconcileWithTheLedger() {
         // A varied history.
-        adjust(warehouseA, looseProduct, null, "500", "45", AdjustmentReason.OPENING_BALANCE, null);
-        adjust(warehouseA, looseProduct, null, "300", "47", AdjustmentReason.OPENING_BALANCE, null);
-        adjust(warehouseA, looseProduct, null, "-120", "0", AdjustmentReason.WASTAGE, "spoilage");
+        adjust(depotA, looseProduct, null, "500", "45", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(depotA, looseProduct, null, "300", "47", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(depotA, looseProduct, null, "-120", "0", AdjustmentReason.WASTAGE, "spoilage");
 
-        adjust(warehouseA, packetProduct, batch, "200", "50", AdjustmentReason.OPENING_BALANCE, null);
-        adjust(warehouseA, packetProduct, batch, "-15.5", "0", AdjustmentReason.PROCESS_LOSS, "repack");
+        adjust(depotA, packetProduct, batch, "200", "50", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(depotA, packetProduct, batch, "-15.5", "0", AdjustmentReason.PROCESS_LOSS, "repack");
 
-        adjust(warehouseB, looseProduct, null, "1000", "46", AdjustmentReason.OPENING_BALANCE, null);
+        adjust(depotB, looseProduct, null, "1000", "46", AdjustmentReason.OPENING_BALANCE, null);
 
         transfers.transfer(UUID.randomUUID().toString(), new TransferStockCommand(
-                looseProduct, null, new BigDecimal("250"), warehouseB, warehouseA, null));
+                looseProduct, null, new BigDecimal("250"), depotB, depotA, null));
 
         // Replay: SUM(quantity) per triple, from the ledger alone — scoped to the ids this test
         // seeded, so a raw movement another class committed to the shared container cannot make
@@ -133,10 +133,10 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                 FROM inventory.stock_movement
                 WHERE location_id IN (?, ?, ?)
                 GROUP BY location_id, product_id, batch_id
-                """, warehouseA, warehouseB, transit);
+                """, depotA, depotB, transit);
 
         assertThat(replayed).isNotEmpty();
-        // The instant transfer went out through the in-transit warehouse and came back out of it: the
+        // The instant transfer went out through the in-transit depot and came back out of it: the
         // ledger replays to nothing there, and so does its balance.
         assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(quantity_on_hand), 0) FROM inventory.stock_balance WHERE location_id = ?",
                 BigDecimal.class, transit)).isEqualByComparingTo("0");
@@ -153,7 +153,7 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                     .isEqualByComparingTo(replayedTotal);
         }
 
-        // And nothing the other way, again scoped: no balance row for these warehouses without a
+        // And nothing the other way, again scoped: no balance row for these depots without a
         // matching ledger history.
         Integer orphanBalances = jdbc.queryForObject("""
                 SELECT count(*) FROM inventory.stock_balance b
@@ -163,14 +163,14 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
                     WHERE m.location_id = b.location_id
                       AND m.product_id = b.product_id
                       AND m.batch_id = b.batch_id)
-                """, Integer.class, warehouseA, warehouseB);
+                """, Integer.class, depotA, depotB);
         assertThat(orphanBalances).isZero();
     }
 
-    private void adjust(UUID warehouse, UUID product, UUID batchId, String quantity, String unitCost,
+    private void adjust(UUID depot, UUID product, UUID batchId, String quantity, String unitCost,
                         AdjustmentReason reason, String detail) {
         inventory.adjust(UUID.randomUUID().toString(), new AdjustStockCommand(
-                warehouse, product, batchId, new BigDecimal(quantity), new BigDecimal(unitCost),
+                depot, product, batchId, new BigDecimal(quantity), new BigDecimal(unitCost),
                 reason, detail, null));
     }
 }

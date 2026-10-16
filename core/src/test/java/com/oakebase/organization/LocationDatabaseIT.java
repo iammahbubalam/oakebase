@@ -286,7 +286,7 @@ class LocationDatabaseIT extends AbstractIntegrationTest {
                     JOIN organization.location_type t ON t.id = c.location_type_id
                     WHERE t.code = 'STORE' AND t.organization_id IS NULL ORDER BY 1
                     """, String.class);
-            List<String> warehouse = jdbc.queryForList("""
+            List<String> depot = jdbc.queryForList("""
                     SELECT c.capability FROM organization.location_type_capability c
                     JOIN organization.location_type t ON t.id = c.location_type_id
                     WHERE t.code = 'WAREHOUSE' AND t.organization_id IS NULL ORDER BY 1
@@ -298,7 +298,7 @@ class LocationDatabaseIT extends AbstractIntegrationTest {
                     """, Integer.class);
 
             assertThat(store).containsExactly("HOLD_STOCK", "RECEIVE", "SELL");
-            assertThat(warehouse).containsExactly("HOLD_STOCK", "RECEIVE");
+            assertThat(depot).containsExactly("HOLD_STOCK", "RECEIVE");
             assertThat(office).isZero();
         }
 

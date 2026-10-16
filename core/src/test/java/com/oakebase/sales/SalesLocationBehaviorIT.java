@@ -62,7 +62,7 @@ class SalesLocationBehaviorIT extends AbstractIntegrationTest {
     private UUID shopA;       // store run by the area
     private UUID backRoom;    // sub-location of shopA, no unit of its own
     private UUID shopB;       // store run by "elsewhere"
-    private UUID depot;       // warehouse: holds stock, does not sell
+    private UUID depot;       // depot: holds stock, does not sell
     private UUID customer;
     private UUID product;
     private UUID uom;

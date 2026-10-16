@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Test 6: a caller scoped to one organization/warehouse cannot reach another's purchasing documents
+ * Test 6: a caller scoped to one organization/depot cannot reach another's purchasing documents
  * by direct id. Conventions as in {@code inventory.InventoryIsolationIT}.
  *
  * <p>{@code PurchaseOrder}/{@code SupplierInvoice}/{@code SupplierPayment} are read at
@@ -36,8 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * are {@code WAREHOUSE}-scoped — {@code PurchasingPermission}'s own javadoc). The
  * {@code crossOrganizationReceiveIsIndistinguishableFromNonexistent} test guards a real gap this
  * suite found and closed: {@code GoodsReceiptService.doReceive} originally checked the receiving
- * warehouse's organization match <em>before</em> confirming the caller could see the purchase order
- * at all, so a caller holding {@code RECEIVE} at their own warehouse could tell a real purchase
+ * depot's organization match <em>before</em> confirming the caller could see the purchase order
+ * at all, so a caller holding {@code RECEIVE} at their own depot could tell a real purchase
  * order in someone else's organization apart from a nonexistent one, by which of two different error
  * codes came back.
  */
@@ -61,14 +61,14 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     private UUID organizationA;
     private UUID organizationB;
     private UUID locationA;
-    private UUID warehouseA;
-    private UUID warehouseAOther;
-    private UUID warehouseB;
+    private UUID depotA;
+    private UUID depotAOther;
+    private UUID depotB;
     private UUID supplierA;
     private UUID product;
     private UUID baseUom;
 
-    /** Holds every PURCHASING permission, but only at organizationA / warehouseA. */
+    /** Holds every PURCHASING permission, but only at organizationA / depotA. */
     private String staffAtA;
 
     private static String unique(String prefix) {
@@ -86,9 +86,9 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
 
         locationA = TestIdentities.locationOf(jdbc, "STORE", organizationA, unique("BR"), "HQ", null, false);
 
-        warehouseA = warehouseIn(organizationA);
-        warehouseAOther = warehouseIn(organizationA);
-        warehouseB = warehouseIn(organizationB);
+        depotA = depotIn(organizationA);
+        depotAOther = depotIn(organizationA);
+        depotB = depotIn(organizationB);
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
@@ -119,22 +119,22 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
 
         UUID account = TestIdentities.account(jdbc, "staff", organizationA);
         // Deliberately does NOT include RECEIVE/DIRECT_PURCHASE — an ORGANIZATION-scoped assignment
-        // implies every warehouse beneath it (spec §12.1), so granting them here would defeat the
-        // whole point of the narrower, warehouse-scoped role below.
+        // implies every depot beneath it (spec §12.1), so granting them here would defeat the
+        // whole point of the narrower, depot-scoped role below.
         UUID role = TestIdentities.role(jdbc, "PUR", "Purchasing Staff", organizationA,
                 "PURCHASING.READ", "PURCHASING.MANAGE", "PURCHASING.APPROVE",
                 "PURCHASING.INVOICE", "PURCHASING.PAY");
         TestIdentities.assign(jdbc, account, role, "ORGANIZATION", organizationA);
-        // A separate, narrower assignment: warehouse-scoped grants only cover warehouseA, never
-        // warehouseAOther or warehouseB — the RECEIVE/DIRECT_PURCHASE tests below rely on this.
-        UUID warehouseRole = TestIdentities.role(jdbc, "PURW", "Purchasing Warehouse Staff", organizationA,
+        // A separate, narrower assignment: depot-scoped grants only cover depotA, never
+        // depotAOther or depotB — the RECEIVE/DIRECT_PURCHASE tests below rely on this.
+        UUID depotRole = TestIdentities.role(jdbc, "PURW", "Purchasing Depot Staff", organizationA,
                 "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE");
-        TestIdentities.assign(jdbc, account, warehouseRole, "LOCATION", warehouseA);
+        TestIdentities.assign(jdbc, account, depotRole, "LOCATION", depotA);
 
         staffAtA = "Bearer " + tokens.issue(PrincipalType.STAFF, account);
     }
 
-    private UUID warehouseIn(UUID organizationId) {
+    private UUID depotIn(UUID organizationId) {
         return TestIdentities.locationOf(jdbc, "WAREHOUSE", organizationId, unique("WH"), "Store", null, false);
     }
 
@@ -255,7 +255,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                     (organization_id, location_id, supplier_id, reference_no, occurred_at)
                 VALUES (?, ?, ?, ?, now()) RETURNING id
                 """, UUID.class, organizationB,
-                warehouseB,
+                depotB,
                 jdbc.queryForObject("""
                         INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
                         RETURNING id
@@ -265,12 +265,12 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         asStaff(get(DIRECT_PURCHASES + "/" + foreignPurchase)).andExpect(status().isNotFound());
     }
 
-    // ---------------------------------------------------------------- warehouse scope
+    // ---------------------------------------------------------------- depot scope
 
     @Test
-    @DisplayName("a caller who can see a warehouse (via its organization's READ) but holds no RECEIVE "
+    @DisplayName("a caller who can see a depot (via its organization's READ) but holds no RECEIVE "
             + "there specifically is refused with an ordinary 403, not a silent no-op")
-    void cannotReceiveIntoAnotherWarehouseWithoutReceivePermission() throws Exception {
+    void cannotReceiveIntoAnotherDepotWithoutReceivePermission() throws Exception {
         UUID orderId = createAndApproveOrder(organizationA, locationA, supplierA);
         String orderJson = asStaff(get(PURCHASE_ORDERS + "/" + orderId)).andReturn()
                 .getResponse().getContentAsString();
@@ -282,29 +282,29 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .content("""
                                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                                """.formatted(orderId, warehouseAOther, lineId, baseUom)))
+                                """.formatted(orderId, depotAOther, lineId, baseUom)))
                 .andReturn();
         // staffAtA holds PURCHASING.READ at the whole organization, which hierarchically covers
-        // warehouseAOther too (spec §12.1) — the warehouse is genuinely visible, so hiding it behind
-        // a 404 would be wrong. What's missing is RECEIVE specifically at that one warehouse.
+        // depotAOther too (spec §12.1) — the depot is genuinely visible, so hiding it behind
+        // a 404 would be wrong. What's missing is RECEIVE specifically at that one depot.
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("COMMON.FORBIDDEN");
     }
 
     @Test
-    @DisplayName("a caller holding READ and RECEIVE only at another organization's warehouse cannot "
+    @DisplayName("a caller holding READ and RECEIVE only at another organization's depot cannot "
             + "tell a real purchase order apart from a nonexistent one")
     void cannotReceiveWithNoVisibilityInTheOrdersOrganization() throws Exception {
         UUID blindAccount = TestIdentities.account(jdbc, "blind", organizationB);
         UUID blindRole = TestIdentities.role(jdbc, "PURB", "Blind Purchasing Staff", organizationB,
                 "PURCHASING.READ", "PURCHASING.RECEIVE");
-        // READ at any one warehouse of the order's organization would open it (core plan 19f.3: a
-        // purchase order names no warehouse). This account's only grant is in organization B, so
-        // doReceive's visibility check fails first — before the warehouse is even looked at (the fix
+        // READ at any one depot of the order's organization would open it (core plan 19f.3: a
+        // purchase order names no depot). This account's only grant is in organization B, so
+        // doReceive's visibility check fails first — before the depot is even looked at (the fix
         // crossOrganizationReceiveIsIndistinguishableFromNonexistent also covers) — identically to
         // a purchase order that was never created.
-        TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", warehouseB);
+        TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", depotB);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
         UUID orderId = createAndApproveOrder(organizationA, locationA, supplierA);
@@ -319,7 +319,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .content("""
                                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                                """.formatted(orderId, warehouseA, lineId, baseUom)))
+                                """.formatted(orderId, depotA, lineId, baseUom)))
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(404);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
@@ -328,7 +328,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
 
     @Test
     @DisplayName("a purchase order from another organization cannot be received against through the "
-            + "caller's own warehouse, and the refusal doesn't reveal whether the order exists elsewhere")
+            + "caller's own depot, and the refusal doesn't reveal whether the order exists elsewhere")
     void crossOrganizationReceiveIsIndistinguishableFromNonexistent() throws Exception {
         UUID foreignLocation = TestIdentities.locationOf(jdbc, "STORE", organizationB, unique("FBR6"), "HQ", null, false);
         UUID foreignSupplier = jdbc.queryForObject("""
@@ -353,7 +353,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         String foreignAttempt = """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(foreignOrder, warehouseA, foreignLine, baseUom);
+                """.formatted(foreignOrder, depotA, foreignLine, baseUom);
         MvcResult foreignResult = asStaff(post(GOODS_RECEIPTS)
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON).content(foreignAttempt))
@@ -362,7 +362,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         String nonexistentAttempt = """
                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(UUID.randomUUID(), warehouseA, UUID.randomUUID(), baseUom);
+                """.formatted(UUID.randomUUID(), depotA, UUID.randomUUID(), baseUom);
         MvcResult nonexistentResult = asStaff(post(GOODS_RECEIPTS)
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON).content(nonexistentAttempt))
@@ -378,9 +378,9 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a caller who can see a warehouse but holds no DIRECT_PURCHASE there specifically "
+    @DisplayName("a caller who can see a depot but holds no DIRECT_PURCHASE there specifically "
             + "is refused with an ordinary 403, not a silent no-op")
-    void cannotDirectPurchaseIntoAnotherWarehouseWithoutPermission() throws Exception {
+    void cannotDirectPurchaseIntoAnotherDepotWithoutPermission() throws Exception {
         MvcResult result = asStaff(post(DIRECT_PURCHASES)
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -388,23 +388,23 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationA, warehouseAOther, supplierA,
+                                """.formatted(organizationA, depotAOther, supplierA,
                                 product, baseUom)))
                 .andReturn();
-        // Same reasoning as cannotReceiveIntoAnotherWarehouseWithoutReceivePermission — staffAtA's
-        // organization-level READ makes warehouseAOther genuinely visible, so 403, not 404.
+        // Same reasoning as cannotReceiveIntoAnotherDepotWithoutReceivePermission — staffAtA's
+        // organization-level READ makes depotAOther genuinely visible, so 403, not 404.
         assertThat(result.getResponse().getStatus()).isEqualTo(403);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("COMMON.FORBIDDEN");
     }
 
     @Test
-    @DisplayName("a direct purchase into a warehouse with no visibility at all is 404, not 403")
-    void cannotDirectPurchaseIntoAWarehouseWithNoVisibilityAtAll() throws Exception {
+    @DisplayName("a direct purchase into a depot with no visibility at all is 404, not 403")
+    void cannotDirectPurchaseIntoADepotWithNoVisibilityAtAll() throws Exception {
         UUID blindAccount = TestIdentities.account(jdbc, "blind2", organizationA);
         UUID blindRole = TestIdentities.role(jdbc, "PURB2", "Blind Purchasing Staff", organizationA,
                 "PURCHASING.READ", "PURCHASING.DIRECT_PURCHASE");
-        TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", warehouseA);
+        TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", depotA);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
         MvcResult result = mvc.perform(post(DIRECT_PURCHASES)
@@ -415,7 +415,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationA, warehouseAOther, supplierA,
+                                """.formatted(organizationA, depotAOther, supplierA,
                                 product, baseUom)))
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(404);
@@ -424,11 +424,11 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("claiming a foreign organization while using the caller's own real warehouse is refused "
+    @DisplayName("claiming a foreign organization while using the caller's own real depot is refused "
             + "before any foreign location id is checked — a real location in that organization and a fake "
             + "one must return the identical code, closing the same ordering oracle "
             + "GoodsReceiptService.doReceive was fixed for")
-    void directPurchaseCannotProbeForeignOrganizationViaOwnWarehouse() throws Exception {
+    void directPurchaseCannotProbeForeignOrganizationViaOwnDepot() throws Exception {
         UUID foreignLocation = TestIdentities.locationOf(jdbc, "STORE", organizationB, unique("FBR7"), "HQ", null, false);
 
         MvcResult withRealForeignLocation = asStaff(post(DIRECT_PURCHASES)
@@ -438,7 +438,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationB, warehouseA, supplierA,
+                                """.formatted(organizationB, depotA, supplierA,
                                 product, baseUom)))
                 .andReturn();
         MvcResult withFakeLocation = asStaff(post(DIRECT_PURCHASES)
@@ -448,7 +448,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationB, warehouseA, supplierA,
+                                """.formatted(organizationB, depotA, supplierA,
                                 product, baseUom)))
                 .andReturn();
 
@@ -456,14 +456,14 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         assertThat(withFakeLocation.getResponse().getStatus()).isEqualTo(409);
         assertThat(JsonPath.<String>read(withRealForeignLocation.getResponse().getContentAsString(), "$.code"))
                 .as("a real location in a foreign organization must return the identical code a fake one "
-                        + "does — the caller's own warehouse-organization mismatch is caught before "
+                        + "does — the caller's own depot-organization mismatch is caught before "
                         + "location is ever validated")
                 .isEqualTo(JsonPath.read(withFakeLocation.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("PURCHASING.LOCATION_INACTIVE");
     }
 
     @Test
-    @DisplayName("sanity: the staff account CAN operate within its own organization and warehouse")
+    @DisplayName("sanity: the staff account CAN operate within its own organization and depot")
     void staffCanOperateWithinItsOwnScope() throws Exception {
         UUID orderId = createAndApproveOrder(organizationA, locationA, supplierA);
         assertThat(asStaff(get(PURCHASE_ORDERS + "/" + orderId)).andReturn().getResponse().getStatus())
@@ -479,7 +479,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .content("""
                                 {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                                """.formatted(orderId, warehouseA, lineId, baseUom)))
+                                """.formatted(orderId, depotA, lineId, baseUom)))
                 .andReturn();
         assertThat(receipt.getResponse().getStatus()).isEqualTo(201);
     }

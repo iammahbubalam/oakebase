@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * Core plan 23d: who can do what, at which location. A location is the only place that sells, so every
  * sales permission is held at a location — a shop manager at location A sells, collects and reads at A and
  * is a stranger at B (404 on a document, 403 on an attempt), an organization grant covers every location,
- * and a role at a warehouse sells nothing because a warehouse never sells. Rule 12 (permission AND
+ * and a role at a depot sells nothing because a depot never sells. Rule 12 (permission AND
  * scope) and rule 16 (out of scope is a 404 identical to an unknown id), one actor per row.
  */
 @DisplayName("sales: who may act at which location")
@@ -50,7 +50,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
     private UUID organization;
     private UUID locationA;
     private UUID locationB;
-    private UUID warehouse;
+    private UUID depot;
     private UUID customer;
     private UUID product;
     private UUID uom;
@@ -61,7 +61,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
     private String managerB;
     private String cashierA;
     private String readerA;
-    private String warehouseKeeper;
+    private String depotKeeper;
     private String noRoles;
     private String otherOrganizationAdmin;
 
@@ -70,14 +70,14 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
         organization = TestIdentities.organization(jdbc, "SBA");
         locationA = location("Shop A");
         locationB = location("Shop B");
-        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, UniqueCode.of("WH"), "Store", null, false);
+        depot = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, UniqueCode.of("WH"), "Store", null, false);
         uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id",
                 UUID.class, UniqueCode.of("L"));
         product = jdbc.queryForObject("""
                 INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?)
                 RETURNING id
                 """, UUID.class, organization, UniqueCode.of("MILK"), uom);
-        for (UUID location : new UUID[] {locationA, locationB, warehouse}) {
+        for (UUID location : new UUID[] {locationA, locationB, depot}) {
             jdbc.update("""
                     INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                     VALUES (?, ?, 1000, 50.0000)
@@ -107,7 +107,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
         managerB = actor("managerb", "LOCATION", locationB, all);
         cashierA = actor("cashiera", "LOCATION", locationA, "SALES.READ", "SALES.SELL", "SALES.RECEIVE");
         readerA = actor("readera", "LOCATION", locationA, "SALES.READ");
-        warehouseKeeper = actor("keeper", "LOCATION", warehouse, all);
+        depotKeeper = actor("keeper", "LOCATION", depot, all);
         UUID nobody = TestIdentities.account(jdbc, "nobody", organization);
         noRoles = "Bearer " + tokens.issue(PrincipalType.STAFF, nobody);
         UUID other = TestIdentities.organization(jdbc, "OTH");
@@ -119,7 +119,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
 
     @Test
     @DisplayName("selling: super admin, org admin and the location's own staff may; another location's staff, a "
-            + "reader, a warehouse role, no roles and another organization may not")
+            + "reader, a depot role, no roles and another organization may not")
     void whoMaySellAtLocationA() throws Exception {
         assertThat(quickSale(superAdmin, locationA)).isEqualTo(201);
         assertThat(quickSale(orgAdmin, locationA)).isEqualTo(201);
@@ -128,7 +128,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
 
         assertThat(quickSale(managerB, locationA)).as("a manager of B at A").isEqualTo(403);
         assertThat(quickSale(readerA, locationA)).as("read is not sell").isEqualTo(403);
-        assertThat(quickSale(warehouseKeeper, locationA)).as("a warehouse grant is not a location grant").isEqualTo(403);
+        assertThat(quickSale(depotKeeper, locationA)).as("a depot grant is not a location grant").isEqualTo(403);
         assertThat(quickSale(noRoles, locationA)).isEqualTo(403);
         assertThat(quickSale(otherOrganizationAdmin, locationA)).isEqualTo(403);
     }
@@ -143,7 +143,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
 
     @Test
     @DisplayName("reading: a document at location A is a 404 — the unknown id's answer — to B's manager, a "
-            + "warehouse role, no roles and another organization")
+            + "depot role, no roles and another organization")
     void readsFollowTheLocation() throws Exception {
         JsonNodeIds sale = new JsonNodeIds(quickSaleResult(managerA, locationA));
         for (String path : new String[] {SALES_ORDERS + "/" + sale.order, DELIVERIES + "/" + sale.delivery,
@@ -153,7 +153,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
             assertThat(status(managerA, path)).as(path + " manager A").isEqualTo(200);
             assertThat(status(readerA, path)).as(path + " reader A").isEqualTo(200);
             assertThat(status(managerB, path)).as(path + " manager B").isEqualTo(404);
-            assertThat(status(warehouseKeeper, path)).as(path + " warehouse role").isEqualTo(404);
+            assertThat(status(depotKeeper, path)).as(path + " depot role").isEqualTo(404);
             assertThat(status(noRoles, path)).as(path + " no roles").isEqualTo(404);
             assertThat(status(otherOrganizationAdmin, path)).as(path + " other org").isEqualTo(404);
         }
@@ -178,7 +178,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
         assertThat(count(managerA, SALES_INVOICES, locationA)).isEqualTo(1);
         assertThat(count(managerA, SALES_INVOICES, locationB)).isZero();
         assertThat(count(noRoles, SALES_ORDERS, locationA)).isZero();
-        assertThat(count(warehouseKeeper, SALES_ORDERS, locationA)).isZero();
+        assertThat(count(depotKeeper, SALES_ORDERS, locationA)).isZero();
     }
 
     @Test
@@ -188,7 +188,7 @@ class SalesLocationAccessIT extends AbstractIntegrationTest {
         assertThat(receipt(cashierA, locationA, sale.invoice)).isEqualTo(201);
         assertThat(receipt(managerB, locationA, sale.invoice)).isEqualTo(403);
         assertThat(receipt(readerA, locationA, sale.invoice)).isEqualTo(403);
-        assertThat(receipt(warehouseKeeper, locationA, sale.invoice)).isEqualTo(403);
+        assertThat(receipt(depotKeeper, locationA, sale.invoice)).isEqualTo(403);
         assertThat(receipt(managerA, locationB, sale.invoice)).as("A's manager taking money at B").isEqualTo(403);
     }
 
