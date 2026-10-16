@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { isApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import type { Session, Structure } from "@/domain/access";
 import type { components } from "@/generated/schema";
@@ -16,20 +17,38 @@ export type OrgUnitView = components["schemas"]["OrgUnitView"];
 export const loadStructureViews = cache(
   async (organizationId: string): Promise<{ locations: LocationView[]; orgUnits: OrgUnitView[] }> => {
     const [locations, orgUnits] = await Promise.all([
-      unwrap(
-        serverApi.GET("/api/v1/organizations/{organizationId}/locations", {
-          params: { path: { organizationId } },
-        }),
+      unreadableAsEmpty(
+        unwrap(
+          serverApi.GET("/api/v1/organizations/{organizationId}/locations", {
+            params: { path: { organizationId } },
+          }),
+        ),
       ),
-      unwrap(
-        serverApi.GET("/api/v1/organizations/{organizationId}/org-units", {
-          params: { path: { organizationId } },
-        }),
+      unreadableAsEmpty(
+        unwrap(
+          serverApi.GET("/api/v1/organizations/{organizationId}/org-units", {
+            params: { path: { organizationId } },
+          }),
+        ),
       ),
     ]);
     return { locations, orgUnits };
   },
 );
+
+/**
+ * Reading places needs `LOCATION_READ`, reading org units `ORG_UNIT_READ`: a person may hold one and not the other (a shop manager
+ * reads their places, not the regions above). A list that is refused (403) is simply empty for them — the other still loads —
+ * and a check that needs the missing half answers `unknown` (the chain is incomplete), never a wrong `no`.
+ */
+async function unreadableAsEmpty<T>(read: Promise<T[]>): Promise<T[]> {
+  try {
+    return await read;
+  } catch (error) {
+    if (isApiError(error) && error.category === "forbidden") return [];
+    throw error;
+  }
+}
 
 /** The edges `can()` walks, from the two lists. Pure. */
 export function buildStructure(

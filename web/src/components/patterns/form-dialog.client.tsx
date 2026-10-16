@@ -1,6 +1,7 @@
 "use client"; // a dialog: open state and focus
 
 import { useState } from "react";
+import { cn } from "@/lib/cn";
 import {
   Dialog,
   DialogContent,
@@ -19,18 +20,26 @@ export function FormDialog({
   trigger,
   title,
   description,
+  size = "md",
   children,
 }: {
   trigger: React.ReactElement;
   title: string;
   description?: string;
+  /** `lg` for a form with sections (a place, a role); both scroll when taller than the screen. */
+  size?: "md" | "lg";
   children: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto",
+          size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}

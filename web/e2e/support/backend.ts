@@ -8,6 +8,7 @@ type CategoryView = components["schemas"]["CategoryView"];
 type ProductView = components["schemas"]["ProductView"];
 type LocationView = components["schemas"]["LocationView"];
 type LocationTypeView = components["schemas"]["LocationTypeView"];
+type OrgUnitView = components["schemas"]["OrgUnitView"];
 type CustomerView = components["schemas"]["CustomerView"];
 type SalesOrderResponse = components["schemas"]["SalesOrderResponse"];
 type SupplierView = components["schemas"]["SupplierView"];
@@ -59,8 +60,9 @@ export class Backend {
     organizationId: string,
     code: string,
     name: string,
-    type: "STORE" | "WAREHOUSE" = "STORE",
+    type: "STORE" | "WAREHOUSE" | "STOCK_ROOM" = "STORE",
     parentLocationId?: string,
+    operatedByOrgUnitId?: string,
   ): Promise<LocationView> {
     const types = await this.get<LocationTypeView[]>(
       `/api/v1/organizations/${organizationId}/location-types`,
@@ -73,7 +75,24 @@ export class Backend {
       name,
       locationTypeId,
       parentLocationId,
+      operatedByOrgUnitId,
     });
+  }
+
+  /** Every place of the organization (the administrator sees all of them). */
+  async listLocations(organizationId: string): Promise<LocationView[]> {
+    return this.get(`/api/v1/organizations/${organizationId}/locations`);
+  }
+
+  /** An org unit (region, area, branch…): who is responsible for places. */
+  async createOrgUnit(
+    organizationId: string,
+    code: string,
+    kind: string,
+    name: string,
+    parentOrgUnitId?: string,
+  ): Promise<OrgUnitView> {
+    return this.post("/api/v1/org-units", { organizationId, code, kind, name, parentOrgUnitId });
   }
 
   async createCustomer(organizationId: string, code: string, name: string): Promise<CustomerView> {

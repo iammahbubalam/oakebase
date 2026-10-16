@@ -39,6 +39,8 @@ export const MENU: MenuEntry[] = [HOME_ENTRY, ...AREAS.flatMap((a) => a.menu)];
 export function visibleMenu(session: Session, organizationId: string): MenuEntry[] {
   return MENU.filter((entry) => {
     if (entry.superAdminOnly && !session.superAdmin) return false;
-    return !entry.permission || canAnywhere(session, entry.permission, organizationId);
+    if (!entry.permission) return true;
+    const anyOf = Array.isArray(entry.permission) ? entry.permission : [entry.permission];
+    return anyOf.some((permission) => canAnywhere(session, permission, organizationId));
   });
 }

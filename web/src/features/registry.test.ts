@@ -55,6 +55,19 @@ describe("visibleMenu", () => {
     expect(hrefs).toEqual(["/", "/inventory"]);
   });
 
+  it("an entry with several permissions shows to anyone holding any one of them — a place manager reaches Organization without a company-level grant", () => {
+    const placeManager = {
+      ...base,
+      superAdmin: false,
+      grants: [{ permission: "ORGANIZATION.LOCATION_READ", scopeType: "LOCATION", scopeId: "w1" }],
+    } as const;
+    const hrefs = visibleMenu(placeManager, "o1").map((e) => e.href);
+    expect(hrefs).toContain("/organization");
+    expect(visibleMenu({ ...placeManager, grants: [] }, "o1").map((e) => e.href)).not.toContain(
+      "/organization",
+    );
+  });
+
   it("shows a super admin everything", () => {
     expect(visibleMenu({ ...base, superAdmin: true, grants: [] }, "o-any")).toEqual(MENU);
   });

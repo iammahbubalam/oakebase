@@ -45,8 +45,8 @@ export type MenuEntry = {
   href: string;
   label: string;
   icon: MenuIconName;
-  /** Shown only to users holding this permission somewhere in the organization (`canAnywhere`). */
-  permission?: PermissionCode;
+  /** Shown only to users holding this permission — or, for a list, any one of them — somewhere in the organization (`canAnywhere`). */
+  permission?: PermissionCode | readonly PermissionCode[];
   /** Shown to super administrators only (the audit log). */
   superAdminOnly?: boolean;
   description: string;

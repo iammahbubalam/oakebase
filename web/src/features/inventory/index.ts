@@ -7,3 +7,4 @@ export { StockMovements } from "./movements/components/stock-movements";
 export { StockBalances } from "./stock/components/stock-balances";
 export { InventoryPage, type InventoryLink } from "./components/inventory-page";
 export { ReservationsList } from "./reservations/components/reservations-list.client";
+export { StockRulesPage } from "./settings/components/stock-rules-page";

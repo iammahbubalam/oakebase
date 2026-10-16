@@ -4,8 +4,16 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { can } from "@/domain/access";
 import { Permission } from "@/generated/permissions";
+import { MapPinIcon, NetworkIcon, TagsIcon } from "lucide-react";
+import { HubGrid, type HubCard } from "@/components/patterns/hub-grid";
 import { CompanyPage } from "@/features/organization";
-import { canManageCompany, loadCompany } from "@/features/organization/server";
+import {
+  canManageCompany,
+  canReadLocations,
+  canReadLocationTypes,
+  canReadOrgUnits,
+  loadCompany,
+} from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Organization" };
 
@@ -23,7 +31,43 @@ export default async function OrganizationRoute({ params }: PageProps<"/[org]/or
     : null;
   if (company && !company.ok) return <ErrorState error={company.error} />;
 
+  const cards: HubCard[] = [
+    ...(canReadLocations(session, organization.id)
+      ? [
+          {
+            href: "/organization/locations",
+            title: "Locations",
+            description: "Shops, warehouses and the rooms inside them — what each can do.",
+            icon: MapPinIcon,
+          },
+        ]
+      : []),
+    ...(canReadOrgUnits(session, organization.id)
+      ? [
+          {
+            href: "/organization/org-units",
+            title: "Org units",
+            description: "Who is responsible for which places: regions, areas, branches.",
+            icon: NetworkIcon,
+          },
+        ]
+      : []),
+    ...(canReadLocationTypes(session, organization.id)
+      ? [
+          {
+            href: "/organization/location-types",
+            title: "Location types",
+            description: "The kinds of place, and what a new place of each kind starts able to do.",
+            icon: TagsIcon,
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <CompanyPage company={company?.data ?? null} canManage={canManageCompany(session, organization.id)} />
+    <>
+      <CompanyPage company={company?.data ?? null} canManage={canManageCompany(session, organization.id)} />
+      {cards.length > 0 && <HubGrid orgSlug={organization.slug} cards={cards} what="the organization" />}
+    </>
   );
 }

@@ -20,11 +20,14 @@ export { loadAdjustmentReferences } from "./adjustments/loaders";
 export { loadMovementsScreen } from "./movements/loaders";
 export { loadReservationsScreen } from "./reservations/loaders";
 export { RESERVATION_FILTERS } from "./reservations/schemas";
+export { loadStockRulesScreen } from "./settings/loaders";
+export { canManageStockRulesAnywhere } from "./settings/policies";
 export { loadStockBalancesScreen } from "./stock/loaders";
 
 import type { Session } from "@/domain/access";
 import type { InventoryLink } from "./components/inventory-page";
 import { canAdjustAnywhere } from "./adjustments/policies";
+import { canManageStockRulesAnywhere } from "./settings/policies";
 import { canReadInventory } from "./stock/policies";
 import { canUseTransfersAnywhere } from "./transfers/policies";
 
@@ -59,6 +62,13 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
       path: "/inventory/transfers",
       title: "Transfers",
       description: "Ask for stock, send it, and confirm it arrived — between any locations.",
+    });
+  }
+  if (canManageStockRulesAnywhere(session, organizationId)) {
+    links.push({
+      path: "/inventory/settings",
+      title: "Stock rules",
+      description: "How stock behaves at each place — for example whether it may go below zero.",
     });
   }
   return links;

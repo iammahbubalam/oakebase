@@ -43,3 +43,45 @@ export function toOrgUnitOptions(views: readonly OrgUnitView[]): OrgUnitOption[]
   visit(null, 0, new Set());
   return out;
 }
+
+/** One unit as the Org units screen shows and edits it. */
+export type OrgUnitRow = OrgUnitOption & {
+  version: number;
+  parentName: string | null;
+  /** Every unit inside this one, so a move can never offer a unit's own sub-units as its new parent. */
+  descendantIds: readonly string[];
+};
+
+/** Tree order (as `toOrgUnitOptions`) with what the forms need. */
+export function toOrgUnitRows(views: readonly OrgUnitView[]): OrgUnitRow[] {
+  const byId = new Map(views.map((v) => [v.id, v]));
+  const children = new Map<string, string[]>();
+  for (const v of views) {
+    if (v.parentOrgUnitId)
+      children.set(v.parentOrgUnitId, [...(children.get(v.parentOrgUnitId) ?? []), v.id]);
+  }
+  const below = (id: string, seen = new Set<string>()): string[] =>
+    (children.get(id) ?? []).flatMap((child) => {
+      if (seen.has(child)) return []; // a malformed loop must not hang the page
+      seen.add(child);
+      return [child, ...below(child, seen)];
+    });
+  return toOrgUnitOptions(views).flatMap((option) => {
+    const view = byId.get(option.id);
+    if (!view) return [];
+    return [
+      {
+        ...option,
+        version: view.version,
+        parentName: view.parentOrgUnitId ? (byId.get(view.parentOrgUnitId)?.name ?? null) : null,
+        descendantIds: below(view.id),
+      },
+    ];
+  });
+}
+
+/** `BRANCH` → "Branch": the business's own word, made readable. Display only — nothing branches on it. */
+export function kindLabel(kind: string): string {
+  const text = kind.trim().toLowerCase().replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

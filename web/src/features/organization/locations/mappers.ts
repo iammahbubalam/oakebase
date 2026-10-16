@@ -1,6 +1,6 @@
 import type { LocationChoice } from "@/components/patterns/location-options";
 import { offer, type Capability } from "@/domain/access";
-import type { LocationView } from "@/data/session/structure";
+import type { LocationView, OrgUnitView } from "@/data/session/structure";
 import type { LifecycleStatus } from "@/domain/lifecycle-status";
 
 export type { LocationView };
@@ -99,5 +99,70 @@ export function locationChoices(
     if (shown === "hidden") return [];
     const choice: LocationChoice = { id: place.id, label: place.label, depth: place.depth };
     return [shown === "not-set-up" ? { ...choice, disabledReason: rule.notSetUp } : choice];
+  });
+}
+
+type Address = LocationView["address"];
+
+/** "12 Mirpur Road, Dhaka" — the filled-in parts of an address, in reading order. */
+export function addressSummary(address: Address): string {
+  return [address.line1, address.line2, address.city, address.district, address.postalCode, address.country]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** One place as the Locations screen shows and edits it: the picker fields plus everything the form needs. */
+export type LocationRow = LocationOption & {
+  typeId: string | null;
+  /** The org unit this place is *set* to (null = it takes its container's). */
+  operatedByOrgUnitId: string | null;
+  /** The name of the unit responsible in effect (own, else inherited), for display. */
+  orgUnitName: string | null;
+  /** The place it sits inside, for display. */
+  parentLabel: string | null;
+  address: Address;
+  phone: string | null;
+  email: string | null;
+  version: number;
+  /** Everything inside this place, so a move can never offer a place's own sub-places as its new parent. */
+  descendantIds: readonly string[];
+};
+
+/** Tree order (as `toLocationOptions`), with the names of the org units joined in. */
+export function toLocationRows(
+  views: readonly LocationView[],
+  orgUnits: readonly Pick<OrgUnitView, "id" | "name">[],
+): LocationRow[] {
+  const byId = new Map(views.map((v) => [v.id, v]));
+  const unitName = new Map(orgUnits.map((u) => [u.id, u.name]));
+  const children = new Map<string, string[]>();
+  for (const v of views) {
+    if (v.parentLocationId)
+      children.set(v.parentLocationId, [...(children.get(v.parentLocationId) ?? []), v.id]);
+  }
+  const below = (id: string, seen = new Set<string>()): string[] =>
+    (children.get(id) ?? []).flatMap((child) => {
+      if (seen.has(child)) return []; // a malformed loop must not hang the page
+      seen.add(child);
+      return [child, ...below(child, seen)];
+    });
+  return toLocationOptions(views).flatMap((option) => {
+    const view = byId.get(option.id);
+    if (!view) return [];
+    return [
+      {
+        ...option,
+        typeId: view.locationTypeId,
+        operatedByOrgUnitId: view.operatedByOrgUnitId,
+        orgUnitName: view.effectiveOrgUnitId ? (unitName.get(view.effectiveOrgUnitId) ?? null) : null,
+        parentLabel: view.parentLocationId ? (byId.get(view.parentLocationId)?.name ?? null) : null,
+        address: view.address,
+        phone: view.phone,
+        email: view.email,
+        version: view.version,
+        descendantIds: below(view.id),
+      },
+    ];
   });
 }

@@ -291,3 +291,16 @@ describe("the two keys (rule 18)", () => {
     expect(locationCan({ capabilities: [] }, "HOLD_STOCK")).toBe(false);
   });
 });
+
+describe("never from below, even when the tree is unknown", () => {
+  it("a grant at a location can not cover an org unit — a unit contains places, not the other way round", () => {
+    const blind = session([grant("LOCATION", "gulshan-shop")], { structure: null });
+    expect(access(blind, SELL, orgUnit("branch-gulshan"))).toBe("no");
+    expect(access(session([grant("LOCATION", "gulshan-shop")]), SELL, orgUnit("branch-gulshan"))).toBe("no");
+  });
+
+  it("but an org-unit grant against an unknown tree is still only 'unknown' for another unit", () => {
+    const blind = session([grant("ORG_UNIT", "region-dhaka")], { structure: null });
+    expect(access(blind, SELL, orgUnit("branch-gulshan"))).toBe("unknown");
+  });
+});

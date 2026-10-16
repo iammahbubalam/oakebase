@@ -53,8 +53,11 @@ export function access(session: Session, permission: PermissionCode, target: Tar
   if (grants.some((g) => g.scopeType === "ORGANIZATION" && g.scopeId === target.organizationId)) return "yes";
   if (grants.some((g) => g.scopeType === target.type && g.scopeId === target.id)) return "yes";
 
-  // Only org-unit and location grants could still cover the target through the tree.
-  const treeGrants = grants.filter((g) => g.scopeType !== "ORGANIZATION");
+  // Only org-unit and location grants could still cover the target through the tree — and never from below: a grant at a
+  // location can not cover an org unit (a unit contains places, not the other way round).
+  const treeGrants = grants.filter(
+    (g) => g.scopeType === "ORG_UNIT" || (g.scopeType === "LOCATION" && target.type === "LOCATION"),
+  );
   if (treeGrants.length === 0) return "no";
 
   const structure = session.structure?.organizationId === target.organizationId ? session.structure : null;

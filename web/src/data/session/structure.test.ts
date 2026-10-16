@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Session } from "@/domain/access";
+import { access, type Session } from "@/domain/access";
 import { buildStructure, needsStructure, withStructure } from "./structure";
 
 const GET = vi.fn();
@@ -60,12 +60,39 @@ describe("withStructure", () => {
     expect(result.structure?.locations.has("l1")).toBe(true);
   });
 
-  it("degrades to no tree (so the check says 'unknown') when the lists cannot be read", async () => {
+  it("a list that is refused (403) is empty, the other still loads: a shop manager reads places but not org units", async () => {
+    GET.mockResolvedValueOnce(
+      ok([{ id: "l1", parentLocationId: null, effectiveOrgUnitId: "u1" }]),
+    ).mockResolvedValueOnce({
+      error: { code: "COMMON.FORBIDDEN" },
+      response: new Response(null, { status: 403 }),
+    });
+    const result = await withStructure({ ...base, grants: [locationGrant] }, "o1");
+    expect(result.structure?.locations.has("l1")).toBe(true);
+    expect(result.structure?.orgUnits.size).toBe(0);
+    // The place's unit is known but the unit's own chain is not: a check that needs it is "unknown", not a wrong "no".
+    expect(access(result, "SALES.SELL" as never, { type: "LOCATION", id: "l1", organizationId: "o1" })).toBe(
+      "yes",
+    );
+  });
+
+  it("when neither list can be read the check says 'unknown' and the server decides", async () => {
     GET.mockResolvedValue({
       error: { code: "COMMON.FORBIDDEN" },
       response: new Response(null, { status: 403 }),
     });
     const result = await withStructure({ ...base, grants: [locationGrant] }, "o1");
-    expect(result.structure).toBeNull();
+    expect(access(result, "SALES.SELL" as never, { type: "LOCATION", id: "l9", organizationId: "o1" })).toBe(
+      "unknown",
+    );
+  });
+
+  it("any other failure is a failure, not an empty tree", async () => {
+    GET.mockResolvedValue({
+      error: { code: "COMMON.UNEXPECTED" },
+      response: new Response(null, { status: 500 }),
+    });
+    const result = await withStructure({ ...base, grants: [locationGrant] }, "o1");
+    expect(result.structure).toBeNull(); // degraded to unknown by withStructure's catch
   });
 });

@@ -8,7 +8,8 @@ export const manifest: AreaManifest = {
       href: "/organization",
       label: "Organization",
       icon: "organization",
-      permission: "ORGANIZATION.READ",
+      // The company details, or any of the structure screens (a place manager holds no company-level permission).
+      permission: ["ORGANIZATION.READ", "ORGANIZATION.LOCATION_READ", "ORGANIZATION.ORG_UNIT_READ"],
       description: "Company, locations and org units",
     }),
     menuEntry({
