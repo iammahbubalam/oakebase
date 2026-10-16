@@ -18,7 +18,7 @@ import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
 import { LocationOptions } from "@/components/patterns/location-options";
 import type { StockLocation } from "../../locations/mappers";
-import { useOpenTransfer } from "../mutations";
+import { useMoveStockNow, useOpenTransfer } from "../mutations";
 import {
   OPEN_TRANSFER_FORM_FIELDS,
   TRANSFER_ERROR_FIELDS,
@@ -28,10 +28,11 @@ import {
 } from "../schemas";
 
 /**
- * Start a transfer between two places (any two locations). Two ways in:
- * **ask for stock** to come to a place (the other end sends what it has, then you confirm it arrived), or **send
- * stock** out of a place (the other end confirms what arrived). Which ends are offered follows what this person may
- * do: asking needs the right at the receiving end, sending at the sending end.
+ * Start a transfer between two places (any two locations). Three ways in:
+ * **ask for stock** to come to a place (the other end sends what it has, then you confirm it arrived), **send
+ * stock** out of a place (the other end confirms what arrived), or **move it now** between two places that are both the
+ * person's own (one step: it leaves and arrives at once). Which ends are offered follows what this person may do: asking
+ * needs the right at the receiving end, sending at the sending end, moving both.
  */
 export function TransferForm({
   organizationId,
@@ -40,6 +41,7 @@ export function TransferForm({
   places,
   requestInto,
   sendFrom,
+  receiveAt,
   products,
   defaults,
 }: {
@@ -52,8 +54,10 @@ export function TransferForm({
   requestInto: StockLocation[];
   /** The places this person may send stock **out of**. Empty when they may only ask. */
   sendFrom: StockLocation[];
+  /** The places this person may confirm arrivals at (with `sendFrom`, what an instant move needs). */
+  receiveAt: StockLocation[];
   products: PickerOption[];
-  defaults?: { mode?: "REQUEST" | "SEND"; fromLocationId?: string; toLocationId?: string };
+  defaults?: { mode?: "REQUEST" | "SEND" | "MOVE"; fromLocationId?: string; toLocationId?: string };
 }) {
   const router = useRouter();
   const initialMode = defaults?.mode ?? (requestInto.length > 0 ? "REQUEST" : "SEND");
@@ -75,25 +79,42 @@ export function TransferForm({
   const to = useWatch({ control: form.control, name: "toLocationId" });
   const lineValues = useWatch({ control: form.control, name: "lines" });
   const open = useOpenTransfer(organizationId, timeZone);
+  const move = useMoveStockNow(organizationId, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
     form,
-    submit: open.mutateAsync,
+    submit: async (values) => {
+      if (values.mode !== "MOVE") return open.mutateAsync(values);
+      const done = await move.mutateAsync(values);
+      return { id: done.transferId, transferNo: done.transferNo, status: "RECEIVED" as const };
+    },
     fields: OPEN_TRANSFER_FORM_FIELDS,
     errorFields: TRANSFER_ERROR_FIELDS,
     onSuccess: (saved) => {
       toast.success(
-        saved.status === "REQUESTED" ? `${saved.transferNo} requested` : `${saved.transferNo} sent`,
+        saved.status === "REQUESTED"
+          ? `${saved.transferNo} requested`
+          : saved.status === "RECEIVED"
+            ? `${saved.transferNo} moved`
+            : `${saved.transferNo} sent`,
       );
       router.push(orgPath(orgSlug, `/inventory/transfers/${saved.id}`));
     },
   });
   const { errors } = form.formState;
   const asking = mode === "REQUEST";
-  // Asking: the receiving end is one of mine, the sending end any other place. Sending: the reverse.
-  const fromChoices = asking ? places.filter((p) => p.id !== to) : sendFrom;
-  const toChoices = asking ? requestInto : places.filter((p) => p.id !== from);
+  const moving = mode === "MOVE";
+  // Asking: the receiving end is one of mine, the sending end any other place. Sending: the reverse. Moving: both are mine.
+  const fromChoices = asking
+    ? places.filter((p) => p.id !== to)
+    : sendFrom.filter((p) => !moving || p.id !== to);
+  const toChoices = asking
+    ? requestInto
+    : moving
+      ? receiveAt.filter((p) => p.id !== from)
+      : places.filter((p) => p.id !== from);
   const canAsk = requestInto.length > 0;
   const canSend = sendFrom.length > 0;
+  const canMove = sendFrom.length > 0 && receiveAt.length > 0;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -102,7 +123,9 @@ export function TransferForm({
         description={
           asking
             ? "Ask for stock to be sent to a location. The place that holds it sends what it can."
-            : "Send stock out of a location. The place that receives confirms what arrived."
+            : moving
+              ? "Move one product between two places you run, in one step."
+              : "Send stock out of a location. The place that receives confirms what arrived."
         }
       />
       <form onSubmit={onSubmit} noValidate className="space-y-6">
@@ -131,12 +154,22 @@ export function TransferForm({
               />
               Send stock out of here
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                value="MOVE"
+                disabled={!canMove}
+                {...form.register("mode", { onChange: () => form.setValue("toLocationId", "") })}
+                className="size-4 accent-primary"
+              />
+              Move it now (both places are mine)
+            </label>
           </div>
         </fieldset>
 
         <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-xs sm:grid-cols-2">
           <FormField
-            label={asking ? "Ask for it from" : "Send it from"}
+            label={asking ? "Ask for it from" : moving ? "Move it from" : "Send it from"}
             required
             error={errors.fromLocationId?.message}
           >
@@ -148,7 +181,7 @@ export function TransferForm({
             )}
           </FormField>
           <FormField
-            label={asking ? "It comes to" : "Send it to"}
+            label={asking ? "It comes to" : moving ? "Move it to" : "Send it to"}
             required
             error={errors.toLocationId?.message}
           >
@@ -237,6 +270,7 @@ export function TransferForm({
             variant="outline"
             size="sm"
             className="mt-3"
+            hidden={moving}
             onClick={() => append({ productId: "", quantity: "" })}
           >
             <PlusIcon data-icon="inline-start" />
@@ -246,8 +280,8 @@ export function TransferForm({
 
         <FormActions
           align="start"
-          submitLabel={asking ? "Request stock" : "Send stock"}
-          pending={open.isPending}
+          submitLabel={asking ? "Request stock" : moving ? "Move stock" : "Send stock"}
+          pending={open.isPending || move.isPending}
           cancelHref={orgPath(orgSlug, "/inventory/transfers")}
         />
       </form>

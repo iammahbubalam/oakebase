@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/data/api/errors";
 import { makeQueryClient } from "./client";
 import { orgKey } from "./keys";
-import { ifMatch, STALE_ACCESS_NOTICE, useApiMutation } from "./mutation";
+import { ALREADY_DONE_NOTICE, ifMatch, STALE_ACCESS_NOTICE, useApiMutation } from "./mutation";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast: { message } }));
 
 function setup<T>(
   call: (v: T, ctx: { idempotencyKey: string }) => Promise<unknown>,
-  extra: { refresh?: boolean } = {},
+  extra: { refresh?: boolean; alreadyDone?: readonly string[] } = {},
 ) {
   const client = makeQueryClient();
   const invalidate = vi.spyOn(client, "invalidateQueries");
@@ -139,6 +139,31 @@ describe("useApiMutation", () => {
     const { result } = setup(async () => {
       throw new ApiError(status, { code });
     });
+    await act(() => result.current.mutateAsync({}).catch(() => undefined));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(message).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("a code listed as 'already done' means someone else got there first: one notice, one redraw, no retry", async () => {
+    const call = vi.fn(async () => {
+      throw new ApiError(409, { code: "INVENTORY.TRANSFER_NOT_REQUESTED" });
+    });
+    const { result } = setup(call, { alreadyDone: ["INVENTORY.TRANSFER_NOT_REQUESTED"] });
+    await act(() => result.current.mutateAsync({}).catch(() => undefined));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(message).toHaveBeenCalledExactlyOnceWith(ALREADY_DONE_NOTICE);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("any other conflict, and a listed code on a mutation that did not list it, redraw nothing", async () => {
+    const { result } = setup(
+      async () => {
+        throw new ApiError(409, { code: "INVENTORY.INSUFFICIENT_STOCK" });
+      },
+      { alreadyDone: ["INVENTORY.TRANSFER_NOT_REQUESTED"] },
+    );
     await act(() => result.current.mutateAsync({}).catch(() => undefined));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(message).not.toHaveBeenCalled();

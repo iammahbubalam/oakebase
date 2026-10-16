@@ -173,7 +173,7 @@ describe("DirectPurchaseForm", () => {
   it("shows the backend's refusal on the right field and keeps what was typed", async () => {
     POST.mockResolvedValue(
       refused(409, {
-        code: "PURCHASING.DIRECT_PURCHASE_REQUIRES_ACTIVE_SUPPLIER",
+        code: "PURCHASING.SUPPLIER_INACTIVE",
         message: "inactive",
         correlationId: "c-1",
       }),

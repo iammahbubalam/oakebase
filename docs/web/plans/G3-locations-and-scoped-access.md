@@ -550,3 +550,16 @@ Stock, Movements and Reservations already read one `locationId` from the stock p
 - **Adjustments:** the place list now carries each place's abilities (structure read): a place the person may adjust but that is not set up to hold stock is shown **disabled with the reason**; a person who cannot read the structure (F-012) gets the stock picker's places. `INVENTORY.LOCATION_CANNOT_HOLD_STOCK / LOCATION_INACTIVE / LOCATION_NOT_FOUND` land on the place field.
 - **Movements:** an "Org unit" column (the unit stamped when the movement was recorded, by name; left out when the person cannot read org units — never ids).
 - e2e: a place that cannot hold stock is disabled in the picker; a far-future date is refused on the date field (the closed-period case needs a closed fiscal period; its message path is covered by the unit tests).
+
+---
+
+## 15. Slice 4 — transfers
+
+The request → send → receive screens were already in place (from G2, on locations). Here they were finished and, for the first time, tested:
+
+- **Instant move** (`POST /inventory/transfers`): a third way in on the new-transfer form, "Move it now (both places are mine)", offered only to someone who may send from _and_ confirm arrivals at some place; one product; lands on the finished transfer.
+- **Each step by the right end** (`transferActions`, unit matrix): send/refuse at the sending end, withdraw at the asking end, confirm at the receiving end; the right held at the wrong end gives nothing; finished transfers offer nothing to anyone.
+- **"Someone already acted"** (`INVENTORY.TRANSFER_NOT_REQUESTED/NOT_DISPATCHED`): `useApiMutation` got an `alreadyDone` list — one calm notice and one redraw, no retry; used by dispatch, receive, refuse and withdraw.
+- **Stale codes found and fixed by a new drift test** (`features/error-codes.test.ts` checks every code named in a `schemas.ts`/`mutations.ts` against `docs/core/api/error-catalog.md`): `TRANSFER_SAME_STOCK_POINT`, `STOCK_POINT_CANNOT_HOLD_STOCK` (transfers), `PURCHASING.DIRECT_PURCHASE_REQUIRES_ACTIVE_SUPPLIER`, `SALES.INVOICE_NOT_FOUND`, `SUPPLIER.PHONE_INVALID` — each had never matched anything, so the person saw a banner instead of the field.
+- Shortage is shown as "lost on the way / lost in transit" on the received transfer.
+- Tests: mappers, schemas (all three forms), form behaviour for each way in, detail (whose turn it is, short send, short count, refuse), mutation checks (5, all caught). e2e `transfers.spec.ts`: asked → sent short → counted short with both balances checked; refused; withdrawn; moved now.

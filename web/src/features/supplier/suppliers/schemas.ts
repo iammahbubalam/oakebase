@@ -273,12 +273,8 @@ export type SupplierContactFormValues = z.infer<typeof supplierContactFormSchema
 
 export const SUPPLIER_CONTACT_FORM_FIELDS = ["name", "designation", "phone", "email", "primary"] as const;
 
-export const SUPPLIER_CONTACT_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierContactFormValues>> = {
-  "SUPPLIER.PHONE_INVALID": {
-    field: "phone",
-    message: "The phone number must be 6 to 15 digits, optionally starting with +.",
-  },
-};
+/** The phone number is checked as a field (400 with `details`); the supplier module has no code of its own for it. */
+export const SUPPLIER_CONTACT_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierContactFormValues>> = {};
 
 export function supplierContactFormDefaults(contact?: SupplierContactRow | null): SupplierContactFormValues {
   return {

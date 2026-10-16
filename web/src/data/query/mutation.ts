@@ -7,6 +7,9 @@ import { useIntentKey } from "./intent-key";
 /** Shown when a write is refused for access: the screen was out of date, and has just been redrawn. */
 export const STALE_ACCESS_NOTICE = "This isn't available to you here any more. The page was refreshed.";
 
+/** Shown when the thing was already done by someone else; the page has just been redrawn. */
+export const ALREADY_DONE_NOTICE = "Someone already acted on this. The page was refreshed.";
+
 /** What `call` receives besides the variables. */
 export type MutationContext = {
   /**
@@ -27,6 +30,11 @@ export type ApiMutationOptions<TVariables, TData> = {
   invalidates: (data: TData, variables: TVariables) => readonly QueryKey[];
   /** Also re-render the server-rendered parts of the page (`router.refresh()`). */
   refresh?: boolean;
+  /**
+   * Codes that mean "someone else got there first" (a transfer already sent, an order already cancelled): not a fault to fix but a
+   * screen out of date. One calm notice and one redraw, like a stale access answer; the form still shows the refusal.
+   */
+  alreadyDone?: readonly string[];
   onSuccess?: (data: TData, variables: TVariables) => void;
 };
 
@@ -56,6 +64,9 @@ export function useApiMutation<TVariables, TData>(options: ApiMutationOptions<TV
         error.category === "not_found"
       ) {
         toast.message(STALE_ACCESS_NOTICE);
+        router.refresh();
+      } else if (options.alreadyDone?.includes(error.code)) {
+        toast.message(ALREADY_DONE_NOTICE);
         router.refresh();
       }
       // The key was already used (by an attempt whose answer was lost, or with different values): the same key would

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   SUPPLIER_ADDRESS_ERROR_FIELDS,
   SUPPLIER_ADDRESS_FORM_FIELDS,
-  SUPPLIER_CONTACT_ERROR_FIELDS,
   SUPPLIER_CONTACT_FORM_FIELDS,
   SUPPLIER_ERROR_FIELDS,
   SUPPLIER_FILTERS,
@@ -253,7 +252,6 @@ describe("supplier contact form", () => {
       primary: true,
     });
     expect(SUPPLIER_CONTACT_FORM_FIELDS).toContain("name");
-    expect(SUPPLIER_CONTACT_ERROR_FIELDS["SUPPLIER.PHONE_INVALID"]).toBeDefined();
   });
 });
 

@@ -77,7 +77,7 @@ export const DIRECT_PURCHASE_FORM_FIELDS = [
 
 export const DIRECT_PURCHASE_ERROR_FIELDS: Record<string, FieldErrorRule<DirectPurchaseFormValues>> = {
   ...dateErrorFields<DirectPurchaseFormValues>("occurredAt"),
-  "PURCHASING.DIRECT_PURCHASE_REQUIRES_ACTIVE_SUPPLIER": {
+  "PURCHASING.SUPPLIER_INACTIVE": {
     field: "supplierId",
     message: "This supplier is archived or no longer exists. Choose another.",
   },

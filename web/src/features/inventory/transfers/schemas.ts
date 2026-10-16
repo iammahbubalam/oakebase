@@ -11,6 +11,7 @@ import { TRANSFER_STATUSES, type TransferLine } from "./mappers";
 type OpenTransferRequest = components["schemas"]["OpenTransferRequest"];
 type DispatchTransferRequest = components["schemas"]["DispatchTransferRequest"];
 type ReceiveTransferRequest = components["schemas"]["ReceiveTransferRequest"];
+type TransferStockRequest = components["schemas"]["TransferStockRequest"];
 
 /** The URL parameters of the transfers list (rule D4). */
 export const TRANSFER_FILTERS = {
@@ -32,7 +33,7 @@ const positive = (v: string) => QUANTITY.test(v.trim()) && compareDecimals(v.tri
 
 // ------------------------------------------------------------------ new transfer
 
-export const TRANSFER_MODES = ["REQUEST", "SEND"] as const;
+export const TRANSFER_MODES = ["REQUEST", "SEND", "MOVE"] as const;
 
 const openLineSchema = z.object({
   productId: z.string().check(z.minLength(1, "Choose a product.")),
@@ -40,8 +41,9 @@ const openLineSchema = z.object({
 });
 
 /**
- * A new transfer: ask for stock to come here (`REQUEST` — the other end then sends what it can) or send stock out
- * from here (`SEND` — the other end then confirms what arrived).
+ * A new transfer: ask for stock to come here (`REQUEST` — the other end then sends what it can), send stock out from here
+ * (`SEND` — the other end then confirms what arrived), or move it now (`MOVE` — both ends are the person's own, so it leaves and
+ * arrives at once; it takes one product).
  */
 export const openTransferFormSchema = z
   .object({
@@ -56,6 +58,10 @@ export const openTransferFormSchema = z
     z.refine((v) => v.fromLocationId === "" || v.fromLocationId !== v.toLocationId, {
       message: "Choose two different places.",
       path: ["toLocationId"],
+    }),
+    z.refine((v) => v.mode !== "MOVE" || v.lines.length === 1, {
+      message: "Moving stock now takes one product. Use “Send stock” to send several at once.",
+      path: ["lines"],
     }),
   );
 
@@ -72,21 +78,29 @@ export const OPEN_TRANSFER_FORM_FIELDS = [
 
 export const TRANSFER_ERROR_FIELDS: Record<string, FieldErrorRule<OpenTransferFormValues>> = {
   ...dateErrorFields<OpenTransferFormValues>("occurredAt"),
-  "INVENTORY.TRANSFER_SAME_STOCK_POINT": { field: "toLocationId", message: "Choose two different places." },
+  "INVENTORY.SAME_LOCATION_TRANSFER": { field: "toLocationId", message: "Choose two different places." },
   "INVENTORY.INSUFFICIENT_STOCK": {
     field: "lines",
     message: "The place that sends does not hold enough of a product for this.",
   },
-  "INVENTORY.STOCK_POINT_CANNOT_HOLD_STOCK": {
+  "INVENTORY.LOCATION_CANNOT_HOLD_STOCK": {
     field: "toLocationId",
-    message: "That place cannot hold stock.",
+    message: "That place is not set up to hold stock. Choose another, or ask its manager to switch it on.",
+  },
+  "INVENTORY.LOCATION_INACTIVE": {
+    field: "toLocationId",
+    message: "That place isn't available. Choose another.",
+  },
+  "INVENTORY.LOCATION_NOT_FOUND": {
+    field: "toLocationId",
+    message: "That place was not found, or is not available to you. Choose another.",
   },
   "INVENTORY.BATCH_REQUIRED": { field: "lines", message: "A batch-tracked product needs a batch." },
 };
 
 export function openTransferFormDefaults(
   timeZone: string | null,
-  defaults: { mode?: "REQUEST" | "SEND"; fromLocationId?: string; toLocationId?: string } = {},
+  defaults: { mode?: (typeof TRANSFER_MODES)[number]; fromLocationId?: string; toLocationId?: string } = {},
 ): OpenTransferFormValues {
   return {
     mode: defaults.mode ?? "REQUEST",
@@ -103,7 +117,7 @@ export function toOpenTransferRequest(
   timeZone: string | null,
 ): EveryField<OpenTransferRequest> {
   return {
-    mode: values.mode,
+    mode: values.mode === "SEND" ? "SEND" : "REQUEST",
     fromLocationId: values.fromLocationId,
     toLocationId: values.toLocationId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
@@ -113,6 +127,22 @@ export function toOpenTransferRequest(
       batchId: undefined,
       quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
     })),
+  };
+}
+
+/** The instant move (`MOVE`): one product, out of one place and into another in a single step. */
+export function toMoveNowRequest(
+  values: OpenTransferFormValues,
+  timeZone: string | null,
+): EveryField<TransferStockRequest> {
+  const line = values.lines[0];
+  return {
+    productId: line?.productId ?? "",
+    batchId: undefined,
+    quantity: formatDecimal(parseDecimal((line?.quantity ?? "0").trim(), QUANTITY_SCALE), QUANTITY_SCALE),
+    fromLocationId: values.fromLocationId,
+    toLocationId: values.toLocationId,
+    occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
   };
 }
 

@@ -7,6 +7,7 @@ import { loadProductOptions } from "@/features/catalog/server";
 import { TransferForm } from "@/features/inventory";
 import {
   canOpenTransferAnywhere,
+  canReceiveAt,
   canRequestInto,
   canSendFrom,
   loadStockLocations,
@@ -43,9 +44,11 @@ export default async function NewTransferRoute({
       // Asking needs TRANSFER_REQUEST at the receiving end, sending TRANSFER_DISPATCH at the sending end.
       requestInto={places.data.filter((p) => canRequestInto(session, organization.id, p.id))}
       sendFrom={places.data.filter((p) => canSendFrom(session, organization.id, p.id))}
+      // Moving now needs the receiving right too (TRANSFER_RECEIVE) at the other end.
+      receiveAt={places.data.filter((p) => canReceiveAt(session, organization.id, p.id))}
       products={products.data.map((p) => ({ id: p.id, label: `${p.code} — ${p.name}`, keys: [p.code] }))}
       defaults={{
-        mode: mode === "SEND" ? "SEND" : mode === "REQUEST" ? "REQUEST" : undefined,
+        mode: mode === "SEND" || mode === "REQUEST" || mode === "MOVE" ? mode : undefined,
         fromLocationId: typeof fromLocationId === "string" ? fromLocationId : undefined,
         toLocationId: typeof toLocationId === "string" ? toLocationId : undefined,
       }}

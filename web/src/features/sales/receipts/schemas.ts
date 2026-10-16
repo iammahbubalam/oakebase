@@ -72,7 +72,7 @@ export const CUSTOMER_RECEIPT_ERROR_FIELDS: Record<string, FieldErrorRule<Custom
     message:
       "This is more than the invoice still owes — it may have been paid in the meantime. Reload to see the balance.",
   },
-  "SALES.INVOICE_NOT_FOUND": {
+  "SALES.SALES_INVOICE_NOT_FOUND": {
     field: "amount",
     message: "The invoice being paid was not found or is not available to you.",
   },

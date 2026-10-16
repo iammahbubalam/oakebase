@@ -4,6 +4,7 @@ import { batchesKeys } from "../batches/keys";
 import { transfersKeys } from "./keys";
 import {
   toDispatchRequest,
+  toMoveNowRequest,
   toOpenTransferRequest,
   toReceiveRequest,
   type DispatchFormValues,
@@ -12,6 +13,9 @@ import {
 } from "./schemas";
 
 /** Everything a transfer can change: the list and detail, the balances, the ledger and batch quantities. */
+/** Someone else acted first: a request already sent or refused, a shipment already received. */
+const ALREADY_ACTED = ["INVENTORY.TRANSFER_NOT_REQUESTED", "INVENTORY.TRANSFER_NOT_DISPATCHED"] as const;
+
 function afterTransfer(organizationId: string) {
   return () => [
     transfersKeys.all(organizationId),
@@ -36,6 +40,21 @@ export function useOpenTransfer(organizationId: string, timeZone: string | null)
   });
 }
 
+/** Move stock between two of the person's own places in one step (`POST /inventory/transfers`): it leaves and arrives at once. */
+export function useMoveStockNow(organizationId: string, timeZone: string | null) {
+  return useApiMutation({
+    call: (values: OpenTransferFormValues, { idempotencyKey }) =>
+      unwrap(
+        api.POST("/api/v1/inventory/transfers", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: toMoveNowRequest(values, timeZone),
+        }),
+      ),
+    invalidates: afterTransfer(organizationId),
+    refresh: true,
+  });
+}
+
 export function useDispatchTransfer(organizationId: string, id: string, timeZone: string | null) {
   return useApiMutation({
     call: (values: DispatchFormValues, { idempotencyKey }) =>
@@ -47,6 +66,7 @@ export function useDispatchTransfer(organizationId: string, id: string, timeZone
       ),
     invalidates: afterTransfer(organizationId),
     refresh: true,
+    alreadyDone: ALREADY_ACTED,
   });
 }
 
@@ -61,6 +81,7 @@ export function useReceiveTransfer(organizationId: string, id: string, timeZone:
       ),
     invalidates: afterTransfer(organizationId),
     refresh: true,
+    alreadyDone: ALREADY_ACTED,
   });
 }
 
@@ -79,5 +100,6 @@ export function useEndTransfer(organizationId: string, id: string) {
       ),
     invalidates: afterTransfer(organizationId),
     refresh: true,
+    alreadyDone: ALREADY_ACTED,
   });
 }
