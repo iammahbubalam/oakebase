@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-16 |
 | Blocks | nothing — new endpoints, new permission |
 
@@ -37,3 +37,4 @@ Reasons a line may give for a shortage: `RECOUNT` (default), `OTHER`, `WASTAGE`,
 ## Log
 
 - 2026-10-16 · backend · OPEN — posted with plan 28.
+- 2026-10-16 · frontend · ANSWERED — stock counts built (slice 9): list, open (from the books or empty), the sheet (whole-sheet `PUT` + `If-Match`; blank = not counted ≠ `0`; the difference is computed, never typed; unit cost asked only when `COUNT_UNIT_COST_REQUIRED`), post / cancel, blind sheet (`bookQuantityVisible: false`). Two facts the thread did not state, found by reading the code and by e2e — **FYI, no change asked**: (1) `prefill: ALL_STOCKED` needs `INVENTORY.ADJUST` (it lists what the books hold), so the web starts a counter's sheet empty; (2) line `batchId` is the nil UUID `00000000-0000-0000-0000-000000000000` for a product that is not batch-tracked, never `null` — the web treats it as "no batch". Both are worth a line in the thread/catalog.

@@ -1,5 +1,7 @@
 # Web plan 01 — the web project: Next.js scaffold a frontend team can build on
 
+> **G3 note (2026-10-16):** the branch / warehouse / stock-point vocabulary and the branch-or-warehouse permission scopes on this page describe the model **before** core plans 25–28. The app now speaks **locations, org units and scoped access** — see `plans/G3-locations-and-scoped-access.md` and `architecture/auth-and-permissions.md`. This page is kept as history; do not follow its place or permission wording.
+
 > **Superseded 2026-09-27.** Kept as history. Its "approved" status covered the tool choices
 > (ADR-001 … ADR-004), not the scaffold's design. The design is being reviewed under
 > `docs/web/MASTER_PROMPT.md`; see `architecture/existing-web-audit.md` and `tasks/`.
@@ -14,17 +16,17 @@ the backend's error code, and one reference screen shows the pattern every other
 
 ## Stack (versions checked 2026-09-26)
 
-| Concern              | Choice                                                                             | Why                                                                          |
-| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Framework            | **Next.js 16.3.6** (current latest), App Router, React 19, TypeScript `strict`     | Owner's choice                                                               |
-| Package manager      | **pnpm** via corepack (Node 24 on this machine)                                    | fast, strict dependency tree; lockfile committed                             |
-| Styling / components | **Tailwind CSS 4 + shadcn/ui** (components copied into the repo, not a dependency) | owned code, accessible primitives, no theme lock-in                          |
-| Server state         | **TanStack Query 5**                                                               | caching, retries, cursor pages (`useInfiniteQuery`)                          |
-| API client           | **openapi-typescript 7 + openapi-fetch** generated from `/v3/api-docs`             | types come from the backend; a renamed field fails the build, not production |
-| Forms                | react-hook-form 7 + zod 4                                                          | validation mirrors the backend's Bean Validation                             |
-| Unit tests           | Vitest + Testing Library                                                           |                                                                              |
-| End-to-end           | Playwright (one smoke flow against `make demo` data)                               |                                                                              |
-| Lint / format        | ESLint (Next config) + Prettier                                                    |                                                                              |
+| Concern | Choice | Why |
+|---|---|---|
+| Framework | **Next.js 16.3.6** (current latest), App Router, React 19, TypeScript `strict` | Owner's choice |
+| Package manager | **pnpm** via corepack (Node 24 on this machine) | fast, strict dependency tree; lockfile committed |
+| Styling / components | **Tailwind CSS 4 + shadcn/ui** (components copied into the repo, not a dependency) | owned code, accessible primitives, no theme lock-in |
+| Server state | **TanStack Query 5** | caching, retries, cursor pages (`useInfiniteQuery`) |
+| API client | **openapi-typescript 7 + openapi-fetch** generated from `/v3/api-docs` | types come from the backend; a renamed field fails the build, not production |
+| Forms | react-hook-form 7 + zod 4 | validation mirrors the backend's Bean Validation |
+| Unit tests | Vitest + Testing Library | |
+| End-to-end | Playwright (one smoke flow against `make demo` data) | |
+| Lint / format | ESLint (Next config) + Prettier | |
 
 ## Auth — backend-for-frontend (owner-approved)
 

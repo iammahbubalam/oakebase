@@ -8,36 +8,36 @@ permission and scope. **If this file and the code disagree, the code wins** — 
 
 ## Summary
 
-|                   |                                                                                                                                                                                                                               |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Operations        | **183** in 10 modules; every one has a unique `operationId` and a module tag                                                                                                                                                  |
-| Lists             | **26** cursor lists `{items, nextCursor}`; the rest are bounded by a parent (addresses, contacts, conversions, variants, assignments, sessions, fiscal years, organizations, branches, warehouses, statements, trial balance) |
-| `Idempotency-Key` | **required** on 25 document writes (428 without it); **accepted** on 22 master-data creates                                                                                                                                   |
-| `If-Match`        | **required** on 17 master-data `PUT`s (428 without it, 412 when stale)                                                                                                                                                        |
-| Truth check       | 2026-09-28: every `GET` (68) called against the demo company on a running backend; **1 626 JSON values compared with the schema — 1 mismatch** (G-1 below)                                                                    |
+| | |
+|---|---|
+| Operations | **183** in 10 modules; every one has a unique `operationId` and a module tag |
+| Lists | **26** cursor lists `{items, nextCursor}`; the rest are bounded by a parent (addresses, contacts, conversions, variants, assignments, sessions, fiscal years, organizations, branches, warehouses, statements, trial balance) |
+| `Idempotency-Key` | **required** on 25 document writes (428 without it); **accepted** on 22 master-data creates |
+| `If-Match` | **required** on 17 master-data `PUT`s (428 without it, 412 when stale) |
+| Truth check | 2026-09-28: every `GET` (68) called against the demo company on a running backend; **1 626 JSON values compared with the schema — 1 mismatch** (G-1 below) |
 
 ## Conventions the whole API follows (verified)
 
-| Topic               | What the backend does                                                                                                                                                                                                                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base path, commands | `/api/v1/…`; state changes are `POST /{id}/<verb>`, never `PATCH status`                                                                                                                                                                                                                                                               |
-| Auth                | `Authorization: Bearer <access JWT>` (15 min). Refresh tokens rotate; a just-rotated token may be retried for **30 s** from the same device while its successor is unused (plan 19f.2) — reuse after that still revokes the family. `X-Device-Id` on login/refresh                                                                     |
-| Who am I            | `GET /api/v1/me` → `{id, type, displayName, superAdmin, organization:{id, code, name}, grants[], permissions[]}`                                                                                                                                                                                                                       |
-| Errors              | one `ErrorResponse {code, message, correlationId, timestamp, details[]}` documented on every operation for 400, 401, 403, 404, 409, 412, 422, 428, 429, 500, 503                                                                                                                                                                       |
-| Status codes        | creates `201`, commands `200`, empty bodies `204` — as documented                                                                                                                                                                                                                                                                      |
-| Nullability         | OpenAPI **3.1**: nullable fields are `type: [T, "null"]`, always-present fields are `required` — the generated types say `string \| null` where the backend can send `null`                                                                                                                                                            |
-| Money / quantity    | **decimal strings** (`"375.0000"`, `type: string, format: decimal`, pattern `^-?[0-9]+(\.[0-9]+)?$`); requests accept string or number (plan 19f.1)                                                                                                                                                                                    |
-| Names               | documents carry `customerCode/Name`, `supplierCode/Name`, `warehouseCode`, `branchCode`; lines `productCode/Name`, `uomCode`; assignments `roleCode/Name`, `scopeCode/Name` — resolved in batches by the backend                                                                                                                       |
-| Search              | `?q=` on products, customers, suppliers (code prefix or name contains, case-insensitive)                                                                                                                                                                                                                                               |
-| Warehouse staff     | sales orders, deliveries, goods receipts, direct purchases are readable with `READ` at the **document's warehouse**; their lists take `?warehouseId=`. Purchase orders: `READ` at any warehouse of the organization. Money documents (invoices, receipts, payments, statements, prices, templates) stay organization-only (plan 19f.3) |
-| Out of scope        | 404 with the same code as a missing id; lists out of scope return an empty page                                                                                                                                                                                                                                                        |
-| Pagination          | `?cursor=&limit=` (50 default, 200 max); opaque cursor; foreign/garbled → 400 `COMMON.INVALID_CURSOR`; no total count                                                                                                                                                                                                                  |
-| Correlation         | `X-Correlation-Id` accepted and returned; also in every error body                                                                                                                                                                                                                                                                     |
+| Topic | What the backend does |
+|---|---|
+| Base path, commands | `/api/v1/…`; state changes are `POST /{id}/<verb>`, never `PATCH status` |
+| Auth | `Authorization: Bearer <access JWT>` (15 min). Refresh tokens rotate; a just-rotated token may be retried for **30 s** from the same device while its successor is unused (plan 19f.2) — reuse after that still revokes the family. `X-Device-Id` on login/refresh |
+| Who am I | `GET /api/v1/me` → `{id, type, displayName, superAdmin, organization:{id, code, name}, grants[], permissions[]}` |
+| Errors | one `ErrorResponse {code, message, correlationId, timestamp, details[]}` documented on every operation for 400, 401, 403, 404, 409, 412, 422, 428, 429, 500, 503 |
+| Status codes | creates `201`, commands `200`, empty bodies `204` — as documented |
+| Nullability | OpenAPI **3.1**: nullable fields are `type: [T, "null"]`, always-present fields are `required` — the generated types say `string \| null` where the backend can send `null` |
+| Money / quantity | **decimal strings** (`"375.0000"`, `type: string, format: decimal`, pattern `^-?[0-9]+(\.[0-9]+)?$`); requests accept string or number (plan 19f.1) |
+| Names | documents carry `customerCode/Name`, `supplierCode/Name`, `warehouseCode`, `branchCode`; lines `productCode/Name`, `uomCode`; assignments `roleCode/Name`, `scopeCode/Name` — resolved in batches by the backend |
+| Search | `?q=` on products, customers, suppliers (code prefix or name contains, case-insensitive) |
+| Warehouse staff | sales orders, deliveries, goods receipts, direct purchases are readable with `READ` at the **document's warehouse**; their lists take `?warehouseId=`. Purchase orders: `READ` at any warehouse of the organization. Money documents (invoices, receipts, payments, statements, prices, templates) stay organization-only (plan 19f.3) |
+| Out of scope | 404 with the same code as a missing id; lists out of scope return an empty page |
+| Pagination | `?cursor=&limit=` (50 default, 200 max); opaque cursor; foreign/garbled → 400 `COMMON.INVALID_CURSOR`; no total count |
+| Correlation | `X-Correlation-Id` accepted and returned; also in every error body |
 
 ## Open gaps
 
-| #   | Finding                                                                  | Evidence                                                               | Effect                                                                                        |
-| --- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| # | Finding | Evidence | Effect |
+|---|---|---|---|
 | G-1 | `AccountBalanceView.asOf` is `null` at runtime but not declared nullable | truth check, `GET /api/v1/ledger/accounts/{id}/balance` without `asOf` | Only field in 1 626 that lies. Mapper treats it as nullable; carried to the backend as Q-B10. |
 
 **Closed by core plans 18 and 19 (2026-09-27/28)** — the gaps the Phase 1 audit found: document
@@ -50,7 +50,7 @@ strings (Q-B06), refresh grace window (Q-B09), warehouse-scoped reads.
 
 **Permission @ scope** lists the permission(s) the call checks and every scope it checks them at —
 read visibility and the action together (e.g. "`SALES.MANAGE` @ organization or warehouse" means
-the order is _readable_ at its warehouse, and _cancelling_ needs `MANAGE` at the organization).
+the order is *readable* at its warehouse, and *cancelling* needs `MANAGE` at the organization).
 "(filters)" means a list quietly returns only what the caller may see. The exact pairing for a
 button is written in the feature's `policies.ts` after reading the service.
 

@@ -1,5 +1,7 @@
 # Plan D1 — Purchasing: create a purchase order, receive goods, and the flow between them
 
+> **G3 note (2026-10-16):** the branch / warehouse / stock-point vocabulary and the branch-or-warehouse permission scopes on this page describe the model **before** core plans 25–28. The app now speaks **locations, org units and scoped access** — see `plans/G3-locations-and-scoped-access.md` and `architecture/auth-and-permissions.md`. This page is kept as history; do not follow its place or permission wording.
+
 Status: **BUILT 2026-10-10 (awaiting hand check)** — approved by the owner's "continue with the plan … industry grade, easy to use, go with the flow"
 (2026-10-10)** — built in this order, reviewed by the owner by hand. Closes W-054 and W-055; sets up D2
 (invoice, payment). Audit reference: `../audit-2026-10-10.md` (P-14, P-15).
@@ -33,7 +35,6 @@ Every step offers the next one as the primary button on the page where the user 
 ## Scope
 
 In:
-
 - `Purchase orders` list: **New purchase order** button (needs `PURCHASING.MANAGE` at the organization).
 - **Create PO** page `/purchasing/orders/new`: supplier picker, branch, date/time, memo, product lines (picker, unit shown,
   quantity, unit cost, live line total), live order total, remove line, add line. Saves as DRAFT.
@@ -76,15 +77,15 @@ Unit: PO commands vs the backend table; PO and receive schemas (positive quantit
 the instant in the organization's zone and `uomId` from the product); `openLines`/`remainingQuantity` with decimals that break floats;
 OptionPicker behaviour (typing selects, unknown text clears, keyboard). Component: PO form (totals update, body sent, double click =
 one request, backend refusal shown, input kept); receive form (pre-fill, zero lines skipped, over-receipt blocked, batch fields only for
-tracked products). e2e (real backend, own organization): create PO through the form → approve → receive part → PO shows _Partially
-received_ and the receipt exists; then receive the rest → _Received_; over-receipt refused; a warehouse-only user cannot create a PO.
+tracked products). e2e (real backend, own organization): create PO through the form → approve → receive part → PO shows *Partially
+received* and the receipt exists; then receive the rest → *Received*; over-receipt refused; a warehouse-only user cannot create a PO.
 
 ## How the owner verifies by hand
 
-1. _Purchasing → Purchase orders → New purchase order_: pick a supplier by typing, add two product lines by typing the code, watch the total, _Save draft_.
-2. On the order page click **Approve**, then **Receive goods**: the lines are pre-filled with the open quantities; lower one, _Receive goods_.
-3. The order now says _Partially received_; click **Receive goods** again — only the rest is offered; a quantity above it is refused.
-4. _Purchasing → Goods receipts → Receive goods_ shows the orders still waiting; open one.
+1. *Purchasing → Purchase orders → New purchase order*: pick a supplier by typing, add two product lines by typing the code, watch the total, *Save draft*.
+2. On the order page click **Approve**, then **Receive goods**: the lines are pre-filled with the open quantities; lower one, *Receive goods*.
+3. The order now says *Partially received*; click **Receive goods** again — only the rest is offered; a quantity above it is refused.
+4. *Purchasing → Goods receipts → Receive goods* shows the orders still waiting; open one.
 5. Phone width (390 px): the lines stack, no sideways scroll.
 
 ## Open questions

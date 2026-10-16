@@ -1,5 +1,7 @@
 # Plan D3 — Sales: create a sales order, price its lines, confirm
 
+> **G3 note (2026-10-16):** the branch / warehouse / stock-point vocabulary and the branch-or-warehouse permission scopes on this page describe the model **before** core plans 25–28. The app now speaks **locations, org units and scoped access** — see `plans/G3-locations-and-scoped-access.md` and `architecture/auth-and-permissions.md`. This page is kept as history; do not follow its place or permission wording.
+
 Status: **BUILT 2026-10-10 (awaiting hand check)** — approved by the owner's "continue" after D2 (2026-10-10)**. Closes W-062 (audit P-18). Same UX principles as D1/D2.
 Out of scope: deliveries, sales invoices, customer receipts, quick sale (W-063…W-066, next plans), editing lines after creation (no endpoint).
 
@@ -44,5 +46,5 @@ price-line dialog (PUT with key, refusal shown). e2e: create the order through t
 
 ## Manual check
 
-1. _Sales → Sales orders → New sales order_: type a customer, add a product — the price appears with "Customer price" or "List price"; change quantity, watch the total; _Save draft_.
-2. On the order page, a line without a price says so; _Set price_; then _Confirm order_.
+1. *Sales → Sales orders → New sales order*: type a customer, add a product — the price appears with "Customer price" or "List price"; change quantity, watch the total; *Save draft*.
+2. On the order page, a line without a price says so; *Set price*; then *Confirm order*.

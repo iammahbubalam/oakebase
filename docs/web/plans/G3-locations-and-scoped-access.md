@@ -1,6 +1,6 @@
 # Plan G3 — adopt locations, org units and scoped access (core plans 25–28)
 
-**Status: IN PROGRESS 2026-10-16 — owner said "go" (and chose to fold G2 into G3 in place). Slices 1–2 of 10 are built (see §12–§13).**
+**Status: IN PROGRESS 2026-10-16 — owner said "go" (and chose to fold G2 into G3 in place). All ten slices are built and committed (see §12–§21).**
 Supersedes G2 (`G2-stock-points-adoption.md`). Sources: board threads B-003 (final contract), B-004, B-005, B-006, B-007;
 `docs/shared/ACCESS-AND-BUSINESS-GUIDE.md` (the specification, cited below as **Guide §n**);
 `docs/shared/WEB-ADOPTION-CHECKLIST.md` (cited as **Checklist §n**); the generated catalogs
@@ -611,3 +611,28 @@ New object `inventory/counts`: list (`/inventory/counts`, filters place + status
 - **Authority:** `COUNT` at the place opens/fills/cancels; **posting needs `COUNT` and `ADJUST`** (matrix tested, mutation-checked). The place list follows the two keys (permitted to count ∧ holds stock; disabled with the reason otherwise).
 - **Found by e2e:** the backend marks "no batch" with the nil UUID (never `null`) on every line of an untracked product — handled by `realBatchId` so a sheet never asks the person to name a batch that does not exist; a count's books figure is read _as of the count time_, so e2e opening stock is dated an hour earlier.
 - Tests: mappers/schemas (20), sheet (13: live difference, zero ≠ blank, reason only when short, blind, save with `If-Match`, post/cancel, cost reveal, stale, add product), form, detail; 5 mutation checks, all caught. e2e `stock-counts.spec.ts`: count with a shortage and an overage then posted (stock corrected), second post refused (409), blind counter (no books figure, cannot post, adds products herself).
+
+---
+
+## 21. Slice 10 — persona suite, parity, docs — and the definition of done
+
+- **`e2e/support/personas.ts`** builds the demo company's shape and people (guide §5) in a spec's own organization: Region Dhaka ▸ Area Gulshan ▸ Gulshan Branch ─ Gulshan Shop (+ back room), Dhaka Wholesale, Central Warehouse, Central DC (selling on), Region Chattogram ─ Chattogram Shop; the roles and users of `scripts/demo/load_demo.py`; a draft order and stock at every selling place.
+- **`e2e/personas.spec.ts`** (13 journeys): admin, wholesale manager, Gulshan shop manager, Chattogram counter, central storekeeper, Dhaka regional manager, DC desk, accountant — each with what they must do and the **negative case** (another place's document id ⇒ "Not found, or not available to you.", never "forbidden"), the menu, and `expectNoPermissionCodes` (no page shows a permission code). The DC case switches `SELL` off as admin and shows the capability notice (a capability, not a permission).
+- **`e2e/access-parity.spec.ts`**: for each of eight people and five operations at every place (`SALES.READ`, `INVENTORY.READ`, `SALES.SELL`, `INVENTORY.ADJUST`, `INVENTORY.TRANSFER_REQUEST`), `access()` on the real `/me` and structure is compared with what the API really does. Mutation-checked: breaking the org-unit chain fails it, naming the person, the permission and the place.
+- **Found by the persona suite and fixed:** `/users` and `/users/roles` had no read guard (a person without `USER_READ` saw the page and then a server refusal).
+- **No decision from the flat list:** `features/no-flat-permissions.test.ts` (nothing reads `session.permissions`/`me.permissions`; the `Session` type has none) — mutation-checked.
+- **Docs:** `auth-and-permissions.md` rewritten for the new model; HANDBOOK vocabulary and recipe R10; ADR-039…042; 42 historical plans/tasks/audits carry a "G3 note" (kept as history), W-036/W-037 marked OBSOLETE; threads B-003…B-007 answered, F-012 updated. (Docs are **not** run through prettier — it reflows every table; the earlier slice-2 docs commit did, and this commit restores those files.)
+
+**Definition of done (Checklist §5), with the evidence:**
+
+| Item | Evidence |
+|---|---|
+| grep gate for the old vocabulary | `grep -rnE "BRANCH|WAREHOUSE|stockPoint|StockPoint|branchId|warehouseId|/branches|/warehouses|/stock-points|costCenterId" web/src` outside `generated/` → empty |
+| `gen:api` / `gen:permissions` current | `pnpm check` runs both `--check` (51 permissions) |
+| `pnpm check` · `build` · `budget` · `e2e` | green at the slice-10 commit (see PROGRESS "Build") |
+| six `access.ts` cases + parity | `domain/access.test.ts` (24 incl. the six) · `e2e/access-parity.spec.ts` |
+| a persona e2e per §5 row with its negative case | `e2e/personas.spec.ts` |
+| nothing decided from the flat `permissions` | `features/no-flat-permissions.test.ts` |
+| every error code named in a screen exists | `features/error-codes.test.ts` (five stale codes found and fixed) |
+| 403/404 on an offered write refreshes once | `data/query/mutation.ts` + 5 tests; `alreadyDone` for "someone acted first" |
+| docs describe the new model; G2 superseded | §21 above; G2 header |

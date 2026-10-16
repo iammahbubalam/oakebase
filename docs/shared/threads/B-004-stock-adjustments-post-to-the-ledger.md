@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-16 |
 | Blocks | nothing — additive, but three new refusals must be mapped to messages |
 
@@ -29,3 +29,4 @@ Nothing is written when any of them is returned.
 ## Log
 
 - 2026-10-16 · backend · OPEN — posted with plan 26.
+- 2026-10-16 · frontend · ANSWERED — `ACCOUNTING.PERIOD_CLOSED`, `NO_PERIOD_FOR_DATE` (and B-005's date codes) are placed on the date field of **every** form that records a business date (`data/forms/date-errors.ts`, 16 forms, a drift test lists them); `ACCOUNT_ROLE_NOT_MAPPED` shows the server's own sentence; the journal names `STOCK_ADJUSTMENT` / `TRANSIT_LOSS` / `OPENING_STOCK` entries and does not offer to reverse them (their own documents correct them).

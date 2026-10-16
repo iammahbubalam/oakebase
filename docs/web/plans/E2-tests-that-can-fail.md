@@ -1,5 +1,7 @@
 # Plan E2 — Tests that fail when the code is broken (audit H-4, M-8)
 
+> **G3 note (2026-10-16):** the branch / warehouse / stock-point vocabulary and the branch-or-warehouse permission scopes on this page describe the model **before** core plans 25–28. The app now speaks **locations, org units and scoped access** — see `plans/G3-locations-and-scoped-access.md` and `architecture/auth-and-permissions.md`. This page is kept as history; do not follow its place or permission wording.
+
 Status: **BUILT 2026-10-11 (awaiting hand check)** — approved by the owner. Built as two table-driven files plus two guards instead of per-area files (one place to read, nothing to forget): `features/org-scope.test.ts`, `org-scope-guard.test.ts`, `mutation-invalidation.test.ts`. Findings while building: identity users/roles are scoped by the backend through the `organizationId` query (fine); customer/supplier address, contact and interaction sub-lists have no check of their own but sit behind their parent's check in the same render (allow-listed with the reason); goods receipts did not mark the purchase order list stale (fixed); `mySessionsKeys` was a raw `["me","sessions"]` key (now `globalKey`, closes L-2); a sleep in the order-form test replaced by waiting for the request (L-3). Source: `docs/web/audits/frontend-audit-2026-10-11.md`.
 
 ## Goal
@@ -22,7 +24,7 @@ place it exists — and a rule in the lint/test suite keeps new ones honest.
 
 - **Loader test, one table-driven file per area** (`features/<area>/loaders.org-scope.test.ts`): mock only `serverApi`
   (`@/data/api/server`) to answer `GET …/{id}` with a record of **another** organization; call every `load…Detail`
-  /chooser loader; expect an `ApiError` 404 with the module's own _not found_ code — the same code a nonexistent id gives
+  /chooser loader; expect an `ApiError` 404 with the module's own *not found* code — the same code a nonexistent id gives
   (rule 16: foreign and fake must look identical). A second case with the **same** organization returns the record, so the
   test cannot pass by always throwing.
 - **A guard test** (`features/org-scope-guard.test.ts`): reads every `*/loaders.ts`, finds each exported function that calls

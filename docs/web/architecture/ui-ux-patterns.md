@@ -37,7 +37,7 @@ default; **Edit** opens the form. Archived records show a clear "Archived" banne
 ### 4. Document with commands (sales order, purchase order, invoice)
 
 ```
-Header: number · status badge · customer/supplier · warehouse · business date (occurredAt, org timezone)
+Header: number · status badge · customer/supplier · place · business date (occurredAt, org timezone)
 Lines table (read-only once past DRAFT)
 Totals (displayed from backend values, never computed in JS — rule H7)
 Command bar: only the commands the backend offers for the current status AND the user may run
@@ -53,22 +53,22 @@ Related documents: deliveries, invoices, receipts, journal entries (when the bac
 
 ## States every async view defines (rule G3)
 
-| State                | Looks like                                                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Loading (first time) | skeleton the size of the content (`loading.tsx` or `<Suspense>` fallback)                                   |
-| Empty                | EmptyState with what "empty" means here and the primary action if allowed ("No products yet — New product") |
-| Error                | ErrorState with the message for its category, the `correlationId` when unexpected, and **Try again**        |
-| Success              | the content                                                                                                 |
-| Refreshing           | the content stays, a small spinner/"Updating…" near the title (rule G4)                                     |
-| No permission        | NoPermission: "You don't have access to this" — for a module the user cannot read at all                    |
+| State | Looks like |
+|---|---|
+| Loading (first time) | skeleton the size of the content (`loading.tsx` or `<Suspense>` fallback) |
+| Empty | EmptyState with what "empty" means here and the primary action if allowed ("No products yet — New product") |
+| Error | ErrorState with the message for its category, the `correlationId` when unexpected, and **Try again** |
+| Success | the content |
+| Refreshing | the content stays, a small spinner/"Updating…" near the title (rule G4) |
+| No permission | NoPermission: "You don't have access to this" — for a module the user cannot read at all |
 
 ## Confirmations
 
-| Action                                                                                                                                                        | Confirmation                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Archive / deactivate master data                                                                                                                              | light: a dialog naming the record; reversible by Activate                                                                                                                                 |
+| Action | Confirmation |
+|---|---|
+| Archive / deactivate master data | light: a dialog naming the record; reversible by Activate |
 | **Irreversible business commands** — confirm order, approve PO, post journal entry, record payment/receipt, deliver, receive goods, close period, **reverse** | a dialog that states the consequence in plain words ("This reserves stock and checks the customer's credit limit"), names the document, and has a verb button ("Confirm order"), not "OK" |
-| Delete of a child row (address, contact, conversion)                                                                                                          | a dialog naming what is deleted                                                                                                                                                           |
+| Delete of a child row (address, contact, conversion) | a dialog naming what is deleted |
 
 No "Are you sure?" on harmless actions (opening, filtering, saving a draft).
 
@@ -82,11 +82,11 @@ No "Are you sure?" on harmless actions (opening, filtering, saving a draft).
 
 Desktop-first ERP; phone-capable screens are quick sale, stock on hand, record delivery and receive goods (ADR-014):
 
-| Class   | Width       | Rule                                                                                            |
-| ------- | ----------- | ----------------------------------------------------------------------------------------------- |
-| Desktop | ≥ 1024 px   | full shell: sidebar + content                                                                   |
-| Tablet  | 640–1023 px | sidebar collapses to a sheet; tables scroll horizontally inside their card, never the page      |
-| Phone   | < 640 px    | only the ADR-014 screens are designed for it; others must not break (no horizontal page scroll) |
+| Class | Width | Rule |
+|---|---|---|
+| Desktop | ≥ 1024 px | full shell: sidebar + content |
+| Tablet | 640–1023 px | sidebar collapses to a sheet; tables scroll horizontally inside their card, never the page |
+| Phone | < 640 px | only the ADR-014 screens are designed for it; others must not break (no horizontal page scroll) |
 
 ## Dates, money, quantities
 
@@ -97,7 +97,7 @@ Desktop-first ERP; phone-capable screens are quick sale, stock on hand, record d
 
 ## Small master data: list + dialog (W-039)
 
-For records with a handful of fields (categories, units, tax codes; later branches, warehouses):
+For records with a handful of fields (categories, units, tax codes, locations, org units, location types):
 one list page; **New** and **Edit** open `FormDialog`; **Archive/Activate** are row actions through
 `LifecycleButton`. No separate create/edit pages — they would be heavier than the task. Records with
 many fields or sections (products, customers, documents) keep list → detail → edit pages.
@@ -106,13 +106,14 @@ many fields or sections (products, customers, documents) keep list → detail �
 
 Every form is the same five parts, so a new form is its fields and nothing else:
 
-| Part     | Where                                                                                                                                  | Owns                                                                                                                                           |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schema   | `features/<area>/<object>/schemas.ts` built from `data/forms/fields.ts` (`codeField`, `requiredText`, `optionalText`, `optionalEmail`) | client validation mirroring Bean Validation; `*_FORM_FIELDS`; `*_ERROR_FIELDS` (business codes → field, catalog wording)                       |
-| Submit   | `useSubmitForm({ form, submit, fields, errorFields, onSuccess })` (`data/forms/use-submit-form.ts`)                                    | clear → save → route the failure: 412 → `stale`; known code → its field (focused); `details[].field` → fields; rest → `formError` + `messages` |
-| Feedback | `<StaleBanner>`, `<FormError>`                                                                                                         | "someone else changed it" with the way to the latest; category message + reference                                                             |
-| Fields   | `<FormField>`, `<CodeInput>` / `<FixedCode>`, `<CheckboxField>`                                                                        | label, hint, error, `aria-*` wiring; codes editable only on create                                                                             |
-| End      | `<FormActions>`                                                                                                                        | Save (spinner, `aria-busy`, disabled while saving) + Cancel (button in dialogs, link on pages)                                                 |
+| Part | Where | Owns |
+|---|---|---|
+| Schema | `features/<area>/<object>/schemas.ts` built from `data/forms/fields.ts` (`codeField`, `requiredText`, `optionalText`, `optionalEmail`) | client validation mirroring Bean Validation; `*_FORM_FIELDS`; `*_ERROR_FIELDS` (business codes → field, catalog wording) |
+| Submit | `useSubmitForm({ form, submit, fields, errorFields, onSuccess })` (`data/forms/use-submit-form.ts`) | clear → save → route the failure: 412 → `stale`; known code → its field (focused); `details[].field` → fields; rest → `formError` + `messages` |
+| Feedback | `<StaleBanner>`, `<FormError>` | "someone else changed it" with the way to the latest; category message + reference |
+| Fields | `<FormField>`, `<CodeInput>` / `<FixedCode>`, `<CheckboxField>` | label, hint, error, `aria-*` wiring; codes editable only on create |
+| End | `<FormActions>` | Save (spinner, `aria-busy`, disabled while saving) + Cancel (button in dialogs, link on pages) |
 
 The user's input survives every failure. Small inline forms (set price, add conversion) use the
 same hook and keep their single inline button.
+

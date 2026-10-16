@@ -1,5 +1,7 @@
 # Plan D5 — Sales: invoice a delivery, record the customer's receipt
 
+> **G3 note (2026-10-16):** the branch / warehouse / stock-point vocabulary and the branch-or-warehouse permission scopes on this page describe the model **before** core plans 25–28. The app now speaks **locations, org units and scoped access** — see `plans/G3-locations-and-scoped-access.md` and `architecture/auth-and-permissions.md`. This page is kept as history; do not follow its place or permission wording.
+
 Status: **BUILT 2026-10-11 (awaiting hand check)** — approved by the owner's "continue" after D4 (2026-10-11)**. Closes W-064, W-065 and the invoices/receipts lists of W-070. Completes the order-to-cash chain
 (order → deliver → invoice → receipt) the way D2 completed the purchase chain. Same UX principles as D1–D4.
 
@@ -33,14 +35,14 @@ Out: reversing an invoice or receipt (corrections are reversing entries — a la
 ## Files
 
 `features/sales/invoices/` and `features/sales/receipts/` (keys, mappers, schemas, queries, loaders, mutations, components), routes `sales/invoices/{page,[id],new}` and `sales/receipts/{page,[id],new}`, `orders/policies.ts`
-(`canReadSalesFinance`, `canReceiveMoney`), hub cards, delivery page button, e2e `sales-flow.spec.ts` (order → deliver → invoice → receipt in two parts → _Paid_).
+(`canReadSalesFinance`, `canReceiveMoney`), hub cards, delivery page button, e2e `sales-flow.spec.ts` (order → deliver → invoice → receipt in two parts → *Paid*).
 
 ## Tests
 
 Unit: invoice schema (≤ delivered, ≥ 1 row, price format, request incl. explicit price), receipt schema (0/negative/over refused, request), open-receivables mapping, policies matrix additions. Component: invoice form, receipt form.
-e2e: the whole chain through the UI, ending with the invoice _Paid_ and "Nothing is waiting to be received".
+e2e: the whole chain through the UI, ending with the invoice *Paid* and "Nothing is waiting to be received".
 
 ## Manual check
 
-1. Open a delivery → **Record sales invoice** → _Record invoice_ → _Unpaid_ with the total.
-2. **Record receipt** → lower the amount → _Partially paid_ → receive the rest → _Paid_.
+1. Open a delivery → **Record sales invoice** → *Record invoice* → *Unpaid* with the total.
+2. **Record receipt** → lower the amount → *Partially paid* → receive the rest → *Paid*.

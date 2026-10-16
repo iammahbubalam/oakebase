@@ -1,5 +1,7 @@
 # Plan D2 — Purchasing: supplier invoice from a receipt, payment against an open document
 
+> **G3 note (2026-10-16):** the branch / warehouse / stock-point vocabulary and the branch-or-warehouse permission scopes on this page describe the model **before** core plans 25–28. The app now speaks **locations, org units and scoped access** — see `plans/G3-locations-and-scoped-access.md` and `architecture/auth-and-permissions.md`. This page is kept as history; do not follow its place or permission wording.
+
 Status: **BUILT 2026-10-10 (awaiting hand check)** — approved by the owner's "ok / continue" after D1 (2026-10-10)**. Closes W-056 and W-057 (audit P-10, P-16, P-17).
 Same UX principles as `D1-purchasing-create-flow.md` (one primary action, defaults do the work, no id typed, exact live totals,
 safe retry, phone-capable, no dead ends).
@@ -45,17 +47,17 @@ Invoices: `invoices/schemas.ts` (factory with per-row maximum, request builder, 
 · invoice detail button · invoices list button. Payments: `payments/schemas.ts` · `loaders.ts` (`loadPayableDocument`, `loadOpenPayables`) ·
 `components/payment-form.client.tsx` (rewrite) · `components/open-payables.tsx` · `mutations.ts` · route `payments/new/page.tsx` · buttons on invoice detail,
 direct purchase detail, payments list. Receipt detail: Record supplier invoice button. e2e: extend `purchasing-flow.spec.ts` (receipt → invoice → payment →
-invoice shows _Paid_).
+invoice shows *Paid*).
 
 ## Tests
 
 Unit: invoice schema (row maximum, ≥ 1 row billed, due ≥ invoice date, request body, exact totals), payment schema (0, negative, over outstanding refused;
 exact outstanding), open-payables filtering. Component: invoice form (pre-fill, empty row skipped, over quantity blocked, refusal on the right field), payment
-form (pre-filled amount, cannot exceed outstanding, request body). e2e: the second half of the chain through the UI, ending with the invoice _Paid_ and nothing
+form (pre-filled amount, cannot exceed outstanding, request body). e2e: the second half of the chain through the UI, ending with the invoice *Paid* and nothing
 left in "choose a document".
 
 ## Manual check
 
-1. Open a goods receipt → **Record supplier invoice** → fill the supplier's invoice number → _Save_ → the invoice page shows _Unpaid_ with the amount.
-2. **Record payment** → the amount is the whole outstanding; lower it to pay part → _Partially paid_; pay the rest → _Paid_ and no payment button.
-3. _Payments → Record payment_ lists only what is still open.
+1. Open a goods receipt → **Record supplier invoice** → fill the supplier's invoice number → *Save* → the invoice page shows *Unpaid* with the amount.
+2. **Record payment** → the amount is the whole outstanding; lower it to pay part → *Partially paid*; pay the rest → *Paid* and no payment button.
+3. *Payments → Record payment* lists only what is still open.

@@ -61,22 +61,22 @@ Read this whole file first. Then do **Phase 1 only** and stop.
 
 ### Backend behaviour the UI must honour (verify each in the code; if the code disagrees, the code wins — tell me)
 
-| Backend                                                                                              | UI consequence                                                                                 |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `/api/v1`; state changes are commands (`POST /sales-orders/{id}/confirm`)                            | Actions are command buttons; never edit a status field                                         |
-| Every POST takes `Idempotency-Key`; a replay returns the stored response                             | Create the key **once per user intent**, reuse it on every retry of that intent                |
-| Reads return `ETag`; updates need `If-Match`; stale → **412 `COMMON.VERSION_CONFLICT`**              | Keep the ETag; on 412 say "changed by someone else — reload"; never overwrite silently         |
-| Lists: `{items, nextCursor}`, `?cursor=&limit=` (50 default, 200 max), opaque cursor, no total       | "Load more"/infinite list; never build or parse a cursor; no page numbers                      |
-| Authorization = permission **and** scope, enforced by the backend                                    | UI only hides; one `can()` function; backend is the authority                                  |
-| Out of scope or missing → **404** with the same code; lists out of scope → empty                     | 404 = "not found or not yours"; never hint a record exists                                     |
+| Backend | UI consequence |
+|---|---|
+| `/api/v1`; state changes are commands (`POST /sales-orders/{id}/confirm`) | Actions are command buttons; never edit a status field |
+| Every POST takes `Idempotency-Key`; a replay returns the stored response | Create the key **once per user intent**, reuse it on every retry of that intent |
+| Reads return `ETag`; updates need `If-Match`; stale → **412 `COMMON.VERSION_CONFLICT`** | Keep the ETag; on 412 say "changed by someone else — reload"; never overwrite silently |
+| Lists: `{items, nextCursor}`, `?cursor=&limit=` (50 default, 200 max), opaque cursor, no total | "Load more"/infinite list; never build or parse a cursor; no page numbers |
+| Authorization = permission **and** scope, enforced by the backend | UI only hides; one `can()` function; backend is the authority |
+| Out of scope or missing → **404** with the same code; lists out of scope → empty | 404 = "not found or not yours"; never hint a record exists |
 | One error body `{code, message, correlationId, details[]}`; codes like `SALES.CREDIT_LIMIT_EXCEEDED` | Branch on `code`; show `correlationId` on unexpected errors (`docs/core/api/error-catalog.md`) |
-| Permission codes                                                                                     | Only those in `docs/core/api/permission-catalog.md`                                            |
-| Ledgers append-only; corrections are reversals                                                       | Posted documents: no edit, no delete; "Reverse" only where a reverse command exists            |
-| Master data archived/activated                                                                       | "Archive"/"Activate", never "Delete"                                                           |
-| Money `NUMERIC(19,4)`, quantity `NUMERIC(19,6)`                                                      | No money arithmetic in JS `number`; display backend values                                     |
-| `occurredAt` (business time) ≠ `createdAt` (entry time)                                              | Forms ask business date/time; show in the organization's timezone                              |
-| New organization gets its chart of accounts + current fiscal year automatically                      | No "set up accounts" step                                                                      |
-| Migration V3 seeds one organization "Main Organization" (`MAIN`)                                     | Not a blank system on first run                                                                |
+| Permission codes | Only those in `docs/core/api/permission-catalog.md` |
+| Ledgers append-only; corrections are reversals | Posted documents: no edit, no delete; "Reverse" only where a reverse command exists |
+| Master data archived/activated | "Archive"/"Activate", never "Delete" |
+| Money `NUMERIC(19,4)`, quantity `NUMERIC(19,6)` | No money arithmetic in JS `number`; display backend values |
+| `occurredAt` (business time) ≠ `createdAt` (entry time) | Forms ask business date/time; show in the organization's timezone |
+| New organization gets its chart of accounts + current fiscal year automatically | No "set up accounts" step |
+| Migration V3 seeds one organization "Main Organization" (`MAIN`) | Not a blank system on first run |
 
 ---
 
@@ -155,7 +155,6 @@ web/src/
 ```
 
 Requirements for the final structure:
-
 - **Dependency direction** (enforced by lint, not memory):
 
   ```
@@ -183,7 +182,7 @@ Produce `docs/web/architecture/server-client-boundary.md` containing a **decisio
 any engineer applies to every component, and apply it to the scaffold:
 
 1. **Default: Server Component.**
-2. Does _this_ component need state, effects, event handlers, browser APIs, or a client-only
+2. Does *this* component need state, effects, event handlers, browser APIs, or a client-only
    library? → make **only the smallest leaf** that needs it a Client Component. Never the page,
    never the layout.
 3. Does a client wrapper (dialog, tabs, collapsible) need to show server-rendered content? → pass
@@ -318,52 +317,29 @@ Every task file uses this template. Be specific — write "n/a — reason" rathe
 
 ```md
 # W-XXX — Title
-
-## Status BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | DEFERRED
-
-## System one of the eight
-
-## Objective one or two sentences
-
-## Context why now; what it unblocks
-
-## Scope bullet list
-
-## Non-goals bullet list
-
-## Depends on W-… (and why)
-
+## Status            BACKLOG | READY | IN_PROGRESS | BLOCKED | REVIEW | DONE | DEFERRED
+## System            one of the eight
+## Objective         one or two sentences
+## Context           why now; what it unblocks
+## Scope             bullet list
+## Non-goals         bullet list
+## Depends on        W-… (and why)
 ## Backend endpoints exact method + path + permission, from api-inventory.md
-
-## Business rules the backend rules this task must honour (cite code/docs)
-
-## Server / client which parts are server, which are client leaves, and why (§4 procedure)
-
-## Data flow reads, writes, query keys, invalidation, idempotency, ETag
-
-## States loading / empty / error / success / refreshing / no-permission
-
-## Security what could leak or be forged; how it is prevented
-
-## Performance requests, JS added, streaming, anything to measure
-
-## Accessibility keyboard, focus, labels, announcements
-
-## Files to add / change
-
-## Acceptance measurable criteria
-
-## Tests what, at which level, and why that level
-
-## Manual check exact browser steps for the owner (URL, clicks, expected result)
-
+## Business rules    the backend rules this task must honour (cite code/docs)
+## Server / client   which parts are server, which are client leaves, and why (§4 procedure)
+## Data flow         reads, writes, query keys, invalidation, idempotency, ETag
+## States            loading / empty / error / success / refreshing / no-permission
+## Security          what could leak or be forged; how it is prevented
+## Performance       requests, JS added, streaming, anything to measure
+## Accessibility     keyboard, focus, labels, announcements
+## Files             to add / change
+## Acceptance        measurable criteria
+## Tests             what, at which level, and why that level
+## Manual check      exact browser steps for the owner (URL, clicks, expected result)
 ## Risks
-
-## Open questions link to Q-… in open-questions.md
-
-## Definition of done checks pass + owner verified by hand + docs updated
-
-## Completion notes filled in at the end: what actually changed, surprises
+## Open questions    link to Q-… in open-questions.md
+## Definition of done  checks pass + owner verified by hand + docs updated
+## Completion notes  filled in at the end: what actually changed, surprises
 ```
 
 Rules: never start a task whose dependencies are not DONE (unless documented); never mark DONE

@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-16 |
 | Blocks | nothing — additive; two new 422 codes to map |
 
@@ -31,3 +31,4 @@ Map the two codes to the date field's error text; do not clamp the date in the c
 ## Log
 
 - 2026-10-16 · backend · OPEN - posted with plan 27.
+- 2026-10-16 · frontend · ANSWERED — `COMMON.DATE_TOO_FAR_AHEAD` / `DATE_TOO_FAR_BACK` shown at the date field in plain words, never clamped or corrected in the browser (slice 3; same table as B-004). e2e: a far-future adjustment and a far-future journal entry are refused on the field.

@@ -48,3 +48,4 @@ The web treats "chain incomplete" as `unknown` and offers the action, letting th
 ## Log
 
 - 2026-10-16 · frontend · OPEN — found while verifying the structure lists for plan G3 (`docs/web/plans/G3-locations-and-scoped-access.md` §1, Q-B1).
+- 2026-10-16 · frontend · UPDATED — measured in the persona suite: with `LOOKUPS` (the guide's own remedy) every person resolves their reach exactly (no `unknown`), and the parity suite agrees with the server for all eight. Without it, the web degrades safely: each list loads on its own (a shop manager reads places but not org units), a check that needs the missing half is offered and the server answers, and place pickers fall back to the stock picker (`GET /inventory/locations`). Still a real gap for a person holding *only* location-level permissions (no names for ledger rows, no tree) — unchanged, not blocking.
