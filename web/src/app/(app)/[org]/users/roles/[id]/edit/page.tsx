@@ -6,7 +6,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { RoleForm } from "@/features/identity";
-import { canManageRoles, loadRole } from "@/features/identity/server";
+import { canManageRoles, grantablePermissions, loadRole } from "@/features/identity/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Edit role" };
@@ -31,5 +31,12 @@ export default async function EditRoleRoute({ params }: PageProps<"/[org]/users/
     redirect(orgPath(organization.slug, `/users/roles/${role.id}`));
   }
 
-  return <RoleForm organizationId={organization.id} orgSlug={organization.slug} initial={role} />;
+  return (
+    <RoleForm
+      organizationId={organization.id}
+      orgSlug={organization.slug}
+      initial={role}
+      grantable={grantablePermissions(session, organization.id)}
+    />
+  );
 }

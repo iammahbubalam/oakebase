@@ -26,11 +26,11 @@ export const ROLE_ERROR_FIELDS: Record<string, FieldErrorRule<RoleFormValues>> =
   },
   "IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS": {
     field: "permissions",
-    message: "You cannot grant permissions that you do not hold.",
+    message: "You can only put permissions in a role that you hold yourself.",
   },
   "IDENTITY.PERMISSIONS_RESTRICTED": {
     field: "permissions",
-    message: "Identity permissions can only be granted by super administrators.",
+    message: "Only the system owner can give access-management permissions.",
   },
   "IDENTITY.ROLE_EMPTY": {
     field: "permissions",
@@ -73,7 +73,11 @@ export const ASSIGN_ROLE_ERROR_FIELDS: Record<string, FieldErrorRule<AssignRoleF
   },
   "IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS": {
     field: "roleId",
-    message: "You cannot assign a role with permissions that you do not hold.",
+    message: "You can only give a role whose permissions you hold at that place.",
+  },
+  "IDENTITY.PERMISSIONS_RESTRICTED": {
+    field: "roleId",
+    message: "Only the system owner can give access-management permissions.",
   },
   "IDENTITY.SCOPE_NOT_FOUND": {
     field: "scopeId",
@@ -81,7 +85,7 @@ export const ASSIGN_ROLE_ERROR_FIELDS: Record<string, FieldErrorRule<AssignRoleF
   },
   "IDENTITY.CANNOT_ASSIGN_TO_SELF": {
     field: "roleId",
-    message: "You cannot assign roles to yourself.",
+    message: "Another administrator has to assign this role — it keeps who granted it on record.",
   },
 };
 

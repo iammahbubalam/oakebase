@@ -73,6 +73,7 @@ describe("UserAssignments", () => {
         roles={sampleRoles}
         locations={sampleLocations}
         orgUnits={sampleOrgUnits}
+        canOrganization={true}
         canAssign={true}
       />,
     );
@@ -91,6 +92,7 @@ describe("UserAssignments", () => {
         roles={sampleRoles}
         locations={sampleLocations}
         orgUnits={sampleOrgUnits}
+        canOrganization={true}
         canAssign={true}
       />,
     );
@@ -112,6 +114,7 @@ describe("UserAssignments", () => {
         roles={sampleRoles}
         locations={sampleLocations}
         orgUnits={sampleOrgUnits}
+        canOrganization={true}
         canAssign={true}
       />,
     );
@@ -145,6 +148,7 @@ describe("AssignRoleForm", () => {
         roles={sampleRoles}
         locations={sampleLocations}
         orgUnits={sampleOrgUnits}
+        canOrganization={true}
         onDone={onDone}
       />,
     );
@@ -169,5 +173,71 @@ describe("AssignRoleForm", () => {
     });
     expect(success).toHaveBeenCalledWith("Role assigned");
     expect(onDone).toHaveBeenCalled();
+  });
+});
+
+describe("AssignRoleForm — only where this person may grant", () => {
+  afterEach(() => {
+    cleanup();
+    POST.mockReset();
+  });
+  const scopeOptions = () =>
+    Array.from((screen.getByLabelText(/^Scope type/) as HTMLSelectElement).options).map((o) => o.value);
+
+  it("without ROLE_ASSIGN over the organization, the organization is not offered and the form starts on what is", () => {
+    wrap(
+      <AssignRoleForm
+        organizationId="o1"
+        accountId="u1"
+        roles={sampleRoles}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
+        canOrganization={false}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(scopeOptions()).toEqual(["ORG_UNIT", "LOCATION"]);
+    expect((screen.getByLabelText(/^Scope type/) as HTMLSelectElement).value).toBe("ORG_UNIT");
+  });
+
+  it("a shop manager sees only Location; a kind of scope with nothing to choose is not offered", () => {
+    wrap(
+      <AssignRoleForm
+        organizationId="o1"
+        accountId="u1"
+        roles={sampleRoles}
+        locations={sampleLocations}
+        orgUnits={[]}
+        canOrganization={false}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(scopeOptions()).toEqual(["LOCATION"]);
+  });
+
+  it.each([
+    [
+      "IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS",
+      403,
+      "You can only give a role whose permissions you hold at that place.",
+    ],
+    ["IDENTITY.CANNOT_ASSIGN_TO_SELF", 403, /Another administrator has to assign this role/],
+    ["IDENTITY.PERMISSIONS_RESTRICTED", 403, "Only the system owner can give access-management permissions."],
+  ])("%s is explained on the role field, never naming which permission", async (code, status, text) => {
+    POST.mockResolvedValue(reply(status, { code, message: "x", correlationId: "c" }));
+    wrap(
+      <AssignRoleForm
+        organizationId="o1"
+        accountId="u1"
+        roles={sampleRoles}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
+        canOrganization={true}
+        onDone={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText(/^Role/), { target: { value: "role-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Assign role" }));
+    expect(await screen.findByText(text)).toBeTruthy();
   });
 });

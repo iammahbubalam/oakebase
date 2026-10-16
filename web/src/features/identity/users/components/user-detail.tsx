@@ -23,6 +23,7 @@ export function UserDetail({
   assignments = [],
   roles = [],
   orgUnits = [],
+  canOrganization = false,
   locations = [],
 }: {
   user: UserRow;
@@ -35,6 +36,8 @@ export function UserDetail({
   assignments?: AssignmentRow[];
   roles?: { id: string; code: string; name: string }[];
   orgUnits?: LocationChoice[];
+  /** May the whole organization be chosen as the scope of a new assignment. */
+  canOrganization?: boolean;
   locations?: LocationChoice[];
 }) {
   const disabled = user.status === "DISABLED";
@@ -104,6 +107,7 @@ export function UserDetail({
           assignments={assignments}
           roles={roles}
           orgUnits={orgUnits}
+          canOrganization={canOrganization}
           locations={locations}
           canAssign={canAssign}
         />
