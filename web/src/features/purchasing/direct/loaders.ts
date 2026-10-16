@@ -2,7 +2,6 @@ import "server-only";
 import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
 import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
-import { loadLocationOptions } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
@@ -23,6 +22,7 @@ async function loadDirectPurchasesPage(
     | {
         supplierId?: string;
         locationId?: string;
+        orgUnitId?: string;
         from?: string;
         to?: string;
         paymentStatus?: PaymentStatusFilter;
@@ -38,6 +38,7 @@ async function loadDirectPurchasesPage(
           organizationId,
           supplierId: filters?.supplierId,
           locationId: filters?.locationId,
+          orgUnitId: filters?.orgUnitId,
           from: filters?.from,
           to: filters?.to,
           paymentStatus: paymentStatusQuery(filters?.paymentStatus),
@@ -55,6 +56,7 @@ export async function loadDirectPurchasesScreen(
   filters?: {
     supplierId?: string;
     locationId?: string;
+    orgUnitId?: string;
     from?: string;
     to?: string;
     paymentStatus?: PaymentStatusFilter;
@@ -87,13 +89,12 @@ export async function loadDirectPurchaseDetail(
   return { ...toDirectPurchaseDetail(view), baseUnits };
 }
 
-/** What the new-document form offers: every place, supplier and product, read whole. */
+/** What the new-document form offers: every supplier and product, read whole. */
 export async function loadDirectPurchaseReferences(organizationId: string) {
-  const [locations, suppliers, products, units] = await Promise.all([
-    loadLocationOptions(organizationId),
+  const [suppliers, products, units] = await Promise.all([
     loadSupplierOptions(organizationId),
     loadProductOptions(organizationId),
     loadUnitOptions(),
   ]);
-  return { locations, suppliers, products, units };
+  return { suppliers, products, units };
 }

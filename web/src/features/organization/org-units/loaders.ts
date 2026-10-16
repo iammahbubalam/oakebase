@@ -15,3 +15,13 @@ export async function loadOrgUnitsScreen(session: Session, organizationId: strin
   const { orgUnits } = await loadStructureViews(organizationId);
   return buildOrgUnitsScreen(session, organizationId, orgUnits);
 }
+
+/** Org unit names by id, for showing the unit stamped on a document or movement. Unreadable (no `ORG_UNIT_READ`) → empty: no name, never an id. */
+export async function loadOrgUnitNames(organizationId: string): Promise<Record<string, string>> {
+  try {
+    const { orgUnits } = await loadStructureViews(organizationId);
+    return Object.fromEntries(orgUnits.map((u) => [u.id, u.name]));
+  } catch {
+    return {};
+  }
+}

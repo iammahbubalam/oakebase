@@ -25,7 +25,7 @@ export function DirectPurchasesTable({
   timeZone: string | null;
   organizationId: string;
   orgSlug: string;
-  filters?: { supplierId?: string; locationId?: string; from?: string; to?: string };
+  filters?: { supplierId?: string; locationId?: string; orgUnitId?: string; from?: string; to?: string };
 }) {
   const list = useCursorList(
     directPurchasesKeys.list(organizationId, filters),

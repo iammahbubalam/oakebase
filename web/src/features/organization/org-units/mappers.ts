@@ -80,8 +80,21 @@ export function toOrgUnitRows(views: readonly OrgUnitView[]): OrgUnitRow[] {
   });
 }
 
+/** A list-filter's options: every unit the caller reads, in tree order (a filter by a unit covers everything beneath it). */
+export function orgUnitFilterOptions(units: readonly OrgUnitOption[]): { value: string; label: string }[] {
+  return units.map((u) => ({ value: u.id, label: u.label }));
+}
+
 /** `BRANCH` → "Branch": the business's own word, made readable. Display only — nothing branches on it. */
 export function kindLabel(kind: string): string {
   const text = kind.trim().toLowerCase().replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The name of the unit stamped on a record, when it is known and readable. */
+export function orgUnitNameOf(
+  names: Readonly<Record<string, string>>,
+  orgUnitId: string | null,
+): string | null {
+  return (orgUnitId && names[orgUnitId]) || null;
 }

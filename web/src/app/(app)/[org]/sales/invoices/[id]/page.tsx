@@ -9,6 +9,7 @@ import { SalesInvoiceDetailView } from "@/features/sales";
 import { canReadSalesFinance, canReceiveMoney, loadSalesInvoiceDetail } from "@/features/sales/server";
 import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
 import { Suspense } from "react";
+import { loadOrgUnitNames, orgUnitNameOf } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Sales invoice" };
 
@@ -26,9 +27,11 @@ export default async function SalesInvoiceRoute({ params }: PageProps<"/[org]/sa
   const invoice = await attempt(() => loadSalesInvoiceDetail(organization.id, id));
   if (!invoice.ok) return <ErrorState error={invoice.error} />;
 
+  const unitNames = await loadOrgUnitNames(organization.id);
   return (
     <>
       <SalesInvoiceDetailView
+        orgUnitName={orgUnitNameOf(unitNames, invoice.data.orgUnitId)}
         invoice={invoice.data}
         orgSlug={organization.slug}
         currency={organization.baseCurrency}

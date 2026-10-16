@@ -4,10 +4,12 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { locationChoices } from "@/features/organization/server";
+import { CapabilityNotice } from "@/components/patterns/capability-notice";
+import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
 import { DirectPurchaseForm } from "@/features/purchasing";
 import {
   canDirectPurchase,
+  RECEIVING_FIX,
   canDirectPurchaseAt,
   loadDirectPurchaseReferences,
 } from "@/features/purchasing/server";
@@ -29,15 +31,23 @@ export default async function NewDirectPurchaseRoute({
 
   const references = await attempt(() => loadDirectPurchaseReferences(organization.id));
   if (!references.ok) return <ErrorState error={references.error} />;
-  const { locations, suppliers, products, units } = references.data;
+  const { suppliers, products, units } = references.data;
   const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
   // Two keys (rule 18): only places the person may buy into; a place not set up to receive stays, disabled with the reason.
-  const places = locationChoices(locations, {
+  const places = await loadPlaceChoices(organization.id, {
     capability: "RECEIVE",
     notSetUp: "isn't set up to receive goods",
     permitted: (locationId) => canDirectPurchaseAt(session, organization.id, locationId),
   });
+  if (!hasUsablePlace(places)) {
+    return (
+      <>
+        <PageHeader title="Record direct purchase" />
+        <CapabilityNotice what="No place is set up to receive goods yet." fix={RECEIVING_FIX} />
+      </>
+    );
+  }
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader

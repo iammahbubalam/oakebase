@@ -10,10 +10,12 @@ import { loadWorkspace } from "@/data/session/workspace";
 import { todayDateString } from "@/domain/datetime";
 import { loadProductOptions } from "@/features/catalog/server";
 import { loadCustomer } from "@/features/customer/server";
-import { loadLocationOptions, locationChoices } from "@/features/organization/server";
+import { CapabilityNotice } from "@/components/patterns/capability-notice";
+import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
 import { StandingOrder, TemplateView } from "@/features/sales";
 import {
   canManageTemplatesAnywhere,
+  SELLING_FIX,
   canManageTemplatesAt,
   canReadSales,
   loadCustomerTemplates,
@@ -36,10 +38,18 @@ export default async function StandingOrderRoute({
   }
 
   const mayManageSomewhere = canManageTemplatesAnywhere(session, organization.id);
-  const [customer, templates, locations, products] = await Promise.all([
+  const [customer, templates, places, products] = await Promise.all([
     attempt(() => loadCustomer(organization.id, id)),
     attempt(() => loadCustomerTemplates(organization.id, id)),
-    mayManageSomewhere ? attempt(() => loadLocationOptions(organization.id)) : Promise.resolve(null),
+    mayManageSomewhere
+      ? attempt(() =>
+          loadPlaceChoices(organization.id, {
+            capability: "SELL",
+            notSetUp: "isn't set up to sell",
+            permitted: (locationId) => canManageTemplatesAt(session, organization.id, locationId),
+          }),
+        )
+      : Promise.resolve(null),
     mayManageSomewhere ? attempt(() => loadProductOptions(organization.id)) : Promise.resolve(null),
   ]);
   if (!customer.ok) return <ErrorState error={customer.error} />;
@@ -49,12 +59,9 @@ export default async function StandingOrderRoute({
   const canManage = live
     ? canManageTemplatesAt(session, organization.id, live.locationId)
     : mayManageSomewhere;
-  const references = locations?.ok && products?.ok ? { locations, products } : null;
-  const places = locationChoices(references?.locations.data ?? [], {
-    capability: "SELL",
-    notSetUp: "isn't set up to sell",
-    permitted: (locationId) => canManageTemplatesAt(session, organization.id, locationId),
-  });
+  const references = places?.ok && products?.ok ? { places: places.data, products: products.data } : null;
+  // A new standing order needs a place that can sell; when none can, say where to fix that (an existing one stays editable).
+  const noSellingPlace = !live && references !== null && !hasUsablePlace(references.places);
 
   return (
     <div className="space-y-6">
@@ -79,16 +86,17 @@ export default async function StandingOrderRoute({
         <ErrorState error={templates.error} />
       ) : canManage && !references ? (
         <ErrorState
-          error={(locations?.ok === false && locations.error) || (products?.ok === false && products.error)}
+          error={(places?.ok === false && places.error) || (products?.ok === false && products.error)}
         />
       ) : (
         <>
+          {noSellingPlace && <CapabilityNotice what="No place is set up to sell yet." fix={SELLING_FIX} />}
           <StandingOrder
             organizationId={organization.id}
             customerId={customer.data.id}
             today={todayDateString(organization.timezone)}
-            places={places}
-            products={references?.products.data ?? []}
+            places={references?.places ?? []}
+            products={references?.products ?? []}
             template={templates.data.live}
             canManage={canManage}
           />

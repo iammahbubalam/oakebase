@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toOrgUnitOptions, type OrgUnitView } from "./mappers";
+import { orgUnitFilterOptions, orgUnitNameOf, toOrgUnitOptions, type OrgUnitView } from "./mappers";
 
 const unit = (over: Partial<OrgUnitView>): OrgUnitView => ({
   id: "u",
@@ -34,5 +34,24 @@ describe("org units as options", () => {
     expect(
       toOrgUnitOptions([unit({ id: "a", parentOrgUnitId: "b" }), unit({ id: "b", parentOrgUnitId: "a" })]),
     ).toEqual([]);
+  });
+});
+
+describe("org unit names for stamped records", () => {
+  it("name the unit when it is known; nothing when none was stamped or the person cannot read units", () => {
+    expect(orgUnitNameOf({ u1: "North" }, "u1")).toBe("North");
+    expect(orgUnitNameOf({ u1: "North" }, null)).toBeNull();
+    expect(orgUnitNameOf({}, "u1")).toBeNull();
+  });
+
+  it("filter options come in tree order with the same wording as everywhere", () => {
+    const options = toOrgUnitOptions([
+      unit({ id: "a", name: "Area", code: "AR", parentOrgUnitId: "r" }),
+      unit({ id: "r", name: "Region", code: "RG" }),
+    ]);
+    expect(orgUnitFilterOptions(options)).toEqual([
+      { value: "r", label: "Region (RG)" },
+      { value: "a", label: "Area (AR)" },
+    ]);
   });
 });

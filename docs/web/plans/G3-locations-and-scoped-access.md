@@ -563,3 +563,14 @@ The request → send → receive screens were already in place (from G2, on loca
 - **Stale codes found and fixed by a new drift test** (`features/error-codes.test.ts` checks every code named in a `schemas.ts`/`mutations.ts` against `docs/core/api/error-catalog.md`): `TRANSFER_SAME_STOCK_POINT`, `STOCK_POINT_CANNOT_HOLD_STOCK` (transfers), `PURCHASING.DIRECT_PURCHASE_REQUIRES_ACTIVE_SUPPLIER`, `SALES.INVOICE_NOT_FOUND`, `SUPPLIER.PHONE_INVALID` — each had never matched anything, so the person saw a banner instead of the field.
 - Shortage is shown as "lost on the way / lost in transit" on the received transfer.
 - Tests: mappers, schemas (all three forms), form behaviour for each way in, detail (whose turn it is, short send, short count, refuse), mutation checks (5, all caught). e2e `transfers.spec.ts`: asked → sent short → counted short with both balances checked; refused; withdrawn; moved now.
+
+---
+
+## 16. Slice 5 — sales (and the shared parts purchasing reuses)
+
+- **One place loader for every document form** (`organization/locations/loaders.ts` → `loadPlaceChoices`): the two keys (permitted ∧ able; able-but-not-permitted never shown; permitted-but-unable disabled with the reason); when the structure cannot be read (F-012) the stock picker's places stand in. Used by the sales order, quick sale, standing order, goods receipt, direct purchase and adjustment forms.
+- **No place can sell / receive** → the page shows `CapabilityNotice` with the fix ("Switch selling on for a place under Organization → Locations…") instead of a dead form; never hidden when only the capability is missing.
+- **Lists narrow by place and by org unit** (the unit and everything beneath it): `PlaceFilters` on the six document lists (sales orders, deliveries, invoices, customer receipts, goods receipts, direct purchases); `orgUnitId` is in each list's URL schema.
+- **The responsible org unit is shown on every document** (stamped at recording; by name, only when the person can read org units).
+- `SALES.LOCATION_CANNOT_SELL`/`LOCATION_INACTIVE` map to the place field (slice 1); money documents are read and received at the document's place (slice 1).
+- e2e `sales-places.spec.ts`: no selling place → notice on both pages; a store that sells beside a warehouse that cannot (disabled with the reason, the store pre-chosen); the org unit shows on the order and narrows the list.

@@ -12,7 +12,7 @@ export {
   loadReceivableOrders,
   loadReceiveContext,
 } from "./receipts/loaders";
-export { canReceiveAt, canReceivePurchasing } from "./receipts/policies";
+export { RECEIVING_FIX, canReceiveAt, canReceivePurchasing } from "./receipts/policies";
 export {
   loadInvoiceContext,
   loadInvoiceableReceipts,

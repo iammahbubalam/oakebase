@@ -9,7 +9,6 @@ import { orgPath } from "@/lib/url/org-path";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PageHeader } from "@/components/patterns/page-header";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
-import { loadLocationOptions, locationFilterOptions } from "@/features/organization/server";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { parseSearchParams } from "@/lib/url/search-params";
@@ -20,6 +19,13 @@ import {
   loadSalesOrdersScreen,
   canSellAnywhere,
 } from "@/features/sales/server";
+import { PlaceFilters } from "@/components/patterns/place-filters";
+import {
+  loadLocationOptions,
+  loadOrgUnitOptions,
+  locationFilterOptions,
+  orgUnitFilterOptions,
+} from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Sales Orders" };
 
@@ -34,9 +40,10 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
   }
 
   const filters = parseSearchParams(SALES_ORDER_FILTERS, raw);
-  const [state, placeOptions] = await Promise.all([
+  const [state, placeOptions, unitOptions] = await Promise.all([
     attempt(() => loadSalesOrdersScreen(organization.id, filters)),
     attempt(() => loadLocationOptions(organization.id)),
+    attempt(() => loadOrgUnitOptions(organization.id)),
   ]);
 
   return (
@@ -72,11 +79,11 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
           value={filters.status}
           options={Object.entries(SO_STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
         />
-        <SelectFilter
-          label="Place"
-          param="locationId"
-          value={filters.locationId}
-          options={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
+        <PlaceFilters
+          places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
+          orgUnits={unitOptions.ok ? orgUnitFilterOptions(unitOptions.data) : []}
+          locationId={filters.locationId}
+          orgUnitId={filters.orgUnitId}
         />
       </FilterBar>
       {state.ok ? (

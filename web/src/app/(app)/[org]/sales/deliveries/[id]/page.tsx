@@ -9,6 +9,7 @@ import { DeliveryDetailView } from "@/features/sales";
 import { canInvoiceSales, canReadSales, canSellSales, loadDeliveryDetail } from "@/features/sales/server";
 import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
 import { Suspense } from "react";
+import { loadOrgUnitNames, orgUnitNameOf } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Delivery" };
 
@@ -27,9 +28,11 @@ export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/
   if (!loaded.ok) return <ErrorState error={loaded.error} />;
   const { delivery, reversal, baseUnits } = loaded.data;
 
+  const unitNames = await loadOrgUnitNames(organization.id);
   return (
     <>
       <DeliveryDetailView
+        orgUnitName={orgUnitNameOf(unitNames, delivery.orgUnitId)}
         delivery={delivery}
         reversal={reversal}
         baseUnits={baseUnits}

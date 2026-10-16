@@ -9,6 +9,7 @@ import { DirectPurchaseDetailView } from "@/features/purchasing";
 import { canReadPurchasing, loadDirectPurchaseDetail, canPayPurchasing } from "@/features/purchasing/server";
 import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
 import { Suspense } from "react";
+import { loadOrgUnitNames, orgUnitNameOf } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Direct Purchase Detail" };
 
@@ -28,9 +29,11 @@ export default async function DirectPurchaseDetailRoute({
   const directPurchase = await attempt(() => loadDirectPurchaseDetail(organization.id, id));
   if (!directPurchase.ok) return <ErrorState error={directPurchase.error} />;
 
+  const unitNames = await loadOrgUnitNames(organization.id);
   return (
     <>
       <DirectPurchaseDetailView
+        orgUnitName={orgUnitNameOf(unitNames, directPurchase.data.orgUnitId)}
         orgSlug={organization.slug}
         canPay={canPayPurchasing(session, organization.id)}
         currency={organization.baseCurrency}

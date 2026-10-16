@@ -23,6 +23,7 @@ export function GoodsReceiptsTable({
   orgSlug: string;
   filters?: {
     locationId?: string;
+    orgUnitId?: string;
     supplierId?: string;
     purchaseOrderId?: string;
     from?: string;

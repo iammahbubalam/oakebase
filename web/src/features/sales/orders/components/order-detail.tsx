@@ -34,6 +34,7 @@ export function SalesOrderDetailView({
   canManage,
   currency,
   timeZone,
+  orgUnitName = null,
 }: {
   order: WithBaseUnits<SalesOrderDetail>;
   organizationId: string;
@@ -42,6 +43,8 @@ export function SalesOrderDetailView({
   canManage: boolean;
   currency: string | null;
   timeZone: string | null;
+  /** The org unit responsible when it was recorded (stamped), by name; null when none or not readable. */
+  orgUnitName?: string | null;
 }) {
   const isDraft = order.status === "DRAFT";
   const unpriced = unpricedLineNumbers(order.lines);
@@ -98,6 +101,7 @@ export function SalesOrderDetailView({
             <DetailField label="Customer" value={order.customerName} />
             <DetailField label="Customer code" value={order.customerCode} mono />
             <DetailField label="Sold from" value={order.locationCode} />
+            {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}
             <DetailField
               label="Order date"
               value={<DateTimeText instant={order.occurredAt} timeZone={timeZone} />}

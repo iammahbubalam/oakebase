@@ -1,10 +1,12 @@
 import "server-only";
+import type { LocationChoice } from "@/components/patterns/location-options";
+import { serverApi, unwrap } from "@/data/api/server";
 import { loadStructureViews } from "@/data/session/structure";
-import type { Session } from "@/domain/access";
+import type { Capability, Session } from "@/domain/access";
 import { ApiError } from "@/data/api/errors";
 import { loadLocationTypes } from "../location-types/loaders";
 import { buildLocationsScreen, type LocationsScreen } from "./screen";
-import { toLocationOptions, type LocationOption } from "./mappers";
+import { locationChoices, toLocationOptions, type LocationOption } from "./mappers";
 
 /**
  * Every place the caller may read, in tree order (archived and the system in-transit place included: the structure screens
@@ -32,4 +34,24 @@ export async function loadLocationsScreen(
     }),
   ]);
   return buildLocationsScreen(session, organizationId, { ...structure, types });
+}
+
+/**
+ * The places for a "which place" select on a document form: the two keys (permitted ∧ able, disabled-with-reason when not able).
+ * The abilities come from the structure read; a person who holds roles only at places cannot read it (F-012), so then the places
+ * come from the stock picker instead (`GET /inventory/locations`: every place that holds stock which the person may see), with no
+ * ability information — the server still refuses a place that cannot do the thing, and the form shows that on the place field.
+ */
+export async function loadPlaceChoices(
+  organizationId: string,
+  rule: { capability: Capability; notSetUp: string; permitted: (locationId: string) => boolean },
+): Promise<LocationChoice[]> {
+  const options = await loadLocationOptions(organizationId).catch(() => []);
+  if (options.length > 0) return locationChoices(options, rule);
+  const picker = await unwrap(
+    serverApi.GET("/api/v1/inventory/locations", { params: { query: { organizationId } } }),
+  ).catch(() => []);
+  return picker
+    .filter((place) => rule.permitted(place.id))
+    .map((place) => ({ id: place.id, label: `${place.name} (${place.code})` }));
 }

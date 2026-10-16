@@ -14,6 +14,7 @@ import {
 } from "@/features/purchasing/server";
 import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
 import { Suspense } from "react";
+import { loadOrgUnitNames, orgUnitNameOf } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Goods Receipt Detail" };
 
@@ -34,9 +35,11 @@ export default async function GoodsReceiptDetailRoute({
   if (!loaded.ok) return <ErrorState error={loaded.error} />;
   const { receipt, reversal, baseUnits } = loaded.data;
 
+  const unitNames = await loadOrgUnitNames(organization.id);
   return (
     <>
       <GoodsReceiptDetailView
+        orgUnitName={orgUnitNameOf(unitNames, receipt.orgUnitId)}
         currency={organization.baseCurrency}
         timeZone={organization.timezone}
         receipt={receipt}

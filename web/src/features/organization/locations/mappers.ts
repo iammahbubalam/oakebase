@@ -78,6 +78,11 @@ export function selectableLocations(
   );
 }
 
+/** Whether any place in a form's list can actually be chosen (a disabled one cannot). */
+export function hasUsablePlace(choices: readonly LocationChoice[]): boolean {
+  return choices.some((choice) => choice.disabledReason === undefined);
+}
+
 /** A list-filter's options: every place the caller reaches except the system in-transit one, in tree order. */
 export function locationFilterOptions(
   options: readonly LocationOption[],

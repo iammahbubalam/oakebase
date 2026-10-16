@@ -5,7 +5,9 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { loadUnitOptions } from "@/features/catalog/server";
-import { locationChoices } from "@/features/organization/server";
+import { CapabilityNotice } from "@/components/patterns/capability-notice";
+import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
+import { SELLING_FIX } from "@/features/sales/server";
 import { SalesOrderForm } from "@/features/sales";
 import { canSellAnywhere, canSellSales, loadSalesOrderReferences } from "@/features/sales/server";
 
@@ -36,14 +38,22 @@ export default async function NewSalesOrderRoute({
       </>
     );
   }
-  const { customers, locations, products } = references.data;
+  const { customers, products } = references.data;
 
   // Two keys (rule 18): a place the person may not sell at is not listed; one not set up to sell is, disabled with the reason.
-  const places = locationChoices(locations, {
+  const places = await loadPlaceChoices(organization.id, {
     capability: "SELL",
     notSetUp: "isn't set up to sell",
     permitted: (locationId) => canSellSales(session, organization.id, locationId),
   });
+  if (!hasUsablePlace(places)) {
+    return (
+      <>
+        <PageHeader title="New sales order" />
+        <CapabilityNotice what="No place is set up to sell yet." fix={SELLING_FIX} />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader

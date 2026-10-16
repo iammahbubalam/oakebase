@@ -25,6 +25,7 @@ export function GoodsReceiptDetailView({
   canInvoice,
   currency,
   timeZone,
+  orgUnitName = null,
 }: {
   receipt: GoodsReceiptDetail;
   reversal: ReversalLink;
@@ -36,6 +37,8 @@ export function GoodsReceiptDetailView({
   canInvoice: boolean;
   currency: string | null;
   timeZone: string | null;
+  /** The org unit responsible when it was recorded (stamped), by name; null when none or not readable. */
+  orgUnitName?: string | null;
 }) {
   const isReversal = Boolean(receipt.reversalOfId);
   const isReversed = reversal.kind === "reversed";
@@ -84,6 +87,7 @@ export function GoodsReceiptDetailView({
             <DetailField label="Supplier" value={receipt.supplierName} />
             <DetailField label="GRN number" value={receipt.grnNo} mono />
             <DetailField label="Place" value={receipt.location.code} />
+            {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}
             <DetailField
               label="Purchase order"
               value={

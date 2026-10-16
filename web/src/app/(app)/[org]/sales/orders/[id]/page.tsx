@@ -7,6 +7,7 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { SalesOrderDetailView } from "@/features/sales";
 import { canManageSales, canReadSales, canSellSales, loadSalesOrderDetail } from "@/features/sales/server";
+import { loadOrgUnitNames, orgUnitNameOf } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Sales Order Detail" };
 
@@ -24,8 +25,10 @@ export default async function SalesOrderDetailRoute({ params }: PageProps<"/[org
   const order = await attempt(() => loadSalesOrderDetail(organization.id, id));
   if (!order.ok) return <ErrorState error={order.error} />;
 
+  const unitNames = await loadOrgUnitNames(organization.id);
   return (
     <SalesOrderDetailView
+      orgUnitName={orgUnitNameOf(unitNames, order.data.orgUnitId)}
       currency={organization.baseCurrency}
       timeZone={organization.timezone}
       order={order.data}

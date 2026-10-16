@@ -3,7 +3,6 @@ import { invoiceStatusQuery, type InvoiceStatusFilter } from "@/domain/invoice-s
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
 import { loadBaseUnitCodes, loadBaseUnitsOf, loadProductOptions } from "@/features/catalog/server";
-import { loadLocationOptions } from "@/features/organization/server";
 import { toPurchaseOrderDetail, toPurchaseOrderRow, type PurchaseOrderRow } from "../orders/mappers";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
@@ -23,6 +22,7 @@ async function loadGoodsReceiptsPage(
   filters:
     | {
         locationId?: string;
+        orgUnitId?: string;
         supplierId?: string;
         purchaseOrderId?: string;
         from?: string;
@@ -39,6 +39,7 @@ async function loadGoodsReceiptsPage(
         query: {
           organizationId,
           locationId: filters?.locationId,
+          orgUnitId: filters?.orgUnitId,
           supplierId: filters?.supplierId,
           purchaseOrderId: filters?.purchaseOrderId,
           from: filters?.from,
@@ -57,6 +58,7 @@ export async function loadGoodsReceiptsScreen(
   organizationId: string,
   filters?: {
     locationId?: string;
+    orgUnitId?: string;
     supplierId?: string;
     purchaseOrderId?: string;
     from?: string;
@@ -108,13 +110,12 @@ export async function loadReceivableOrders(organizationId: string): Promise<Purc
 
 /**
  * Everything the receive form needs for one order: the order (another organization's reads as not found),
- * its open lines with batch-tracking known, and the places (the page keeps those the user may receive at).
+ * its open lines with batch-tracking known, (the places come from `loadPlaceChoices`).
  */
 export async function loadReceiveContext(organizationId: string, purchaseOrderId: string) {
-  const [view, products, locations] = await Promise.all([
+  const [view, products] = await Promise.all([
     unwrap(serverApi.GET("/api/v1/purchase-orders/{id}", { params: { path: { id: purchaseOrderId } } })),
     loadProductOptions(organizationId),
-    loadLocationOptions(organizationId),
   ]);
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, {
@@ -134,6 +135,5 @@ export async function loadReceiveContext(organizationId: string, purchaseOrderId
         return unit && { uomId: unit.uomId, code: unit.code };
       },
     ),
-    locations,
   };
 }

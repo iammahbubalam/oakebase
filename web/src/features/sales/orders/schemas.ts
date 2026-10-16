@@ -30,11 +30,13 @@ export const SO_STATUSES = [
 export const SALES_ORDER_FILTERS = {
   status: z.optional(z.enum(SO_STATUSES)),
   locationId: idParam(),
+  orgUnitId: idParam(),
 };
 
 export type SalesOrderFilters = {
   status?: (typeof SO_STATUSES)[number];
   locationId?: string;
+  orgUnitId?: string;
 };
 
 const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;

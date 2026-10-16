@@ -9,6 +9,7 @@ import { CustomerReceiptDetailView } from "@/features/sales";
 import { canReadSalesFinance, loadCustomerReceiptDetail } from "@/features/sales/server";
 import { DocumentJournalSection, canReadAccounting } from "@/features/accounting/server";
 import { Suspense } from "react";
+import { loadOrgUnitNames, orgUnitNameOf } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Customer receipt" };
 
@@ -26,9 +27,11 @@ export default async function CustomerReceiptRoute({ params }: PageProps<"/[org]
   const receipt = await attempt(() => loadCustomerReceiptDetail(organization.id, id));
   if (!receipt.ok) return <ErrorState error={receipt.error} />;
 
+  const unitNames = await loadOrgUnitNames(organization.id);
   return (
     <>
       <CustomerReceiptDetailView
+        orgUnitName={orgUnitNameOf(unitNames, receipt.data.orgUnitId)}
         receipt={receipt.data}
         orgSlug={organization.slug}
         currency={organization.baseCurrency}

@@ -9,6 +9,7 @@ export {
 } from "./orders/loaders";
 export { SALES_ORDER_FILTERS } from "./orders/schemas";
 export {
+  SELLING_FIX,
   canInvoiceAnywhere,
   canInvoiceSales,
   canManageSales,

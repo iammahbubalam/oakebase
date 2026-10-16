@@ -23,6 +23,7 @@ type ReceiveGoodsRequest = components["schemas"]["ReceiveGoodsRequest"];
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const RECEIPT_FILTERS = {
   locationId: idParam(),
+  orgUnitId: idParam(),
   supplierId: idParam(),
   purchaseOrderId: idParam(),
   from: dateParam(),

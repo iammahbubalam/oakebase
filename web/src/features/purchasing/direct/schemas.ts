@@ -20,6 +20,7 @@ import type { components } from "@/generated/schema";
 export const DIRECT_PURCHASE_FILTERS = {
   supplierId: idParam(),
   locationId: idParam(),
+  orgUnitId: idParam(),
   from: dateParam(),
   to: dateParam(),
   paymentStatus: z.optional(z.enum(PAYMENT_STATUSES)),

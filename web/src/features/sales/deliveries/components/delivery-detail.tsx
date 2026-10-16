@@ -21,6 +21,7 @@ export function DeliveryDetailView({
   organizationId,
   orgSlug,
   timeZone,
+  orgUnitName = null,
   canReverse,
   canInvoice,
 }: {
@@ -31,6 +32,8 @@ export function DeliveryDetailView({
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
+  /** The org unit responsible when it was recorded (stamped), by name; null when none or not readable. */
+  orgUnitName?: string | null;
   canReverse: boolean;
   canInvoice: boolean;
 }) {
@@ -97,6 +100,7 @@ export function DeliveryDetailView({
             }
           />
           <DetailField label="Delivered from" value={delivery.locationCode} />
+          {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}
           <DetailField
             label="Left on"
             value={<DateTimeText instant={delivery.occurredAt} timeZone={timeZone} />}

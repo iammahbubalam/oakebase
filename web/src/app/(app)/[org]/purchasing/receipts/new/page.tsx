@@ -8,13 +8,15 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { ReceivableOrders, ReceiveForm } from "@/features/purchasing";
 import {
+  RECEIVING_FIX,
   canReceiveAt,
   canReceivePurchasing,
   canReceiveStatus,
   loadReceivableOrders,
   loadReceiveContext,
 } from "@/features/purchasing/server";
-import { locationChoices } from "@/features/organization/server";
+import { CapabilityNotice } from "@/components/patterns/capability-notice";
+import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Receive goods" };
@@ -65,7 +67,7 @@ export default async function ReceiveGoodsRoute({
       </>
     );
   }
-  const { order, lines, locations } = context.data;
+  const { order, lines } = context.data;
   const backToOrder = orgPath(organization.slug, `/purchasing/orders/${order.id}`);
 
   if (!canReceiveStatus(order.status) || lines.length === 0) {
@@ -88,18 +90,16 @@ export default async function ReceiveGoodsRoute({
     );
   }
 
-  const places = locationChoices(locations, {
+  const places = await loadPlaceChoices(organization.id, {
     capability: "RECEIVE",
     notSetUp: "isn't set up to receive goods",
     permitted: (locationId) => canReceiveAt(session, organization.id, locationId),
   });
-  if (places.length === 0) {
+  if (!hasUsablePlace(places)) {
     return (
       <>
         <PageHeader title={`Receive goods for ${order.poNo}`} />
-        <EmptyState title="No place is available to receive goods at.">
-          A place must be set up to receive goods before a delivery can be booked into it.
-        </EmptyState>
+        <CapabilityNotice what="No place is set up to receive goods yet." fix={RECEIVING_FIX} />
       </>
     );
   }

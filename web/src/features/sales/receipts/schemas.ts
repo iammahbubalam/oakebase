@@ -19,12 +19,19 @@ type RecordCustomerReceiptRequest = components["schemas"]["RecordCustomerReceipt
 /** The URL parameters of the customer receipts list (rule D4). A malformed value reads as "not set". */
 export const CUSTOMER_RECEIPT_FILTERS = {
   locationId: idParam(),
+  orgUnitId: idParam(),
   customerId: idParam(),
   from: dateParam(),
   to: dateParam(),
 };
 
-export type CustomerReceiptFilters = { locationId?: string; customerId?: string; from?: string; to?: string };
+export type CustomerReceiptFilters = {
+  locationId?: string;
+  orgUnitId?: string;
+  customerId?: string;
+  from?: string;
+  to?: string;
+};
 
 export const RECEIPT_METHODS = ["CASH", "BANK_TRANSFER", "MOBILE_BANKING", "CHEQUE"] as const;
 

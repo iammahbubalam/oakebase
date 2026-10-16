@@ -19,12 +19,15 @@ export function DirectPurchaseDetailView({
   orgSlug,
   currency,
   timeZone,
+  orgUnitName = null,
   canPay,
 }: {
   directPurchase: WithBaseUnits<DirectPurchaseDetail>;
   orgSlug: string;
   currency: string | null;
   timeZone: string | null;
+  /** The org unit responsible when it was recorded (stamped), by name; null when none or not readable. */
+  orgUnitName?: string | null;
   canPay: boolean;
 }) {
   return (
@@ -56,6 +59,7 @@ export function DirectPurchaseDetailView({
             <DetailField label="Supplier" value={directPurchase.supplierName} />
             <DetailField label="Reference #" value={directPurchase.referenceNo} mono />
             <DetailField label="Place" value={directPurchase.location.code} />
+            {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}
             <DetailField
               label="Occurred at"
               value={<DateTimeText instant={directPurchase.occurredAt} timeZone={timeZone} />}

@@ -8,6 +8,10 @@ import { Permission } from "@/generated/permissions";
  * caller reaches; these answer "may I see this button" for one document's place.
  */
 
+/** What to do when no place can sell: the fix is in Locations, not in anyone's permissions (guide §3.3). */
+export const SELLING_FIX =
+  "Switch selling on for a place under Organization → Locations — a manager of that place, or of what contains it, can.";
+
 /** May see sales somewhere (organization-wide or at some place): the menu entry, the hub and the lists. */
 export function canReadSales(session: Session, organizationId: string): boolean {
   return canAnywhere(session, Permission.SALES_READ, organizationId);

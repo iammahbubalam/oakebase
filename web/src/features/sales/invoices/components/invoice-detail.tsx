@@ -23,12 +23,15 @@ export function SalesInvoiceDetailView({
   orgSlug,
   currency,
   timeZone,
+  orgUnitName = null,
   canReceive,
 }: {
   invoice: SalesInvoiceDetail;
   orgSlug: string;
   currency: string | null;
   timeZone: string | null;
+  /** The org unit responsible when it was recorded (stamped), by name; null when none or not readable. */
+  orgUnitName?: string | null;
   canReceive: boolean;
 }) {
   const showReceive = canReceive && isOwed({ outstanding: invoice.amountOutstanding });
@@ -64,6 +67,7 @@ export function SalesInvoiceDetailView({
             <DetailField label="Customer" value={invoice.customerName} />
             <DetailField label="Customer code" value={invoice.customerCode} mono />
             <DetailField label="Place" value={invoice.locationCode} />
+            {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}
             <DetailField
               label="Dated"
               value={<DateTimeText instant={invoice.occurredAt} timeZone={timeZone} />}

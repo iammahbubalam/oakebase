@@ -23,8 +23,14 @@ import { INVOICE_STATUS_OPTIONS } from "@/domain/invoice-status";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
-import { loadLocationOptions, locationFilterOptions } from "@/features/organization/server";
 import { loadCustomerFilterOptions } from "@/features/customer/server";
+import { PlaceFilters } from "@/components/patterns/place-filters";
+import {
+  loadLocationOptions,
+  loadOrgUnitOptions,
+  locationFilterOptions,
+  orgUnitFilterOptions,
+} from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Deliveries" };
 
@@ -43,10 +49,11 @@ export default async function DeliveriesRoute({
 
   const urlFilters = parseSearchParams(DELIVERY_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [state, partyOptions, placeOptions] = await Promise.all([
+  const [state, partyOptions, placeOptions, unitOptions] = await Promise.all([
     attempt(() => loadDeliveriesScreen(organization.id, filters)),
     attempt(() => loadCustomerFilterOptions(organization.id)),
     attempt(() => loadLocationOptions(organization.id)),
+    attempt(() => loadOrgUnitOptions(organization.id)),
   ]);
 
   return (
@@ -73,11 +80,11 @@ export default async function DeliveriesRoute({
           value={urlFilters.customerId}
           options={partyOptions.ok ? partyOptions.data : []}
         />
-        <SelectFilter
-          label="Place"
-          param="locationId"
-          value={urlFilters.locationId}
-          options={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
+        <PlaceFilters
+          places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
+          orgUnits={unitOptions.ok ? orgUnitFilterOptions(unitOptions.data) : []}
+          locationId={urlFilters.locationId}
+          orgUnitId={urlFilters.orgUnitId}
         />
         <SelectFilter
           label="Invoicing"

@@ -23,6 +23,7 @@ type RecordSalesInvoiceRequest = components["schemas"]["RecordSalesInvoiceReques
 /** The URL parameters of the sales invoices list (rule D4). A malformed value reads as "not set". */
 export const SALES_INVOICE_FILTERS = {
   locationId: idParam(),
+  orgUnitId: idParam(),
   customerId: idParam(),
   from: dateParam(),
   to: dateParam(),
@@ -31,6 +32,7 @@ export const SALES_INVOICE_FILTERS = {
 
 export type SalesInvoiceFilters = {
   locationId?: string;
+  orgUnitId?: string;
   customerId?: string;
   from?: string;
   to?: string;

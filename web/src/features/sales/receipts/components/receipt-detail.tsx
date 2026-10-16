@@ -12,11 +12,14 @@ export function CustomerReceiptDetailView({
   orgSlug,
   currency,
   timeZone,
+  orgUnitName = null,
 }: {
   receipt: CustomerReceiptDetail;
   orgSlug: string;
   currency: string | null;
   timeZone: string | null;
+  /** The org unit responsible when it was recorded (stamped), by name; null when none or not readable. */
+  orgUnitName?: string | null;
 }) {
   return (
     <>
@@ -45,6 +48,7 @@ export function CustomerReceiptDetailView({
           }
         />
         <DetailField label="Place" value={receipt.locationCode} />
+        {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}
         <DetailField
           label="Received on"
           value={<DateTimeText instant={receipt.occurredAt} timeZone={timeZone} />}

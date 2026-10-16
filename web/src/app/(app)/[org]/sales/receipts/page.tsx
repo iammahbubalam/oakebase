@@ -22,6 +22,13 @@ import { DateRangeFilter } from "@/components/patterns/date-range-filter.client"
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { loadCustomerFilterOptions } from "@/features/customer/server";
+import { PlaceFilters } from "@/components/patterns/place-filters";
+import {
+  loadLocationOptions,
+  loadOrgUnitOptions,
+  locationFilterOptions,
+  orgUnitFilterOptions,
+} from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "Customer receipts" };
 
@@ -40,9 +47,11 @@ export default async function CustomerreceiptsRoute({
 
   const urlFilters = parseSearchParams(CUSTOMER_RECEIPT_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [state, partyOptions] = await Promise.all([
+  const [state, partyOptions, placeOptions, unitOptions] = await Promise.all([
     attempt(() => loadCustomerReceiptsScreen(organization.id, filters)),
     attempt(() => loadCustomerFilterOptions(organization.id)),
+    attempt(() => loadLocationOptions(organization.id)),
+    attempt(() => loadOrgUnitOptions(organization.id)),
   ]);
 
   return (
@@ -68,6 +77,12 @@ export default async function CustomerreceiptsRoute({
           param="customerId"
           value={urlFilters.customerId}
           options={partyOptions.ok ? partyOptions.data : []}
+        />
+        <PlaceFilters
+          places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
+          orgUnits={unitOptions.ok ? orgUnitFilterOptions(unitOptions.data) : []}
+          locationId={urlFilters.locationId}
+          orgUnitId={urlFilters.orgUnitId}
         />
         <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
       </FilterBar>
