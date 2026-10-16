@@ -175,6 +175,8 @@ export class Backend {
       quantity,
       unitCost,
       reasonCode: "OPENING_BALANCE",
+      // An hour ago: a count made just afterwards reads the books as of its own moment, and opening stock must already be there.
+      occurredAt: new Date(Date.now() - 3_600_000).toISOString(),
     });
   }
 
@@ -199,6 +201,15 @@ export class Backend {
       headers: { "Idempotency-Key": crypto.randomUUID() },
     });
     if (!response.ok()) throw new Error(`PUT price → ${response.status()} ${await response.text()}`);
+  }
+
+  /** A write whose refusal is the point of the test: returns the status and the body instead of throwing. */
+  async tryPost(path: string, body: unknown = {}): Promise<{ status: number; text: string }> {
+    const response = await this.http.post(`/api/backend${path}`, {
+      data: body,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
+    return { status: response.status(), text: await response.text() };
   }
 
   private async get<T>(path: string): Promise<T> {

@@ -20,6 +20,10 @@ export { loadAdjustmentReferences } from "./adjustments/loaders";
 export { loadMovementsScreen } from "./movements/loaders";
 export { loadReservationsScreen } from "./reservations/loaders";
 export { RESERVATION_FILTERS } from "./reservations/schemas";
+export { loadBatchLabels, loadCount, loadCountsScreen } from "./counts/loaders";
+export { countActions } from "./counts/mappers";
+export { COUNT_FILTERS } from "./counts/schemas";
+export { canCountAnywhere, canCountAt, canPostCountAt, canUseCountsAnywhere } from "./counts/policies";
 export { loadStockRulesScreen } from "./settings/loaders";
 export { canManageStockRulesAnywhere } from "./settings/policies";
 export { loadStockBalancesScreen } from "./stock/loaders";
@@ -27,6 +31,7 @@ export { loadStockBalancesScreen } from "./stock/loaders";
 import type { Session } from "@/domain/access";
 import type { InventoryLink } from "./components/inventory-page";
 import { canAdjustAnywhere } from "./adjustments/policies";
+import { canUseCountsAnywhere } from "./counts/policies";
 import { canManageStockRulesAnywhere } from "./settings/policies";
 import { canReadInventory } from "./stock/policies";
 import { canUseTransfersAnywhere } from "./transfers/policies";
@@ -62,6 +67,13 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
       path: "/inventory/transfers",
       title: "Transfers",
       description: "Ask for stock, send it, and confirm it arrived — between any locations.",
+    });
+  }
+  if (canUseCountsAnywhere(session, organizationId)) {
+    links.push({
+      path: "/inventory/counts",
+      title: "Stock counts",
+      description: "Count a place's shelves and correct the books to what is really there.",
     });
   }
   if (canManageStockRulesAnywhere(session, organizationId)) {

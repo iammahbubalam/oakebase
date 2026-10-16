@@ -597,3 +597,17 @@ Receiving and direct purchases already use the shared place loader, capability n
 - **Role editor offers only what the person may grant** (`grantablePermissions`): everything for a super admin; otherwise only permissions they hold somewhere (R2) and never `IDENTITY.*` (R4); modules with nothing grantable are not shown; a permission already in the role stays visible.
 - **R2/R3/R4 refusals in plain words** on the role field of both forms, never naming the permission: "You can only give a role whose permissions you hold at that place." · "Another administrator has to assign this role — it keeps who granted it on record." · "Only the system owner can give access-management permissions."
 - e2e `access-assignments.spec.ts`: a role given at an org unit with the coverage shown and the assignment listed by name; a delegate with `ROLE_ASSIGN` is refused assigning to themselves (R3) and a role beyond their permissions (R2) without the permission being named.
+
+---
+
+## 20. Slice 9 — stock counts (thread B-006)
+
+New object `inventory/counts`: list (`/inventory/counts`, filters place + status), new (`/inventory/counts/new`), detail with the sheet (`/inventory/counts/[id]`); Inventory hub card "Stock counts".
+
+- **The sheet:** starts from what the books hold (`ALL_STOCKED`) or empty; the person types what is on the shelf. **A blank is _not counted_ (left out of the posting); `0` is "none found"** — shown and sent differently, tested at every layer. The difference is **counted − books at the count time**, computed live for display, never typed; a shortage asks for a reason (default Recount); the books' figure rides along at full scale.
+- **Whole-sheet save** (`PUT …/lines`, `If-Match` = the version shown, remounts on the new version); stale (412) keeps what was typed; Post is disabled while there are unsaved changes or nothing is counted; posting and cancelling ask first; a second post is a calm "someone already acted" (`COUNT_NOT_DRAFT`).
+- **Unit cost asked only when the server says so** (`COUNT_UNIT_COST_REQUIRED`: more found than the books hold, no average cost): the cost column appears then, not before.
+- **Blind count** (`bookQuantityVisible: false`, i.e. no `ADJUST`): no "books say" column, no difference, no value, no summary, a banner saying why; any counted row may carry a reason; no Post button. The prefilled sheet is book information too, so without `ADJUST` at the place the sheet can only start empty (the form says so; found by reading the backend, B-006 did not say).
+- **Authority:** `COUNT` at the place opens/fills/cancels; **posting needs `COUNT` and `ADJUST`** (matrix tested, mutation-checked). The place list follows the two keys (permitted to count ∧ holds stock; disabled with the reason otherwise).
+- **Found by e2e:** the backend marks "no batch" with the nil UUID (never `null`) on every line of an untracked product — handled by `realBatchId` so a sheet never asks the person to name a batch that does not exist; a count's books figure is read _as of the count time_, so e2e opening stock is dated an hour earlier.
+- Tests: mappers/schemas (20), sheet (13: live difference, zero ≠ blank, reason only when short, blind, save with `If-Match`, post/cancel, cost reveal, stale, add product), form, detail; 5 mutation checks, all caught. e2e `stock-counts.spec.ts`: count with a shortage and an overage then posted (stock corrected), second post refused (409), blind counter (no books figure, cannot post, adds products herself).

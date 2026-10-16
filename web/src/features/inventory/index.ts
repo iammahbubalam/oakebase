@@ -8,3 +8,6 @@ export { StockBalances } from "./stock/components/stock-balances";
 export { InventoryPage, type InventoryLink } from "./components/inventory-page";
 export { ReservationsList } from "./reservations/components/reservations-list.client";
 export { StockRulesPage } from "./settings/components/stock-rules-page";
+export { CountsTable } from "./counts/components/counts-table.client";
+export { CountForm } from "./counts/components/count-form.client";
+export { CountDetail } from "./counts/components/count-detail";

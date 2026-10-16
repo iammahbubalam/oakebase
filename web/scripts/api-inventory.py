@@ -12,7 +12,7 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'core', 'src', 'main'
 SPEC = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'src', 'generated', 'openapi.json')))
 
 perm_code = {}
-for f in glob.glob(f'{ROOT}/**/*Permission.java', recursive=True):
+for f in sorted(glob.glob(f'{ROOT}/**/*Permission.java', recursive=True)):
     src = open(f).read()
     m = re.search(r'enum\s+(\w+Permission)\s+implements', src)
     if m:
@@ -20,7 +20,7 @@ for f in glob.glob(f'{ROOT}/**/*Permission.java', recursive=True):
             perm_code[f'{m.group(1)}.{c}'] = code
 
 classes = collections.defaultdict(list)
-for f in glob.glob(f'{ROOT}/**/*.java', recursive=True):
+for f in sorted(glob.glob(f'{ROOT}/**/*.java', recursive=True)):  # sorted: the same answer every run
     classes[os.path.basename(f)[:-5]].append(f)
 
 
@@ -75,13 +75,13 @@ def analyse(cls, method, depth=0, seen=None):
             scopes.add(sc)
         if 'superAdmin()' in b:
             perms.setdefault('super admin', 'require')
-        for callee in set(re.findall(r'(?<![\w.])(\w+)\(', b)):
+        for callee in sorted(set(re.findall(r'(?<![\w.])(\w+)\(', b))):
             if callee in meths and callee != method:
                 p2, s2 = analyse(cls, callee, depth + 1, seen)
                 for k, v in p2.items():
                     perms.setdefault(k, v)
                 scopes |= s2
-        for fld, meth in set(re.findall(r'\b(\w+)\.(\w+)\(', b)):
+        for fld, meth in sorted(set(re.findall(r'\b(\w+)\.(\w+)\(', b))):
             if fld in fields and (meth.startswith('require') or meth in ('describe',)):
                 p2, s2 = analyse(fields[fld], meth, depth + 1, seen)
                 for k, v in p2.items():
