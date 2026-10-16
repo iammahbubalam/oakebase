@@ -39,3 +39,15 @@ export function toJournalEntryRow(view: JournalEntryView): JournalEntryRow {
     total: entryTotal(view.lines, "debit"),
   };
 }
+
+/** "Gulshan shop · North": the place and org unit a line was stamped with, by name; "—" when neither was (or neither is readable). */
+export function lineTagLabel(
+  line: Pick<JournalLineView, "locationId" | "orgUnitId">,
+  names: { places: Readonly<Record<string, string>>; orgUnits: Readonly<Record<string, string>> },
+): string {
+  const parts = [
+    line.locationId ? names.places[line.locationId] : undefined,
+    line.orgUnitId ? names.orgUnits[line.orgUnitId] : undefined,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "—";
+}

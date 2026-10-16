@@ -22,6 +22,7 @@ const props = {
   timeZone: "Asia/Dhaka",
   currency: "BDT",
   places: [{ id: "loc-1", label: "Head office (HO)" }],
+  orgUnits: [{ id: "u-1", label: "North (N)", depth: 0 }],
   accounts: [
     { id: "a-cash", code: "1100", name: "Cash" },
     { id: "a-cap", code: "3000", name: "Share capital" },
@@ -60,6 +61,39 @@ describe("JournalForm", () => {
     expect(screen.getByRole("status").textContent).toMatch(/Out by/);
     fill(2, "3000", "", "0.1");
     expect(screen.getByRole("status").textContent).toMatch(/Balanced/);
+  });
+
+  it("tags the entry with a place and an org unit when chosen, and with neither by default", async () => {
+    POST.mockResolvedValue(ok({ id: "je-2", entryNo: "JE-000002" }));
+    renderForm();
+    expect((screen.getByLabelText(/^Org unit/) as HTMLSelectElement).value).toBe("");
+    fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: "loc-1" } });
+    fireEvent.change(screen.getByLabelText(/^Org unit/), { target: { value: "u-1" } });
+    fill(1, "1100", "10", "");
+    fill(2, "3000", "", "10");
+    fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+    await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
+    expect(POST.mock.calls[0]![1].body).toMatchObject({ locationId: "loc-1", orgUnitId: "u-1" });
+  });
+
+  it("the org unit choice is left out when the person can read no units", () => {
+    render(
+      <QueryClientProvider client={testQueryClient()}>
+        <JournalForm {...props} orgUnits={[]} />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByLabelText(/^Org unit/)).toBeNull();
+  });
+
+  it("a date too far ahead is refused on the date field", async () => {
+    POST.mockResolvedValue(
+      refused(422, { code: "COMMON.DATE_TOO_FAR_AHEAD", message: "x", correlationId: "c" }),
+    );
+    renderForm();
+    fill(1, "1100", "10", "");
+    fill(2, "3000", "", "10");
+    fireEvent.click(screen.getByRole("button", { name: "Post entry" }));
+    expect(await screen.findByText("That date is too far ahead. Check the year.")).toBeTruthy();
   });
 
   it("'Balance with a line' fills the missing amount on the other side", () => {

@@ -7,6 +7,13 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
+import { PlaceFilters } from "@/components/patterns/place-filters";
+import {
+  loadLocationOptions,
+  loadOrgUnitOptions,
+  locationFilterOptions,
+  orgUnitFilterOptions,
+} from "@/features/organization/server";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
 import { buttonVariants } from "@/components/ui/button";
@@ -40,9 +47,11 @@ export default async function JournalRoute({ params, searchParams }: PageProps<"
 
   const urlFilters = parseSearchParams(JOURNAL_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [state, accounts] = await Promise.all([
+  const [state, accounts, placeOptions, unitOptions] = await Promise.all([
     attempt(() => loadJournalScreen(organization.id, filters)),
     attempt(() => loadAccounts(organization.id)),
+    attempt(() => loadLocationOptions(organization.id)),
+    attempt(() => loadOrgUnitOptions(organization.id)),
   ]);
 
   return (
@@ -82,6 +91,12 @@ export default async function JournalRoute({ params, searchParams }: PageProps<"
               ? accounts.data.map((a) => ({ id: a.id, label: `${a.code} — ${a.name}`, keys: [a.code] }))
               : []
           }
+        />
+        <PlaceFilters
+          places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
+          orgUnits={unitOptions.ok ? orgUnitFilterOptions(unitOptions.data) : []}
+          locationId={urlFilters.locationId}
+          orgUnitId={urlFilters.orgUnitId}
         />
         <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
       </FilterBar>

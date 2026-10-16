@@ -580,3 +580,11 @@ The request → send → receive screens were already in place (from G2, on loca
 ## 17. Slice 6 — purchasing
 
 Receiving and direct purchases already use the shared place loader, capability notice, filters and org-unit display (§16). Purchase orders, supplier invoices and payments stay organization-level (no place). Added here: e2e `purchasing-places.spec.ts` — no receiving place → both pages say how to fix it; a warehouse that receives is chosen beside an office that cannot (disabled with the reason); goods received there show the place and the responsible org unit; the receipts list narrows by place and org unit. `Backend.createApprovedPurchaseOrder` helper.
+
+---
+
+## 18. Slice 7 — accounting and audit
+
+- **Journal form:** an optional org unit beside the optional place (the server stamps both on every line); the date/period refusals land on the date field (slice 3's shared table). **Journal detail:** the lines show "place · org unit" by name when any line is tagged. **Journal list:** narrows by place and org unit (`PlaceFilters`). New source labels: Stock adjustment, Lost in transit, Opening stock — not reversible from the journal (their own documents correct them).
+- **Audit entries** lost `branchId` in slice 1; nothing else changed there.
+- e2e (`accounting.spec.ts`): an entry tagged to a place and an org unit shows the tag on both lines and is the only one the place/org-unit filters keep; a far-future date is refused on the date field.

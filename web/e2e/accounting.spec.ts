@@ -5,13 +5,13 @@ import { Backend, uniqueCode } from "./support/backend";
 test.describe.configure({ mode: "serial" });
 
 let backend: Backend;
-let org: { slug: string };
+let org: { id: string; slug: string };
 
 test.beforeAll(async () => {
   backend = await Backend.signedIn();
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
-  org = { slug: organization.code.toLowerCase() };
+  org = { id: organization.id, slug: organization.code.toLowerCase() };
 });
 
 test.afterAll(async () => {
@@ -159,4 +159,51 @@ test("garbage in the journal and trial balance URLs reads as unfiltered", async 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(/not accepted|VALIDATION_FAILED|Something went wrong/), path).toHaveCount(0);
   }
+});
+
+test("an entry tagged with a place and an org unit shows the tag on its lines, and the journal narrows by both", async ({
+  page,
+}) => {
+  const unit = await backend.createOrgUnit(org.id, "N", "REGION", "North");
+  await backend.createLocation(org.id, "GUL", "Gulshan shop", "STORE", undefined, unit.id);
+
+  await page.goto(url("/accounting/journal/new"));
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/^Place/).selectOption({ label: "Gulshan shop (GUL)" });
+  await page.getByLabel(/^Org unit/).selectOption({ label: "North (N)" });
+  const first = page.getByRole("group", { name: "Line 1" });
+  const second = page.getByRole("group", { name: "Line 2" });
+  await first.getByRole("combobox", { name: "Account" }).fill("1110");
+  await first.getByLabel("Debit").fill("90");
+  await second.getByRole("combobox", { name: "Account" }).fill("3100");
+  await second.getByLabel("Credit").fill("90");
+  await page.getByLabel(/^Memo/).fill("Tagged opening cash");
+  await page.getByRole("button", { name: "Post entry" }).click();
+  await expect(page).toHaveURL(/\/accounting\/journal\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("columnheader", { name: "Place · org unit" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Gulshan shop · North" })).toHaveCount(2); // stamped on every line
+
+  await page.goto(url("/accounting/journal"));
+  await page.waitForLoadState("networkidle");
+  const entries = page.getByRole("link", { name: /^JE-/ });
+  const before = await entries.count();
+  await page.getByLabel("Place").selectOption({ label: "Gulshan shop (GUL)" });
+  await expect(entries).toHaveCount(1); // only the tagged one
+  expect(before).toBeGreaterThan(1);
+  await page.getByLabel("Org unit").selectOption({ label: "North (N)" });
+  await expect(entries).toHaveCount(1);
+});
+
+test("a date far in the future is refused on the date field, not in a banner", async ({ page }) => {
+  await page.goto(url("/accounting/journal/new"));
+  await page.waitForLoadState("networkidle");
+  const first = page.getByRole("group", { name: "Line 1" });
+  const second = page.getByRole("group", { name: "Line 2" });
+  await first.getByRole("combobox", { name: "Account" }).fill("1110");
+  await first.getByLabel("Debit").fill("5");
+  await second.getByRole("combobox", { name: "Account" }).fill("3100");
+  await second.getByLabel("Credit").fill("5");
+  await page.getByLabel(/^Date and time/).fill("2099-01-01T10:00");
+  await page.getByRole("button", { name: "Post entry" }).click();
+  await expect(page.getByText("That date is too far ahead. Check the year.")).toBeVisible();
 });

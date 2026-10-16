@@ -113,3 +113,26 @@ describe("journal URL filters", () => {
     ).toEqual({ sourceDocType: undefined, accountId: undefined, from: undefined, to: undefined });
   });
 });
+
+describe("tagging an entry", () => {
+  it("sends the place and the org unit when chosen, and leaves them out when not", () => {
+    expect(
+      toCreateJournalRequest({ ...valid(), locationId: "loc-1", orgUnitId: "u-1" }, "org-1", "UTC"),
+    ).toMatchObject({
+      locationId: "loc-1",
+      orgUnitId: "u-1",
+    });
+    const none = toCreateJournalRequest({ ...valid(), locationId: "", orgUnitId: "" }, "org-1", "UTC");
+    expect(none.locationId).toBeUndefined();
+    expect(none.orgUnitId).toBeUndefined();
+  });
+
+  it("the journal list narrows by place and org unit in the URL, ignoring anything that is not an id", () => {
+    const id = "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d";
+    expect(parseSearchParams(JOURNAL_FILTERS, { locationId: id, orgUnitId: id })).toMatchObject({
+      locationId: id,
+      orgUnitId: id,
+    });
+    expect(parseSearchParams(JOURNAL_FILTERS, { locationId: "x", orgUnitId: "y" })).toEqual({});
+  });
+});

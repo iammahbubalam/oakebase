@@ -17,6 +17,7 @@ export function JournalDetail({
   currency,
   timeZone,
   canPost,
+  tagNames,
 }: {
   entry: JournalEntryView;
   organizationId: string;
@@ -24,6 +25,8 @@ export function JournalDetail({
   currency: string | null;
   timeZone: string | null;
   canPost: boolean;
+  /** Names for the places and org units the lines are tagged with; absent → no tag column. */
+  tagNames?: { places: Readonly<Record<string, string>>; orgUnits: Readonly<Record<string, string>> };
 }) {
   const sourceHref = journalSourceHref(orgSlug, entry.sourceDocType, entry.sourceDocId);
   const isReversal = Boolean(entry.reversalOfId);
@@ -85,7 +88,7 @@ export function JournalDetail({
           )}
           <DetailField label="Memo" value={entry.memo} />
         </DetailSection>
-        <EntryLines lines={entry.lines} currency={currency} />
+        <EntryLines lines={entry.lines} currency={currency} tagNames={tagNames} />
       </div>
     </>
   );

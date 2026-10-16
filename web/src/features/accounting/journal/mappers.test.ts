@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { entryTotal, toJournalEntryRow, type JournalEntryView } from "./mappers";
-import { canReverseType, journalSourceHref } from "./source-document";
+import { entryTotal, lineTagLabel, toJournalEntryRow, type JournalEntryView } from "./mappers";
+import { SOURCE_TYPE_LABELS, canReverseType, journalSourceHref } from "./source-document";
 
 const entry = {
   id: "e-1",
@@ -45,5 +45,25 @@ describe("journal source documents", () => {
     expect(canReverseType("OPENING_BALANCE")).toBe(true);
     for (const type of ["SALES_INVOICE", "DELIVERY", "REVERSAL", "GRN"])
       expect(canReverseType(type)).toBe(false);
+  });
+});
+
+describe("line tags", () => {
+  const names = { places: { l1: "Gulshan shop" }, orgUnits: { u1: "North" } };
+  it("read as place · org unit, by name, with a dash when untagged or unreadable", () => {
+    expect(lineTagLabel({ locationId: "l1", orgUnitId: "u1" }, names)).toBe("Gulshan shop · North");
+    expect(lineTagLabel({ locationId: null, orgUnitId: "u1" }, names)).toBe("North");
+    expect(lineTagLabel({ locationId: null, orgUnitId: null }, names)).toBe("—");
+    expect(lineTagLabel({ locationId: "gone", orgUnitId: "gone" }, names)).toBe("—");
+  });
+});
+
+describe("entry sources", () => {
+  it("names the stock postings, which a person cannot reverse from the journal", () => {
+    expect(SOURCE_TYPE_LABELS.STOCK_ADJUSTMENT).toBe("Stock adjustment");
+    expect(SOURCE_TYPE_LABELS.TRANSIT_LOSS).toBe("Lost in transit");
+    expect(canReverseType("STOCK_ADJUSTMENT")).toBe(false);
+    expect(canReverseType("TRANSIT_LOSS")).toBe(false);
+    expect(canReverseType("MANUAL")).toBe(true);
   });
 });

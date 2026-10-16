@@ -20,6 +20,8 @@ async function loadJournalPage(
         query: {
           organizationId,
           accountId: filters.accountId,
+          locationId: filters.locationId,
+          orgUnitId: filters.orgUnitId,
           sourceDocType: filters.sourceDocType,
           from: filters.from,
           to: filters.to,

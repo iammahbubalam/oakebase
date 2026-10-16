@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { MONEY_SCALE, compareDecimals } from "@/domain/decimal";
-import { entryTotal, type JournalLineView } from "../mappers";
+import { entryTotal, lineTagLabel, type JournalLineView } from "../mappers";
 
 const isZero = (amount: string) => compareDecimals(amount, "0", MONEY_SCALE) === 0;
 
@@ -17,10 +17,14 @@ const isZero = (amount: string) => compareDecimals(amount, "0", MONEY_SCALE) ===
 export function EntryLines({
   lines,
   currency,
+  tagNames,
 }: {
   lines: readonly JournalLineView[];
   currency: string | null;
+  /** Names for the place / org unit tags (by id), so a line reads "Gulshan shop · North". Without them the tag column is left out. */
+  tagNames?: { places: Readonly<Record<string, string>>; orgUnits: Readonly<Record<string, string>> };
 }) {
+  const showTags = tagNames !== undefined && lines.some((line) => line.locationId || line.orgUnitId);
   return (
     <div className="overflow-x-auto rounded-lg border bg-card">
       <Table>
@@ -28,6 +32,7 @@ export function EntryLines({
           <TableRow>
             <TableHead>Account</TableHead>
             <TableHead>Description</TableHead>
+            {showTags && <TableHead>Place · org unit</TableHead>}
             <TableHead className="text-right">Debit</TableHead>
             <TableHead className="text-right">Credit</TableHead>
           </TableRow>
@@ -39,6 +44,11 @@ export function EntryLines({
                 <span className="font-mono text-xs">{line.accountCode}</span> {line.accountName}
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">{line.description ?? "—"}</TableCell>
+              {showTags && (
+                <TableCell className="text-sm text-muted-foreground">
+                  {lineTagLabel(line, tagNames)}
+                </TableCell>
+              )}
               <TableCell className="text-right">
                 {!isZero(line.debit) ? <MoneyText amount={line.debit} currency={currency} /> : ""}
               </TableCell>
@@ -50,7 +60,7 @@ export function EntryLines({
         </TableBody>
         <TableFooter>
           <TableRow>
-            <TableCell colSpan={2} className="font-medium">
+            <TableCell colSpan={showTags ? 3 : 2} className="font-medium">
               Total
             </TableCell>
             <TableCell className="text-right font-semibold">

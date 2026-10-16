@@ -13,6 +13,9 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
   SUPPLIER_INVOICE: "Supplier invoice",
   DIRECT_PURCHASE: "Direct purchase",
   PAYMENT: "Supplier payment",
+  STOCK_ADJUSTMENT: "Stock adjustment",
+  TRANSIT_LOSS: "Lost in transit",
+  OPENING_STOCK: "Opening stock",
 };
 
 /** The types a user can filter the journal by (the list of what the backend posts under). */

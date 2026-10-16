@@ -41,6 +41,7 @@ export function JournalForm({
   timeZone,
   currency,
   places,
+  orgUnits,
   accounts,
 }: {
   organizationId: string;
@@ -49,6 +50,8 @@ export function JournalForm({
   currency: string | null;
   /** Places an entry may be tagged with (never the system in-transit place). */
   places: LocationChoice[];
+  /** Org units an entry may be tagged with (the ones the person can read). */
+  orgUnits: LocationChoice[];
   /** Postable, active accounts only. */
   accounts: { id: string; code: string; name: string }[];
 }) {
@@ -121,6 +124,20 @@ export function JournalForm({
             </Select>
           )}
         </FormField>
+        {orgUnits.length > 0 && (
+          <FormField
+            label="Org unit"
+            description="Optional. Who is responsible, for reports by region or branch."
+            error={errors.orgUnitId?.message}
+          >
+            {(field) => (
+              <Select {...field} {...form.register("orgUnitId")}>
+                <option value="">None</option>
+                <LocationOptions choices={orgUnits} />
+              </Select>
+            )}
+          </FormField>
+        )}
         <FormField label="Kind" error={errors.sourceDocType?.message}>
           {(field) => (
             <Select {...field} {...form.register("sourceDocType")}>

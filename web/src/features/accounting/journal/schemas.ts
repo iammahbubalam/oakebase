@@ -15,10 +15,19 @@ export const JOURNAL_FILTERS = {
   from: dateParam(),
   to: dateParam(),
   accountId: idParam(),
+  locationId: idParam(),
+  orgUnitId: idParam(),
   sourceDocType: z.optional(z.enum(FILTERABLE_SOURCE_TYPES as [string, ...string[]])),
 };
 
-export type JournalFilters = { from?: string; to?: string; accountId?: string; sourceDocType?: string };
+export type JournalFilters = {
+  from?: string;
+  to?: string;
+  accountId?: string;
+  locationId?: string;
+  orgUnitId?: string;
+  sourceDocType?: string;
+};
 
 const AMOUNT = /^[0-9]+(\.[0-9]{1,4})?$/;
 const isAmount = (v: string) => AMOUNT.test(v.trim()) && compareDecimals(v.trim(), "0", MONEY_SCALE) > 0;
@@ -66,8 +75,10 @@ export function journalTotals(lines: readonly Pick<JournalLineValues, "debit" | 
 
 export const journalFormSchema = z
   .object({
-    /** Optional: an entry can belong to the whole company, or be tagged with the place it concerns (its org unit is stamped from the place). */
+    /** Optional: an entry can belong to the whole company, or be tagged with the place it concerns. */
     locationId: z.string(),
+    /** Optional: or with the org unit responsible (the server stamps both on every line). */
+    orgUnitId: z.string(),
     occurredAt: requiredText(50, "Enter the date and time of the entry."),
     sourceDocType: z.enum(ENTRY_KINDS),
     memo: optionalText(500),
@@ -87,7 +98,14 @@ export const journalFormSchema = z
 
 export type JournalFormValues = z.infer<typeof journalFormSchema>;
 
-export const JOURNAL_FORM_FIELDS = ["locationId", "occurredAt", "sourceDocType", "memo", "lines"] as const;
+export const JOURNAL_FORM_FIELDS = [
+  "locationId",
+  "orgUnitId",
+  "occurredAt",
+  "sourceDocType",
+  "memo",
+  "lines",
+] as const;
 
 export const JOURNAL_ERROR_FIELDS: Record<string, FieldErrorRule<JournalFormValues>> = {
   ...dateErrorFields<JournalFormValues>("occurredAt"),
@@ -121,6 +139,7 @@ export const EMPTY_JOURNAL_LINE: JournalLineValues = {
 export function journalFormDefaults(locationId: string, timeZone: string | null): JournalFormValues {
   return {
     locationId,
+    orgUnitId: "",
     occurredAt: nowLocalInput(timeZone),
     sourceDocType: "MANUAL",
     memo: "",
@@ -138,7 +157,7 @@ export function toCreateJournalRequest(
   return {
     organizationId,
     locationId: values.locationId || undefined,
-    orgUnitId: undefined,
+    orgUnitId: values.orgUnitId || undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     sourceDocType: values.sourceDocType,
     memo: values.memo?.trim() || undefined,
