@@ -7,11 +7,13 @@ import { Select } from "@/components/ui/select";
 import { useUpdateSearchParams } from "@/lib/url/use-update-search-params";
 import { ALL_REASONS } from "../../adjustments/schemas";
 import { REASON_LABELS } from "../../adjustments/mappers";
+import { LocationOptions } from "@/components/patterns/location-options";
+import type { StockLocation } from "../../locations/mappers";
 import type { MovementFilters } from "../schemas";
 
 export interface MovementFiltersFormProps {
-  warehouses: { id: string; code: string; name: string }[];
-  currentWarehouseId: string;
+  locations: StockLocation[];
+  currentLocationId: string;
   /** What the URL says (dates as `YYYY-MM-DD`), not the instants the request uses. */
   urlFilters: Pick<MovementFilters, "productId" | "reasonCode" | "from" | "to">;
   /** Empty when the user may not read products: the product box is then left out. */
@@ -19,8 +21,8 @@ export interface MovementFiltersFormProps {
 }
 
 export function MovementFiltersForm({
-  warehouses,
-  currentWarehouseId,
+  locations,
+  currentLocationId,
   urlFilters,
   productOptions,
 }: MovementFiltersFormProps) {
@@ -28,18 +30,14 @@ export function MovementFiltersForm({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 rounded-lg border bg-card p-4">
-      <FormField label="Warehouse">
+      <FormField label="Place">
         {(field) => (
           <Select
             {...field}
-            value={currentWarehouseId}
-            onChange={(e) => update({ warehouseId: e.target.value })}
+            value={currentLocationId}
+            onChange={(e) => update({ locationId: e.target.value })}
           >
-            {warehouses.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({w.code})
-              </option>
-            ))}
+            <LocationOptions choices={locations} />
           </Select>
         )}
       </FormField>

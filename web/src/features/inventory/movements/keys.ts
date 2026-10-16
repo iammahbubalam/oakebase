@@ -5,6 +5,6 @@ import { orgKey } from "@/data/query/keys";
  */
 export const movementsKeys = {
   all: (organizationId: string) => orgKey(organizationId, "inventory", "movements"),
-  list: (organizationId: string, warehouseId: string, filters: object) =>
-    [...movementsKeys.all(organizationId), warehouseId, "list", filters] as const,
+  list: (organizationId: string, locationId: string, filters: object) =>
+    [...movementsKeys.all(organizationId), locationId, "list", filters] as const,
 };

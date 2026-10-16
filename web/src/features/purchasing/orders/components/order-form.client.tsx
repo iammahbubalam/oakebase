@@ -13,7 +13,6 @@ import { MoneyText } from "@/components/patterns/money-text";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
@@ -35,7 +34,6 @@ export type PurchaseOrderFormProps = {
   timeZone: string | null;
   currency: string | null;
   suppliers: { id: string; name: string }[];
-  branches: { id: string; name: string }[];
   products: { id: string; code: string; name: string; unit: string; baseUomId: string }[];
   /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
   units: Unit[];
@@ -53,7 +51,6 @@ export function PurchaseOrderForm({
   timeZone,
   currency,
   suppliers,
-  branches,
   products,
   units,
   defaultSupplierId,
@@ -61,7 +58,7 @@ export function PurchaseOrderForm({
   const router = useRouter();
   const form = useForm<PurchaseOrderFormValues>({
     resolver: zodResolver(purchaseOrderFormSchema),
-    defaultValues: poFormDefaults(branches[0]?.id ?? "", timeZone, defaultSupplierId),
+    defaultValues: poFormDefaults(timeZone, defaultSupplierId),
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const lines = useWatch({ control: form.control, name: "lines" });
@@ -118,18 +115,6 @@ export function PurchaseOrderForm({
                 />
               )}
             />
-          )}
-        </FormField>
-        <FormField label="Branch" required error={errors.branchId?.message}>
-          {(field) => (
-            <Select {...field} {...form.register("branchId")}>
-              {branches.length !== 1 && <option value="">Choose a branch…</option>}
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </Select>
           )}
         </FormField>
         <FormField label="Order date and time" required error={errors.occurredAt?.message}>

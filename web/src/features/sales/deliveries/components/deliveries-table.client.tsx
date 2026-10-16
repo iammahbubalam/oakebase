@@ -47,7 +47,7 @@ export function DeliveriesTable({
             <TableRow>
               <TableHead>Delivery</TableHead>
               <TableHead>Customer</TableHead>
-              <TableHead>Warehouse</TableHead>
+              <TableHead>Place</TableHead>
               <TableHead className="text-right">Lines</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Type</TableHead>
@@ -65,7 +65,7 @@ export function DeliveriesTable({
                   </Link>
                 </TableCell>
                 <TableCell className="font-medium">{row.customerName}</TableCell>
-                <TableCell>{row.warehouseCode}</TableCell>
+                <TableCell>{row.locationCode}</TableCell>
                 <TableCell className="text-right">{row.itemCount}</TableCell>
                 <TableCell>
                   <DateTimeText instant={row.occurredAt} timeZone={timeZone} />

@@ -17,7 +17,7 @@ describe("sales orders URL filters", () => {
       }),
     ).toEqual({});
     expect(
-      parseSearchParams(SALES_ORDER_FILTERS, { warehouseId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d" }),
-    ).toEqual({ warehouseId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d" });
+      parseSearchParams(SALES_ORDER_FILTERS, { locationId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d" }),
+    ).toEqual({ locationId: "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d" });
   });
 });

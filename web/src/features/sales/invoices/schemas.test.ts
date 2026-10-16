@@ -62,19 +62,19 @@ describe("sales invoice form", () => {
     expect(issue(none, "lines")).toBe("Bill at least one line.");
   });
 
-  it("the request takes customer and branch from the delivery, sends only billed rows with the shown price at full scale", () => {
+  it("the request takes customer and place from the delivery, sends only billed rows with the shown price at full scale", () => {
     const values = { ...valid(), occurredAt: "2026-10-10T13:36" };
     values.lines[1] = { ...values.lines[1]!, quantity: "" };
     const request = toRecordSalesInvoiceRequest(
       values,
-      { customerId: "c-1", branchId: "b-1", lines: [{ unitPrice: "70.0000" }, { unitPrice: "5.0000" }] },
+      { customerId: "c-1", locationId: "wh-1", lines: [{ unitPrice: "70.0000" }, { unitPrice: "5.0000" }] },
       "org-1",
       "Asia/Dhaka",
     );
     expect(request).toMatchObject({
       organizationId: "org-1",
       customerId: "c-1",
-      branchId: "b-1",
+      locationId: "wh-1",
       occurredAt: "2026-10-10T07:36:00.000Z",
     });
     // The price is the order's own, unchanged: it is not sent, so the backend bills the exact quote.
@@ -84,7 +84,7 @@ describe("sales invoice form", () => {
   it("a changed price is sent (per base unit); an unchanged one is not — 3 dozen at 100 must bill 300, not 36 x 8.3333", () => {
     const delivery = {
       customerId: "c-1",
-      branchId: "b-1",
+      locationId: "wh-1",
       lines: [{ unitPrice: "8.3333" }, { unitPrice: "5.0000" }],
     };
     const values = { ...valid(), occurredAt: "2026-10-10T13:36" };
@@ -118,7 +118,7 @@ describe("the delivery an invoice is for", () => {
       deliveryNo: "DLV-1",
       customerId: "c-1",
       customerName: "Shop",
-      branchId: "b-1",
+      locationId: "wh-1",
       warehouseCode: "WH-A",
       occurredAt: "2026-10-10T08:00:00Z",
       reversalOfId: null,

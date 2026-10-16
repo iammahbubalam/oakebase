@@ -94,7 +94,7 @@ export function InvoiceForm({
             </Link>
           </h2>
           <p className="text-sm text-muted-foreground">
-            From {receipt.supplierName} · received into {receipt.warehouseCode}
+            From {receipt.supplierName} · received into {receipt.locationCode}
           </p>
         </div>
         <FormField

@@ -10,12 +10,12 @@ import { loadWorkspace } from "@/data/session/workspace";
 import { todayDateString } from "@/domain/datetime";
 import { loadProductOptions } from "@/features/catalog/server";
 import { loadCustomer } from "@/features/customer/server";
-import { loadBranches, loadWarehouses } from "@/features/organization/server";
+import { loadLocationOptions, locationChoices } from "@/features/organization/server";
 import { StandingOrder, TemplateView } from "@/features/sales";
 import {
-  canManageTemplates,
+  canManageTemplatesAnywhere,
+  canManageTemplatesAt,
   canReadSales,
-  canSellSales,
   loadCustomerTemplates,
 } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
@@ -35,18 +35,26 @@ export default async function StandingOrderRoute({
     return <NoPermission what="viewing standing orders" />;
   }
 
-  const canManage = canManageTemplates(session, organization.id);
-  const [customer, templates, branches, warehouses, products] = await Promise.all([
+  const mayManageSomewhere = canManageTemplatesAnywhere(session, organization.id);
+  const [customer, templates, locations, products] = await Promise.all([
     attempt(() => loadCustomer(organization.id, id)),
     attempt(() => loadCustomerTemplates(organization.id, id)),
-    canManage ? attempt(() => loadBranches(organization.id)) : Promise.resolve(null),
-    canManage ? attempt(() => loadWarehouses(organization.id)) : Promise.resolve(null),
-    canManage ? attempt(() => loadProductOptions(organization.id)) : Promise.resolve(null),
+    mayManageSomewhere ? attempt(() => loadLocationOptions(organization.id)) : Promise.resolve(null),
+    mayManageSomewhere ? attempt(() => loadProductOptions(organization.id)) : Promise.resolve(null),
   ]);
   if (!customer.ok) return <ErrorState error={customer.error} />;
 
-  const references =
-    branches?.ok && warehouses?.ok && products?.ok ? { branches, warehouses, products } : null;
+  // An existing standing order is managed at the place it delivers from; a new one by anyone who manages somewhere.
+  const live = templates.ok ? templates.data.live : null;
+  const canManage = live
+    ? canManageTemplatesAt(session, organization.id, live.locationId)
+    : mayManageSomewhere;
+  const references = locations?.ok && products?.ok ? { locations, products } : null;
+  const places = locationChoices(references?.locations.data ?? [], {
+    capability: "SELL",
+    notSetUp: "isn't set up to sell",
+    permitted: (locationId) => canManageTemplatesAt(session, organization.id, locationId),
+  });
 
   return (
     <div className="space-y-6">
@@ -71,11 +79,7 @@ export default async function StandingOrderRoute({
         <ErrorState error={templates.error} />
       ) : canManage && !references ? (
         <ErrorState
-          error={
-            (branches?.ok === false && branches.error) ||
-            (warehouses?.ok === false && warehouses.error) ||
-            (products?.ok === false && products.error)
-          }
+          error={(locations?.ok === false && locations.error) || (products?.ok === false && products.error)}
         />
       ) : (
         <>
@@ -83,10 +87,7 @@ export default async function StandingOrderRoute({
             organizationId={organization.id}
             customerId={customer.data.id}
             today={todayDateString(organization.timezone)}
-            branches={references?.branches.data ?? []}
-            warehouses={(references?.warehouses.data ?? []).filter((w) =>
-              canSellSales(session, organization.id, w.id),
-            )}
+            places={places}
             products={references?.products.data ?? []}
             template={templates.data.live}
             canManage={canManage}

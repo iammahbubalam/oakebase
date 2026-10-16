@@ -69,19 +69,13 @@ describe("supplier invoice form", () => {
     expect(schema.safeParse(valid({ dueDate: "" })).success).toBe(true);
   });
 
-  it("the request takes supplier and branch from the receipt and sends only billed rows at full scale", () => {
+  it("the request takes supplier from the receipt and sends only billed rows at full scale", () => {
     const values = valid({ occurredAt: "2026-10-10T13:36", dueDate: "2026-11-10" });
     values.lines[0] = { ...values.lines[0]!, quantity: "4", unitCost: "50.5" };
     values.lines[1] = { ...values.lines[1]!, quantity: "" };
-    const request = toRecordSupplierInvoiceRequest(
-      values,
-      { branchId: "b-1", supplierId: "s-1" },
-      "org-1",
-      "Asia/Dhaka",
-    );
+    const request = toRecordSupplierInvoiceRequest(values, { supplierId: "s-1" }, "org-1", "Asia/Dhaka");
     expect(request).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
       supplierId: "s-1",
       supplierInvoiceNo: "DRT-2291",
       dueDate: "2026-11-10",

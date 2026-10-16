@@ -17,12 +17,13 @@ export const ALL_REASONS = [
   "PROCESS_LOSS",
   "EXPIRY",
   "THEFT",
+  "TRANSIT_LOSS",
   "OTHER",
 ] as const;
 
 export const adjustmentFormSchema = z
   .object({
-    warehouseId: z.string().check(z.minLength(1, "Select a warehouse.")),
+    locationId: z.string().check(z.minLength(1, "Select a place.")),
     productId: z.string().check(z.minLength(1, "Select a product.")),
     batchId: optionalText(100),
     direction: z.enum(["INCREASE", "DECREASE"] as const),
@@ -61,7 +62,7 @@ export const adjustmentFormSchema = z
 export type AdjustmentFormValues = z.infer<typeof adjustmentFormSchema>;
 
 export const ADJUSTMENT_FORM_FIELDS = [
-  "warehouseId",
+  "locationId",
   "productId",
   "batchId",
   "direction",
@@ -83,17 +84,17 @@ export const ADJUSTMENT_ERROR_FIELDS: Record<string, FieldErrorRule<AdjustmentFo
   },
   "INVENTORY.INSUFFICIENT_STOCK": {
     field: "quantity",
-    message: "Insufficient stock available in this warehouse for this adjustment.",
+    message: "Insufficient stock available at this place for this adjustment.",
   },
 };
 
 export function adjustmentFormDefaults(
   timeZone: string | null,
-  defaultWarehouseId?: string,
+  defaultLocationId?: string,
   defaultProductId?: string,
 ): AdjustmentFormValues {
   return {
-    warehouseId: defaultWarehouseId ?? "",
+    locationId: defaultLocationId ?? "",
     productId: defaultProductId ?? "",
     batchId: "",
     direction: "INCREASE",
@@ -116,7 +117,7 @@ export function toAdjustStockRequest(
   const formattedCost = cost ? formatDecimal(parseDecimal(cost, MONEY_SCALE), MONEY_SCALE) : "0.0000";
 
   return {
-    warehouseId: values.warehouseId,
+    locationId: values.locationId,
     productId: values.productId,
     batchId: orNone(values.batchId),
     quantity: formatDecimal(parseDecimal(signedQty, QUANTITY_SCALE), QUANTITY_SCALE),

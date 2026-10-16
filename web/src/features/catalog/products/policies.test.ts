@@ -8,6 +8,7 @@ const session = (grants: Session["grants"], superAdmin = false): Session => ({
   superAdmin,
   organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
   grants,
+  structure: null,
 });
 
 describe("canManageProducts", () => {

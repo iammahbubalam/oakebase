@@ -28,7 +28,7 @@ export function RolesPage({
       </nav>
       <PageHeader
         title="Roles"
-        description="Permission sets that can be granted to users at organization, branch, or warehouse scope."
+        description="Permission sets that can be granted to users over the whole organization, an org unit or a location."
         actions={
           canManage ? (
             <Link href={orgPath(orgSlug, "/users/roles/new")} className={buttonVariants({ size: "sm" })}>

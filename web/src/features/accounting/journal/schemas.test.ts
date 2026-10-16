@@ -16,7 +16,7 @@ const line = (accountId: string, debit: string, credit: string) => ({
   description: "",
 });
 const valid = (over: Partial<JournalFormValues> = {}): JournalFormValues => ({
-  ...journalFormDefaults("b-1", "Asia/Dhaka"),
+  ...journalFormDefaults("loc-1", "Asia/Dhaka"),
   occurredAt: "2026-10-10T13:36",
   lines: [line("a-cash", "100.5", ""), line("a-capital", "", "100.5")],
   ...over,
@@ -73,7 +73,7 @@ describe("manual journal form", () => {
     const request = toCreateJournalRequest(valid(), "org-1", "Asia/Dhaka");
     expect(request).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
+      locationId: "loc-1",
       occurredAt: "2026-10-10T07:36:00.000Z",
       sourceDocType: "MANUAL",
     });
@@ -84,11 +84,11 @@ describe("manual journal form", () => {
   });
 });
 
-describe("a journal entry without a branch", () => {
-  it("is allowed (it belongs to the whole company) and sends no branch", () => {
-    const values = { ...valid(), branchId: "" };
+describe("a journal entry without a place", () => {
+  it("is allowed (it belongs to the whole company) and sends no place", () => {
+    const values = { ...valid(), locationId: "" };
     expect(journalFormSchema.safeParse(values).success).toBe(true);
-    expect(toCreateJournalRequest(values, "org-1", "UTC").branchId).toBeUndefined();
+    expect(toCreateJournalRequest(values, "org-1", "UTC").locationId).toBeUndefined();
   });
 });
 

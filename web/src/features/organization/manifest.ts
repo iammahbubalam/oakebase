@@ -9,7 +9,7 @@ export const manifest: AreaManifest = {
       label: "Organization",
       icon: "organization",
       permission: "ORGANIZATION.READ",
-      description: "Company, branches and warehouses",
+      description: "Company, locations and org units",
     }),
     menuEntry({
       href: "/organizations",

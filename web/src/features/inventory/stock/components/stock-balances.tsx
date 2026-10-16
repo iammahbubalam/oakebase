@@ -1,3 +1,4 @@
+import type { StockLocation } from "../../locations/mappers";
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import Link from "next/link";
 import { PageHeader } from "@/components/patterns/page-header";
@@ -9,8 +10,8 @@ import type { StockFilters } from "../schemas";
 export interface StockBalancesProps {
   organizationId: string;
   orgSlug: string;
-  warehouseId: string;
-  warehouses: { id: string; code: string; name: string }[];
+  locationId: string;
+  locations: StockLocation[];
   filters: StockFilters;
   currency: string | null;
   state: DehydratedState;
@@ -19,8 +20,8 @@ export interface StockBalancesProps {
 export function StockBalances({
   organizationId,
   orgSlug,
-  warehouseId,
-  warehouses,
+  locationId,
+  locations,
   filters,
   currency,
   state,
@@ -36,15 +37,15 @@ export function StockBalances({
 
       <PageHeader
         title="Stock on hand"
-        description="Quantities on hand, reservations, and valuation per warehouse."
+        description="Quantities on hand, reservations, and valuation per place."
       />
 
-      <StockFiltersForm warehouses={warehouses} currentWarehouseId={warehouseId} filters={filters} />
+      <StockFiltersForm locations={locations} currentLocationId={locationId} filters={filters} />
 
       <HydrationBoundary state={state}>
         <StockBalancesList
           organizationId={organizationId}
-          warehouseId={warehouseId}
+          locationId={locationId}
           filters={filters}
           currency={currency}
         />

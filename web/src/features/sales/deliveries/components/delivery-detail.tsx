@@ -96,8 +96,7 @@ export function DeliveryDetailView({
               </Link>
             }
           />
-          <DetailField label="Warehouse" value={delivery.warehouseCode} />
-          <DetailField label="Branch" value={delivery.branchCode} />
+          <DetailField label="Delivered from" value={delivery.locationCode} />
           <DetailField
             label="Left on"
             value={<DateTimeText instant={delivery.occurredAt} timeZone={timeZone} />}

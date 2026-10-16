@@ -54,7 +54,7 @@ suite("describe", () => {
 
   it("forbidden → no permission, no recovery, reference shown (a can() mismatch to report)", () => {
     expect(describe(error("forbidden"))).toMatchObject({
-      title: "You don't have permission to do this.",
+      title: "You don't have permission to do this here.",
       action: "none",
       showCorrelationId: true,
     });

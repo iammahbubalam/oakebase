@@ -19,8 +19,7 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  await backend.createBranch(organization.id, "HQ", "Head office");
-  await backend.createWarehouse(organization.id, "WH-A", "Main store");
+  await backend.createLocation(organization.id, "WH-A", "Main store", "WAREHOUSE");
   await backend.createSupplier(organization.id, uniqueCode("SUP"), supplierName);
   const uom = await backend.createUom(organization.id, uniqueCode("U"), "Pack");
   await backend.createProduct(organization.id, { code: teaCode, name: "Tea 250 g", baseUomId: uom.id });
@@ -80,7 +79,7 @@ test("receive part of the delivery: the order becomes Partially received", async
 
   const tea = page.getByRole("group", { name: "Tea 250 g" });
   await expect(tea.getByLabel("Receiving now")).toHaveValue("10"); // pre-filled with what is open
-  await page.getByLabel(/^Warehouse/).selectOption({ label: "Main store (WH-A)" });
+  await page.getByLabel(/^Receive into/).selectOption({ label: "Main store (WH-A)" });
 
   // Too much is refused before anything is sent.
   await tea.getByLabel("Receiving now").fill("11");
@@ -107,7 +106,7 @@ test("receive the rest from the Goods receipts list: only the open quantities ar
 
   await expect(page.getByRole("group", { name: "Tea 250 g" }).getByLabel("Receiving now")).toHaveValue("4");
   await expect(page.getByRole("group", { name: "Rice 5 kg" }).getByLabel("Receiving now")).toHaveValue("4");
-  await page.getByLabel(/^Warehouse/).selectOption({ label: "Main store (WH-A)" });
+  await page.getByLabel(/^Receive into/).selectOption({ label: "Main store (WH-A)" });
   await page.getByRole("button", { name: "Receive goods" }).click();
   await page.waitForURL(/\/purchasing\/receipts\/[0-9a-f-]{36}$/);
 

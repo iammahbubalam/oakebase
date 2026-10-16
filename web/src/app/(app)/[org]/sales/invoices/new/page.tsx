@@ -76,8 +76,8 @@ export default async function NewSalesInvoiceRoute({
       </>
     );
   }
-  if (!canInvoiceSales(session, organization.id, delivery.data.warehouseId)) {
-    return <NoPermission what={`invoicing deliveries from ${delivery.data.warehouseCode}`} />;
+  if (!canInvoiceSales(session, organization.id, delivery.data.locationId)) {
+    return <NoPermission what={`invoicing deliveries from ${delivery.data.locationCode}`} />;
   }
   if (!canInvoiceDeliveryStatus(delivery.data.invoiceStatus) || delivery.data.lines.length === 0) {
     return (

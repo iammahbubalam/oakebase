@@ -23,7 +23,7 @@ import { INVOICE_STATUS_OPTIONS } from "@/domain/invoice-status";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
-import { loadWarehouses } from "@/features/organization/server";
+import { loadLocationOptions, locationFilterOptions } from "@/features/organization/server";
 import { loadSupplierFilterOptions } from "@/features/supplier/server";
 
 export const metadata: Metadata = { title: "Goods Receipts" };
@@ -43,10 +43,10 @@ export default async function GoodsReceiptsRoute({
 
   const urlFilters = parseSearchParams(RECEIPT_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [state, partyOptions, warehouseOptions] = await Promise.all([
+  const [state, partyOptions, placeOptions] = await Promise.all([
     attempt(() => loadGoodsReceiptsScreen(organization.id, filters)),
     attempt(() => loadSupplierFilterOptions(organization.id)),
-    attempt(() => loadWarehouses(organization.id)),
+    attempt(() => loadLocationOptions(organization.id)),
   ]);
 
   return (
@@ -74,14 +74,10 @@ export default async function GoodsReceiptsRoute({
           options={partyOptions.ok ? partyOptions.data : []}
         />
         <SelectFilter
-          label="Warehouse"
-          param="warehouseId"
-          value={urlFilters.warehouseId}
-          options={
-            warehouseOptions.ok
-              ? warehouseOptions.data.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
-              : []
-          }
+          label="Place"
+          param="locationId"
+          value={urlFilters.locationId}
+          options={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
         />
         <SelectFilter
           label="Invoicing"

@@ -8,8 +8,8 @@ export type ScopeType = AssignmentView["scopeType"];
 
 export const SCOPE_TYPE_LABELS: Record<ScopeType, string> = {
   ORGANIZATION: "Organization",
-  BRANCH: "Branch",
-  WAREHOUSE: "Warehouse",
+  ORG_UNIT: "Org unit",
+  LOCATION: "Location",
 };
 
 export type RoleRow = {

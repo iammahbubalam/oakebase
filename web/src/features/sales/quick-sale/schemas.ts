@@ -44,8 +44,7 @@ export const quickSaleFormSchema = z
     newName: z.string(),
     newPhone: z.string(),
     newPriceCategory: z.enum(PRICE_CATEGORIES),
-    warehouseId: z.string().check(z.minLength(1, "Choose the warehouse the goods are sold from.")),
-    branchId: z.string().check(z.minLength(1, "Choose the branch.")),
+    locationId: z.string().check(z.minLength(1, "Choose the place the goods are sold from.")),
     occurredAt: requiredText(50, "Enter the date and time of the sale."),
     memo: optionalText(500),
     lines: z.array(salesOrderLineSchema).check(z.minLength(1, "Add at least one product.")),
@@ -81,8 +80,7 @@ export const QUICK_SALE_FORM_FIELDS = [
   "customerId",
   "newName",
   "newPhone",
-  "warehouseId",
-  "branchId",
+  "locationId",
   "occurredAt",
   "memo",
   "lines",
@@ -105,13 +103,13 @@ export const QUICK_SALE_ERROR_FIELDS: Record<string, FieldErrorRule<QuickSaleFor
     field: "customerId",
     message: "This customer is archived or no longer exists. Choose another.",
   },
-  "SALES.WAREHOUSE_INACTIVE": {
-    field: "warehouseId",
-    message: "This warehouse is archived or no longer exists. Choose another.",
+  "SALES.LOCATION_INACTIVE": {
+    field: "locationId",
+    message: "This place is archived or no longer exists. Choose another.",
   },
-  "SALES.BRANCH_INACTIVE": {
-    field: "branchId",
-    message: "This branch is archived or no longer exists. Choose another.",
+  "SALES.LOCATION_CANNOT_SELL": {
+    field: "locationId",
+    message: "This place is not set up to sell. Choose another, or switch selling on for it.",
   },
   "SALES.PRODUCT_INACTIVE": {
     field: "lines",
@@ -125,12 +123,12 @@ export const QUICK_SALE_ERROR_FIELDS: Record<string, FieldErrorRule<QuickSaleFor
   },
   "INVENTORY.INSUFFICIENT_STOCK": {
     field: "lines",
-    message: "There is not enough stock in this warehouse for one of the products.",
+    message: "There is not enough stock at this place for one of the products.",
   },
 };
 
 export function quickSaleFormDefaults(
-  defaults: { branchId: string; warehouseId: string },
+  defaults: { locationId: string },
   timeZone: string | null,
 ): QuickSaleFormValues {
   return {
@@ -139,8 +137,7 @@ export function quickSaleFormDefaults(
     newName: "",
     newPhone: "",
     newPriceCategory: "RETAIL",
-    warehouseId: defaults.warehouseId,
-    branchId: defaults.branchId,
+    locationId: defaults.locationId,
     occurredAt: nowLocalInput(timeZone),
     memo: "",
     lines: [{ ...EMPTY_SALES_LINE }],
@@ -180,8 +177,7 @@ export function toQuickSaleRequest(
   const existing = values.customerMode === "EXISTING";
   return {
     organizationId,
-    branchId: values.branchId,
-    warehouseId: values.warehouseId,
+    locationId: values.locationId,
     customerId: existing ? values.customerId : undefined,
     newCustomer: existing
       ? undefined

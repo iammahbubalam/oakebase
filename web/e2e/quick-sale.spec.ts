@@ -13,8 +13,7 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  await backend.createBranch(organization.id, "HQ", "Head office");
-  const warehouse = await backend.createWarehouse(organization.id, "WH-A", "Main store");
+  const shop = await backend.createLocation(organization.id, "SH-A", "Main store");
   await backend.createCustomer(organization.id, uniqueCode("C"), "Seagull Hotel");
   const uom = await backend.createUom(organization.id, uniqueCode("U"), "Litre");
   const product = await backend.createProduct(organization.id, {
@@ -23,7 +22,7 @@ test.beforeAll(async () => {
     baseUomId: uom.id,
   });
   await backend.setProductPrice(organization.id, product.id, "75");
-  await backend.addStock(warehouse.id, product.id, "100", "40");
+  await backend.addStock(shop.id, product.id, "100", "40");
 });
 
 test.afterAll(async () => {

@@ -14,10 +14,9 @@ import { ReservationsList } from "@/features/inventory";
 import {
   RESERVATION_FILTERS,
   canReadInventory,
-  canReadInventoryAt,
+  loadReadableStockLocations,
   loadReservationsScreen,
 } from "@/features/inventory/server";
-import { loadWarehouses } from "@/features/organization/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Reservations" };
@@ -43,29 +42,29 @@ export default async function ReservationsRoute({
   }
 
   const filters = parseSearchParams(RESERVATION_FILTERS, raw);
-  const [warehouses, products] = await Promise.all([
-    attempt(() => loadWarehouses(organization.id)),
+  const [locations, products] = await Promise.all([
+    attempt(() => loadReadableStockLocations(session, organization.id)),
     attempt(() => loadProductFilterOptions(organization.id)),
   ]);
-  if (!warehouses.ok) {
+  if (!locations.ok) {
     return (
       <>
         <PageHeader title="Reservations" />
-        <ErrorState error={warehouses.error} />
+        <ErrorState error={locations.error} />
       </>
     );
   }
-  const readable = warehouses.data.filter((w) => canReadInventoryAt(session, organization.id, w.id));
-  const active = readable.find((w) => w.id === filters.warehouseId) ?? readable[0];
+  const readable = locations.data;
+  const active = readable.find((w) => w.id === filters.locationId) ?? readable[0];
   if (!active) {
     return (
-      <EmptyState title="No warehouses found">
-        Create at least one warehouse before viewing reservations.
+      <EmptyState title="No locations found">
+        Create at least one location before viewing reservations.
       </EmptyState>
     );
   }
 
-  const effective = { ...filters, warehouseId: active.id };
+  const effective = { ...filters, locationId: active.id };
   const state = await attempt(() => loadReservationsScreen(organization.id, active.id, effective));
   const productOptions = products.ok ? products.data : [];
 
@@ -77,11 +76,14 @@ export default async function ReservationsRoute({
       />
       <FilterBar>
         <SelectFilter
-          label="Warehouse"
-          param="warehouseId"
+          label="Place"
+          param="locationId"
           value={active.id}
           required
-          options={readable.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))}
+          options={readable.map((w) => ({
+            value: w.id,
+            label: w.label,
+          }))}
         />
         <SelectFilter label="Status" param="status" value={filters.status} options={STATUS_OPTIONS} />
         <PartyFilter label="Product" param="productId" value={filters.productId} options={productOptions} />
@@ -91,7 +93,7 @@ export default async function ReservationsRoute({
           <ReservationsList
             organizationId={organization.id}
             orgSlug={organization.slug}
-            warehouseId={active.id}
+            locationId={active.id}
             filters={effective}
             timeZone={organization.timezone}
             productNames={Object.fromEntries(productOptions.map((p) => [p.id, p.label]))}

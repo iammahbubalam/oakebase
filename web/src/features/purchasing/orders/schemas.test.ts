@@ -9,7 +9,6 @@ import {
 } from "./schemas";
 
 const valid = (): PurchaseOrderFormValues => ({
-  branchId: "b-1",
   supplierId: "s-1",
   occurredAt: "2026-10-10T13:36",
   memo: "",
@@ -17,10 +16,10 @@ const valid = (): PurchaseOrderFormValues => ({
 });
 
 describe("purchase order form", () => {
-  it("starts with one empty line, the branch given, and the organization's clock", () => {
-    const defaults = poFormDefaults("b-1", "Asia/Dhaka", "s-9");
+  it("starts with one empty line, the supplier given, and the organization's clock", () => {
+    const defaults = poFormDefaults("Asia/Dhaka", "s-9");
     expect(defaults.lines).toHaveLength(1);
-    expect(defaults).toMatchObject({ branchId: "b-1", supplierId: "s-9" });
+    expect(defaults).toMatchObject({ supplierId: "s-9" });
     expect(defaults.occurredAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
 
@@ -28,9 +27,8 @@ describe("purchase order form", () => {
     expect(purchaseOrderFormSchema.safeParse(valid()).success).toBe(true);
   });
 
-  it("needs a supplier, a branch and at least one line", () => {
+  it("needs a supplier and at least one line", () => {
     expect(purchaseOrderFormSchema.safeParse({ ...valid(), supplierId: "" }).success).toBe(false);
-    expect(purchaseOrderFormSchema.safeParse({ ...valid(), branchId: "" }).success).toBe(false);
     const none = purchaseOrderFormSchema.safeParse({ ...valid(), lines: [] });
     expect(none.success).toBe(false);
     expect(none.error!.issues[0]!.message).toBe("Add at least one product.");

@@ -1,7 +1,11 @@
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type { ApiError } from "@/data/api/errors";
 import { useIntentKey } from "./intent-key";
+
+/** Shown when a write is refused for access: the screen was out of date, and has just been redrawn. */
+export const STALE_ACCESS_NOTICE = "This isn't available to you here any more. The page was refreshed.";
 
 /** What `call` receives besides the variables. */
 export type MutationContext = {
@@ -44,6 +48,16 @@ export function useApiMutation<TVariables, TData>(options: ApiMutationOptions<TV
     mutationFn: (variables) => options.call(variables, { idempotencyKey: intent.key }),
     retry: false,
     onError: (error) => {
+      // A write the page offered was refused for access (403 `COMMON.FORBIDDEN`; the role rules R2–R4 are 403 too but are answers, not staleness) or aimed at something out of reach / gone (404): what this
+      // person may do changed since the page was drawn (a role revoked, a place moved). Say so once, calmly, and redraw the
+      // page so it offers what is true now. Never retried (guide §3.6 rule 5); the form still shows the refusal.
+      if (
+        (error.category === "forbidden" && error.code === "COMMON.FORBIDDEN") ||
+        error.category === "not_found"
+      ) {
+        toast.message(STALE_ACCESS_NOTICE);
+        router.refresh();
+      }
       // The key was already used (by an attempt whose answer was lost, or with different values): the same key would
       // be refused forever. The message tells the user to check the list first; their next save is a new attempt.
       if (error.category === "idempotency_conflict") intent.renew();

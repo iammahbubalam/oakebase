@@ -6,8 +6,8 @@ type OrganizationView = components["schemas"]["OrganizationView"];
 type UomView = components["schemas"]["UomView"];
 type CategoryView = components["schemas"]["CategoryView"];
 type ProductView = components["schemas"]["ProductView"];
-type BranchView = components["schemas"]["BranchView"];
-type WarehouseView = components["schemas"]["WarehouseView"];
+type LocationView = components["schemas"]["LocationView"];
+type LocationTypeView = components["schemas"]["LocationTypeView"];
 type CustomerView = components["schemas"]["CustomerView"];
 type SalesOrderResponse = components["schemas"]["SalesOrderResponse"];
 type SupplierView = components["schemas"]["SupplierView"];
@@ -51,12 +51,29 @@ export class Backend {
     return this.post<ProductView>("/api/v1/products", { organizationId, ...fields });
   }
 
-  async createBranch(organizationId: string, code: string, name: string): Promise<BranchView> {
-    return this.post("/api/v1/branches", { organizationId, code, name });
-  }
-
-  async createWarehouse(organizationId: string, code: string, name: string): Promise<WarehouseView> {
-    return this.post("/api/v1/warehouses", { organizationId, code, name });
+  /**
+   * A place. `STORE` sells, receives and holds stock; `WAREHOUSE` receives and holds (it cannot sell) — the system types'
+   * own defaults, so a test says what the place is for and gets exactly that.
+   */
+  async createLocation(
+    organizationId: string,
+    code: string,
+    name: string,
+    type: "STORE" | "WAREHOUSE" = "STORE",
+    parentLocationId?: string,
+  ): Promise<LocationView> {
+    const types = await this.get<LocationTypeView[]>(
+      `/api/v1/organizations/${organizationId}/location-types`,
+    );
+    const locationTypeId = types.find((t) => t.code === type)?.id;
+    if (!locationTypeId) throw new Error(`No location type ${type} for ${organizationId}`);
+    return this.post("/api/v1/locations", {
+      organizationId,
+      code,
+      name,
+      locationTypeId,
+      parentLocationId,
+    });
   }
 
   async createCustomer(organizationId: string, code: string, name: string): Promise<CustomerView> {
@@ -70,8 +87,7 @@ export class Backend {
   /** A DRAFT sales order for one line. */
   async createSalesOrder(fields: {
     organizationId: string;
-    branchId: string;
-    warehouseId: string;
+    locationId: string;
     customerId: string;
     productId: string;
     uomId: string;
@@ -107,16 +123,16 @@ export class Backend {
   async assignRole(
     userId: string,
     roleId: string,
-    scopeType: "ORGANIZATION" | "BRANCH" | "WAREHOUSE",
+    scopeType: "ORGANIZATION" | "ORG_UNIT" | "LOCATION",
     scopeId: string,
   ): Promise<unknown> {
     return this.post(`/api/v1/users/${userId}/roles`, { roleId, scopeType, scopeId });
   }
 
-  /** Opening stock for a product in a warehouse, so an order can be confirmed and delivered. */
-  async addStock(warehouseId: string, productId: string, quantity: string, unitCost: string): Promise<void> {
+  /** Opening stock for a product at a place, so an order can be confirmed and delivered. */
+  async addStock(locationId: string, productId: string, quantity: string, unitCost: string): Promise<void> {
     await this.post("/api/v1/inventory/adjustments", {
-      warehouseId,
+      locationId,
       productId,
       quantity,
       unitCost,
@@ -145,6 +161,12 @@ export class Backend {
       headers: { "Idempotency-Key": crypto.randomUUID() },
     });
     if (!response.ok()) throw new Error(`PUT price → ${response.status()} ${await response.text()}`);
+  }
+
+  private async get<T>(path: string): Promise<T> {
+    const response = await this.http.get(`/api/backend${path}`);
+    if (!response.ok()) throw new Error(`GET ${path} → ${response.status()} ${await response.text()}`);
+    return (await response.json()) as T;
   }
 
   private async post<T>(path: string, body: unknown): Promise<T> {

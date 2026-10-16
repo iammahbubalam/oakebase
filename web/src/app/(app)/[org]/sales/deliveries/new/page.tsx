@@ -66,8 +66,8 @@ export default async function DeliverGoodsRoute({
   const { order, lines } = context.data;
   const orderPath = orgPath(organization.slug, `/sales/orders/${order.id}`);
 
-  if (!canSellSales(session, organization.id, order.warehouseId)) {
-    return <NoPermission what={`delivering from ${order.warehouseCode}`} />;
+  if (!canSellSales(session, organization.id, order.locationId)) {
+    return <NoPermission what={`delivering from ${order.locationCode}`} />;
   }
   if (!canDeliverStatus(order.status) || lines.length === 0) {
     return (
@@ -104,7 +104,7 @@ export default async function DeliverGoodsRoute({
           id: order.id,
           orderNo: order.orderNo,
           customerName: order.customerName,
-          warehouseCode: order.warehouseCode,
+          locationCode: order.locationCode,
         }}
         lines={lines}
       />

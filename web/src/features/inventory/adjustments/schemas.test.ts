@@ -5,7 +5,7 @@ describe("adjustmentFormSchema", () => {
   it("accepts valid increase adjustment", () => {
     expect(
       adjustmentFormSchema.safeParse({
-        warehouseId: "wh-1",
+        locationId: "wh-1",
         productId: "p-1",
         batchId: "",
         direction: "INCREASE",
@@ -21,7 +21,7 @@ describe("adjustmentFormSchema", () => {
   it("accepts valid decrease adjustment", () => {
     expect(
       adjustmentFormSchema.safeParse({
-        warehouseId: "wh-1",
+        locationId: "wh-1",
         productId: "p-1",
         batchId: "b-1",
         direction: "DECREASE",
@@ -38,7 +38,7 @@ describe("adjustmentFormSchema", () => {
     // OPENING_BALANCE is not allowed for DECREASE
     expect(
       adjustmentFormSchema.safeParse({
-        warehouseId: "wh-1",
+        locationId: "wh-1",
         productId: "p-1",
         batchId: "",
         direction: "DECREASE",
@@ -53,7 +53,7 @@ describe("adjustmentFormSchema", () => {
     // WASTAGE is not allowed for INCREASE
     expect(
       adjustmentFormSchema.safeParse({
-        warehouseId: "wh-1",
+        locationId: "wh-1",
         productId: "p-1",
         batchId: "",
         direction: "INCREASE",
@@ -69,7 +69,7 @@ describe("adjustmentFormSchema", () => {
   it("builds AdjustStockRequest with signed quantity", () => {
     const decReq = toAdjustStockRequest(
       {
-        warehouseId: "wh-1",
+        locationId: "wh-1",
         productId: "p-1",
         batchId: "b-1",
         direction: "DECREASE",
@@ -88,7 +88,7 @@ describe("adjustmentFormSchema", () => {
 
     const incReq = toAdjustStockRequest(
       {
-        warehouseId: "wh-1",
+        locationId: "wh-1",
         productId: "p-1",
         batchId: "",
         direction: "INCREASE",
@@ -116,7 +116,7 @@ describe("adjustmentFormSchema", () => {
 
   it("provides defaults", () => {
     const defaults = adjustmentFormDefaults("Asia/Dhaka", "wh-1", "p-1");
-    expect(defaults.warehouseId).toBe("wh-1");
+    expect(defaults.locationId).toBe("wh-1");
     expect(defaults.productId).toBe("p-1");
     expect(defaults.direction).toBe("INCREASE");
     expect(defaults.reasonCode).toBe("OPENING_BALANCE");

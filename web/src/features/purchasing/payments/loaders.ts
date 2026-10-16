@@ -20,7 +20,7 @@ import {
 
 async function loadSupplierPaymentsPage(
   organizationId: string,
-  filters: { supplierId?: string; branchId?: string; from?: string; to?: string } | undefined,
+  filters: { supplierId?: string; from?: string; to?: string } | undefined,
   cursor: string | undefined,
   limit: number,
 ): Promise<CursorPage<SupplierPaymentRow>> {
@@ -30,7 +30,6 @@ async function loadSupplierPaymentsPage(
         query: {
           organizationId,
           supplierId: filters?.supplierId,
-          branchId: filters?.branchId,
           from: filters?.from,
           to: filters?.to,
           cursor,
@@ -44,7 +43,7 @@ async function loadSupplierPaymentsPage(
 
 export async function loadSupplierPaymentsScreen(
   organizationId: string,
-  filters?: { supplierId?: string; branchId?: string; from?: string; to?: string },
+  filters?: { supplierId?: string; from?: string; to?: string },
 ): Promise<DehydratedState> {
   return prefetched((client) =>
     prefetchCursorList(client, paymentsKeys.list(organizationId, filters), (cursor, limit) =>

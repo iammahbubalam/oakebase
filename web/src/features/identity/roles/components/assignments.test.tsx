@@ -38,8 +38,8 @@ const wrap = (ui: React.ReactNode) =>
   render(<QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>);
 
 const sampleRoles = [{ id: "role-1", code: "CASHIER", name: "Cashier" }];
-const sampleBranches = [{ id: "br-1", code: "BR-DHK", name: "Dhaka Branch" }];
-const sampleWarehouses = [{ id: "wh-1", code: "WH-MAIN", name: "Main Warehouse" }];
+const sampleLocations = [{ id: "loc-1", label: "Dhaka shop (DHK)" }];
+const sampleOrgUnits = [{ id: "ou-1", label: "Dhaka region (DHK-R)" }];
 
 const sampleAssignment: AssignmentRow = {
   id: "asgn-1",
@@ -47,10 +47,10 @@ const sampleAssignment: AssignmentRow = {
   roleId: "role-1",
   roleCode: "CASHIER",
   roleName: "Cashier",
-  scopeType: "BRANCH",
-  scopeId: "br-1",
-  scopeCode: "BR-DHK",
-  scopeName: "Dhaka Branch",
+  scopeType: "LOCATION",
+  scopeId: "loc-1",
+  scopeCode: "DHK",
+  scopeName: "Dhaka shop",
   grantedBy: "admin-1",
   grantedAt: "2026-10-05T10:00:00Z",
 };
@@ -71,8 +71,8 @@ describe("UserAssignments", () => {
         timeZone="Asia/Dhaka"
         assignments={[]}
         roles={sampleRoles}
-        branches={sampleBranches}
-        warehouses={sampleWarehouses}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
         canAssign={true}
       />,
     );
@@ -89,14 +89,14 @@ describe("UserAssignments", () => {
         timeZone="Asia/Dhaka"
         assignments={[sampleAssignment]}
         roles={sampleRoles}
-        branches={sampleBranches}
-        warehouses={sampleWarehouses}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
         canAssign={true}
       />,
     );
     expect(screen.getByText("Cashier")).toBeTruthy();
-    expect(screen.getByText("Branch")).toBeTruthy();
-    expect(screen.getByText("Dhaka Branch")).toBeTruthy();
+    expect(screen.getByText("Location")).toBeTruthy();
+    expect(screen.getByText("Dhaka shop")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Revoke role" })).toBeTruthy();
   });
 
@@ -110,8 +110,8 @@ describe("UserAssignments", () => {
         timeZone="Asia/Dhaka"
         assignments={[sampleAssignment]}
         roles={sampleRoles}
-        branches={sampleBranches}
-        warehouses={sampleWarehouses}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
         canAssign={true}
       />,
     );
@@ -135,7 +135,7 @@ describe("AssignRoleForm", () => {
     success.mockReset();
   });
 
-  it("assigns role at branch scope", async () => {
+  it("assigns role at location scope", async () => {
     POST.mockResolvedValue(reply(200, { id: "asgn-2" }));
     const onDone = vi.fn();
     wrap(
@@ -143,18 +143,18 @@ describe("AssignRoleForm", () => {
         organizationId="o1"
         accountId="u1"
         roles={sampleRoles}
-        branches={sampleBranches}
-        warehouses={sampleWarehouses}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
         onDone={onDone}
       />,
     );
 
     fireEvent.change(screen.getByLabelText(/^Role/), { target: { value: "role-1" } });
-    fireEvent.change(screen.getByLabelText(/^Scope type/), { target: { value: "BRANCH" } });
+    fireEvent.change(screen.getByLabelText(/^Scope type/), { target: { value: "LOCATION" } });
 
-    // Target branch selector appears
-    const branchSelect = await screen.findByLabelText(/^Target branch/);
-    fireEvent.change(branchSelect, { target: { value: "br-1" } });
+    // Target location selector appears
+    const locationSelect = await screen.findByLabelText(/^Target location/);
+    fireEvent.change(locationSelect, { target: { value: "loc-1" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Assign role" }));
 
@@ -164,8 +164,8 @@ describe("AssignRoleForm", () => {
     expect(init.params.path).toEqual({ accountId: "u1" });
     expect(init.body).toEqual({
       roleId: "role-1",
-      scopeType: "BRANCH",
-      scopeId: "br-1",
+      scopeType: "LOCATION",
+      scopeId: "loc-1",
     });
     expect(success).toHaveBeenCalledWith("Role assigned");
     expect(onDone).toHaveBeenCalled();

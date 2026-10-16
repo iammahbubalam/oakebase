@@ -5,7 +5,7 @@ import type { MovementFilters } from "./schemas";
 
 export function fetchMovementsPage(
   organizationId: string,
-  warehouseId: string,
+  locationId: string,
   filters: MovementFilters,
 ): FetchPage<MovementRow> {
   return async (cursor, limit) => {
@@ -13,7 +13,7 @@ export function fetchMovementsPage(
       api.GET("/api/v1/inventory/movements", {
         params: {
           query: {
-            warehouseId,
+            locationId,
             productId: filters.productId,
             reasonCode: filters.reasonCode,
             from: filters.from,

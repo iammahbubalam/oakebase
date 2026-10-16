@@ -3,8 +3,19 @@ import "server-only";
 export { loadBatchesScreen } from "./batches/loaders";
 export { canManageBatches, canReadBatches } from "./batches/policies";
 export { canAdjustAnywhere, canAdjustAt } from "./adjustments/policies";
-export { canTransferAnywhere, canTransferAt } from "./transfers/policies";
+export {
+  canOpenTransferAnywhere,
+  canReceiveAt,
+  canRequestInto,
+  canSendFrom,
+  canUseTransfersAnywhere,
+} from "./transfers/policies";
+export { loadTransfer, loadTransfersScreen } from "./transfers/loaders";
+export { TRANSFER_FILTERS } from "./transfers/schemas";
+export { transferActions } from "./transfers/mappers";
 export { canReadInventory, canReadInventoryAt } from "./stock/policies";
+export { loadReadableStockLocations, loadStockLocations } from "./locations/loaders";
+export type { StockLocation } from "./locations/mappers";
 export { loadAdjustmentReferences } from "./adjustments/loaders";
 export { loadMovementsScreen } from "./movements/loaders";
 export { loadReservationsScreen } from "./reservations/loaders";
@@ -15,7 +26,7 @@ import type { Session } from "@/domain/access";
 import type { InventoryLink } from "./components/inventory-page";
 import { canAdjustAnywhere } from "./adjustments/policies";
 import { canReadInventory } from "./stock/policies";
-import { canTransferAnywhere } from "./transfers/policies";
+import { canUseTransfersAnywhere } from "./transfers/policies";
 
 export function inventoryLinks(session: Session, organizationId: string): InventoryLink[] {
   const links: InventoryLink[] = [];
@@ -23,7 +34,7 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
     links.push({
       path: "/inventory/stock",
       title: "Stock on hand",
-      description: "Balances, reservations, and valuation per warehouse.",
+      description: "What each location holds: balances, reservations and value.",
     });
     links.push({
       path: "/inventory/movements",
@@ -43,11 +54,11 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
       description: "Record adjustments for recount, damage, wastage or opening balance.",
     });
   }
-  if (canTransferAnywhere(session, organizationId)) {
+  if (canUseTransfersAnywhere(session, organizationId)) {
     links.push({
-      path: "/inventory/transfers/new",
-      title: "Stock transfer",
-      description: "Move inventory between warehouses in a single command.",
+      path: "/inventory/transfers",
+      title: "Transfers",
+      description: "Ask for stock, send it, and confirm it arrived — between any locations.",
     });
   }
   return links;

@@ -5,7 +5,7 @@ import { parseSearchParams } from "@/lib/url/search-params";
 
 const view: StockReservationView = {
   id: "r-1",
-  warehouseId: "w-1",
+  locationId: "w-1",
   productId: "p-1",
   batchId: null,
   quantity: "10.000000",
@@ -44,16 +44,16 @@ describe("reservations", () => {
   it("URL filters: valid ones are kept, garbage reads as unfiltered", () => {
     const id = "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d";
     expect(
-      parseSearchParams(RESERVATION_FILTERS, { warehouseId: id, productId: id, status: "ACTIVE" }),
+      parseSearchParams(RESERVATION_FILTERS, { locationId: id, productId: id, status: "ACTIVE" }),
     ).toEqual({
-      warehouseId: id,
+      locationId: id,
       productId: id,
       status: "ACTIVE",
     });
     expect(
-      parseSearchParams(RESERVATION_FILTERS, { warehouseId: "x", productId: "y", status: "NOPE" }),
+      parseSearchParams(RESERVATION_FILTERS, { locationId: "x", productId: "y", status: "NOPE" }),
     ).toEqual({
-      warehouseId: undefined,
+      locationId: undefined,
       productId: undefined,
       status: undefined,
     });

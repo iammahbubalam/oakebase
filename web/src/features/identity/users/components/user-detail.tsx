@@ -2,6 +2,7 @@ import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
 import { DetailField, DetailSection } from "@/components/patterns/detail-section";
 import { DateTimeText } from "@/components/patterns/datetime-text";
+import type { LocationChoice } from "@/components/patterns/location-options";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { orgPath } from "@/lib/url/org-path";
@@ -21,8 +22,8 @@ export function UserDetail({
   canAssign = false,
   assignments = [],
   roles = [],
-  branches = [],
-  warehouses = [],
+  orgUnits = [],
+  locations = [],
 }: {
   user: UserRow;
   organizationId: string;
@@ -33,8 +34,8 @@ export function UserDetail({
   canAssign?: boolean;
   assignments?: AssignmentRow[];
   roles?: { id: string; code: string; name: string }[];
-  branches?: { id: string; code: string; name: string }[];
-  warehouses?: { id: string; code: string; name: string }[];
+  orgUnits?: LocationChoice[];
+  locations?: LocationChoice[];
 }) {
   const disabled = user.status === "DISABLED";
 
@@ -102,8 +103,8 @@ export function UserDetail({
           timeZone={timeZone}
           assignments={assignments}
           roles={roles}
-          branches={branches}
-          warehouses={warehouses}
+          orgUnits={orgUnits}
+          locations={locations}
           canAssign={canAssign}
         />
       </div>

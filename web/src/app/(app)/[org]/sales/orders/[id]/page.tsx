@@ -31,8 +31,8 @@ export default async function SalesOrderDetailRoute({ params }: PageProps<"/[org
       order={order.data}
       organizationId={organization.id}
       orgSlug={organization.slug}
-      canConfirm={canSellSales(session, organization.id, order.data.warehouseId)}
-      canManage={canManageSales(session, organization.id)}
+      canConfirm={canSellSales(session, organization.id, order.data.locationId)}
+      canManage={canManageSales(session, organization.id, order.data.locationId)}
     />
   );
 }

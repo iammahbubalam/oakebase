@@ -10,7 +10,7 @@ import {
 } from "./schemas";
 
 const valid = (over: Partial<TemplateFormValues> = {}): TemplateFormValues => ({
-  ...templateFormDefaults({ branchId: "b-1", warehouseId: "w-1" }, "2026-10-12"),
+  ...templateFormDefaults({ locationId: "w-1" }, "2026-10-12"),
   slots: [{ kind: "WEEKDAY", weekday: "1", monthDay: "", onDate: "", productId: "p-1", quantity: "5" }],
   ...over,
 });
@@ -62,9 +62,8 @@ describe("standing order form", () => {
 
   it("a new standing order also needs where it delivers from", () => {
     const schema = newTemplateFormSchema();
-    const none = valid({ branchId: "", warehouseId: "" });
-    expect(issue(none, "branchId", schema)).toBe("Choose the branch.");
-    expect(issue(none, "warehouseId", schema)).toMatch(/warehouse/);
+    const none = valid({ locationId: "" });
+    expect(issue(none, "locationId", schema)).toMatch(/place/);
   });
 });
 
@@ -81,8 +80,7 @@ describe("standing order requests", () => {
     expect(request).toMatchObject({
       organizationId: "org-1",
       customerId: "c-1",
-      branchId: "b-1",
-      warehouseId: "w-1",
+      locationId: "w-1",
       everyNWeeks: 2,
       startsOn: "2026-10-12",
       endsOn: "2027-01-01",
@@ -106,7 +104,7 @@ describe("standing order requests", () => {
     expect(toCreateTemplateRequest(values, "c-1", "org-1", uomOf).everyNWeeks).toBe(1);
   });
 
-  it("update carries no customer, branch or warehouse (the backend does not change them)", () => {
+  it("update carries no customer or place (the backend does not change them)", () => {
     const request = toUpdateTemplateRequest(valid(), uomOf);
     expect(Object.keys(request).sort()).toEqual(["endsOn", "everyNWeeks", "memo", "slots", "startsOn"]);
     expect(request.endsOn).toBeUndefined();
@@ -114,8 +112,7 @@ describe("standing order requests", () => {
 
   it("an existing template round-trips into the form", () => {
     const values = templateToFormValues({
-      branchId: "b-1",
-      warehouseId: "w-1",
+      locationId: "w-1",
       everyNWeeks: 2,
       startsOn: "2026-10-12",
       endsOn: null,
@@ -144,8 +141,7 @@ describe("standing order requests", () => {
 describe("quantities in the edit form", () => {
   it("whole numbers keep their zeros (100 stays 100, not 1)", () => {
     const values = templateToFormValues({
-      branchId: "b",
-      warehouseId: "w",
+      locationId: "w",
       everyNWeeks: 1,
       startsOn: "2026-10-12",
       endsOn: null,

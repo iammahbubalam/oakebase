@@ -1,19 +1,25 @@
 import "server-only";
 import { loadProductOptions } from "@/features/catalog/server";
-import { loadWarehouses } from "@/features/organization/server";
-import type { ProductAdjustmentOption, WarehouseAdjustmentOption } from "./mappers";
+import type { Session } from "@/domain/access";
+import { loadStockLocations } from "../locations/loaders";
+import type { StockLocation } from "../locations/mappers";
+import { canAdjustAt } from "./policies";
+import type { ProductAdjustmentOption } from "./mappers";
 
-/** Warehouses and active products for the adjustment and transfer forms (products read whole, not one page). */
-export async function loadAdjustmentReferences(organizationId: string): Promise<{
-  warehouses: WarehouseAdjustmentOption[];
+/** The places this user may adjust and the active products for the adjustment form (products read whole, not one page). */
+export async function loadAdjustmentReferences(
+  session: Session,
+  organizationId: string,
+): Promise<{
+  locations: StockLocation[];
   products: ProductAdjustmentOption[];
 }> {
-  const [warehouses, products] = await Promise.all([
-    loadWarehouses(organizationId),
+  const [locations, products] = await Promise.all([
+    loadStockLocations(organizationId),
     loadProductOptions(organizationId),
   ]);
   return {
-    warehouses: warehouses.map((w) => ({ id: w.id, code: w.code, name: w.name })),
+    locations: locations.filter((point) => canAdjustAt(session, organizationId, point.id)),
     products: products.map((p) => ({
       id: p.id,
       code: p.code,

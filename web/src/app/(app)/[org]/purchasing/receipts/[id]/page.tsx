@@ -44,7 +44,7 @@ export default async function GoodsReceiptDetailRoute({
         baseUnits={baseUnits}
         organizationId={organization.id}
         orgSlug={organization.slug}
-        canReceive={canReceiveAt(session, organization.id, receipt.warehouseId)}
+        canReceive={canReceiveAt(session, organization.id, receipt.location.id)}
         canInvoice={canInvoicePurchasing(session, organization.id)}
       />
       <Suspense fallback={null}>

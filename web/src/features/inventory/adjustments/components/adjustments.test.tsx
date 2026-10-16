@@ -2,7 +2,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ProductAdjustmentOption, WarehouseAdjustmentOption } from "../mappers";
+import type { StockLocation } from "../../locations/mappers";
+import type { ProductAdjustmentOption } from "../mappers";
 import { AdjustmentForm } from "./adjustment-form.client";
 
 const push = vi.fn();
@@ -36,8 +37,14 @@ const reply = (status: number, body: object) =>
 const wrap = (ui: React.ReactNode) =>
   render(<QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>);
 
-const sampleWarehouses: WarehouseAdjustmentOption[] = [
-  { id: "wh-1", code: "WH-MAIN", name: "Main Warehouse" },
+const sampleWarehouses: StockLocation[] = [
+  {
+    id: "wh-1",
+    typeCode: "STORE",
+    code: "WH-MAIN",
+    name: "Main Warehouse",
+    label: "Main Warehouse (WH-MAIN)",
+  },
 ];
 
 const sampleProducts: ProductAdjustmentOption[] = [
@@ -60,7 +67,7 @@ describe("AdjustmentForm", () => {
         organizationId="o1"
         orgSlug="demo"
         timeZone="UTC"
-        warehouses={sampleWarehouses}
+        locations={sampleWarehouses}
         products={sampleProducts}
       />,
     );
@@ -73,7 +80,7 @@ describe("AdjustmentForm", () => {
     await waitFor(() => expect(POST).toHaveBeenCalled());
     const [path, init] = POST.mock.calls[0]!;
     expect(path).toBe("/api/v1/inventory/adjustments");
-    expect(init.body.warehouseId).toBe("wh-1");
+    expect(init.body.locationId).toBe("wh-1");
     expect(init.body.productId).toBe("prod-1");
     expect(init.body.quantity).toBe("25.000000");
     expect(init.body.unitCost).toBe("120.5000");
@@ -88,7 +95,7 @@ describe("AdjustmentForm", () => {
         organizationId="o1"
         orgSlug="demo"
         timeZone="UTC"
-        warehouses={sampleWarehouses}
+        locations={sampleWarehouses}
         products={sampleProducts}
       />,
     );

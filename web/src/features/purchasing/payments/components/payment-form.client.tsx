@@ -30,7 +30,7 @@ import {
 } from "../schemas";
 
 /**
- * Pay one supplier invoice or direct purchase. The document decides the supplier and branch and what is
+ * Pay one supplier invoice or direct purchase. The document decides the supplier and what is
  * owed, so the amount starts as the whole outstanding balance: paying in full is one click on *Record
  * payment*; lower it to pay part. It can never exceed what is owed.
  */

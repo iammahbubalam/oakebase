@@ -83,8 +83,7 @@ export function GoodsReceiptDetailView({
           <DetailSection title="Receipt summary">
             <DetailField label="Supplier" value={receipt.supplierName} />
             <DetailField label="GRN number" value={receipt.grnNo} mono />
-            <DetailField label="Warehouse" value={receipt.warehouseCode} />
-            <DetailField label="Branch" value={receipt.branchCode} />
+            <DetailField label="Place" value={receipt.location.code} />
             <DetailField
               label="Purchase order"
               value={

@@ -6,7 +6,7 @@ export default function Loading() {
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="New stock transfer"
-        description="Move available stock from one warehouse to another in a single command."
+        description="Ask for stock to come to a location, or send it out."
       />
       <Skeleton className="h-96 w-full rounded-lg" />
     </div>

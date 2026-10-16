@@ -12,7 +12,7 @@ import { CustomerReceiptsTable } from "@/features/sales";
 import {
   CUSTOMER_RECEIPT_FILTERS,
   canReadSalesFinance,
-  canReceiveMoney,
+  canReceiveMoneyAnywhere,
   loadCustomerReceiptsScreen,
 } from "@/features/sales/server";
 import { orgPath } from "@/lib/url/org-path";
@@ -51,7 +51,7 @@ export default async function CustomerreceiptsRoute({
         title="Customer receipts"
         description="Money received from customers."
         actions={
-          canReceiveMoney(session, organization.id) ? (
+          canReceiveMoneyAnywhere(session, organization.id) ? (
             <Link
               href={orgPath(organization.slug, "/sales/receipts/new")}
               className={buttonVariants({ size: "sm" })}

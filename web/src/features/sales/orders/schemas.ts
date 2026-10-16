@@ -28,12 +28,12 @@ export const SO_STATUSES = [
 /** The URL parameters of the sales orders list (rule D4). A malformed value reads as "not set". */
 export const SALES_ORDER_FILTERS = {
   status: z.optional(z.enum(SO_STATUSES)),
-  warehouseId: idParam(),
+  locationId: idParam(),
 };
 
 export type SalesOrderFilters = {
   status?: (typeof SO_STATUSES)[number];
-  warehouseId?: string;
+  locationId?: string;
 };
 
 const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;
@@ -71,8 +71,7 @@ export type SalesOrderLineValues = z.infer<typeof salesOrderLineSchema>;
 
 export const salesOrderFormSchema = z.object({
   customerId: z.string().check(z.minLength(1, "Choose the customer.")),
-  warehouseId: z.string().check(z.minLength(1, "Choose the warehouse the goods are sold from.")),
-  branchId: z.string().check(z.minLength(1, "Choose the branch.")),
+  locationId: z.string().check(z.minLength(1, "Choose the place the goods are sold from.")),
   occurredAt: requiredText(50, "Enter the order date and time."),
   memo: optionalText(500),
   lines: z.array(salesOrderLineSchema).check(z.minLength(1, "Add at least one product.")),
@@ -80,27 +79,20 @@ export const salesOrderFormSchema = z.object({
 
 export type SalesOrderFormValues = z.infer<typeof salesOrderFormSchema>;
 
-export const SALES_ORDER_FORM_FIELDS = [
-  "customerId",
-  "warehouseId",
-  "branchId",
-  "occurredAt",
-  "memo",
-  "lines",
-] as const;
+export const SALES_ORDER_FORM_FIELDS = ["customerId", "locationId", "occurredAt", "memo", "lines"] as const;
 
 export const SALES_ORDER_ERROR_FIELDS: Record<string, FieldErrorRule<SalesOrderFormValues>> = {
   "SALES.CUSTOMER_INACTIVE": {
     field: "customerId",
     message: "This customer is archived or no longer exists. Choose another.",
   },
-  "SALES.WAREHOUSE_INACTIVE": {
-    field: "warehouseId",
-    message: "This warehouse is archived or no longer exists. Choose another.",
+  "SALES.LOCATION_INACTIVE": {
+    field: "locationId",
+    message: "This place is archived or no longer exists. Choose another.",
   },
-  "SALES.BRANCH_INACTIVE": {
-    field: "branchId",
-    message: "This branch is archived or no longer exists. Choose another.",
+  "SALES.LOCATION_CANNOT_SELL": {
+    field: "locationId",
+    message: "This place is not set up to sell. Choose another, or switch selling on for it.",
   },
   "SALES.PRODUCT_INACTIVE": {
     field: "lines",
@@ -121,13 +113,12 @@ export const EMPTY_SALES_LINE: SalesOrderLineValues = {
 };
 
 export function salesOrderFormDefaults(
-  defaults: { branchId: string; warehouseId: string; customerId?: string },
+  defaults: { locationId: string; customerId?: string },
   timeZone: string | null,
 ): SalesOrderFormValues {
   return {
     customerId: defaults.customerId ?? "",
-    warehouseId: defaults.warehouseId,
-    branchId: defaults.branchId,
+    locationId: defaults.locationId,
     occurredAt: nowLocalInput(timeZone),
     memo: "",
     lines: [{ ...EMPTY_SALES_LINE }],
@@ -159,8 +150,7 @@ export function toCreateSalesOrderRequest(
 ): EveryField<CreateSalesOrderRequest> {
   return {
     organizationId,
-    branchId: values.branchId,
-    warehouseId: values.warehouseId,
+    locationId: values.locationId,
     customerId: values.customerId,
     sourceTemplateId: undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),

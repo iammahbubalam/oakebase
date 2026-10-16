@@ -4,6 +4,8 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
 import { FormDialog } from "@/components/patterns/form-dialog.client";
+import type { LocationChoice } from "@/components/patterns/location-options";
+
 import { Button } from "@/components/ui/button";
 import type { AssignmentRow } from "../mappers";
 import { useRevokeRoleAssignment } from "../mutations";
@@ -13,14 +15,14 @@ export function AssignRoleButton({
   organizationId,
   accountId,
   roles,
-  branches,
-  warehouses,
+  orgUnits,
+  locations,
 }: {
   organizationId: string;
   accountId: string;
   roles: { id: string; code: string; name: string }[];
-  branches: { id: string; code: string; name: string }[];
-  warehouses: { id: string; code: string; name: string }[];
+  orgUnits: LocationChoice[];
+  locations: LocationChoice[];
 }) {
   return (
     <FormDialog
@@ -37,8 +39,8 @@ export function AssignRoleButton({
           organizationId={organizationId}
           accountId={accountId}
           roles={roles}
-          branches={branches}
-          warehouses={warehouses}
+          orgUnits={orgUnits}
+          locations={locations}
           onDone={close}
         />
       )}

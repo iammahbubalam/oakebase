@@ -9,8 +9,6 @@ import {
 const sampleInvoice: SupplierInvoice = {
   id: "inv-1",
   organizationId: "org-1",
-  branchId: "br-1",
-  branchCode: "BR-MAIN",
   supplierId: "sup-1",
   supplierCode: "SUP-001",
   supplierName: "Acme Supplies",
@@ -60,8 +58,7 @@ describe("what a receipt still offers to invoice (F-006)", () => {
     grnNo: "GRN-1",
     supplierId: "s-1",
     supplierName: "Tea Co",
-    branchId: "b-1",
-    warehouseCode: "WH-A",
+    location: { id: "wh-1", code: "WH-A", name: "A" },
     occurredAt: "2026-10-10T08:00:00Z",
     reversalOfId: null,
     invoiceStatus: "PARTIALLY_INVOICED",

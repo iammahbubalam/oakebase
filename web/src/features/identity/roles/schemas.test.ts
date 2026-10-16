@@ -68,8 +68,8 @@ describe("roleFormSchema", () => {
 describe("assignRoleSchema", () => {
   const validAssignment = {
     roleId: "role-1",
-    scopeType: "BRANCH" as const,
-    scopeId: "branch-1",
+    scopeType: "LOCATION" as const,
+    scopeId: "loc-1",
   };
 
   it("validates valid assignment input", () => {
@@ -88,8 +88,8 @@ describe("assignRoleSchema", () => {
     const request = toAssignRoleRequest(validAssignment);
     expect(request).toEqual({
       roleId: "role-1",
-      scopeType: "BRANCH",
-      scopeId: "branch-1",
+      scopeType: "LOCATION",
+      scopeId: "loc-1",
     });
   });
 

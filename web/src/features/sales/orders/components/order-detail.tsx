@@ -23,7 +23,7 @@ import { PriceLineButton } from "./price-line-button.client";
 
 /**
  * One sales order. A draft says what is still needed before it can be confirmed (a price on every
- * line); the user who may sell from its warehouse can set prices here. Confirm/Cancel/Close come from
+ * line); the user who may sell from its place can set prices here. Confirm/Cancel/Close come from
  * the status table and the user's rights.
  */
 export function SalesOrderDetailView({
@@ -97,8 +97,7 @@ export function SalesOrderDetailView({
           <DetailSection title="Order details">
             <DetailField label="Customer" value={order.customerName} />
             <DetailField label="Customer code" value={order.customerCode} mono />
-            <DetailField label="Sold from" value={order.warehouseCode} />
-            <DetailField label="Branch" value={order.branchCode} />
+            <DetailField label="Sold from" value={order.locationCode} />
             <DetailField
               label="Order date"
               value={<DateTimeText instant={order.occurredAt} timeZone={timeZone} />}

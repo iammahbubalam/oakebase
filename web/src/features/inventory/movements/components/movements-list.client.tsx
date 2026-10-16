@@ -17,7 +17,7 @@ import type { MovementFilters } from "../schemas";
 export interface MovementsListProps {
   organizationId: string;
   orgSlug: string;
-  warehouseId: string;
+  locationId: string;
   filters: MovementFilters;
   timeZone: string | null;
 }
@@ -25,13 +25,13 @@ export interface MovementsListProps {
 export function MovementsList({
   organizationId,
   orgSlug,
-  warehouseId,
+  locationId,
   filters,
   timeZone,
 }: MovementsListProps) {
   const list = useCursorList(
-    movementsKeys.list(organizationId, warehouseId, filters),
-    fetchMovementsPage(organizationId, warehouseId, filters),
+    movementsKeys.list(organizationId, locationId, filters),
+    fetchMovementsPage(organizationId, locationId, filters),
   );
 
   if (list.error) return <ErrorState error={list.error} />;
@@ -39,7 +39,7 @@ export function MovementsList({
   if (!list.isLoadingFirstPage && list.rows.length === 0) {
     return (
       <EmptyState title="No movements found">
-        No stock movements match the selected warehouse and filters.
+        No stock movements match the selected place and filters.
       </EmptyState>
     );
   }

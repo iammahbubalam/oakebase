@@ -21,7 +21,6 @@ const entry = (over: object) => ({
   action: "CATALOG.PRODUCT_CREATED",
   entityType: "Product",
   entityId: "p-1",
-  branchId: null,
   correlationId: null,
   reason: null,
   ...over,

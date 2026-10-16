@@ -9,7 +9,8 @@ import {
 
 const sampleMovement: StockMovementView = {
   id: "mov-1",
-  warehouseId: "wh-1",
+  locationId: "wh-1",
+  orgUnitId: null,
   productId: "prod-1",
   batchId: "batch-1",
   quantity: "15.000000",

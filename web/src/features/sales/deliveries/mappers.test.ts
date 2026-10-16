@@ -72,7 +72,7 @@ describe("delivery rows", () => {
       id: "d-1",
       deliveryNo: "DLV-1",
       customerName: "Shop",
-      warehouseCode: "WH-A",
+      locationCode: "WH-A",
       salesOrderId: "so-1",
       occurredAt: "2026-10-10T08:00:00Z",
       reversalOfId: "d-0",

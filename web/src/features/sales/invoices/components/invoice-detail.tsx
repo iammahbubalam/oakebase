@@ -63,7 +63,7 @@ export function SalesInvoiceDetailView({
           <DetailSection title="Invoice">
             <DetailField label="Customer" value={invoice.customerName} />
             <DetailField label="Customer code" value={invoice.customerCode} mono />
-            <DetailField label="Branch" value={invoice.branchCode} />
+            <DetailField label="Place" value={invoice.locationCode} />
             <DetailField
               label="Dated"
               value={<DateTimeText instant={invoice.occurredAt} timeZone={timeZone} />}

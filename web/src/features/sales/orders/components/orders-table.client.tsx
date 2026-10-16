@@ -51,7 +51,7 @@ export function SalesOrdersTable({
             <TableRow>
               <TableHead>Order No</TableHead>
               <TableHead>Customer</TableHead>
-              <TableHead>Warehouse</TableHead>
+              <TableHead>Place</TableHead>
               <TableHead>Total Amount</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Order Date</TableHead>
@@ -69,7 +69,7 @@ export function SalesOrdersTable({
                   </Link>
                 </TableCell>
                 <TableCell className="font-medium">{row.customerName}</TableCell>
-                <TableCell>{row.warehouseCode}</TableCell>
+                <TableCell>{row.locationCode}</TableCell>
                 <TableCell className="font-semibold">
                   <MoneyText amount={row.totalAmount} currency={currency} />
                 </TableCell>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toStockBalanceRow, type StockBalanceListView } from "./mappers";
 
 const sampleBalanceView: StockBalanceListView = {
-  warehouseId: "wh-1",
+  locationId: "wh-1",
   productId: "p-1",
   productCode: "MILK-500",
   productName: "Whole Milk 500ml",
@@ -18,7 +18,7 @@ describe("stock mappers", () => {
   it("maps StockBalanceListView to StockBalanceRow with decimal availableQty", () => {
     const row = toStockBalanceRow(sampleBalanceView);
     expect(row).toEqual({
-      warehouseId: "wh-1",
+      locationId: "wh-1",
       productId: "p-1",
       productCode: "MILK-500",
       productName: "Whole Milk 500ml",

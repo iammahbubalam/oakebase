@@ -3,7 +3,8 @@ import { toMovementRow, type StockMovementListView } from "./mappers";
 
 const sampleMovementView: StockMovementListView = {
   id: "mov-1",
-  warehouseId: "wh-1",
+  locationId: "wh-1",
+  orgUnitId: null,
   productId: "p-1",
   productCode: "MILK-500",
   productName: "Whole Milk 500ml",
@@ -26,7 +27,7 @@ describe("movements mappers", () => {
     const row = toMovementRow(sampleMovementView);
     expect(row).toEqual({
       id: "mov-1",
-      warehouseId: "wh-1",
+      locationId: "wh-1",
       productId: "p-1",
       productCode: "MILK-500",
       productName: "Whole Milk 500ml",

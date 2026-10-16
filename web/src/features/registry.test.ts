@@ -40,14 +40,15 @@ describe("visibleMenu", () => {
     userId: "u",
     displayName: "U",
     organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
+    structure: null,
   };
 
-  it("shows a warehouse clerk only what they hold somewhere, plus Home", () => {
+  it("shows a store clerk only what they hold somewhere, plus Home", () => {
     const hrefs = visibleMenu(
       {
         ...base,
         superAdmin: false,
-        grants: [{ permission: "INVENTORY.READ", scopeType: "WAREHOUSE", scopeId: "w1" }],
+        grants: [{ permission: "INVENTORY.READ", scopeType: "LOCATION", scopeId: "w1" }],
       },
       "o1",
     ).map((e) => e.href);
@@ -60,7 +61,7 @@ describe("visibleMenu", () => {
 });
 
 describe("super-administrator-only entries", () => {
-  const base = { userId: "u", displayName: "x", organization: null, grants: [] } as const;
+  const base = { userId: "u", displayName: "x", organization: null, grants: [], structure: null } as const;
 
   it("the audit log is in the menu, marked super-admin only", () => {
     expect(MENU.find((e) => (e.href as string) === "/audit")?.superAdminOnly).toBe(true);

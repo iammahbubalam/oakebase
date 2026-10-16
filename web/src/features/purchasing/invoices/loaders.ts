@@ -22,7 +22,6 @@ async function loadSupplierInvoicesPage(
   filters:
     | {
         supplierId?: string;
-        branchId?: string;
         from?: string;
         to?: string;
         paymentStatus?: PaymentStatusFilter;
@@ -37,7 +36,6 @@ async function loadSupplierInvoicesPage(
         query: {
           organizationId,
           supplierId: filters?.supplierId,
-          branchId: filters?.branchId,
           from: filters?.from,
           to: filters?.to,
           paymentStatus: paymentStatusQuery(filters?.paymentStatus),
@@ -54,7 +52,6 @@ export async function loadSupplierInvoicesScreen(
   organizationId: string,
   filters?: {
     supplierId?: string;
-    branchId?: string;
     from?: string;
     to?: string;
     paymentStatus?: PaymentStatusFilter;

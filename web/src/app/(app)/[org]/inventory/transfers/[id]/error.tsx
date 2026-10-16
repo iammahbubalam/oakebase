@@ -1,8 +1,8 @@
-"use client"; // Next requires error boundaries to be Client Components
+"use client"; // error boundaries are client components by Next's design
 
 import { BoundaryError } from "@/components/patterns/boundary-error.client";
 
-export default function WarehousesError({
+export default function ErrorBoundary({
   error,
   retry,
 }: {

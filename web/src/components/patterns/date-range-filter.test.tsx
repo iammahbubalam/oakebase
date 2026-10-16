@@ -30,11 +30,11 @@ describe("DateRangeFilter", () => {
   });
 
   it("keeps the other parameters of the URL", () => {
-    search = "warehouseId=w1&reasonCode=SALE";
+    search = "locationId=w1&reasonCode=SALE";
     render(<DateRangeFilter to="2026-10-31" />);
     fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-10-01" } });
     const url = String(replace.mock.calls[0]?.[0]);
-    expect(url).toContain("warehouseId=w1");
+    expect(url).toContain("locationId=w1");
     expect(url).toContain("reasonCode=SALE");
     expect(url).toContain("from=2026-10-01");
   });

@@ -21,8 +21,7 @@ type ReceiveGoodsRequest = components["schemas"]["ReceiveGoodsRequest"];
 
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const RECEIPT_FILTERS = {
-  branchId: idParam(),
-  warehouseId: idParam(),
+  locationId: idParam(),
   supplierId: idParam(),
   purchaseOrderId: idParam(),
   from: dateParam(),
@@ -61,7 +60,7 @@ export type ReceiveLineValues = z.infer<typeof receiveLineSchema>;
 export function receiveFormSchema(remaining: readonly string[]) {
   return z
     .object({
-      warehouseId: z.string().check(z.minLength(1, "Choose the warehouse the goods arrive in.")),
+      locationId: z.string().check(z.minLength(1, "Choose the place the goods arrive in.")),
       occurredAt: requiredText(50, "Enter when the goods arrived."),
       memo: optionalText(500),
       lines: z.array(receiveLineSchema),
@@ -93,7 +92,7 @@ export function receiveFormSchema(remaining: readonly string[]) {
 
 export type ReceiveFormValues = z.infer<ReturnType<typeof receiveFormSchema>>;
 
-export const RECEIVE_FORM_FIELDS = ["warehouseId", "occurredAt", "memo", "lines"] as const;
+export const RECEIVE_FORM_FIELDS = ["locationId", "occurredAt", "memo", "lines"] as const;
 
 export const RECEIVE_ERROR_FIELDS: Record<string, FieldErrorRule<ReceiveFormValues>> = {
   "PURCHASING.OVER_RECEIPT": {
@@ -104,9 +103,17 @@ export const RECEIVE_ERROR_FIELDS: Record<string, FieldErrorRule<ReceiveFormValu
     field: "lines",
     message: "This order is no longer open for receiving (it was cancelled, closed or already received).",
   },
-  "PURCHASING.WAREHOUSE_INACTIVE": {
-    field: "warehouseId",
-    message: "This warehouse is archived or no longer exists. Choose another.",
+  "PURCHASING.LOCATION_INACTIVE": {
+    field: "locationId",
+    message: "This place is archived or no longer exists. Choose another.",
+  },
+  "PURCHASING.LOCATION_CANNOT_RECEIVE": {
+    field: "locationId",
+    message: "This place is not set up to receive goods. Choose another, or switch receiving on for it.",
+  },
+  "PURCHASING.LOCATION_NOT_FOUND": {
+    field: "locationId",
+    message: "This place was not found, or is not available to you. Choose another.",
   },
   "INVENTORY.BATCH_ATTRIBUTES_MISMATCH": {
     field: "lines",
@@ -118,11 +125,11 @@ export const RECEIVE_ERROR_FIELDS: Record<string, FieldErrorRule<ReceiveFormValu
 /** A fresh form: every open line pre-filled with what is still to receive, at the order's cost. */
 export function receiveFormDefaults(
   lines: readonly ReceivableLine[],
-  warehouseId: string,
+  locationId: string,
   timeZone: string | null,
 ): ReceiveFormValues {
   return {
-    warehouseId,
+    locationId,
     occurredAt: nowLocalInput(timeZone),
     memo: "",
     lines: lines.map((line) => ({
@@ -160,7 +167,7 @@ export function toReceiveGoodsRequest(
 ): EveryField<ReceiveGoodsRequest> {
   return {
     purchaseOrderId,
-    warehouseId: values.warehouseId,
+    locationId: values.locationId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
     lines: values.lines.flatMap((line, index) => {

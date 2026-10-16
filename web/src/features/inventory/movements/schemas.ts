@@ -5,7 +5,7 @@ import type { AdjustmentReasonCode } from "../adjustments/mappers";
 
 /** The URL parameters of the movement ledger (rule D4): all optional, a malformed one reads as "not set". */
 export const MOVEMENT_FILTERS = {
-  warehouseId: idParam(),
+  locationId: idParam(),
   productId: idParam(),
   reasonCode: z.optional(z.enum(ALL_REASONS)),
   from: dateParam(),
@@ -13,7 +13,7 @@ export const MOVEMENT_FILTERS = {
 };
 
 export type MovementFilters = {
-  warehouseId?: string;
+  locationId?: string;
   productId?: string;
   reasonCode?: AdjustmentReasonCode;
   from?: string;

@@ -24,7 +24,7 @@ export function SupplierPaymentsTable({
   timeZone: string | null;
   organizationId: string;
   orgSlug: string;
-  filters?: { supplierId?: string; branchId?: string; from?: string; to?: string };
+  filters?: { supplierId?: string; from?: string; to?: string };
 }) {
   const list = useCursorList(
     paymentsKeys.list(organizationId, filters),

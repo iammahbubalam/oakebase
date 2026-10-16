@@ -4,6 +4,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
+import { locationChoices } from "@/features/organization/server";
 import { DirectPurchaseForm } from "@/features/purchasing";
 import {
   canDirectPurchase,
@@ -28,9 +29,15 @@ export default async function NewDirectPurchaseRoute({
 
   const references = await attempt(() => loadDirectPurchaseReferences(organization.id));
   if (!references.ok) return <ErrorState error={references.error} />;
-  const { branches, warehouses, suppliers, products, units } = references.data;
+  const { locations, suppliers, products, units } = references.data;
   const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
+  // Two keys (rule 18): only places the person may buy into; a place not set up to receive stays, disabled with the reason.
+  const places = locationChoices(locations, {
+    capability: "RECEIVE",
+    notSetUp: "isn't set up to receive goods",
+    permitted: (locationId) => canDirectPurchaseAt(session, organization.id, locationId),
+  });
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
@@ -42,14 +49,11 @@ export default async function NewDirectPurchaseRoute({
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        branches={branches}
-        // Only the warehouses this user may buy into (DIRECT_PURCHASE is a warehouse-scope permission).
-        warehouses={warehouses.filter((w) => canDirectPurchaseAt(session, organization.id, w.id))}
+        places={places}
         suppliers={suppliers}
         products={products}
         units={units}
-        defaultBranchId={pick(query.branchId)}
-        defaultWarehouseId={pick(query.warehouseId)}
+        defaultLocationId={pick(query.locationId)}
         defaultSupplierId={pick(query.supplierId)}
       />
     </div>

@@ -34,7 +34,6 @@ const props = {
     { id: "s-1", name: "Sylhet Tea Estates" },
     { id: "s-2", name: "Dinajpur Rice Traders" },
   ],
-  branches: [{ id: "b-1", name: "Head office" }],
   units: [
     { id: "u-l", code: "L" },
     { id: "u-kg", code: "kg" },
@@ -68,10 +67,9 @@ describe("PurchaseOrderForm", () => {
     vi.clearAllMocks();
   });
 
-  it("starts with one empty line and the only branch chosen", () => {
+  it("starts with one empty line", () => {
     renderForm();
     expect(screen.getAllByRole("group", { name: /^Line / })).toHaveLength(1);
-    expect((screen.getByLabelText(/^Branch/) as HTMLSelectElement).value).toBe("b-1");
   });
 
   it("shows exact line and order totals while typing", () => {
@@ -101,7 +99,6 @@ describe("PurchaseOrderForm", () => {
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
       supplierId: "s-1",
       lines: [{ productId: "p-1", uomId: "u-pack", quantity: "10.000000", unitCost: "50.5000" }],
     });

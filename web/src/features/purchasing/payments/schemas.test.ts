@@ -38,16 +38,15 @@ describe("supplier payment form", () => {
     expect(schema.safeParse({ ...valid, amount: "99999" }).success).toBe(false);
   });
 
-  it("the request takes supplier, branch and document from the document, the amount at full scale, the zone's instant", () => {
+  it("the request takes supplier and document from the document, the amount at full scale, the zone's instant", () => {
     const request = toRecordSupplierPaymentRequest(
       valid,
-      { type: "DIRECT_PURCHASE", id: "d-1", supplierId: "s-1", branchId: "b-1" },
+      { type: "DIRECT_PURCHASE", id: "d-1", supplierId: "s-1" },
       "org-1",
       "Asia/Dhaka",
     );
     expect(request).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
       supplierId: "s-1",
       paidDocumentType: "DIRECT_PURCHASE",
       paidDocumentId: "d-1",
@@ -63,7 +62,6 @@ describe("payable documents", () => {
     invoiceNo: "INV-1",
     supplierId: "s-1",
     supplierName: "S",
-    branchId: "b-1",
     occurredAt: "2026-10-01T00:00:00Z",
     amountOutstanding: "300.0000",
   } as unknown as SupplierInvoice;
@@ -72,7 +70,6 @@ describe("payable documents", () => {
     referenceNo: "DP-1",
     supplierId: "s-2",
     supplierName: "T",
-    branchId: "b-2",
     occurredAt: "2026-10-02T00:00:00Z",
     amountOutstanding: "0.0000",
   } as unknown as DirectPurchase;
@@ -86,7 +83,6 @@ describe("payable documents", () => {
     expect(directPurchaseToPayable(direct)).toMatchObject({
       type: "DIRECT_PURCHASE",
       number: "DP-1",
-      branchId: "b-2",
     });
   });
 

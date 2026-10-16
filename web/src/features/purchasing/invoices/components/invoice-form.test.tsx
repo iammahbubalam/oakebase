@@ -21,8 +21,7 @@ const receipt: InvoiceableReceipt = {
   grnNo: "GRN-000002",
   supplierId: "s-1",
   supplierName: "Sylhet Tea Estates",
-  branchId: "b-1",
-  warehouseCode: "WH-A",
+  locationCode: "WH-A",
   occurredAt: "2026-10-09T08:00:00Z",
   isReversal: false,
   invoiceStatus: "NOT_INVOICED" as const,
@@ -84,7 +83,7 @@ describe("InvoiceForm", () => {
     expect(POST).not.toHaveBeenCalled();
   });
 
-  it("saves with supplier and branch from the receipt, only billed rows, an Idempotency-Key — then opens the invoice", async () => {
+  it("saves with supplier from the receipt, only billed rows, an Idempotency-Key — then opens the invoice", async () => {
     POST.mockResolvedValue(ok({ id: "inv-1" }));
     renderForm();
     fireEvent.change(screen.getByLabelText(/^Supplier's invoice number/), { target: { value: "DRT-2291" } });
@@ -97,7 +96,6 @@ describe("InvoiceForm", () => {
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
       supplierId: "s-1",
       supplierInvoiceNo: "DRT-2291",
       lines: [{ goodsReceiptLineId: "g-1", quantity: "10.000000", unitCost: "50.0000" }],

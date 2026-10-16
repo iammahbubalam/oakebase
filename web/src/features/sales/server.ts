@@ -15,6 +15,7 @@ export {
   canReadSales,
   canReadSalesFinance,
   canReceiveMoney,
+  canReceiveMoneyAnywhere,
   canSellAnywhere,
   canSellSales,
 } from "./orders/policies";
@@ -45,4 +46,4 @@ export { CUSTOMER_STATEMENT_FILTERS } from "./statement/schemas";
 export { loadCustomerPrices } from "./prices/loaders";
 export { canManagePrices } from "./prices/policies";
 export { loadCustomerTemplates, loadDueDeliveriesOn } from "./templates/loaders";
-export { canManageTemplates } from "./templates/policies";
+export { canManageTemplatesAnywhere, canManageTemplatesAt } from "./templates/policies";

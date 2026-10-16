@@ -21,9 +21,8 @@ const delivery: InvoiceableDelivery = {
   deliveryNo: "DLV-000004",
   customerId: "c-1",
   customerName: "Banani Mini Mart",
-  branchId: "b-1",
-  warehouseId: "wh-1",
-  warehouseCode: "WH-A",
+  locationId: "wh-1",
+  locationCode: "WH-A",
   occurredAt: "2026-10-09T08:00:00Z",
   isReversal: false,
   invoiceStatus: "NOT_INVOICED" as const,
@@ -76,7 +75,7 @@ describe("SalesInvoiceForm", () => {
     expect(amounts.at(-1)).toBe("3270.0000"); // 6 × 70 + 3 × 950
   });
 
-  it("saves in one click with customer and branch from the delivery and an Idempotency-Key, then opens the invoice", async () => {
+  it("saves in one click with customer and place from the delivery and an Idempotency-Key, then opens the invoice", async () => {
     POST.mockResolvedValue(ok({ id: "si-1" }));
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Record invoice" }));
@@ -84,7 +83,7 @@ describe("SalesInvoiceForm", () => {
     const [path, init] = POST.mock.calls[0]!;
     expect(path).toBe("/api/v1/sales-invoices");
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(init.body).toMatchObject({ organizationId: "org-1", customerId: "c-1", branchId: "b-1" });
+    expect(init.body).toMatchObject({ organizationId: "org-1", customerId: "c-1", locationId: "wh-1" });
     expect(init.body.lines).toEqual([
       // The order's prices are unchanged, so they are not sent: the backend bills the exact quote.
       { deliveryLineId: "x-1", quantity: "6.000000" },

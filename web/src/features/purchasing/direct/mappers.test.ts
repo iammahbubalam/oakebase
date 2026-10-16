@@ -4,10 +4,8 @@ import { toDirectPurchaseRow, type DirectPurchase } from "./mappers";
 const sampleDirectPurchase: DirectPurchase = {
   id: "dp-1",
   organizationId: "org-1",
-  branchId: "br-1",
-  branchCode: "BR-MAIN",
-  warehouseId: "wh-1",
-  warehouseCode: "WH-MAIN",
+  location: { id: "wh-1", code: "WH-MAIN", name: "Main store" },
+  orgUnitId: null,
   supplierId: "sup-1",
   supplierCode: "SUP-001",
   supplierName: "Farmer Cart",
@@ -39,7 +37,7 @@ describe("direct purchases mappers", () => {
     expect(row.id).toBe("dp-1");
     expect(row.referenceNo).toBe("DP-2026-0001");
     expect(row.supplierName).toBe("Farmer Cart");
-    expect(row.warehouseCode).toBe("WH-MAIN");
+    expect(row.locationCode).toBe("WH-MAIN");
     expect(row.totalAmount).toBe("250.0000");
     expect(row.amountOutstanding).toBe("250.0000");
     expect(row.paymentStatus).toBe("UNPAID");

@@ -6,7 +6,7 @@ export type AdjustmentReasonCode = NonNullable<StockMovementListView["reasonCode
 
 export type MovementRow = {
   id: string;
-  warehouseId: string;
+  locationId: string;
   productId: string;
   productCode: string;
   productName: string;
@@ -23,7 +23,7 @@ export type MovementRow = {
 export function toMovementRow(view: StockMovementListView): MovementRow {
   return {
     id: view.id,
-    warehouseId: view.warehouseId,
+    locationId: view.locationId,
     productId: view.productId,
     productCode: view.productCode,
     productName: view.productName,

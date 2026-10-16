@@ -29,8 +29,7 @@ const props = {
   orgSlug: "demo",
   timeZone: "Asia/Dhaka",
   currency: "BDT",
-  branches: [{ id: "b-1", name: "Head office" }],
-  warehouses: [{ id: "w-1", name: "Main store" }],
+  places: [{ id: "w-1", label: "Main store (MAIN)" }],
   suppliers: [
     { id: "s-1", name: "Farmer Cart" },
     { id: "s-2", name: "Village Dairy" },
@@ -68,32 +67,26 @@ describe("DirectPurchaseForm", () => {
     vi.clearAllMocks();
   });
 
-  it("starts with one empty line; the only branch and warehouse are chosen for the user, and the cost is not pre-filled with 0", () => {
+  it("starts with one empty line; the only place is chosen for the user, and the cost is not pre-filled with 0", () => {
     renderForm();
     expect(screen.getAllByRole("group", { name: /^Line / })).toHaveLength(1);
-    expect((screen.getByLabelText(/^Branch/) as HTMLSelectElement).value).toBe("b-1");
-    expect((screen.getByLabelText(/^Receiving warehouse/) as HTMLSelectElement).value).toBe("w-1");
+    expect((screen.getByLabelText(/^Receive into/) as HTMLSelectElement).value).toBe("w-1");
     expect((within(row(1)).getByLabelText("Unit cost") as HTMLInputElement).value).toBe("");
   });
 
-  it("several branches or warehouses are left for the user to choose, not guessed", () => {
+  it("several places are left for the user to choose, not guessed", () => {
     render(
       <QueryClientProvider client={testQueryClient()}>
         <DirectPurchaseForm
           {...props}
-          branches={[
-            { id: "b-1", name: "Head office" },
-            { id: "b-2", name: "Depot" },
-          ]}
-          warehouses={[
-            { id: "w-1", name: "Main store" },
-            { id: "w-2", name: "Cold room" },
+          places={[
+            { id: "w-1", label: "Main store (MAIN)" },
+            { id: "w-2", label: "Cold room (COLD)" },
           ]}
         />
       </QueryClientProvider>,
     );
-    expect((screen.getByLabelText(/^Branch/) as HTMLSelectElement).value).toBe("");
-    expect((screen.getByLabelText(/^Receiving warehouse/) as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText(/^Receive into/) as HTMLSelectElement).value).toBe("");
   });
 
   it("shows exact line and purchase totals while typing", () => {
@@ -130,8 +123,7 @@ describe("DirectPurchaseForm", () => {
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
-      warehouseId: "w-1",
+      locationId: "w-1",
       supplierId: "s-1",
     });
     expect(init.body.lines).toEqual([

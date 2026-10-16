@@ -2,34 +2,32 @@
 
 import { useUpdateSearchParams } from "@/lib/url/use-update-search-params";
 import { Select } from "@/components/ui/select";
+import type { StockLocation } from "../../locations/mappers";
+import { LocationOptions } from "@/components/patterns/location-options";
 import type { StockFilters } from "../schemas";
 
 export interface StockFiltersFormProps {
-  warehouses: { id: string; code: string; name: string }[];
-  currentWarehouseId: string;
+  locations: StockLocation[];
+  currentLocationId: string;
   filters: StockFilters;
 }
 
-export function StockFiltersForm({ warehouses, currentWarehouseId, filters }: StockFiltersFormProps) {
+export function StockFiltersForm({ locations, currentLocationId, filters }: StockFiltersFormProps) {
   const update = useUpdateSearchParams();
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="stock-warehouse-select" className="text-sm font-medium text-foreground">
-          Warehouse:
+        <label htmlFor="stock-place-select" className="text-sm font-medium text-foreground">
+          Place:
         </label>
         <Select
-          id="stock-warehouse-select"
+          id="stock-place-select"
           className="w-56"
-          value={currentWarehouseId}
-          onChange={(e) => update({ warehouseId: e.target.value })}
+          value={currentLocationId}
+          onChange={(e) => update({ locationId: e.target.value })}
         >
-          {warehouses.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name} ({w.code})
-            </option>
-          ))}
+          <LocationOptions choices={locations} />
         </Select>
       </div>
 

@@ -9,7 +9,7 @@ import type { StockFilters } from "./schemas";
 
 async function loadStockBalancesPage(
   organizationId: string,
-  warehouseId: string,
+  locationId: string,
   filters: StockFilters,
   cursor: string | undefined,
   limit: number,
@@ -18,7 +18,7 @@ async function loadStockBalancesPage(
     serverApi.GET("/api/v1/inventory/balances", {
       params: {
         query: {
-          warehouseId,
+          locationId,
           productId: filters.productId,
           batchId: filters.batchId,
           includeEmpty: filters.includeEmpty,
@@ -33,12 +33,12 @@ async function loadStockBalancesPage(
 
 export async function loadStockBalancesScreen(
   organizationId: string,
-  warehouseId: string,
+  locationId: string,
   filters: StockFilters,
 ): Promise<DehydratedState> {
   return prefetched((client) =>
-    prefetchCursorList(client, stocksKeys.list(organizationId, warehouseId, filters), (cursor, limit) =>
-      loadStockBalancesPage(organizationId, warehouseId, filters, cursor, limit),
+    prefetchCursorList(client, stocksKeys.list(organizationId, locationId, filters), (cursor, limit) =>
+      loadStockBalancesPage(organizationId, locationId, filters, cursor, limit),
     ),
   );
 }

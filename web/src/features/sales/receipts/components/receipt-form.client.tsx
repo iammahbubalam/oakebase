@@ -30,7 +30,7 @@ import {
 } from "../schemas";
 
 /**
- * Record money a customer paid against one invoice. The invoice decides the customer and branch and what is
+ * Record money a customer paid against one invoice. The invoice decides the customer and place and what is
  * owed, so the amount starts as the whole outstanding balance: receiving in full is one click on *Record
  * receipt*; lower it for a part payment. It can never exceed what is owed.
  */

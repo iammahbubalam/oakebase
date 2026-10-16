@@ -5,7 +5,7 @@ import type { StockFilters } from "./schemas";
 
 export function fetchStockBalancesPage(
   organizationId: string,
-  warehouseId: string,
+  locationId: string,
   filters: StockFilters,
 ): FetchPage<StockBalanceRow> {
   return async (cursor, limit) => {
@@ -13,7 +13,7 @@ export function fetchStockBalancesPage(
       api.GET("/api/v1/inventory/balances", {
         params: {
           query: {
-            warehouseId,
+            locationId,
             productId: filters.productId,
             batchId: filters.batchId,
             includeEmpty: filters.includeEmpty,

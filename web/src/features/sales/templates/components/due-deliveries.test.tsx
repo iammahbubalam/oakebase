@@ -7,7 +7,9 @@ import { DueDeliveries } from "./due-deliveries.client";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 const success = vi.fn();
-vi.mock("sonner", () => ({ toast: { success: (m: string) => success(m), error: vi.fn(), info: vi.fn() } }));
+vi.mock("sonner", () => ({
+  toast: { success: (m: string) => success(m), error: vi.fn(), info: vi.fn(), message: vi.fn() },
+}));
 const POST = vi.fn();
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
@@ -21,7 +23,7 @@ const due = (over: Partial<DueDelivery>): DueDelivery =>
     customerId: "c-1",
     customerCode: "SHOP-1",
     customerName: "Banani Mini Mart",
-    warehouseCode: "WH-A",
+    locationCode: "WH-A",
     date: "2026-10-12",
     lines: [{ productId: "p-1", productName: "Milk", uomCode: "L", quantity: "5.000000" }],
     orderId: null,

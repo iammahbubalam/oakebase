@@ -112,7 +112,7 @@ describe("receive form", () => {
   it("is pre-filled with everything still open, at the order's cost", () => {
     const defaults = receiveFormDefaults([row({ remaining: "7.500000" })], "wh-1", "Asia/Dhaka");
     expect(defaults.lines[0]).toMatchObject({ quantity: "7.5", unitCost: "50", purchaseOrderLineId: "l-1" });
-    expect(defaults.warehouseId).toBe("wh-1");
+    expect(defaults.locationId).toBe("wh-1");
   });
 
   it("accepts exactly what is open", () => {
@@ -142,8 +142,8 @@ describe("receive form", () => {
     expect(schema.safeParse(values).success).toBe(true);
   });
 
-  it("requires a warehouse and a valid cost", () => {
-    expect(schema.safeParse(valid({ warehouseId: "" })).success).toBe(false);
+  it("requires a place and a valid cost", () => {
+    expect(schema.safeParse(valid({ locationId: "" })).success).toBe(false);
     const values = valid();
     values.lines[0] = { ...values.lines[0]!, unitCost: "abc" };
     expect(schema.safeParse(values).success).toBe(false);

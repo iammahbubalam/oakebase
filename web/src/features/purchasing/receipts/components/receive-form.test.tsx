@@ -49,7 +49,7 @@ const lines = [
   }),
 ];
 
-function renderForm(warehouses = [{ id: "wh-1", code: "WH-A", name: "Main store" }]) {
+function renderForm(places = [{ id: "wh-1", label: "Main store (WH-A)" }]) {
   return render(
     <QueryClientProvider client={testQueryClient()}>
       <ReceiveForm
@@ -59,7 +59,7 @@ function renderForm(warehouses = [{ id: "wh-1", code: "WH-A", name: "Main store"
         currency="BDT"
         order={{ id: "po-1", poNo: "PO-000007", supplierName: "Sylhet Tea Estates" }}
         lines={lines}
-        warehouses={warehouses}
+        places={places}
       />
     </QueryClientProvider>,
   );
@@ -72,11 +72,11 @@ describe("ReceiveForm", () => {
     vi.clearAllMocks();
   });
 
-  it("is pre-filled with everything still open and the only warehouse chosen", () => {
+  it("is pre-filled with everything still open and the only place chosen", () => {
     renderForm();
     expect((within(row("Tea 250 g")).getByLabelText("Receiving now") as HTMLInputElement).value).toBe("6");
     expect((within(row("Milk")).getByLabelText("Receiving now") as HTMLInputElement).value).toBe("20");
-    expect((screen.getByLabelText(/^Warehouse/) as HTMLSelectElement).value).toBe("wh-1");
+    expect((screen.getByLabelText(/^Receive into/) as HTMLSelectElement).value).toBe("wh-1");
   });
 
   it("batch fields appear only for a batch-tracked product", () => {
@@ -96,7 +96,7 @@ describe("ReceiveForm", () => {
     expect(path).toBe("/api/v1/goods-receipts");
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body.purchaseOrderId).toBe("po-1");
-    expect(init.body.warehouseId).toBe("wh-1");
+    expect(init.body.locationId).toBe("wh-1");
     expect(init.body.lines).toEqual([
       { purchaseOrderLineId: "l-1", uomId: "u-pack", quantity: "6.000000", unitCost: "50.0000" },
       {
@@ -140,13 +140,13 @@ describe("ReceiveForm", () => {
     expect((within(row("Milk")).getByLabelText("Receiving now") as HTMLInputElement).value).toBe("20");
   });
 
-  it("a warehouse must be chosen when there is more than one", async () => {
+  it("a place must be chosen when there is more than one", async () => {
     renderForm([
-      { id: "wh-1", code: "WH-A", name: "Main store" },
-      { id: "wh-2", code: "WH-B", name: "Cold store" },
+      { id: "wh-1", label: "Main store (WH-A)" },
+      { id: "wh-2", label: "Cold store (WH-B)" },
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Receive goods" }));
-    expect(await screen.findByText("Choose the warehouse the goods arrive in.")).toBeTruthy();
+    expect(await screen.findByText("Choose the place the goods arrive in.")).toBeTruthy();
     expect(POST).not.toHaveBeenCalled();
   });
 

@@ -1,86 +1,260 @@
 import * as z from "zod/mini";
 import { optionalText, orNone, requiredText, type EveryField } from "@/data/forms/fields";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
-import { fromLocalInput, toLocalInput } from "@/domain/datetime";
-import { formatDecimal, parseDecimal, QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
+import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
+import { QUANTITY_SCALE, compareDecimals, formatDecimal, parseDecimal, trimDecimal } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
+import { idParam } from "@/lib/url/filter-fields";
+import { TRANSFER_STATUSES, type TransferLine } from "./mappers";
 
-type TransferStockRequest = components["schemas"]["TransferStockRequest"];
+type OpenTransferRequest = components["schemas"]["OpenTransferRequest"];
+type DispatchTransferRequest = components["schemas"]["DispatchTransferRequest"];
+type ReceiveTransferRequest = components["schemas"]["ReceiveTransferRequest"];
 
-export const transferFormSchema = z
+/** The URL parameters of the transfers list (rule D4). */
+export const TRANSFER_FILTERS = {
+  fromLocationId: idParam(),
+  toLocationId: idParam(),
+  status: z.optional(z.enum(TRANSFER_STATUSES)),
+  q: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(100))),
+};
+
+export type TransferFilters = {
+  fromLocationId?: string;
+  toLocationId?: string;
+  status?: (typeof TRANSFER_STATUSES)[number];
+  q?: string;
+};
+
+const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;
+const positive = (v: string) => QUANTITY.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0;
+
+// ------------------------------------------------------------------ new transfer
+
+export const TRANSFER_MODES = ["REQUEST", "SEND"] as const;
+
+const openLineSchema = z.object({
+  productId: z.string().check(z.minLength(1, "Choose a product.")),
+  quantity: z.string().check(z.refine(positive, "Enter a quantity above zero (up to 6 decimals).")),
+});
+
+/**
+ * A new transfer: ask for stock to come here (`REQUEST` — the other end then sends what it can) or send stock out
+ * from here (`SEND` — the other end then confirms what arrived).
+ */
+export const openTransferFormSchema = z
   .object({
-    fromWarehouseId: z.string().check(z.minLength(1, "Select a source warehouse.")),
-    toWarehouseId: z.string().check(z.minLength(1, "Select a destination warehouse.")),
-    productId: z.string().check(z.minLength(1, "Select a product.")),
-    batchId: optionalText(100),
-    quantity: z
-      .string()
-      .check(
-        z.refine(
-          (v) =>
-            /^[0-9]+(\.[0-9]{1,6})?$/.test(v.trim()) && compareDecimals(v.trim(), "0", QUANTITY_SCALE) > 0,
-          "Enter a positive quantity greater than zero.",
-        ),
-      ),
-    occurredAt: requiredText(50, "Enter when the stock moved."),
+    mode: z.enum(TRANSFER_MODES),
+    fromLocationId: z.string().check(z.minLength(1, "Choose where the stock comes from.")),
+    toLocationId: z.string().check(z.minLength(1, "Choose where the stock goes.")),
+    occurredAt: requiredText(50, "Enter when this is."),
+    memo: optionalText(500),
+    lines: z.array(openLineSchema).check(z.minLength(1, "Add at least one product.")),
   })
   .check(
-    z.refine((v) => v.fromWarehouseId !== v.toWarehouseId, {
-      message: "Source and destination warehouses must be different.",
-      path: ["toWarehouseId"],
+    z.refine((v) => v.fromLocationId === "" || v.fromLocationId !== v.toLocationId, {
+      message: "Choose two different places.",
+      path: ["toLocationId"],
     }),
   );
 
-export type TransferFormValues = z.infer<typeof transferFormSchema>;
+export type OpenTransferFormValues = z.infer<typeof openTransferFormSchema>;
 
-export const TRANSFER_FORM_FIELDS = [
-  "fromWarehouseId",
-  "toWarehouseId",
-  "productId",
-  "batchId",
-  "quantity",
+export const OPEN_TRANSFER_FORM_FIELDS = [
+  "mode",
+  "fromLocationId",
+  "toLocationId",
   "occurredAt",
+  "memo",
+  "lines",
 ] as const;
 
-export const TRANSFER_ERROR_FIELDS: Record<string, FieldErrorRule<TransferFormValues>> = {
-  "INVENTORY.BATCH_REQUIRED": {
-    field: "batchId",
-    message: "This product is batch-tracked. Select or create a batch.",
-  },
+export const TRANSFER_ERROR_FIELDS: Record<string, FieldErrorRule<OpenTransferFormValues>> = {
+  "INVENTORY.TRANSFER_SAME_STOCK_POINT": { field: "toLocationId", message: "Choose two different places." },
   "INVENTORY.INSUFFICIENT_STOCK": {
-    field: "quantity",
-    message: "Insufficient stock available in this warehouse for this transfer.",
+    field: "lines",
+    message: "The place that sends does not hold enough of a product for this.",
   },
+  "INVENTORY.STOCK_POINT_CANNOT_HOLD_STOCK": {
+    field: "toLocationId",
+    message: "That place cannot hold stock.",
+  },
+  "INVENTORY.BATCH_REQUIRED": { field: "lines", message: "A batch-tracked product needs a batch." },
 };
 
-export function transferFormDefaults(
+export function openTransferFormDefaults(
   timeZone: string | null,
-  defaultFromWarehouseId?: string,
-  defaultToWarehouseId?: string,
-  defaultProductId?: string,
-): TransferFormValues {
+  defaults: { mode?: "REQUEST" | "SEND"; fromLocationId?: string; toLocationId?: string } = {},
+): OpenTransferFormValues {
   return {
-    fromWarehouseId: defaultFromWarehouseId ?? "",
-    toWarehouseId: defaultToWarehouseId ?? "",
-    productId: defaultProductId ?? "",
-    batchId: "",
-    quantity: "",
-    occurredAt: toLocalInput(new Date().toISOString(), timeZone ?? "UTC"),
+    mode: defaults.mode ?? "REQUEST",
+    fromLocationId: defaults.fromLocationId ?? "",
+    toLocationId: defaults.toLocationId ?? "",
+    occurredAt: nowLocalInput(timeZone),
+    memo: "",
+    lines: [{ productId: "", quantity: "" }],
   };
 }
 
-export function toTransferStockRequest(
-  values: TransferFormValues,
+export function toOpenTransferRequest(
+  values: OpenTransferFormValues,
   timeZone: string | null,
-): EveryField<TransferStockRequest> {
-  const cleanQty = values.quantity.trim();
-
+): EveryField<OpenTransferRequest> {
   return {
-    fromWarehouseId: values.fromWarehouseId,
-    toWarehouseId: values.toWarehouseId,
-    productId: values.productId,
-    batchId: orNone(values.batchId),
-    quantity: formatDecimal(parseDecimal(cleanQty, QUANTITY_SCALE), QUANTITY_SCALE),
+    mode: values.mode,
+    fromLocationId: values.fromLocationId,
+    toLocationId: values.toLocationId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
+    memo: orNone(values.memo),
+    lines: values.lines.map((line) => ({
+      productId: line.productId,
+      batchId: undefined,
+      quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
+    })),
+  };
+}
+
+// ------------------------------------------------------------------ dispatch
+
+const dispatchLineSchema = z.object({ lineNo: z.number(), quantity: z.string(), batchId: z.string() });
+
+/**
+ * The sender puts what it really has on the road: per requested line, a quantity up to what was asked for (empty or 0
+ * sends none of it) and, for a batch-tracked product, the batch it comes from.
+ */
+export function dispatchFormSchema(requested: readonly string[]) {
+  return z
+    .object({
+      occurredAt: requiredText(50, "Enter when the stock left."),
+      lines: z.array(dispatchLineSchema),
+    })
+    .check((ctx) => {
+      let any = false;
+      ctx.value.lines.forEach((line, index) => {
+        const text = line.quantity.trim();
+        if (text === "") return;
+        const fail = (message: string) =>
+          ctx.issues.push({ code: "custom", message, input: ctx.value, path: ["lines", index, "quantity"] });
+        if (!QUANTITY.test(text)) return fail("Enter a quantity (up to 6 decimals).");
+        if (compareDecimals(text, "0", QUANTITY_SCALE) === 0) return;
+        const asked = requested[index] ?? "0";
+        if (compareDecimals(text, asked, QUANTITY_SCALE) > 0)
+          return fail(`Only ${trimDecimal(asked)} was asked for.`);
+        any = true;
+      });
+      if (!any && !ctx.issues.some((issue) => issue.path?.[0] === "lines")) {
+        ctx.issues.push({
+          code: "custom",
+          message: "Send at least one line.",
+          input: ctx.value,
+          path: ["lines"],
+        });
+      }
+    });
+}
+
+export type DispatchFormValues = z.infer<ReturnType<typeof dispatchFormSchema>>;
+export const DISPATCH_FORM_FIELDS = ["occurredAt", "lines"] as const;
+
+export const DISPATCH_ERROR_FIELDS: Record<string, FieldErrorRule<DispatchFormValues>> = {
+  "INVENTORY.TRANSFER_OVER_DISPATCH": { field: "lines", message: "A line sends more than was asked for." },
+  "INVENTORY.INSUFFICIENT_STOCK": {
+    field: "lines",
+    message: "This place does not hold enough of a product to send that much.",
+  },
+  "INVENTORY.BATCH_REQUIRED": { field: "lines", message: "A batch-tracked product needs a batch." },
+};
+
+export function dispatchFormDefaults(
+  lines: readonly TransferLine[],
+  timeZone: string | null,
+): DispatchFormValues {
+  return {
+    occurredAt: nowLocalInput(timeZone),
+    lines: lines.map((line) => ({
+      lineNo: line.lineNo,
+      quantity: trimDecimal(line.requestedQuantity),
+      batchId: line.batchId ?? "",
+    })),
+  };
+}
+
+export function toDispatchRequest(
+  values: DispatchFormValues,
+  timeZone: string | null,
+): EveryField<DispatchTransferRequest> {
+  return {
+    occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
+    lines: values.lines.flatMap((line) =>
+      positive(line.quantity)
+        ? [
+            {
+              lineNo: line.lineNo,
+              batchId: orNone(line.batchId),
+              quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+// ------------------------------------------------------------------ receive
+
+const receiveLineSchema = z.object({ lineNo: z.number(), quantity: z.string() });
+
+/** The receiver counts what arrived, per dispatched line: any amount from none up to what was sent (the rest is lost in transit). */
+export function receiveFormSchema(sent: readonly string[]) {
+  return z
+    .object({
+      occurredAt: requiredText(50, "Enter when the stock arrived."),
+      lines: z.array(receiveLineSchema),
+    })
+    .check((ctx) => {
+      ctx.value.lines.forEach((line, index) => {
+        const text = line.quantity.trim();
+        const fail = (message: string) =>
+          ctx.issues.push({ code: "custom", message, input: ctx.value, path: ["lines", index, "quantity"] });
+        if (!QUANTITY.test(text)) return fail("Enter what arrived (0 if nothing).");
+        const was = sent[index] ?? "0";
+        if (compareDecimals(text, was, QUANTITY_SCALE) > 0) fail(`Only ${trimDecimal(was)} was sent.`);
+      });
+    });
+}
+
+export type ReceiveFormValues = z.infer<ReturnType<typeof receiveFormSchema>>;
+export const RECEIVE_FORM_FIELDS = ["occurredAt", "lines"] as const;
+
+export const RECEIVE_ERROR_FIELDS: Record<string, FieldErrorRule<ReceiveFormValues>> = {
+  "INVENTORY.TRANSFER_OVER_RECEIPT": { field: "lines", message: "A line has more arriving than was sent." },
+  "INVENTORY.TRANSFER_RECEIPT_MISMATCH": {
+    field: "lines",
+    message: "Every line that was sent must be counted once.",
+  },
+};
+
+export function receiveFormDefaults(
+  lines: readonly TransferLine[],
+  timeZone: string | null,
+): ReceiveFormValues {
+  return {
+    occurredAt: nowLocalInput(timeZone),
+    lines: lines.map((line) => ({
+      lineNo: line.lineNo,
+      quantity: trimDecimal(line.dispatchedQuantity ?? "0"),
+    })),
+  };
+}
+
+export function toReceiveRequest(
+  values: ReceiveFormValues,
+  timeZone: string | null,
+): EveryField<ReceiveTransferRequest> {
+  return {
+    occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
+    lines: values.lines.map((line) => ({
+      lineNo: line.lineNo,
+      quantity: formatDecimal(parseDecimal(line.quantity.trim(), QUANTITY_SCALE), QUANTITY_SCALE),
+    })),
   };
 }

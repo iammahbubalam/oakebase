@@ -1,32 +1,24 @@
-import { Building2Icon, WarehouseIcon } from "lucide-react";
-import Link from "next/link";
 import { DetailField } from "@/components/patterns/detail-section";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LIFECYCLE_STATUS } from "@/domain/lifecycle-status";
-import { orgPath } from "@/lib/url/org-path";
 import { monthName, type CompanyDetails } from "../mappers";
 import { EditCompanyButton } from "./edit-company-button.client";
 
-/** The organization page (W-035): company details, then the way to its branches and warehouses. */
+/** The organization page (W-035): the company details. Locations and org units follow in G3 slice 2. */
 export function CompanyPage({
   company,
-  orgSlug,
   canManage,
-  links,
 }: {
-  /** `null` when the user may not read the organization record (they can still reach branches/warehouses). */
+  /** `null` when the user may not read the organization record (they still work in it). */
   company: CompanyDetails | null;
-  orgSlug: string;
   canManage: boolean;
-  links: { branches: boolean; warehouses: boolean };
 }) {
   return (
     <>
       <PageHeader
         title={company?.name ?? "Organization"}
-        description="Company details, branches and warehouses."
+        description="Company details."
         actions={company && canManage ? <EditCompanyButton company={company} /> : null}
       />
       {company && (
@@ -50,34 +42,6 @@ export function CompanyPage({
           </dl>
         </section>
       )}
-      <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
-        {links.branches && (
-          <Link href={orgPath(orgSlug, "/organization/branches")}>
-            <Card className="h-full transition-colors hover:bg-muted/50">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Building2Icon className="size-4" aria-hidden />
-                  Branches
-                </CardTitle>
-                <CardDescription>Offices and shops that sell and buy.</CardDescription>
-              </CardHeader>
-            </Card>
-          </Link>
-        )}
-        {links.warehouses && (
-          <Link href={orgPath(orgSlug, "/organization/warehouses")}>
-            <Card className="h-full transition-colors hover:bg-muted/50">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <WarehouseIcon className="size-4" aria-hidden />
-                  Warehouses
-                </CardTitle>
-                <CardDescription>Where stock is kept.</CardDescription>
-              </CardHeader>
-            </Card>
-          </Link>
-        )}
-      </div>
     </>
   );
 }

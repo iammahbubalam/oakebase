@@ -18,7 +18,7 @@ export function NewOrganizationButton() {
         </Button>
       }
       title="New company"
-      description="A separate set of books with its own branches, warehouses, users and chart of accounts."
+      description="A separate set of books with its own locations, users and chart of accounts."
     >
       {(close) => <OrganizationForm onDone={close} />}
     </FormDialog>
@@ -38,7 +38,7 @@ export function OrganizationStatusButton({ organization }: { organization: Organ
       consequence={
         <p>
           <strong className="text-foreground">{organization.name}</strong> can no longer be worked in until it
-          is activated again. Its branches and warehouses must be archived first; everything recorded stays.
+          is activated again. Its locations must be archived first; everything recorded stays.
         </p>
       }
     />

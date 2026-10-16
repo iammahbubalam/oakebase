@@ -17,7 +17,7 @@ export type OrganizationContext = {
   slug: string;
   name: string;
   /**
-   * For the formatters (W-020). `/me` carries them for everyone (F-002), so a warehouse-only user has them
+   * For the formatters (W-020). `/me` carries them for everyone (F-002), so a user who holds roles at one place only has them
    * too. Typed as nullable because the formatters accept "unknown" (they then show UTC and say so).
    */
   timezone: string | null;
@@ -27,7 +27,7 @@ export type OrganizationContext = {
 /**
  * Every organization this user may work in: those `GET /organizations` returns (the backend
  * filters to `ORGANIZATION.READ` at organization scope), plus their own organization from `/me` —
- * warehouse and branch staff usually cannot read it, but it is still where they work.
+ * staff who hold roles at one place usually cannot read it, but it is still where they work.
  * Once per request.
  */
 export const visibleOrganizations = cache(async (): Promise<OrganizationContext[]> => {

@@ -72,7 +72,7 @@ export function describe(error: unknown): ErrorDescription {
         showCorrelationId: false,
       };
     case "forbidden":
-      return { title: "You don't have permission to do this.", action: "none", showCorrelationId: true };
+      return { title: "You don't have permission to do this here.", action: "none", showCorrelationId: true };
     case "not_found":
       return { title: "Not found, or not available to you.", action: "back", showCorrelationId: false };
     case "validation":

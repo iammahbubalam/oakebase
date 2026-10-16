@@ -25,8 +25,7 @@ const props = {
   organizationId: "org-1",
   customerId: "c-1",
   today: "2026-10-12",
-  branches: [{ id: "b-1", name: "Head office" }],
-  warehouses: [{ id: "w-1", code: "WH-A", name: "Main store" }],
+  places: [{ id: "w-1", label: "Main store (WH-A)" }],
   products: [{ id: "p-1", code: "MILK-1L", name: "Milk 1 L", unit: "L", baseUomId: "u-l" }],
 };
 const renderForm = (extra: Partial<React.ComponentProps<typeof TemplateForm>> = {}) =>
@@ -47,8 +46,7 @@ const existing = {
   id: "t-1",
   version: 4,
   status: "ACTIVE",
-  branchId: "b-1",
-  warehouseId: "w-1",
+  locationId: "w-1",
   everyNWeeks: 1,
   startsOn: "2026-10-12",
   endsOn: null,
@@ -64,10 +62,9 @@ describe("TemplateForm", () => {
     vi.clearAllMocks();
   });
 
-  it("starts with the only branch and warehouse chosen, today as the first day, and one weekday delivery", () => {
+  it("starts with the only place chosen, today as the first day, and one weekday delivery", () => {
     renderForm();
-    expect((screen.getByLabelText(/^Branch/) as HTMLSelectElement).value).toBe("b-1");
-    expect((screen.getByLabelText(/^Delivers from warehouse/) as HTMLSelectElement).value).toBe("w-1");
+    expect((screen.getByLabelText(/^Delivers from/) as HTMLSelectElement).value).toBe("w-1");
     expect((screen.getByLabelText(/^First day/) as HTMLInputElement).value).toBe("2026-10-12");
     expect((within(slot(1)).getByLabelText("When") as HTMLSelectElement).value).toBe("WEEKDAY");
   });
@@ -97,8 +94,7 @@ describe("TemplateForm", () => {
     expect(init.body).toMatchObject({
       organizationId: "org-1",
       customerId: "c-1",
-      branchId: "b-1",
-      warehouseId: "w-1",
+      locationId: "w-1",
       everyNWeeks: 1,
       startsOn: "2026-10-12",
       slots: [{ kind: "WEEKDAY", weekday: 5, productId: "p-1", uomId: "u-l", quantity: "5.000000" }],
@@ -117,10 +113,10 @@ describe("TemplateForm", () => {
     expect((within(slot(1)).getByLabelText("Quantity") as HTMLInputElement).value).toBe("5");
   });
 
-  it("changing an existing one sends the version shown as If-Match and no branch or warehouse", async () => {
+  it("changing an existing one sends the version shown as If-Match and no place", async () => {
     PUT.mockResolvedValue(ok({ ...existing, version: 5 }));
     renderForm({ template: existing });
-    expect(screen.queryByLabelText(/^Branch/)).toBeNull();
+    expect(screen.queryByLabelText(/^Delivers from/)).toBeNull();
     fireEvent.change(within(slot(1)).getByLabelText("Quantity"), { target: { value: "7.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(PUT).toHaveBeenCalledTimes(1));

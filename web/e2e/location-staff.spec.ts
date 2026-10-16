@@ -2,10 +2,10 @@ import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 
 /**
- * A store keeper with grants at ONE warehouse. Regression for the 2026-10-10 audit: inventory,
+ * A store keeper with grants at ONE place. Regression for the 2026-10-10 audit: inventory,
  * purchasing and sales pages checked the organization only, so the menu showed them and every page
- * answered "no access". The backend returns only the warehouse's data; the UI must let them in,
- * offer only their warehouse, and keep the organization-level money documents closed.
+ * answered "no access". The backend returns only that place's data; the UI must let them in,
+ * offer only their place, and keep the organization-level money documents closed.
  */
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: { cookies: [], origins: [] } }); // not the administrator
@@ -18,17 +18,16 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  const warehouseA = await backend.createWarehouse(organization.id, "WH-A", "Own store");
-  await backend.createWarehouse(organization.id, "WH-B", "Someone else's store");
+  const placeA = await backend.createLocation(organization.id, "WH-A", "Own store", "WAREHOUSE");
+  await backend.createLocation(organization.id, "WH-B", "Someone else's store", "WAREHOUSE");
   const role = await backend.createRole(organization.id, uniqueCode("KEEP"), "Store keeper", [
-    "ORGANIZATION.WAREHOUSE_READ", // the backend lists a user only the warehouses they may read
-    "INVENTORY.READ",
+    "INVENTORY.READ", // a place is visible to the stock screens through the permissions held there
     "PURCHASING.READ",
     "SALES.READ",
   ]);
   user = { name: uniqueCode("keep").toLowerCase(), password: `Pw-${uniqueCode("x")}-9z!` };
   const account = await backend.createUser(organization.id, user.name, "Store Keeper", user.password);
-  await backend.assignRole(account.id, role.id, "WAREHOUSE", warehouseA.id);
+  await backend.assignRole(account.id, role.id, "LOCATION", placeA.id);
   await backend.dispose();
 });
 
@@ -40,10 +39,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 
-test("stock on hand opens and offers only their own warehouse", async ({ page }) => {
+test("stock on hand opens and offers only their own place", async ({ page }) => {
   await page.goto(`/${org.slug}/inventory/stock`);
   await expect(page.getByRole("heading", { level: 1, name: "Stock on hand" })).toBeVisible();
-  const options = page.getByLabel("Warehouse:").locator("option");
+  const options = page.getByLabel("Place:").locator("option");
   await expect(options).toHaveCount(1);
   await expect(options.first()).toContainText("WH-A");
 });
@@ -92,10 +91,10 @@ test("the books, the audit log, quick sale and counter pricing stay closed to th
   await expect(page.getByRole("link", { name: /Quick sale/ })).toHaveCount(0);
 });
 
-test("reservations open and offer only their own warehouse", async ({ page }) => {
+test("reservations open and offer only their own place", async ({ page }) => {
   await page.goto(`/${org.slug}/inventory/reservations`);
   await expect(page.getByRole("heading", { level: 1, name: "Reservations" })).toBeVisible();
-  const options = page.getByLabel("Warehouse").locator("option");
+  const options = page.getByLabel("Place").locator("option");
   await expect(options).toHaveCount(1);
   await expect(options.first()).toContainText("WH-A");
 });

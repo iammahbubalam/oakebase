@@ -37,16 +37,16 @@ describe("customer receipt form", () => {
     expect(message({ ...valid, amount: "682.0001" })).toBe("At most 682 is still owed.");
   });
 
-  it("the request takes customer, branch and invoice from the invoice, the amount at full scale, the zone's instant", () => {
+  it("the request takes customer, place and invoice from the invoice, the amount at full scale, the zone's instant", () => {
     const request = toRecordCustomerReceiptRequest(
       valid,
-      { id: "inv-1", customerId: "c-1", branchId: "b-1" },
+      { id: "inv-1", customerId: "c-1", locationId: "wh-1" },
       "org-1",
       "Asia/Dhaka",
     );
     expect(request).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
+      locationId: "wh-1",
       customerId: "c-1",
       paidDocumentType: "SALES_INVOICE",
       paidDocumentId: "inv-1",
@@ -63,7 +63,7 @@ describe("receivable invoices", () => {
       invoiceNo: "SI-1",
       customerId: "c",
       customerName: "S",
-      branchId: "b",
+      locationId: "wh",
       occurredAt: "2026-10-01T00:00:00Z",
       amountOutstanding: outstanding,
     }) as unknown as SalesInvoice;

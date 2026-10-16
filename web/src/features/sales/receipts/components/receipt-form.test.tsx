@@ -21,7 +21,7 @@ const invoice: ReceivableInvoice = {
   invoiceNo: "SI-000001",
   customerId: "c-1",
   customerName: "Banani Mini Mart",
-  branchId: "b-1",
+  locationId: "wh-1",
   occurredAt: "2026-10-01T08:00:00Z",
   outstanding: "682.0000",
 };
@@ -51,7 +51,7 @@ describe("CustomerReceiptForm", () => {
     expect(screen.getByText(/Banani Mini Mart/)).toBeTruthy();
   });
 
-  it("receiving in full is one click: sends invoice, customer and branch, full scale, an Idempotency-Key", async () => {
+  it("receiving in full is one click: sends invoice, customer and place, full scale, an Idempotency-Key", async () => {
     POST.mockResolvedValue(ok({ id: "cr-1" }));
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Record receipt" }));
@@ -61,7 +61,7 @@ describe("CustomerReceiptForm", () => {
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
+      locationId: "wh-1",
       customerId: "c-1",
       paidDocumentType: "SALES_INVOICE",
       paidDocumentId: "si-1",

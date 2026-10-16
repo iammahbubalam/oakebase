@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import type { Unit } from "@/features/catalog";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
 import { Input } from "@/components/ui/input";
@@ -41,8 +42,7 @@ export function SalesOrderForm({
   timeZone,
   currency,
   customers,
-  branches,
-  warehouses,
+  places,
   products,
   units,
   defaultCustomerId,
@@ -52,8 +52,8 @@ export function SalesOrderForm({
   timeZone: string | null;
   currency: string | null;
   customers: { id: string; code: string; name: string; phone: string | null }[];
-  branches: { id: string; name: string }[];
-  warehouses: { id: string; code: string; name: string }[];
+  /** The places this person may sell from, already narrowed by the page (permitted; able, or disabled with the reason). */
+  places: LocationChoice[];
   products: Product[];
   units: Unit[];
   defaultCustomerId?: string;
@@ -63,8 +63,7 @@ export function SalesOrderForm({
     resolver: zodResolver(salesOrderFormSchema),
     defaultValues: salesOrderFormDefaults(
       {
-        branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "",
-        warehouseId: warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "",
+        locationId: soleChoiceId(places),
         customerId: defaultCustomerId,
       },
       timeZone,
@@ -162,27 +161,11 @@ export function SalesOrderForm({
             />
           )}
         </FormField>
-        <FormField label="Sold from warehouse" required error={errors.warehouseId?.message}>
+        <FormField label="Sold from" required error={errors.locationId?.message}>
           {(field) => (
-            <Select {...field} {...form.register("warehouseId")}>
-              {warehouses.length !== 1 && <option value="">Choose a warehouse…</option>}
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormField>
-        <FormField label="Branch" required error={errors.branchId?.message}>
-          {(field) => (
-            <Select {...field} {...form.register("branchId")}>
-              {branches.length !== 1 && <option value="">Choose a branch…</option>}
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
+            <Select {...field} {...form.register("locationId")}>
+              {places.length !== 1 && <option value="">Choose a place…</option>}
+              <LocationOptions choices={places} />
             </Select>
           )}
         </FormField>

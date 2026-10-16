@@ -16,14 +16,14 @@ describe("purchasing list URL filters", () => {
     [
       "receipts",
       RECEIPT_FILTERS,
-      ["branchId", "warehouseId", "supplierId", "purchaseOrderId", "from", "to", "invoiceStatus"],
+      ["locationId", "supplierId", "purchaseOrderId", "from", "to", "invoiceStatus"],
     ],
-    ["invoices", INVOICE_FILTERS, ["supplierId", "branchId", "from", "to", "paymentStatus"]],
-    ["payments", PAYMENT_FILTERS, ["supplierId", "branchId", "from", "to"]],
+    ["invoices", INVOICE_FILTERS, ["supplierId", "from", "to", "paymentStatus"]],
+    ["payments", PAYMENT_FILTERS, ["supplierId", "from", "to"]],
     [
       "direct purchases",
       DIRECT_PURCHASE_FILTERS,
-      ["supplierId", "warehouseId", "from", "to", "paymentStatus"],
+      ["supplierId", "locationId", "from", "to", "paymentStatus"],
     ],
   ])("%s accept their backend filters and nothing else", (_name, fields, names) => {
     expect(Object.keys(fields).sort()).toEqual([...names].sort());

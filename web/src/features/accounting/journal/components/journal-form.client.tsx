@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
 import { Button } from "@/components/ui/button";
@@ -39,21 +40,22 @@ export function JournalForm({
   orgSlug,
   timeZone,
   currency,
-  branches,
+  places,
   accounts,
 }: {
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
-  branches: { id: string; name: string }[];
+  /** Places an entry may be tagged with (never the system in-transit place). */
+  places: LocationChoice[];
   /** Postable, active accounts only. */
   accounts: { id: string; code: string; name: string }[];
 }) {
   const router = useRouter();
   const form = useForm<JournalFormValues>({
     resolver: zodResolver(journalFormSchema),
-    defaultValues: journalFormDefaults(branches.length === 1 ? (branches[0]?.id ?? "") : "", timeZone),
+    defaultValues: journalFormDefaults("", timeZone),
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const lines = useWatch({ control: form.control, name: "lines" });
@@ -108,18 +110,14 @@ export function JournalForm({
           {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
         </FormField>
         <FormField
-          label="Branch"
+          label="Place"
           description="Leave empty for an entry that belongs to the whole company."
-          error={errors.branchId?.message}
+          error={errors.locationId?.message}
         >
           {(field) => (
-            <Select {...field} {...form.register("branchId")}>
-              <option value="">Whole company (no branch)</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
+            <Select {...field} {...form.register("locationId")}>
+              <option value="">Whole company (no place)</option>
+              <LocationOptions choices={places} />
             </Select>
           )}
         </FormField>

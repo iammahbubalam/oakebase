@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,7 @@ export function ReceiveForm({
   currency,
   order,
   lines,
-  warehouses,
+  places,
 }: {
   organizationId: string;
   orgSlug: string;
@@ -50,16 +51,13 @@ export function ReceiveForm({
   currency: string | null;
   order: { id: string; poNo: string; supplierName: string };
   lines: ReceivableLine[];
-  warehouses: { id: string; code: string; name: string }[];
+  /** The places the person may receive at, already narrowed by the page (two keys: permitted, and able or disabled-with-reason). */
+  places: LocationChoice[];
 }) {
   const router = useRouter();
   const form = useForm<ReceiveFormValues>({
     resolver: zodResolver(receiveFormSchema(lines.map((line) => line.remaining))),
-    defaultValues: receiveFormDefaults(
-      lines,
-      warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "",
-      timeZone,
-    ),
+    defaultValues: receiveFormDefaults(lines, soleChoiceId(places), timeZone),
   });
   const rows = useWatch({ control: form.control, name: "lines" });
   const create = useCreateGoodsReceipt(organizationId);
@@ -104,15 +102,11 @@ export function ReceiveForm({
           </h2>
           <p className="text-sm text-muted-foreground">From {order.supplierName}</p>
         </div>
-        <FormField label="Warehouse" required error={errors.warehouseId?.message}>
+        <FormField label="Receive into" required error={errors.locationId?.message}>
           {(field) => (
-            <Select {...field} {...form.register("warehouseId")}>
-              {warehouses.length !== 1 && <option value="">Choose a warehouse…</option>}
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
+            <Select {...field} {...form.register("locationId")}>
+              {places.length !== 1 && <option value="">Choose a place…</option>}
+              <LocationOptions choices={places} />
             </Select>
           )}
         </FormField>

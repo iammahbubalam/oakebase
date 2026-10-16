@@ -9,7 +9,7 @@ import {
 } from "./schemas";
 
 const valid = (): DirectPurchaseFormValues => ({
-  ...directPurchaseFormDefaults({ branchId: "b-1", warehouseId: "w-1", supplierId: "s-1" }, "Asia/Dhaka"),
+  ...directPurchaseFormDefaults({ locationId: "w-1", supplierId: "s-1" }, "Asia/Dhaka"),
   occurredAt: "2026-10-10T13:36",
   lines: [
     {

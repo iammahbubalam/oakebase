@@ -46,7 +46,7 @@ const renderForm = () =>
         orgSlug="demo"
         timeZone="Asia/Dhaka"
         currency="BDT"
-        order={{ id: "so-1", orderNo: "SO-000007", customerName: "Banani Mini Mart", warehouseCode: "WH-A" }}
+        order={{ id: "so-1", orderNo: "SO-000007", customerName: "Banani Mini Mart", locationCode: "WH-A" }}
         lines={lines}
       />
     </QueryClientProvider>,

@@ -27,7 +27,6 @@ export function SupplierPaymentDetailView({
               value={PAYMENT_METHOD_LABELS[payment.paymentMethod] ?? payment.paymentMethod}
             />
             <DetailField label="Reference / TXN" value={payment.reference ?? "None"} />
-            <DetailField label="Branch" value={payment.branchCode} />
             <DetailField
               label="Occurred at"
               value={<DateTimeText instant={payment.occurredAt} timeZone={timeZone} />}

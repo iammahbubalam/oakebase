@@ -19,7 +19,7 @@ export type SalesOrderRow = {
   id: string;
   orderNo: string;
   customerName: string;
-  warehouseCode: string;
+  locationCode: string;
   totalAmount: string;
   status: SOStatus;
   occurredAt: string;
@@ -76,7 +76,7 @@ export function toSalesOrderRow(view: SalesOrder): SalesOrderRow {
     id: view.id,
     orderNo: view.orderNo,
     customerName: view.customerName,
-    warehouseCode: view.warehouseCode,
+    locationCode: view.locationCode,
     totalAmount: salesOrderTotal(view.lines),
     status: view.status,
     occurredAt: view.occurredAt,

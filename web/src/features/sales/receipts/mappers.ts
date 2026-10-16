@@ -42,7 +42,7 @@ export type ReceivableInvoice = {
   invoiceNo: string;
   customerId: string;
   customerName: string;
-  branchId: string;
+  locationId: string;
   occurredAt: string;
   outstanding: string;
 };
@@ -53,7 +53,7 @@ export function toReceivableInvoice(view: SalesInvoice): ReceivableInvoice {
     invoiceNo: view.invoiceNo,
     customerId: view.customerId,
     customerName: view.customerName,
-    branchId: view.branchId,
+    locationId: view.locationId,
     occurredAt: view.occurredAt,
     outstanding: view.amountOutstanding,
   };

@@ -36,8 +36,7 @@ const props = {
     { id: "c-1", code: "SHOP-1", name: "Banani Mini Mart", phone: "01711000102" },
     { id: "c-2", code: "HOTEL-1", name: "Seagull Hotel", phone: null },
   ],
-  branches: [{ id: "b-1", name: "Head office" }],
-  warehouses: [{ id: "wh-1", code: "WH-A", name: "Main store" }],
+  places: [{ id: "wh-1", label: "Main store (WH-A)" }],
   units: [
     { id: "u-l", code: "L" },
     { id: "u-pcs", code: "pcs" },
@@ -178,8 +177,7 @@ describe("SalesOrderForm", () => {
     expect(init.body).toMatchObject({
       organizationId: "org-1",
       customerId: "c-1",
-      warehouseId: "wh-1",
-      branchId: "b-1",
+      locationId: "wh-1",
       lines: [{ productId: "p-1", uomId: "u-l", quantity: "12.000000", unitPrice: "68.0000" }],
     });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/demo/sales/orders/so-9"));

@@ -6,7 +6,7 @@ import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { JournalForm } from "@/features/accounting";
 import { canPostJournal, loadAccounts } from "@/features/accounting/server";
-import { loadBranches } from "@/features/organization/server";
+import { loadLocationOptions, selectableLocations } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "New journal entry" };
 
@@ -20,12 +20,12 @@ export default async function NewJournalEntryRoute({ params }: PageProps<"/[org]
     return <NoPermission what="posting journal entries" />;
   }
 
-  const [accounts, branches] = await Promise.all([
+  const [accounts, locations] = await Promise.all([
     attempt(() => loadAccounts(organization.id, "ACTIVE")),
-    attempt(() => loadBranches(organization.id)),
+    attempt(() => loadLocationOptions(organization.id)),
   ]);
   if (!accounts.ok) return <ErrorState error={accounts.error} />;
-  if (!branches.ok) return <ErrorState error={branches.error} />;
+  if (!locations.ok) return <ErrorState error={locations.error} />;
 
   return (
     <>
@@ -38,7 +38,11 @@ export default async function NewJournalEntryRoute({ params }: PageProps<"/[org]
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        branches={branches.data.filter((b) => b.status === "ACTIVE").map((b) => ({ id: b.id, name: b.name }))}
+        places={selectableLocations(locations.data).map((p) => ({
+          id: p.id,
+          label: p.label,
+          depth: p.depth,
+        }))}
         accounts={accounts.data
           .filter((a) => a.postable)
           .map((a) => ({ id: a.id, code: a.code, name: a.name }))}

@@ -9,7 +9,7 @@ export type DeliveryRow = {
   id: string;
   deliveryNo: string;
   customerName: string;
-  warehouseCode: string;
+  locationCode: string;
   salesOrderId: string;
   occurredAt: string;
   isReversal: boolean;
@@ -21,7 +21,7 @@ export function toDeliveryRow(view: Delivery): DeliveryRow {
     id: view.id,
     deliveryNo: view.deliveryNo,
     customerName: view.customerName,
-    warehouseCode: view.warehouseCode,
+    locationCode: view.locationCode,
     salesOrderId: view.salesOrderId,
     occurredAt: view.occurredAt,
     isReversal: Boolean(view.reversalOfId),

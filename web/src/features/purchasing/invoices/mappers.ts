@@ -121,8 +121,7 @@ export type InvoiceableReceipt = {
   grnNo: string;
   supplierId: string;
   supplierName: string;
-  branchId: string;
-  warehouseCode: string;
+  locationCode: string;
   occurredAt: string;
   isReversal: boolean;
   /** Whether the receipt can still be billed (`invoiceStatus`, F-006). */
@@ -139,8 +138,7 @@ export function toInvoiceableReceipt(
     grnNo: view.grnNo,
     supplierId: view.supplierId,
     supplierName: view.supplierName,
-    branchId: view.branchId,
-    warehouseCode: view.warehouseCode,
+    locationCode: view.location.code,
     occurredAt: view.occurredAt,
     isReversal: Boolean(view.reversalOfId),
     invoiceStatus: view.invoiceStatus,

@@ -35,8 +35,7 @@ const props = {
     { id: "c-1", code: "SHOP-1", name: "Banani Mini Mart", phone: "01711000102" },
     { id: "c-2", code: "HOTEL-1", name: "Seagull Hotel", phone: null },
   ],
-  branches: [{ id: "b-1", name: "Head office" }],
-  warehouses: [{ id: "w-1", code: "WH-A", name: "Main store" }],
+  places: [{ id: "w-1", label: "Main store (WH-A)" }],
   units: [
     { id: "u-l", code: "L" },
     { id: "u-pcs", code: "pcs" },
@@ -45,7 +44,7 @@ const props = {
     { id: "p-1", code: "MILK-1L", name: "Milk 1 L", unit: "L", baseUomId: "u-l" },
     { id: "p-2", code: "GHEE-500", name: "Ghee 500 g", unit: "pcs", baseUomId: "u-pcs" },
   ],
-  canTakePayment: true,
+  paymentPlaceIds: ["w-1"],
 };
 const renderForm = (over: Partial<typeof props> = {}) =>
   render(
@@ -78,10 +77,26 @@ describe("QuickSaleForm", () => {
     renderForm();
     expect((screen.getByLabelText("Paid in full now") as HTMLInputElement).checked).toBe(true);
     cleanup();
-    renderForm({ canTakePayment: false });
+    renderForm({ paymentPlaceIds: [] });
     expect(screen.queryByLabelText("Paid in full now")).toBeNull();
     expect((screen.getByLabelText("Not paid yet (on account)") as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/may record the sale but not take payment/i)).toBeTruthy();
+    expect(screen.getByText(/payment cannot be taken here/i)).toBeTruthy();
+  });
+
+  it("taking payment follows the chosen place: offered where it may be taken, off (on account) where it may not", () => {
+    renderForm({
+      places: [
+        { id: "w-1", label: "Main store (WH-A)" },
+        { id: "w-2", label: "Depot (WH-B)" },
+      ],
+      paymentPlaceIds: ["w-1"],
+    });
+    const place = screen.getByLabelText(/^Sold from/);
+    fireEvent.change(place, { target: { value: "w-1" } });
+    expect(screen.getByLabelText("Paid in full now")).toBeTruthy();
+    fireEvent.change(place, { target: { value: "w-2" } });
+    expect(screen.queryByLabelText("Paid in full now")).toBeNull();
+    expect((screen.getByLabelText("Not paid yet (on account)") as HTMLInputElement).checked).toBe(true);
   });
 
   it("an existing customer's price is filled from their own price", async () => {

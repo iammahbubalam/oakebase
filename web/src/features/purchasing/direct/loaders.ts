@@ -2,7 +2,7 @@ import "server-only";
 import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
 import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
-import { loadBranches, loadWarehouses } from "@/features/organization/server";
+import { loadLocationOptions } from "@/features/organization/server";
 import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
@@ -22,7 +22,7 @@ async function loadDirectPurchasesPage(
   filters:
     | {
         supplierId?: string;
-        warehouseId?: string;
+        locationId?: string;
         from?: string;
         to?: string;
         paymentStatus?: PaymentStatusFilter;
@@ -37,7 +37,7 @@ async function loadDirectPurchasesPage(
         query: {
           organizationId,
           supplierId: filters?.supplierId,
-          warehouseId: filters?.warehouseId,
+          locationId: filters?.locationId,
           from: filters?.from,
           to: filters?.to,
           paymentStatus: paymentStatusQuery(filters?.paymentStatus),
@@ -54,7 +54,7 @@ export async function loadDirectPurchasesScreen(
   organizationId: string,
   filters?: {
     supplierId?: string;
-    warehouseId?: string;
+    locationId?: string;
     from?: string;
     to?: string;
     paymentStatus?: PaymentStatusFilter;
@@ -87,14 +87,13 @@ export async function loadDirectPurchaseDetail(
   return { ...toDirectPurchaseDetail(view), baseUnits };
 }
 
-/** What the new-document form offers: every branch/supplier (and warehouse/product), read whole. */
+/** What the new-document form offers: every place, supplier and product, read whole. */
 export async function loadDirectPurchaseReferences(organizationId: string) {
-  const [branches, warehouses, suppliers, products, units] = await Promise.all([
-    loadBranches(organizationId),
-    loadWarehouses(organizationId),
+  const [locations, suppliers, products, units] = await Promise.all([
+    loadLocationOptions(organizationId),
     loadSupplierOptions(organizationId),
     loadProductOptions(organizationId),
     loadUnitOptions(),
   ]);
-  return { branches, warehouses, suppliers, products, units };
+  return { locations, suppliers, products, units };
 }

@@ -31,7 +31,7 @@ export default async function NewPurchaseOrderRoute({
       </>
     );
   }
-  const { branches, suppliers, products, units } = references.data;
+  const { suppliers, products, units } = references.data;
 
   return (
     <>
@@ -44,7 +44,6 @@ export default async function NewPurchaseOrderRoute({
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        branches={branches}
         suppliers={suppliers}
         products={products}
         units={units}

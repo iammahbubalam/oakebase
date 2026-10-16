@@ -81,7 +81,6 @@ export function PurchaseOrderDetail({
       <div className="space-y-6">
         <DetailSection title="Details">
           <DetailField label="Supplier" value={order.supplierName} />
-          <DetailField label="Branch" value={order.branchCode} />
           <DetailField
             label="Order date"
             value={<DateTimeText instant={order.occurredAt} timeZone={timeZone} />}

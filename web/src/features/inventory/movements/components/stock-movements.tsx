@@ -1,3 +1,4 @@
+import type { StockLocation } from "../../locations/mappers";
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import Link from "next/link";
 import { ErrorState } from "@/components/patterns/error-state.client";
@@ -11,8 +12,8 @@ import type { MovementFilters } from "../schemas";
 export interface StockMovementsProps {
   organizationId: string;
   orgSlug: string;
-  warehouseId: string;
-  warehouses: { id: string; code: string; name: string }[];
+  locationId: string;
+  locations: StockLocation[];
   /** What the request uses (dates already turned into instants). */
   filters: MovementFilters;
   /** What the URL says (dates as typed) — the filter bar shows these. */
@@ -26,8 +27,8 @@ export interface StockMovementsProps {
 export function StockMovements({
   organizationId,
   orgSlug,
-  warehouseId,
-  warehouses,
+  locationId,
+  locations,
   filters,
   urlFilters,
   productOptions,
@@ -49,8 +50,8 @@ export function StockMovements({
       />
 
       <MovementFiltersForm
-        warehouses={warehouses}
-        currentWarehouseId={warehouseId}
+        locations={locations}
+        currentLocationId={locationId}
         urlFilters={urlFilters}
         productOptions={productOptions}
       />
@@ -60,7 +61,7 @@ export function StockMovements({
           <MovementsList
             organizationId={organizationId}
             orgSlug={orgSlug}
-            warehouseId={warehouseId}
+            locationId={locationId}
             filters={filters}
             timeZone={timeZone}
           />

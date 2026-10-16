@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/data/api/errors";
 import { makeQueryClient } from "./client";
 import { orgKey } from "./keys";
-import { ifMatch, useApiMutation } from "./mutation";
+import { ifMatch, STALE_ACCESS_NOTICE, useApiMutation } from "./mutation";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const message = vi.hoisted(() => vi.fn());
+vi.mock("sonner", () => ({ toast: { message } }));
 
 function setup<T>(
   call: (v: T, ctx: { idempotencyKey: string }) => Promise<unknown>,
@@ -26,6 +28,7 @@ describe("useApiMutation", () => {
   afterEach(() => {
     cleanup();
     refresh.mockReset();
+    message.mockReset();
   });
 
   it("sends the same Idempotency-Key when Save is pressed again after a failure", async () => {
@@ -107,6 +110,39 @@ describe("useApiMutation", () => {
     await waitFor(() => expect(result.current.error?.category).toBe("idempotency_conflict"));
     await act(() => result.current.mutateAsync({}));
     expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it.each([
+    [403, "COMMON.FORBIDDEN"],
+    [404, "SALES.SALES_ORDER_NOT_FOUND"],
+  ])(
+    "a %i on a write the page offered: one calm notice, the page redrawn once, never retried",
+    async (status, code) => {
+      const call = vi.fn(async () => {
+        throw new ApiError(status, { code });
+      });
+      const { result } = setup(call);
+      await act(() => result.current.mutateAsync({}).catch(() => undefined));
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(message).toHaveBeenCalledExactlyOnceWith(STALE_ACCESS_NOTICE);
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(call).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [403, "IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS"],
+    [409, "SALES.CREDIT_LIMIT_EXCEEDED"],
+    [422, "ACCOUNTING.PERIOD_CLOSED"],
+    [412, "COMMON.VERSION_CONFLICT"],
+  ])("a %i %s is an answer, not a stale screen: no notice, no redraw", async (status, code) => {
+    const { result } = setup(async () => {
+      throw new ApiError(status, { code });
+    });
+    await act(() => result.current.mutateAsync({}).catch(() => undefined));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(message).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("formats If-Match as the backend's quoted version", () => {

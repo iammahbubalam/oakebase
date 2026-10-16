@@ -17,13 +17,13 @@ type RecordCustomerReceiptRequest = components["schemas"]["RecordCustomerReceipt
 
 /** The URL parameters of the customer receipts list (rule D4). A malformed value reads as "not set". */
 export const CUSTOMER_RECEIPT_FILTERS = {
-  branchId: idParam(),
+  locationId: idParam(),
   customerId: idParam(),
   from: dateParam(),
   to: dateParam(),
 };
 
-export type CustomerReceiptFilters = { branchId?: string; customerId?: string; from?: string; to?: string };
+export type CustomerReceiptFilters = { locationId?: string; customerId?: string; from?: string; to?: string };
 
 export const RECEIPT_METHODS = ["CASH", "BANK_TRANSFER", "MOBILE_BANKING", "CHEQUE"] as const;
 
@@ -90,16 +90,16 @@ export function customerReceiptFormDefaults(
   };
 }
 
-/** The request: customer, branch and the invoice come from the invoice being paid. */
+/** The request: customer, place and the invoice come from the invoice being paid. */
 export function toRecordCustomerReceiptRequest(
   values: CustomerReceiptFormValues,
-  invoice: { id: string; customerId: string; branchId: string },
+  invoice: { id: string; customerId: string; locationId: string },
   organizationId: string,
   timeZone: string | null,
 ): EveryField<RecordCustomerReceiptRequest> {
   return {
     organizationId,
-    branchId: invoice.branchId,
+    locationId: invoice.locationId,
     customerId: invoice.customerId,
     amount: formatDecimal(parseDecimal(values.amount.trim(), MONEY_SCALE), MONEY_SCALE),
     paymentMethod: values.paymentMethod,

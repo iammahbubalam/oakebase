@@ -9,7 +9,7 @@ import type { MovementFilters } from "./schemas";
 
 async function loadMovementsPage(
   organizationId: string,
-  warehouseId: string,
+  locationId: string,
   filters: MovementFilters,
   cursor: string | undefined,
   limit: number,
@@ -18,7 +18,7 @@ async function loadMovementsPage(
     serverApi.GET("/api/v1/inventory/movements", {
       params: {
         query: {
-          warehouseId,
+          locationId,
           productId: filters.productId,
           reasonCode: filters.reasonCode,
           from: filters.from,
@@ -34,12 +34,12 @@ async function loadMovementsPage(
 
 export async function loadMovementsScreen(
   organizationId: string,
-  warehouseId: string,
+  locationId: string,
   filters: MovementFilters,
 ): Promise<DehydratedState> {
   return prefetched((client) =>
-    prefetchCursorList(client, movementsKeys.list(organizationId, warehouseId, filters), (cursor, limit) =>
-      loadMovementsPage(organizationId, warehouseId, filters, cursor, limit),
+    prefetchCursorList(client, movementsKeys.list(organizationId, locationId, filters), (cursor, limit) =>
+      loadMovementsPage(organizationId, locationId, filters, cursor, limit),
     ),
   );
 }

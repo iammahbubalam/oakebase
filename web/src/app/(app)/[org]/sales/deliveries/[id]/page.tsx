@@ -36,8 +36,8 @@ export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/
         organizationId={organization.id}
         orgSlug={organization.slug}
         timeZone={organization.timezone}
-        canReverse={canSellSales(session, organization.id, delivery.warehouseId)}
-        canInvoice={canInvoiceSales(session, organization.id, delivery.warehouseId)}
+        canReverse={canSellSales(session, organization.id, delivery.locationId)}
+        canInvoice={canInvoiceSales(session, organization.id, delivery.locationId)}
       />
       <Suspense fallback={null}>
         <DocumentJournalSection

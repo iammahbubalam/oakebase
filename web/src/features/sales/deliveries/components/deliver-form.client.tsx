@@ -46,7 +46,7 @@ export function DeliverForm({
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
-  order: { id: string; orderNo: string; customerName: string; warehouseCode: string };
+  order: { id: string; orderNo: string; customerName: string; locationCode: string };
   lines: DeliverableLine[];
 }) {
   const router = useRouter();
@@ -94,7 +94,7 @@ export function DeliverForm({
             </Link>
           </h2>
           <p className="text-sm text-muted-foreground">
-            For {order.customerName} · from {order.warehouseCode}
+            For {order.customerName} · from {order.locationCode}
           </p>
         </div>
         <FormField label="Left on" required error={errors.occurredAt?.message}>

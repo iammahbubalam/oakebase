@@ -6,7 +6,7 @@ import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { CustomerReceiptForm, OpenReceivables } from "@/features/sales";
-import { canReceiveMoney, loadOpenReceivables, loadReceivableInvoice } from "@/features/sales/server";
+import { canReceiveMoneyAnywhere, loadOpenReceivables, loadReceivableInvoice } from "@/features/sales/server";
 import { loadCustomerOptions } from "@/features/customer/server";
 import { idParam } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
@@ -26,7 +26,7 @@ export default async function NewCustomerReceiptRoute({
   if (!workspace.ok) return null; // the layout shows the error
   const { session, organization } = workspace.data;
 
-  if (!canReceiveMoney(session, organization.id)) {
+  if (!canReceiveMoneyAnywhere(session, organization.id)) {
     return <NoPermission what="recording customer receipts" />;
   }
 

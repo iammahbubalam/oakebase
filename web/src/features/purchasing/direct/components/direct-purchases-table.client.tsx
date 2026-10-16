@@ -25,7 +25,7 @@ export function DirectPurchasesTable({
   timeZone: string | null;
   organizationId: string;
   orgSlug: string;
-  filters?: { supplierId?: string; warehouseId?: string; from?: string; to?: string };
+  filters?: { supplierId?: string; locationId?: string; from?: string; to?: string };
 }) {
   const list = useCursorList(
     directPurchasesKeys.list(organizationId, filters),
@@ -45,7 +45,7 @@ export function DirectPurchasesTable({
             <TableRow>
               <TableHead>Reference No</TableHead>
               <TableHead>Supplier</TableHead>
-              <TableHead>Warehouse</TableHead>
+              <TableHead>Place</TableHead>
               <TableHead>Total Amount</TableHead>
               <TableHead>Outstanding</TableHead>
               <TableHead>Payment Status</TableHead>
@@ -64,7 +64,7 @@ export function DirectPurchasesTable({
                   </Link>
                 </TableCell>
                 <TableCell className="font-medium">{row.supplierName}</TableCell>
-                <TableCell>{row.warehouseCode}</TableCell>
+                <TableCell>{row.locationCode}</TableCell>
                 <TableCell>
                   <MoneyText amount={row.totalAmount} currency={currency} />
                 </TableCell>

@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { loadUnitOptions } from "@/features/catalog/server";
+import { locationChoices } from "@/features/organization/server";
 import { SalesOrderForm } from "@/features/sales";
 import { canSellAnywhere, canSellSales, loadSalesOrderReferences } from "@/features/sales/server";
 
@@ -35,8 +36,14 @@ export default async function NewSalesOrderRoute({
       </>
     );
   }
-  const { customers, branches, warehouses, products } = references.data;
+  const { customers, locations, products } = references.data;
 
+  // Two keys (rule 18): a place the person may not sell at is not listed; one not set up to sell is, disabled with the reason.
+  const places = locationChoices(locations, {
+    capability: "SELL",
+    notSetUp: "isn't set up to sell",
+    permitted: (locationId) => canSellSales(session, organization.id, locationId),
+  });
   return (
     <>
       <PageHeader
@@ -49,9 +56,7 @@ export default async function NewSalesOrderRoute({
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
         customers={customers}
-        branches={branches}
-        // Only the warehouses this user may sell from (SALES.SELL is a warehouse-scope permission).
-        warehouses={warehouses.filter((w) => canSellSales(session, organization.id, w.id))}
+        places={places}
         products={products}
         units={units.ok ? units.data : []}
         defaultCustomerId={typeof query.customerId === "string" ? query.customerId : undefined}

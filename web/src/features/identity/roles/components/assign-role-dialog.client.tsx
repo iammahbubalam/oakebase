@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, type LocationChoice } from "@/components/patterns/location-options";
 import { Select } from "@/components/ui/select";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { useAssignRole } from "../mutations";
@@ -21,8 +22,10 @@ export interface AssignRoleFormProps {
   organizationId: string;
   accountId: string;
   roles: { id: string; code: string; name: string }[];
-  branches: { id: string; code: string; name: string }[];
-  warehouses: { id: string; code: string; name: string }[];
+  /** Org units the role can be held over, in tree order (depth indents). */
+  orgUnits: LocationChoice[];
+  /** Locations the role can be held at, in tree order. */
+  locations: LocationChoice[];
   onDone?: () => void;
 }
 
@@ -30,8 +33,8 @@ export function AssignRoleForm({
   organizationId,
   accountId,
   roles,
-  branches,
-  warehouses,
+  orgUnits,
+  locations,
   onDone,
 }: AssignRoleFormProps) {
   const form = useForm<AssignRoleFormValues>({
@@ -81,46 +84,36 @@ export function AssignRoleForm({
                 const type = e.target.value;
                 if (type === "ORGANIZATION") {
                   form.setValue("scopeId", organizationId);
-                } else if (type === "BRANCH") {
-                  form.setValue("scopeId", branches[0]?.id ?? "");
-                } else if (type === "WAREHOUSE") {
-                  form.setValue("scopeId", warehouses[0]?.id ?? "");
+                } else {
+                  form.setValue("scopeId", "");
                 }
               },
             })}
           >
-            <option value="ORGANIZATION">Organization (All branches & warehouses)</option>
-            <option value="BRANCH">Branch (Specific branch only)</option>
-            <option value="WAREHOUSE">Warehouse (Specific warehouse only)</option>
+            <option value="ORGANIZATION">Organization (everything)</option>
+            <option value="ORG_UNIT">Org unit (that unit and everything under it)</option>
+            <option value="LOCATION">Location (that place and everything inside it)</option>
           </Select>
         )}
       </FormField>
 
-      {scopeType === "BRANCH" && (
-        <FormField label="Target branch" required error={errors.scopeId?.message}>
+      {scopeType === "ORG_UNIT" && (
+        <FormField label="Target org unit" required error={errors.scopeId?.message}>
           {(field) => (
             <Select {...field} {...form.register("scopeId")}>
-              <option value="">Select a branch…</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.code})
-                </option>
-              ))}
+              <option value="">Select an org unit…</option>
+              <LocationOptions choices={orgUnits} />
             </Select>
           )}
         </FormField>
       )}
 
-      {scopeType === "WAREHOUSE" && (
-        <FormField label="Target warehouse" required error={errors.scopeId?.message}>
+      {scopeType === "LOCATION" && (
+        <FormField label="Target location" required error={errors.scopeId?.message}>
           {(field) => (
             <Select {...field} {...form.register("scopeId")}>
-              <option value="">Select a warehouse…</option>
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
+              <option value="">Select a location…</option>
+              <LocationOptions choices={locations} />
             </Select>
           )}
         </FormField>

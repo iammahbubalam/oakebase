@@ -4,14 +4,14 @@ import { toReservationRow, type ReservationRow } from "./mappers";
 import type { ReservationFilters } from "./schemas";
 
 export function fetchReservationsPage(
-  warehouseId: string,
+  locationId: string,
   filters: ReservationFilters,
 ): FetchPage<ReservationRow> {
   return async (cursor, limit) => {
     const page = await unwrap(
       api.GET("/api/v1/inventory/reservations", {
         params: {
-          query: { warehouseId, productId: filters.productId, status: filters.status, cursor, limit },
+          query: { locationId, productId: filters.productId, status: filters.status, cursor, limit },
         },
       }),
     );

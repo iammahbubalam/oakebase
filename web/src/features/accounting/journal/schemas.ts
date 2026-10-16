@@ -65,8 +65,8 @@ export function journalTotals(lines: readonly Pick<JournalLineValues, "debit" | 
 
 export const journalFormSchema = z
   .object({
-    /** Optional: an entry can belong to the whole company (the backend takes no branch). */
-    branchId: z.string(),
+    /** Optional: an entry can belong to the whole company, or be tagged with the place it concerns (its org unit is stamped from the place). */
+    locationId: z.string(),
     occurredAt: requiredText(50, "Enter the date and time of the entry."),
     sourceDocType: z.enum(ENTRY_KINDS),
     memo: optionalText(500),
@@ -86,7 +86,7 @@ export const journalFormSchema = z
 
 export type JournalFormValues = z.infer<typeof journalFormSchema>;
 
-export const JOURNAL_FORM_FIELDS = ["branchId", "occurredAt", "sourceDocType", "memo", "lines"] as const;
+export const JOURNAL_FORM_FIELDS = ["locationId", "occurredAt", "sourceDocType", "memo", "lines"] as const;
 
 export const JOURNAL_ERROR_FIELDS: Record<string, FieldErrorRule<JournalFormValues>> = {
   "ACCOUNTING.JOURNAL_NOT_BALANCED": { field: "lines", message: "Debits and credits are not equal." },
@@ -116,9 +116,9 @@ export const EMPTY_JOURNAL_LINE: JournalLineValues = {
   description: "",
 };
 
-export function journalFormDefaults(branchId: string, timeZone: string | null): JournalFormValues {
+export function journalFormDefaults(locationId: string, timeZone: string | null): JournalFormValues {
   return {
-    branchId,
+    locationId,
     occurredAt: nowLocalInput(timeZone),
     sourceDocType: "MANUAL",
     memo: "",
@@ -135,7 +135,8 @@ export function toCreateJournalRequest(
   const money = (v: string) => formatDecimal(parseDecimal(v.trim() || "0", MONEY_SCALE), MONEY_SCALE);
   return {
     organizationId,
-    branchId: values.branchId || undefined,
+    locationId: values.locationId || undefined,
+    orgUnitId: undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     sourceDocType: values.sourceDocType,
     memo: values.memo?.trim() || undefined,
@@ -146,7 +147,6 @@ export function toCreateJournalRequest(
       customerId: undefined,
       supplierId: undefined,
       projectId: undefined,
-      costCenterId: undefined,
       dimensions: undefined,
       description: line.description?.trim() || undefined,
     })),

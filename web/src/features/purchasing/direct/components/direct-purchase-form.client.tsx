@@ -9,6 +9,7 @@ import { ProductUnitSelect, type Unit } from "@/features/catalog";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,8 @@ export interface DirectPurchaseFormProps {
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
-  branches: { id: string; name: string }[];
-  /** Only the warehouses this user may buy into. */
-  warehouses: { id: string; name: string }[];
+  /** The places this person may buy into, already narrowed by the page (permitted; able or disabled with the reason). */
+  places: LocationChoice[];
   suppliers: { id: string; name: string }[];
   products: {
     id: string;
@@ -48,8 +48,7 @@ export interface DirectPurchaseFormProps {
   }[];
   /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
   units: Unit[];
-  defaultBranchId?: string;
-  defaultWarehouseId?: string;
+  defaultLocationId?: string;
   defaultSupplierId?: string;
 }
 
@@ -63,13 +62,11 @@ export function DirectPurchaseForm({
   orgSlug,
   timeZone,
   currency,
-  branches,
-  warehouses,
+  places,
   suppliers,
   products,
   units,
-  defaultBranchId,
-  defaultWarehouseId,
+  defaultLocationId,
   defaultSupplierId,
 }: DirectPurchaseFormProps) {
   const router = useRouter();
@@ -77,8 +74,7 @@ export function DirectPurchaseForm({
     resolver: zodResolver(directPurchaseFormSchema),
     defaultValues: directPurchaseFormDefaults(
       {
-        branchId: defaultBranchId ?? (branches.length === 1 ? (branches[0]?.id ?? "") : ""),
-        warehouseId: defaultWarehouseId ?? (warehouses.length === 1 ? (warehouses[0]?.id ?? "") : ""),
+        locationId: defaultLocationId ?? soleChoiceId(places),
         supplierId: defaultSupplierId,
       },
       timeZone,
@@ -143,27 +139,11 @@ export function DirectPurchaseForm({
         <FormField label="Purchase date and time" required error={errors.occurredAt?.message}>
           {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
         </FormField>
-        <FormField label="Branch" required error={errors.branchId?.message}>
+        <FormField label="Receive into" required error={errors.locationId?.message}>
           {(field) => (
-            <Select {...field} {...form.register("branchId")}>
-              {branches.length !== 1 && <option value="">Choose a branch…</option>}
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormField>
-        <FormField label="Receiving warehouse" required error={errors.warehouseId?.message}>
-          {(field) => (
-            <Select {...field} {...form.register("warehouseId")}>
-              {warehouses.length !== 1 && <option value="">Choose a warehouse…</option>}
-              {warehouses.map((warehouse) => (
-                <option key={warehouse.id} value={warehouse.id}>
-                  {warehouse.name}
-                </option>
-              ))}
+            <Select {...field} {...form.register("locationId")}>
+              {places.length !== 1 && <option value="">Choose a place…</option>}
+              <LocationOptions choices={places} />
             </Select>
           )}
         </FormField>

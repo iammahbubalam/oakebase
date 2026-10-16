@@ -18,7 +18,7 @@ export type DirectPurchaseRow = {
   id: string;
   referenceNo: string;
   supplierName: string;
-  warehouseCode: string;
+  locationCode: string;
   totalAmount: string;
   amountOutstanding: string;
   paymentStatus: DirectPurchasePaymentStatus;
@@ -30,7 +30,7 @@ export function toDirectPurchaseRow(view: DirectPurchase): DirectPurchaseRow {
     id: view.id,
     referenceNo: view.referenceNo,
     supplierName: view.supplierName,
-    warehouseCode: view.warehouseCode,
+    locationCode: view.location.code,
     totalAmount: directPurchaseTotal(view.lines),
     amountOutstanding: view.amountOutstanding,
     paymentStatus: view.paymentStatus,

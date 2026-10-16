@@ -14,7 +14,7 @@ export function OrganizationsPage({ organizations }: { organizations: Organizati
     <>
       <PageHeader
         title="Companies"
-        description="Every company on this system. Each has its own books, branches, warehouses and users."
+        description="Every company on this system. Each has its own books, locations and users."
         actions={<NewOrganizationButton />}
       />
       {organizations.length === 0 ? (

@@ -15,7 +15,7 @@ const line = (quantity: string, unitPrice: string, productId = "p-1") => ({
   priceSource: "CATALOG",
 });
 const valid = (over: Partial<QuickSaleFormValues> = {}): QuickSaleFormValues => ({
-  ...quickSaleFormDefaults({ branchId: "b-1", warehouseId: "w-1" }, "Asia/Dhaka"),
+  ...quickSaleFormDefaults({ locationId: "w-1" }, "Asia/Dhaka"),
   customerId: "c-1",
   occurredAt: "2026-10-10T13:36",
   lines: [line("3", "0.1"), line("2", "10", "p-2")],
@@ -91,8 +91,7 @@ describe("the quick sale request", () => {
     );
     expect(request).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
-      warehouseId: "w-1",
+      locationId: "w-1",
       customerId: "c-1",
       newCustomer: undefined,
       occurredAt: "2026-10-10T07:36:00.000Z",

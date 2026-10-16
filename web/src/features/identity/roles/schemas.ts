@@ -58,8 +58,8 @@ export function toSaveRoleRequest(values: RoleFormValues): EveryField<SaveRoleRe
 
 export const assignRoleSchema = z.object({
   roleId: z.string().check(z.minLength(1, "Select a role.")),
-  scopeType: z.enum(["ORGANIZATION", "BRANCH", "WAREHOUSE"] as const),
-  scopeId: z.string().check(z.minLength(1, "Select a scope.")),
+  scopeType: z.enum(["ORGANIZATION", "ORG_UNIT", "LOCATION"] as const),
+  scopeId: z.string().check(z.minLength(1, "Choose where the role applies.")),
 });
 
 export type AssignRoleFormValues = z.infer<typeof assignRoleSchema>;

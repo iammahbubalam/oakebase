@@ -16,7 +16,7 @@ const page = (items: object[]) => ({
 });
 const reservation = (over: object) => ({
   id: "r-1",
-  warehouseId: "w-1",
+  locationId: "w-1",
   productId: "p-1",
   batchId: null,
   quantity: "10.000000",
@@ -37,8 +37,8 @@ const renderList = () =>
       <ReservationsList
         organizationId="org-1"
         orgSlug="acme"
-        warehouseId="w-1"
-        filters={{ warehouseId: "w-1" }}
+        locationId="w-1"
+        filters={{ locationId: "w-1" }}
         timeZone="Asia/Dhaka"
         productNames={{ "p-1": "MILK — Fresh milk" }}
       />
@@ -74,11 +74,11 @@ describe("ReservationsList", () => {
     expect(screen.getAllByRole("cell").map((c) => c.textContent)).toContain("—");
   });
 
-  it("asks the backend for this warehouse only", async () => {
+  it("asks the backend for this place only", async () => {
     GET.mockResolvedValue(page([]));
     renderList();
     await waitFor(() => expect(GET).toHaveBeenCalled());
-    expect(GET.mock.calls[0]![1].params.query).toMatchObject({ warehouseId: "w-1" });
+    expect(GET.mock.calls[0]![1].params.query).toMatchObject({ locationId: "w-1" });
     expect(await screen.findByText("No reservations")).toBeTruthy();
   });
 

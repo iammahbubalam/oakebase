@@ -35,7 +35,7 @@ export default async function PurchasingHubRoute({ params }: PageProps<"/[org]/p
     {
       title: "Goods receipts",
       href: "/purchasing/receipts",
-      description: "Receive warehouse goods against approved purchase orders.",
+      description: "Receive goods against approved purchase orders.",
       icon: PackageCheckIcon,
     },
     {

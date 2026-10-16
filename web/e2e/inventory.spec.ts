@@ -21,15 +21,15 @@ test.afterAll(async () => {
   await backend?.dispose();
 });
 
-test("movement ledger and stock on hand open without a query string, before and after a warehouse exists", async ({
+test("movement ledger and stock on hand open without a query string, before and after a location exists", async ({
   page,
 }) => {
   for (const path of ["/inventory/movements", "/inventory/stock"]) {
     await page.goto(`/${org.slug}${path}`);
-    await expect(page.getByText("No warehouses found")).toBeVisible();
+    await expect(page.getByText("No locations found")).toBeVisible();
   }
 
-  await backend.createWarehouse(org.id, "WH-A", "Main store");
+  await backend.createLocation(org.id, "WH-A", "Main store", "WAREHOUSE");
 
   await page.goto(`/${org.slug}/inventory/movements`);
   await expect(page.getByRole("heading", { level: 1, name: "Movement ledger" })).toBeVisible();
@@ -42,7 +42,7 @@ test("movement ledger and stock on hand open without a query string, before and 
 test("malformed filters in the URL fall back to the unfiltered page instead of an error", async ({
   page,
 }) => {
-  await backend.createWarehouse(org.id, "WH-B", "Second store").catch(() => undefined);
+  await backend.createLocation(org.id, "WH-B", "Second store", "WAREHOUSE").catch(() => undefined);
   await page.goto(`/${org.slug}/inventory/movements?reasonCode=NOT_A_REASON&from=`);
   await expect(page.getByRole("heading", { level: 1, name: "Movement ledger" })).toBeVisible();
   await page.goto(`/${org.slug}/inventory/stock?includeEmpty=maybe`);

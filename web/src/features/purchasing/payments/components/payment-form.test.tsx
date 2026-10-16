@@ -22,7 +22,6 @@ const document: PayableDocument = {
   number: "INV-000001",
   supplierId: "s-1",
   supplierName: "Dinajpur Rice Traders",
-  branchId: "b-1",
   occurredAt: "2026-10-01T08:00:00Z",
   outstanding: "1250.5000",
 };
@@ -54,7 +53,7 @@ describe("PaymentForm", () => {
     expect(screen.getByText(/Dinajpur Rice Traders/)).toBeTruthy();
   });
 
-  it("paying in full is one click: sends the document, its supplier and branch, full scale, an Idempotency-Key", async () => {
+  it("paying in full is one click: sends the document, its supplier, full scale, an Idempotency-Key", async () => {
     POST.mockResolvedValue(ok({ id: "pay-1" }));
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
@@ -64,7 +63,6 @@ describe("PaymentForm", () => {
     expect(init.params.header["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(init.body).toMatchObject({
       organizationId: "org-1",
-      branchId: "b-1",
       supplierId: "s-1",
       paidDocumentType: "SUPPLIER_INVOICE",
       paidDocumentId: "inv-1",

@@ -44,5 +44,7 @@ export function toSession(me: MeView): Session {
         }
       : null,
     grants: me.grants.map((g) => ({ permission: g.permission, scopeType: g.scopeType, scopeId: g.scopeId })),
+    // Attached by `loadWorkspace` once the organization is known (data/session/structure.ts).
+    structure: null,
   };
 }

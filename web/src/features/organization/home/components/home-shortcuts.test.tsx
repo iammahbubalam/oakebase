@@ -15,7 +15,7 @@ describe("HomeShortcuts", () => {
           {
             label: "Inventory",
             href: "/inventory" as Route,
-            description: "Stock and warehouses",
+            description: "Stock and locations",
             icon: "inventory" as const,
           },
           {

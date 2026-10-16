@@ -33,7 +33,7 @@ export default async function SalesInvoiceRoute({ params }: PageProps<"/[org]/sa
         orgSlug={organization.slug}
         currency={organization.baseCurrency}
         timeZone={organization.timezone}
-        canReceive={canReceiveMoney(session, organization.id)}
+        canReceive={canReceiveMoney(session, organization.id, invoice.data.locationId)}
       />
       <Suspense fallback={null}>
         <DocumentJournalSection

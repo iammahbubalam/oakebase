@@ -24,7 +24,6 @@ describe("toAuditRow", () => {
       action: "X.Y",
       entityType: "Product",
       entityId: "p-1",
-      branchId: "b-1",
       correlationId: "c-1",
       reason: null,
     });

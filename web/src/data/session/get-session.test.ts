@@ -19,7 +19,7 @@ const me = {
   displayName: "Rahim",
   superAdmin: false,
   organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
-  grants: [{ permission: "SALES.SELL", scopeType: "WAREHOUSE", scopeId: "w1" }],
+  grants: [{ permission: "SALES.SELL", scopeType: "LOCATION", scopeId: "l1" }],
   permissions: ["SALES.SELL"],
 };
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });
@@ -41,7 +41,8 @@ describe("getSession", () => {
       displayName: "Rahim",
       superAdmin: false,
       organization: { id: "o1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" },
-      grants: [{ permission: "SALES.SELL", scopeType: "WAREHOUSE", scopeId: "w1" }],
+      grants: [{ permission: "SALES.SELL", scopeType: "LOCATION", scopeId: "l1" }],
+      structure: null,
     });
     expect(session).not.toHaveProperty("permissions");
   });

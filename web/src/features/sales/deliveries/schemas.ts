@@ -21,8 +21,7 @@ type RecordDeliveryRequest = components["schemas"]["RecordDeliveryRequest"];
 
 /** The URL parameters of the deliveries list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const DELIVERY_FILTERS = {
-  branchId: idParam(),
-  warehouseId: idParam(),
+  locationId: idParam(),
   customerId: idParam(),
   salesOrderId: idParam(),
   from: dateParam(),
@@ -31,8 +30,7 @@ export const DELIVERY_FILTERS = {
 };
 
 export type DeliveryFilters = {
-  branchId?: string;
-  warehouseId?: string;
+  locationId?: string;
   customerId?: string;
   salesOrderId?: string;
   from?: string;

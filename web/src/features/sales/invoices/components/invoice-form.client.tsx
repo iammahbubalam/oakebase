@@ -92,7 +92,7 @@ export function SalesInvoiceForm({
             </Link>
           </h2>
           <p className="text-sm text-muted-foreground">
-            For {delivery.customerName} · from {delivery.warehouseCode}
+            For {delivery.customerName} · from {delivery.locationCode}
           </p>
         </div>
         <FormField label="Dated" required error={errors.occurredAt?.message}>

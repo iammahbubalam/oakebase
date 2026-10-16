@@ -10,10 +10,7 @@ export function TemplateView({ template }: { template: Template }) {
     <div className="space-y-4">
       <DetailSection title="Standing order">
         <DetailField label="Status" value={<StatusBadge {...TEMPLATE_STATUS[template.status]} />} />
-        <DetailField
-          label="Delivers from"
-          value={`${template.warehouseCode} · branch ${template.branchCode}`}
-        />
+        <DetailField label="Delivers from" value={template.locationCode} />
         <DetailField label="First day" value={template.startsOn} />
         <DetailField label="Last day" value={template.endsOn ?? "No end"} />
         {template.memo && <DetailField label="Memo" value={template.memo} />}

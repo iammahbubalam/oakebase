@@ -14,6 +14,7 @@ import {
   loadReceivableOrders,
   loadReceiveContext,
 } from "@/features/purchasing/server";
+import { locationChoices } from "@/features/organization/server";
 import { orgPath } from "@/lib/url/org-path";
 
 export const metadata: Metadata = { title: "Receive goods" };
@@ -64,7 +65,7 @@ export default async function ReceiveGoodsRoute({
       </>
     );
   }
-  const { order, lines, warehouses } = context.data;
+  const { order, lines, locations } = context.data;
   const backToOrder = orgPath(organization.slug, `/purchasing/orders/${order.id}`);
 
   if (!canReceiveStatus(order.status) || lines.length === 0) {
@@ -87,7 +88,21 @@ export default async function ReceiveGoodsRoute({
     );
   }
 
-  const mayReceiveInto = warehouses.filter((w) => canReceiveAt(session, organization.id, w.id));
+  const places = locationChoices(locations, {
+    capability: "RECEIVE",
+    notSetUp: "isn't set up to receive goods",
+    permitted: (locationId) => canReceiveAt(session, organization.id, locationId),
+  });
+  if (places.length === 0) {
+    return (
+      <>
+        <PageHeader title={`Receive goods for ${order.poNo}`} />
+        <EmptyState title="No place is available to receive goods at.">
+          A place must be set up to receive goods before a delivery can be booked into it.
+        </EmptyState>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader
@@ -101,7 +116,7 @@ export default async function ReceiveGoodsRoute({
         currency={organization.baseCurrency}
         order={{ id: order.id, poNo: order.poNo, supplierName: order.supplierName }}
         lines={lines}
-        warehouses={mayReceiveInto}
+        places={places}
       />
     </>
   );

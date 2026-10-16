@@ -12,20 +12,16 @@ import {
 
 const valid = (): SalesOrderFormValues => ({
   customerId: "c-1",
-  warehouseId: "wh-1",
-  branchId: "b-1",
+  locationId: "wh-1",
   occurredAt: "2026-10-10T13:36",
   memo: "",
   lines: [{ productId: "p-1", uomId: "", quantity: "5", unitPrice: "70.5", priceSource: "" }],
 });
 
 describe("sales order form", () => {
-  it("starts with one empty line, the single warehouse and branch chosen, the organization's clock", () => {
-    const d = salesOrderFormDefaults(
-      { branchId: "b-1", warehouseId: "wh-1", customerId: "c-9" },
-      "Asia/Dhaka",
-    );
-    expect(d).toMatchObject({ branchId: "b-1", warehouseId: "wh-1", customerId: "c-9" });
+  it("starts with one empty line, the single place chosen, the organization's clock", () => {
+    const d = salesOrderFormDefaults({ locationId: "wh-1", customerId: "c-9" }, "Asia/Dhaka");
+    expect(d).toMatchObject({ locationId: "wh-1", customerId: "c-9" });
     expect(d.lines).toHaveLength(1);
     expect(d.occurredAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
@@ -41,8 +37,8 @@ describe("sales order form", () => {
     );
   });
 
-  it("needs customer, warehouse, branch and at least one line", () => {
-    for (const field of ["customerId", "warehouseId", "branchId"] as const) {
+  it("needs customer, place and at least one line", () => {
+    for (const field of ["customerId", "locationId"] as const) {
       expect(salesOrderFormSchema.safeParse({ ...valid(), [field]: "" }).success).toBe(false);
     }
     const none = salesOrderFormSchema.safeParse({ ...valid(), lines: [] });

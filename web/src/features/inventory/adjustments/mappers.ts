@@ -12,6 +12,7 @@ export const REASON_LABELS: Record<AdjustmentReasonCode, string> = {
   PROCESS_LOSS: "Process loss",
   EXPIRY: "Expiry",
   THEFT: "Theft",
+  TRANSIT_LOSS: "Lost in transit",
   OTHER: "Other",
 };
 
@@ -34,7 +35,7 @@ export const DECREASE_REASONS: AdjustmentReasonCode[] = [
 
 export type StockMovementRow = {
   id: string;
-  warehouseId: string;
+  locationId: string;
   productId: string;
   batchId: string | null;
   quantity: string;
@@ -50,7 +51,7 @@ export type StockMovementRow = {
 export function toStockMovementRow(view: StockMovementView): StockMovementRow {
   return {
     id: view.id,
-    warehouseId: view.warehouseId,
+    locationId: view.locationId,
     productId: view.productId,
     batchId: view.batchId,
     quantity: view.quantity,
@@ -70,10 +71,4 @@ export type ProductAdjustmentOption = {
   name: string;
   unit: string;
   batchTracked: boolean;
-};
-
-export type WarehouseAdjustmentOption = {
-  id: string;
-  code: string;
-  name: string;
 };

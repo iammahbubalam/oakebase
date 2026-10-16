@@ -22,7 +22,7 @@ export function SupplierInvoicesTable({
   currency: string | null;
   organizationId: string;
   orgSlug: string;
-  filters?: { supplierId?: string; branchId?: string; from?: string; to?: string };
+  filters?: { supplierId?: string; from?: string; to?: string };
 }) {
   const list = useCursorList(
     invoicesKeys.list(organizationId, filters),

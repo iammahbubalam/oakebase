@@ -44,7 +44,7 @@ export function CustomerReceiptDetailView({
             </Link>
           }
         />
-        <DetailField label="Branch" value={receipt.branchCode} />
+        <DetailField label="Place" value={receipt.locationCode} />
         <DetailField
           label="Received on"
           value={<DateTimeText instant={receipt.occurredAt} timeZone={timeZone} />}

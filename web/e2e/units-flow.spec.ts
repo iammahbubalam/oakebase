@@ -21,8 +21,7 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  const branch = await backend.createBranch(organization.id, "HQ", "Head office");
-  const warehouse = await backend.createWarehouse(organization.id, "WH-A", "Main store");
+  const shop = await backend.createLocation(organization.id, "SH-A", "Main store");
   const customer = await backend.createCustomer(organization.id, uniqueCode("C"), "Test Shop");
   await backend.createSupplier(organization.id, uniqueCode("SUP"), supplierName);
   const piece = await backend.createUom(organization.id, pieceCode, "Piece");
@@ -33,11 +32,10 @@ test.beforeAll(async () => {
     baseUomId: piece.id,
   });
   await backend.createConversion(soda.id, carton.id, piece.id, "12"); // 1 carton = 12 pieces
-  await backend.addStock(warehouse.id, soda.id, "100", "40");
+  await backend.addStock(shop.id, soda.id, "100", "40");
   const created = await backend.createSalesOrder({
     organizationId: organization.id,
-    branchId: branch.id,
-    warehouseId: warehouse.id,
+    locationId: shop.id,
     customerId: customer.id,
     productId: soda.id,
     uomId: carton.id,
@@ -120,7 +118,7 @@ test("purchase by the carton: 10 cartons are received as 120 pieces, all at once
   const soda = page.getByRole("group", { name: "Soda 500 ml" });
   await expect(soda).toContainText(`120 ${pieceCode}`); // open quantity, in pieces
   await expect(soda.getByLabel("Receiving now")).toHaveValue("120");
-  await page.getByLabel(/^Warehouse/).selectOption({ label: "Main store (WH-A)" });
+  await page.getByLabel(/^Receive into/).selectOption({ label: "Main store (SH-A)" });
   await page.getByRole("button", { name: "Receive goods" }).click();
   await page.waitForURL(/\/purchasing\/receipts\/[0-9a-f-]{36}$/); // accepted: not refused as an over-receipt
   await expect(page.getByRole("row").filter({ hasText: "Soda 500 ml" })).toContainText("120");

@@ -6,8 +6,7 @@ import { toGoodsReceiptRow, type GoodsReceiptRow } from "./mappers";
 export function fetchGoodsReceiptsPage(
   organizationId: string,
   filters?: {
-    branchId?: string;
-    warehouseId?: string;
+    locationId?: string;
     supplierId?: string;
     purchaseOrderId?: string;
     from?: string;
@@ -21,8 +20,7 @@ export function fetchGoodsReceiptsPage(
         params: {
           query: {
             organizationId,
-            branchId: filters?.branchId,
-            warehouseId: filters?.warehouseId,
+            locationId: filters?.locationId,
             supplierId: filters?.supplierId,
             purchaseOrderId: filters?.purchaseOrderId,
             from: filters?.from,

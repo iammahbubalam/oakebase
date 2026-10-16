@@ -4,8 +4,6 @@ import { toPurchaseOrderRow, type PurchaseOrder } from "./mappers";
 const sampleView: PurchaseOrder = {
   id: "0192a000-0000-7000-8000-000000000001",
   organizationId: "org-1",
-  branchId: "br-1",
-  branchCode: "BR-MAIN",
   supplierId: "sup-1",
   supplierCode: "SUP-001",
   supplierName: "Acme Supplies",

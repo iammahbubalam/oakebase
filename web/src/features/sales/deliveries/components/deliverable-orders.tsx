@@ -35,7 +35,7 @@ export function DeliverableOrders({
           <TableRow>
             <TableHead>Order</TableHead>
             <TableHead>Customer</TableHead>
-            <TableHead>Warehouse</TableHead>
+            <TableHead>Place</TableHead>
             <TableHead>Ordered on</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="w-40" />
@@ -46,7 +46,7 @@ export function DeliverableOrders({
             <TableRow key={order.id}>
               <TableCell className="font-mono text-xs">{order.orderNo}</TableCell>
               <TableCell className="font-medium">{order.customerName}</TableCell>
-              <TableCell>{order.warehouseCode}</TableCell>
+              <TableCell>{order.locationCode}</TableCell>
               <TableCell>
                 <DateTimeText instant={order.occurredAt} timeZone={timeZone} />
               </TableCell>

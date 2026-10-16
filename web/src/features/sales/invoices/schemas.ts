@@ -21,7 +21,7 @@ type RecordSalesInvoiceRequest = components["schemas"]["RecordSalesInvoiceReques
 
 /** The URL parameters of the sales invoices list (rule D4). A malformed value reads as "not set". */
 export const SALES_INVOICE_FILTERS = {
-  branchId: idParam(),
+  locationId: idParam(),
   customerId: idParam(),
   from: dateParam(),
   to: dateParam(),
@@ -29,7 +29,7 @@ export const SALES_INVOICE_FILTERS = {
 };
 
 export type SalesInvoiceFilters = {
-  branchId?: string;
+  locationId?: string;
   customerId?: string;
   from?: string;
   to?: string;
@@ -139,19 +139,19 @@ export function salesInvoiceFormTotal(lines: readonly InvoiceLineValues[]): stri
 }
 
 /**
- * The request: customer and branch come from the delivery; only billed rows are sent. A price the user did not change
+ * The request: customer and place come from the delivery; only billed rows are sent. A price the user did not change
  * is **not sent**: the backend then bills the order's own quote (3 dozen at 100 is 300.0000), whereas the pre-filled
  * price is the quote per *base* unit, rounded (36 x 8.3333 is 299.9988). A changed price is sent, per base unit.
  */
 export function toRecordSalesInvoiceRequest(
   values: SalesInvoiceFormValues,
-  delivery: { customerId: string; branchId: string; lines: readonly Pick<InvoiceableLine, "unitPrice">[] },
+  delivery: { customerId: string; locationId: string; lines: readonly Pick<InvoiceableLine, "unitPrice">[] },
   organizationId: string,
   timeZone: string | null,
 ): EveryField<RecordSalesInvoiceRequest> {
   return {
     organizationId,
-    branchId: delivery.branchId,
+    locationId: delivery.locationId,
     customerId: delivery.customerId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,

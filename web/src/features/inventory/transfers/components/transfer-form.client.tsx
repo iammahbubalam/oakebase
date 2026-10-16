@@ -1,195 +1,254 @@
-"use client"; // transfer form manages local input state, batch selection, validation and submission
+"use client"; // form state, product lines and submit
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
 import { PageHeader } from "@/components/patterns/page-header";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
-import { batchesKeys } from "../../batches/keys";
-import { fetchBatchesPage } from "../../batches/queries";
-import type { ProductAdjustmentOption, WarehouseAdjustmentOption } from "../../adjustments/mappers";
-import { useCreateTransfer } from "../mutations";
+import { LocationOptions } from "@/components/patterns/location-options";
+import type { StockLocation } from "../../locations/mappers";
+import { useOpenTransfer } from "../mutations";
 import {
+  OPEN_TRANSFER_FORM_FIELDS,
   TRANSFER_ERROR_FIELDS,
-  TRANSFER_FORM_FIELDS,
-  transferFormDefaults,
-  transferFormSchema,
-  type TransferFormValues,
+  openTransferFormDefaults,
+  openTransferFormSchema,
+  type OpenTransferFormValues,
 } from "../schemas";
 
-export interface TransferFormProps {
-  organizationId: string;
-  orgSlug: string;
-  timeZone: string | null;
-  warehouses: WarehouseAdjustmentOption[];
-  products: ProductAdjustmentOption[];
-  defaultFromWarehouseId?: string;
-  defaultProductId?: string;
-}
-
+/**
+ * Start a transfer between two places (any two locations). Two ways in:
+ * **ask for stock** to come to a place (the other end sends what it has, then you confirm it arrived), or **send
+ * stock** out of a place (the other end confirms what arrived). Which ends are offered follows what this person may
+ * do: asking needs the right at the receiving end, sending at the sending end.
+ */
 export function TransferForm({
   organizationId,
   orgSlug,
   timeZone,
-  warehouses,
+  places,
+  requestInto,
+  sendFrom,
   products,
-  defaultFromWarehouseId,
-  defaultProductId,
-}: TransferFormProps) {
+  defaults,
+}: {
+  organizationId: string;
+  orgSlug: string;
+  timeZone: string | null;
+  /** Every place stock can be asked from or sent to. */
+  places: StockLocation[];
+  /** The places this person may ask stock **into** (receiving end). Empty when they may only send. */
+  requestInto: StockLocation[];
+  /** The places this person may send stock **out of**. Empty when they may only ask. */
+  sendFrom: StockLocation[];
+  products: PickerOption[];
+  defaults?: { mode?: "REQUEST" | "SEND"; fromLocationId?: string; toLocationId?: string };
+}) {
   const router = useRouter();
-
-  const defaultToWarehouseId = warehouses.find((w) => w.id !== defaultFromWarehouseId)?.id;
-
-  const form = useForm<TransferFormValues>({
-    resolver: zodResolver(transferFormSchema),
-    defaultValues: transferFormDefaults(
-      timeZone,
-      defaultFromWarehouseId ?? warehouses[0]?.id,
-      defaultToWarehouseId ?? warehouses[1]?.id,
-      defaultProductId,
-    ),
+  const initialMode = defaults?.mode ?? (requestInto.length > 0 ? "REQUEST" : "SEND");
+  const form = useForm<OpenTransferFormValues>({
+    resolver: zodResolver(openTransferFormSchema),
+    defaultValues: openTransferFormDefaults(timeZone, {
+      ...defaults,
+      mode: initialMode,
+      toLocationId:
+        defaults?.toLocationId ??
+        (initialMode === "REQUEST" && requestInto.length === 1 ? requestInto[0]!.id : ""),
+      fromLocationId:
+        defaults?.fromLocationId ?? (initialMode === "SEND" && sendFrom.length === 1 ? sendFrom[0]!.id : ""),
+    }),
   });
-
-  const selectedProductId = useWatch({ control: form.control, name: "productId" });
-  const selectedProduct = products.find((p) => p.id === selectedProductId);
-
-  const { data: batchesData } = useQuery({
-    queryKey: batchesKeys.options(organizationId, selectedProductId ?? ""),
-    queryFn: () => fetchBatchesPage(selectedProductId ?? "", false)(undefined, 100),
-    enabled: Boolean(selectedProduct?.batchTracked),
-  });
-
-  const batches = batchesData?.items ?? [];
-  const create = useCreateTransfer(organizationId, timeZone);
-
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
+  const mode = useWatch({ control: form.control, name: "mode" });
+  const from = useWatch({ control: form.control, name: "fromLocationId" });
+  const to = useWatch({ control: form.control, name: "toLocationId" });
+  const lineValues = useWatch({ control: form.control, name: "lines" });
+  const open = useOpenTransfer(organizationId, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
     form,
-    submit: create.mutateAsync,
-    fields: TRANSFER_FORM_FIELDS,
+    submit: open.mutateAsync,
+    fields: OPEN_TRANSFER_FORM_FIELDS,
     errorFields: TRANSFER_ERROR_FIELDS,
-    onSuccess: () => {
-      toast.success("Stock transfer recorded");
-      if (selectedProductId) {
-        router.push(orgPath(orgSlug, `/catalog/products/${selectedProductId}`));
-      } else {
-        router.push(orgPath(orgSlug, "/inventory/stock"));
-      }
+    onSuccess: (saved) => {
+      toast.success(
+        saved.status === "REQUESTED" ? `${saved.transferNo} requested` : `${saved.transferNo} sent`,
+      );
+      router.push(orgPath(orgSlug, `/inventory/transfers/${saved.id}`));
     },
   });
-
   const { errors } = form.formState;
+  const asking = mode === "REQUEST";
+  // Asking: the receiving end is one of mine, the sending end any other place. Sending: the reverse.
+  const fromChoices = asking ? places.filter((p) => p.id !== to) : sendFrom;
+  const toChoices = asking ? requestInto : places.filter((p) => p.id !== from);
+  const canAsk = requestInto.length > 0;
+  const canSend = sendFrom.length > 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         title="New stock transfer"
-        description="Move available stock from one warehouse to another in a single command."
+        description={
+          asking
+            ? "Ask for stock to be sent to a location. The place that holds it sends what it can."
+            : "Send stock out of a location. The place that receives confirms what arrived."
+        }
       />
-
       <form onSubmit={onSubmit} noValidate className="space-y-6">
         <FormError error={formError} messages={messages} />
 
-        <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-xs">
-          <h2 className="text-base font-semibold text-foreground">Transfer details</h2>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Source warehouse" required error={errors.fromWarehouseId?.message}>
-              {(field) => (
-                <Select {...field} autoFocus {...form.register("fromWarehouseId")}>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </FormField>
-
-            <FormField label="Destination warehouse" required error={errors.toWarehouseId?.message}>
-              {(field) => (
-                <Select {...field} {...form.register("toWarehouseId")}>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </FormField>
+        <fieldset className="rounded-lg border bg-card p-4">
+          <legend className="px-1 text-sm font-medium">What do you want to do?</legend>
+          <div className="flex flex-wrap gap-6">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                value="REQUEST"
+                disabled={!canAsk}
+                {...form.register("mode", { onChange: () => form.setValue("fromLocationId", "") })}
+                className="size-4 accent-primary"
+              />
+              Ask for stock to come here
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                value="SEND"
+                disabled={!canSend}
+                {...form.register("mode", { onChange: () => form.setValue("toLocationId", "") })}
+                className="size-4 accent-primary"
+              />
+              Send stock out of here
+            </label>
           </div>
+        </fieldset>
 
-          <FormField label="Product" required error={errors.productId?.message}>
+        <div className="grid gap-4 rounded-lg border bg-card p-6 shadow-xs sm:grid-cols-2">
+          <FormField
+            label={asking ? "Ask for it from" : "Send it from"}
+            required
+            error={errors.fromLocationId?.message}
+          >
             {(field) => (
-              <Select
-                {...field}
-                {...form.register("productId", {
-                  onChange: () => form.setValue("batchId", ""),
-                })}
-              >
-                <option value="">Select a product…</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
+              <Select {...field} {...form.register("fromLocationId")}>
+                <option value="">Choose a place…</option>
+                <LocationOptions choices={fromChoices} />
               </Select>
             )}
           </FormField>
-
-          {selectedProduct?.batchTracked && (
-            <FormField label="Batch" required error={errors.batchId?.message}>
-              {(field) => (
-                <Select {...field} {...form.register("batchId")}>
-                  <option value="">Select a batch…</option>
-                  {batches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.batchNo} {b.expiresOn ? `(Exp: ${b.expiresOn})` : ""}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </FormField>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label={`Quantity (${selectedProduct?.unit ?? "units"})`}
-              required
-              error={errors.quantity?.message}
-            >
-              {(field) => (
-                <Input
-                  {...field}
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="e.g. 10"
-                  {...form.register("quantity")}
-                />
-              )}
-            </FormField>
-
-            <FormField label="Date & time" error={errors.occurredAt?.message}>
-              {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
-            </FormField>
-          </div>
+          <FormField
+            label={asking ? "It comes to" : "Send it to"}
+            required
+            error={errors.toLocationId?.message}
+          >
+            {(field) => (
+              <Select {...field} {...form.register("toLocationId")}>
+                <option value="">Choose a place…</option>
+                <LocationOptions choices={toChoices} />
+              </Select>
+            )}
+          </FormField>
+          <FormField label="Date and time" required error={errors.occurredAt?.message}>
+            {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
+          </FormField>
+          <FormField
+            label="Memo"
+            description="Optional — a vehicle, a driver, a reason."
+            error={errors.memo?.message}
+          >
+            {(field) => <Textarea {...field} rows={1} {...form.register("memo")} />}
+          </FormField>
         </div>
 
+        <section aria-labelledby="transfer-lines" className="rounded-lg border bg-card p-4">
+          <h2 id="transfer-lines" className="mb-3 text-base font-semibold">
+            Products
+          </h2>
+          <ul className="grid gap-3">
+            {fields.map((field, index) => (
+              <li key={field.id}>
+                <fieldset className="grid gap-3 rounded-md border p-3 md:grid-cols-[minmax(0,3fr)_8rem_auto] md:items-start">
+                  <legend className="sr-only">Product {index + 1}</legend>
+                  <FormField
+                    label="Product"
+                    labelClassName="md:sr-only"
+                    required
+                    error={errors.lines?.[index]?.productId?.message}
+                  >
+                    {(f) => (
+                      <OptionPicker
+                        {...f}
+                        options={products}
+                        value={lineValues?.[index]?.productId ?? ""}
+                        placeholder="Type a code or name"
+                        onChange={(id) =>
+                          form.setValue(`lines.${index}.productId`, id, { shouldDirty: true })
+                        }
+                      />
+                    )}
+                  </FormField>
+                  <FormField
+                    label="Quantity"
+                    labelClassName="md:sr-only"
+                    required
+                    error={errors.lines?.[index]?.quantity?.message}
+                  >
+                    {(f) => (
+                      <Input
+                        {...f}
+                        inputMode="decimal"
+                        className="text-right"
+                        {...form.register(`lines.${index}.quantity`)}
+                      />
+                    )}
+                  </FormField>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove product ${index + 1}`}
+                    disabled={fields.length === 1}
+                    onClick={() => remove(index)}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </fieldset>
+              </li>
+            ))}
+          </ul>
+          {(errors.lines?.message ?? errors.lines?.root?.message) && (
+            <p role="alert" className="mt-2 text-xs text-destructive">
+              {errors.lines?.message ?? errors.lines?.root?.message}
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => append({ productId: "", quantity: "" })}
+          >
+            <PlusIcon data-icon="inline-start" />
+            Add product
+          </Button>
+        </section>
+
         <FormActions
-          submitLabel="Record transfer"
-          pending={create.isPending}
-          cancelHref={
-            selectedProductId
-              ? orgPath(orgSlug, `/catalog/products/${selectedProductId}`)
-              : orgPath(orgSlug, "/catalog/products")
-          }
+          align="start"
+          submitLabel={asking ? "Request stock" : "Send stock"}
+          pending={open.isPending}
+          cancelHref={orgPath(orgSlug, "/inventory/transfers")}
         />
       </form>
     </div>

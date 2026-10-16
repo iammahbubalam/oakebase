@@ -20,7 +20,6 @@ import {
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const INVOICE_FILTERS = {
   supplierId: idParam(),
-  branchId: idParam(),
   from: dateParam(),
   to: dateParam(),
   paymentStatus: z.optional(z.enum(PAYMENT_STATUSES)),
@@ -169,16 +168,15 @@ export function invoiceFormTotal(lines: readonly InvoiceLineValues[]): string {
   );
 }
 
-/** The request: supplier and branch come from the receipt; only billed rows are sent. */
+/** The request: the supplier comes from the receipt; only billed rows are sent. */
 export function toRecordSupplierInvoiceRequest(
   values: SupplierInvoiceFormValues,
-  receipt: { branchId: string; supplierId: string },
+  receipt: { supplierId: string },
   organizationId: string,
   timeZone: string | null,
 ): EveryField<RecordSupplierInvoiceRequest> {
   return {
     organizationId,
-    branchId: receipt.branchId,
     supplierId: receipt.supplierId,
     supplierInvoiceNo: values.supplierInvoiceNo.trim(),
     invoiceDate: values.invoiceDate.trim(),

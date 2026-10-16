@@ -8,7 +8,7 @@ export type GoodsReceiptRow = {
   id: string;
   grnNo: string;
   supplierName: string;
-  warehouseCode: string;
+  locationCode: string;
   purchaseOrderId: string;
   occurredAt: string;
   isReversal: boolean;
@@ -20,7 +20,7 @@ export function toGoodsReceiptRow(view: GoodsReceipt): GoodsReceiptRow {
     id: view.id,
     grnNo: view.grnNo,
     supplierName: view.supplierName,
-    warehouseCode: view.warehouseCode,
+    locationCode: view.location.code,
     purchaseOrderId: view.purchaseOrderId,
     occurredAt: view.occurredAt,
     isReversal: Boolean(view.reversalOfId),

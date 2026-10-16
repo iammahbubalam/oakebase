@@ -25,7 +25,7 @@ const sampleAssignmentView: AssignmentView = {
   roleId: "role-1",
   roleCode: "STOREKEEPER",
   roleName: "Storekeeper",
-  scopeType: "WAREHOUSE",
+  scopeType: "LOCATION",
   scopeId: "wh-1",
   scopeCode: "WH-MAIN",
   scopeName: "Main Warehouse",
@@ -67,7 +67,7 @@ describe("roles mappers", () => {
       roleId: "role-1",
       roleCode: "STOREKEEPER",
       roleName: "Storekeeper",
-      scopeType: "WAREHOUSE",
+      scopeType: "LOCATION",
       scopeId: "wh-1",
       scopeCode: "WH-MAIN",
       scopeName: "Main Warehouse",
@@ -79,8 +79,8 @@ describe("roles mappers", () => {
   it("has labels for all scope types", () => {
     expect(SCOPE_TYPE_LABELS).toEqual({
       ORGANIZATION: "Organization",
-      BRANCH: "Branch",
-      WAREHOUSE: "Warehouse",
+      ORG_UNIT: "Org unit",
+      LOCATION: "Location",
     });
   });
 });

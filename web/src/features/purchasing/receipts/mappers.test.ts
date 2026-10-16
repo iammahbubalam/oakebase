@@ -4,10 +4,8 @@ import { reversalLinkOf, toGoodsReceiptRow, type GoodsReceipt } from "./mappers"
 const sampleReceipt: GoodsReceipt = {
   id: "grn-1",
   organizationId: "org-1",
-  branchId: "br-1",
-  branchCode: "BR-MAIN",
-  warehouseId: "wh-1",
-  warehouseCode: "WH-MAIN",
+  location: { id: "wh-1", code: "WH-MAIN", name: "Main store" },
+  orgUnitId: null,
   supplierId: "sup-1",
   supplierCode: "SUP-001",
   supplierName: "Acme Supplies",
@@ -42,7 +40,7 @@ describe("goods receipts mappers", () => {
     expect(row.id).toBe("grn-1");
     expect(row.grnNo).toBe("GRN-2026-0001");
     expect(row.supplierName).toBe("Acme Supplies");
-    expect(row.warehouseCode).toBe("WH-MAIN");
+    expect(row.locationCode).toBe("WH-MAIN");
     expect(row.isReversal).toBe(false);
     expect(row.itemCount).toBe(1);
   });

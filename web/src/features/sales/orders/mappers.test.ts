@@ -4,10 +4,9 @@ import { SO_STATUS, salesOrderLineUnits, toSalesOrderRow, type SalesOrder } from
 const sampleSalesOrder: SalesOrder = {
   id: "so-1",
   organizationId: "org-1",
-  branchId: "br-1",
-  branchCode: "BR-MAIN",
-  warehouseId: "wh-1",
-  warehouseCode: "WH-MAIN",
+  locationId: "wh-1",
+  locationCode: "WH-MAIN",
+  orgUnitId: null,
   customerId: "cust-1",
   customerCode: "CUST-001",
   customerName: "Global Superstore",
@@ -43,7 +42,7 @@ describe("sales orders mappers", () => {
     expect(row.id).toBe("so-1");
     expect(row.orderNo).toBe("SO-2026-0001");
     expect(row.customerName).toBe("Global Superstore");
-    expect(row.warehouseCode).toBe("WH-MAIN");
+    expect(row.locationCode).toBe("WH-MAIN");
     expect(row.totalAmount).toBe("250.0000");
     expect(row.status).toBe("CONFIRMED");
   });

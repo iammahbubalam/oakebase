@@ -54,7 +54,6 @@ export function SupplierInvoiceDetailView({
             <DetailField label="Supplier invoice no" value={invoice.supplierInvoiceNo} mono />
             <DetailField label="Invoice date" value={invoice.invoiceDate} />
             <DetailField label="Due date" value={invoice.dueDate} />
-            <DetailField label="Branch" value={invoice.branchCode} />
             {invoice.memo && <DetailField label="Memo" value={invoice.memo} />}
           </DetailSection>
 

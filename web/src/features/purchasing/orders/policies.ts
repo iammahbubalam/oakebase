@@ -10,8 +10,8 @@ export function canApprovePurchasing(session: Session, organizationId: string): 
 }
 
 /**
- * May see purchasing at all: `PURCHASING.READ` at the organization **or at any warehouse** — a store
- * keeper reads the purchase orders, receipts and direct purchases of their own warehouse
+ * May see purchasing at all: `PURCHASING.READ` at the organization **or at any place** — a store
+ * keeper reads the purchase orders, receipts and direct purchases of their own place
  * (core `PurchaseOrderService`, `GoodsReceiptService`, `DirectPurchaseService`). The backend returns
  * only what they may see.
  */

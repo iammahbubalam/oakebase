@@ -45,7 +45,6 @@ export const purchaseOrderLineSchema = z.object({
 export type PurchaseOrderLineValues = z.infer<typeof purchaseOrderLineSchema>;
 
 export const purchaseOrderFormSchema = z.object({
-  branchId: z.string().check(z.minLength(1, "Choose the branch.")),
   supplierId: z.string().check(z.minLength(1, "Choose the supplier.")),
   occurredAt: requiredText(50, "Enter the order date and time."),
   memo: optionalText(500),
@@ -54,16 +53,12 @@ export const purchaseOrderFormSchema = z.object({
 
 export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderFormSchema>;
 
-export const PO_FORM_FIELDS = ["branchId", "supplierId", "occurredAt", "memo", "lines"] as const;
+export const PO_FORM_FIELDS = ["supplierId", "occurredAt", "memo", "lines"] as const;
 
 export const PO_ERROR_FIELDS: Record<string, FieldErrorRule<PurchaseOrderFormValues>> = {
   "PURCHASING.SUPPLIER_INACTIVE": {
     field: "supplierId",
     message: "This supplier is archived or no longer exists. Choose another.",
-  },
-  "PURCHASING.BRANCH_INACTIVE": {
-    field: "branchId",
-    message: "This branch is archived or no longer exists. Choose another.",
   },
   "PURCHASING.PRODUCT_INACTIVE": {
     field: "lines",
@@ -82,13 +77,8 @@ export const EMPTY_PO_LINE: PurchaseOrderLineValues = {
   unitCost: "",
 };
 
-export function poFormDefaults(
-  branchId: string,
-  timeZone: string | null,
-  supplierId = "",
-): PurchaseOrderFormValues {
+export function poFormDefaults(timeZone: string | null, supplierId = ""): PurchaseOrderFormValues {
   return {
-    branchId,
     supplierId,
     occurredAt: nowLocalInput(timeZone),
     memo: "",
@@ -124,7 +114,6 @@ export function toCreatePurchaseOrderRequest(
 ): EveryField<CreatePurchaseOrderRequest> {
   return {
     organizationId,
-    branchId: values.branchId,
     supplierId: values.supplierId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,

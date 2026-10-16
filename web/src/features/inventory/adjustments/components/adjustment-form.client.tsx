@@ -16,13 +16,9 @@ import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
 import { batchesKeys } from "../../batches/keys";
 import { fetchBatchesPage } from "../../batches/queries";
-import {
-  DECREASE_REASONS,
-  INCREASE_REASONS,
-  REASON_LABELS,
-  type ProductAdjustmentOption,
-  type WarehouseAdjustmentOption,
-} from "../mappers";
+import { DECREASE_REASONS, INCREASE_REASONS, REASON_LABELS, type ProductAdjustmentOption } from "../mappers";
+import { LocationOptions } from "@/components/patterns/location-options";
+import type { StockLocation } from "../../locations/mappers";
 import { useCreateAdjustment } from "../mutations";
 import {
   ADJUSTMENT_ERROR_FIELDS,
@@ -36,9 +32,9 @@ export interface AdjustmentFormProps {
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
-  warehouses: WarehouseAdjustmentOption[];
+  locations: StockLocation[];
   products: ProductAdjustmentOption[];
-  defaultWarehouseId?: string;
+  defaultLocationId?: string;
   defaultProductId?: string;
 }
 
@@ -46,20 +42,16 @@ export function AdjustmentForm({
   organizationId,
   orgSlug,
   timeZone,
-  warehouses,
+  locations,
   products,
-  defaultWarehouseId,
+  defaultLocationId,
   defaultProductId,
 }: AdjustmentFormProps) {
   const router = useRouter();
 
   const form = useForm<AdjustmentFormValues>({
     resolver: zodResolver(adjustmentFormSchema),
-    defaultValues: adjustmentFormDefaults(
-      timeZone,
-      defaultWarehouseId ?? warehouses[0]?.id,
-      defaultProductId,
-    ),
+    defaultValues: adjustmentFormDefaults(timeZone, defaultLocationId ?? locations[0]?.id, defaultProductId),
   });
 
   const direction = useWatch({ control: form.control, name: "direction" });
@@ -110,14 +102,10 @@ export function AdjustmentForm({
           <h2 className="text-base font-semibold text-foreground">Adjustment details</h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Warehouse" required error={errors.warehouseId?.message}>
+            <FormField label="Place" required error={errors.locationId?.message}>
               {(field) => (
-                <Select {...field} autoFocus {...form.register("warehouseId")}>
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
-                    </option>
-                  ))}
+                <Select {...field} autoFocus {...form.register("locationId")}>
+                  <LocationOptions choices={locations} />
                 </Select>
               )}
             </FormField>

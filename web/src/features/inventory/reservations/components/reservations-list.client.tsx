@@ -19,29 +19,29 @@ import type { ReservationFilters } from "../schemas";
 export function ReservationsList({
   organizationId,
   orgSlug,
-  warehouseId,
+  locationId,
   filters,
   timeZone,
   productNames,
 }: {
   organizationId: string;
   orgSlug: string;
-  warehouseId: string;
+  locationId: string;
   filters: ReservationFilters;
   timeZone: string | null;
   /** product id → "CODE — name", for the products the user may read (an id alone says nothing). */
   productNames: Record<string, string>;
 }) {
   const list = useCursorList(
-    reservationsKeys.list(organizationId, warehouseId, filters),
-    fetchReservationsPage(warehouseId, filters),
+    reservationsKeys.list(organizationId, locationId, filters),
+    fetchReservationsPage(locationId, filters),
   );
 
   if (list.error) return <ErrorState error={list.error} />;
   if (!list.isLoadingFirstPage && list.rows.length === 0) {
     return (
       <EmptyState title="No reservations">
-        Nothing is reserved in this warehouse for these filters. Confirming a sales order reserves its stock.
+        Nothing is reserved at this place for these filters. Confirming a sales order reserves its stock.
       </EmptyState>
     );
   }

@@ -16,8 +16,7 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  const branch = await backend.createBranch(organization.id, "HQ", "Head office");
-  const warehouse = await backend.createWarehouse(organization.id, "WH-A", "Main store");
+  const shop = await backend.createLocation(organization.id, "SH-A", "Main store");
   const customer = await backend.createCustomer(organization.id, uniqueCode("C"), "Test Shop");
   const uom = await backend.createUom(organization.id, uniqueCode("U"), "Piece");
   const product = await backend.createProduct(organization.id, {
@@ -25,11 +24,10 @@ test.beforeAll(async () => {
     name: "Milk",
     baseUomId: uom.id,
   });
-  await backend.addStock(warehouse.id, product.id, "100", "40");
+  await backend.addStock(shop.id, product.id, "100", "40");
   const created = await backend.createSalesOrder({
     organizationId: organization.id,
-    branchId: branch.id,
-    warehouseId: warehouse.id,
+    locationId: shop.id,
     customerId: customer.id,
     productId: product.id,
     uomId: uom.id,

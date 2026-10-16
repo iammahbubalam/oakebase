@@ -20,6 +20,7 @@ const session = (own: Session["organization"]): Session => ({
   superAdmin: false,
   organization: own,
   grants: [],
+  structure: null,
 });
 
 describe("mergeVisible", () => {
@@ -32,7 +33,7 @@ describe("mergeVisible", () => {
     expect(orgs[0]).toMatchObject({ timezone: "Asia/Dhaka", baseCurrency: "BDT" });
   });
 
-  it("adds the user's own organization when they may not read it (warehouse staff)", () => {
+  it("adds the user's own organization when they may not read it (single-place staff)", () => {
     const orgs = mergeVisible(
       [],
       session({ id: "1", code: "DEMO", name: "Demo", timezone: "Asia/Dhaka", baseCurrency: "BDT" }),

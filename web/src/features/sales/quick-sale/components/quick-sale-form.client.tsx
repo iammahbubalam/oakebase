@@ -2,11 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
 import type { Unit } from "@/features/catalog";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
@@ -61,36 +62,33 @@ export function QuickSaleForm({
   timeZone,
   currency,
   customers,
-  branches,
-  warehouses,
+  places,
   products,
   units,
-  canTakePayment,
+  paymentPlaceIds,
 }: {
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
   customers: { id: string; code: string; name: string; phone: string | null }[];
-  branches: { id: string; name: string }[];
-  /** Only the warehouses this user may sell from. */
-  warehouses: { id: string; code: string; name: string }[];
+  /** The places this person may sell from (permitted; able, or disabled with the reason). */
+  places: LocationChoice[];
   products: Product[];
   units: Unit[];
-  /** The user holds `SALES.RECEIVE`: without it every sale is on account. */
-  canTakePayment: boolean;
+  /** The places where this person may also take payment (`SALES.RECEIVE` there): a sale anywhere else is on account. */
+  paymentPlaceIds: readonly string[];
 }) {
   const defaults = () =>
     quickSaleFormDefaults(
       {
-        branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "",
-        warehouseId: warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "",
+        locationId: soleChoiceId(places),
       },
       timeZone,
     );
   const form = useForm<QuickSaleFormValues>({
     resolver: zodResolver(quickSaleFormSchema),
-    defaultValues: { ...defaults(), payMode: canTakePayment ? "FULL" : "NONE" },
+    defaultValues: { ...defaults(), payMode: paymentPlaceIds.length > 0 ? "FULL" : "NONE" },
   });
   const [done, setDone] = useState<QuickSaleResponse | null>(null);
   const productById = (id: string) => products.find((p) => p.id === id);
@@ -111,6 +109,12 @@ export function QuickSaleForm({
   const lines = useWatch({ control: form.control, name: "lines" });
   const typedAmount = useWatch({ control: form.control, name: "amountPaidNow" });
   const total = salesOrderFormTotal(lines ?? []);
+  const locationId = useWatch({ control: form.control, name: "locationId" });
+  // Taking payment is its own permission at the place; until a place is chosen, offer it if it is possible anywhere.
+  const canTakePayment = locationId ? paymentPlaceIds.includes(locationId) : paymentPlaceIds.length > 0;
+  useEffect(() => {
+    if (!canTakePayment && payMode !== "NONE") form.setValue("payMode", "NONE");
+  }, [canTakePayment, payMode, form]);
 
   /** Ask for the price of one row and fill it unless the user typed one or the answer is for a buyer/product no longer chosen. */
   async function priceRow(index: number, productId: string) {
@@ -210,7 +214,7 @@ export function QuickSaleForm({
           <Button
             type="button"
             onClick={() => {
-              form.reset({ ...defaults(), payMode: canTakePayment ? "FULL" : "NONE" });
+              form.reset({ ...defaults(), payMode: paymentPlaceIds.length > 0 ? "FULL" : "NONE" });
               setDone(null);
             }}
           >
@@ -303,27 +307,11 @@ export function QuickSaleForm({
         <h2 id="qs-details" className="text-base font-semibold sm:col-span-3">
           Sale details
         </h2>
-        <FormField label="Sold from warehouse" required error={errors.warehouseId?.message}>
+        <FormField label="Sold from" required error={errors.locationId?.message}>
           {(field) => (
-            <Select {...field} {...form.register("warehouseId")}>
-              {warehouses.length !== 1 && <option value="">Choose a warehouse…</option>}
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormField>
-        <FormField label="Branch" required error={errors.branchId?.message}>
-          {(field) => (
-            <Select {...field} {...form.register("branchId")}>
-              {branches.length !== 1 && <option value="">Choose a branch…</option>}
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
+            <Select {...field} {...form.register("locationId")}>
+              {places.length !== 1 && <option value="">Choose a place…</option>}
+              <LocationOptions choices={places} />
             </Select>
           )}
         </FormField>
@@ -372,7 +360,7 @@ export function QuickSaleForm({
         </fieldset>
         {!canTakePayment && (
           <p className="text-xs text-muted-foreground sm:col-span-3">
-            You may record the sale but not take payment; the customer will owe the invoice.
+            Payment cannot be taken here; the sale is recorded on account and the customer owes the invoice.
           </p>
         )}
         {payMode === "PART" && (

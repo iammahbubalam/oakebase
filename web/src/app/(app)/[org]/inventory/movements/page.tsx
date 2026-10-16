@@ -9,11 +9,10 @@ import { StockMovements } from "@/features/inventory";
 import {
   MOVEMENT_FILTERS,
   canReadInventory,
-  canReadInventoryAt,
+  loadReadableStockLocations,
   loadMovementsScreen,
 } from "@/features/inventory/server";
 import { loadProductFilterOptions } from "@/features/catalog/server";
-import { loadWarehouses } from "@/features/organization/server";
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
@@ -34,38 +33,38 @@ export default async function MovementsRoute({
 
   const urlFilters = parseSearchParams(MOVEMENT_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [warehouses, productOptions] = await Promise.all([
-    attempt(() => loadWarehouses(organization.id)),
+  const [locations, productOptions] = await Promise.all([
+    attempt(() => loadReadableStockLocations(session, organization.id)),
     attempt(() => loadProductFilterOptions(organization.id)),
   ]);
-  if (!warehouses.ok) {
+  if (!locations.ok) {
     return (
       <>
         <PageHeader title="Movement ledger" />
-        <ErrorState error={warehouses.error} />
+        <ErrorState error={locations.error} />
       </>
     );
   }
-  const readable = warehouses.data.filter((w) => canReadInventoryAt(session, organization.id, w.id));
-  const active = readable.find((w) => w.id === filters.warehouseId) ?? readable[0];
+  const readable = locations.data;
+  const active = readable.find((w) => w.id === filters.locationId) ?? readable[0];
   if (!active) {
     return (
-      <EmptyState title="No warehouses found">
-        Create at least one warehouse before viewing movements.
+      <EmptyState title="No locations found">
+        Create at least one location before viewing movements.
       </EmptyState>
     );
   }
 
   // The same filters feed the loader and the client list, so both use one cache key.
-  const effective = { ...filters, warehouseId: active.id };
+  const effective = { ...filters, locationId: active.id };
   const state = await attempt(() => loadMovementsScreen(organization.id, active.id, effective));
 
   return (
     <StockMovements
       organizationId={organization.id}
       orgSlug={organization.slug}
-      warehouseId={active.id}
-      warehouses={readable.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
+      locationId={active.id}
+      locations={readable}
       filters={effective}
       timeZone={organization.timezone}
       urlFilters={urlFilters}

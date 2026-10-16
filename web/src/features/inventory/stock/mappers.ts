@@ -4,7 +4,7 @@ import type { components } from "@/generated/schema";
 export type StockBalanceListView = components["schemas"]["StockBalanceListView"];
 
 export type StockBalanceRow = {
-  warehouseId: string;
+  locationId: string;
   productId: string;
   productCode: string;
   productName: string;
@@ -19,7 +19,7 @@ export type StockBalanceRow = {
 
 export function toStockBalanceRow(view: StockBalanceListView): StockBalanceRow {
   return {
-    warehouseId: view.warehouseId,
+    locationId: view.locationId,
     productId: view.productId,
     productCode: view.productCode,
     productName: view.productName,

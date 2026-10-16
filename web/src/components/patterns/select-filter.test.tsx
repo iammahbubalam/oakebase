@@ -43,15 +43,13 @@ describe("SelectFilter", () => {
   });
 
   it("the 'All' label can be changed", () => {
-    render(
-      <SelectFilter label="Warehouse" param="warehouseId" options={options} allLabel="Every warehouse" />,
-    );
-    expect(screen.getByRole("option", { name: "Every warehouse" })).toBeTruthy();
+    render(<SelectFilter label="Place" param="locationId" options={options} allLabel="Every place" />);
+    expect(screen.getByRole("option", { name: "Every place" })).toBeTruthy();
   });
 
   it("a required filter has no 'All' and shows the first option when none is chosen", () => {
-    render(<SelectFilter label="Warehouse" param="warehouseId" options={options} required />);
+    render(<SelectFilter label="Place" param="locationId" options={options} required />);
     expect(screen.queryByRole("option", { name: "All" })).toBeNull();
-    expect((screen.getByLabelText("Warehouse") as HTMLSelectElement).value).toBe("DRAFT");
+    expect((screen.getByLabelText("Place") as HTMLSelectElement).value).toBe("DRAFT");
   });
 });

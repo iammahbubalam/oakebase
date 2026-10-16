@@ -6,10 +6,10 @@ const replace = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
   usePathname: () => "/acme/inventory/movements",
-  useSearchParams: () => new URLSearchParams("warehouseId=w1"),
+  useSearchParams: () => new URLSearchParams("locationId=w1"),
 }));
 
-const warehouses = [{ id: "w1", code: "WH-1", name: "Main" }];
+const locations = [{ id: "w1", code: "WH-1", name: "Main", label: "Main (WH-1)", typeCode: "STORE" }];
 const products = [
   { id: "p1", label: "MILK-1L — Fresh milk", keys: ["MILK-1L"] },
   { id: "p2", label: "GHEE-500 — Ghee", keys: ["GHEE-500"] },
@@ -18,8 +18,8 @@ const products = [
 function renderForm(props: Partial<React.ComponentProps<typeof MovementFiltersForm>> = {}) {
   return render(
     <MovementFiltersForm
-      warehouses={warehouses}
-      currentWarehouseId="w1"
+      locations={locations}
+      currentLocationId="w1"
       urlFilters={{}}
       productOptions={products}
       {...props}
@@ -35,7 +35,7 @@ afterEach(() => {
 describe("MovementFiltersForm", () => {
   it("every filter has a label a screen reader can reach", () => {
     renderForm();
-    for (const label of ["Warehouse", "Product", "Reason", "From date", "To date"]) {
+    for (const label of ["Place", "Product", "Reason", "From date", "To date"]) {
       expect(screen.getByLabelText(label), label).toBeTruthy();
     }
   });
@@ -43,7 +43,7 @@ describe("MovementFiltersForm", () => {
   it("choosing a product by its code puts the product's id in the URL — not what was typed", () => {
     renderForm();
     fireEvent.change(screen.getByLabelText("Product"), { target: { value: "ghee-500" } });
-    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?productId=p2&warehouseId=w1", {
+    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?locationId=w1&productId=p2", {
       scroll: false,
     });
   });
@@ -58,7 +58,7 @@ describe("MovementFiltersForm", () => {
     renderForm({ urlFilters: { productId: "p1" } });
     expect((screen.getByLabelText("Product") as HTMLInputElement).value).toBe("MILK-1L — Fresh milk");
     fireEvent.change(screen.getByLabelText("Product"), { target: { value: "zzz" } });
-    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?warehouseId=w1", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?locationId=w1", { scroll: false });
   });
 
   it("a user who may not read products gets no product box instead of a failed page", () => {
@@ -70,6 +70,6 @@ describe("MovementFiltersForm", () => {
     renderForm({ urlFilters: { reasonCode: "DAMAGE" } });
     expect((screen.getByLabelText("Reason") as HTMLSelectElement).value).toBe("DAMAGE");
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "" } });
-    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?warehouseId=w1", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?locationId=w1", { scroll: false });
   });
 });

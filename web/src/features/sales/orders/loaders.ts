@@ -1,7 +1,7 @@
 import "server-only";
 import { loadBaseUnitCodes, loadProductOptions } from "@/features/catalog/server";
 import { loadCustomerOptions } from "@/features/customer/server";
-import { loadBranches, loadWarehouses } from "@/features/organization/server";
+import { loadLocationOptions } from "@/features/organization/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { components } from "@/generated/schema";
 import { ApiError } from "@/data/api/errors";
@@ -24,7 +24,7 @@ async function loadSalesOrdersPage(
       params: {
         query: {
           organizationId,
-          warehouseId: filters?.warehouseId,
+          locationId: filters?.locationId,
           status: filters?.status,
           cursor,
           limit,
@@ -73,13 +73,12 @@ export async function loadDueDeliveries(organizationId: string, date: string): P
   );
 }
 
-/** What the new-order form offers: active customers and products read whole, every branch and warehouse. */
+/** What the new-order form offers: active customers and products read whole, every place the caller reaches. */
 export async function loadSalesOrderReferences(organizationId: string) {
-  const [customers, branches, warehouses, products] = await Promise.all([
+  const [customers, locations, products] = await Promise.all([
     loadCustomerOptions(organizationId),
-    loadBranches(organizationId),
-    loadWarehouses(organizationId),
+    loadLocationOptions(organizationId),
     loadProductOptions(organizationId),
   ]);
-  return { customers, branches, warehouses, products };
+  return { customers, locations, products };
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { LocationChoice } from "@/components/patterns/location-options";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,8 +14,8 @@ export interface UserAssignmentsProps {
   timeZone: string | null;
   assignments: AssignmentRow[];
   roles: { id: string; code: string; name: string }[];
-  branches: { id: string; code: string; name: string }[];
-  warehouses: { id: string; code: string; name: string }[];
+  orgUnits: LocationChoice[];
+  locations: LocationChoice[];
   canAssign: boolean;
 }
 
@@ -25,8 +26,8 @@ export function UserAssignments({
   timeZone,
   assignments,
   roles,
-  branches,
-  warehouses,
+  orgUnits,
+  locations,
   canAssign,
 }: UserAssignmentsProps) {
   return (
@@ -42,8 +43,8 @@ export function UserAssignments({
               organizationId={organizationId}
               accountId={accountId}
               roles={roles}
-              branches={branches}
-              warehouses={warehouses}
+              orgUnits={orgUnits}
+              locations={locations}
             />
           </CardAction>
         )}

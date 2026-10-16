@@ -12,7 +12,6 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  await backend.createBranch(organization.id, "HQ", "Head office");
 });
 
 test.afterAll(async () => {

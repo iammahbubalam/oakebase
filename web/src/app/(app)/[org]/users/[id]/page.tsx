@@ -15,9 +15,15 @@ import {
   loadUser,
   loadUserAssignments,
 } from "@/features/identity/server";
-import { loadBranches, loadWarehouses } from "@/features/organization/server";
+import { loadLocationOptions, loadOrgUnitOptions, selectableLocations } from "@/features/organization/server";
 
 export const metadata: Metadata = { title: "User" };
+
+const toChoice = (o: { id: string; label: string; depth: number }) => ({
+  id: o.id,
+  label: o.label,
+  depth: o.depth,
+});
 
 export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]">) {
   const { org, id } = await params;
@@ -28,12 +34,12 @@ export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]
 
   if (!canReadUsers(session, organization.id)) return <NoPermission what="viewing users" />;
 
-  const [user, assignments, activeRoles, branches, warehouses] = await Promise.all([
+  const [user, assignments, activeRoles, locations, orgUnits] = await Promise.all([
     attempt(() => loadUser(organization.id, id)),
     attempt(() => loadUserAssignments(organization.id, id)),
     attempt(() => loadActiveRoles(organization.id)),
-    attempt(() => loadBranches(organization.id)),
-    attempt(() => loadWarehouses(organization.id)),
+    attempt(() => loadLocationOptions(organization.id)),
+    attempt(() => loadOrgUnitOptions(organization.id)),
   ]);
   if (!user.ok) return <ErrorState error={user.error} />;
 
@@ -48,8 +54,8 @@ export default async function UserRoute({ params }: PageProps<"/[org]/users/[id]
       canAssign={canAssignRoles(session, organization.id)}
       assignments={assignments.ok ? assignments.data : []}
       roles={activeRoles.ok ? activeRoles.data : []}
-      branches={branches.ok ? branches.data : []}
-      warehouses={warehouses.ok ? warehouses.data : []}
+      locations={locations.ok ? selectableLocations(locations.data).map(toChoice) : []}
+      orgUnits={orgUnits.ok ? orgUnits.data.filter((u) => u.status === "ACTIVE").map(toChoice) : []}
     />
   );
 }

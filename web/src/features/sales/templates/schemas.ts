@@ -55,8 +55,7 @@ export type TemplateSlotValues = z.infer<typeof templateSlotSchema>;
 
 export const templateFormSchema = z
   .object({
-    branchId: z.string(),
-    warehouseId: z.string(),
+    locationId: z.string(),
     everyNWeeks: z.string(),
     startsOn: z.string().check(z.refine(isCalendarDate, "Enter the first day.")),
     endsOn: z.string(),
@@ -83,21 +82,18 @@ export type TemplateFormValues = z.infer<typeof templateFormSchema>;
 export function newTemplateFormSchema() {
   return templateFormSchema.check((ctx) => {
     const v = ctx.value;
-    if (!v.branchId)
-      ctx.issues.push({ code: "custom", message: "Choose the branch.", input: v, path: ["branchId"] });
-    if (!v.warehouseId)
+    if (!v.locationId)
       ctx.issues.push({
         code: "custom",
-        message: "Choose the warehouse the goods leave from.",
+        message: "Choose the place the goods leave from.",
         input: v,
-        path: ["warehouseId"],
+        path: ["locationId"],
       });
   });
 }
 
 export const TEMPLATE_FORM_FIELDS = [
-  "branchId",
-  "warehouseId",
+  "locationId",
   "everyNWeeks",
   "startsOn",
   "endsOn",
@@ -130,13 +126,9 @@ export const EMPTY_SLOT: TemplateSlotValues = {
   quantity: "",
 };
 
-export function templateFormDefaults(
-  defaults: { branchId: string; warehouseId: string },
-  today: string,
-): TemplateFormValues {
+export function templateFormDefaults(defaults: { locationId: string }, today: string): TemplateFormValues {
   return {
-    branchId: defaults.branchId,
-    warehouseId: defaults.warehouseId,
+    locationId: defaults.locationId,
     everyNWeeks: "1",
     startsOn: today,
     endsOn: "",
@@ -150,8 +142,7 @@ export function templateToFormValues(
   template: components["schemas"]["RecurringOrderTemplateResponse"],
 ): TemplateFormValues {
   return {
-    branchId: template.branchId,
-    warehouseId: template.warehouseId,
+    locationId: template.locationId,
     everyNWeeks: String(template.everyNWeeks),
     startsOn: template.startsOn,
     endsOn: template.endsOn ?? "",
@@ -193,8 +184,7 @@ export function toCreateTemplateRequest(
   return {
     organizationId,
     customerId,
-    branchId: values.branchId,
-    warehouseId: values.warehouseId,
+    locationId: values.locationId,
     everyNWeeks: everyNWeeksOf(values),
     startsOn: values.startsOn,
     endsOn: values.endsOn.trim() || undefined,

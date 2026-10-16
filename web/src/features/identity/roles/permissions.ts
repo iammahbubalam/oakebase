@@ -156,7 +156,7 @@ export const MODULE_PERMISSIONS: ModulePermissionGroup[] = [
         code: Permission.IDENTITY_ROLE_ASSIGN,
         action: "Assign roles",
         description:
-          "Grant or revoke role assignments for users at organization, branch, or warehouse scope.",
+          "Grant or revoke role assignments for users over the organization, an org unit or a location.",
       },
       {
         code: Permission.IDENTITY_SESSION_REVOKE,
@@ -177,12 +177,36 @@ export const MODULE_PERMISSIONS: ModulePermissionGroup[] = [
       {
         code: Permission.INVENTORY_ADJUST,
         action: "Stock adjustments & batches",
-        description: "Post stock adjustments (wastage, recount, opening balance) and manage batch status.",
+        description:
+          "Post stock adjustments (wastage, recount, opening balance), see and post stock counts, and manage batch status.",
       },
       {
-        code: Permission.INVENTORY_TRANSFER,
-        action: "Transfer stock",
-        description: "Transfer stock between warehouses.",
+        code: Permission.INVENTORY_TRANSFER_REQUEST,
+        action: "Request stock",
+        description:
+          "Ask for stock to be sent to a place, or cancel your own request (held at the place that receives).",
+      },
+      {
+        code: Permission.INVENTORY_TRANSFER_DISPATCH,
+        action: "Send stock",
+        description: "Send stock out of a place, or refuse a request (held at the place that sends).",
+      },
+      {
+        code: Permission.INVENTORY_TRANSFER_RECEIVE,
+        action: "Receive stock",
+        description:
+          "Confirm stock that arrived at a place; a shortage becomes a transit loss (held at the place that receives).",
+      },
+      {
+        code: Permission.INVENTORY_COUNT,
+        action: "Count stock",
+        description:
+          "Open, fill in and cancel a stock count. Without the adjustment permission the sheet is blind: it does not show what the books expect.",
+      },
+      {
+        code: Permission.INVENTORY_SETTINGS_MANAGE,
+        action: "Inventory settings",
+        description: "Change a place's stock rules, such as whether it may go below zero.",
       },
     ],
   },
@@ -201,24 +225,30 @@ export const MODULE_PERMISSIONS: ModulePermissionGroup[] = [
         description: "Update company profile and core settings.",
       },
       {
-        code: Permission.ORGANIZATION_BRANCH_READ,
-        action: "View branches",
-        description: "View organization branches.",
+        code: Permission.ORGANIZATION_LOCATION_READ,
+        action: "View locations",
+        description: "View the places stock is held and sold (the list shows only what the person reaches).",
       },
       {
-        code: Permission.ORGANIZATION_BRANCH_MANAGE,
-        action: "Manage branches",
-        description: "Create, rename and archive branches.",
+        code: Permission.ORGANIZATION_LOCATION_MANAGE,
+        action: "Manage locations",
+        description:
+          "Edit a location's name and contact; create, move, retype, switch abilities on or off, and archive locations inside the part of the structure it is held over.",
       },
       {
-        code: Permission.ORGANIZATION_WAREHOUSE_READ,
-        action: "View warehouses",
-        description: "View organization warehouses.",
+        code: Permission.ORGANIZATION_LOCATION_TYPE_MANAGE,
+        action: "Manage location types",
+        description: "Define this company's own location types and the abilities each one starts with.",
       },
       {
-        code: Permission.ORGANIZATION_WAREHOUSE_MANAGE,
-        action: "Manage warehouses",
-        description: "Create, rename and archive warehouses, and configure negative stock policy.",
+        code: Permission.ORGANIZATION_ORG_UNIT_READ,
+        action: "View org units",
+        description: "View the org units (who is responsible for which places).",
+      },
+      {
+        code: Permission.ORGANIZATION_ORG_UNIT_MANAGE,
+        action: "Manage org units",
+        description: "Create, rename, move and archive org units.",
       },
     ],
   },

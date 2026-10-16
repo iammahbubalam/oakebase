@@ -9,11 +9,10 @@ import { StockBalances } from "@/features/inventory";
 import {
   STOCK_FILTERS,
   canReadInventory,
-  canReadInventoryAt,
+  loadReadableStockLocations,
   loadStockBalancesScreen,
   toStockFilters,
 } from "@/features/inventory/server";
-import { loadWarehouses } from "@/features/organization/server";
 import { parseSearchParams } from "@/lib/url/search-params";
 
 export const metadata: Metadata = { title: "Stock on hand" };
@@ -29,27 +28,27 @@ export default async function StockRoute({ params, searchParams }: PageProps<"/[
   }
 
   const filters = toStockFilters(parseSearchParams(STOCK_FILTERS, raw));
-  const warehouses = await attempt(() => loadWarehouses(organization.id));
-  if (!warehouses.ok) {
+  const locations = await attempt(() => loadReadableStockLocations(session, organization.id));
+  if (!locations.ok) {
     return (
       <>
         <PageHeader title="Stock on hand" />
-        <ErrorState error={warehouses.error} />
+        <ErrorState error={locations.error} />
       </>
     );
   }
-  const readable = warehouses.data.filter((w) => canReadInventoryAt(session, organization.id, w.id));
-  const active = readable.find((w) => w.id === filters.warehouseId) ?? readable[0];
+  const readable = locations.data;
+  const active = readable.find((w) => w.id === filters.locationId) ?? readable[0];
   if (!active) {
     return (
-      <EmptyState title="No warehouses found">
-        Create at least one warehouse before viewing stock balances.
+      <EmptyState title="No locations found">
+        Create at least one location before viewing stock balances.
       </EmptyState>
     );
   }
 
   // The same filters feed the loader and the client list, so both use one cache key.
-  const effective = { ...filters, warehouseId: active.id };
+  const effective = { ...filters, locationId: active.id };
   const state = await attempt(() => loadStockBalancesScreen(organization.id, active.id, effective));
   if (!state.ok) {
     return (
@@ -64,8 +63,8 @@ export default async function StockRoute({ params, searchParams }: PageProps<"/[
     <StockBalances
       organizationId={organization.id}
       orgSlug={organization.slug}
-      warehouseId={active.id}
-      warehouses={readable.map((w) => ({ id: w.id, code: w.code, name: w.name }))}
+      locationId={active.id}
+      locations={readable}
       filters={effective}
       currency={organization.baseCurrency}
       state={state.data}

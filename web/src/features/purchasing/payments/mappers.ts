@@ -60,7 +60,6 @@ export type PayableDocument = {
   number: string;
   supplierId: string;
   supplierName: string;
-  branchId: string;
   occurredAt: string;
   outstanding: string;
 };
@@ -72,7 +71,6 @@ export function invoiceToPayable(view: SupplierInvoice): PayableDocument {
     number: view.invoiceNo,
     supplierId: view.supplierId,
     supplierName: view.supplierName,
-    branchId: view.branchId,
     occurredAt: view.occurredAt,
     outstanding: view.amountOutstanding,
   };
@@ -85,7 +83,6 @@ export function directPurchaseToPayable(view: DirectPurchase): PayableDocument {
     number: view.referenceNo,
     supplierId: view.supplierId,
     supplierName: view.supplierName,
-    branchId: view.branchId,
     occurredAt: view.occurredAt,
     outstanding: view.amountOutstanding,
   };

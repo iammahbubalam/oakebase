@@ -9,7 +9,7 @@ import { useSalesOrderCommand } from "../mutations";
 
 /**
  * The commands this order's status allows (`salesOrderCommands`) that the user may use: confirming
- * needs `SALES.SELL` at the order's warehouse, cancelling and closing `SALES.MANAGE` at the
+ * needs `SALES.SELL` at the order's place, cancelling and closing `SALES.MANAGE` at the
  * organization. A refusal from the backend is shown inside the dialog and the order is left as it was.
  */
 export function OrderCommands({

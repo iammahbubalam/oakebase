@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
+import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,8 +40,7 @@ export function TemplateForm({
   organizationId,
   customerId,
   today,
-  branches,
-  warehouses,
+  places,
   products,
   template,
   onDone,
@@ -49,8 +49,8 @@ export function TemplateForm({
   customerId: string;
   /** Today in the organization's clock (`YYYY-MM-DD`): the default first day. */
   today: string;
-  branches: { id: string; name: string }[];
-  warehouses: { id: string; code: string; name: string }[];
+  /** The places a standing order may deliver from (permitted; able to sell, or disabled with the reason). */
+  places: LocationChoice[];
   products: Product[];
   /** Given: change this one. Missing: create. */
   template?: Template;
@@ -61,13 +61,7 @@ export function TemplateForm({
     resolver: zodResolver(editing ? templateFormSchema : newTemplateFormSchema()),
     defaultValues: template
       ? templateToFormValues(template)
-      : templateFormDefaults(
-          {
-            branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "",
-            warehouseId: warehouses.length === 1 ? (warehouses[0]?.id ?? "") : "",
-          },
-          today,
-        ),
+      : templateFormDefaults({ locationId: soleChoiceId(places) }, today),
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "slots" });
   const slots = useWatch({ control: form.control, name: "slots" });
@@ -114,27 +108,11 @@ export function TemplateForm({
         </h2>
         {!editing && (
           <>
-            <FormField label="Delivers from warehouse" required error={errors.warehouseId?.message}>
+            <FormField label="Delivers from" required error={errors.locationId?.message}>
               {(field) => (
-                <Select {...field} {...form.register("warehouseId")}>
-                  {warehouses.length !== 1 && <option value="">Choose a warehouse…</option>}
-                  {warehouses.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.code})
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </FormField>
-            <FormField label="Branch" required error={errors.branchId?.message}>
-              {(field) => (
-                <Select {...field} {...form.register("branchId")}>
-                  {branches.length !== 1 && <option value="">Choose a branch…</option>}
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
+                <Select {...field} {...form.register("locationId")}>
+                  {places.length !== 1 && <option value="">Choose a place…</option>}
+                  <LocationOptions choices={places} />
                 </Select>
               )}
             </FormField>

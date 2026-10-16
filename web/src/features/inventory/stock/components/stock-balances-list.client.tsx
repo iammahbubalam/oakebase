@@ -13,20 +13,15 @@ import type { StockFilters } from "../schemas";
 
 export interface StockBalancesListProps {
   organizationId: string;
-  warehouseId: string;
+  locationId: string;
   filters: StockFilters;
   currency: string | null;
 }
 
-export function StockBalancesList({
-  organizationId,
-  warehouseId,
-  filters,
-  currency,
-}: StockBalancesListProps) {
+export function StockBalancesList({ organizationId, locationId, filters, currency }: StockBalancesListProps) {
   const list = useCursorList(
-    stocksKeys.list(organizationId, warehouseId, filters),
-    fetchStockBalancesPage(organizationId, warehouseId, filters),
+    stocksKeys.list(organizationId, locationId, filters),
+    fetchStockBalancesPage(organizationId, locationId, filters),
   );
 
   if (list.error) return <ErrorState error={list.error} />;
@@ -35,7 +30,7 @@ export function StockBalancesList({
     return (
       <EmptyState title="No stock balances found">
         {filters.includeEmpty
-          ? "No products recorded in this warehouse."
+          ? "No products recorded at this place."
           : "No items currently on hand. Check 'Show zero balances' to see all products."}
       </EmptyState>
     );
@@ -58,7 +53,7 @@ export function StockBalancesList({
           </TableHeader>
           <TableBody>
             {list.rows.map((row) => (
-              <TableRow key={`${row.warehouseId}-${row.productId}-${row.batchId || "no-batch"}`}>
+              <TableRow key={`${row.locationId}-${row.productId}-${row.batchId || "no-batch"}`}>
                 <TableCell>
                   <div className="font-medium text-foreground">{row.productName}</div>
                   <div className="font-mono text-xs text-muted-foreground">{row.productCode}</div>

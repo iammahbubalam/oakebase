@@ -77,7 +77,7 @@ export function DueDeliveries({
               {canPrepare && <TableHead className="w-10" />}
               <TableHead>Customer</TableHead>
               <TableHead>To deliver</TableHead>
-              <TableHead>Warehouse</TableHead>
+              <TableHead>Place</TableHead>
               <TableHead>Order</TableHead>
             </TableRow>
           </TableHeader>
@@ -107,7 +107,7 @@ export function DueDeliveries({
                     </div>
                   ))}
                 </TableCell>
-                <TableCell className="font-mono text-xs">{d.warehouseCode}</TableCell>
+                <TableCell className="font-mono text-xs">{d.locationCode}</TableCell>
                 <TableCell>
                   {d.orderId ? (
                     <Link

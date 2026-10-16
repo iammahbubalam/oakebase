@@ -18,7 +18,7 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
-  const warehouse = await backend.createWarehouse(organization.id, "WH-A", "Main store");
+  const shop = await backend.createLocation(organization.id, "SH-A", "Main store");
   await backend.createCustomer(organization.id, uniqueCode("C"), "Seagull Hotel");
   supplierId = (await backend.createSupplier(organization.id, uniqueCode("SUP"), "Sylhet Tea Estates")).id;
   const uom = await backend.createUom(organization.id, uniqueCode("U"), "Pack");
@@ -28,7 +28,7 @@ test.beforeAll(async () => {
     baseUomId: uom.id,
   });
   await backend.createProduct(organization.id, { code: ghee, name: "Ghee 500 g", baseUomId: uom.id });
-  await backend.addStock(warehouse.id, tea.id, "10", "40");
+  await backend.addStock(shop.id, tea.id, "10", "40");
 });
 
 test.afterAll(async () => {
@@ -133,12 +133,12 @@ test("the choose-a-document steps can be narrowed to one supplier or customer; a
 test("every document list has its filters, and they survive a date being picked", async ({ page }) => {
   const lists: [path: string, labels: string[]][] = [
     ["/purchasing/orders", ["Status"]],
-    ["/purchasing/receipts", ["Supplier", "Warehouse", "From date", "To date"]],
+    ["/purchasing/receipts", ["Supplier", "Place", "From date", "To date"]],
     ["/purchasing/invoices", ["Supplier", "From date", "To date"]],
     ["/purchasing/payments", ["Supplier", "From date", "To date"]],
-    ["/purchasing/direct", ["Supplier", "Warehouse", "From date", "To date"]],
-    ["/sales/orders", ["Status", "Warehouse"]],
-    ["/sales/deliveries", ["Customer", "Warehouse", "From date", "To date"]],
+    ["/purchasing/direct", ["Supplier", "Place", "From date", "To date"]],
+    ["/sales/orders", ["Status", "Place"]],
+    ["/sales/deliveries", ["Customer", "Place", "From date", "To date"]],
     ["/sales/invoices", ["Customer", "From date", "To date"]],
     ["/sales/receipts", ["Customer", "From date", "To date"]],
   ];

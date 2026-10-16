@@ -22,8 +22,7 @@ export function GoodsReceiptsTable({
   organizationId: string;
   orgSlug: string;
   filters?: {
-    branchId?: string;
-    warehouseId?: string;
+    locationId?: string;
     supplierId?: string;
     purchaseOrderId?: string;
     from?: string;
@@ -48,7 +47,7 @@ export function GoodsReceiptsTable({
             <TableRow>
               <TableHead>GRN No</TableHead>
               <TableHead>Supplier</TableHead>
-              <TableHead>Warehouse</TableHead>
+              <TableHead>Place</TableHead>
               <TableHead>Items</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Date</TableHead>
@@ -66,7 +65,7 @@ export function GoodsReceiptsTable({
                   </Link>
                 </TableCell>
                 <TableCell className="font-medium">{row.supplierName}</TableCell>
-                <TableCell>{row.warehouseCode}</TableCell>
+                <TableCell>{row.locationCode}</TableCell>
                 <TableCell>{row.itemCount} line(s)</TableCell>
                 <TableCell>
                   {row.isReversal ? (

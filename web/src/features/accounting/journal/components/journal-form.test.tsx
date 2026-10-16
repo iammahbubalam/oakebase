@@ -21,7 +21,7 @@ const props = {
   orgSlug: "demo",
   timeZone: "Asia/Dhaka",
   currency: "BDT",
-  branches: [{ id: "b-1", name: "Head office" }],
+  places: [{ id: "loc-1", label: "Head office (HO)" }],
   accounts: [
     { id: "a-cash", code: "1100", name: "Cash" },
     { id: "a-cap", code: "3000", name: "Share capital" },
@@ -46,10 +46,10 @@ describe("JournalForm", () => {
     vi.clearAllMocks();
   });
 
-  it("starts with two empty lines and the only branch chosen; at least two lines always stay", () => {
+  it("starts with two empty lines and no place chosen (whole company); at least two lines always stay", () => {
     renderForm();
     expect(screen.getAllByRole("group", { name: /^Line / })).toHaveLength(2);
-    expect((screen.getByLabelText(/^Branch/) as HTMLSelectElement).value).toBe("b-1");
+    expect((screen.getByLabelText(/^Place/) as HTMLSelectElement).value).toBe("");
     expect((screen.getByRole("button", { name: "Remove line 1" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

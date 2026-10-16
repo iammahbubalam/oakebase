@@ -16,7 +16,6 @@ import type { components } from "@/generated/schema";
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const PAYMENT_FILTERS = {
   supplierId: idParam(),
-  branchId: idParam(),
   from: dateParam(),
   to: dateParam(),
 };
@@ -80,21 +79,19 @@ export function paymentFormDefaults(outstanding: string, timeZone: string | null
   };
 }
 
-/** The request: supplier, branch and the document come from the document being paid. */
+/** The request: supplier and the document come from the document being paid. */
 export function toRecordSupplierPaymentRequest(
   values: SupplierPaymentFormValues,
   document: {
     type: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE";
     id: string;
     supplierId: string;
-    branchId: string;
   },
   organizationId: string,
   timeZone: string | null,
 ): EveryField<RecordSupplierPaymentRequest> {
   return {
     organizationId,
-    branchId: document.branchId,
     supplierId: document.supplierId,
     amount: formatDecimal(parseDecimal(values.amount.trim(), MONEY_SCALE), MONEY_SCALE),
     paymentMethod: values.paymentMethod,

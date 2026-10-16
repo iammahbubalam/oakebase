@@ -55,8 +55,7 @@ export function DirectPurchaseDetailView({
           <DetailSection title="Purchase summary">
             <DetailField label="Supplier" value={directPurchase.supplierName} />
             <DetailField label="Reference #" value={directPurchase.referenceNo} mono />
-            <DetailField label="Branch" value={directPurchase.branchCode} />
-            <DetailField label="Warehouse" value={directPurchase.warehouseCode} />
+            <DetailField label="Place" value={directPurchase.location.code} />
             <DetailField
               label="Occurred at"
               value={<DateTimeText instant={directPurchase.occurredAt} timeZone={timeZone} />}

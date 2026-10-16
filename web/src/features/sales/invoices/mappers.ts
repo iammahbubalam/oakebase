@@ -88,9 +88,8 @@ export type InvoiceableDelivery = {
   deliveryNo: string;
   customerId: string;
   customerName: string;
-  branchId: string;
-  warehouseId: string;
-  warehouseCode: string;
+  locationId: string;
+  locationCode: string;
   occurredAt: string;
   isReversal: boolean;
   /** Whether the delivery can still be billed (`invoiceStatus`, F-006). */
@@ -109,9 +108,8 @@ export function toInvoiceableDelivery(
     deliveryNo: view.deliveryNo,
     customerId: view.customerId,
     customerName: view.customerName,
-    branchId: view.branchId,
-    warehouseId: view.warehouseId,
-    warehouseCode: view.warehouseCode,
+    locationId: view.locationId,
+    locationCode: view.locationCode,
     occurredAt: view.occurredAt,
     isReversal: Boolean(view.reversalOfId),
     invoiceStatus: view.invoiceStatus,

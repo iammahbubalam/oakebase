@@ -18,7 +18,7 @@ import type { components } from "@/generated/schema";
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const DIRECT_PURCHASE_FILTERS = {
   supplierId: idParam(),
-  warehouseId: idParam(),
+  locationId: idParam(),
   from: dateParam(),
   to: dateParam(),
   paymentStatus: z.optional(z.enum(PAYMENT_STATUSES)),
@@ -57,8 +57,7 @@ export const directPurchaseLineSchema = z.object({
 export type DirectPurchaseLineValues = z.infer<typeof directPurchaseLineSchema>;
 
 export const directPurchaseFormSchema = z.object({
-  branchId: z.string().check(z.minLength(1, "Choose the branch.")),
-  warehouseId: z.string().check(z.minLength(1, "Choose the receiving warehouse.")),
+  locationId: z.string().check(z.minLength(1, "Choose the place the goods arrive in.")),
   supplierId: z.string().check(z.minLength(1, "Choose the supplier.")),
   occurredAt: requiredText(50, "Enter the purchase date and time."),
   memo: optionalText(500),
@@ -68,8 +67,7 @@ export const directPurchaseFormSchema = z.object({
 export type DirectPurchaseFormValues = z.infer<typeof directPurchaseFormSchema>;
 
 export const DIRECT_PURCHASE_FORM_FIELDS = [
-  "branchId",
-  "warehouseId",
+  "locationId",
   "supplierId",
   "occurredAt",
   "memo",
@@ -81,9 +79,17 @@ export const DIRECT_PURCHASE_ERROR_FIELDS: Record<string, FieldErrorRule<DirectP
     field: "supplierId",
     message: "This supplier is archived or no longer exists. Choose another.",
   },
-  "PURCHASING.BRANCH_INACTIVE": {
-    field: "branchId",
-    message: "This branch is archived or no longer exists. Choose another.",
+  "PURCHASING.LOCATION_INACTIVE": {
+    field: "locationId",
+    message: "This place is archived or no longer exists. Choose another.",
+  },
+  "PURCHASING.LOCATION_CANNOT_RECEIVE": {
+    field: "locationId",
+    message: "This place is not set up to receive goods. Choose another, or switch receiving on for it.",
+  },
+  "PURCHASING.LOCATION_NOT_FOUND": {
+    field: "locationId",
+    message: "This place was not found, or is not available to you. Choose another.",
   },
   "PURCHASING.PRODUCT_INACTIVE": {
     field: "lines",
@@ -105,14 +111,13 @@ export const EMPTY_DIRECT_LINE: DirectPurchaseLineValues = {
   expiresOn: "",
 };
 
-/** The form's starting values: the only branch / warehouse is chosen for the user, several are left to choose. */
+/** The form's starting values: the only place is chosen for the user, several are left to choose. */
 export function directPurchaseFormDefaults(
-  defaults: { branchId?: string; warehouseId?: string; supplierId?: string },
+  defaults: { locationId?: string; supplierId?: string },
   timeZone: string | null,
 ): DirectPurchaseFormValues {
   return {
-    branchId: defaults.branchId ?? "",
-    warehouseId: defaults.warehouseId ?? "",
+    locationId: defaults.locationId ?? "",
     supplierId: defaults.supplierId ?? "",
     occurredAt: nowLocalInput(timeZone),
     memo: "",
@@ -148,8 +153,7 @@ export function toRecordDirectPurchaseRequest(
 ): EveryField<RecordDirectPurchaseRequest> {
   return {
     organizationId,
-    branchId: values.branchId,
-    warehouseId: values.warehouseId,
+    locationId: values.locationId,
     supplierId: values.supplierId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,

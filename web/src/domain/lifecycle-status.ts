@@ -1,7 +1,7 @@
 import type { components } from "@/generated/schema";
 import type { StatusMeta } from "./status";
 
-/** The master-data lifecycle shared by products, units, tax codes, suppliers, warehouses, roles… */
+/** The master-data lifecycle shared by products, units, tax codes, suppliers, locations, roles… */
 export type LifecycleStatus = components["schemas"]["ProductView"]["status"];
 
 export const LIFECYCLE_STATUS = {

@@ -9,7 +9,7 @@ import { orgPath } from "@/lib/url/org-path";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { PageHeader } from "@/components/patterns/page-header";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
-import { loadWarehouses } from "@/features/organization/server";
+import { loadLocationOptions, locationFilterOptions } from "@/features/organization/server";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { parseSearchParams } from "@/lib/url/search-params";
@@ -34,9 +34,9 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
   }
 
   const filters = parseSearchParams(SALES_ORDER_FILTERS, raw);
-  const [state, warehouseOptions] = await Promise.all([
+  const [state, placeOptions] = await Promise.all([
     attempt(() => loadSalesOrdersScreen(organization.id, filters)),
-    attempt(() => loadWarehouses(organization.id)),
+    attempt(() => loadLocationOptions(organization.id)),
   ]);
 
   return (
@@ -73,14 +73,10 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
           options={Object.entries(SO_STATUS).map(([value, meta]) => ({ value, label: meta.label }))}
         />
         <SelectFilter
-          label="Warehouse"
-          param="warehouseId"
-          value={filters.warehouseId}
-          options={
-            warehouseOptions.ok
-              ? warehouseOptions.data.map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
-              : []
-          }
+          label="Place"
+          param="locationId"
+          value={filters.locationId}
+          options={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
         />
       </FilterBar>
       {state.ok ? (

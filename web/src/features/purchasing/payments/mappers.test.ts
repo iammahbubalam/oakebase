@@ -9,8 +9,6 @@ import {
 const samplePayment: SupplierPayment = {
   id: "pay-1",
   organizationId: "org-1",
-  branchId: "br-1",
-  branchCode: "BR-MAIN",
   supplierId: "sup-1",
   supplierCode: "SUP-001",
   supplierName: "Acme Supplies",
