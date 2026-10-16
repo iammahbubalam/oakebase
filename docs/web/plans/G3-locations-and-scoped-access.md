@@ -574,3 +574,9 @@ The request → send → receive screens were already in place (from G2, on loca
 - **The responsible org unit is shown on every document** (stamped at recording; by name, only when the person can read org units).
 - `SALES.LOCATION_CANNOT_SELL`/`LOCATION_INACTIVE` map to the place field (slice 1); money documents are read and received at the document's place (slice 1).
 - e2e `sales-places.spec.ts`: no selling place → notice on both pages; a store that sells beside a warehouse that cannot (disabled with the reason, the store pre-chosen); the org unit shows on the order and narrows the list.
+
+---
+
+## 17. Slice 6 — purchasing
+
+Receiving and direct purchases already use the shared place loader, capability notice, filters and org-unit display (§16). Purchase orders, supplier invoices and payments stay organization-level (no place). Added here: e2e `purchasing-places.spec.ts` — no receiving place → both pages say how to fix it; a warehouse that receives is chosen beside an office that cannot (disabled with the reason); goods received there show the place and the responsible org unit; the receipts list narrows by place and org unit. `Backend.createApprovedPurchaseOrder` helper.

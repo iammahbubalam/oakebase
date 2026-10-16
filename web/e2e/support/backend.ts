@@ -95,6 +95,25 @@ export class Backend {
     return this.post("/api/v1/org-units", { organizationId, code, kind, name, parentOrgUnitId });
   }
 
+  /** An approved purchase order for one line (the state goods can be received against). */
+  async createApprovedPurchaseOrder(fields: {
+    organizationId: string;
+    supplierId: string;
+    productId: string;
+    uomId: string;
+    quantity: string;
+    unitCost: string;
+  }): Promise<{ id: string; poNo: string }> {
+    const { productId, uomId, quantity, unitCost, ...header } = fields;
+    const draft = await this.post<{ id: string; poNo: string }>("/api/v1/purchase-orders", {
+      ...header,
+      occurredAt: new Date().toISOString(),
+      lines: [{ productId, uomId, quantity, unitCost }],
+    });
+    await this.post(`/api/v1/purchase-orders/${draft.id}/approve`, {});
+    return draft;
+  }
+
   async createCustomer(organizationId: string, code: string, name: string): Promise<CustomerView> {
     return this.post("/api/v1/customers", { organizationId, code, name, stage: "CUSTOMER" });
   }
