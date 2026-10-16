@@ -57,8 +57,7 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -79,15 +78,8 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("QS"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -99,9 +91,9 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Walk-in')
@@ -157,11 +149,11 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
     @DisplayName("a walk-in buys 5L, pays cash on the spot: one call, four documents, PAID, stock -5")
     void quickSaleFullyPaidGoldenPath() throws Exception {
         MvcResult result = postJson(QUICK_SALE, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}],
                  "amountPaidNow":375.0000,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode response = body(result);
 
@@ -175,8 +167,8 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
         assertThat(response.get("receipt").get("amount").asDecimal()).isEqualByComparingTo("375.0000");
 
         assertThat(jdbc.queryForObject(
-                "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("995");
+                "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("995");
 
         assertThat(ledger.accountBalance(cogsAccount, null)).isEqualByComparingTo("250.0000");
         assertThat(ledger.accountBalance(inventoryAccount, null)).isEqualByComparingTo("-250.0000");
@@ -193,10 +185,10 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
     @DisplayName("a quick sale left unpaid produces no receipt and settles later like any staged sale")
     void quickSaleLeftUnpaidSettledLater() throws Exception {
         MvcResult result = postJson(QUICK_SALE, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode response = body(result);
         assertThat(response.get("receipt").isNull()).isTrue();
@@ -204,10 +196,10 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
         UUID invoiceId = UUID.fromString(response.get("invoice").get("id").stringValue());
 
         MvcResult receiptResult = postJson("/api/v1/customer-receipts", key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":375.0000,
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","amount":375.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-23T09:00:00Z",
                  "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, customer, invoiceId));
+                """.formatted(organization, location, customer, invoiceId));
         assertThat(receiptResult.getResponse().getStatus()).isEqualTo(201);
 
         JsonNode invoiceAfter = body(perform(get(SALES_INVOICES + "/" + invoiceId)).andReturn());
@@ -218,11 +210,11 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
     @DisplayName("amountPaidNow without paymentMethod is a clean validation error, not an NPE-driven 500")
     void amountPaidNowWithoutPaymentMethodRejected() throws Exception {
         MvcResult result = postJson(QUICK_SALE, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}],
                  "amountPaidNow":375.0000}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(result).get("code").stringValue())
                 .isEqualTo("SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED");
@@ -238,11 +230,11 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
     void replayCreatesNothing() throws Exception {
         String idempotencyKey = key();
         String requestBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}],
                  "amountPaidNow":375.0000,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom);
+                """.formatted(organization, location, customer, product, baseUom);
 
         MvcResult first = postJson(QUICK_SALE, idempotencyKey, requestBody);
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
@@ -286,10 +278,10 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
 
     private String counterSale(String buyerField) {
         return """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s",%s,
+                {"organizationId":"%s","locationId":"%s",%s,
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":75.0000}]}
-                """.formatted(organization, branch, warehouse, buyerField, product, baseUom);
+                """.formatted(organization, location, buyerField, product, baseUom);
     }
 
     private int customersWithPhone(String phone) {
@@ -344,10 +336,10 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, ?, 85, TIMESTAMPTZ '2026-09-01 00:00:00+00')
                 """, organization, customer, product, baseUom);
         MvcResult sold = postJson(QUICK_SALE, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(sold.getResponse().getStatus()).as(sold.getResponse().getContentAsString()).isEqualTo(201);
         JsonNode invoice = body(sold).get("invoice");
         assertThat(invoice.get("lines").get(0).get("unitPrice").asDecimal()).isEqualByComparingTo("85");

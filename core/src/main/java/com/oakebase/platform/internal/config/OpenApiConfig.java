@@ -25,7 +25,7 @@ class OpenApiConfig {
                 .info(new Info()
                         .title("Oakebase API")
                         .version("v1")
-                        .description("Single-tenant, multi-branch ERP. Document commands "
+                        .description("Single-tenant ERP of legal companies, org units and locations. Document commands "
                                 + "(orders, receipts, invoices, payments, journal entries, stock "
                                 + "movements) require an Idempotency-Key header; master-data "
                                 + "updates require If-Match with the ETag from the last read. "

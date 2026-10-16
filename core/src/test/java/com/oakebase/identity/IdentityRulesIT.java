@@ -87,12 +87,8 @@ class IdentityRulesIT extends AbstractIntegrationTest {
         return ((DomainException) thrown).errorCode();
     }
 
-    private UUID branchIn(UUID organizationId, String prefix) {
-        return jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name)
-                VALUES (?, ?, ?) RETURNING id
-                """, UUID.class, organizationId,
-                UniqueCode.of(prefix), prefix);
+    private UUID locationIn(UUID organizationId, String prefix) {
+        return TestIdentities.locationOf(jdbc, "STORE", organizationId, UniqueCode.of(prefix), prefix, null, false);
     }
 
     // ---------------------------------------------------------------- archived roles
@@ -229,26 +225,26 @@ class IdentityRulesIT extends AbstractIntegrationTest {
     class AssignmentScope {
 
         @Test
-        @DisplayName("is refused at a branch the actor holds no authority over")
+        @DisplayName("is refused at a location the actor holds no authority over")
         void isRefusedOutsideTheActorsScope() {
             // Mandatory test 6, for this module's own write path. AuthorizationIT proves the
             // engine refuses an unheld scope; nothing proved that this service asks it about the
             // scope of the *grant* rather than about ROLE_ASSIGN in general.
-            UUID mine = branchIn(TestIdentities.MAIN_ORGANIZATION, "MINE");
-            UUID theirs = branchIn(TestIdentities.MAIN_ORGANIZATION, "THEIRS");
+            UUID mine = locationIn(TestIdentities.MAIN_ORGANIZATION, "MINE");
+            UUID theirs = locationIn(TestIdentities.MAIN_ORGANIZATION, "THEIRS");
 
             UUID actor = TestIdentities.account(jdbc, "branchadmin");
             TestIdentities.assign(jdbc, actor,
-                    TestIdentities.role(jdbc, "BASSIGN", "Branch Assigner",
+                    TestIdentities.role(jdbc, "BASSIGN", "Location Assigner",
                             IdentityPermission.ROLE_ASSIGN.code()),
-                    "BRANCH", mine);
+                    "LOCATION", mine);
             authenticateAs(actor);
 
             UUID target = TestIdentities.account(jdbc, "target");
             UUID role = TestIdentities.role(jdbc, "PLAIN", "Plain", "ORGANIZATION.READ");
 
             assertThatThrownBy(() -> assignments.assign(
-                    new AssignRoleCommand(target, role, ScopeRef.branch(theirs))))
+                    new AssignRoleCommand(target, role, ScopeRef.location(theirs))))
                     .isInstanceOf(DomainException.class)
                     .extracting(IdentityRulesIT::codeOf)
                     .isEqualTo(CommonError.FORBIDDEN);

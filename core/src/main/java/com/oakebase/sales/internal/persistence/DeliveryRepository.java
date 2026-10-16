@@ -18,7 +18,7 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
      *  {@link DeliveryBillingFacts}. Mirrors {@code GoodsReceiptRepository.findSupplierIdById}'s
      *  customer check, batched. */
     @Query("select new com.oakebase.sales.internal.persistence.DeliveryBillingFacts("
-            + "d.id, d.customerId, d.warehouseId, d.reversalOfId) from Delivery d where d.id in :ids")
+            + "d.id, d.customerId, d.locationId, d.reversalOfId) from Delivery d where d.id in :ids")
     List<DeliveryBillingFacts> findBillingFacts(Collection<UUID> ids);
 
     /** Which of {@code ids} have been reversed — the originals, as opposed to

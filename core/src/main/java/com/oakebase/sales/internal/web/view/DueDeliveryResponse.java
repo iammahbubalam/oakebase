@@ -16,8 +16,8 @@ import java.util.UUID;
  * {@code orderId}/{@code orderNo}/{@code orderStatus} are null until staff prepare one.
  */
 public record DueDeliveryResponse(
-        UUID templateId, UUID customerId, Code customerCode, String customerName, UUID branchId, Code branchCode,
-        UUID warehouseId, Code warehouseCode, LocalDate date,
+        UUID templateId, UUID customerId, Code customerCode, String customerName, UUID locationId, Code locationCode,
+        LocalDate date,
         List<Line> lines, @Nullable UUID orderId, @Nullable String orderNo, @Nullable SalesOrderStatus orderStatus) {
 
     /** {@code suggestedUnitPrice}/{@code priceSource} are null when neither the customer nor the

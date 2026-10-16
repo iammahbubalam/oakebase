@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * HTTP vertical slice for the whole purchasing module — the full document chain
  * (PurchaseOrder → GoodsReceipt → SupplierInvoice → SupplierPayment) plus DirectPurchase, exercised
- * through {@code /api/v1} exactly as a real caller would. Fixtures (organization, branch,
+ * through {@code /api/v1} exactly as a real caller would. Fixtures (organization, location,
  * warehouse, product, UoM conversion, suppliers, chart of accounts, tax code, fiscal year) are raw
  * SQL, never built through a service, for the same reason {@code PublishedApiIT}s across this
  * codebase do it that way.
@@ -76,7 +76,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
+    private UUID location;
     private UUID warehouse;
     private UUID baseUom;
     private UUID caseUom;
@@ -108,15 +108,9 @@ class PurchasingApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("PO"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
@@ -209,10 +203,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     private JsonNode createPurchaseOrder(UUID supplierId, BigDecimal caseQuantity, BigDecimal unitCostPerCase,
                                         UUID lineTaxCode) throws Exception {
         MvcResult result = postJson(PURCHASE_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                {"organizationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z","memo":"t",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitCost":%s,%s}]}
-                """.formatted(organization, branch, supplierId, product, caseUom, caseQuantity,
+                """.formatted(organization, supplierId, product, caseUom, caseQuantity,
                 unitCostPerCase, lineTaxCode == null ? "\"taxCodeId\":null"
                         : "\"taxCodeId\":\"" + lineTaxCode + "\""));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
@@ -230,7 +224,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     private JsonNode receive(UUID purchaseOrderId, UUID purchaseOrderLineId, BigDecimal caseQuantity,
                             BigDecimal unitCostPerCase) throws Exception {
         MvcResult result = postJson(GOODS_RECEIPTS, key(), """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":%s,"unitCost":%s}]}
                 """.formatted(purchaseOrderId, warehouse, purchaseOrderLineId, caseUom, caseQuantity,
                 unitCostPerCase));
@@ -268,7 +262,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select batch_no from inventory.batch where id = ?",
                 String.class, batchId)).startsWith("LOT-20260920");
         assertThat(jdbc.queryForObject(
-                "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ? and batch_id = ?",
+                "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ? and batch_id = ?",
                 BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("120");
 
         JsonNode order2 = body(perform(get(PURCHASE_ORDERS + "/" + orderId)).andReturn());
@@ -279,10 +273,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         UUID goodsReceiptLineId = UUID.fromString(receiptLine.get("id").stringValue());
         MvcResult invoiceResult = postJson(SUPPLIER_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"2026-09-21","occurredAt":"2026-09-21T09:00:00Z","memo":"t",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":120,"unitCost":100.0000,"taxCodeId":"%s"}]}
-                """.formatted(organization, branch, vatSupplier, unique("BILL"), goodsReceiptLineId, taxCode));
+                """.formatted(organization, vatSupplier, unique("BILL"), goodsReceiptLineId, taxCode));
         assertThat(invoiceResult.getResponse().getStatus()).isEqualTo(201);
         JsonNode invoice = body(invoiceResult);
         // dueDate omitted -> derived from the supplier's own 30-day terms.
@@ -298,10 +292,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         UUID invoiceId = UUID.fromString(invoice.get("id").stringValue());
         MvcResult paymentResult = postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":13800.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":13800.0000,
                  "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z","memo":"t",
                  "paidDocumentType":"SUPPLIER_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, vatSupplier, invoiceId));
+                """.formatted(organization, vatSupplier, invoiceId));
         assertThat(paymentResult.getResponse().getStatus()).isEqualTo(201);
 
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
@@ -326,10 +320,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         BigDecimal cashBefore = ledger.accountBalance(cashAccount, null);
 
         MvcResult result = postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z","memo":"t",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":24,"unitCost":50.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         JsonNode purchase = body(result);
         assertThat(purchase.get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("24");
@@ -348,10 +342,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         // Day 1: pay 700 of the 1200 owed — partial.
         MvcResult firstPayment = postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":700.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":700.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T18:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchaseId));
+                """.formatted(organization, noBinSupplier, purchaseId));
         assertThat(firstPayment.getResponse().getStatus()).isEqualTo(201);
 
         JsonNode afterFirstPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
@@ -360,20 +354,20 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         // Paying more than what's left is refused outright, nothing written.
         MvcResult overpay = postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":500.0001,
+                {"organizationId":"%s","supplierId":"%s","amount":500.0001,
                  "paymentMethod":"CASH","occurredAt":"2026-09-21T09:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchaseId));
+                """.formatted(organization, noBinSupplier, purchaseId));
         assertThat(overpay.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(overpay).get("code").stringValue())
                 .isEqualTo("ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE");
 
         // Day 2: pay the remaining 500 exactly — fully settled.
         MvcResult secondPayment = postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":500.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":500.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-21T09:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchaseId));
+                """.formatted(organization, noBinSupplier, purchaseId));
         assertThat(secondPayment.getResponse().getStatus()).isEqualTo(201);
 
         JsonNode afterSecondPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());
@@ -422,7 +416,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             approve(orderId);
 
             MvcResult result = postJson(GOODS_RECEIPTS, key(), """
-                    {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
+                    {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z","memo":"t",
                      "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":11,"unitCost":100.0000}]}
                     """.formatted(orderId, warehouse, lineId, caseUom));
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
@@ -443,10 +437,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
 
             MvcResult result = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":11.0000}]}
-                    """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId));
+                    """.formatted(organization, vatSupplier, unique("BILL"), grnLineId));
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.INVOICE_COST_MISMATCH");
         }
@@ -462,10 +456,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
 
             MvcResult result = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":13,"unitCost":10.0000}]}
-                    """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId));
+                    """.formatted(organization, vatSupplier, unique("BILL"), grnLineId));
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.INVOICE_EXCEEDS_RECEIPT");
         }
@@ -481,10 +475,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
 
             MvcResult result = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000,"taxCodeId":"%s"}]}
-                    """.formatted(organization, branch, noBinSupplier, unique("BILL"), grnLineId, taxCode));
+                    """.formatted(organization, noBinSupplier, unique("BILL"), grnLineId, taxCode));
             assertThat(result.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.VAT_REQUIRES_SUPPLIER_BIN");
         }
@@ -501,10 +495,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
 
             MvcResult result = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
-                    """.formatted(organization, branch, noBinSupplier, unique("BILL"), grnLineId));
+                    """.formatted(organization, noBinSupplier, unique("BILL"), grnLineId));
             assertThat(result.getResponse().getStatus()).isEqualTo(404);
             assertThat(body(result).get("code").stringValue()).isEqualTo("PURCHASING.GRN_LINE_NOT_FOUND");
         }
@@ -526,11 +520,11 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             // double the real remainder; assert first that the legitimate split-billing case still
             // works before proving the over-limit case below is refused.
             MvcResult exact = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":6,"unitCost":10.0000},
                               {"goodsReceiptLineId":"%s","quantity":6,"unitCost":10.0000}]}
-                    """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId, grnLineId));
+                    """.formatted(organization, vatSupplier, unique("BILL"), grnLineId, grnLineId));
             assertThat(exact.getResponse().getStatus()).isEqualTo(201);
             assertThat(jdbc.queryForObject(
                     "select coalesce(sum(quantity), 0) from purchasing.supplier_invoice_line "
@@ -540,11 +534,11 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             // A second invoice with two lines that individually fit but together exceed what's left
             // (0 remaining) must be refused entirely — nothing partially applied.
             MvcResult exceeds = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":1,"unitCost":10.0000},
                               {"goodsReceiptLineId":"%s","quantity":1,"unitCost":10.0000}]}
-                    """.formatted(organization, branch, vatSupplier, unique("BILL2"), grnLineId, grnLineId));
+                    """.formatted(organization, vatSupplier, unique("BILL2"), grnLineId, grnLineId));
             assertThat(exceeds.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(exceeds).get("code").stringValue()).isEqualTo("PURCHASING.INVOICE_EXCEEDS_RECEIPT");
             assertThat(jdbc.queryForObject(
@@ -565,17 +559,17 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             String supplierInvoiceNo = unique("DUP");
 
             MvcResult first = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
-                    """.formatted(organization, branch, vatSupplier, supplierInvoiceNo, grnLineId));
+                    """.formatted(organization, vatSupplier, supplierInvoiceNo, grnLineId));
             assertThat(first.getResponse().getStatus()).isEqualTo(201);
 
             MvcResult second = postJson(SUPPLIER_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
-                    """.formatted(organization, branch, vatSupplier, supplierInvoiceNo, grnLineId));
+                    """.formatted(organization, vatSupplier, supplierInvoiceNo, grnLineId));
             assertThat(second.getResponse().getStatus()).isEqualTo(409);
             assertThat(body(second).get("code").stringValue())
                     .isEqualTo("PURCHASING.DUPLICATE_SUPPLIER_INVOICE_NO");
@@ -585,10 +579,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         @DisplayName("the Idempotency-Key header is required on create")
         void missingIdempotencyKeyIs428() throws Exception {
             MvcResult result = postJson(PURCHASE_ORDERS, null, """
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                    {"organizationId":"%s","supplierId":"%s",
                      "occurredAt":"2026-09-20T10:00:00Z",
                      "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                    """.formatted(organization, branch, vatSupplier, product, caseUom));
+                    """.formatted(organization, vatSupplier, product, caseUom));
             assertThat(result.getResponse().getStatus()).isEqualTo(428);
         }
     }
@@ -598,10 +592,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     void replayCreatesNothing() throws Exception {
         String idempotencyKey = key();
         String body = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                {"organizationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(organization, branch, vatSupplier, product, caseUom);
+                """.formatted(organization, vatSupplier, product, caseUom);
 
         String firstId = body(postJson(PURCHASE_ORDERS, idempotencyKey, body)).get("id").stringValue();
         MvcResult replay = postJson(PURCHASE_ORDERS, idempotencyKey, body);
@@ -674,7 +668,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         approve(orderId);
         String idempotencyKey = key();
         String receiveBody = """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
                 """.formatted(orderId, warehouse, lineId, caseUom);
 
@@ -721,10 +715,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
         String idempotencyKey = key();
         String invoiceBody = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
-                """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId);
+                """.formatted(organization, vatSupplier, unique("BILL"), grnLineId);
 
         String firstId = body(postJson(SUPPLIER_INVOICES, idempotencyKey, invoiceBody)).get("id").stringValue();
         MvcResult replay = postJson(SUPPLIER_INVOICES, idempotencyKey, invoiceBody);
@@ -741,19 +735,19 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             + "payment_allocation row")
     void paymentReplayCreatesNothing() throws Exception {
         String purchaseBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom);
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom);
         UUID purchaseId = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), purchaseBody))
                 .get("id").stringValue());
 
         String idempotencyKey = key();
         String paymentBody = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":100.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":100.0000,
                  "paymentMethod":"BANK_TRANSFER","occurredAt":"2026-09-25T09:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchaseId);
+                """.formatted(organization, noBinSupplier, purchaseId);
 
         String firstId = body(postJson(SUPPLIER_PAYMENTS, idempotencyKey, paymentBody)).get("id").stringValue();
         MvcResult replay = postJson(SUPPLIER_PAYMENTS, idempotencyKey, paymentBody);
@@ -773,10 +767,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
     void directPurchaseReplayCreatesNothing() throws Exception {
         String idempotencyKey = key();
         String purchaseBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom);
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom);
 
         String firstId = body(postJson(DIRECT_PURCHASES, idempotencyKey, purchaseBody)).get("id").stringValue();
         MvcResult replay = postJson(DIRECT_PURCHASES, idempotencyKey, purchaseBody);
@@ -801,7 +795,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("-1200.0000");
         assertThat(jdbc.queryForObject(
-                "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ? and batch_id = ?",
+                "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ? and batch_id = ?",
                 BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("120");
 
         MvcResult reversed = reverseRequest(receiptId, key());
@@ -811,7 +805,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(mirror.get("lines").get(0).get("quantity").asDecimal()).isEqualByComparingTo("-120");
 
         assertThat(jdbc.queryForObject(
-                "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ? and batch_id = ?",
+                "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ? and batch_id = ?",
                 BigDecimal.class, warehouse, product, batchId)).isEqualByComparingTo("0");
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
 
@@ -839,10 +833,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         UUID grnLineId = UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
 
         MvcResult invoiceResult = postJson(SUPPLIER_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":12,"unitCost":10.0000}]}
-                """.formatted(organization, branch, vatSupplier, unique("BILL"), grnLineId));
+                """.formatted(organization, vatSupplier, unique("BILL"), grnLineId));
         assertThat(invoiceResult.getResponse().getStatus()).isEqualTo(201);
         assertThat(ledger.accountBalance(grniAccount, null)).isEqualByComparingTo("0.0000");
 
@@ -871,7 +865,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         jdbc.update("update accounting.fiscal_period set status = 'CLOSED' where id = ?", fiscalPeriod);
 
         MvcResult result = postJson(GOODS_RECEIPTS, key(), """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
                 """.formatted(orderId, warehouse, lineId, caseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(422);
@@ -961,10 +955,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
         String idempotencyKey = key();
         String body = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                {"organizationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                """.formatted(organization, branch, vatSupplier, product, caseUom);
+                """.formatted(organization, vatSupplier, product, caseUom);
 
         postJson(PURCHASE_ORDERS, idempotencyKey, body);
         assertThat(meterRegistry.counter("purchasing.document.posted", "type", "purchase_order").count())
@@ -981,29 +975,29 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             + "with which purchase each payment settled")
     void supplierStatementShowsEveryPurchaseAndPayment() throws Exception {
         UUID purchase1 = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":20,"unitCost":50.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom)))
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom)))
                 .get("id").stringValue());
 
         postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":700.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":700.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T18:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchase1));
+                """.formatted(organization, noBinSupplier, purchase1));
 
         UUID purchase2 = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-21T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":6,"unitCost":50.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom)))
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom)))
                 .get("id").stringValue());
         postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":300.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":300.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-21T09:30:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchase2));
+                """.formatted(organization, noBinSupplier, purchase2));
 
         JsonNode statement = body(perform(get("/api/v1/suppliers/" + noBinSupplier + "/statement")
                         .param("organizationId", organization.toString()))
@@ -1031,27 +1025,27 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             + "supplier, or names a document of the wrong type — rule 16")
     void paidDocumentNotFoundIsIndistinguishableAcrossCauses() throws Exception {
         UUID realPurchase = UUID.fromString(body(postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom)))
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom)))
                 .get("id").stringValue());
 
         String payFake = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":50.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, UUID.randomUUID());
+                """.formatted(organization, noBinSupplier, UUID.randomUUID());
         String payWrongSupplier = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":50.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, vatSupplier, realPurchase);
+                """.formatted(organization, vatSupplier, realPurchase);
         String payWrongType = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":50.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
                  "paidDocumentType":"SUPPLIER_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, realPurchase);
+                """.formatted(organization, noBinSupplier, realPurchase);
 
         MvcResult fake = postJson(SUPPLIER_PAYMENTS, key(), payFake);
         MvcResult wrongSupplier = postJson(SUPPLIER_PAYMENTS, key(), payWrongSupplier);
@@ -1075,10 +1069,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             + "entry came to be reversed")
     void cannotPayADirectPurchaseThatHasBeenReversed() throws Exception {
         MvcResult created = postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":20,"unitCost":50.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom));
         UUID purchaseId = UUID.fromString(body(created).get("id").stringValue());
         UUID entryId = ledger.entriesForDocument("DIRECT_PURCHASE", purchaseId).get(0).id();
 
@@ -1101,10 +1095,10 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("0.0000");
 
         MvcResult payment = postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":1000.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":1000.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T12:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchaseId));
+                """.formatted(organization, noBinSupplier, purchaseId));
 
         assertThat(payment.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(payment).get("code").stringValue()).isEqualTo("ACCOUNTING.ALREADY_REVERSED");
@@ -1120,20 +1114,20 @@ class PurchasingApiIT extends AbstractIntegrationTest {
             + "which no payment could ever exactly exhaust before total() rounded once at the source")
     void directPurchaseWithManyDecimalPlacesStillReachesPaid() throws Exception {
         MvcResult created = postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1.000001,"unitCost":1.0000}]}
-                """.formatted(organization, branch, warehouse, noBinSupplier, product, baseUom));
+                """.formatted(organization, warehouse, noBinSupplier, product, baseUom));
         JsonNode purchase = body(created);
         UUID purchaseId = UUID.fromString(purchase.get("id").stringValue());
         // Rounded once at the source: 1.000001 -> 1.0000, not left as a 10-decimal figure.
         assertThat(purchase.get("amountOutstanding").asDecimal()).isEqualByComparingTo("1.0000");
 
         MvcResult payment = postJson(SUPPLIER_PAYMENTS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":1.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":1.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-20T10:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, noBinSupplier, purchaseId));
+                """.formatted(organization, noBinSupplier, purchaseId));
         assertThat(payment.getResponse().getStatus()).isEqualTo(201);
 
         JsonNode afterPayment = body(perform(get(DIRECT_PURCHASES + "/" + purchaseId)).andReturn());

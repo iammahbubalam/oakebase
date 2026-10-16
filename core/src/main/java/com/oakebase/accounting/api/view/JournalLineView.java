@@ -22,7 +22,10 @@ public record JournalLineView(
         /* Set on a line against the AP control account — the payable for this supplier. */
         @Nullable UUID supplierId,
         @Nullable UUID projectId,
-        @Nullable UUID costCenterId,
+        /* The place the business happened, as stamped when the line was posted. */
+        @Nullable UUID locationId,
+        /* The org unit that answered for it when the line was posted. */
+        @Nullable UUID orgUnitId,
         Map<String, Object> dimensions,
         @Nullable String description) {
 }

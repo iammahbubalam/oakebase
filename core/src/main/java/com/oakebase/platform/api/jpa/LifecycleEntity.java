@@ -23,7 +23,7 @@ import jakarta.persistence.MappedSuperclass;
  *
  * <p>Refusals are {@link DomainException}s carrying a {@link CommonError}. The code is shared
  * rather than module-specific because this class cannot know which module it is serving; the
- * message names the offending thing ("branch DHK is archived"), which is what a caller needs.
+ * message names the offending thing ("location DHK is archived"), which is what a caller needs.
  */
 @MappedSuperclass
 public abstract class LifecycleEntity extends AuditableEntity {

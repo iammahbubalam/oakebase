@@ -227,20 +227,16 @@ class MasterListPagingIT extends AbstractIntegrationTest {
     @DisplayName("a customer's recurring templates page newest first, archived ones included")
     void recurringOrderTemplates() throws Exception {
         UUID customer = customer("C-REC", "CUSTOMER");
-        UUID branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, 'HQ', 'HQ') RETURNING id
-                """, UUID.class, organization);
-        UUID warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'WH', 'Main') RETURNING id
-                """, UUID.class, organization);
+        UUID location = TestIdentities.locationOf(jdbc, "STORE", organization, "HQ", "HQ", null, false);
+        UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "WH", "Main", null, false);
         Object[][] rows = {{"oldest", "2026-01-01T00:00:00Z", "ARCHIVED"}, {"newest", "2026-04-01T00:00:00Z", "ACTIVE"},
                 {"middle", "2026-02-01T00:00:00Z", "ARCHIVED"}};
         for (Object[] row : rows) {
             jdbc.update("""
                     INSERT INTO sales.recurring_order_template
-                        (organization_id, branch_id, warehouse_id, customer_id, starts_on, memo, status, created_at)
-                    VALUES (?, ?, ?, ?, DATE '2026-01-01', ?, ?, ?)
-                    """, organization, branch, warehouse, customer, row[0], row[2],
+                        (organization_id, location_id, customer_id, starts_on, memo, status, created_at)
+                    VALUES (?, ?, ?, DATE '2026-01-01', ?, ?, ?)
+                    """, organization, location, customer, row[0], row[2],
                     Timestamp.from(Instant.parse((String) row[1])));
         }
         assertThat(walk("/api/v1/recurring-order-templates",

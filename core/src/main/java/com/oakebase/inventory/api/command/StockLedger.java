@@ -8,11 +8,11 @@ import com.oakebase.inventory.api.view.StockMovementView;
  *
  * <p>Deliberately does not check authorization: a published {@code api} method is a
  * module-to-module contract, called on behalf of a caller the other module has already
- * authorized — same reasoning as {@code WarehouseQuery}. The other module also owns
+ * authorized — same reasoning as {@code LocationQuery}. The other module also owns
  * {@code Idempotency-Key} at its own endpoint and passes a de-duplicated request through; this
  * method does not re-do that. It still enforces the invariants that are genuinely its own —
  * sign matches type, quantity non-zero, negative-stock policy, batch-tracked/active, and that the
- * product belongs to the warehouse's organization.
+ * product belongs to the location's organization.
  */
 public interface StockLedger {
 
@@ -34,10 +34,20 @@ public interface StockLedger {
      * reversal. {@code command.movementType()} must be {@code ISSUE}. Unlike {@link #post}, the
      * reserved amount is not a floor and the batch may be {@code EXPIRED}/{@code BLOCKED}: the goods
      * being removed never existed, so no order's hold is being taken. Holds are left untouched and
-     * may end above on-hand (the order finds out at delivery). The warehouse's negative-stock policy
+     * may end above on-hand (the order finds out at delivery). The location's negative-stock policy
      * still applies. Same {@code (productId, batchId)} lock-order rule as {@link #post}.
      *
      * @throws com.oakebase.platform.api.error.DomainException on any invariant violation
      */
     StockMovementView reverseReceipt(PostMovementCommand command);
+
+    /**
+     * Puts back stock that left this same location and is coming back - a delivery reversal. A {@code RECEIPT},
+     * like {@link #post}, except that the location's {@code HOLD_STOCK} capability is not asked: it decides
+     * whether <em>new</em> stock may arrive, and switching it off must never strand stock already taken out
+     * (rule 18, core plan 25). Same {@code (productId, batchId)} lock-order rule as {@link #post}.
+     *
+     * @throws com.oakebase.platform.api.error.DomainException on any invariant violation
+     */
+    StockMovementView returnToStock(PostMovementCommand command);
 }

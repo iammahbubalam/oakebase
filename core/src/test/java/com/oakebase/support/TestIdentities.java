@@ -55,6 +55,82 @@ public final class TestIdentities {
                 """, UUID.class, organizationId, username, "Test " + prefix);
     }
 
+    /**
+     * An org unit (core plan 25) with a unique code, under {@code parent} or at the top.
+     */
+    public static UUID orgUnit(JdbcTemplate jdbc, UUID organizationId, String codePrefix, UUID parent) {
+        return jdbc.queryForObject("""
+                INSERT INTO organization.org_unit (organization_id, parent_org_unit_id, kind, code, name)
+                VALUES (?, ?, 'UNIT', ?, ?) RETURNING id
+                """, UUID.class, organizationId, parent, UniqueCode.of(codePrefix), "Unit " + codePrefix);
+    }
+
+    /**
+     * A location (core plan 25) of a system type, with exactly the capabilities named - not the type's
+     * defaults, so a test says what the location can do. {@code parent} and {@code orgUnit} may be null.
+     */
+    public static UUID location(JdbcTemplate jdbc, UUID organizationId, String codePrefix, UUID parent,
+                                UUID orgUnit, String typeCode, String... capabilities) {
+        UUID locationId = jdbc.queryForObject("""
+                INSERT INTO organization.location
+                    (organization_id, parent_location_id, operated_by_org_unit_id, location_type_id, code, name)
+                VALUES (?, ?, ?, (SELECT id FROM organization.location_type
+                                  WHERE code = ? AND organization_id IS NULL), ?, ?)
+                RETURNING id
+                """, UUID.class, organizationId, parent, orgUnit, typeCode, UniqueCode.of(codePrefix),
+                "Location " + codePrefix);
+        for (String capability : capabilities) {
+            jdbc.update("INSERT INTO organization.location_capability (location_id, capability) VALUES (?, ?)",
+                    locationId, capability);
+        }
+        return locationId;
+    }
+
+    /**
+     * A location of a system type, created the way the service creates one: with that type's default
+     * capabilities, and (for the three old-style fixtures that need it) a negative-stock setting. For tests whose
+     * raw SQL used to insert a branch or a warehouse and want the same thing in one line.
+     *
+     * @param typeCode  a system location type: {@code STORE} sells, receives and holds; {@code WAREHOUSE}
+     *                  receives and holds
+     * @param status    {@code ACTIVE} or {@code ARCHIVED}; null means active
+     */
+    public static UUID locationOf(JdbcTemplate jdbc, String typeCode, UUID organizationId, String code, String name,
+                                  String status, boolean allowNegativeStock) {
+        UUID locationId = jdbc.queryForObject("""
+                INSERT INTO organization.location (organization_id, location_type_id, code, name, status)
+                VALUES (?, (SELECT id FROM organization.location_type WHERE code = ? AND organization_id IS NULL),
+                        ?, ?, COALESCE(?, 'ACTIVE'))
+                RETURNING id
+                """, UUID.class, organizationId, typeCode, code, name, status);
+        jdbc.update("""
+                INSERT INTO organization.location_capability (location_id, capability)
+                SELECT ?, c.capability
+                FROM organization.location_type_capability c
+                JOIN organization.location_type t ON t.id = c.location_type_id
+                WHERE t.code = ? AND t.organization_id IS NULL
+                """, locationId, typeCode);
+        if (allowNegativeStock) {
+            jdbc.update("INSERT INTO inventory.location_setting (location_id, allow_negative_stock) VALUES (?, true)",
+                    locationId);
+        }
+        return locationId;
+    }
+
+    /**
+     * The organization's system "In transit" location. {@code OrganizationService.create} makes one for
+     * every organization; a test that inserts the organization with raw SQL needs to add it the same way.
+     */
+    public static UUID transitLocation(JdbcTemplate jdbc, UUID organizationId) {
+        UUID locationId = jdbc.queryForObject("""
+                INSERT INTO organization.location (organization_id, usage, code, name)
+                VALUES (?, 'TRANSIT', 'SYS-TRANSIT', 'In transit') RETURNING id
+                """, UUID.class, organizationId);
+        jdbc.update("INSERT INTO organization.location_capability (location_id, capability) VALUES (?, 'HOLD_STOCK')",
+                locationId);
+        return locationId;
+    }
+
     /** A second organization, so cross-organization refusals have somewhere to point. */
     public static UUID organization(JdbcTemplate jdbc, String codePrefix) {
         return jdbc.queryForObject("""

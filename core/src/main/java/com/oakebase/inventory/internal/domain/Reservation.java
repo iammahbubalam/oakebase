@@ -33,8 +33,8 @@ import static com.oakebase.inventory.internal.error.InventoryError.RESERVATION_Q
 @Table(name = "stock_reservation", schema = "inventory")
 public class Reservation extends AuditableEntity {
 
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
 
     @Column(name = "product_id", nullable = false, updatable = false)
     private UUID productId;
@@ -67,10 +67,10 @@ public class Reservation extends AuditableEntity {
     protected Reservation() {
     }
 
-    private Reservation(UUID warehouseId, UUID productId, UUID batchId, BigDecimal quantity,
+    private Reservation(UUID locationId, UUID productId, UUID batchId, BigDecimal quantity,
                         String sourceDocType, UUID sourceDocId, UUID sourceDocLineId,
                         Instant expiresAt) {
-        this.warehouseId = warehouseId;
+        this.locationId = locationId;
         this.productId = productId;
         this.batchId = batchId;
         this.quantity = quantity;
@@ -86,7 +86,7 @@ public class Reservation extends AuditableEntity {
      * expiresAt} must be strictly after {@code now} (the timezone-slip guard the design review
      * asked for — a past instant would sweep on the very next run with nothing telling the caller).
      */
-    public static Reservation hold(UUID warehouseId, UUID productId, UUID batchId,
+    public static Reservation hold(UUID locationId, UUID productId, UUID batchId,
                                    BigDecimal quantity, String sourceDocType, UUID sourceDocId,
                                    UUID sourceDocLineId, Instant expiresAt, Instant now) {
         if (quantity == null || quantity.signum() <= 0) {
@@ -96,7 +96,7 @@ public class Reservation extends AuditableEntity {
             throw new DomainException(RESERVATION_EXPIRES_AT_NOT_FUTURE,
                     "expiresAt must be strictly after " + now + ", was " + expiresAt);
         }
-        return new Reservation(warehouseId, productId, batchId, quantity, sourceDocType,
+        return new Reservation(locationId, productId, batchId, quantity, sourceDocType,
                 sourceDocId, sourceDocLineId, expiresAt);
     }
 
@@ -173,8 +173,8 @@ public class Reservation extends AuditableEntity {
         }
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
     public UUID getProductId() {

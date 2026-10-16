@@ -53,7 +53,7 @@ import static com.oakebase.sales.internal.error.SalesError.UOM_INACTIVE;
 /**
  * The transaction boundary for {@link RecurringOrderTemplate} — one customer's delivery schedule
  * (plan 16). Editing it is plain mutable master data: no idempotency key (mirrors
- * {@code organization.WarehouseService}/{@code customer.CustomerService}), optimistic concurrency via
+ * {@code organization.LocationService}/{@code customer.CustomerService}), optimistic concurrency via
  * {@code ETag}/{@code If-Match} instead; status transitions are their own commands, not folded into
  * the field-replacing update.
  *
@@ -113,11 +113,9 @@ public class RecurringOrderTemplateService {
 
     @Transactional
     public RecurringOrderTemplateResponse create(CreateRecurringOrderTemplateCommand command) {
-        // At the organization: a template that does not exist yet has no scope of its own.
-        authorization.require(SalesPermission.MANAGE_TEMPLATES,
-                ScopeRef.organization(command.organizationId()));
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
-        validation.requireActiveWarehouseInOrg(command.warehouseId(), command.organizationId());
+        // A template belongs to the location that will sell it; an organization grant covers every location.
+        authorization.require(SalesPermission.MANAGE_TEMPLATES, ScopeRef.location(command.locationId()));
+        validation.requireSellingLocation(command.locationId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
         // One live template per customer (the human, 2026-09-24). The partial unique index is the
         // backstop for two creates racing; this names the ordinary case.
@@ -128,7 +126,7 @@ public class RecurringOrderTemplateService {
                     Map.of("customerId", command.customerId().toString()));
         }
         RecurringOrderTemplate template = RecurringOrderTemplate.create(command.organizationId(),
-                command.branchId(), command.warehouseId(), command.customerId(), command.everyNWeeks(),
+                command.locationId(), command.customerId(), command.everyNWeeks(),
                 command.startsOn(), command.endsOn(), command.memo(),
                 slotSpecs(command.organizationId(), command.slots()));
         // saveAndFlush, not save: createdAt/updatedAt are stamped at flush, and the response read them
@@ -235,13 +233,13 @@ public class RecurringOrderTemplateService {
                 });
     }
 
-    /** Locked, visible (else 404, rule 16) and sellable at its warehouse (else 403). */
+    /** Locked, visible (else 404, rule 16) and sellable at its location (else 403). */
     private RecurringOrderTemplate lockForPrepare(UUID id) {
         RecurringOrderTemplate template = templates.findForUpdate(id)
                 .orElseThrow(() -> DomainException.notFound(RECURRING_ORDER_TEMPLATE_NOT_FOUND,
                         "recurring order template", id));
         requireReadVisible(template, id);
-        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(template.getWarehouseId()));
+        authorization.require(SalesPermission.SELL, ScopeRef.location(template.getLocationId()));
         return template;
     }
 
@@ -263,9 +261,6 @@ public class RecurringOrderTemplateService {
 
     public CursorPage<RecurringOrderTemplateResponse> listFor(UUID organizationId, UUID customerId,
                                                               String cursor, int limit) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
-            return CursorPage.empty();
-        }
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "recurring-order-templates", 2);
         List<UUID> ids = after == null
@@ -274,7 +269,13 @@ public class RecurringOrderTemplateService {
                         Cursor.uuid(after.get(1)), Limit.of(size + 1));
         Map<UUID, RecurringOrderTemplate> loaded = new HashMap<>();
         templates.findByIdIn(ids).forEach(template -> loaded.put(template.getId(), template));
-        List<RecurringOrderTemplate> fetched = ids.stream().map(loaded::get).toList();
+        // Only the locations the caller may read: a location manager sees their own location's template, an
+        // organization grant sees all, anyone else an empty page (a customer has one live template).
+        Map<UUID, Boolean> readable = new HashMap<>();
+        List<RecurringOrderTemplate> fetched = ids.stream().map(loaded::get)
+                .filter(template -> readable.computeIfAbsent(template.getLocationId(),
+                        location -> authorization.has(SalesPermission.READ, ScopeRef.location(location))))
+                .toList();
         return CursorPage.of(toResponses(fetched), size, response -> response,
                 last -> Cursor.encode("recurring-order-templates", last.createdAt(), last.id()));
     }
@@ -289,10 +290,10 @@ public class RecurringOrderTemplateService {
      * prepared orders, are one query each for the whole list). Fine at a distributor's few hundred customers; batch it if a due list grows past that.
      */
     public List<DueDeliveryResponse> due(UUID organizationId, LocalDate date) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
-            return List.of();
-        }
+        Map<UUID, Boolean> readable = new HashMap<>();
         List<Due> due = templates.findWithSlots(organizationId, RecurringOrderTemplateStatus.ACTIVE).stream()
+                .filter(template -> readable.computeIfAbsent(template.getLocationId(),
+                        location -> authorization.has(SalesPermission.READ, ScopeRef.location(location))))
                 .map(template -> new Due(template, template.slotsDueOn(date)))
                 .filter(entry -> !entry.slots().isEmpty())
                 .sorted(Comparator.comparing(entry -> entry.template().getId()))
@@ -307,8 +308,7 @@ public class RecurringOrderTemplateService {
                 Instant.now());
         SalesLabels.Request request = labels.request();
         for (Due entry : due) {
-            request.customer(entry.template().getCustomerId()).branch(entry.template().getBranchId())
-                    .warehouse(entry.template().getWarehouseId());
+            request.customer(entry.template().getCustomerId()).location(entry.template().getLocationId());
             entry.slots().forEach(slot -> request.product(slot.getProductId()).uom(slot.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
@@ -334,8 +334,7 @@ public class RecurringOrderTemplateService {
         }).toList();
         CustomerSummary customer = names.customer(template.getCustomerId());
         return new DueDeliveryResponse(template.getId(), template.getCustomerId(), customer.code(), customer.name(),
-                template.getBranchId(), names.branch(template.getBranchId()).code(), template.getWarehouseId(),
-                names.warehouse(template.getWarehouseId()).code(), date, lines,
+                template.getLocationId(), names.location(template.getLocationId()).code(), date, lines,
                 prepared == null ? null : prepared.getId(),
                 prepared == null ? null : prepared.getOrderNo(),
                 prepared == null ? null : prepared.getStatus());
@@ -346,8 +345,7 @@ public class RecurringOrderTemplateService {
     private RecurringOrderTemplate requireManageable(UUID id) {
         RecurringOrderTemplate template = require(id);
         requireReadVisible(template, id);
-        authorization.require(SalesPermission.MANAGE_TEMPLATES,
-                ScopeRef.organization(template.getOrganizationId()));
+        authorization.require(SalesPermission.MANAGE_TEMPLATES, ScopeRef.location(template.getLocationId()));
         return template;
     }
 
@@ -359,10 +357,10 @@ public class RecurringOrderTemplateService {
 
     /** Out of scope reads exactly like nonexistent (rule 16), and the denial is audited. */
     private void requireReadVisible(RecurringOrderTemplate template, UUID id) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(template.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.location(template.getLocationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(RECURRING_ORDER_TEMPLATE_NOT_FOUND, "recurring order template", id);
         }
@@ -382,8 +380,7 @@ public class RecurringOrderTemplateService {
     private List<RecurringOrderTemplateResponse> toResponses(List<RecurringOrderTemplate> page) {
         SalesLabels.Request request = labels.request();
         for (RecurringOrderTemplate template : page) {
-            request.branch(template.getBranchId()).warehouse(template.getWarehouseId())
-                    .customer(template.getCustomerId());
+            request.location(template.getLocationId()).customer(template.getCustomerId());
             template.getSlots().forEach(slot -> request.product(slot.getProductId()).uom(slot.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
@@ -396,8 +393,8 @@ public class RecurringOrderTemplateService {
             }).toList();
             CustomerSummary customer = names.customer(template.getCustomerId());
             return new RecurringOrderTemplateResponse(template.getId(), template.getOrganizationId(),
-                    template.getBranchId(), names.branch(template.getBranchId()).code(), template.getWarehouseId(),
-                    names.warehouse(template.getWarehouseId()).code(), template.getCustomerId(), customer.code(),
+                    template.getLocationId(), names.location(template.getLocationId()).code(),
+                    template.getCustomerId(), customer.code(),
                     customer.name(), template.getEveryNWeeks(), template.getStartsOn(), template.getEndsOn(),
                     template.getStatus(), template.getMemo(), slots, template.getCreatedAt(),
                     template.getUpdatedAt(), template.getVersion());

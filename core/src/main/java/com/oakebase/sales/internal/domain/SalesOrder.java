@@ -57,11 +57,15 @@ public class SalesOrder extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
 
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    /**
+     * The org unit that answered for the location when this document was recorded - stamped, never looked up
+     * later (core plan 25, rule 19), so a reorganization changes only documents recorded afterwards.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
@@ -96,11 +100,11 @@ public class SalesOrder extends AuditableEntity {
     protected SalesOrder() {
     }
 
-    private SalesOrder(UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
+    private SalesOrder(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId,
                        UUID sourceTemplateId, String orderNo, Instant occurredAt, String memo) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
-        this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.sourceTemplateId = sourceTemplateId;
         this.orderNo = Objects.requireNonNull(orderNo, "orderNo");
@@ -108,7 +112,7 @@ public class SalesOrder extends AuditableEntity {
         this.memo = memo;
     }
 
-    public static SalesOrder record(UUID organizationId, UUID branchId, UUID warehouseId,
+    public static SalesOrder record(UUID organizationId, UUID locationId, UUID orgUnitId,
                                     UUID customerId, UUID sourceTemplateId, String orderNo,
                                     Instant occurredAt, String memo,
                                     List<SalesOrderLineSpec> lineSpecs) {
@@ -116,7 +120,7 @@ public class SalesOrder extends AuditableEntity {
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a sales order needs at least one line");
         }
-        SalesOrder order = new SalesOrder(organizationId, branchId, warehouseId, customerId,
+        SalesOrder order = new SalesOrder(organizationId, locationId, orgUnitId, customerId,
                 sourceTemplateId, orderNo, occurredAt, memo);
         int lineNo = 1;
         for (SalesOrderLineSpec spec : lineSpecs) {
@@ -130,11 +134,11 @@ public class SalesOrder extends AuditableEntity {
      * because the price is the one in force on the delivery date, and a draft is often prepared the
      * day before. {@link #confirm()} refuses while any line is still unpriced.
      */
-    public static SalesOrder prepare(UUID organizationId, UUID branchId, UUID warehouseId,
+    public static SalesOrder prepare(UUID organizationId, UUID locationId, UUID orgUnitId,
                                      UUID customerId, UUID templateId, LocalDate scheduledFor,
                                      String orderNo, Instant occurredAt, String memo,
                                      List<SalesOrderLineSpec> lineSpecs) {
-        SalesOrder order = record(organizationId, branchId, warehouseId, customerId,
+        SalesOrder order = record(organizationId, locationId, orgUnitId, customerId,
                 Objects.requireNonNull(templateId, "templateId"), orderNo, occurredAt, memo, lineSpecs);
         order.scheduledFor = Objects.requireNonNull(scheduledFor, "scheduledFor");
         return order;
@@ -293,12 +297,13 @@ public class SalesOrder extends AuditableEntity {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    /** {@code null} when no org unit answered for the location at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public UUID getCustomerId() {

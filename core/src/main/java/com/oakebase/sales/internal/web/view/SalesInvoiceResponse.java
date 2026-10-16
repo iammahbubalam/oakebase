@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record SalesInvoiceResponse(
-        UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID customerId, Code customerCode,
+        UUID id, UUID organizationId, UUID locationId, Code locationCode, @Nullable UUID orgUnitId, UUID customerId,
+        Code customerCode,
         String customerName, String invoiceNo,
         Instant occurredAt, @Nullable String memo, Instant createdAt, PaymentStatus paymentStatus,
         BigDecimal amountOutstanding, List<SalesInvoiceLineResponse> lines) {

@@ -20,7 +20,6 @@ public record AuditEntryView(
         String action,
         String entityType,
         @Nullable UUID entityId,
-        @Nullable UUID branchId,
         @Nullable String correlationId,
         @Nullable String reason) {
 }

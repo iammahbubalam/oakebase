@@ -94,10 +94,13 @@ public enum SalesError implements ErrorCode {
             "A quick sale names its buyer by customerId or by newCustomer — exactly one of the two."),
     QUICK_SALE_NOTHING_TO_PAY("SALES.QUICK_SALE_NOTHING_TO_PAY", Problem.VALIDATION,
             "amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay."),
-    WAREHOUSE_INACTIVE("SALES.WAREHOUSE_INACTIVE", Problem.CONFLICT,
-            "The warehouse does not exist, is archived, or belongs to another organization."),
-    BRANCH_INACTIVE("SALES.BRANCH_INACTIVE", Problem.CONFLICT,
-            "The branch does not exist, is archived, or belongs to another organization."),
+    LOCATION_INACTIVE("SALES.LOCATION_INACTIVE", Problem.CONFLICT,
+            "The location does not exist, is archived, or belongs to another organization."),
+    LOCATION_CANNOT_SELL("SALES.LOCATION_CANNOT_SELL", Problem.CONFLICT,
+            "This location is not set up to sell, so it cannot take a new order or a quick sale. Switch on "
+                    + "\"sells\" for the location - a manager of its parent location or org unit can - or "
+                    + "sell from another location. Deliveries, invoices and receipts of an order that already "
+                    + "exists are not affected."),
     PRODUCT_INACTIVE("SALES.PRODUCT_INACTIVE", Problem.CONFLICT,
             "The product does not exist, is archived, or belongs to another organization."),
     REQUIRED_ACCOUNT_NOT_CONFIGURED("SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED", Problem.CONFLICT,

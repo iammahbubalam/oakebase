@@ -1,9 +1,11 @@
 -- Inventory — the stock ledger core. Plan: docs/plans/09-inventory.md
 --
 -- Two tables carry real invariants (stock_movement, stock_balance) and one is master-data-shaped
--- (batch). No FK from any of them to organization.warehouse or catalog.product — cross-module,
--- plain uuid, no constraint (rule 4). Existence, the negative-stock flag and the batch-tracked
--- flag are validated in the service through WarehouseQuery/ProductQuery.
+-- (batch). The ledger is keyed by a LOCATION: the id of an organization.location (core plan 25) — a
+-- store, a warehouse, a back room: where stock physically is. No FK from any of them to organization.location
+-- or catalog.product — cross-module, plain uuid, no constraint (rule 4); the
+-- two id spaces never collide (UUIDv7). Existence, the negative-stock flag and the batch-tracked flag
+-- are validated in the service through LocationQuery/ProductQuery.
 
 CREATE SCHEMA IF NOT EXISTS inventory;  -- already declared in V1; CREATE TABLE targets it directly
 
@@ -48,10 +50,14 @@ CREATE INDEX batch_product_expiry_idx ON inventory.batch (product_id, expires_on
 CREATE TABLE inventory.stock_movement
 (
     id              uuid PRIMARY KEY      DEFAULT uuidv7(),
-    warehouse_id    uuid          NOT NULL,
+    location_id     uuid          NOT NULL,   -- an organization.location id
+    -- The org unit that answered for the location when this was posted (its effective org unit, core plan 25):
+    -- stamped, never looked up later, so a reorganization changes the future and not this row (rule 19). NULL
+    -- for a company that uses no org units.
+    org_unit_id     uuid,
     product_id      uuid          NOT NULL,
     -- Never NULL: an untracked product's movements carry the nil-uuid sentinel, exactly as
-    -- stock_balance does, so a replay GROUP BY (warehouse_id, product_id, batch_id) joins the two
+    -- stock_balance does, so a replay GROUP BY (location_id, product_id, batch_id) joins the two
     -- tables cleanly (test 2). The application only ever writes the sentinel; the DEFAULT is here
     -- so a raw SQL insert cannot break that join by leaving it null.
     batch_id        uuid          NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
@@ -82,24 +88,31 @@ CREATE TABLE inventory.stock_movement
         movement_type NOT IN ('ADJUSTMENT_IN', 'ADJUSTMENT_OUT') OR reason_code IS NOT NULL),
     -- The fixed vocabulary itself, and which half of it belongs to which direction. RECOUNT and
     -- OTHER are the two reasons a count can go either way; everything else is one-directional.
+    -- TRANSIT_LOSS is written by a transfer's receiving, never chosen by a person: what was
+    -- dispatched but did not arrive, taken out of the in-transit location citing the transfer.
     CONSTRAINT stock_movement_reason_code_valid CHECK (reason_code IS NULL OR reason_code IN (
         'WASTAGE', 'DAMAGE', 'PROCESS_LOSS', 'EXPIRY', 'THEFT',
-        'OPENING_BALANCE', 'CUSTOMER_RETURN', 'RECOUNT', 'OTHER')),
+        'OPENING_BALANCE', 'CUSTOMER_RETURN', 'RECOUNT', 'TRANSIT_LOSS', 'OTHER')),
     CONSTRAINT stock_movement_reason_code_matches_direction CHECK (
         reason_code IS NULL OR
         (movement_type = 'ADJUSTMENT_OUT' AND reason_code IN
-            ('WASTAGE', 'DAMAGE', 'PROCESS_LOSS', 'EXPIRY', 'THEFT', 'RECOUNT', 'OTHER')) OR
+            ('WASTAGE', 'DAMAGE', 'PROCESS_LOSS', 'EXPIRY', 'THEFT', 'RECOUNT', 'TRANSIT_LOSS', 'OTHER')) OR
         (movement_type = 'ADJUSTMENT_IN' AND reason_code IN
             ('OPENING_BALANCE', 'CUSTOMER_RETURN', 'RECOUNT', 'OTHER')))
 );
 
 CREATE INDEX stock_movement_ledger_idx
-    ON inventory.stock_movement (warehouse_id, product_id, occurred_at);
--- The GET /movements page: filtered by warehouse, ordered by business time then id as tiebreak,
+    ON inventory.stock_movement (location_id, product_id, occurred_at);
+-- (no org_unit index: nothing reads movements by org unit yet; the column is what cannot be added later. Add the
+-- index with the report that needs it.)
+-- CREATE INDEX stock_movement_org_unit_idx ON inventory.stock_movement (org_unit_id, occurred_at DESC)
+--     WHERE org_unit_id IS NOT NULL;
+
+-- The GET /movements page: filtered by location, ordered by business time then id as tiebreak,
 -- walked as a keyset (occurred_at, id) < (?, ?). Distinct from the ledger index above, whose
--- product_id in the middle a warehouse-only page cannot skip past.
+-- product_id in the middle a stock-point-only page cannot skip past.
 CREATE INDEX stock_movement_page_idx
-    ON inventory.stock_movement (warehouse_id, occurred_at DESC, id DESC);
+    ON inventory.stock_movement (location_id, occurred_at DESC, id DESC);
 CREATE INDEX stock_movement_source_doc_idx
     ON inventory.stock_movement (source_doc_type, source_doc_id);
 -- Serves "total wastage value this quarter" and similar. Partial: most movements have no
@@ -117,7 +130,7 @@ EXECUTE FUNCTION platform.forbid_mutation();
 -- ---------------------------------------------------------------- stock_balance
 --
 -- Derived, rebuildable by replaying stock_movement (spec §8.2 — test 2 is exactly this claim).
--- Composite PK, not a uuidv7 id: this row's identity IS the (warehouse, product, batch) triple.
+-- Composite PK, not a uuidv7 id: this row's identity IS the (location, product, batch) triple.
 -- batch_id defaults to the nil uuid, never NULL, for an untracked product — NULL in a primary key
 -- does not give the uniqueness this table needs (spec §7.3's own stated reason). quantity_reserved
 -- defaults to and stays 0 in this slice; the column exists now so the next plan's reservations
@@ -125,7 +138,7 @@ EXECUTE FUNCTION platform.forbid_mutation();
 
 CREATE TABLE inventory.stock_balance
 (
-    warehouse_id      uuid          NOT NULL,
+    location_id       uuid          NOT NULL,   -- an organization.location id
     product_id        uuid          NOT NULL,
     batch_id          uuid          NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     quantity_on_hand  numeric(19, 6) NOT NULL DEFAULT 0,
@@ -135,23 +148,47 @@ CREATE TABLE inventory.stock_balance
         GENERATED ALWAYS AS (round(quantity_on_hand * avg_unit_cost, 4)) STORED,
     version           bigint        NOT NULL DEFAULT 0,
 
-    PRIMARY KEY (warehouse_id, product_id, batch_id),
+    PRIMARY KEY (location_id, product_id, batch_id),
     CONSTRAINT stock_balance_reserved_not_negative CHECK (quantity_reserved >= 0),
     -- Reserved never exceeds the stock actually available to reserve against. GREATEST(…, 0) is
-    -- load-bearing, not cosmetic: a warehouse with allow_negative_stock = true legitimately drives
+    -- load-bearing, not cosmetic: a location with allow_negative_stock = true legitimately drives
     -- quantity_on_hand below zero, and a plain `quantity_reserved <= quantity_on_hand` would then
-    -- read `0 <= -5` and reject the write — turning the per-warehouse negative-stock policy into a
+    -- read `0 <= -5` and reject the write — turning the per-stock-point negative-stock policy into a
     -- policy nothing can actually use. On-hand going negative is still NOT enforced here: that
-    -- needs organization.warehouse's flag, a different module's schema a CHECK cannot reach.
+    -- needs the location's flag (inventory.location_setting), a different module's schema a CHECK cannot reach.
     -- Single-layer, in StockBalance.issue().
     CONSTRAINT stock_balance_reserved_not_exceeding_on_hand
         CHECK (quantity_reserved <= GREATEST(quantity_on_hand, 0)),
     CONSTRAINT stock_balance_avg_cost_not_negative CHECK (avg_unit_cost >= 0)
 );
 
--- On-hand of one product across every warehouse — the query a sales availability check and a
+-- On-hand of one product across every location — the query a sales availability check and a
 -- reorder report will both need. No caller yet: it lands with StockAvailabilityQuery's
--- cross-warehouse method, which arrives with sales (Phase 5). Kept now rather than added later
+-- cross-stock-point method, which arrives with sales (Phase 5). Kept now rather than added later
 -- because spec §7.4 names it and a partial index over only in-stock rows costs almost nothing.
 CREATE INDEX stock_balance_available_idx
     ON inventory.stock_balance (product_id) WHERE quantity_on_hand > 0;
+
+-- ---------------------------------------------------------------- location_setting
+--
+-- What inventory decides per location, kept in inventory's own schema (core plan 25): organization stays
+-- small, and every later module (sales, POS, production) keeps its own per-location settings the same way.
+-- A location with no row has the defaults: today only "negative stock is not allowed". The id is the
+-- organization.location id, a plain uuid with no constraint (cross-module, rule 4).
+
+CREATE TABLE inventory.location_setting
+(
+    location_id          uuid PRIMARY KEY,
+    allow_negative_stock boolean     NOT NULL DEFAULT false,
+
+    created_at           timestamptz NOT NULL DEFAULT now(),
+    created_by           uuid,
+    updated_at           timestamptz NOT NULL DEFAULT now(),
+    updated_by           uuid,
+    version              bigint      NOT NULL DEFAULT 0
+);
+
+COMMENT ON COLUMN inventory.location_setting.allow_negative_stock IS
+    'Default deny: an issue that would drive on-hand below zero is rejected by the StockBalance aggregate. '
+        'A collection point receiving before the paperwork catches up may be switched to allow it.';
+

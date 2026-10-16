@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits; definition-of-done re-run **GO — plan 17 done with recorded gaps** (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
-| Next action | **Plan 21 built (2026-10-11): the six shared-board threads F-001…F-006 are answered** and contract thread B-001 asks the web app to run `pnpm gen:api`. Backend has nothing queued; the next work arrives as board threads. Read `docs/shared/BOARD.md` first. (Plans 18, 19 and 21 are complete.) |
-| Last updated | 2026-09-26 |
+| Next action | **Plan 25 is built end to end (slices 0, 25a–25f) and audited; waiting for the owner to review, run the hand-checks and make the one commit.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
+| Last updated | 2026-10-15 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
-| Build | `./mvnw clean verify` (whole project, from `clean`) — **406 unit + 900 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-10-11 after plan 21. |
+| Build | `./mvnw clean verify` (whole project, from `clean`) — **432 unit + 1065 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-10-15 after slice 25f of plan 25 and its four audits (was 422 + 946 after plan 23). |
 
 Spec: `docs/core/architecture/02-architecture-specification.md` · Rules: `CLAUDE.md`
 
@@ -2081,6 +2081,280 @@ the owner decided two policy questions the module-auditor raised. Everything is 
   adjust permission — the owner's decision, and audit-logged. **Plan 17 is done, with recorded gaps.**
 
 **Verified:** full `./mvnw clean verify` green — 389 unit + 807 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped.
+
+### 2026-10-12 → 2026-10-14 — plan 23: branches hold stock and are the only sellers; transfers; stock points
+
+Owner's decision (O-001), after rejecting a merged `location` table: **`branch` and `warehouse` stay two
+separate tables, siblings under the organization, not connected.** A branch is the front store: it holds its own
+stock and is the *only* selling point. A warehouse is a storing point (main, cold storage, manufacturing wing…)
+and never sells. A **stock point** is just the word for "a branch or a warehouse" — not a table; it is read through
+`organization.StockPointQuery`. The stock ledger, balances, reservations, transfers and availability are keyed by
+stock-point id. Full design, rules R1–R9 and the scope matrix are in `docs/core/plans/23-stock-points.md`; what
+shipped and what was decided while building is its §18.
+
+**Built (slices 23a–23f):** schema edited in place into `V1`/`V2`/`V3`/`V9`/`V11`/`V13`/`V14` plus one new file
+`V17__stock_transfer.sql` (see the correction below); `StockPointQuery`/`StockPointView`; `GET /stock-points`,
+`GET /inventory/availability`; the `StockTransfer` document (request → dispatch → receive, reject, cancel) through
+a per-organization system "In transit" warehouse, a shortage on receipt written off as `TRANSIT_LOSS`, the instant
+`POST /inventory/transfers` routed through the same aggregate; sales documents name a **branch only** (no warehouse
+field, no stock-point column) and every `SALES.*` permission is now checked at the document's branch; purchasing
+receipts and direct purchases take a `stockPointId` (warehouse or branch) and **no purchasing document names a
+branch**; the `RETAIL` warehouse type is gone; demo company rebuilt (`scripts/demo/load_demo.py`).
+
+**Correction (2026-10-14) — migrations.** The first build of plan 23 added five forward-only migrations
+(`V19`–`V23`) with renames, back-fills and a permission copy. That broke the project's standing pre-launch
+convention (decision log 2026-08-27 and 2026-09-03: nothing is deployed, so change the table where it is defined) and
+the owner had already said so; the five files were deleted and their content folded into the module files, with no
+data step of any kind. The convention is now written in `CLAUDE.md` (Conventions → Migrations) and the
+implementation guide §5. Consequences: applied checksums changed, so every local database is rebuilt; `ls
+target/classes/db/migration` can keep deleted files until a `clean`. The same pass found the schema still
+described the old "a warehouse can sell" model, so `V2`'s design comment was rewritten and the sales tables lost
+their warehouse column.
+
+**Spec deviations (raised in the plan, recorded here):** (1) a branch holds stock — reverses the spec's "a branch may
+keep a small store" and the `V2` rationale; (2) warehouses cannot sell — reverses the documented "MAIN … sellable
+direct to a walk-in customer", and `RETAIL` warehouses can no longer be created; (3) transfers are documents with an
+in-transit place — lifts spec §8.6 "no in-transit state in V1" using the remedy it names. Decisions taken while
+building: see plan 23 §18 (picker/availability live in `inventory`; `INVENTORY.TRANSFER` retired into three
+permissions; invoice and deliveries must share a branch; pooled in-transit cost).
+
+**Authorization (the owner asked for this to be checked per role):** `SalesBranchAccessIT` and
+`PurchasingStockPointAccessIT` run super admin, organization admin, a branch manager at A and at B, a cashier, a
+reader, a warehouse-only user, a user with no role and another organization's admin through the same calls: acting
+outside your scope is 403, reading outside it is 404 with the unknown-id code (rule 16), a warehouse role sells
+nothing. Each service-level scope check was mutation-checked (organization scope instead of branch scope, dropped
+organization match, dropped permission) and the matching test goes red.
+
+**Hand check against a live app** on a throwaway database (dropped afterwards; the dev databases were untouched):
+the rewritten demo loader ran, a rerun created nothing, trial balance 0.0000, the stock ledger replays to the
+balances with 0 mismatches, a transfer exists in each of its five states, and over HTTP a shop manager sold at
+their own branch (201), was refused at the wholesale branch and at a warehouse id (403), a storekeeper could not
+sell (403), and each user saw only their own branch's orders and transfers.
+
+**Contract:** `docs/shared/threads/B-002-plan-23-stock-points.md` (breaking by design; the web app regenerates its
+client). O-001 is ANSWERED. Plan 22's migrations will be edited in place too.
+
+**Verified:** full `./mvnw clean verify` green — 422 unit + 946 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped (re-run from `clean` after the schema fold and the transfer fixes). Along the way it failed once on a test that had gone stale with the calendar, not on this work: `DeliveryApiIT.fefoSplitProducesMultipleDeliveryLines` hard-coded a batch expiry of 2026-10-15, and a confirmed order holds stock for 3 days and skips batches expiring inside the hold, so it broke on 2026-10-14. Its batch dates are now relative to today.
+
+**Audit + roadmap (plan 24, 2026-10-14):** the transfer feature was audited; four defects fixed (a receipt could be
+dated before its dispatch; only the last actor was kept; no aggregate unit tests; no test that reserved stock cannot be
+transferred away) and nine gaps recorded for the owner. The review found one **P0 bug in the books**: stock adjustments
+(opening balances, wastage, transit loss…) post no journal entry, so the GL inventory account and the stock ledger
+diverge — measured 32,504 vs 1,853,114 on the demo company. Fixing it needs the module-map arrow `inventory →
+accounting` (owner approval); recorded in `BACKLOG.md`.
+
+**Not yet done:** `module-auditor`, `definition-of-done-auditor` and `migration-safety-auditor` were launched on
+2026-10-12 and all three died on the account's weekly rate limit before reporting (the retries were stopped when
+the schema changed under them). They run again on the final code; their findings go in a follow-up entry. The
+stock-transfer audit and the industry-grade review are plan 24, waiting on the owner. Nothing is committed or
+pushed (the owner does that).
+
+### 2026-10-15 — plan 25: locations and org units replace branch and warehouse (approved; slice 0 done)
+
+The owner chose, after comparing SAP, Odoo, Business Central and NetSuite, **one location identity with separate trees
+for the legal company, who is responsible, and where things physically are** — and asked for it to be the most
+robust form, since it must serve a distributor, a manufacturer, a retail chain, a furniture shop, a software company
+and a real-estate company. Plan: `docs/core/plans/25-location-and-org-unit-model.md` (approved 2026-10-15, revision 2).
+Contract: `docs/shared/threads/B-003-location-and-org-unit-model.md` — the frontend is paused on stock-point / branch /
+warehouse work and adopts once, at the end.
+
+**Decisions:** (1) `organization.branch` and `.warehouse` become `location` (a tree, a business-defined `location_type`,
+capabilities `HOLD_STOCK` / `SELL` / `RECEIVE`) and `org_unit` (an optional tree; `kind` is a free label, no
+`unit_type` table). (2) Scopes `ORGANIZATION | ORG_UNIT | LOCATION`, a grant covers everything under it; one reach
+helper replaces three exact-match list filters. (3) Two keys — capability then permission. (4) Stamp, don't look up —
+documents, `journal_line` and `stock_movement` carry `location_id` + `org_unit_id`. (5) **Structure changes need
+authority over the container and are audited**; the tree is protected by a database trigger, a depth cap, `UNION`
+in every recursive query and a per-organization advisory lock. (6) `/branches`, `/warehouses`, `/stock-points`
+removed now; inventory keeps its own picker `GET /inventory/locations`. (7) Org units optional, creatable with a location
+(`newOrgUnit`). (8) The stock-adjustment → general-ledger fix (plan 24 P0) stays a separate, later plan.
+
+**Spec deviations (raised in the plan, recorded here):** (1) spec §4.4 / §5 / §12 describe branch + warehouse; they are
+replaced by location + org unit and updated slice by slice. (2) **A sixth way modules connect**, `LocationArchiveGuard`
+— a contract in `platform/api/guard` implemented by inventory and sales and collected by organization, the same
+inverted shape as `ScopeHierarchy`; it pays the "archive must refuse while stock exists" TODO that has sat in
+`WarehouseService` since Phase 1. (3) CLAUDE.md "cost centres" deferral is narrowed to *cost-centre reporting*: the
+org-unit tag on journal lines is carried.
+
+**Audit that shaped it:** a third-party review of the first draft (principal engineer, data engineer, senior engineer,
+product designer; each claim checked in code) found five critical holes — tree loops hanging the authorization
+path, privilege escalation through structure edits, a transfer-picker regression, an un-stampable append-only
+`stock_movement`, the carried-forward archive-with-stock hole — and fifteen smaller ones; all are in the plan
+(§2 there). Rule changes: `CLAUDE.md` and `AGENTS.md` gain rules 18–21 (`[plan 25]`), the module map, rule 12, nine-tests
+#6 and the do-not list; `AGENTS.md` was re-synced (it had drifted: old rule 13, no migrations row). The seven auditor
+agent definitions lost "multi-branch"; their `warehouseId` examples and the guide / spec / DoD sweeps happen with the
+slices that change the code (25b, 25f).
+
+**Slices:** 0 docs and rules (**done**) · 25a organization model alongside the old tables (**done**, below) · 25b the switch with every
+rename, old code deleted (**done**, below) · 25c inventory behavior (**done**, below) · 25d accounting tags (**done**, below) · 25e sales and purchasing behavior (**done**, below) · 25f demo,
+docs sweep, final contract, audits. Each stops for the owner. Nothing is committed: by the owner's rule (2026-10-15) the uncommitted plan-23 files stay as they are and
+there is **one final commit after the whole of plan 25 is implemented**.
+
+**Slice 25a — built 2026-10-15 (additive; nothing existing changed on the wire except two new scope values).**
+`V2`/`V3`/`V4` edited in place: `location_type` (+ default capabilities), `org_unit`, `location`
+(+ capabilities), composite same-organization FKs, two tree triggers (no loop, no chain deeper than 32), seeded
+system types and MAIN's `SYS-TRANSIT` location, scope CHECK widened to `ORG_UNIT` / `LOCATION`. Code: aggregates
+`Location`, `OrgUnit`, `LocationType`, the pure `ContainerPolicy`, the three services (organization lock, container
+authority, audit as the last step after the flush), `LocationQuery` / `OrgUnitQuery` / `LocationReachQuery`,
+`OrganizationScopeHierarchy` for the two new scopes, `CurrentUser.scopesHolding`, `RoleAssignmentService` for the new
+scopes, `OrganizationService.create` making the transit location, endpoints `/locations`, `/org-units`,
+`/location-types`. **Tests +23 unit, +113 integration:** `LocationRulesTest`; `LocationDatabaseIT` (raw SQL, test 7
+style); `LocationPublishedApiIT` (raw-SQL-seeded, every published method); `ReachEqualsHasIT` (40 random trees);
+`ContainerAuthorityIT` (rule 21, test 6, 19 cases); `LocationTreeConcurrencyIT` (test 4); `LocationApiIT`,
+`OrgUnitApiIT`, `LocationTypeApiIT`; `LocationQueryCountIT` (flat statement counts); role assignment at the new
+scopes in `IdentityApiIT`. **Mutation-checked** (each turned a test red, then restored): the reach rule "a unit does
+not enter a sub-location with a unit of its own", the current-container check, the destination-container check,
+the advisory lock. **Hand-checked** against a running app on a throwaway database (dropped afterwards; dev
+databases untouched): an area manager sees the store and its back room and gets 404 on the DC; a store manager
+renames the store (200) but cannot move it, retype it or switch `SELL` off (403); the same change by the admin
+works (200); a raw-SQL loop is refused by the database; the structure audit trail is written.
+**Deviations from the plan, recorded:** (1) the lists are plain lists bounded by the domain (like branches and
+warehouses before them), not cursor pages - their filters do not fit a keyset; (2) one code `LOCATION_TYPE.NOT_FOUND`
+(not also `LOCATION.TYPE_NOT_FOUND`); (3) a type code is at most 20 characters (the `Code` value type); (4) the
+authority-first rule gives 403 for a destination the caller cannot manage and 404 only for what they cannot see -
+never a hint whether an id exists. **Known and left for 25b:** two unused imports in `InventoryService` (plan-23
+code that 25b rewrites); the module-auditor / definition-of-done audits run at 25f as planned.
+
+**Slice 25b — the switch, built 2026-10-15 (breaking on purpose; the web app is paused, B-003).** Every consumer
+moved from branch / warehouse / stock point to locations *with the final names*: `V1`–`V17` edited in place
+(`stock_point_id` / `branch_id` → `location_id`, `audit_log.branch_id` dropped, the `branch` and `warehouse` tables and
+the seeded transit warehouse gone, scope CHECK now `ORGANIZATION | ORG_UNIT | LOCATION`); `ScopeType` and `ScopeRef`
+lose BRANCH / WAREHOUSE; `BranchQuery`, `WarehouseQuery`, `StockPointQuery`, `StockPointView`, `WarehouseType`,
+`StockPointKind` and every `/branches`, `/warehouses`, `/stock-points` class and endpoint deleted. Inventory has
+`InventoryLocations` (replaces `StockPointAccess`: the same "requesters see every place" rule, now through one reach
+query) and the picker `GET /inventory/locations`; purchasing `PurchasingLocations`; sales and accounting use
+`LocationQuery`. `allow_negative_stock` moved out of organization into `inventory.location_setting` (the table and
+the read path are here, the endpoint to change it is 25c). `LocationQuery` gained `findAllById` and `findByOrganization`.
+The demo loader (`scripts/demo/load_demo.py`) now builds two regions, an area, three shops (one created together with
+its own org unit), warehouses, a back room and a regional manager whose single grant covers the whole Dhaka region.
+**Verified:** `./mvnw clean verify` green, 432 unit + 1020 integration tests; the owner's grep gate
+(`BranchQuery|WarehouseQuery|StockPointQuery|stock_point|stockPoint|ScopeRef.(branch|warehouse)`) is empty across
+`core/src`, `scripts` and `docs/core/api`. Tests: branch / warehouse / stock-point specific classes were deleted
+(`BranchIsolationIT`, `WarehouseIsolationIT`, `StockPointIT`, `ListScopeQueryCountIT`) because the 25a classes cover
+them; the access matrices were ported (`SalesLocationAccessIT`, `PurchasingLocationAccessIT`,
+`InventoryLocationAccessIT`, `LocationScopedReadIT`); 102 raw-SQL fixtures were rewritten by script onto
+`TestIdentities.locationOf`. **Deviations recorded:** (1) the "a warehouse cannot sell" tests are gone - that rule is
+now a capability (`SELL`), enforced from 25e; (2) a stock-ledger journal entry is now tagged with the receiving
+location whether it is a shop or a warehouse (it was a shop only); (3) `StockTransferIT.datesRunForward` was flaky
+by itself (sent nanoseconds, stored microseconds) and now truncates.
+
+**Slice 25c — inventory behavior, built 2026-10-15.** (1) `HOLD_STOCK` is checked on **arrival only**: a positive
+adjustment and a transfer's destination (at request, send and dispatch) are refused with 409
+`INVENTORY.LOCATION_CANNOT_HOLD_STOCK`, whose message names the location and the fix; stock can always leave, so
+switching the capability off never strands what is there, and the transit location (which holds stock) is
+unaffected. The inventory picker `GET /inventory/locations` now lists only active `HOLD_STOCK` locations. (2) Every
+`stock_movement` is **stamped** with the location's effective org unit at post time (own unit, else nearest
+ancestor's, else null); a reorganization changes only rows posted afterwards (rule 19). Views carry `orgUnitId`.
+(3) `GET|PUT /inventory/locations/{locationId}/settings` - today `allowNegativeStock`, default and safe answer
+false. Read needs `INVENTORY.READ` at the location; **change needs the new `INVENTORY.SETTINGS_MANAGE` at the
+location's container**, not at the location (rule 21: a store's own manager cannot give himself the right to drive
+stock negative). `If-Match` works from the first call: no row reads as version 0, the first save is version 1
+(`insert ... on conflict do nothing` decides a race), and the audit entry `INVENTORY.LOCATION_SETTING_CHANGED` is
+written only when the value really changed. (4) `InventoryLocationArchiveGuard` implements the new
+`platform/api/guard/LocationArchiveGuard`: stock on hand, an active reservation or an open (REQUESTED/DISPATCHED)
+transfer each block `POST /locations/{id}/archive` with 409 `LOCATION.IN_USE`, naming every blocker - this closes
+the "archive must refuse while stock exists" TODO `WarehouseService` carried since Phase 1. **Guide changes:** the
+sixth way modules connect is now written down (guide §2.6, `internal/guard` row in guide §1 and DoD §1).
+**Tests:** `LocationBehaviorIT` (+10, raw-SQL-seeded tree): the arrival matrix, drain after switch-off, transit,
+picker, the stamp across a reorganization (own, inherited, none), the settings lifecycle with 428/412 and audit,
+the negative-stock effect, container authority (own manager 403, container manager 200, unrelated 404), and the
+archive guard for stock, reservation and open transfer. **Mutation checks, both red then restored:** `requireCanHold`
+made a no-op (3 tests fail); the settings authority moved from the container to the location (1 test fails).
+
+**Slice 25d — accounting tags, built 2026-10-15.** The ledger dimension lives on the **lines**: `journal_line` lost the
+reserved `cost_center_id` and gained `location_id` and `org_unit_id` (both nullable, indexed with `account_id`);
+`journal_entry.location_id` is gone, so profit by shop and cost by region are one `GROUP BY` over lines. `V10` edited in
+place. `JournalCommand(organizationId, locationId, orgUnitId, ...)`: the posting engine validates the location (same
+organization, active, not the transit location -> `ACCOUNTING.LOCATION_NOT_FOUND`) and any named org unit (same
+organization, active -> `ACCOUNTING.ORG_UNIT_NOT_FOUND`) **before** stamping an append-only row, derives the org unit
+from the location's effective unit when none is named, and stamps every line. A named org unit wins - so a caller that
+holds its source document's own stamp (slice 25e passes the invoice's and delivery's) is not re-derived from today's
+tree. A reversal copies each original line's tags, so a reversed sale nets to zero in the shop's column. Manual
+journals accept optional `locationId` / `orgUnitId`; the list takes `?locationId` and `?orgUnitId`, the latter
+meaning the unit and everything beneath it (`OrgUnitQuery.subtreeIds`, a new published read - accounting never
+touches organization tables, rule 4). `JournalEntryView` lost `locationId`; `JournalLineView` has `locationId` and
+`orgUnitId` instead of `costCenterId`; `JournalLineCommand` / `JournalLineRequest` lost `costCenterId`. Callers in
+sales and purchasing pass `null` for the org unit for now (their documents get the stamp in 25e).
+**Tests:** `JournalTagsIT` (+9): stamping, derivation, explicit unit wins, absent tags stay absent, "old lines keep
+the org unit they were posted with" after a reorganization, reversal copy, refused locations (unknown, foreign,
+archived, transit) and org units (unknown, foreign, archived) with nothing written, list filters including the subtree,
+and profit by org unit as one GROUP BY. `JournalEntryRulesTest` asserts the mirror keeps tags; `LocationPublishedApiIT`
+covers `subtreeIds`; `JournalEntryListIT` and `PurchasingLocationAccessIT` moved their raw SQL to the line-level tag.
+**Mutation checks, red then restored:** the reversal stopped copying tags and the org-unit derivation removed (5 tests fail).
+
+**Slice 25e — sales and purchasing behavior, built 2026-10-15.** (1) **Capabilities:** `SELL` is checked when a sale
+*starts* - a new order, a quick sale, a delivery-template save and a prepared draft - as 409 `SALES.LOCATION_CANNOT_SELL`;
+`RECEIVE` when goods arrive - a goods receipt or direct purchase - as 409 `PURCHASING.LOCATION_CANNOT_RECEIVE`. Both
+messages name the location and the fix. They are *not* asked again for what follows from an existing document (confirm,
+deliver, invoice, receipt, reversal), so switching a capability off never strands anything already taken. (2) **Stamps:**
+`org_unit_id` on `sales_order`, `delivery`, `sales_invoice`, `customer_receipt`, `goods_receipt`, `direct_purchase`
+(`V13`/`V14` in place), stamped from the location's effective org unit when *that document* is recorded; a reversal copies
+its original's stamp. Every journal command now passes the document's own stamp, so a posting made after a
+reorganization follows the document, not today's tree. Responses carry `orgUnitId`. (3) **List reach** (the real payoff):
+the six document lists (`sales-orders`, `deliveries`, `sales-invoices`, `customer-receipts`, `goods-receipts`,
+`direct-purchases`) now cover **every location the caller's READ reaches** through `LocationReachQuery` - one query for
+the page - instead of requiring organization-wide READ when no location is named. A regional manager lists the whole
+region with no `locationId`; `?locationId` and the new `?orgUnitId` (the unit and everything beneath it, matched against
+the stamp) only narrow, and a place outside the reach is an empty page (rule 16). Shared by `DocumentKeyset.places` in
+platform; `SalesListPlaces` and `PurchasingLocations.listConditions` apply it per module. **Behaviour change recorded:**
+a location-scoped reader who names no location used to get an empty page and now gets what their grant reaches (four
+assertions in `LocationScopedReadIT`, `SalesLocationAccessIT`, `PurchasingLocationAccessIT` were updated to say so).
+(4) `sales/internal/guard/SalesLocationArchiveGuard`: open orders (DRAFT, CONFIRMED, PARTIALLY_DELIVERED) and non-archived
+delivery templates block `POST /locations/{id}/archive`. **Tests:** `SalesLocationBehaviorIT` (+8), `PurchasingLocationBehaviorIT`
+(+5): capability refusals and survival of existing documents, stamps through a reorganization (documents, journal lines,
+stock movements), org-unit grant cascade on lists and on direct ids (404 outside, test 6), the filters, and the archive
+guard; test 9 (`PurchaseToSaleEndToEndIT`) now asserts the tags on every document, journal line and stock movement and
+income by org unit as one `GROUP BY`. **Mutation checks, red then restored:** the `SELL` check dropped, the invoice stamp
+removed, and the list reach ignored (13 tests fail between them). **Known and left for 25f:** the `BRANCH` / `WAREHOUSE`
+names that remain in test constants and comments (the grep gate), `OpenApiTruthIT` coverage, query-count budget.
+
+**Slice 25f — wrap-up and the four audits, built 2026-10-15.** Demo loader extended (a head office that holds no stock; the
+central warehouse also selling to businesses; a sales-desk user at it), run end to end on a throwaway database and dropped:
+income by location and org unit is one `GROUP BY`; the regional manager lists the whole region with no location named;
+head office refuses stock; the central warehouse refuses archive naming its blockers and refuses a sale once `SELL` is switched
+off. Final contract posted in B-003 (the web may now adopt once). `OpenApiTruthIT` covers transfers, settings and availability;
+`SalesListQueryCountIT` proves the reach list costs the same statements for 3 orders as for 30. Docs sweep: guide §2.6, DoD, spec,
+BACKLOG, agent definitions; the old-model grep gate is empty (remaining hits are ordinary words). Rules 18–21 now carry the tag
+of what really enforces them.
+
+**The four audits (`module-auditor`, `definition-of-done-auditor`, `migration-safety-auditor`, `database-design-auditor`) —
+every finding verified against the code; what held was fixed, the rest is recorded below.**
+*Fixed, each with a test that fails without the fix:* (1) **critical** - a sub-location's own manager could hand it to ANY org unit
+(with a parent location the container is the parent, so changing only `operatedByOrgUnitId` passed both container checks): the
+org unit is now a dimension of authority of its own on create and update (`ContainerAuthorityIT`); (2) **high** - a store manager
+could re-enable `SELL`/`RECEIVE` the region had switched off by creating or editing a *child*: granting a child what its parent
+lacks now needs authority over the parent's container, and the same for enabling negative stock through a back room
+(`ContainerAuthorityIT`, `LocationBehaviorIT`); (3) **high** - archive was read-check-write against stock arrivals, orders and
+transfers: archive now takes the location row exclusively before it asks the guards, and every command that makes a location
+"in use" holds it shared (`LocationQuery.holdActive`); proven deterministically and by a 15-round race (`LocationArchiveRaceIT`;
+red when the lock is removed); (4) the sales guard also blocks while goods were delivered but not yet invoiced (an invoice must name
+its delivery's active location); (5) `HOLD_STOCK` is decided where an arrival is decided (post, positive adjustment, transfer
+open/dispatch), no longer when a dispatched transfer is received or a delivery is reversed (new `StockLedger.returnToStock`) -
+switching it off never strands goods already on the road; (6) a reversal's stock movement keeps its original document's org unit
+(`PostMovementCommand.orgUnitId`); (7) organization archive takes the structure lock; (8) the tree triggers now also measure the
+subtree being moved, take the same advisory lock the service takes, and fire only when the parent changes; (9) `ORG_UNIT.CREATED`
+audit is written after the location that created it is flushed; (10) location-type denied reads are audited; (11) cross-company
+probe on create closed (parent checked before the code); (12) `GET /inventory/availability` no longer validates the product for a
+caller who sees nothing; (13) `UpdateLocationCommand` rejects null capabilities. *Schema, edited in place:* `journal_line.occurred_at`
+(filled by trigger from its entry, so it cannot drift, and cannot be added later to an append-only table) with the tag indexes
+re-shaped around it; place indexes on the six document tables and the transfer list; three exact duplicate indexes and the unused
+`stock_movement` org-unit index dropped (re-add with the report that reads it); a partial index and a delivery index for the archive
+guard. *Recorded, not done (measured at a 300-branch chain, irrelevant at today's size):* document lists filtered by a *set* of
+locations (`= ANY(reach)`) still filter row by row - the planner keeps the org-wide list index; the fix is a per-location
+`LATERAL` page in `DocumentKeyset.page` (store user measured 18.5k buffers -> 52) and is its own small plan; the same shape
+applies to the journal list's tag filter and to `stock_balance_available_idx` / transfer list binding `uuid[]`. Accepted limits:
+`journal_entry` stays an unpartitioned table (its inbound foreign keys lack the partition key), `journal_line` and `stock_movement`
+are the partition candidates (spec §7.4); `stock_transfer` carries no org-unit stamp (mutable, additive later) and `audit_log` carries
+entity ids instead of a place (it is not a fact table); `LocationView.containerOf` stays in `api/view` because `LocationSettingService`
+(another module) needs the same rule; org-unit error codes `ORG_UNIT.INACTIVE` (was `PARENT_INACTIVE`) and
+`ORG_UNIT.ORGANIZATION_INACTIVE` differ from the plan's list. **Mode-2 note from the migration audit (for the day the system launches):**
+about ten things in plan 25 would need a real migration against a populated database - keep warehouse/branch ids as location ids,
+copy `allow_negative_stock` into `inventory.location_setting`, remap role-assignment scopes, create the transit location for every
+organization, backfill tags under a narrow exception to the append-only guard, expand/contract the renames, build the new indexes
+`CONCURRENTLY` - all recorded in the audit and not needed while edit-in-place holds. **The owner should confirm that
+`oakebase_prod` holds nothing to keep:** edited migrations change checksums, so a database that already applied them will not boot.
+**Owner hand-checks still to run by hand:** 25b (a quick sale and a transfer over curl; `\dt organization.*`), 25c (switch
+`HOLD_STOCK` off at the DC; archive a location with stock), 25d (the `GROUP BY` over `journal_line`), 25e (`SELL` on/off at the DC),
+25f (`make demo` on a rebuilt database).
 
 ---
 

@@ -59,6 +59,7 @@ command interface and its parameter type are one contract, not two kinds of thin
 | `internal/permission` | one enum + one `@Component` catalog | permission checks |
 | `internal/persistence` | repository interfaces | business rules; `@Transactional` |
 | `internal/security` | implementations of `platform.api.security` contracts | `@Transactional` (delegate to a service instead) |
+| `internal/guard` | implementations of `platform.api.guard` contracts — a read-only answer about this module's own data, given to another module's command | writes; `@Transactional`; authorization |
 | `internal/service` | application services — one command, one method, one transaction | SPI adapters; utilities; policy classes |
 | `internal/listener` | event handlers — idempotent, keyed on event id (rule 13) | anything that enforces an invariant (rule 2) |
 | `internal/job` | scheduled sweeps and pollers | a business rule; jobs orchestrate, services decide |
@@ -89,15 +90,15 @@ not a contract anyone may call.
 
 ## 2. How a module connects to the rest
 
-There are exactly **five** ways. If you find yourself wanting a sixth, that is the moment to stop
-and write it down in a plan rather than invent one.
+There are exactly **six** ways. If you find yourself wanting a seventh, that is the moment to stop
+and write it down in a plan rather than invent one. (The sixth, §2.6, was written down by plan 25.)
 
 ### 2.1 Calling another module — `api/query` and `api/command`
 
 ```java
-// inventory needs to know a warehouse exists
-private final WarehouseQuery warehouses;   // organization/api/query
-warehouses.existsAndActive(warehouseId);
+// inventory needs to know a location exists
+private final LocationQuery locations;     // organization/api/query
+locations.findById(locationId).filter(l -> l.status().isActive());
 ```
 
 A write is the same shape, and runs inside the caller's transaction so it can fail the command:
@@ -112,7 +113,7 @@ Down the dependency matrix only (spec §5.2). No cycles. The boundary test prove
 
 **`api/query` methods do not authorize. The calling module does.** They are a module-to-module
 contract, invoked on behalf of a caller the other module has already checked. `identity` calls
-`BranchQuery.existsAndActive` to validate a scope — requiring branch permissions there would mean
+`LocationQuery.findById` to validate a scope — requiring location permissions there would mean
 the authorization system needed permission to perform authorization. Where one method serves both a
 controller and the published contract, **split it**: a guarded `listFor(...)` for the controller,
 the unguarded published one for modules.
@@ -142,7 +143,7 @@ module's check. `PermissionCatalogTest` is the guard.
 ### 2.3 Checking permissions — `AuthorizationService`
 
 ```java
-authorization.require(InventoryPermission.ADJUST, ScopeRef.warehouse(warehouseId));
+authorization.require(InventoryPermission.ADJUST, ScopeRef.location(locationId));
 ```
 
 **At the application service, never the controller.** Scheduled jobs, event handlers and import
@@ -188,6 +189,20 @@ publishes nothing. Spec §11.1 classifies the audit log as an async side effect;
 synchronously here for exactly this reason, because the entries that matter most describe requests
 that were refused. See §6.1.
 
+### 2.6 Letting a module veto another's command — `platform/api/guard`
+
+Some commands are decided by one module but blocked by facts only others own: `organization` archives a
+location, yet only `inventory` knows it still holds stock and only `sales` knows it has open orders. The
+dependency may not point from `organization` up to them (rule 4), and an event cannot enforce it (rule 2).
+So `platform/api/guard` publishes a one-method contract — `LocationArchiveGuard.blockersOf(locationId)`
+returns human sentences, empty when nothing blocks — the owner of the command collects every
+implementation through Spring (`ObjectProvider<LocationArchiveGuard>`), and each module that knows
+something implements it in its own `internal/guard`. It is the same inverted shape as `ScopeHierarchy`
+(§2.4), but for a *yes/no with reasons* rather than a lookup. A guard reads inside the caller's
+transaction, never writes, never authorizes, and never throws: it answers, the command refuses
+(`LOCATION.IN_USE`, naming the blockers). Add a guard contract per command that needs one; do not
+generalize.
+
 ---
 
 ## 3. The principles, and what each one is actually protecting
@@ -198,7 +213,7 @@ that were refused. See §6.1.
 | Ledgers are append-only, enforced by trigger | A correction that erases what it corrected |
 | One command = one service method = one transaction | Half-applied business operations |
 | Rich aggregates, not anemic ones | Rules scattered across transaction scripts, then duplicated |
-| Authorization = permission **and** scope | Cross-branch data leaks — the specific hazard of this system |
+| Authorization = permission **and** scope | Cross-location data leaks — the specific hazard of this system |
 | Entities never leave a controller | Lazy-loading in the serialiser; accidental field exposure |
 | One `DomainException`, many `ErrorCode`s | Half the failures having codes and half not |
 | Every mutable aggregate root has `@Version` | Lost updates |
@@ -226,10 +241,14 @@ code comment, a boundary test over a review note, a measured query count over an
 ## 5. While you write it — the order that works
 
 1. **Migration.** Constraints included, not "added later". A `CHECK` written now is free; one
-   written after there is data is a data-cleaning exercise. Name it
-   `V<n>__<module>_<what>.sql` and run `ls core/src/main/resources/db/migration/` before choosing `n` —
-   all modules share one version namespace, and Flyway fails on a duplicate. Gaps are fine: there is
-   no `V4`, because that change was folded into `V2` before anything had run in production.
+   written after there is data is a data-cleaning exercise. **Before launch, change an existing table by
+   editing its module's migration in place** — as if it had always been that way: no `ALTER`, no rename,
+   no backfill (nothing is deployed, so there is no data to carry). A new file is only for something
+   genuinely new (a new module, a new feature's own tables); name it `V<n>__<what>.sql` and run
+   `ls core/src/main/resources/db/migration/` before choosing `n` — all modules share one version
+   namespace, and Flyway fails on a duplicate. Gaps are fine: there is no `V4`, because that change was
+   folded into `V2` before anything had run in production. Local databases are rebuilt after an
+   in-place edit (the checksum changes).
 2. **Aggregate**, with the rules as methods. No service yet.
 3. **Unit tests for the aggregate.** Before the persistence, before the endpoint. `Account` shipped
    with none, and its lockout logic — the security core of that module — was uncovered until an

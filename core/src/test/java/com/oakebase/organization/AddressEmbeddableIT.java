@@ -1,7 +1,7 @@
 package com.oakebase.organization;
 
-import com.oakebase.organization.internal.domain.Branch;
-import com.oakebase.organization.internal.persistence.BranchRepository;
+import com.oakebase.organization.internal.domain.Location;
+import com.oakebase.organization.internal.persistence.LocationRepository;
 import com.oakebase.shared.Address;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,12 +34,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AddressEmbeddableIT extends AbstractIntegrationTest {
 
     @Autowired
-    private BranchRepository branches;
+    private LocationRepository locations;
 
     @Autowired
     private JdbcTemplate jdbc;
 
     private UUID organizationId;
+    private UUID storeType;
 
     @BeforeEach
     void seedOrganization() {
@@ -48,6 +50,13 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
                 VALUES (?, 'Address Probe Co')
                 RETURNING id
                 """, UUID.class, UniqueCode.of("AP"));
+        storeType = jdbc.queryForObject(
+                "SELECT id FROM organization.location_type WHERE code = 'STORE' AND organization_id IS NULL", UUID.class);
+    }
+
+    /** A location of the system STORE type, carrying only what these tests are about: its address. */
+    private Location aLocation(String code, String name, Address address) {
+        return Location.create(organizationId, Code.of(code), name, null, storeType, null, Set.of(), address, null, null);
     }
 
     @Test
@@ -56,11 +65,9 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
         Address address = new Address(
                 "12 Gulshan Avenue", "Level 4", "Dhaka", "Dhaka", "1212", "BD");
 
-        Branch saved = branches.saveAndFlush(
-                Branch.create(organizationId, Code.of("DHK"), "Dhaka Branch", address,
-                        "+8801700000000", "dhaka@example.com"));
+        Location saved = locations.saveAndFlush(aLocation("DHK", "Dhaka Location", address));
 
-        Branch loaded = branches.findById(saved.getId()).orElseThrow();
+        Location loaded = locations.findById(saved.getId()).orElseThrow();
 
         assertThat(loaded.getAddress()).isEqualTo(address);
         assertThat(loaded.getAddress().line1()).isEqualTo("12 Gulshan Avenue");
@@ -70,16 +77,14 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("maps to six real columns, not a blob")
     void mapsToDiscreteColumns() {
-        Branch saved = branches.saveAndFlush(Branch.create(
-                organizationId, Code.of("CTG"), "Chittagong Branch",
-                Address.of("Agrabad C/A", "Chittagong", "Chittagong", "4100"),
-                null, null));
+        Location saved = locations.saveAndFlush(aLocation("CTG", "Chittagong Location",
+                Address.of("Agrabad C/A", "Chittagong", "Chittagong", "4100")));
 
         // Queried column by column: if Hibernate had serialised the record, these would not exist.
         var row = jdbc.queryForMap("""
                 SELECT address_line1, address_line2, address_city,
                        address_district, address_postal_code, address_country
-                FROM organization.branch WHERE id = ?
+                FROM organization.location WHERE id = ?
                 """, saved.getId());
 
         assertThat(row.get("address_line1")).isEqualTo("Agrabad C/A");
@@ -95,18 +100,18 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
     void normalisesOnRead() {
         // Written behind the aggregate's back, deliberately un-normalised whitespace.
         //
-        // Note what is NOT tested here: a lowercase country code. The branch_country_valid CHECK
+        // Note what is NOT tested here: a lowercase country code. The location_country_valid CHECK
         // rejects one outright, so the database guarantees the invariant and Java never has to
         // repair it. Upper-casing is still done on construction and is covered by AddressTest,
         // which needs no container.
         UUID id = jdbc.queryForObject("""
-                INSERT INTO organization.branch
-                    (organization_id, code, name, address_line1, address_city, address_country)
-                VALUES (?, 'SYL', 'Sylhet Branch', '  99 Zindabazar  ', '   ', 'BD')
+                INSERT INTO organization.location
+                    (organization_id, location_type_id, code, name, address_line1, address_city, address_country)
+                VALUES (?, ?, 'SYL', 'Sylhet Location', '  99 Zindabazar  ', '   ', 'BD')
                 RETURNING id
-                """, UUID.class, organizationId);
+                """, UUID.class, organizationId, storeType);
 
-        Branch loaded = branches.findById(id).orElseThrow();
+        Location loaded = locations.findById(id).orElseThrow();
 
         assertThat(loaded.getAddress().line1()).isEqualTo("99 Zindabazar");  // trimmed
         assertThat(loaded.getAddress().city()).isNull();                    // blank became null
@@ -117,19 +122,18 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
     @DisplayName("the database refuses a country code that is not ISO alpha-2 uppercase")
     void countryCodeIsConstrained() {
         assertThatThrownBy(() -> jdbc.update("""
-                INSERT INTO organization.branch (organization_id, code, name, address_country)
-                VALUES (?, 'BAD', 'Bad Country Branch', 'bd')
-                """, organizationId))
-                .hasMessageContaining("branch_country_valid");
+                INSERT INTO organization.location (organization_id, location_type_id, code, name, address_country)
+                VALUES (?, ?, 'BAD', 'Bad Country Location', 'bd')
+                """, organizationId, storeType))
+                .hasMessageContaining("location_country_valid");
     }
 
     @Test
     @DisplayName("an empty address stays empty and writes nulls")
     void emptyAddress() {
-        Branch saved = branches.saveAndFlush(Branch.create(
-                organizationId, Code.of("NUL"), "No Address Branch", Address.empty(), null, null));
+        Location saved = locations.saveAndFlush(aLocation("NUL", "No Address Location", Address.empty()));
 
-        Branch loaded = branches.findById(saved.getId()).orElseThrow();
+        Location loaded = locations.findById(saved.getId()).orElseThrow();
 
         // Hibernate returns null for an all-null embeddable rather than an empty instance.
         // Callers must tolerate that, which is why the aggregate normalises null to Address.empty().
@@ -137,7 +141,7 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
 
         Integer nonNullColumns = jdbc.queryForObject("""
                 SELECT (address_line1 IS NOT NULL)::int + (address_city IS NOT NULL)::int
-                FROM organization.branch WHERE id = ?
+                FROM organization.location WHERE id = ?
                 """, Integer.class, saved.getId());
         assertThat(nonNullColumns).isZero();
     }
@@ -145,8 +149,7 @@ class AddressEmbeddableIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("the aggregate persists its own invariants")
     void aggregateBasics() {
-        Branch saved = branches.saveAndFlush(Branch.create(
-                organizationId, Code.of("low"), "Lowercase Code Branch", null, null, null));
+        Location saved = locations.saveAndFlush(aLocation("low", "Lowercase Code Location", null));
 
         assertThat(saved.getCode()).isEqualTo(Code.of("LOW"));            // normalised on the way in
         assertThat(saved.getStatus()).isEqualTo(LifecycleStatus.ACTIVE);

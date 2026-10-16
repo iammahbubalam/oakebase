@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public record RecordSalesInvoiceRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
+        @NotNull UUID locationId,
         @NotNull UUID customerId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
@@ -24,7 +24,7 @@ public record RecordSalesInvoiceRequest(
                 .map(line -> new SalesInvoiceLineCommand(line.deliveryLineId(), line.quantity(),
                         line.unitPrice()))
                 .toList();
-        return new RecordSalesInvoiceCommand(organizationId, branchId, customerId, occurredAt, memo,
+        return new RecordSalesInvoiceCommand(organizationId, locationId, customerId, occurredAt, memo,
                 lineCommands);
     }
 }

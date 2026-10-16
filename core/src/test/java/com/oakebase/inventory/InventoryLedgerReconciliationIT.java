@@ -2,6 +2,7 @@ package com.oakebase.inventory;
 
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.internal.service.InventoryService;
+import com.oakebase.inventory.internal.service.StockTransferService;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.internal.service.command.TransferStockCommand;
 import com.oakebase.platform.api.security.PrincipalResolver;
@@ -44,12 +45,16 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
     private InventoryService inventory;
 
     @Autowired
+    private StockTransferService transfers;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
     private List<PrincipalResolver> resolvers;
 
     private UUID organization;
+    private UUID transit;
     private UUID warehouseA;
     private UUID warehouseB;
     private UUID looseProduct;
@@ -70,6 +75,7 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Recon Co') RETURNING id
                 """, UUID.class, unique("CO"));
+        transit = TestIdentities.transitLocation(jdbc, organization);
         warehouseA = warehouse();
         warehouseB = warehouse();
 
@@ -99,10 +105,7 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
     }
 
     private UUID warehouse() {
-        return jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Store') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        return TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
     }
 
     @Test
@@ -119,27 +122,31 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
 
         adjust(warehouseB, looseProduct, null, "1000", "46", AdjustmentReason.OPENING_BALANCE, null);
 
-        inventory.transfer(UUID.randomUUID().toString(), new TransferStockCommand(
+        transfers.transfer(UUID.randomUUID().toString(), new TransferStockCommand(
                 looseProduct, null, new BigDecimal("250"), warehouseB, warehouseA, null));
 
         // Replay: SUM(quantity) per triple, from the ledger alone — scoped to the ids this test
         // seeded, so a raw movement another class committed to the shared container cannot make
         // the assertion pass or fail for a reason this test did not set up.
         List<Map<String, Object>> replayed = jdbc.queryForList("""
-                SELECT warehouse_id, product_id, batch_id, SUM(quantity) AS total
+                SELECT location_id, product_id, batch_id, SUM(quantity) AS total
                 FROM inventory.stock_movement
-                WHERE warehouse_id IN (?, ?)
-                GROUP BY warehouse_id, product_id, batch_id
-                """, warehouseA, warehouseB);
+                WHERE location_id IN (?, ?, ?)
+                GROUP BY location_id, product_id, batch_id
+                """, warehouseA, warehouseB, transit);
 
         assertThat(replayed).isNotEmpty();
+        // The instant transfer went out through the in-transit warehouse and came back out of it: the
+        // ledger replays to nothing there, and so does its balance.
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(quantity_on_hand), 0) FROM inventory.stock_balance WHERE location_id = ?",
+                BigDecimal.class, transit)).isEqualByComparingTo("0");
         for (Map<String, Object> row : replayed) {
             BigDecimal replayedTotal = (BigDecimal) row.get("total");
             BigDecimal stored = jdbc.queryForObject("""
                     SELECT quantity_on_hand FROM inventory.stock_balance
-                    WHERE warehouse_id = ? AND product_id = ? AND batch_id = ?
+                    WHERE location_id = ? AND product_id = ? AND batch_id = ?
                     """, BigDecimal.class,
-                    row.get("warehouse_id"), row.get("product_id"), row.get("batch_id"));
+                    row.get("location_id"), row.get("product_id"), row.get("batch_id"));
 
             assertThat(stored)
                     .as("balance for %s must equal its replayed ledger sum", row)
@@ -150,10 +157,10 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
         // matching ledger history.
         Integer orphanBalances = jdbc.queryForObject("""
                 SELECT count(*) FROM inventory.stock_balance b
-                WHERE b.warehouse_id IN (?, ?)
+                WHERE b.location_id IN (?, ?)
                   AND NOT EXISTS (
                     SELECT 1 FROM inventory.stock_movement m
-                    WHERE m.warehouse_id = b.warehouse_id
+                    WHERE m.location_id = b.location_id
                       AND m.product_id = b.product_id
                       AND m.batch_id = b.batch_id)
                 """, Integer.class, warehouseA, warehouseB);

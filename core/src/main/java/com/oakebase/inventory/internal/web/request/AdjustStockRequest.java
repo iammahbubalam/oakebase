@@ -21,7 +21,7 @@ import java.util.UUID;
  * @param reasonCode required, and must belong to the direction {@code quantity}'s sign implies.
  */
 public record AdjustStockRequest(
-        @NotNull UUID warehouseId,
+        @NotNull UUID locationId,
         @NotNull UUID productId,
         UUID batchId,
         @NotNull BigDecimal quantity,

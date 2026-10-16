@@ -87,8 +87,8 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         org = id(send(post("/api/v1/organizations"), """
                 {"code":"%s","name":"Buy Co"}""".formatted(unique("BUY"))), "id");
-        UUID branch = insert("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, 'HQ', 'HQ')", org);
-        UUID warehouse = insert("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'MAIN', 'Main')", org);
+        UUID location = TestIdentities.locationOf(jdbc, "STORE", org, "HQ", "HQ", null, false);
+        UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
         uomCode = unique("L");
         UUID uom = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", uomCode);
         productCode = unique("MILK");
@@ -98,43 +98,43 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         dairy = insert("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, 'DAIRY', 'Dairy Coop')", org);
 
         order = send(post("/api/v1/purchase-orders").header("Idempotency-Key", key()), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","supplierId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitCost":50.0000}]}"""
-                .formatted(org, branch, farm, at(0), product, uom));
+                .formatted(org, farm, at(0), product, uom));
         String orderId = order.get("id").stringValue();
         MvcResult approved = mvc.perform(post("/api/v1/purchase-orders/" + orderId + "/approve")
                 .header(HttpHeaders.AUTHORIZATION, bearer).header("Idempotency-Key", key())).andReturn();
         assertThat(approved.getResponse().getStatus()).isEqualTo(200);
         receipt = send(post("/api/v1/goods-receipts").header("Idempotency-Key", key()), """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"%s",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"%s",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":10,"unitCost":50.0000}]}"""
                 .formatted(orderId, warehouse, at(0), order.get("lines").get(0).get("id").stringValue(), uom));
         invoice = send(post("/api/v1/supplier-invoices").header("Idempotency-Key", key()), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"%s","dueDate":"%s","occurredAt":"%s",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":10,"unitCost":50.0000}]}"""
-                .formatted(org, branch, farm, unique("BILL"), at(1).substring(0, 10), at(1).substring(0, 10), at(1),
+                .formatted(org, farm, unique("BILL"), at(1).substring(0, 10), at(1).substring(0, 10), at(1),
                         receipt.get("lines").get(0).get("id").stringValue()));
-        invoicePayment = pay(branch, farm, "200.0000", "SUPPLIER_INVOICE", invoice, at(2));
-        unpaidPurchase = directPurchase(branch, warehouse, dairy, product, uom, "4", at(3));
-        paidPurchase = directPurchase(branch, warehouse, farm, product, uom, "2", at(4));
-        purchasePayment = pay(branch, farm, "50.0000", "DIRECT_PURCHASE", paidPurchase, at(5));
+        invoicePayment = pay(location, farm, "200.0000", "SUPPLIER_INVOICE", invoice, at(2));
+        unpaidPurchase = directPurchase(location, warehouse, dairy, product, uom, "4", at(3));
+        paidPurchase = directPurchase(location, warehouse, farm, product, uom, "2", at(4));
+        purchasePayment = pay(location, farm, "50.0000", "DIRECT_PURCHASE", paidPurchase, at(5));
     }
 
-    private JsonNode directPurchase(UUID branch, UUID warehouse, UUID supplier, UUID product, UUID uom,
+    private JsonNode directPurchase(UUID location, UUID warehouse, UUID supplier, UUID product, UUID uom,
                                     String quantity, String when) throws Exception {
         return send(post("/api/v1/direct-purchases").header("Idempotency-Key", key()), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitCost":25.0000}]}"""
-                .formatted(org, branch, warehouse, supplier, when, product, uom, quantity));
+                .formatted(org, warehouse, supplier, when, product, uom, quantity));
     }
 
-    private JsonNode pay(UUID branch, UUID supplier, String amount, String type, JsonNode document, String when)
+    private JsonNode pay(UUID location, UUID supplier, String amount, String type, JsonNode document, String when)
             throws Exception {
         return send(post("/api/v1/supplier-payments").header("Idempotency-Key", key()), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":%s,"paymentMethod":"CASH",
+                {"organizationId":"%s","supplierId":"%s","amount":%s,"paymentMethod":"CASH",
                  "occurredAt":"%s","paidDocumentType":"%s","paidDocumentId":"%s"}"""
-                .formatted(org, branch, supplier, amount, when, type, document.get("id").stringValue()));
+                .formatted(org, supplier, amount, when, type, document.get("id").stringValue()));
     }
 
     // ---------------------------------------------------------------- helpers
@@ -204,7 +204,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         assertThat(ids(receipts)).containsExactly(idOf(receipt));
         JsonNode first = receipts.getFirst();
         assertThat(first.get("supplierName").stringValue()).isEqualTo("Green Farm");
-        assertThat(first.get("warehouseCode").stringValue()).isEqualTo("MAIN");
+        assertThat(first.get("location").get("code").stringValue()).isEqualTo("MAIN");
         assertThat(first.get("lines").get(0).get("productCode").stringValue()).isEqualTo(productCode);
         assertThat(first.get("lines").get(0).get("uomCode").stringValue()).isEqualTo(uomCode);
 
@@ -215,14 +215,14 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("goods receipts say how much is billed and whether anything is left to invoice; the list filters on it (shared board F-006)")
     void receiptsCarryInvoiceStatus() throws Exception {
-        UUID branch = jdbc.queryForObject("SELECT id FROM organization.branch WHERE organization_id = ?", UUID.class, org);
-        UUID warehouse = jdbc.queryForObject("SELECT id FROM organization.warehouse WHERE organization_id = ?", UUID.class, org);
+        UUID location = jdbc.queryForObject("SELECT id FROM organization.location WHERE organization_id = ? AND code = 'HQ'", UUID.class, org);
+        UUID warehouse = jdbc.queryForObject("SELECT id FROM organization.location WHERE organization_id = ? AND code = 'MAIN'", UUID.class, org);
         UUID product = jdbc.queryForObject("SELECT id FROM catalog.product WHERE organization_id = ?", UUID.class, org);
         UUID uom = jdbc.queryForObject("SELECT base_uom_id FROM catalog.product WHERE id = ?", UUID.class, product);
         JsonNode po = send(post("/api/v1/purchase-orders").header("Idempotency-Key", key()), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","supplierId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":9,"unitCost":50.0000}]}"""
-                .formatted(org, branch, farm, at(5), product, uom));
+                .formatted(org, farm, at(5), product, uom));
         String poId = po.get("id").stringValue();
         String poLine = po.get("lines").get(0).get("id").stringValue();
         mvc.perform(post("/api/v1/purchase-orders/" + poId + "/approve").header(HttpHeaders.AUTHORIZATION, bearer)
@@ -233,20 +233,20 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
         JsonNode reversal = send(post("/api/v1/goods-receipts/" + idOf(reversed) + "/reverse").header("Idempotency-Key", key()),
                 "{\"occurredAt\":\"%s\"}".formatted(at(9)));
         send(post("/api/v1/supplier-invoices").header("Idempotency-Key", key()), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"%s","dueDate":"%s","occurredAt":"%s",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":3,"unitCost":50.0000}]}"""
-                .formatted(org, branch, farm, unique("BILL"), at(10).substring(0, 10), at(10).substring(0, 10), at(10),
+                .formatted(org, farm, unique("BILL"), at(10).substring(0, 10), at(10).substring(0, 10), at(10),
                         part.get("lines").get(0).get("id").stringValue()));
 
         // A reversed receipt, and the reversal itself, can never be billed (as on the sales side).
         for (JsonNode unbillable : List.of(reversed, reversal)) {
             MvcResult refused = mvc.perform(post("/api/v1/supplier-invoices").header(HttpHeaders.AUTHORIZATION, bearer)
                     .header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON).content("""
-                    {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                    {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                      "invoiceDate":"%s","dueDate":"%s","occurredAt":"%s",
                      "lines":[{"goodsReceiptLineId":"%s","quantity":2,"unitCost":50.0000}]}"""
-                    .formatted(org, branch, farm, unique("BILL"), at(10).substring(0, 10), at(10).substring(0, 10), at(10),
+                    .formatted(org, farm, unique("BILL"), at(10).substring(0, 10), at(10).substring(0, 10), at(10),
                             unbillable.get("lines").get(0).get("id").stringValue()))).andReturn();
             assertThat(refused.getResponse().getStatus()).isEqualTo(409);
             assertThat(json.readTree(refused.getResponse().getContentAsString()).get("code").stringValue())
@@ -274,7 +274,7 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
 
     private JsonNode receive(String poId, String poLine, UUID warehouse, UUID uom, int quantity, int hour) throws Exception {
         return send(post("/api/v1/goods-receipts").header("Idempotency-Key", key()), """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"%s",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"%s",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":%d,"unitCost":50.0000}]}"""
                 .formatted(poId, warehouse, at(hour), poLine, uom, quantity));
     }

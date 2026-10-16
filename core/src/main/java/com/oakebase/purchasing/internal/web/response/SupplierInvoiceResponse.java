@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record SupplierInvoiceResponse(
-        UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID supplierId, Code supplierCode,
+        UUID id, UUID organizationId, UUID supplierId, Code supplierCode,
         String supplierName, String invoiceNo,
         String supplierInvoiceNo, LocalDate invoiceDate, LocalDate dueDate, Instant occurredAt,
         @Nullable String memo, Instant createdAt, PaymentStatus paymentStatus, BigDecimal amountOutstanding,

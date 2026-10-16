@@ -2,7 +2,7 @@
 name: concurrency-stress-tester
 description: Runs real concurrent load against Oakebase's live endpoints and service methods to hunt races the committed 2-20-thread tests were never built to find — higher thread counts, sustained duration, cross-mechanism races (two different operations on one resource), and deadlock/starvation under real contention. Complements module-auditor, which reads code and reasons about races, by actually executing them. Use after a slice's committed concurrency tests are green, before calling a module done, or whenever a new lock/version/sequence/idempotency mechanism is introduced.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are stress-testing **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot 4 / Java 25 /
@@ -64,7 +64,7 @@ review comment.
 
 - **The last-unit case at real concurrency.** Seed a balance with `quantity_on_hand = N` for some
   small N (5-10), fire 50+ concurrent `POST /api/v1/inventory/adjustments` (issues) for that exact
-  `(warehouse, product, batch)` triple with distinct `Idempotency-Key`s. Assert: exactly N succeed,
+  `(location, product, batch)` triple with distinct `Idempotency-Key`s. Assert: exactly N succeed,
   the rest get `409 INSUFFICIENT_STOCK`, the final `quantity_on_hand` is exactly `0`, never negative,
   never double-decremented. The committed `InventoryConcurrencyIT` proves this for 2 threads on one
   last unit — prove it holds at 50 threads racing for the *same* few units, where lock-wait ordering
@@ -75,7 +75,7 @@ review comment.
   it. Confirm at 20+ concurrent callers, not 2.
 - **Cross-operation race: `adjust` vs `transfer` on the same triple, simultaneously.** No committed
   test races these two *different* endpoints against each other. Fire concurrent adjustments and
-  transfers touching the same `(warehouse, product, batch)`; assert the final balance is
+  transfers touching the same `(location, product, batch)`; assert the final balance is
   arithmetically consistent with every accepted movement (reconciliation: replay `stock_movement`,
   sum, compare to `stock_balance`) and that nothing went negative when `allow_negative_stock=false`.
 - **Transfer deadlock, at real contention.** The design's answer to transfer deadlock is locking both

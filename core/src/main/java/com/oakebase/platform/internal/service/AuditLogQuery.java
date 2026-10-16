@@ -41,7 +41,7 @@ public class AuditLogQuery {
     // hot path, and the existing entity/actor indexes from V1 already serve the common single-filter
     // cases. `id` is UUIDv7 — time-ordered — so "newest first, keyed by id" needs no new index.
     private static final String PAGE_SQL = """
-            SELECT id, occurred_at, actor_id, action, entity_type, entity_id, branch_id,
+            SELECT id, occurred_at, actor_id, action, entity_type, entity_id,
                    correlation_id, reason
             FROM platform.audit_log
             WHERE (CAST(? AS uuid) IS NULL OR id < CAST(? AS uuid))
@@ -99,7 +99,6 @@ public class AuditLogQuery {
                 rs.getString("action"),
                 rs.getString("entity_type"),
                 rs.getObject("entity_id", UUID.class),
-                rs.getObject("branch_id", UUID.class),
                 rs.getString("correlation_id"),
                 rs.getString("reason"));
     }

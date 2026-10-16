@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CurrentUserTest {
 
     private static final UUID ORG = UUID.randomUUID();
-    private static final UUID BRANCH = UUID.randomUUID();
-    private static final UUID WAREHOUSE = UUID.randomUUID();
+    private static final UUID STORE = UUID.randomUUID();
+    private static final UUID DEPOT = UUID.randomUUID();
 
     /** Test-only permissions. Real ones live in the modules that declare them. */
     private enum TestPermission implements Permission {
@@ -53,22 +53,22 @@ class CurrentUserTest {
         @Test
         @DisplayName("an exact scope match, with no ancestors needed")
         void exactScope() {
-            // A warehouse-scoped grant on a warehouse target. The hierarchy is irrelevant here,
+            // A location-scoped grant on a location target. The hierarchy is irrelevant here,
             // which is why an empty ancestor set must still allow it.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE)));
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
                     .isTrue();
         }
 
         @Test
         @DisplayName("a grant at a containing scope")
         void ancestorScope() {
-            // Granted at the organization; acting on a warehouse. The caller has already resolved
-            // the warehouse's ancestors and passed both in.
+            // Granted at the organization; acting on a location. The caller has already resolved
+            // the location's ancestors and passed both in.
             CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE),
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT),
                     Set.of(ScopeRef.organization(ORG)))).isTrue();
         }
 
@@ -76,11 +76,11 @@ class CurrentUserTest {
         @DisplayName("when any one of several grants matches")
         void oneOfSeveral() {
             CurrentUser user = userWith(
-                    Grant.of(TestPermission.READ, ScopeRef.branch(BRANCH)),
-                    Grant.of(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE)),
+                    Grant.of(TestPermission.READ, ScopeRef.location(STORE)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)),
                     Grant.of(TestPermission.POST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
                     .isTrue();
         }
     }
@@ -92,38 +92,38 @@ class CurrentUserTest {
         @Test
         @DisplayName("the right scope with the wrong permission")
         void wrongPermission() {
-            CurrentUser user = userWith(Grant.of(TestPermission.READ, ScopeRef.warehouse(WAREHOUSE)));
+            CurrentUser user = userWith(Grant.of(TestPermission.READ, ScopeRef.location(DEPOT)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
                     .isFalse();
         }
 
         @Test
         @DisplayName("the right permission in the wrong scope")
         void wrongScope() {
-            // The cross-branch leak this whole design exists to prevent.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.branch(BRANCH)));
+            // The cross-location leak this whole design exists to prevent.
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(STORE)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.branch(UUID.randomUUID()), Set.of())).isFalse();
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(UUID.randomUUID()), Set.of())).isFalse();
         }
 
         @Test
         @DisplayName("the same id under a different scope type")
         void scopeTypeIsPartOfIdentity() {
-            // BRANCH:x must never satisfy WAREHOUSE:x. UUIDs make a collision improbable, but the
-            // type belongs to the scope's identity — not to a comment.
+            // ORG_UNIT:x must never satisfy LOCATION:x. UUIDs make a collision improbable, but the
+            // type belongs to the scope's identity - not to a comment.
             UUID shared = UUID.randomUUID();
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.branch(shared)));
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.orgUnit(shared)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(shared), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(shared), Set.of()))
                     .isFalse();
         }
 
         @Test
         @DisplayName("a narrower grant against a wider target")
         void doesNotCascadeUpward() {
-            // Warehouse scope does not confer organization scope. Cascade runs downward only.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE)));
+            // Location scope does not confer organization scope. Cascade runs downward only.
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
 
             assertThat(user.holds(TestPermission.ADJUST, ScopeRef.organization(ORG), Set.of()))
                     .isFalse();
@@ -133,10 +133,10 @@ class CurrentUserTest {
         @DisplayName("a wider grant when the hierarchy resolved nothing")
         void unresolvedAncestorsDeny() {
             // ScopeHierarchy returns no ancestors for a deleted or unknown target. A grant held at
-            // the organization then has no path to the warehouse, and must not reach it.
+            // the organization then has no path to the location, and must not reach it.
             CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE), Set.of()))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
                     .isFalse();
         }
 
@@ -145,7 +145,7 @@ class CurrentUserTest {
         void nullAncestorsDeny() {
             CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.organization(ORG)));
 
-            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE), null))
+            assertThat(user.holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), null))
                     .isFalse();
         }
 
@@ -155,7 +155,7 @@ class CurrentUserTest {
             // The reason target and ancestors are separate parameters. With one combined set, a
             // caller passing only hierarchy.ancestorsOf(target) would silently deny every exact
             // grant, and nothing would say so.
-            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE)));
+            CurrentUser user = userWith(Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
 
             assertThatThrownBy(() -> user.holds(TestPermission.ADJUST, null, Set.of()))
                     .isInstanceOf(NullPointerException.class);
@@ -164,7 +164,7 @@ class CurrentUserTest {
         @Test
         @DisplayName("a user with no grants at all")
         void noGrants() {
-            assertThat(userWith().holds(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE), Set.of()))
+            assertThat(userWith().holds(TestPermission.ADJUST, ScopeRef.location(DEPOT), Set.of()))
                     .isFalse();
         }
 
@@ -218,11 +218,50 @@ class CurrentUserTest {
         @Test
         @DisplayName("the grant set cannot be mutated after construction")
         void grantsAreImmutable() {
-            CurrentUser user = userWith(Grant.of(TestPermission.READ, ScopeRef.branch(BRANCH)));
+            CurrentUser user = userWith(Grant.of(TestPermission.READ, ScopeRef.location(STORE)));
 
             assertThatThrownBy(() -> user.grants()
                     .add(Grant.of(TestPermission.POST, ScopeRef.organization(ORG))))
                     .isInstanceOf(UnsupportedOperationException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("scopesHolding - the input a list gives LocationReachQuery")
+    class ScopesHolding {
+
+        private final UUID unit = UUID.randomUUID();
+        private final UUID location = UUID.randomUUID();
+
+        @Test
+        @DisplayName("returns the scope of every grant of any of the permissions, and no other")
+        void anyOfThePermissions() {
+            CurrentUser user = userWith(
+                    Grant.of(TestPermission.READ, ScopeRef.orgUnit(unit)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.location(location)),
+                    Grant.of(TestPermission.POST, ScopeRef.organization(ORG)));
+
+            assertThat(user.scopesHolding(java.util.List.of(TestPermission.READ, TestPermission.ADJUST)))
+                    .containsExactlyInAnyOrder(ScopeRef.orgUnit(unit), ScopeRef.location(location));
+        }
+
+        @Test
+        @DisplayName("is empty when the caller holds none of them")
+        void none() {
+            CurrentUser user = userWith(Grant.of(TestPermission.POST, ScopeRef.organization(ORG)));
+
+            assertThat(user.scopesHolding(java.util.List.of(TestPermission.READ))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a scope held through two of the permissions appears once")
+        void deduplicated() {
+            CurrentUser user = userWith(
+                    Grant.of(TestPermission.READ, ScopeRef.orgUnit(unit)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.orgUnit(unit)));
+
+            assertThat(user.scopesHolding(java.util.List.of(TestPermission.READ, TestPermission.ADJUST)))
+                    .containsExactly(ScopeRef.orgUnit(unit));
         }
     }
 
@@ -234,9 +273,9 @@ class CurrentUserTest {
         @DisplayName("permissionCodes lists each code once, for the UI")
         void permissionCodes() {
             CurrentUser user = userWith(
-                    Grant.of(TestPermission.READ, ScopeRef.branch(BRANCH)),
-                    Grant.of(TestPermission.READ, ScopeRef.warehouse(WAREHOUSE)),
-                    Grant.of(TestPermission.ADJUST, ScopeRef.warehouse(WAREHOUSE)));
+                    Grant.of(TestPermission.READ, ScopeRef.location(STORE)),
+                    Grant.of(TestPermission.READ, ScopeRef.location(DEPOT)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.location(DEPOT)));
 
             assertThat(user.permissionCodes())
                     .containsExactlyInAnyOrder("INVENTORY.READ", "INVENTORY.ADJUST");

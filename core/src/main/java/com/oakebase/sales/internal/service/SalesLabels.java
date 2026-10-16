@@ -6,10 +6,8 @@ import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.UomSummary;
 import com.oakebase.customer.api.query.CustomerQuery;
 import com.oakebase.customer.api.view.CustomerSummary;
-import com.oakebase.organization.api.query.BranchQuery;
-import com.oakebase.organization.api.query.WarehouseQuery;
-import com.oakebase.organization.api.view.BranchSummary;
-import com.oakebase.organization.api.view.WarehouseSummary;
+import com.oakebase.organization.api.query.LocationQuery;
+import com.oakebase.organization.api.view.LocationRef;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
@@ -32,16 +30,13 @@ class SalesLabels {
     private final CustomerQuery customers;
     private final ProductQuery products;
     private final UomQuery uoms;
-    private final WarehouseQuery warehouses;
-    private final BranchQuery branches;
+    private final LocationQuery locations;
 
-    SalesLabels(CustomerQuery customers, ProductQuery products, UomQuery uoms, WarehouseQuery warehouses,
-                BranchQuery branches) {
+    SalesLabels(CustomerQuery customers, ProductQuery products, UomQuery uoms, LocationQuery locations) {
         this.customers = customers;
         this.products = products;
         this.uoms = uoms;
-        this.warehouses = warehouses;
-        this.branches = branches;
+        this.locations = locations;
     }
 
     Request request() {
@@ -53,8 +48,7 @@ class SalesLabels {
         private final Set<UUID> customerIds = new HashSet<>();
         private final Set<UUID> productIds = new HashSet<>();
         private final Set<UUID> uomIds = new HashSet<>();
-        private final Set<UUID> warehouseIds = new HashSet<>();
-        private final Set<UUID> branchIds = new HashSet<>();
+        private final Set<UUID> locationIds = new HashSet<>();
 
         Request customer(UUID id) {
             customerIds.add(id);
@@ -71,25 +65,19 @@ class SalesLabels {
             return this;
         }
 
-        Request warehouse(UUID id) {
-            warehouseIds.add(id);
-            return this;
-        }
-
-        Request branch(UUID id) {
-            branchIds.add(id);
+        Request location(UUID id) {
+            locationIds.add(id);
             return this;
         }
 
         Labels resolve() {
             return new Labels(customers.summariesOf(customerIds), products.summariesOf(productIds),
-                    uoms.summariesOf(uomIds), warehouses.summariesOf(warehouseIds), branches.summariesOf(branchIds));
+                    uoms.summariesOf(uomIds), locations.refsOf(locationIds));
         }
     }
 
     record Labels(Map<UUID, CustomerSummary> customers, Map<UUID, ProductSummary> products,
-                  Map<UUID, UomSummary> uoms, Map<UUID, WarehouseSummary> warehouses,
-                  Map<UUID, BranchSummary> branches) {
+                  Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations) {
 
         CustomerSummary customer(UUID id) {
             return require(customers, id, "customer");
@@ -103,12 +91,8 @@ class SalesLabels {
             return require(uoms, id, "unit of measure");
         }
 
-        WarehouseSummary warehouse(UUID id) {
-            return require(warehouses, id, "warehouse");
-        }
-
-        BranchSummary branch(UUID id) {
-            return require(branches, id, "branch");
+        LocationRef location(UUID id) {
+            return require(locations, id, "location");
         }
 
         private static <T> T require(Map<UUID, T> found, UUID id, String what) {

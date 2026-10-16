@@ -43,11 +43,15 @@ public class DirectPurchase {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
 
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    /**
+     * The org unit that answered for the location when this document was recorded - stamped, never looked up
+     * later (core plan 25, rule 19), so a reorganization changes only documents recorded afterwards.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "supplier_id", nullable = false, updatable = false)
     private UUID supplierId;
@@ -75,11 +79,11 @@ public class DirectPurchase {
     protected DirectPurchase() {
     }
 
-    private DirectPurchase(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
+    private DirectPurchase(UUID organizationId, UUID locationId, UUID orgUnitId, UUID supplierId,
                            String referenceNo, Instant occurredAt, String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
-        this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.supplierId = Objects.requireNonNull(supplierId, "supplierId");
         this.referenceNo = Objects.requireNonNull(referenceNo, "referenceNo");
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -87,7 +91,7 @@ public class DirectPurchase {
         this.createdBy = createdBy;
     }
 
-    public static DirectPurchase record(UUID organizationId, UUID branchId, UUID warehouseId,
+    public static DirectPurchase record(UUID organizationId, UUID locationId, UUID orgUnitId,
                                         UUID supplierId, String referenceNo, Instant occurredAt,
                                         String memo, UUID createdBy,
                                         List<DirectPurchaseLineSpec> lineSpecs) {
@@ -95,7 +99,7 @@ public class DirectPurchase {
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a direct purchase needs at least one line");
         }
-        DirectPurchase purchase = new DirectPurchase(organizationId, branchId, warehouseId,
+        DirectPurchase purchase = new DirectPurchase(organizationId, locationId, orgUnitId,
                 supplierId, referenceNo, occurredAt, memo, createdBy);
         int lineNo = 1;
         for (DirectPurchaseLineSpec spec : lineSpecs) {
@@ -126,12 +130,13 @@ public class DirectPurchase {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    /** {@code null} when no org unit answered for the location at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public UUID getSupplierId() {

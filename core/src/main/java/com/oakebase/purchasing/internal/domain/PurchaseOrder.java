@@ -49,9 +49,6 @@ public class PurchaseOrder extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
-
     @Column(name = "supplier_id", nullable = false, updatable = false)
     private UUID supplierId;
 
@@ -75,24 +72,23 @@ public class PurchaseOrder extends AuditableEntity {
     protected PurchaseOrder() {
     }
 
-    private PurchaseOrder(UUID organizationId, UUID branchId, UUID supplierId, String poNo,
+    private PurchaseOrder(UUID organizationId, UUID supplierId, String poNo,
                           Instant occurredAt, String memo) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
         this.supplierId = Objects.requireNonNull(supplierId, "supplierId");
         this.poNo = Objects.requireNonNull(poNo, "poNo");
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         this.memo = memo;
     }
 
-    public static PurchaseOrder create(UUID organizationId, UUID branchId, UUID supplierId,
+    public static PurchaseOrder create(UUID organizationId, UUID supplierId,
                                        String poNo, Instant occurredAt, String memo,
                                        List<PurchaseOrderLineSpec> lineSpecs) {
         Objects.requireNonNull(lineSpecs, "lineSpecs");
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a purchase order needs at least one line");
         }
-        PurchaseOrder order = new PurchaseOrder(organizationId, branchId, supplierId, poNo,
+        PurchaseOrder order = new PurchaseOrder(organizationId, supplierId, poNo,
                 occurredAt, memo);
         int lineNo = 1;
         for (PurchaseOrderLineSpec spec : lineSpecs) {
@@ -217,10 +213,6 @@ public class PurchaseOrder extends AuditableEntity {
 
     public UUID getOrganizationId() {
         return organizationId;
-    }
-
-    public UUID getBranchId() {
-        return branchId;
     }
 
     public UUID getSupplierId() {

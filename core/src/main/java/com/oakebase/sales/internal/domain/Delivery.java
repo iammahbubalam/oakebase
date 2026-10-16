@@ -34,11 +34,11 @@ import static com.oakebase.sales.internal.error.SalesError.CANNOT_REVERSE_A_REVE
  * more than once per line the caller requested, when FEFO split that line's hold across more than
  * one batch) using that id, already resolved, as {@code sourceDocId}.
  *
- * <p>{@code customerId}/{@code organizationId}/{@code branchId}/{@code warehouseId} are supplied by
+ * <p>{@code customerId}/{@code organizationId}/{@code locationId} are supplied by
  * the caller ({@code DeliveryService}) already resolved from the locked {@code SalesOrder} — never
  * accepted independently, so a delivery header can never disagree with its own order about who or
- * where it's for; the warehouse in particular must match, since that is where the stock was
- * actually reserved.
+ * where it's for; the location in particular must match, since a location sells from its own stock and
+ * that is where the stock was reserved.
  */
 @Entity
 @Table(name = "delivery", schema = "sales")
@@ -52,11 +52,15 @@ public class Delivery {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
 
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    /**
+     * The org unit that answered for the location when this document was recorded - stamped, never looked up
+     * later (core plan 25, rule 19), so a reorganization changes only documents recorded afterwards.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
@@ -90,12 +94,12 @@ public class Delivery {
     protected Delivery() {
     }
 
-    private Delivery(UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
+    private Delivery(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId,
                      UUID salesOrderId, String deliveryNo, UUID reversalOfId, Instant occurredAt,
                      String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
-        this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.salesOrderId = Objects.requireNonNull(salesOrderId, "salesOrderId");
         this.deliveryNo = Objects.requireNonNull(deliveryNo, "deliveryNo");
@@ -107,10 +111,10 @@ public class Delivery {
 
     /** Header only — no lines yet. The caller flushes immediately to obtain a real {@code id}
      *  before consuming any reservation, then calls {@link #addLine} per actual consumption. */
-    public static Delivery open(UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
+    public static Delivery open(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId,
                                 UUID salesOrderId, String deliveryNo, Instant occurredAt, String memo,
                                 UUID createdBy) {
-        return new Delivery(organizationId, branchId, warehouseId, customerId, salesOrderId,
+        return new Delivery(organizationId, locationId, orgUnitId, customerId, salesOrderId,
                 deliveryNo, null, occurredAt, memo, createdBy);
     }
 
@@ -143,7 +147,7 @@ public class Delivery {
             throw new DomainException(CANNOT_REVERSE_A_REVERSAL,
                     "delivery " + this.deliveryNo + " is itself a reversal and cannot be reversed");
         }
-        Delivery mirror = new Delivery(organizationId, branchId, warehouseId, customerId,
+        Delivery mirror = new Delivery(organizationId, locationId, orgUnitId, customerId,
                 salesOrderId, deliveryNo, id, occurredAt, memo, createdBy);
         int lineNo = 1;
         for (DeliveryLine line : lines) {
@@ -162,12 +166,13 @@ public class Delivery {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    /** {@code null} when no org unit answered for the location at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public UUID getCustomerId() {

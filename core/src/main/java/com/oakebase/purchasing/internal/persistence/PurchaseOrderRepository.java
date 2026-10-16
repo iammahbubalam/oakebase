@@ -35,7 +35,7 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UU
      * to (confirmed live: "could not determine data type of parameter"), and a native-SQL
      * {@code CAST(? AS timestamptz)} — the fix {@code InventoryService.movements} uses for the
      * identical shape — is not portable JPQL. A sentinel that can never equal a real business
-     * timestamp avoids the branch entirely. Ordered so the caller's own re-sort of the fetch-joined
+     * timestamp avoids the location entirely. Ordered so the caller's own re-sort of the fetch-joined
      * result (id lookup does not preserve order) has something to re-sort by.
      */
     @Query("""

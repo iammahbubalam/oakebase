@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 API = os.environ.get("OAKEBASE_URL", "http://localhost:8080").rstrip("/")
 STATE_FILE = Path(__file__).with_name(".demo-state.json")
-KEY_PREFIX = "demo-v1"
+KEY_PREFIX = "demo-v2"
 DHAKA = ZoneInfo("Asia/Dhaka")
 
 
@@ -253,16 +253,61 @@ def main():
         step("organization DEMO found — continuing (every create below replays)")
     o = org["id"]
 
-    branches = {code: api.post("/api/v1/branches", {"organizationId": o, "code": code, "name": name,
-                                                   "phone": phone}, key=f"branch:{code}")["id"]
-                for code, name, phone in [("DHK", "Dhaka Head Office", "0255001100"),
-                                          ("CTG", "Chattogram Branch", "0231002200")]}
-    warehouses = {code: api.post("/api/v1/warehouses", {"organizationId": o, "code": code, "name": name, "type": kind},
-                                 key=f"warehouse:{code}")["id"]
-                  for code, name, kind in [("DHK-MAIN", "Dhaka Main Store", "MAIN"),
-                                           ("DHK-COLD", "Dhaka Cold Room", "COLD_STORAGE"),
-                                           ("CTG-MAIN", "Chattogram Store", "MAIN")]}
-    step(f"{len(branches)} branches, {len(warehouses)} warehouses")
+    # Core plan 25: three trees. The organization is the legal company; org units say who is responsible
+    # (regions and areas); locations say where things physically are (a shop, a warehouse, a back room).
+    # A location is operated by an org unit, and a grant at an org unit covers everything it operates.
+    types = {t["code"]: t["id"] for t in api.get(f"/api/v1/organizations/{o}/location-types")}
+
+    def org_unit(code, name, kind, parent=None):
+        body = {"organizationId": o, "code": code, "name": name, "kind": kind}
+        if parent:
+            body["parentOrgUnitId"] = parent
+        return api.post("/api/v1/org-units", body, key=f"orgunit:{code}")["id"]
+
+    regions = {"DHAKA": org_unit("DHAKA", "Region Dhaka", "REGION"),
+               "CTG-R": org_unit("CTG-R", "Region Chattogram", "REGION")}
+    areas = {"GULSHAN": org_unit("GULSHAN", "Area Gulshan", "AREA", regions["DHAKA"])}
+
+    def location(code, name, type_code, org_unit_id=None, parent=None, phone=None, new_org_unit=None,
+                 capabilities=None):
+        body = {"organizationId": o, "code": code, "name": name, "locationTypeId": types[type_code]}
+        if phone:
+            body["phone"] = phone
+        if parent:
+            body["parentLocationId"] = parent
+        if org_unit_id:
+            body["operatedByOrgUnitId"] = org_unit_id
+        if new_org_unit:
+            body["newOrgUnit"] = new_org_unit
+        if capabilities:
+            body["capabilities"] = capabilities
+        return api.post("/api/v1/locations", body, key=f"location:{code}")["id"]
+
+    # Stores sell and hold their own stock; warehouses store. Neither owns the other, and stock moves
+    # between any two locations by transfer. A store's back room is a location of its own, inside it.
+    stores = {
+        "WHS": location("WHS", "Dhaka Wholesale", "STORE", regions["DHAKA"], phone="0255001100"),
+        # One call makes the shop and its own store org unit under the Gulshan area.
+        "GUL": location("GUL", "Gulshan Shop", "STORE", phone="0255001101",
+                        new_org_unit={"kind": "BRANCH", "code": "GUL-B", "name": "Gulshan Branch",
+                                      "parentOrgUnitId": areas["GULSHAN"]}),
+        "CTG": location("CTG", "Chattogram Shop", "STORE", regions["CTG-R"], phone="0231002200"),
+    }
+    warehouses = {
+        # The distribution centre also sells to businesses: a warehouse type holds and receives by default, and
+        # "sells" is just one more capability switched on for this location - no new kind of place (rule 20).
+        "CENTRAL": location("CENTRAL", "Central Warehouse", "WAREHOUSE", regions["DHAKA"],
+                            capabilities=["HOLD_STOCK", "RECEIVE", "SELL"]),
+        "COLD": location("COLD", "Cold Storage", "COLD_STORAGE", regions["DHAKA"]),
+        "MFG": location("MFG", "Manufacturing Wing", "PRODUCTION", regions["DHAKA"]),
+    }
+    location("GUL-BK", "Gulshan Back Room", "STOCK_ROOM", parent=stores["GUL"])
+    # Head office: a place people work, with no stock, no sales and no receiving - an OFFICE has no capabilities.
+    location("HQ", "Head Office", "OFFICE", regions["DHAKA"], phone="0255001000")
+    places = {**stores, **warehouses}
+    step(f"2 regions and an area; {len(stores)} shops (they sell, each with its own stock), "
+         f"{len(warehouses)} warehouses (the central one also sells to businesses), a back room inside the "
+         f"Gulshan shop, and a head office that holds no stock")
 
     # ---- catalog. Units are global: reuse one with the code if it already exists.
     existing_units = {u["code"]: u["id"] for u in api.get("/api/v1/uoms", limit=200)["items"]}
@@ -302,62 +347,107 @@ def main():
                  for code, name, terms in SUPPLIERS}
     step(f"{len(customers)} customers (4 with their own prices), {len(suppliers)} suppliers")
 
-    # ---- opening stock: dairy by batch in the cold room, groceries in both main stores
+    # ---- opening stock. Every place that holds goods starts with its own: the warehouses are the
+    # stores, and each store opens with a shelf of its own (dairy by batch where it sells dairy).
+    def opening(place, code, quantity):
+        p = products[code]
+        body = {"locationId": places[place], "productId": p["id"], "quantity": quantity, "unitCost": p["cost"],
+                "reasonCode": "OPENING_BALANCE", "occurredAt": tl.at(0)}
+        if p["tracked"]:
+            body["batchId"] = batches[code]
+        api.post("/api/v1/inventory/adjustments", body, key=f"opening:{place}:{code}")
+
+    batches = {}
     for code, p in products.items():
         if p["tracked"]:
-            batch = api.post("/api/v1/inventory/batches", {"productId": p["id"], "batchNo": f"{code}-OPEN",
-                                                           "manufacturedOn": tl.day(0),
-                                                           "expiresOn": (tl.base + timedelta(days=45)).date().isoformat()},
-                             key=f"batch:{code}:OPEN")
-            api.post("/api/v1/inventory/adjustments", {"warehouseId": warehouses["DHK-COLD"], "productId": p["id"],
-                                                       "batchId": batch["id"], "quantity": 120, "unitCost": p["cost"],
-                                                       "reasonCode": "OPENING_BALANCE", "occurredAt": tl.at(0)},
-                     key=f"opening:DHK-COLD:{code}")
+            batches[code] = api.post("/api/v1/inventory/batches", {
+                "productId": p["id"], "batchNo": f"{code}-OPEN", "manufacturedOn": tl.day(0),
+                "expiresOn": (tl.base + timedelta(days=45)).date().isoformat()}, key=f"batch:{code}:OPEN")["id"]
+    for code, p in products.items():
+        if p["tracked"]:
+            for place, quantity in [("COLD", 200), ("WHS", 60), ("GUL", 30)]:
+                opening(place, code, quantity)
         else:
-            for wh, qty in [("DHK-MAIN", 200), ("CTG-MAIN", 80)]:
-                api.post("/api/v1/inventory/adjustments", {"warehouseId": warehouses[wh], "productId": p["id"],
-                                                           "quantity": qty, "unitCost": p["cost"],
-                                                           "reasonCode": "OPENING_BALANCE", "occurredAt": tl.at(0)},
-                         key=f"opening:{wh}:{code}")
-    step("opening stock in all three warehouses (dairy by batch)")
+            for place, quantity in [("CENTRAL", 400), ("WHS", 150), ("GUL", 40), ("CTG", 40)]:
+                opening(place, code, quantity)
+    step("opening stock: the cold store and the central warehouse, and a shelf of its own at every store")
 
-    # ---- purchasing: received and billed and part-paid; approved and part-received; draft
+    # ---- purchasing. Buying belongs to the company, so a purchase order, a bill or a payment names no
+    # store; only the receipt says where the goods landed — a warehouse, or a shop taking them straight
+    # in. Received and billed and part-paid; approved and part-received; draft; and one bought straight
+    # into a shop.
     def purchase_order(tag, supplier, lines, slot):
         return api.post("/api/v1/purchase-orders", {
-            "organizationId": o, "branchId": branches["DHK"], "supplierId": suppliers[supplier], "occurredAt": tl.at(slot),
+            "organizationId": o, "supplierId": suppliers[supplier], "occurredAt": tl.at(slot),
             "lines": [{"productId": products[c]["id"], "uomId": units[products[c]["unit"]], "quantity": q,
                        "unitCost": products[c]["cost"]} for c, q in lines]}, key=f"po:{tag}")
 
     po1 = purchase_order("rice-oil", "RICE-DINAJ", [("RICE-5", 60), ("OIL-5", 40)], 1)
     api.post(f"/api/v1/purchase-orders/{po1['id']}/approve", key="po:rice-oil:approve")
     grn1 = api.post("/api/v1/goods-receipts", {
-        "purchaseOrderId": po1["id"], "warehouseId": warehouses["DHK-MAIN"], "occurredAt": tl.at(2),
+        "purchaseOrderId": po1["id"], "locationId": warehouses["CENTRAL"], "occurredAt": tl.at(2),
         "lines": [{"purchaseOrderLineId": line["id"], "uomId": line["uomId"], "quantity": line["orderedQuantity"],
                    "unitCost": line["unitCost"]} for line in po1["lines"]]}, key="grn:rice-oil")
     bill = api.post("/api/v1/supplier-invoices", {
-        "organizationId": o, "branchId": branches["DHK"], "supplierId": suppliers["RICE-DINAJ"],
+        "organizationId": o, "supplierId": suppliers["RICE-DINAJ"],
         "supplierInvoiceNo": "DRT-2291", "invoiceDate": tl.day(3), "occurredAt": tl.at(3),
         "lines": [{"goodsReceiptLineId": line["id"], "quantity": line["quantity"], "unitCost": line["unitCost"]}
                   for line in grn1["lines"]]}, key="bill:rice-oil")
     api.post("/api/v1/supplier-payments", {
-        "organizationId": o, "branchId": branches["DHK"], "supplierId": suppliers["RICE-DINAJ"], "amount": "30000",
+        "organizationId": o, "supplierId": suppliers["RICE-DINAJ"], "amount": "30000",
         "paymentMethod": "BANK_TRANSFER", "reference": "TT-58811", "occurredAt": tl.at(4),
         "paidDocumentType": "SUPPLIER_INVOICE", "paidDocumentId": bill["id"]}, key="pay:rice-oil")
     po2 = purchase_order("tea-home", "TEA-SYLHET", [("TEA-400", 100)], 5)
     api.post(f"/api/v1/purchase-orders/{po2['id']}/approve", key="po:tea-home:approve")
     api.post("/api/v1/goods-receipts", {
-        "purchaseOrderId": po2["id"], "warehouseId": warehouses["DHK-MAIN"], "occurredAt": tl.at(6),
+        "purchaseOrderId": po2["id"], "locationId": warehouses["CENTRAL"], "occurredAt": tl.at(6),
         "lines": [{"purchaseOrderLineId": po2["lines"][0]["id"], "uomId": po2["lines"][0]["uomId"], "quantity": 40,
                    "unitCost": po2["lines"][0]["unitCost"]}]}, key="grn:tea-home")
     purchase_order("detergent", "HOME-CARE", [("DET-1", 50), ("SOAP-1", 120)], 7)
-    step("3 purchase orders — received, billed and part-paid; approved and part-received; a draft")
+    # Gulshan buys its own local milk off a farm cart: received at the shop, so it belongs to the shop.
+    api.post("/api/v1/direct-purchases", {
+        "organizationId": o, "locationId": stores["GUL"], "supplierId": suppliers["FARM-SAVAR"],
+        "occurredAt": tl.at(6), "lines": [{"productId": products["MILK-1L"]["id"], "uomId": units["L"],
+                                          "quantity": 40, "unitCost": "70"}]}, key="dp:gul-milk")
+    step("purchase orders — received, billed and part-paid; approved and part-received; a draft; "
+         "and a shop buying milk straight into its own stock")
 
-    # ---- sales: an order at every stage, plus counter sales
-    def sales_order(tag, customer, lines, slot, warehouse="DHK-MAIN", priced=True):
+    # ---- moving stock between places, one transfer in every state (core plan 23). The warehouse
+    # sends, the store receives; a store can also send to a store, or a warehouse to a warehouse.
+    def transfer(tag, mode, source, target, code, quantity, slot):
+        return api.post("/api/v1/stock-transfers", {
+            "mode": mode, "fromLocationId": places[source], "toLocationId": places[target], "occurredAt": tl.at(slot),
+            "lines": [{"productId": products[code]["id"], "quantity": quantity}]}, key=f"transfer:{tag}")
+
+    received = transfer("shortage", "SEND", "CENTRAL", "GUL", "RICE-5", 40, 6)
+    api.post(f"/api/v1/stock-transfers/{received['id']}/receive",
+             {"occurredAt": tl.at(7), "lines": [{"lineNo": 1, "quantity": 38}]}, key="transfer:shortage:receive")
+    transfer("on-the-road", "SEND", "CENTRAL", "CTG", "OIL-5", 20, 7)
+    transfer("asked-for", "REQUEST", "CENTRAL", "GUL", "TEA-400", 30, 7)
+    refused = transfer("refused", "REQUEST", "CENTRAL", "CTG", "SUGAR", 500, 7)
+    api.post(f"/api/v1/stock-transfers/{refused['id']}/reject", key="transfer:refused:reject")
+    withdrawn = transfer("withdrawn", "REQUEST", "CENTRAL", "GUL", "BISC-1", 100, 7)
+    api.post(f"/api/v1/stock-transfers/{withdrawn['id']}/cancel", key="transfer:withdrawn:cancel")
+    asked = transfer("staged", "REQUEST", "CENTRAL", "WHS", "NOOD-8", 60, 7)
+    api.post(f"/api/v1/stock-transfers/{asked['id']}/dispatch", {"occurredAt": tl.at(8), "lines": [
+        {"lineNo": 1, "quantity": 60}]}, key="transfer:staged:dispatch")
+    api.post(f"/api/v1/stock-transfers/{asked['id']}/receive", {"occurredAt": tl.at(8)}, key="transfer:staged:receive")
+    between_shops = transfer("shop-to-shop", "SEND", "WHS", "GUL", "SUGAR", 20, 8)
+    api.post(f"/api/v1/stock-transfers/{between_shops['id']}/receive", {"occurredAt": tl.at(8)}, key="transfer:shop-to-shop:receive")
+    api.post("/api/v1/inventory/transfers", {"productId": products["EGG-12"]["id"], "quantity": 60,
+                                             "fromLocationId": warehouses["CENTRAL"],
+                                             "toLocationId": warehouses["COLD"], "occurredAt": tl.at(8)},
+             key="transfer:instant")
+    step("8 stock transfers: received with a shortage, on the road, asked for, refused, withdrawn, "
+         "asked-dispatched-received, shop to shop, and one instant warehouse to warehouse")
+
+    # ---- sales: an order at every stage at the wholesale store, plus counter sales in the shops.
+    # A sale names a store and nothing else: it sells from that store's own stock.
+    def sales_order(tag, customer, lines, slot, store="WHS", priced=True):
         """{@code priced=False} leaves unitPrice out, so the customer's own price (else the
         catalog's) applies — plan 16's pricing, shown on the Seagull Hotel order."""
         return api.post("/api/v1/sales-orders", {
-            "organizationId": o, "branchId": branches["DHK"], "warehouseId": warehouses[warehouse],
+            "organizationId": o, "locationId": places[store],
             "customerId": customers[customer], "occurredAt": tl.at(slot),
             "lines": [dict({"productId": products[c]["id"], "uomId": units[products[c]["unit"]], "quantity": q},
                            **({"unitPrice": products[c]["price"]} if priced else {})) for c, q in lines]},
@@ -369,9 +459,9 @@ def main():
             "lines": [{"salesOrderLineId": line["id"], "quantity": str(round(Decimal(line["orderedQuantity"]) * Decimal(str(fraction))))}
                       for line in order["lines"]]}, key=f"delivery:{tag}")
 
-    def invoice(tag, customer, delivery, slot):
+    def invoice(tag, customer, delivery, slot, store="WHS"):
         return api.post("/api/v1/sales-invoices", {
-            "organizationId": o, "branchId": branches["DHK"], "customerId": customers[customer], "occurredAt": tl.at(slot),
+            "organizationId": o, "locationId": places[store], "customerId": customers[customer], "occurredAt": tl.at(slot),
             "lines": [{"deliveryLineId": line["id"], "quantity": line["quantity"]} for line in delivery["lines"]]},
             key=f"invoice:{tag}")
 
@@ -385,7 +475,7 @@ def main():
     api.post(f"/api/v1/sales-orders/{paid['id']}/confirm", key="so:paid:confirm")
     paid_invoice = invoice("paid", "SHOP-UTTARA", deliver("paid", paid, 1, 9), 10)
     api.post("/api/v1/customer-receipts", {
-        "organizationId": o, "branchId": branches["DHK"], "customerId": customers["SHOP-UTTARA"],
+        "organizationId": o, "locationId": stores["WHS"], "customerId": customers["SHOP-UTTARA"],
         "amount": str(sum(Decimal(line["quantity"]) * Decimal(line["unitPrice"]) for line in paid_invoice["lines"]).quantize(Decimal("0.0001"))),
         "paymentMethod": "MOBILE_BANKING", "reference": "bKash TX8841", "occurredAt": tl.at(11),
         "paidDocumentType": "SALES_INVOICE", "paidDocumentId": paid_invoice["id"]}, key="receipt:paid")
@@ -398,25 +488,30 @@ def main():
     api.post(f"/api/v1/sales-orders/{closed['id']}/confirm", key="so:closed:confirm")
     deliver("closed", closed, 0.5, 10)
     api.post(f"/api/v1/sales-orders/{closed['id']}/close", key="so:closed:close")
-    dairy = sales_order("dairy", "HOTEL-SEAGULL", [("MILK-1L", 24), ("BUT-200", 10), ("YOG-500", 20)], 10, "DHK-COLD",
+    dairy = sales_order("dairy", "HOTEL-SEAGULL", [("MILK-1L", 24), ("BUT-200", 10), ("YOG-500", 20)], 10,
                         priced=False)
     api.post(f"/api/v1/sales-orders/{dairy['id']}/confirm", key="so:dairy:confirm")
     invoice("dairy", "HOTEL-SEAGULL", deliver("dairy", dairy, 1, 11), 11)
-    for n, (items, paid_now) in enumerate([([("MILK-500", 4), ("YOG-500", 2)], "440"), ([("EGG-12", 1), ("SALT-1", 2)], "234"),
-                                           ([("SOAP-1", 3)], None)]):
-        warehouse = "DHK-COLD" if items[0][0].startswith("MILK") else "CTG-MAIN"
-        body = {"organizationId": o, "branchId": branches["CTG" if warehouse == "CTG-MAIN" else "DHK"],
-                "warehouseId": warehouses[warehouse], "customerId": customers["WALKIN"], "occurredAt": tl.at(11),
+    # A business-to-business sale from the distribution centre: it sells because its "sells" switch is on.
+    b2b = sales_order("b2b", "SCHOOL-SUNRISE", [("RICE-5", 20), ("SALT-1", 30)], 10, store="CENTRAL")
+    api.post(f"/api/v1/sales-orders/{b2b['id']}/confirm", key="so:b2b:confirm")
+    invoice("b2b", "SCHOOL-SUNRISE", deliver("b2b", b2b, 1, 11), 11, store="CENTRAL")
+    for n, (shop, items, paid_now) in enumerate([("GUL", [("MILK-500", 4), ("YOG-500", 2)], "440"),
+                                                 ("CTG", [("EGG-12", 1), ("SALT-1", 2)], "234"),
+                                                 ("CTG", [("SOAP-1", 3)], None)]):
+        body = {"organizationId": o, "locationId": stores[shop], "customerId": customers["WALKIN"],
+                "occurredAt": tl.at(11),
                 "lines": [{"productId": products[c]["id"], "uomId": units[products[c]["unit"]], "quantity": q,
                            "unitPrice": products[c]["price"]} for c, q in items]}
         if paid_now:
             body.update({"amountPaidNow": paid_now, "paymentMethod": "CASH"})
         api.post("/api/v1/sales-orders/quick-sale", body, key=f"quick-sale:{n}")
-    step("sales orders at every stage (draft, confirmed, part-delivered, paid, unpaid, cancelled, closed, dairy) "
-         "and 3 counter sales")
+    step("sales orders at every stage at the wholesale store (draft, confirmed, part-delivered, paid, unpaid, "
+         "cancelled, closed, dairy), a business sale from the distribution centre and 3 counter sales in the shops")
 
-    # ---- people. Warehouse staff hold their grants at their warehouse only (core plan 19f.3):
-    # they sell, deliver, receive and read documents there, and see no other warehouse's.
+    # ---- people. A store manager holds sales, money and stock rights at their own store; a
+    # storekeeper at their own warehouse — and nothing at anyone else's (core plan 23). Everyone
+    # also gets the company-wide reads they need to pick a customer or product.
     def role(code, name, permissions):
         return api.post(f"/api/v1/roles?organizationId={o}", {"code": code, "name": name, "permissions": permissions},
                         key=f"role:{code}")["id"]
@@ -430,26 +525,45 @@ def main():
                 raise
 
     roles = {
-        "MANAGER": role("MANAGER", "Branch Manager", [
-            "ORGANIZATION.READ", "ORGANIZATION.BRANCH_READ", "ORGANIZATION.WAREHOUSE_READ", "CATALOG.PRODUCT_READ",
-            "CATALOG.CATEGORY_READ", "CATALOG.PRICE_READ", "CATALOG.UOM_READ", "CUSTOMER.READ", "CUSTOMER.MANAGE",
-            "SUPPLIER.READ", "SALES.READ", "SALES.MANAGE", "SALES.MANAGE_PRICES", "PURCHASING.READ",
-            "PURCHASING.MANAGE", "PURCHASING.APPROVE", "INVENTORY.READ"]),
-        "COUNTER": role("COUNTER", "Counter Sales", ["SALES.READ", "SALES.SELL", "SALES.RECEIVE", "INVENTORY.READ"]),
+        "LOOKUPS": role("LOOKUPS", "Company-wide lookups", [
+            "ORGANIZATION.READ", "ORGANIZATION.LOCATION_READ", "ORGANIZATION.ORG_UNIT_READ", "CATALOG.PRODUCT_READ",
+            "CATALOG.CATEGORY_READ", "CATALOG.PRICE_READ", "CATALOG.UOM_READ", "CUSTOMER.READ", "SUPPLIER.READ"]),
+        "STORE_MANAGER": role("STORE_MANAGER", "Store Manager", [
+            "SALES.READ", "SALES.SELL", "SALES.RECEIVE", "SALES.MANAGE", "SALES.MANAGE_TEMPLATES",
+            "INVENTORY.READ", "INVENTORY.ADJUST", "INVENTORY.TRANSFER_REQUEST", "INVENTORY.TRANSFER_RECEIVE",
+            "INVENTORY.TRANSFER_DISPATCH", "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE"]),
+        "REGIONAL_MANAGER": role("REGIONAL_MANAGER", "Regional Manager", [
+            "SALES.READ", "INVENTORY.READ", "INVENTORY.TRANSFER_REQUEST", "INVENTORY.TRANSFER_RECEIVE",
+            "INVENTORY.TRANSFER_DISPATCH", "PURCHASING.READ", "ORGANIZATION.LOCATION_READ",
+            "ORGANIZATION.ORG_UNIT_READ"]),
+        "COUNTER": role("COUNTER", "Counter Sales", ["SALES.READ", "SALES.SELL", "SALES.RECEIVE", "INVENTORY.READ",
+                                                     "INVENTORY.TRANSFER_REQUEST"]),
         "STOREKEEPER": role("STOREKEEPER", "Storekeeper", [
-            "INVENTORY.READ", "INVENTORY.ADJUST", "INVENTORY.TRANSFER", "PURCHASING.READ", "PURCHASING.RECEIVE",
-            "SALES.READ", "SALES.SELL"]),
+            "INVENTORY.READ", "INVENTORY.ADJUST", "INVENTORY.TRANSFER_REQUEST", "INVENTORY.TRANSFER_DISPATCH",
+            "INVENTORY.TRANSFER_RECEIVE", "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE"]),
         "ACCOUNTANT": role("ACCOUNTANT", "Accountant", [
             "ACCOUNTING.READ", "ACCOUNTING.POST", "ACCOUNTING.CLOSE_PERIOD", "SALES.READ", "SALES.RECEIVE",
-            "PURCHASING.READ", "PURCHASING.INVOICE", "PURCHASING.PAY", "CUSTOMER.READ", "SUPPLIER.READ",
-            "ORGANIZATION.READ"]),
+            "PURCHASING.READ", "PURCHASING.INVOICE", "PURCHASING.PAY", "PURCHASING.MANAGE", "PURCHASING.APPROVE",
+            "CUSTOMER.READ", "SUPPLIER.READ", "ORGANIZATION.READ"]),
     }
     people = state.setdefault("users", {})
     logins = []
     for username, display, grants in [
-        ("demo.manager", "Rahim Uddin (Branch Manager)", [("MANAGER", "ORGANIZATION", o),
-                                                          ("COUNTER", "WAREHOUSE", warehouses["DHK-MAIN"])]),
-        ("demo.store", "Karim Mia (Storekeeper)", [("STOREKEEPER", "WAREHOUSE", warehouses["DHK-MAIN"])]),
+        ("demo.manager", "Rahim Uddin (Wholesale Store Manager)", [("LOOKUPS", "ORGANIZATION", o),
+                                                                   ("STORE_MANAGER", "LOCATION", stores["WHS"])]),
+        ("demo.shop", "Salma Khatun (Gulshan Shop Manager)", [("LOOKUPS", "ORGANIZATION", o),
+                                                              ("STORE_MANAGER", "LOCATION", stores["GUL"])]),
+        ("demo.counter", "Jamal Hossain (Chattogram Counter)", [("LOOKUPS", "ORGANIZATION", o),
+                                                                ("COUNTER", "LOCATION", stores["CTG"])]),
+        ("demo.store", "Karim Mia (Central Storekeeper)", [("LOOKUPS", "ORGANIZATION", o),
+                                                           ("STOREKEEPER", "LOCATION", warehouses["CENTRAL"])]),
+        # One grant at the Dhaka region covers every location it operates - the shops and warehouses in it,
+        # and their back rooms - without being granted each one.
+        ("demo.region", "Farhana Haque (Dhaka Regional Manager)", [("LOOKUPS", "ORGANIZATION", o),
+                                                                  ("REGIONAL_MANAGER", "ORG_UNIT", regions["DHAKA"])]),
+        # The distribution centre's own desk: sells to businesses there, and nowhere else.
+        ("demo.dc", "Tahmina Rahman (Central DC Sales Desk)", [("LOOKUPS", "ORGANIZATION", o),
+                                                              ("STORE_MANAGER", "LOCATION", warehouses["CENTRAL"])]),
         ("demo.accounts", "Nasrin Akter (Accountant)", [("ACCOUNTANT", "ORGANIZATION", o)]),
     ]:
         password_for = people.setdefault(username, secrets.token_urlsafe(12))
@@ -459,7 +573,7 @@ def main():
         for role_code, scope_type, scope_id in grants:
             assign(user["id"], roles[role_code], scope_type, scope_id)
         logins.append((username, password_for, display))
-    step("4 roles, 3 users with scoped grants")
+    step("6 roles, 7 users — each held at its own location, or at a region for the regional manager")
 
     print("\n✓ Demo company DEMO (Padma Distribution Ltd) is ready.\n")
     print(f"  {'username':<16} {'password':<20} who")

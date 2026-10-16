@@ -1,6 +1,6 @@
 # Oakebase — V1 Architecture Specification
 
-Single-tenant, multi-branch ERP · Spring Boot 4.1.1 · Java 25 · PostgreSQL 18
+Single-tenant ERP of companies, org units and locations · Spring Boot 4.1.1 · Java 25 · PostgreSQL 18
 Status: draft for review · 2026-08-26 · No implementation code
 
 > Companion document: `docs/core/architecture/01-requirement-audit.md` (Phase 1 audit, 430 lines).
@@ -23,7 +23,7 @@ Status: draft for review · 2026-08-26 · No implementation code
 9. [Accounting architecture](#9-accounting-architecture)
 10. [Purchasing and sales flows](#10-purchasing-and-sales-flows)
 11. [Event architecture](#11-event-architecture)
-12. [Authorization and multi-branch scope](#12-authorization-and-multi-branch-scope)
+12. [Authorization and scope](#12-authorization-and-scope)
 13. [API architecture and error model](#13-api-architecture-and-error-model)
 14. [Concurrency and consistency](#14-concurrency-and-consistency)
 15. [Security architecture](#15-security-architecture)
@@ -41,7 +41,7 @@ Status: draft for review · 2026-08-26 · No implementation code
 
 ### 1.1 What is being built
 
-A single-tenant ERP: one deployment serves one business. Each new customer gets their own deployment, configured rather than modified. Within a deployment the system is multi-organization, multi-branch and multi-warehouse, with a supply chain able to move stock between branches — the operational shape of a Bangladeshi grocery/distribution business — perishable inventory, batch and expiry as first-class concerns.
+A single-tenant ERP: one deployment serves one business. Each new customer gets their own deployment, configured rather than modified. Within a deployment the system is multi-organization, with an optional tree of org units (who is responsible) and a tree of locations (where things physically are), with a supply chain able to move stock between locations — the operational shape of a Bangladeshi grocery/distribution business — perishable inventory, batch and expiry as first-class concerns.
 
 V1 is the smallest system that is genuinely an ERP: **you can buy stock, hold it correctly, sell it, and the books balance.** Six modules of business capability on top of a foundation designed so that the seventh module does not require touching the first six.
 
@@ -112,7 +112,7 @@ Non-blocking for design; needed before the system issues a real invoice.
 | Q-1 | **Bangladesh VAT specifics** — Mushak 6.3 challan format, mandatory fields, whether invoice numbering must be gapless, NBR VAT-software listing requirements | Gapless numbering serialises document creation (§14.3). Challan fields may be mandatory on the invoice aggregate. | Sequence design supports both gapless and gapped; invoice carries an extensible reference block. **Confirm with an accountant.** |
 | Q-2 | **POS / offline operation** | The Chaldal/Shwapno comparison implies retail outlets. Offline clients force client-generated IDs, sync and conflict resolution — a major fork. | UUIDv7 keys (§7.2) keep the door open at zero cost. No sync machinery built. |
 | Q-3 | Credit-limit enforcement point: order, delivery, or invoice | Changes where the check runs | Default: at sales order confirmation |
-| Q-4 | Negative stock permitted? | Changes an invariant | Default: denied, configurable per warehouse |
+| Q-4 | Negative stock permitted? | Changes an invariant | Default: denied, configurable per location |
 | Q-5 | Landed cost on purchases (freight, duty into inventory value) | Affects valuation | Deferred; movement carries `unit_cost` so it can be added without changing the grain |
 | Q-6 | Returns and credit notes | Common V1 omission | Signed ledger movements mean returns are data, not a new feature. Documents deferred to V1.1. |
 
@@ -170,7 +170,7 @@ The scaling argument does not rescue it either. A mid-size ERP — even a busy d
 
 | Context | Type | Justification |
 |---|---|---|
-| **Inventory** | **Core** | Where the business's competitive reality lives: perishables, batch, expiry, multi-warehouse movement. Complexity here is inherent, not accidental. |
+| **Inventory** | **Core** | Where the business's competitive reality lives: perishables, batch, expiry, multi-location movement. Complexity here is inherent, not accidental. |
 | **Accounting** | **Core** | Correctness is absolute and unforgiving; it is also the context most expensive to get wrong late |
 | **Sales** | Core | Revenue path |
 | **Purchasing** | Supporting | Structurally simpler than Sales — no reservation, no availability check |
@@ -189,7 +189,7 @@ graph TB
     subgraph Foundation
         PLAT[Platform<br/>errors · idempotency · audit<br/>sequences · events]
         ID[Identity<br/>users · roles · permissions · scope]
-        ORG[Organization<br/>organization · branch · warehouse]
+        ORG[Organization<br/>organization · org unit · location]
     end
 
     subgraph "Master data"
@@ -251,10 +251,10 @@ Anything a screen labels "customer balance" is a read model over the general led
 |---|---|---|---|
 | Identity | `User` | roles, scope assignments | Active user has ≥1 scope assignment |
 | Identity | `Role` | permission set | — |
-| Organization | `Organization` | branches, warehouses | Branch and warehouse are **siblings** under an organization — a warehouse has no branch. A central distribution centre supplies several branches; a branch may keep a small store; stock moves between them by transfer. |
+| Organization | `Organization` | org units, locations, location types | Three separate trees (core plan 25): the legal company; org units (who is responsible - region, area, department), optional; locations (where things physically are - a store and its back room, a distribution centre, a factory). A location is *operated by* an org unit. What a location may do is its **capabilities** (`HOLD_STOCK`, `SELL`, `RECEIVE`), not its type. Stock moves between any two locations by transfer. |
 | Catalog | `Product` | UoM conversions, tax code ref | Batch-tracked product must declare shelf life; base UoM immutable once movements exist |
 | Partner | `Partner` | roles, addresses, contacts | Must hold ≥1 role; VAT registration unique |
-| Inventory | `StockBalance` | — (one row per warehouse × product × batch) | On-hand ≥ 0 unless warehouse permits negative; a new hold never exceeds what is on hand. *Amended 2026-09-26 (plan 17): reserved may later exceed on-hand — a recorded loss or a receipt reversal leaves existing holds untouched; the order finds out at delivery.* |
+| Inventory | `StockBalance` | — (one row per location × product × batch) | On-hand ≥ 0 unless the location permits negative; a new hold never exceeds what is on hand. *Amended 2026-09-26 (plan 17): reserved may later exceed on-hand — a recorded loss or a receipt reversal leaves existing holds untouched; the order finds out at delivery.* |
 | Inventory | `StockMovement` | — (immutable) | Signed quantity ≠ 0; always references a source document |
 | Inventory | `Batch` | — | Expiry ≥ manufacture date |
 | Accounting | `JournalEntry` | journal lines | **Σ debits = Σ credits**; ≥2 lines; period open; immutable once posted |
@@ -279,7 +279,7 @@ Anything a screen labels "customer balance" is a read model over the general led
 | `shared` | Value types: `Money`, `Quantity`, `DocumentRef`. No behaviour beyond arithmetic. | everything | nothing |
 | `platform` | Error model, idempotency store, audit log, document sequences, event infrastructure, security filter | all | `shared` |
 | `identity` | `user`, `role`, `permission`, `user_role_scope` | `CurrentUser`, `AuthorizationService`, `ScopeQuery` | `organization` |
-| `organization` | `organization`, `branch`, `warehouse` | `OrganizationQuery`, `BranchQuery`, `WarehouseQuery` | — |
+| `organization` | `organization`, `org_unit`, `location`, `location_type` | `OrganizationQuery`, `LocationQuery`, `OrgUnitQuery`, `LocationReachQuery` | — |
 | `catalog` | `product`, `category`, `uom`, `uom_conversion`, `tax_code`, `price_list` | `ProductQuery`, `UomConverter`, `TaxCodeQuery`, `PriceQuery` | — |
 | `partner` | `partner`, `partner_role`, `partner_address`, `partner_contact` | `PartnerQuery`, `CreditPolicyQuery` | — |
 | `inventory` | `stock_movement`, `stock_balance`, `stock_reservation`, `batch` | `StockLedger` (post/reverse), `StockAvailabilityQuery`, `ReservationService` | `catalog`, `organization` |
@@ -310,7 +310,7 @@ The matrix is strictly lower-triangular: **there are no cycles**, and this is ve
 
 **Nothing depends on `identity`, and that is deliberate.** Every module needs an authorization
 check — an inventory adjustment, a journal posting, a product edit. But `identity` already depends
-on `organization`, because a scope assignment points at a branch or a warehouse. If `organization`
+on `organization`, because a scope assignment points at an org unit or a location. If `organization`
 imported `identity` back for its own permission checks, that is a cycle, and the boundary test
 would fail the build.
 
@@ -321,7 +321,7 @@ already depends on `platform`, so every module can ask the question, and none of
 
 ```java
 // inventory/internal/service/StockAdjustmentService.java
-authorization.require(Permission.INVENTORY_ADJUST, ScopeRef.warehouse(cmd.warehouseId()));
+authorization.require(Permission.INVENTORY_ADJUST, ScopeRef.location(cmd.locationId()));
 ```
 
 That is also what keeps the check in the application service rather than a controller. A filter or
@@ -429,7 +429,7 @@ Business time is `timestamptz`, never `date`: two sales in the same shop on the 
 erDiagram
     STOCK_MOVEMENT {
         uuid id PK
-        uuid warehouse_id
+        uuid location_id
         uuid product_id
         uuid batch_id "nullable"
         numeric quantity "SIGNED"
@@ -444,7 +444,7 @@ erDiagram
         uuid created_by
     }
     STOCK_BALANCE {
-        uuid warehouse_id PK
+        uuid location_id PK
         uuid product_id PK
         uuid batch_id PK "NIL uuid when untracked"
         numeric quantity_on_hand
@@ -455,7 +455,7 @@ erDiagram
     }
     STOCK_RESERVATION {
         uuid id PK
-        uuid warehouse_id
+        uuid location_id
         uuid product_id
         uuid batch_id "nullable"
         numeric quantity
@@ -476,7 +476,7 @@ erDiagram
         uuid id PK
         varchar entry_no UK
         uuid organization_id
-        uuid branch_id
+        uuid location_id
         uuid fiscal_period_id
         timestamptz occurred_at "business time — the posting date"
         varchar source_doc_type
@@ -531,18 +531,18 @@ Indexes are designed with the queries, not added after a slow report.
 
 | Table | Index | Serves |
 |---|---|---|
-| `stock_movement` | `(warehouse_id, product_id, occurred_at)` | Ledger replay, stock card report |
+| `stock_movement` | `(location_id, product_id, occurred_at)` | Ledger replay, stock card report |
 | `stock_movement` | `(source_doc_type, source_doc_id)` | Document → movements traceability |
-| `stock_balance` | PK `(warehouse_id, product_id, batch_id)` | The hot lookup on every issue |
-| `stock_balance` | partial `(product_id) WHERE quantity_on_hand > 0` | Availability across warehouses |
+| `stock_balance` | PK `(location_id, product_id, batch_id)` | The hot lookup on every issue |
+| `stock_balance` | partial `(product_id) WHERE quantity_on_hand > 0` | Availability across locations |
 | `stock_reservation` | `(source_doc_type, source_doc_id)`, `(status, expires_at)` | Release on cancel; expiry sweep |
 | `batch` | `(product_id, expires_on)` | FEFO picking and expiry alerts |
 | `journal_line` | `(account_id, partner_id)` | **AR/AP subledger — the single most important index in Accounting** |
 | `journal_line` | `(journal_entry_id, line_no)` | Entry retrieval |
 | `journal_entry` | `(fiscal_period_id, occurred_at)`, `(source_doc_type, source_doc_id)` | Trial balance; document traceability |
-| documents | `(branch_id, status, document_date)`, unique `(document_no)` | Work lists; numbering uniqueness |
+| documents | `(location_id, status, document_date)`, unique `(document_no)` | Work lists; numbering uniqueness |
 
-Ledger tables grow without bound. Partitioning `stock_movement` and `journal_line` by fiscal year is the planned remedy — **not implemented in V1**, but the `occurred_at` columns make it a migration rather than a redesign.
+Ledger tables grow without bound. Partitioning `stock_movement` and `journal_line` by fiscal year is the planned remedy — **not implemented in V1**, but the `occurred_at` columns make it a migration rather than a redesign. `journal_line` carries its own `occurred_at` (filled by a trigger from its entry) so the partition key is on the table itself; `journal_entry` stays an ordinary table - its inbound foreign keys and unique constraints do not contain the key (plan 25 audit).
 
 ### 7.5 Mutability classes
 
@@ -552,7 +552,7 @@ Every table is assigned exactly one class, recorded in its module's documentatio
 |---|---|---|---|
 | **Append-only** | No `UPDATE`, no `DELETE`, ever. Corrections are new opposing rows. | `REVOKE UPDATE, DELETE` from the application role. Not a code comment — a grant. | `journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation` |
 | **State-machine** | Mutable only via explicit transitions; terminal states frozen; every transition audited | Aggregate method guards + `@Version` | all documents in `purchasing` and `sales` |
-| **Master data** | Editable, `@Version`, archivable via `status`, never hard-deleted once referenced | Status column + validation | `product`, `partner`, `warehouse`, `user`, `account` |
+| **Master data** | Editable, `@Version`, archivable via `status`, never hard-deleted once referenced | Status column + validation | `product`, `partner`, `location`, `user`, `account` |
 
 Point three of §2.2 turns on this: **a revoked grant cannot be forgotten at 3am.** A `where deleted = false` can.
 
@@ -561,8 +561,8 @@ Point three of §2.2 turns on this: **a revoked grant cannot be forgotten at 3am
 | Table | Purpose |
 |---|---|
 | `idempotency_key` | `(endpoint, key)` unique; stores request hash, response status and body. Replay returns the stored response. |
-| `document_sequence` | `(branch_id, series, fiscal_year_id)` → `next_value`. Locked with `SELECT FOR UPDATE` (§14.3). |
-| `audit_log` | Append-only. Actor, action, entity type/id, branch, `before`/`after` as `jsonb`, reason, correlation ID. |
+| `document_sequence` | `(scope_id, series, fiscal_year_id)` → `next_value`. Locked with `SELECT FOR UPDATE` (§14.3). |
+| `audit_log` | Append-only. Actor, action, entity type/id, `before`/`after` as `jsonb`, reason, correlation ID. |
 | `outbox` | Our transactional outbox. Event id, type, payload `jsonb`, `occurred_at`, `published_at`, `attempts`, `last_error`. Written in the producing transaction; drained by a poller. |
 
 ---
@@ -583,7 +583,7 @@ Because movements are signed, **returns, wastage, spoilage, shrinkage and produc
 
 `stock_balance` is a derived row updated in the same transaction as the movement, carrying `version` for optimistic locking. It exists purely for read performance — availability checks cannot replay the ledger.
 
-It must be **reconstructible by replay**, and a reconciliation job proves it: sum all movements per `(warehouse, product, batch)` and assert equality with every balance row. This runs in CI against generated data and on a schedule in production. It is the test that keeps the derived state honest, and it is the difference between a ledger architecture and a ledger-shaped one.
+It must be **reconstructible by replay**, and a reconciliation job proves it: sum all movements per `(location, product, batch)` and assert equality with every balance row. This runs in CI against generated data and on a schedule in production. It is the test that keeps the derived state honest, and it is the difference between a ledger architecture and a ledger-shaped one.
 
 ### 8.3 Reservation
 
@@ -628,8 +628,8 @@ FIFO is deliberately rejected for V1: it requires cost layers — a second appen
 ### 8.6 Availability, negative stock, and the transfer invariant
 
 - Availability checks read `stock_balance` — one indexed primary-key lookup.
-- Negative stock is denied by default, configurable per warehouse (Q-4). The check lives in the `StockBalance` aggregate, so no caller can bypass it.
-- An inter-warehouse transfer writes both movements in one transaction. There is no "in transit" state in V1; goods move instantaneously between warehouses. If real transit time must be modelled, the standard remedy is a transit pseudo-warehouse — which this design supports without schema change, and which is the reason not to invent a bespoke in-transit state now.
+- Negative stock is denied by default, configurable per location (Q-4). The check lives in the `StockBalance` aggregate, so no caller can bypass it.
+- An inter-location transfer is a document (plan 23): request, dispatch, receive. Dispatch moves the stock into the organization's system in-transit location and receiving moves it out, so stock is always at exactly one place. If real transit time must be modelled, the standard remedy is a transit pseudo-location — which this design supports without schema change, and which is the reason not to invent a bespoke in-transit state now.
 
 ---
 
@@ -858,7 +858,7 @@ Event versioning in V1: additive changes only (new optional fields). A breaking 
 
 ---
 
-## 12. Authorization and multi-branch scope
+## 12. Authorization and scope
 
 ### 12.1 Model
 
@@ -867,14 +867,14 @@ graph LR
     U[User] -->|assignment| RS[Role @ Scope]
     RS --> R[Role]
     R --> P[Permission<br/>RESOURCE.ACTION]
-    RS --> SC[Scope<br/>ORG / BRANCH / WAREHOUSE + id]
+    RS --> SC[Scope<br/>ORGANIZATION / ORG_UNIT / LOCATION + id]
 ```
 
-A permission grants the **verb** — `INVENTORY.ADJUST`, `SALES.CREATE`, `ACCOUNTING.POST`, `ACCOUNTING.CLOSE_PERIOD`. A scope assignment grants the **where** — this user holds this role at organization O, or branch B, or warehouse W.
+A permission grants the **verb** — `INVENTORY.ADJUST`, `SALES.CREATE`, `ACCOUNTING.POST`, `ACCOUNTING.CLOSE_PERIOD`. A scope assignment grants the **where** — this user holds this role at organization O, org unit U (a region, an area), or location L (a store, a warehouse).
 
-**Authorization = permission held AND target within an assigned scope. Both checks, always.** A permission check without a scope check is a cross-branch data leak, and it is the specific hazard of a multi-branch system.
+**Authorization = permission held AND target within an assigned scope. Both checks, always.** A permission check without a scope check is a cross-location data leak, and it is the specific hazard of a multi-location system.
 
-Scope is hierarchical: an assignment at organization level implies all its branches and their warehouses.
+Scope is hierarchical, and a grant covers **everything under it**: an assignment at organization level implies every org unit and location; at an org unit, every location that org unit operates (its own, and the sub-locations that name no org unit of their own) and the org units beneath it; at a location, that location and the locations inside it. A location's *effective* org unit is its own, else the nearest ancestor location's. Restructuring needs authority over the **container** (the parent location, else the operating org unit, else the organization) and is audited - never only over the thing itself (core plan 25).
 
 ### 12.2 Enforcement
 
@@ -886,7 +886,7 @@ Scope is hierarchical: an assignment at organization level implies all its branc
 
 Role hierarchy and inheritance (compose permission sets instead — inheritance produces "why can this user do that" incidents that take hours to unpick), dynamic policy engines, per-record ACLs, delegation, temporary elevation. None are needed; all are expensive.
 
-Since this is single-tenant, there is no cross-tenant boundary to defend. **Branch is the boundary that matters**, and it is an authorization concern rather than an isolation concern — which is a much cheaper problem, and the reason the RLS machinery from the Phase 1 audit is gone.
+Since this is single-tenant, there is no cross-tenant boundary to defend. **Location is the boundary that matters**, and it is an authorization concern rather than an isolation concern — which is a much cheaper problem, and the reason the RLS machinery from the Phase 1 audit is gone.
 
 ---
 
@@ -914,7 +914,7 @@ This is the structural fix for the duplicate-payment and duplicate-order hazards
 ```json
 {
   "code": "INVENTORY.INSUFFICIENT_STOCK",
-  "message": "Insufficient stock for product SKU-1042 in warehouse DHK-01",
+  "message": "Insufficient stock for product SKU-1042 in location DHK-01",
   "correlationId": "01931a...",
   "timestamp": "2026-08-26T10:15:30Z",
   "details": [
@@ -937,7 +937,7 @@ This is the structural fix for the duplicate-payment and duplicate-order hazards
 | 422 | Well-formed but unprocessable (e.g. posting into a closed period) |
 | 500 | Unexpected — logged with full detail server-side, opaque to the client |
 
-Returning 404 rather than 403 for out-of-scope entities is deliberate: a 403 confirms the record exists, which is an information leak across branches.
+Returning 404 rather than 403 for out-of-scope entities is deliberate: a 403 confirms the record exists, which is an information leak across locations.
 
 ---
 
@@ -962,7 +962,7 @@ The brief asks "what happens if two users do this simultaneously" for every crit
 
 ### 14.3 Document numbering
 
-Per `(branch_id, series, fiscal_year_id)` counter row, incremented under `SELECT ... FOR UPDATE` **inside** the document transaction.
+Per `(scope_id, series, fiscal_year_id)` counter row, incremented under `SELECT ... FOR UPDATE` **inside** the document transaction.
 
 **Consequence, stated plainly: this serialises document creation within a series.** For a single business's invoice volume that is entirely acceptable — but it is a deliberate trade, not an oversight, and it exists because gapless numbering is a statutory requirement in some tax regimes.
 
@@ -1037,7 +1037,7 @@ Under a solo, one-month budget, tests must be chosen ruthlessly: **the ones that
 3. **Trial balance** — Σ all journal lines is exactly zero after a full purchase→sale cycle
 4. **Concurrency** — two parallel deliveries for the last unit: one succeeds, one fails with a domain error, on-hand never goes negative
 5. **Idempotency** — the same key replayed returns the stored response and creates no second document or ledger entry
-6. **Authorization negative** — a user scoped to branch A cannot read or mutate branch B's documents by direct id
+6. **Authorization negative** — a user scoped to location A cannot read or mutate location B's documents by direct id
 7. **Immutability** — `UPDATE` or `DELETE` on a journal or stock-movement row fails at the database
 8. **Period close** — posting into a closed fiscal period is rejected
 9. **End-to-end** — create product → PO → GRN → supplier invoice → pay → SO → deliver → invoice → receive; assert stock, AR, AP and trial balance all correct
@@ -1108,7 +1108,7 @@ Six phases. The brief's ten-phase, eleven-module plan is not achievable solo in 
 | Phase | Content | Exit criterion |
 |---|---|---|
 | **0 — Foundation** | Flyway baseline · module skeleton · **boundary test** · error model · idempotency · JWT auth · audit log · document sequences · observability · CI · Testcontainers harness | Boundary test fails on a deliberate violation |
-| **1 — Identity + Organization** | Users, roles, permissions, scope assignments · organization → branch → warehouse | Test 6 (§17) passes |
+| **1 — Identity + Organization** | Users, roles, permissions, scope assignments · organization → org unit → location | Test 6 (§17) passes |
 | **2 — Catalog + Partner** | Product, category, UoM + conversions, tax code, price · partner with customer/supplier roles · batch master | Master data CRUD with scope enforcement |
 | **3 — Inventory + Accounting** | Stock ledger, balances, reservations, adjustments, transfers, batch/expiry, valuation · chart of accounts, fiscal periods, journal, posting engine, AR/AP | **Tests 2, 3, 4, 7 pass** |
 | **4 — Purchasing** | PO → GRN → supplier invoice → payment, with postings | Purchase cycle end-to-end, trial balance zero |
@@ -1150,7 +1150,7 @@ Short, dated, immutable. Superseded rather than edited.
 |---|---|---|
 | 001 | Modular monolith as terminal architecture; extraction not a design goal | §3.3 |
 | 002 | Single-tenant deployment; no `tenant_id`, no RLS | §1.3 |
-| 003 | Organization → Branch → Warehouse hierarchy and semantics | §4 |
+| 003 | Organization, org units and locations (plan 25; was branch / warehouse) | §4 |
 | 004 | Shallow layering; rich JPA aggregates; no separate domain model | §3.2 |
 | 005 | Two-package module shape (`api/` + `internal/`); schema per module; boundaries owned by us and asserted with ArchUnit | §6, §7.1 |
 | 006 | Sync for invariants, async for side effects | §10.3, §11.1 |
@@ -1186,4 +1186,4 @@ Written to be argued with. The decisions most likely to need revisiting:
 - **Moving-average valuation (§8.5)** — if the business or the NBR requires FIFO, cost layers must be added. The movement schema supports it; the valuation code doubles.
 - **Synchronous ledger posting (§11.1)** — if posting ever becomes a measured bottleneck, it can move behind the outbox. Only with the reconciliation guarantees of §8.2 already proven in production, never before.
 - **Gapless numbering (§14.3)** — pending Q-1.
-- **No in-transit state for transfers (§8.6)** — a transit pseudo-warehouse covers it without schema change if real transit time must be modelled.
+- **No in-transit state for transfers (§8.6)** — the system in-transit location (built in plan 23) covers it if real transit time must be modelled.

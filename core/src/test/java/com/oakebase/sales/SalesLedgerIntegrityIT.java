@@ -55,8 +55,7 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID zeroCostProduct;
@@ -73,14 +72,7 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Dairy Co') RETURNING id
                 """, UUID.class, unique("LI"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
                 """, UUID.class, unique("L"));
@@ -115,14 +107,14 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                 VALUES (?, ?, ?, ?) RETURNING id
                 """, UUID.class, organization, unique("P"), name, baseUom);
         jdbc.update("""
-                INSERT INTO inventory.stock_movement (warehouse_id, product_id, quantity, unit_cost,
+                INSERT INTO inventory.stock_movement (location_id, product_id, quantity, unit_cost,
                     movement_type, source_doc_type, source_doc_id, occurred_at)
                 VALUES (?, ?, ?::numeric, ?::numeric, 'RECEIPT', 'TEST_SEED', uuidv7(), TIMESTAMPTZ '2026-09-01T00:00:00Z')
-                """, warehouse, id, onHand, unitCost);
+                """, location, id, onHand, unitCost);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, ?::numeric, ?::numeric)
-                """, warehouse, id, onHand, unitCost);
+                """, location, id, onHand, unitCost);
         return id;
     }
 
@@ -149,10 +141,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     /** Creates and confirms a one-line order; returns {@code [orderId, orderLineId]}. */
     private UUID[] confirmedOrder(UUID productId, String quantity, String unitPrice) throws Exception {
         MvcResult created = postJson(SALES_ORDERS, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitPrice":%s}]}
-                """.formatted(organization, branch, warehouse, customer, productId, baseUom, quantity, unitPrice));
+                """.formatted(organization, location, customer, productId, baseUom, quantity, unitPrice));
         assertThat(created.getResponse().getStatus()).isEqualTo(201);
         UUID orderId = UUID.fromString(body(created).get("id").stringValue());
         UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
@@ -175,10 +167,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
 
     private MvcResult invoice(UUID deliveryLineId, String quantity, String unitPrice) throws Exception {
         return postJson(SALES_INVOICES, """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":%s,"unitPrice":%s}]}
-                """.formatted(organization, branch, customer, deliveryLineId, quantity, unitPrice));
+                """.formatted(organization, location, customer, deliveryLineId, quantity, unitPrice));
     }
 
     private int entriesFor(String sourceDocType, UUID sourceDocId) {
@@ -191,8 +183,8 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     private BigDecimal onHand(UUID productId) {
         return jdbc.queryForObject("""
                 SELECT sum(quantity_on_hand) FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
-                """, BigDecimal.class, warehouse, productId);
+                WHERE location_id = ? AND product_id = ?
+                """, BigDecimal.class, location, productId);
     }
 
     private BigDecimal trialBalance() {
@@ -246,10 +238,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     @DisplayName("a quick sale of free, zero-cost goods succeeds end to end")
     void quickSaleOfFreeZeroCostGoods() throws Exception {
         MvcResult result = postJson(QUICK_SALE, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":0}]}
-                """.formatted(organization, branch, warehouse, customer, zeroCostProduct, baseUom));
+                """.formatted(organization, location, customer, zeroCostProduct, baseUom));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         assertThat(body(result).get("invoice").get("paymentStatus").stringValue()).isEqualTo("PAID");
@@ -306,11 +298,11 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         closePeriod();
 
         MvcResult result = postJson(QUICK_SALE, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}],
                  "amountPaidNow":375.0000,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(422);
         assertThat(body(result).get("code").stringValue()).isEqualTo("ACCOUNTING.PERIOD_CLOSED");
@@ -386,11 +378,11 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     @DisplayName("a quick sale of free goods that also takes a payment is refused by name, writing nothing")
     void freeQuickSaleWithPaymentIsRefused() throws Exception {
         MvcResult result = postJson(QUICK_SALE, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":0}],
                  "amountPaidNow":10.0000,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, zeroCostProduct, baseUom));
+                """.formatted(organization, location, customer, zeroCostProduct, baseUom));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_NOTHING_TO_PAY");
@@ -406,10 +398,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         UUID invoiceId = UUID.fromString(body(invoice(deliveryLineId, "2", "0.0000")).get("id").stringValue());
 
         MvcResult receipt = postJson("/api/v1/customer-receipts", """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":10.0000,
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","amount":10.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
                  "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, customer, invoiceId));
+                """.formatted(organization, location, customer, invoiceId));
 
         assertThat(receipt.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(receipt).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_PAYABLE");
@@ -420,11 +412,11 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
             + "nothing — not just when every price is exactly zero")
     void quickSaleWhoseTotalRoundsToZeroIsNothingToPay() throws Exception {
         MvcResult result = postJson(QUICK_SALE, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":0.000001,"unitPrice":0.0001}],
                  "amountPaidNow":1.0000,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, zeroCostProduct, baseUom));
+                """.formatted(organization, location, customer, zeroCostProduct, baseUom));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(result).get("code").stringValue()).isEqualTo("SALES.QUICK_SALE_NOTHING_TO_PAY");
@@ -443,10 +435,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         assertThat(body(invoiced).get("paymentStatus").stringValue()).isEqualTo("PAID");
 
         MvcResult receipt = postJson("/api/v1/customer-receipts", """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":1.0000,
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","amount":1.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
                  "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, customer, body(invoiced).get("id").stringValue()));
+                """.formatted(organization, location, customer, body(invoiced).get("id").stringValue()));
 
         assertThat(receipt.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(receipt).get("code").stringValue()).isEqualTo("SALES.PAID_DOCUMENT_NOT_PAYABLE");
@@ -464,10 +456,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                 """, product, millilitre, baseUom);
 
         MvcResult created = postJson(SALES_ORDERS, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":0.0004,"unitPrice":1.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, millilitre));
+                """.formatted(organization, location, customer, product, millilitre));
 
         assertThat(created.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(created).get("code").stringValue()).isEqualTo("SALES.QUANTITY_BELOW_BASE_UNIT_PRECISION");
@@ -494,11 +486,11 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
         UUID dozen = dozenOf(product);
 
         MvcResult result = postJson(QUICK_SALE, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":100}],
                  "amountPaidNow":300,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, product, dozen));
+                """.formatted(organization, location, customer, product, dozen));
 
         assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString())
                 .isEqualTo(201);
@@ -518,10 +510,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
     void stagedInvoiceWithoutPriceBillsTheQuote() throws Exception {
         UUID dozen = dozenOf(product);
         MvcResult created = postJson(SALES_ORDERS, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitPrice":100}]}
-                """.formatted(organization, branch, warehouse, customer, product, dozen));
+                """.formatted(organization, location, customer, product, dozen));
         UUID orderId = UUID.fromString(body(created).get("id").stringValue());
         UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
         assertThat(postJson(SALES_ORDERS + "/" + orderId + "/confirm", "").getResponse().getStatus())
@@ -532,10 +524,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
             UUID deliveryLineId = UUID.fromString(body(deliver(orderId, lineId, part))
                     .get("lines").get(0).get("id").stringValue());
             MvcResult invoiced = postJson(SALES_INVOICES, """
-                    {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                    {"organizationId":"%s","locationId":"%s","customerId":"%s",
                      "occurredAt":"2026-09-23T09:00:00Z",
                      "lines":[{"deliveryLineId":"%s","quantity":%s}]}
-                    """.formatted(organization, branch, customer, deliveryLineId, part));
+                    """.formatted(organization, location, customer, deliveryLineId, part));
             assertThat(invoiced.getResponse().getStatus()).as(invoiced.getResponse().getContentAsString())
                     .isEqualTo(201);
             billed = billed.add(jdbc.queryForObject("""
@@ -560,10 +552,10 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                 .isEqualTo(201);
         assertThat(deliver(order[0], order[1], "20").getResponse().getStatus()).isEqualTo(201);
         assertThat(postJson(QUICK_SALE, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T15:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":4,"unitPrice":75.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom))
+                """.formatted(organization, location, customer, product, baseUom))
                 .getResponse().getStatus()).isEqualTo(201);
 
         // Both sides of each comparison, joined in full: a balance with no movements, or a group
@@ -573,12 +565,12 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                        coalesce(m.batch_id, b.batch_id) AS batch_id,
                        m.total AS replayed, b.quantity_on_hand AS stored
                 FROM (SELECT product_id, batch_id, sum(quantity) AS total FROM inventory.stock_movement
-                      WHERE warehouse_id = ? GROUP BY product_id, batch_id) m
+                      WHERE location_id = ? GROUP BY product_id, batch_id) m
                 FULL OUTER JOIN (SELECT product_id, batch_id, quantity_on_hand FROM inventory.stock_balance
-                                 WHERE warehouse_id = ?) b
+                                 WHERE location_id = ?) b
                   ON b.product_id = m.product_id AND b.batch_id = m.batch_id
                 WHERE m.total IS DISTINCT FROM b.quantity_on_hand
-                """, warehouse, warehouse);
+                """, location, location);
         assertThat(onHandMismatches).as("stock_balance vs replayed stock_movement").isEmpty();
         // 100 - 12 + 12 - 20 - 4
         assertThat(onHand(product)).isEqualByComparingTo("76");
@@ -588,20 +580,20 @@ class SalesLedgerIntegrityIT extends AbstractIntegrationTest {
                        coalesce(r.batch_id, b.batch_id) AS batch_id,
                        coalesce(r.held, 0) AS held, coalesce(b.quantity_reserved, 0) AS reserved
                 FROM (SELECT product_id, batch_id, sum(quantity - quantity_consumed) AS held
-                      FROM inventory.stock_reservation WHERE warehouse_id = ? AND status = 'ACTIVE'
+                      FROM inventory.stock_reservation WHERE location_id = ? AND status = 'ACTIVE'
                       GROUP BY product_id, batch_id) r
                 FULL OUTER JOIN (SELECT product_id, batch_id, quantity_reserved FROM inventory.stock_balance
-                                 WHERE warehouse_id = ?) b
+                                 WHERE location_id = ?) b
                   ON b.product_id = r.product_id AND b.batch_id = r.batch_id
                 WHERE coalesce(r.held, 0) <> coalesce(b.quantity_reserved, 0)
                    OR (r.product_id IS NOT NULL AND b.product_id IS NULL)
-                """, warehouse, warehouse);
+                """, location, location);
         assertThat(reservedMismatches).as("stock_balance.quantity_reserved vs active reservations").isEmpty();
         // The order's 10 still-undelivered units remain held.
         assertThat(jdbc.queryForObject("""
                 SELECT sum(quantity_reserved) FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
-                """, BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
+                WHERE location_id = ? AND product_id = ?
+                """, BigDecimal.class, location, product)).isEqualByComparingTo("10");
         assertThat(trialBalance()).isEqualByComparingTo("0");
     }
 }

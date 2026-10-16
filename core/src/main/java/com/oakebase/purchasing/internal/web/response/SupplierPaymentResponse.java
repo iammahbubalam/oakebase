@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record SupplierPaymentResponse(
-        UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID supplierId, Code supplierCode,
+        UUID id, UUID organizationId, UUID supplierId, Code supplierCode,
         String supplierName, String paymentNo,
         BigDecimal amount, PaymentMethod paymentMethod, @Nullable String reference, Instant occurredAt,
         @Nullable String memo, Instant createdAt, PaidDocumentType paidDocumentType, UUID paidDocumentId) {

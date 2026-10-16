@@ -5,6 +5,6 @@ import java.util.List;
 import java.util.UUID;
 
 public record RecordDirectPurchaseCommand(
-        UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
+        UUID organizationId, UUID locationId, UUID supplierId,
         Instant occurredAt, String memo, List<DirectPurchaseLineCommand> lines) {
 }

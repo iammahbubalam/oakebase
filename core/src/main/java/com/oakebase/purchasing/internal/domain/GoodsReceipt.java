@@ -29,7 +29,7 @@ import static com.oakebase.purchasing.internal.error.PurchasingError.CANNOT_REVE
  * plan did not give this table, proven during the design review to permanently strand
  * {@code PurchaseOrder} capacity otherwise.
  *
- * <p>{@code supplierId}/{@code organizationId}/{@code branchId} are supplied by the caller
+ * <p>{@code supplierId}/{@code organizationId} are supplied by the caller
  * ({@code GoodsReceiptService}) already resolved from the locked {@code PurchaseOrder} — never
  * accepted independently, so a GRN header can never disagree with its own PO about which supplier
  * the goods came from.
@@ -46,11 +46,15 @@ public class GoodsReceipt {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
 
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    /**
+     * The org unit that answered for the location when this document was recorded - stamped, never looked up
+     * later (core plan 25, rule 19), so a reorganization changes only documents recorded afterwards.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "supplier_id", nullable = false, updatable = false)
     private UUID supplierId;
@@ -84,12 +88,12 @@ public class GoodsReceipt {
     protected GoodsReceipt() {
     }
 
-    private GoodsReceipt(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
+    private GoodsReceipt(UUID organizationId, UUID locationId, UUID orgUnitId, UUID supplierId,
                          UUID purchaseOrderId, String grnNo, UUID reversalOfId, Instant occurredAt,
                          String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
-        this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.supplierId = Objects.requireNonNull(supplierId, "supplierId");
         this.purchaseOrderId = Objects.requireNonNull(purchaseOrderId, "purchaseOrderId");
         this.grnNo = Objects.requireNonNull(grnNo, "grnNo");
@@ -101,7 +105,7 @@ public class GoodsReceipt {
 
     /** @param lineSpecs each already resolved to a real base-unit quantity/cost and (if
      *                   batch-tracked) a real batch id — the service's job, not this factory's. */
-    public static GoodsReceipt receive(UUID organizationId, UUID branchId, UUID warehouseId,
+    public static GoodsReceipt receive(UUID organizationId, UUID locationId, UUID orgUnitId,
                                        UUID supplierId, UUID purchaseOrderId, String grnNo,
                                        Instant occurredAt, String memo, UUID createdBy,
                                        List<GoodsReceiptLineSpec> lineSpecs) {
@@ -109,7 +113,7 @@ public class GoodsReceipt {
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a goods receipt needs at least one line");
         }
-        GoodsReceipt receipt = new GoodsReceipt(organizationId, branchId, warehouseId, supplierId,
+        GoodsReceipt receipt = new GoodsReceipt(organizationId, locationId, orgUnitId, supplierId,
                 purchaseOrderId, grnNo, null, occurredAt, memo, createdBy);
         int lineNo = 1;
         for (GoodsReceiptLineSpec spec : lineSpecs) {
@@ -127,7 +131,7 @@ public class GoodsReceipt {
             throw new DomainException(CANNOT_REVERSE_A_REVERSAL,
                     "goods receipt " + this.grnNo + " is itself a reversal and cannot be reversed");
         }
-        GoodsReceipt mirror = new GoodsReceipt(organizationId, branchId, warehouseId, supplierId,
+        GoodsReceipt mirror = new GoodsReceipt(organizationId, locationId, orgUnitId, supplierId,
                 purchaseOrderId, grnNo, id, occurredAt, memo, createdBy);
         int lineNo = 1;
         for (GoodsReceiptLine line : lines) {
@@ -146,12 +150,13 @@ public class GoodsReceipt {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    /** {@code null} when no org unit answered for the location at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public UUID getSupplierId() {

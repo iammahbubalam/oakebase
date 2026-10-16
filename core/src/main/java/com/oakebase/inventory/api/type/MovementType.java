@@ -23,10 +23,10 @@ public enum MovementType {
     /** A manual decrease — wastage, damage, process loss, theft, a recount loss. */
     ADJUSTMENT_OUT,
 
-    /** The receiving half of a transfer between two warehouses. */
+    /** The receiving half of a transfer between two locations. */
     TRANSFER_IN,
 
-    /** The sending half of a transfer between two warehouses. */
+    /** The sending half of a transfer between two locations. */
     TRANSFER_OUT;
 
     /** Whether this type increases (true) or decreases (false) a balance. Signed quantity mirrors it. */

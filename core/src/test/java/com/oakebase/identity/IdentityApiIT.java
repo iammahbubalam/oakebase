@@ -279,15 +279,12 @@ class IdentityApiIT extends AbstractIntegrationTest {
             UUID role = TestIdentities.role(jdbc, "PACK", "Packer", organization,
                     TestPermissions.Code.ALPHA.code());
             String roleCode = jdbc.queryForObject("SELECT code FROM identity.role WHERE id = ?", String.class, role);
-            UUID warehouse = jdbc.queryForObject("""
-                    INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'DOCK', 'Loading Dock')
-                    RETURNING id
-                    """, UUID.class, organization);
+            UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "DOCK", "Loading Dock", null, false);
 
             as(owner, post("/api/v1/users/" + target + "/roles")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"roleId":"%s","scopeType":"WAREHOUSE","scopeId":"%s"}
+                            {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}
                             """.formatted(role, warehouse))))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.roleCode").value(roleCode))
@@ -313,10 +310,78 @@ class IdentityApiIT extends AbstractIntegrationTest {
             as(owner, post("/api/v1/users/" + target + "/roles")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
-                            {"roleId":"%s","scopeType":"BRANCH","scopeId":"%s"}
+                            {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}
                             """.formatted(role, UUID.randomUUID()))))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("IDENTITY.SCOPE_NOT_FOUND"));
+        }
+
+        @Test
+        @DisplayName("grants at a location and at an org unit, naming each scope (core plan 25)")
+        void grantsAtLocationAndOrgUnit() throws Exception {
+            UUID target = TestIdentities.account(jdbc, "target", organization);
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer", organization,
+                    TestPermissions.Code.ALPHA.code());
+            UUID unit = TestIdentities.orgUnit(jdbc, organization, "REG", null);
+            UUID store = TestIdentities.location(jdbc, organization, "GUL", null, unit, "STORE");
+            String storeCode = jdbc.queryForObject("SELECT code FROM organization.location WHERE id = ?", String.class, store);
+            String unitCode = jdbc.queryForObject("SELECT code FROM organization.org_unit WHERE id = ?", String.class, unit);
+
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}
+                            """.formatted(role, store))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.scopeType").value("LOCATION"))
+                    .andExpect(jsonPath("$.scopeCode").value(storeCode));
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"roleId":"%s","scopeType":"ORG_UNIT","scopeId":"%s"}
+                            """.formatted(role, unit))))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.scopeType").value("ORG_UNIT"))
+                    .andExpect(jsonPath("$.scopeCode").value(unitCode));
+
+            as(owner, get("/api/v1/users/" + target + "/roles?organizationId=" + organization))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(2));
+        }
+
+        @Test
+        @DisplayName("refuses the system In transit location, an archived location or org unit, and one of another company as a scope")
+        void refusesUnusableLocationScopes() throws Exception {
+            UUID target = TestIdentities.account(jdbc, "target", organization);
+            UUID role = TestIdentities.role(jdbc, "PACK", "Packer", organization,
+                    TestPermissions.Code.ALPHA.code());
+            UUID transit = TestIdentities.transitLocation(jdbc, organization);
+            UUID archivedStore = TestIdentities.location(jdbc, organization, "OLD", null, null, "STORE");
+            jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", archivedStore);
+            UUID archivedUnit = TestIdentities.orgUnit(jdbc, organization, "OLDU", null);
+            jdbc.update("UPDATE organization.org_unit SET status = 'ARCHIVED' WHERE id = ?", archivedUnit);
+            UUID other = TestIdentities.organization(jdbc, "SC");
+            UUID foreignStore = TestIdentities.location(jdbc, other, "THEIRS", null, null, "STORE");
+
+            for (String[] scope : new String[][]{{"LOCATION", transit.toString()}, {"LOCATION", archivedStore.toString()},
+                    {"ORG_UNIT", archivedUnit.toString()}, {"LOCATION", UUID.randomUUID().toString()}}) {
+                as(owner, post("/api/v1/users/" + target + "/roles")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("""
+                                {"roleId":"%s","scopeType":"%s","scopeId":"%s"}
+                                """.formatted(role, scope[0], scope[1]))))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("IDENTITY.SCOPE_NOT_FOUND"));
+            }
+            // Another company's location is a real, usable scope - but this account belongs to the owner's
+            // company, and an account never becomes reachable inside another one.
+            as(owner, post("/api/v1/users/" + target + "/roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}
+                            """.formatted(role, foreignStore))))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("IDENTITY.ACCOUNT_NOT_FOUND"));
         }
 
         @Test
@@ -371,13 +436,10 @@ class IdentityApiIT extends AbstractIntegrationTest {
             // A storekeeper: one grant, at a warehouse. GET /organizations lists only organizations
             // readable at organization scope, so it is empty for them — /me is the only place the
             // web app can learn which organization id to send (plan 18, G).
-            UUID warehouse = jdbc.queryForObject("""
-                    INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'WH1', 'Main')
-                    RETURNING id
-                    """, UUID.class, organization);
+            UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, "WH1", "Main", null, false);
             UUID storekeeper = TestIdentities.account(jdbc, "store", organization);
             UUID role = TestIdentities.role(jdbc, "STORE", "Storekeeper", organization, "INVENTORY.READ");
-            TestIdentities.assign(jdbc, storekeeper, role, "WAREHOUSE", warehouse);
+            TestIdentities.assign(jdbc, storekeeper, role, "LOCATION", warehouse);
             String code = jdbc.queryForObject("SELECT code FROM organization.organization WHERE id = ?",
                     String.class, organization);
 
@@ -393,7 +455,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
                     // the only place they learn the zone their dates and the currency their money use.
                     .andExpect(jsonPath("$.organization.timezone").value("Asia/Dhaka"))
                     .andExpect(jsonPath("$.organization.baseCurrency").value("BDT"))
-                    .andExpect(jsonPath("$.grants[0].scopeType").value("WAREHOUSE"));
+                    .andExpect(jsonPath("$.grants[0].scopeType").value("LOCATION"));
         }
 
         @Test
@@ -407,7 +469,7 @@ class IdentityApiIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("a super admin reports the flag, and an empty grant list")
         void superAdminReportsTheFlag() throws Exception {
-            // The bypass is a branch in the service, not a pile of permissions. A UI must read the
+            // The bypass is a location in the service, not a pile of permissions. A UI must read the
             // flag, not conclude from the empty list that the owner may do nothing.
             as(owner, get("/api/v1/me"))
                     .andExpect(status().isOk())

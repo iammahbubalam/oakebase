@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Full replace of every editable field, the slots included — mirrors {@code UpdateWarehouseRequest}'s shape. */
+/** Full replace of every editable field, the slots included — mirrors {@code UpdateLocationRequest}'s shape. */
 public record UpdateRecurringOrderTemplateRequest(
         @Min(1) @Max(52) Integer everyNWeeks,
         @NotNull LocalDate startsOn,

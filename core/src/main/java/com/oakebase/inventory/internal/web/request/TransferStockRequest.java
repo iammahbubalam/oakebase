@@ -11,7 +11,7 @@ public record TransferStockRequest(
         @NotNull UUID productId,
         UUID batchId,
         @NotNull BigDecimal quantity,
-        @NotNull UUID fromWarehouseId,
-        @NotNull UUID toWarehouseId,
+        @NotNull UUID fromLocationId,
+        @NotNull UUID toLocationId,
         Instant occurredAt) {
 }

@@ -39,8 +39,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SalesRulesTest {
 
     private static final UUID ORG = UUID.randomUUID();
-    private static final UUID BRANCH = UUID.randomUUID();
-    private static final UUID WAREHOUSE = UUID.randomUUID();
+    private static final UUID LOCATION = UUID.randomUUID();
+    private static final UUID UNIT = UUID.randomUUID();
     private static final UUID CUSTOMER = UUID.randomUUID();
     private static final UUID PRODUCT = UUID.randomUUID();
     private static final UUID UOM = UUID.randomUUID();
@@ -58,7 +58,7 @@ class SalesRulesTest {
      *  persisted row — so a fixed test id is assigned here once, the same way a real caller's row
      *  would already have one. */
     private static SalesOrder newOrder(String quantity, String unitPrice) {
-        SalesOrder order = SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null, "SO-1", WHEN,
+        SalesOrder order = SalesOrder.record(ORG, LOCATION, UNIT, CUSTOMER, null, "SO-1", WHEN,
                 "memo", List.of(lineSpec(quantity, unitPrice)));
         ReflectionTestUtils.setField(order.getLines().get(0), "id", UUID.randomUUID());
         return order;
@@ -87,7 +87,7 @@ class SalesRulesTest {
         @Test
         @DisplayName("record with no lines is rejected")
         void recordWithNoLinesRejected() {
-            assertThatThrownBy(() -> SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null,
+            assertThatThrownBy(() -> SalesOrder.record(ORG, LOCATION, UNIT, CUSTOMER, null,
                     "SO-1", WHEN, null, List.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -95,7 +95,7 @@ class SalesRulesTest {
         @Test
         @DisplayName("total() sums quantity * unitPrice across every line")
         void totalSumsLines() {
-            SalesOrder order = SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null, "SO-1", WHEN,
+            SalesOrder order = SalesOrder.record(ORG, LOCATION, UNIT, CUSTOMER, null, "SO-1", WHEN,
                     null, List.of(lineSpec("10", "70.0000"), lineSpec("5", "100.0000")));
             assertThat(order.total()).isEqualByComparingTo("1200.0000");
         }
@@ -310,7 +310,7 @@ class SalesRulesTest {
         @DisplayName("a delivery line with a non-positive quantity or negative cost is refused; its "
                 + "cost total is each line rounded to money scale, then summed")
         void deliveryLineSignsAndTotal() {
-            Delivery delivery = Delivery.open(ORG, BRANCH, WAREHOUSE, CUSTOMER, UUID.randomUUID(),
+            Delivery delivery = Delivery.open(ORG, LOCATION, UNIT, CUSTOMER, UUID.randomUUID(),
                     "DLV-1", WHEN, null, null);
             UUID orderLine = UUID.randomUUID();
 
@@ -334,7 +334,7 @@ class SalesRulesTest {
         @DisplayName("a receipt amount must be positive")
         void receiptAmountSign() {
             for (String amount : new String[] {"0", "-1"}) {
-                assertThatThrownBy(() -> CustomerReceipt.record(ORG, BRANCH, CUSTOMER, "RCT-1",
+                assertThatThrownBy(() -> CustomerReceipt.record(ORG, LOCATION, UNIT, CUSTOMER, "RCT-1",
                         new BigDecimal(amount), PaymentMethod.CASH, null, WHEN, null, null))
                         .isInstanceOf(IllegalArgumentException.class);
             }
@@ -352,7 +352,7 @@ class SalesRulesTest {
         }
 
         private SalesInvoice invoice(String quantity, String unitPrice) {
-            return SalesInvoice.record(ORG, BRANCH, CUSTOMER, "SINV-1", WHEN, null, null,
+            return SalesInvoice.record(ORG, LOCATION, UNIT, CUSTOMER, "SINV-1", WHEN, null, null,
                     List.of(new SalesInvoiceLineSpec(UUID.randomUUID(), new BigDecimal(quantity),
                             new BigDecimal(unitPrice), null, new BigDecimal("10"), BigDecimal.ZERO)));
         }
@@ -364,7 +364,7 @@ class SalesRulesTest {
 
         /** 3 DOZEN @ 100, stored as 36 base units @ 8.3333 (the money-scale base price). */
         private SalesOrderLine threeDozenAtHundred() {
-            SalesOrder order = SalesOrder.record(ORG, BRANCH, WAREHOUSE, CUSTOMER, null, "SO-1", WHEN, null,
+            SalesOrder order = SalesOrder.record(ORG, LOCATION, UNIT, CUSTOMER, null, "SO-1", WHEN, null,
                     List.of(new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal("36"), new BigDecimal("8.3333"),
                             new BigDecimal("3"), new BigDecimal("100"))));
             return order.getLines().get(0);
@@ -395,7 +395,7 @@ class SalesRulesTest {
         @Test
         @DisplayName("an invoice line priced from the quote bills that amount, not quantity x unit price")
         void invoiceUsesQuotedLineTotal() {
-            SalesInvoice invoice = SalesInvoice.record(ORG, BRANCH, CUSTOMER, "SINV-1", WHEN, null, null,
+            SalesInvoice invoice = SalesInvoice.record(ORG, LOCATION, UNIT, CUSTOMER, "SINV-1", WHEN, null, null,
                     List.of(new SalesInvoiceLineSpec(UUID.randomUUID(), new BigDecimal("36"),
                             new BigDecimal("8.3333"), new BigDecimal("300.0000"), new BigDecimal("36"),
                             BigDecimal.ZERO)));
@@ -420,7 +420,7 @@ class SalesRulesTest {
 
         private static RecurringOrderTemplate template(int everyNWeeks, LocalDate startsOn, LocalDate endsOn,
                                                        DeliverySlot... slots) {
-            return RecurringOrderTemplate.create(ORG, BRANCH, WAREHOUSE, CUSTOMER, everyNWeeks, startsOn,
+            return RecurringOrderTemplate.create(ORG, LOCATION, CUSTOMER, everyNWeeks, startsOn,
                     endsOn, null, List.of(slots));
         }
 
@@ -526,7 +526,7 @@ class SalesRulesTest {
     class PreparedDrafts {
 
         private static SalesOrder unpricedDraft() {
-            SalesOrder order = SalesOrder.prepare(ORG, BRANCH, WAREHOUSE, CUSTOMER, UUID.randomUUID(),
+            SalesOrder order = SalesOrder.prepare(ORG, LOCATION, UNIT, CUSTOMER, UUID.randomUUID(),
                     LocalDate.parse("2026-09-21"), "SO-9", WHEN, null,
                     List.of(new SalesOrderLineSpec(PRODUCT, UOM, new BigDecimal("5"), null,
                             new BigDecimal("5"), null)));

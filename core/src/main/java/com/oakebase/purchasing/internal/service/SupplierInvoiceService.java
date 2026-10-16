@@ -138,7 +138,6 @@ public class SupplierInvoiceService {
 
     private SupplierInvoiceResponse doRecord(RecordSupplierInvoiceCommand command) {
         authorization.require(PurchasingPermission.INVOICE, ScopeRef.organization(command.organizationId()));
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveSupplierInOrg(command.supplierId(), command.organizationId());
         SupplierView supplier = suppliers.findById(command.supplierId())
                 .orElseThrow(() -> new IllegalStateException(
@@ -231,7 +230,7 @@ public class SupplierInvoiceService {
         }
 
         String invoiceNo = sequences.next(SequenceRef.of(command.organizationId(), "SUPPLIER_INVOICE", "INV-"));
-        SupplierInvoice invoice = SupplierInvoice.record(command.organizationId(), command.branchId(),
+        SupplierInvoice invoice = SupplierInvoice.record(command.organizationId(),
                 command.supplierId(), invoiceNo, command.supplierInvoiceNo(), command.invoiceDate(),
                 dueDate, command.occurredAt(), command.memo(), authorization.current().id(), specs);
 
@@ -266,7 +265,7 @@ public class SupplierInvoiceService {
      * inclusive.
      */
     @Transactional(readOnly = true)
-    public CursorPage<SupplierInvoiceResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
+    public CursorPage<SupplierInvoiceResponse> list(UUID organizationId, UUID supplierId, Instant from, Instant to,
                                    Set<PaymentStatus> paymentStatus, String cursor, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
@@ -275,12 +274,12 @@ public class SupplierInvoiceService {
         if (paymentStatus != null && !paymentStatus.isEmpty()) {
             // Payment status lives in the ledger, so rows are read in chunks and filtered (core plan 21e).
             DocumentKeyset.Filtered filtered = DocumentKeyset.pageKeeping(jdbc, "purchasing.supplier_invoice", organizationId,
-                    DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, cursor, LIST_TAG, size,
+                    DocumentKeyset.filters("supplier_id", supplierId), from, to, cursor, LIST_TAG, size,
                     chunk -> withStatus(chunk, paymentStatus));
             return respond(filtered.rows(), filtered.nextCursor());
         }
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_invoice", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                DocumentKeyset.filters("supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         return respond(kept, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
     }
@@ -344,16 +343,15 @@ public class SupplierInvoiceService {
         BigDecimal grossTotal = netTotal.add(taxTotal);
 
         List<JournalLineCommand> lines = new ArrayList<>();
-        lines.add(new JournalLineCommand(grniAccount, netTotal, BigDecimal.ZERO, null, null, null,
-                null, null, "Supplier invoice " + invoice.getInvoiceNo()));
+        lines.add(new JournalLineCommand(grniAccount, netTotal, BigDecimal.ZERO, null, null, null, null, "Supplier invoice " + invoice.getInvoiceNo()));
         for (Map.Entry<UUID, BigDecimal> entry : vatByInputAccount.entrySet()) {
             lines.add(new JournalLineCommand(entry.getKey(), entry.getValue(), BigDecimal.ZERO, null,
-                    null, null, null, null, "VAT input — supplier invoice " + invoice.getInvoiceNo()));
+                    null, null, null, "VAT input — supplier invoice " + invoice.getInvoiceNo()));
         }
         lines.add(new JournalLineCommand(apAccount, BigDecimal.ZERO, grossTotal, null,
-                invoice.getSupplierId(), null, null, null, "Supplier invoice " + invoice.getInvoiceNo()));
+                invoice.getSupplierId(), null, null, "Supplier invoice " + invoice.getInvoiceNo()));
 
-        posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getBranchId(),
+        posting.post(new JournalCommand(invoice.getOrganizationId(), null, null,
                 invoice.getOccurredAt(), SourceDocType.SUPPLIER_INVOICE, invoice.getId(),
                 "Supplier invoice " + invoice.getInvoiceNo(), lines));
     }
@@ -395,7 +393,7 @@ public class SupplierInvoiceService {
                 .forEach(line -> productByReceiptLine.put(line.getId(), line.getProductId()));
 
         PurchasingLabels.Request request = labels.request();
-        page.forEach(invoice -> request.branch(invoice.getBranchId()).supplier(invoice.getSupplierId()));
+        page.forEach(invoice -> request.supplier(invoice.getSupplierId()));
         productByReceiptLine.values().forEach(request::product);
         PurchasingLabels.Labels names = request.resolve();
 
@@ -410,7 +408,7 @@ public class SupplierInvoiceService {
                         line.getTaxCodeId(), line.getTaxRate(), line.isPriceInclusive(), line.getTaxAmount());
             }).toList();
             return new SupplierInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
-                    invoice.getBranchId(), names.branch(invoice.getBranchId()).code(), invoice.getSupplierId(),
+                    invoice.getSupplierId(),
                     supplier.code(), supplier.name(), invoice.getInvoiceNo(), invoice.getSupplierInvoiceNo(),
                     invoice.getInvoiceDate(), invoice.getDueDate(), invoice.getOccurredAt(), invoice.getMemo(),
                     invoice.getCreatedAt(), summary.status(), summary.amountOutstanding(), lines);

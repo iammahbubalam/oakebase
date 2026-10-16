@@ -19,7 +19,7 @@ import java.util.UUID;
  *                   module invents no default.
  */
 public record ReserveStockCommand(
-        UUID warehouseId,
+        UUID locationId,
         UUID productId,
         UUID batchId,
         BigDecimal quantity,
@@ -29,7 +29,7 @@ public record ReserveStockCommand(
         Instant expiresAt) {
 
     public ReserveStockCommand {
-        Objects.requireNonNull(warehouseId, "warehouseId");
+        Objects.requireNonNull(locationId, "locationId");
         Objects.requireNonNull(productId, "productId");
         Objects.requireNonNull(quantity, "quantity");
         Objects.requireNonNull(sourceDocType, "sourceDocType");

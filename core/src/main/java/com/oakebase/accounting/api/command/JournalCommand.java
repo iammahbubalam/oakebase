@@ -11,6 +11,13 @@ import java.util.UUID;
  * organization, and that {@code occurredAt} lands in an open fiscal period, then allocates the
  * {@code entry_no} and writes the entry and its lines in one transaction.
  *
+ * @param locationId    the place the business happened (a shop, a depot), or {@code null} for a posting that
+ *                      belongs to no place (a head-office adjustment). Stamped onto <em>every line</em>, not the
+ *                      entry: profit by shop is a sum over lines (core plan 25, rule 19).
+ * @param orgUnitId     the org unit that answered for it. {@code null} means "whoever answers for
+ *                      {@code locationId} now" - a caller that has the source document's own stamp (a
+ *                      sales invoice, a delivery) passes it, so a posting made after a reorganization still
+ *                      follows the document, not today's tree
  * @param sourceDocType what caused the entry — {@code "GRN"}, {@code "SUPPLIER_INVOICE"},
  *                      {@code "SALES_INVOICE"}, {@code "PAYMENT"} from those modules;
  *                      {@code "MANUAL"} or {@code "OPENING_BALANCE"} from the manual endpoint
@@ -18,7 +25,8 @@ import java.util.UUID;
  */
 public record JournalCommand(
         UUID organizationId,
-        UUID branchId,
+        UUID locationId,
+        UUID orgUnitId,
         Instant occurredAt,
         String sourceDocType,
         UUID sourceDocId,

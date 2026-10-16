@@ -89,7 +89,7 @@ public enum IdentityError implements ErrorCode {
             "This account already holds this role in this scope."),
 
     SCOPE_NOT_FOUND("IDENTITY.SCOPE_NOT_FOUND", Problem.VALIDATION,
-            "No active organization, branch or warehouse exists with that id. A grant over a scope that does not exist would silently match nothing.");
+            "No active organization, org unit or location exists with that id. A grant over a scope that does not exist would silently match nothing.");
 
     private final String code;
     private final Problem problem;

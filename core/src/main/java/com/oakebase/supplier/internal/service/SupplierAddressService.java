@@ -70,7 +70,7 @@ public class SupplierAddressService {
 
     /**
      * @param expectedVersion the version the caller's {@code If-Match} named, compared inside the
-     *                        writing transaction — see {@code WarehouseService.update}.
+     *                        writing transaction — see {@code LocationService.update}.
      */
     @Transactional
     public SupplierAddressView update(UUID supplierId, UUID addressId, long expectedVersion,

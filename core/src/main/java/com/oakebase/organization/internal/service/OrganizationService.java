@@ -3,11 +3,13 @@ package com.oakebase.organization.internal.service;
 import com.oakebase.organization.api.event.OrganizationCreated;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.view.OrganizationView;
+import com.oakebase.organization.api.type.LocationUsage;
+import com.oakebase.organization.internal.domain.Location;
 import com.oakebase.organization.internal.domain.Organization;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
-import com.oakebase.organization.internal.persistence.BranchRepository;
+import com.oakebase.organization.internal.persistence.LocationRepository;
+import com.oakebase.organization.internal.persistence.OrgUnitRepository;
 import com.oakebase.organization.internal.persistence.OrganizationRepository;
-import com.oakebase.organization.internal.persistence.WarehouseRepository;
 import com.oakebase.organization.internal.service.command.CreateOrganizationCommand;
 import com.oakebase.organization.internal.service.command.UpdateOrganizationCommand;
 import com.oakebase.platform.api.audit.AuditLog;
@@ -30,8 +32,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_CODE_TAKEN;
-import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_BRANCHES;
-import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_WAREHOUSES;
+import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_LOCATIONS;
+import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_HAS_ACTIVE_ORG_UNITS;
 import static com.oakebase.organization.internal.error.OrganizationError.ORGANIZATION_NOT_FOUND;
 
 /**
@@ -52,14 +54,14 @@ public class OrganizationService implements OrganizationQuery {
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final OrganizationRepository organizations;
-    private final BranchRepository branches;
-    private final WarehouseRepository warehouses;
+    private final LocationRepository locations;
+    private final OrgUnitRepository orgUnits;
     private final ApplicationEventPublisher events;
     private final IdempotencyGuard idempotency;
 
     OrganizationService(OrganizationRepository organizations,
-                        BranchRepository branches,
-                        WarehouseRepository warehouses,
+                        LocationRepository locations,
+                        OrgUnitRepository orgUnits,
                         AuthorizationService authorization,
                         AuditLog audit,
                         ApplicationEventPublisher events,
@@ -69,8 +71,8 @@ public class OrganizationService implements OrganizationQuery {
         this.authorization = authorization;
         this.audit = audit;
         this.organizations = organizations;
-        this.branches = branches;
-        this.warehouses = warehouses;
+        this.locations = locations;
+        this.orgUnits = orgUnits;
     }
 
 
@@ -136,6 +138,9 @@ public class OrganizationService implements OrganizationQuery {
                 command.baseCurrency(), command.fiscalYearStartMonth(), command.timezone());
 
         Organization saved = organizations.saveAndFlush(organization);
+        // The place stock sits between a transfer's dispatch and its receiving — every organization
+        // needs exactly one, so it is made here, in the same transaction (core plans 23 and 25).
+        locations.save(Location.transitFor(saved.getId()));
         // Inside this transaction on purpose: accounting's BEFORE_COMMIT listener builds the chart
         // of accounts, so the company and its chart commit together or not at all (plan 18, C).
         events.publishEvent(new OrganizationCreated(saved.getId()));
@@ -164,26 +169,26 @@ public class OrganizationService implements OrganizationQuery {
     }
 
     /**
-     * Archiving is blocked while live branches remain. The check spans aggregates, so it cannot
+     * Archiving is blocked while live locations or org units remain. The check spans aggregates, so it cannot
      * live in {@link Organization} — an aggregate may not reach into a repository.
      */
     @Transactional
     public OrganizationView archive(UUID id) {
         requireManage(id);
+        // The same lock every structure write takes: an organization cannot be archived while a location or an
+        // org unit is being created in it, or the archived company would end up with a live location.
+        locations.lockStructure("org-structure:" + id);
         Organization organization = require(id);
 
-        if (branches.existsByOrganizationIdAndStatus(id, LifecycleStatus.ACTIVE)) {
-            throw DomainException.conflict(ORGANIZATION_HAS_ACTIVE_BRANCHES,
+        if (locations.existsByOrganizationIdAndStatusAndUsage(id, LifecycleStatus.ACTIVE, LocationUsage.INTERNAL)) {
+            throw DomainException.conflict(ORGANIZATION_HAS_ACTIVE_LOCATIONS,
                     "organization " + organization.getCode()
-                            + " still has active branches; archive them first");
+                            + " still has active locations; archive them first");
         }
-
-        // Warehouses hang off the organization directly, so this guard lives here rather than
-        // on branch — archiving a company must not strand stock locations.
-        if (warehouses.existsByOrganizationIdAndStatus(id, LifecycleStatus.ACTIVE)) {
-            throw DomainException.conflict(ORGANIZATION_HAS_ACTIVE_WAREHOUSES,
+        if (orgUnits.existsByOrganizationIdAndStatus(id, LifecycleStatus.ACTIVE)) {
+            throw DomainException.conflict(ORGANIZATION_HAS_ACTIVE_ORG_UNITS,
                     "organization " + organization.getCode()
-                            + " still has active warehouses; archive them first");
+                            + " still has active org units; archive them first");
         }
 
         organization.archive();

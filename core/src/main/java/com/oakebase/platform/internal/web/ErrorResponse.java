@@ -15,8 +15,8 @@ import java.util.List;
  *
  * <pre>{@code
  * {
- *   "code": "BRANCH.CODE_TAKEN",
- *   "message": "branch code DHK is already used in this organization",
+ *   "code": "LOCATION.CODE_TAKEN",
+ *   "message": "location code DHK is already used in this organization",
  *   "correlationId": "01931a...",
  *   "timestamp": "2026-08-27T10:15:30Z",
  *   "details": [ { "field": "code", "issue": "DHK" } ]

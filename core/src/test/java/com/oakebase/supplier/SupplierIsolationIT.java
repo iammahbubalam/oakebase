@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * <strong>Test 6 of the nine mandatory tests, fifth module.</strong> A user scoped to organization
  * A cannot read or mutate organization B's supplier by supplying its id directly. Same shape as
- * {@code CatalogIsolationIT}/{@code BranchIsolationIT}.
+ * {@code CatalogIsolationIT}/{@code LocationIsolationIT}.
  *
  * <p>Supplier has no scope narrower than organization — see plan 06's "Permissions" — so there is
  * only one boundary to prove: organization A's user against organization B's data.

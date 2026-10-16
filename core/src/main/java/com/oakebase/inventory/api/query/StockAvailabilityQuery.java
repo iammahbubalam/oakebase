@@ -15,12 +15,12 @@ import java.util.UUID;
  */
 public interface StockAvailabilityQuery {
 
-    /** Zero for a warehouse/product/batch combination with no balance row at all — never an error. */
-    BigDecimal onHand(UUID warehouseId, UUID productId, UUID batchId);
+    /** Zero for a location/product/batch combination with no balance row at all — never an error. */
+    BigDecimal onHand(UUID locationId, UUID productId, UUID batchId);
 
     /** On-hand minus reserved. Can be negative: since plan 17 a recorded loss may leave a row
      *  holding more than it has on hand. */
-    BigDecimal available(UUID warehouseId, UUID productId, UUID batchId);
+    BigDecimal available(UUID locationId, UUID productId, UUID batchId);
 
     /**
      * Sum of {@link #available} across every {@code ACTIVE} batch of a batch-tracked product, or
@@ -29,11 +29,11 @@ public interface StockAvailabilityQuery {
      * mean something other than "on hand"). Each batch counts as at least zero, the same as
      * {@code reserve} — see {@link #availableAcrossBatchesNotExpiringBefore}.
      */
-    BigDecimal availableAcrossBatches(UUID warehouseId, UUID productId);
+    BigDecimal availableAcrossBatches(UUID locationId, UUID productId);
 
     /**
      * Like {@link #availableAcrossBatches}, but additionally excludes any batch expiring before
-     * {@code notExpiringBefore}, in the warehouse's own organization's timezone — the identical
+     * {@code notExpiringBefore}, in the location's own organization's timezone — the identical
      * shelf-life floor {@code ReservationService#reserve}'s own FEFO pass applies. What a caller
      * doing a best-effort re-reservation should check instead of {@link #availableAcrossBatches}
      * alone: {@code availableAcrossBatches} counts a batch expiring tomorrow the same as one
@@ -45,6 +45,6 @@ public interface StockAvailabilityQuery {
      * hold more than it has on hand, and {@code reserve} never draws a negative amount from one, so
      * summing raw per-batch figures would hide stock on the other batches.
      */
-    BigDecimal availableAcrossBatchesNotExpiringBefore(UUID warehouseId, UUID productId,
+    BigDecimal availableAcrossBatchesNotExpiringBefore(UUID locationId, UUID productId,
                                                         Instant notExpiringBefore);
 }

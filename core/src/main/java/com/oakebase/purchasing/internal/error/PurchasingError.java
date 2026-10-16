@@ -71,12 +71,15 @@ public enum PurchasingError implements ErrorCode {
     PAID_DOCUMENT_NOT_FOUND("PURCHASING.PAID_DOCUMENT_NOT_FOUND", Problem.NOT_FOUND,
             "No payable document of that type exists with that id for this supplier, or it is "
                     + "outside your scope."),
-    WAREHOUSE_INACTIVE("PURCHASING.WAREHOUSE_INACTIVE", Problem.CONFLICT,
-            "The warehouse does not exist, is archived, or belongs to another organization."),
-    WAREHOUSE_NOT_FOUND("PURCHASING.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
-            "No warehouse with that id is visible to you."),
-    BRANCH_INACTIVE("PURCHASING.BRANCH_INACTIVE", Problem.CONFLICT,
-            "The branch does not exist, is archived, or belongs to another organization."),
+    LOCATION_INACTIVE("PURCHASING.LOCATION_INACTIVE", Problem.CONFLICT,
+            "The receiving location does not exist, is archived, is the system in-transit "
+                    + "location, or belongs to another organization."),
+    LOCATION_CANNOT_RECEIVE("PURCHASING.LOCATION_CANNOT_RECEIVE", Problem.CONFLICT,
+            "This location is not set up to receive goods, so a goods receipt or a direct purchase cannot "
+                    + "name it. Switch on \"receives goods\" for the location - a manager of its parent "
+                    + "location or org unit can - or receive at another location."),
+    LOCATION_NOT_FOUND("PURCHASING.LOCATION_NOT_FOUND", Problem.NOT_FOUND,
+            "No location with that id is visible to you."),
     PRODUCT_INACTIVE("PURCHASING.PRODUCT_INACTIVE", Problem.CONFLICT,
             "The product does not exist, is archived, or belongs to another organization."),
     REQUIRED_ACCOUNT_NOT_CONFIGURED("PURCHASING.REQUIRED_ACCOUNT_NOT_CONFIGURED", Problem.CONFLICT,

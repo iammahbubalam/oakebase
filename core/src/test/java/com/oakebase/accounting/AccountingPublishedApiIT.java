@@ -444,7 +444,7 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("statementFor never reports a reversal as a PAYMENT — module-auditor CRITICAL: a "
             + "reversal mirrors the original's supplier tag on an AP debit line, which the payment "
-            + "branch matched with no source_doc_type filter before this fix")
+            + "location matched with no source_doc_type filter before this fix")
     void statementForDoesNotLabelAReversalAsAPayment() {
         UUID directPurchase = UUID.randomUUID();
         UUID invoiceEntry = post("JE-A9", "DIRECT_PURCHASE", directPurchase,

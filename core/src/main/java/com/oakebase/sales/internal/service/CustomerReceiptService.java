@@ -11,6 +11,7 @@ import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.customer.api.view.CustomerSummary;
+import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,6 +81,7 @@ public class CustomerReceiptService {
     private final SalesMetrics metrics;
     private final SalesLabels labels;
     private final JdbcTemplate jdbc;
+    private final SalesListPlaces places;
 
     CustomerReceiptService(CustomerReceiptRepository receipts, SalesInvoiceRepository invoices,
                           SalesValidation validation,
@@ -86,7 +89,8 @@ public class CustomerReceiptService {
                           LedgerQuery ledger, PaymentAllocationService allocations,
                           SequenceService sequences, AuthorizationService authorization,
                           AuditLog audit, IdempotencyGuard idempotency, SalesMetrics metrics,
-                          SalesLabels labels, JdbcTemplate jdbc) {
+                          SalesLabels labels, JdbcTemplate jdbc, SalesListPlaces places) {
+        this.places = places;
         this.labels = labels;
         this.jdbc = jdbc;
         this.receipts = receipts;
@@ -125,15 +129,16 @@ public class CustomerReceiptService {
      *  non-null — see {@code SalesOrderService.doCreate}'s twin overload and {@code
      *  QuickSaleService.doSell}'s own javadoc for why. */
     CustomerReceiptResponse doRecord(RecordCustomerReceiptCommand command, String preAllocatedReceiptNo) {
-        authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
+        // The money is taken at a location — a shop's cashier collects at their own shop (core plan 23).
+        authorization.require(SalesPermission.RECEIVE, ScopeRef.location(command.locationId()));
+        LocationView where = validation.requireActiveLocation(command.locationId(), command.organizationId());
         validation.requireCustomerInOrg(command.customerId(), command.organizationId());
         UUID invoiceEntryId = resolvePaidDocument(command);
 
         String receiptNo = preAllocatedReceiptNo != null ? preAllocatedReceiptNo
                 : sequences.next(SequenceRef.of(command.organizationId(), "CUSTOMER_RECEIPT", "RCT-"));
-        CustomerReceipt receipt = CustomerReceipt.record(command.organizationId(), command.branchId(),
-                command.customerId(), receiptNo, command.amount(), command.paymentMethod(),
+        CustomerReceipt receipt = CustomerReceipt.record(command.organizationId(), command.locationId(),
+                where.effectiveOrgUnitId(), command.customerId(), receiptNo, command.amount(), command.paymentMethod(),
                 command.reference(), command.occurredAt(), command.memo(), authorization.current().id());
         receipt = receipts.saveAndFlush(receipt);
 
@@ -195,14 +200,15 @@ public class CustomerReceiptService {
      * reads as an empty page (rule 16).
      */
     @Transactional(readOnly = true)
-    public CursorPage<CustomerReceiptResponse> list(UUID organizationId, UUID branchId, UUID customerId,
-                                                    Instant from, Instant to, String cursor, int limit) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+    public CursorPage<CustomerReceiptResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
+                                                    UUID customerId, Instant from, Instant to, String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+        if (where.isEmpty()) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.customer_receipt", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId),
+                SalesOrderService.withPlaces(where.get(), DocumentKeyset.filters("customer_id", customerId)),
                 from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, CustomerReceipt> byId = new HashMap<>();
@@ -225,7 +231,7 @@ public class CustomerReceiptService {
     private List<CustomerReceiptResponse> toResponses(List<CustomerReceipt> page,
                                                       Map<UUID, PaidDocumentView> paid) {
         SalesLabels.Request request = labels.request();
-        page.forEach(receipt -> request.branch(receipt.getBranchId()).customer(receipt.getCustomerId()));
+        page.forEach(receipt -> request.location(receipt.getLocationId()).customer(receipt.getCustomerId()));
         SalesLabels.Labels names = request.resolve();
         return page.stream().map(receipt -> {
             PaidDocumentView document = paid.get(receipt.getId());
@@ -235,7 +241,8 @@ public class CustomerReceiptService {
             }
             CustomerSummary customer = names.customer(receipt.getCustomerId());
             return new CustomerReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
-                    receipt.getBranchId(), names.branch(receipt.getBranchId()).code(), receipt.getCustomerId(),
+                    receipt.getLocationId(), names.location(receipt.getLocationId()).code(), receipt.getOrgUnitId(),
+                    receipt.getCustomerId(),
                     customer.code(), customer.name(), receipt.getReceiptNo(), receipt.getAmount(),
                     receipt.getPaymentMethod(), receipt.getReference(), receipt.getOccurredAt(),
                     receipt.getMemo(), receipt.getCreatedAt(),
@@ -254,12 +261,12 @@ public class CustomerReceiptService {
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(settlementAccount, receipt.getAmount(), BigDecimal.ZERO,
-                        null, null, null, null, null, "Receipt " + receipt.getReceiptNo()),
+                        null, null, null, null, "Receipt " + receipt.getReceiptNo()),
                 new JournalLineCommand(arAccount, BigDecimal.ZERO, receipt.getAmount(),
-                        receipt.getCustomerId(), null, null, null, null,
+                        receipt.getCustomerId(), null, null, null,
                         "Receipt " + receipt.getReceiptNo()));
 
-        return posting.post(new JournalCommand(receipt.getOrganizationId(), receipt.getBranchId(),
+        return posting.post(new JournalCommand(receipt.getOrganizationId(), receipt.getLocationId(), receipt.getOrgUnitId(),
                 receipt.getOccurredAt(), SOURCE_DOC_TYPE, receipt.getId(),
                 "Receipt " + receipt.getReceiptNo(), lines));
     }
@@ -267,10 +274,10 @@ public class CustomerReceiptService {
     private CustomerReceipt requireReadable(UUID id) {
         CustomerReceipt receipt = receipts.findById(id)
                 .orElseThrow(() -> DomainException.notFound(CUSTOMER_RECEIPT_NOT_FOUND, "customer receipt", id));
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(receipt.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.location(receipt.getLocationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(CUSTOMER_RECEIPT_NOT_FOUND, "customer receipt", id);
         }

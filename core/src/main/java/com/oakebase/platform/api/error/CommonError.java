@@ -5,7 +5,7 @@ package com.oakebase.platform.api.error;
  *
  * <p>Master-data lifecycle rules live here because they are enforced by {@code LifecycleEntity},
  * which cannot know which module it is serving. The message names the offending thing
- * ("branch DHK is archived"), so a shared code loses nothing a caller needs.
+ * ("location DHK is archived"), so a shared code loses nothing a caller needs.
  */
 public enum CommonError implements ErrorCode {
 

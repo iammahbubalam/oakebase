@@ -82,7 +82,7 @@ public class SupplierService implements SupplierQuery {
      * instead, specifically so an out-of-scope caller gets the same 404 an absent id would (rule
      * 16) rather than the 403 {@code require} throws. That downgrade silently took the audit trail
      * with it — cross-organization id enumeration, the exact attack this check exists to catch,
-     * left zero trace. Same defect class {@code WarehouseService.requireRead} already found and
+     * left zero trace. Same defect class {@code LocationService.requireRead} already found and
      * fixed, 2026-09-06; found again here by the definition-of-done audit, 2026-09-08.
      */
     Supplier requireReadable(UUID supplierId) {
@@ -148,7 +148,7 @@ public class SupplierService implements SupplierQuery {
 
     /**
      * @param expectedVersion the version the caller's {@code If-Match} named, compared inside the
-     *                        writing transaction — see {@code WarehouseService.update}.
+     *                        writing transaction — see {@code LocationService.update}.
      */
     @Transactional
     public SupplierView update(UUID id, long expectedVersion, UpdateSupplierCommand command) {

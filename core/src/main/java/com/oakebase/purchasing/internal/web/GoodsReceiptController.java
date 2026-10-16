@@ -32,7 +32,7 @@ import java.util.UUID;
  * {@link com.oakebase.purchasing.internal.domain.PurchaseOrder}. Append-only: there
  * is no update and no delete; a mis-keyed receipt is corrected with {@code /reverse}, which posts a
  * new, opposing receipt and never touches the original (rule 3). Both mutating routes require
- * {@code Idempotency-Key}. {@code PURCHASING.RECEIVE} is checked at the receiving warehouse inside
+ * {@code Idempotency-Key}. {@code PURCHASING.RECEIVE} is checked at the receiving location inside
  * {@link GoodsReceiptService}, never here (rule 12).
  */
 @RestController
@@ -84,8 +84,8 @@ class GoodsReceiptController {
     @GetMapping
     CursorPage<GoodsReceiptResponse> list(
             @RequestParam UUID organizationId,
-            @RequestParam(required = false) UUID branchId,
-            @RequestParam(required = false) UUID warehouseId,
+            @RequestParam(required = false) UUID locationId,
+            @RequestParam(required = false) UUID orgUnitId,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) UUID purchaseOrderId,
             @RequestParam(required = false) Instant from,
@@ -93,7 +93,7 @@ class GoodsReceiptController {
             @RequestParam(required = false) Set<InvoiceStatus> invoiceStatus,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return receipts.list(organizationId, branchId, warehouseId, supplierId, purchaseOrderId, from, to, invoiceStatus, cursor, limit);
+        return receipts.list(organizationId, locationId, orgUnitId, supplierId, purchaseOrderId, from, to, invoiceStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

@@ -60,14 +60,15 @@ class JournalEntryController {
     /** Newest first; every filter optional, {@code from}/{@code to} inclusive (core plan 18e-3). */
     @GetMapping
     CursorPage<JournalEntryView> list(@RequestParam UUID organizationId,
-                                      @RequestParam(required = false) UUID branchId,
+                                      @RequestParam(required = false) UUID locationId,
+                                      @RequestParam(required = false) UUID orgUnitId,
                                       @RequestParam(required = false) String sourceDocType,
                                       @RequestParam(required = false) UUID accountId,
                                       @RequestParam(required = false) Instant from,
                                       @RequestParam(required = false) Instant to,
                                       @RequestParam(required = false) String cursor,
                                       @RequestParam(defaultValue = "50") int limit) {
-        return journal.list(organizationId, branchId, sourceDocType, accountId, from, to, cursor, limit);
+        return journal.list(organizationId, locationId, orgUnitId, sourceDocType, accountId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

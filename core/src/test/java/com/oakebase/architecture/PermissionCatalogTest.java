@@ -125,7 +125,7 @@ class PermissionCatalogTest {
 
     /**
      * Publishes {@code docs/api/permission-catalog.md}, the list an administrator picks from and
-     * the frontend branches on. Generated for the same reason the error catalog is: a hand-written
+     * the frontend locations on. Generated for the same reason the error catalog is: a hand-written
      * list of permissions is wrong within a week.
      */
     @Test

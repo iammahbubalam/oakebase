@@ -69,7 +69,7 @@ public class AccountService {
      * Loads and authorizes in one step — there is no {@code ACCOUNT} scope type, so the only way
      * to learn an account's scope is to read the row. Absent <em>or</em> out-of-scope both throw
      * the same {@code ACCOUNT_NOT_FOUND} (rule 16). Audits the denial — the defect class
-     * {@code WarehouseService}/{@code SupplierService} already found and fixed.
+     * {@code LocationService}/{@code SupplierService} already found and fixed.
      */
     private LedgerAccount requireReadable(UUID accountId) {
         LedgerAccount account = accounts.findById(accountId)

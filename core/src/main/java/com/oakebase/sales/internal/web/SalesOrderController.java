@@ -110,10 +110,11 @@ class SalesOrderController {
     @GetMapping
     CursorPage<SalesOrderResponse> list(
             @RequestParam UUID organizationId,
-            @RequestParam(required = false) UUID warehouseId,
+            @RequestParam(required = false) UUID locationId,
+            @RequestParam(required = false) UUID orgUnitId,
             @RequestParam(required = false) SalesOrderStatus status,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return orders.listFor(organizationId, warehouseId, status, cursor, limit);
+        return orders.listFor(organizationId, locationId, orgUnitId, status, cursor, limit);
     }
 }

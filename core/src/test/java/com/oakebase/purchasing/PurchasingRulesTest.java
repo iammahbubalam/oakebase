@@ -34,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PurchasingRulesTest {
 
     private static final UUID ORG = UUID.randomUUID();
-    private static final UUID BRANCH = UUID.randomUUID();
-    private static final UUID WAREHOUSE = UUID.randomUUID();
+    private static final UUID LOCATION = UUID.randomUUID();
+    private static final UUID UNIT = UUID.randomUUID();
     private static final UUID SUPPLIER = UUID.randomUUID();
     private static final UUID PRODUCT = UUID.randomUUID();
     private static final UUID UOM = UUID.randomUUID();
@@ -55,7 +55,7 @@ class PurchasingRulesTest {
      * would already have one.
      */
     private static PurchaseOrder newOrder(String quantity, String unitCost) {
-        PurchaseOrder order = PurchaseOrder.create(ORG, BRANCH, SUPPLIER, "PO-1", WHEN, "memo",
+        PurchaseOrder order = PurchaseOrder.create(ORG, SUPPLIER, "PO-1", WHEN, "memo",
                 List.of(lineSpec(quantity, unitCost)));
         ReflectionTestUtils.setField(order.getLines().get(0), "id", UUID.randomUUID());
         return order;
@@ -84,7 +84,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("create with no lines is rejected")
         void createWithNoLinesRejected() {
-            assertThatThrownBy(() -> PurchaseOrder.create(ORG, BRANCH, SUPPLIER, "PO-1", WHEN, null, List.of()))
+            assertThatThrownBy(() -> PurchaseOrder.create(ORG, SUPPLIER, "PO-1", WHEN, null, List.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -242,7 +242,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("receive builds one line per spec, numbered from 1")
         void receiveBuildsLines() {
-            GoodsReceipt receipt = GoodsReceipt.receive(ORG, BRANCH, WAREHOUSE, SUPPLIER,
+            GoodsReceipt receipt = GoodsReceipt.receive(ORG, LOCATION, UNIT, SUPPLIER,
                     UUID.randomUUID(), "GRN-1", WHEN, "memo", ACTOR,
                     List.of(spec(UUID.randomUUID(), "10", "100.0000")));
 
@@ -254,7 +254,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("receive with no lines is rejected")
         void receiveWithNoLinesRejected() {
-            assertThatThrownBy(() -> GoodsReceipt.receive(ORG, BRANCH, WAREHOUSE, SUPPLIER,
+            assertThatThrownBy(() -> GoodsReceipt.receive(ORG, LOCATION, UNIT, SUPPLIER,
                     UUID.randomUUID(), "GRN-1", WHEN, null, ACTOR, List.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -262,7 +262,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("reverse mirrors every line with negated quantity, same cost, pointing at the original")
         void reverseMirrorsLines() {
-            GoodsReceipt original = GoodsReceipt.receive(ORG, BRANCH, WAREHOUSE, SUPPLIER,
+            GoodsReceipt original = GoodsReceipt.receive(ORG, LOCATION, UNIT, SUPPLIER,
                     UUID.randomUUID(), "GRN-1", WHEN, "memo", ACTOR,
                     List.of(spec(UUID.randomUUID(), "10", "100.0000")));
             // Same reasoning as PurchaseOrderLine.id in the outer class — unpersisted, so reverse()'s
@@ -275,12 +275,14 @@ class PurchasingRulesTest {
             assertThat(mirror.getLines().get(0).getQuantity()).isEqualByComparingTo("-10");
             assertThat(mirror.getLines().get(0).getUnitCost()).isEqualByComparingTo("100.0000");
             assertThat(mirror.getReversalOfId()).isEqualTo(original.getId());
+            assertThat(mirror.getOrgUnitId()).as("a reversal belongs to the unit the original did").isEqualTo(UNIT);
+            assertThat(mirror.getLocationId()).isEqualTo(LOCATION);
         }
 
         @Test
         @DisplayName("a reversal cannot itself be reversed")
         void cannotReverseAReversal() {
-            GoodsReceipt original = GoodsReceipt.receive(ORG, BRANCH, WAREHOUSE, SUPPLIER,
+            GoodsReceipt original = GoodsReceipt.receive(ORG, LOCATION, UNIT, SUPPLIER,
                     UUID.randomUUID(), "GRN-1", WHEN, "memo", ACTOR,
                     List.of(spec(UUID.randomUUID(), "10", "100.0000")));
             ReflectionTestUtils.setField(original, "id", UUID.randomUUID());
@@ -307,7 +309,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("a line's unit cost must match its GRN line's own cost exactly")
         void unitCostMustMatchGrnLine() {
-            assertThatThrownBy(() -> SupplierInvoice.record(ORG, BRANCH, SUPPLIER, "INV-1", "SUP-1",
+            assertThatThrownBy(() -> SupplierInvoice.record(ORG, SUPPLIER, "INV-1", "SUP-1",
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate(),
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate().plusDays(30), WHEN, null, ACTOR,
                     List.of(spec("10", "11.0000", "10", "10.0000", "0"))))
@@ -319,7 +321,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("a line cannot bill more than its GRN line still has unbilled")
         void cannotExceedRemainingReceipt() {
-            assertThatThrownBy(() -> SupplierInvoice.record(ORG, BRANCH, SUPPLIER, "INV-1", "SUP-1",
+            assertThatThrownBy(() -> SupplierInvoice.record(ORG, SUPPLIER, "INV-1", "SUP-1",
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate(),
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate().plusDays(30), WHEN, null, ACTOR,
                     List.of(spec("11", "10.0000", "10", "10.0000", "0"))))
@@ -331,7 +333,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("a line billing exactly what's left (after prior billing) is accepted, tax computed at 15%")
         void exactRemainderAcceptedWithTax() {
-            SupplierInvoice invoice = SupplierInvoice.record(ORG, BRANCH, SUPPLIER, "INV-1", "SUP-1",
+            SupplierInvoice invoice = SupplierInvoice.record(ORG, SUPPLIER, "INV-1", "SUP-1",
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate(),
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate().plusDays(30), WHEN, null, ACTOR,
                     List.of(new SupplierInvoiceLineSpec(UUID.randomUUID(), new BigDecimal("4"),
@@ -345,7 +347,7 @@ class PurchasingRulesTest {
         @Test
         @DisplayName("record with no lines is rejected")
         void recordWithNoLinesRejected() {
-            assertThatThrownBy(() -> SupplierInvoice.record(ORG, BRANCH, SUPPLIER, "INV-1", "SUP-1",
+            assertThatThrownBy(() -> SupplierInvoice.record(ORG, SUPPLIER, "INV-1", "SUP-1",
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate(),
                     WHEN.atZone(ZoneOffset.UTC).toLocalDate().plusDays(30), WHEN, null, ACTOR,
                     List.of()))

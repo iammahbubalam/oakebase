@@ -18,7 +18,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
 
-/** HTTP for categories. Conventions as in {@code WarehouseController}. */
+/** HTTP for categories. Conventions as in {@code LocationController}. */
 @RestController
 @RequestMapping("/api/v1/categories")
 class CategoryController {

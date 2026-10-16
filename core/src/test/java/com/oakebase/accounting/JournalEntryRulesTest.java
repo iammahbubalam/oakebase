@@ -29,6 +29,8 @@ class JournalEntryRulesTest {
     private static final UUID ORG = UUID.randomUUID();
     private static final UUID OTHER_ORG = UUID.randomUUID();
     private static final UUID ACTOR = UUID.randomUUID();
+    private static final UUID SHOP = UUID.randomUUID();
+    private static final UUID UNIT = UUID.randomUUID();
     private static final Instant WHEN = Instant.parse("2026-09-10T10:00:00Z");
 
     private static FiscalPeriod openPeriod() {
@@ -41,7 +43,7 @@ class JournalEntryRulesTest {
     }
 
     private static PostingLine line(LedgerAccount account, String debit, String credit) {
-        return new PostingLine(account, bd(debit), bd(credit), null, null, null, null, null, null);
+        return new PostingLine(account, bd(debit), bd(credit), null, null, null, null, null, null, null);
     }
 
     private static BigDecimal bd(String v) {
@@ -49,7 +51,7 @@ class JournalEntryRulesTest {
     }
 
     private static JournalEntry post(List<PostingLine> lines) {
-        return JournalEntry.post(ORG, null, openPeriod(), WHEN, "MANUAL", null, "memo", "JE-1",
+        return JournalEntry.post(ORG, openPeriod(), WHEN, "MANUAL", null, "memo", "JE-1",
                 ACTOR, lines);
     }
 
@@ -109,7 +111,7 @@ class JournalEntryRulesTest {
     @DisplayName("a line may not be tagged with both a customer and a supplier")
     void partnerAmbiguous() {
         PostingLine both = new PostingLine(account("1200"), bd("100"), null,
-                UUID.randomUUID(), UUID.randomUUID(), null, null, null, null);
+                UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null);
         assertThatThrownBy(() -> post(List.of(both, line(account("4000"), null, "100"))))
                 .extracting(e -> ((DomainException) e).errorCode())
                 .isEqualTo(AccountingError.JOURNAL_LINE_PARTNER_AMBIGUOUS);
@@ -152,7 +154,7 @@ class JournalEntryRulesTest {
     void closedPeriodRejected() {
         FiscalPeriod period = openPeriod();
         period.close(ACTOR);
-        assertThatThrownBy(() -> JournalEntry.post(ORG, null, period, WHEN, "MANUAL", null, "memo",
+        assertThatThrownBy(() -> JournalEntry.post(ORG, period, WHEN, "MANUAL", null, "memo",
                 "JE-1", ACTOR, List.of(
                         line(account("1000"), "100", null),
                         line(account("4000"), null, "100"))))
@@ -165,7 +167,7 @@ class JournalEntryRulesTest {
     void reverseSwapsLines() {
         JournalEntry original = post(List.of(
                 new PostingLine(account("1200"), bd("115"), null, UUID.randomUUID(), null,
-                        null, null, Map.of("fund", "grant-2026"), "AR"),
+                        null, SHOP, UNIT, Map.of("fund", "grant-2026"), "AR"),
                 line(account("4000"), null, "100"),
                 line(account("2100"), null, "15")));
 
@@ -181,6 +183,11 @@ class JournalEntryRulesTest {
         assertThat(reversal.getLines().get(0).getCustomerId())
                 .isEqualTo(original.getLines().get(0).getCustomerId());
         assertThat(reversal.getLines().get(0).getDimensions()).containsEntry("fund", "grant-2026");
+        // Where and who are stamped on the line and the mirror keeps them: profit by shop must net to zero
+        // for a reversed sale, not leave the original sitting in the shop's column alone (rule 19).
+        assertThat(reversal.getLines().get(0).getLocationId()).isEqualTo(SHOP);
+        assertThat(reversal.getLines().get(0).getOrgUnitId()).isEqualTo(UNIT);
+        assertThat(reversal.getLines().get(1).getLocationId()).as("an untagged line stays untagged").isNull();
     }
 
     @Test

@@ -16,7 +16,6 @@ import java.util.UUID;
 /** @param dueDate omit to derive it from the supplier's own payment terms. */
 public record RecordSupplierInvoiceRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
         @NotNull UUID supplierId,
         @NotBlank @Size(max = 50) String supplierInvoiceNo,
         @NotNull LocalDate invoiceDate,
@@ -30,7 +29,7 @@ public record RecordSupplierInvoiceRequest(
                 .map(line -> new SupplierInvoiceLineCommand(line.goodsReceiptLineId(),
                         line.quantity(), line.unitCost(), line.taxCodeId()))
                 .toList();
-        return new RecordSupplierInvoiceCommand(organizationId, branchId, supplierId,
+        return new RecordSupplierInvoiceCommand(organizationId, supplierId,
                 supplierInvoiceNo, invoiceDate, dueDate, occurredAt, memo, lineCommands);
     }
 }

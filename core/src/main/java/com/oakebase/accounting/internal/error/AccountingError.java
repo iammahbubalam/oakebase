@@ -56,8 +56,14 @@ public enum AccountingError implements ErrorCode {
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),
     ACCOUNT_ORGANIZATION_MISMATCH("ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH", Problem.UNPROCESSABLE,
-            "A line names an account, or the entry names a branch, that does not belong to the "
-                    + "entry's organization."),
+            "A line names an account that does not belong to the entry's organization."),
+    LOCATION_NOT_FOUND("ACCOUNTING.LOCATION_NOT_FOUND", Problem.UNPROCESSABLE,
+            "The entry names a location that does not exist, belongs to another organization, is archived, "
+                    + "or is the system transit location. Post to an active location of the same "
+                    + "organization, or to none."),
+    ORG_UNIT_NOT_FOUND("ACCOUNTING.ORG_UNIT_NOT_FOUND", Problem.UNPROCESSABLE,
+            "The entry names an org unit that does not exist, belongs to another organization or is "
+                    + "archived. Leave it out to use the location's own org unit."),
     JOURNAL_NOT_BALANCED("ACCOUNTING.JOURNAL_NOT_BALANCED", Problem.UNPROCESSABLE,
             "The entry's debits and credits are not equal. Every journal entry must balance."),
     JOURNAL_TOO_FEW_LINES("ACCOUNTING.JOURNAL_TOO_FEW_LINES", Problem.UNPROCESSABLE,

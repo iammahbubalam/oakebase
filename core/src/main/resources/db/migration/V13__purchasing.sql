@@ -1,5 +1,10 @@
 CREATE SCHEMA IF NOT EXISTS purchasing;  -- declared in V1
 
+-- Buying belongs to the organization, not to a location: only a purchase order is organization-wide.
+-- The only place that matters is where goods LANDED — a location (a warehouse, or a store that
+-- takes goods straight in) — and only the two documents that move stock name it: goods_receipt and
+-- direct_purchase. The ledger entry they post is tagged with that location.
+
 -- ---------------------------------------------------------------- purchase_order
 --
 -- Only PurchaseOrder has a draft/approval lifecycle in this module (spec §10.1's own diagram draws
@@ -10,7 +15,6 @@ CREATE TABLE purchasing.purchase_order
 (
     id              uuid PRIMARY KEY     DEFAULT uuidv7(),
     organization_id uuid          NOT NULL,
-    branch_id       uuid          NOT NULL,
     supplier_id     uuid          NOT NULL,
     po_no           varchar(30)   NOT NULL,
     status          varchar(20)   NOT NULL DEFAULT 'DRAFT',
@@ -35,8 +39,6 @@ CREATE TABLE purchasing.purchase_order
 -- rows in the dominant RECEIVED status): a single (org, status) index seq-scans because neither
 -- column is selective and neither carries the sort the list endpoint needs. Same fix plan 11's
 -- design review already proved for stock_reservation's identical optional-filter shape.
-CREATE INDEX purchase_order_org_occurred_idx
-    ON purchasing.purchase_order (organization_id, occurred_at DESC, id DESC);
 CREATE INDEX purchase_order_org_status_occurred_idx
     ON purchasing.purchase_order (organization_id, status, occurred_at DESC, id DESC);
 
@@ -88,8 +90,13 @@ CREATE TABLE purchasing.goods_receipt
 (
     id                uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id   uuid        NOT NULL,
-    branch_id         uuid        NOT NULL,
-    warehouse_id      uuid        NOT NULL,
+    -- Where the goods were received: an organization.location id, a warehouse or a store taking goods
+    -- straight in (core plans 23 and 25). The order does not name a place; each receipt does, so one order can be
+    -- received in parts at different places.
+    location_id       uuid        NOT NULL,
+    -- The org unit that answered for location_id when this was recorded: stamped, never looked up
+    -- (core plan 25, rule 19). Plain uuid, nullable - a location nobody runs has none.
+    org_unit_id       uuid,
     -- Derived from purchase_order.supplier_id by the service, not accepted from the caller — a GRN
     -- header must not be able to disagree with its own PO about which supplier the goods came from.
     supplier_id       uuid        NOT NULL,
@@ -168,7 +175,6 @@ CREATE TABLE purchasing.supplier_invoice
 (
     id                  uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id     uuid        NOT NULL,
-    branch_id           uuid        NOT NULL,
     supplier_id         uuid        NOT NULL,
     invoice_no          varchar(30) NOT NULL,  -- this business's own internal reference
     supplier_invoice_no varchar(50) NOT NULL,  -- the supplier's own reference
@@ -226,7 +232,6 @@ CREATE TABLE purchasing.supplier_payment
 (
     id              uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id uuid           NOT NULL,
-    branch_id       uuid           NOT NULL,
     supplier_id     uuid           NOT NULL,
     payment_no      varchar(30)    NOT NULL,
     amount          numeric(19, 4) NOT NULL,
@@ -267,8 +272,10 @@ CREATE TABLE purchasing.direct_purchase
 (
     id              uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id uuid        NOT NULL,
-    branch_id       uuid        NOT NULL,
-    warehouse_id    uuid        NOT NULL,
+    location_id     uuid        NOT NULL,   -- where the goods went: an organization.location id
+    -- The org unit that answered for location_id when this was recorded: stamped, never looked up
+    -- (core plan 25, rule 19). Plain uuid, nullable - a location nobody runs has none.
+    org_unit_id     uuid,
     supplier_id     uuid        NOT NULL,
     reference_no    varchar(30) NOT NULL,
     occurred_at     timestamptz NOT NULL,

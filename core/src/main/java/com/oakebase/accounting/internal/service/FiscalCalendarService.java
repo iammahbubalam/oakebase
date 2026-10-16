@@ -115,7 +115,7 @@ public class FiscalCalendarService {
         // Phase 4 must add: refuse if any purchasing/sales document dated in this period is still
         // unposted (ACCOUNTING.PERIOD_HAS_UNPOSTED_DOCUMENTS). The query needs those modules'
         // tables; the code and the check point are defined here, same as plan 09's deferred
-        // "archive a warehouse holding stock".
+        // "archive a location holding stock".
         period.close(authorization.current().id());
         periods.flush();
         return toView(period);

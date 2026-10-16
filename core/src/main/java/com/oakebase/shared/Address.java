@@ -12,7 +12,7 @@ import java.util.Locale;
 /**
  * A postal address, embedded into whichever table needs one.
  *
- * <p>Exists as a value object because addresses are needed in several places — a branch, a
+ * <p>Exists as a value object because addresses are needed in several places — a location, a
  * customer's billing address, a supplier's shipping address — and six loose columns copied across
  * four tables means six chances to validate them differently. Written once, validated once.
  *

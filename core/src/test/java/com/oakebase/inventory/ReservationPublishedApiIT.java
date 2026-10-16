@@ -100,10 +100,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 RETURNING id
                 """, UUID.class, unique("RO"));
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Main Store') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main Store", null, false);
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -296,7 +293,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("10");
         assertThat(jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                   AND batch_id = '00000000-0000-0000-0000-000000000000'
                 """, BigDecimal.class, warehouse, untrackedProduct))
                 .as("quantity_reserved untouched by the refused call").isEqualByComparingTo("0");
@@ -428,13 +425,13 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         receive(untrackedProduct, null, "100");
         List<StockReservationView> held = reservationService.reserve(
                 reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
-        jdbc.update("UPDATE organization.warehouse SET status = 'ARCHIVED' WHERE id = ?", warehouse);
+        jdbc.update("UPDATE organization.location SET status = 'ARCHIVED' WHERE id = ?", warehouse);
 
         assertThatThrownBy(() -> reservationService.consume(held.get(0).id(),
                 new ConsumeReservationCommand(null, "DELIVERY", UUID.randomUUID(), Instant.now())))
                 .isInstanceOf(DomainException.class)
                 .extracting(e -> ((DomainException) e).errorCode().code())
-                .isEqualTo("INVENTORY.WAREHOUSE_INACTIVE");
+                .isEqualTo("INVENTORY.LOCATION_INACTIVE");
     }
 
     // ---------------------------------------------------------------- release
@@ -510,15 +507,15 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal quantityReserved = jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
+                WHERE location_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
                 """, BigDecimal.class, warehouse, untrackedProduct);
         BigDecimal quantityOnHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
+                WHERE location_id = ? AND product_id = ? AND batch_id = '00000000-0000-0000-0000-000000000000'
                 """, BigDecimal.class, warehouse, untrackedProduct);
         BigDecimal ledgerSum = jdbc.queryForObject("""
                 SELECT COALESCE(SUM(quantity), 0) FROM inventory.stock_movement
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, untrackedProduct);
 
         assertThat(quantityReserved).isEqualByComparingTo("20");
@@ -570,13 +567,13 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         UUID lineB = UUID.randomUUID();
         UUID rowA = jdbc.queryForObject("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 12, 'SALES_ORDER', ?, ?, now() + interval '1 day') RETURNING id
                 """, UUID.class, warehouse, untrackedProduct, sourceDocId, lineA);
         UUID rowB = jdbc.queryForObject("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at, status)
                 VALUES (?, ?, 8, 'SALES_ORDER', ?, ?, now() + interval '1 day', 'RELEASED') RETURNING id
                 """, UUID.class, warehouse, untrackedProduct, sourceDocId, lineB);
@@ -596,7 +593,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         UUID sourceDocId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at, status)
                 VALUES (?, ?, 5, 'SALES_ORDER', ?, ?, now() + interval '1 day', 'EXPIRED')
                 """, warehouse, untrackedProduct, sourceDocId, UUID.randomUUID());
@@ -606,7 +603,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
 
         jdbc.update("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 5, 'SALES_ORDER', ?, ?, now() + interval '1 day')
                 """, warehouse, untrackedProduct, sourceDocId, UUID.randomUUID());
@@ -679,23 +676,23 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         assertThat(availability.onHand(warehouse, untrackedProduct, null)).isEqualByComparingTo("15");
     }
 
-    // ---------------------------------------------------------------- listForWarehouse (HTTP-backing) pagination
+    // ---------------------------------------------------------------- listForLocation (HTTP-backing) pagination
 
     @Test
-    @DisplayName("listForWarehouse pages past the first page via the created_at/id keyset cursor")
-    void listForWarehousePaginates() {
+    @DisplayName("listForLocation pages past the first page via the created_at/id keyset cursor")
+    void listForLocationPaginates() {
         receive(untrackedProduct, null, "1000");
         for (int i = 0; i < 5; i++) {
             reservationService.reserve(
                     reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
         }
 
-        CursorPage<StockReservationView> firstPage = reservationServiceImpl.listForWarehouse(
+        CursorPage<StockReservationView> firstPage = reservationServiceImpl.listForLocation(
                 warehouse, untrackedProduct, ReservationStatus.ACTIVE, null, 3);
         assertThat(firstPage.items()).hasSize(3);
         assertThat(firstPage.nextCursor()).isNotNull();
 
-        CursorPage<StockReservationView> secondPage = reservationServiceImpl.listForWarehouse(
+        CursorPage<StockReservationView> secondPage = reservationServiceImpl.listForLocation(
                 warehouse, untrackedProduct, ReservationStatus.ACTIVE, firstPage.nextCursor(), 3);
         assertThat(secondPage.items()).hasSize(2);
         assertThat(secondPage.nextCursor()).isNull();
@@ -774,7 +771,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
             // reserve() draws from, this row would be free the moment holder took its own locks.
             Future<?> waiter = pool.submit(() -> {
                 try (PreparedStatement ps = second.prepareStatement(
-                        "select 1 from inventory.stock_balance where warehouse_id = ? and product_id = ? "
+                        "select 1 from inventory.stock_balance where location_id = ? and product_id = ? "
                                 + "and batch_id = ? for update")) {
                     ps.setObject(1, warehouse);
                     ps.setObject(2, trackedProduct);
@@ -812,11 +809,11 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject("""
                 select quantity_on_hand from inventory.stock_balance
-                where warehouse_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
+                where location_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
                 .isEqualByComparingTo("7");
         assertThat(jdbc.queryForObject("""
                 select quantity_reserved from inventory.stock_balance
-                where warehouse_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
+                where location_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
                 .isEqualByComparingTo("10");
         assertThat(jdbc.queryForObject("select status from inventory.stock_reservation where id = ?",
                 String.class, reservationId)).isEqualTo("ACTIVE");
@@ -840,7 +837,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     private BigDecimal onHandRow(UUID productId, UUID batchId) {
         return jdbc.queryForObject("""
                 select quantity_on_hand from inventory.stock_balance
-                where warehouse_id = ? and product_id = ? and batch_id = ?""",
+                where location_id = ? and product_id = ? and batch_id = ?""",
                 BigDecimal.class, warehouse, productId,
                 batchId == null ? UUID.fromString("00000000-0000-0000-0000-000000000000") : batchId);
     }
@@ -852,7 +849,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         // Raw SQL: near has 5 on hand against 10 held (a loss after the hold), far has 10 free.
         jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, ?, 5, 10), (?, ?, ?, 10, 0)
                 """, warehouse, trackedProduct, nearBatch, warehouse, trackedProduct, farBatch);
 
@@ -873,7 +870,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
     @DisplayName("plan 17: in an allow-negative warehouse, consuming a full hold after a loss goes "
             + "through and takes on-hand below zero")
     void consumeAfterALossGoesNegativeWhereAllowed() {
-        jdbc.update("update organization.warehouse set allow_negative_stock = true where id = ?", warehouse);
+        jdbc.update("INSERT INTO inventory.location_setting (location_id, allow_negative_stock) VALUES (?, true) ON CONFLICT (location_id) DO UPDATE SET allow_negative_stock = true", warehouse);
         receive(untrackedProduct, null, "10");
         UUID reservationId = reservationService.reserve(
                 reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()))
@@ -886,7 +883,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         assertThat(onHandRow(untrackedProduct, null)).isEqualByComparingTo("-3");
         assertThat(jdbc.queryForObject("""
                 select quantity_reserved from inventory.stock_balance
-                where warehouse_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
+                where location_id = ? and product_id = ?""", BigDecimal.class, warehouse, untrackedProduct))
                 .isEqualByComparingTo("0");
     }
 
@@ -900,7 +897,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 """, UUID.class, trackedProduct, unique("EXP"), LocalDate.now().minusDays(1));
         jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, ?, 6, 0), (?, ?, ?, 4, 0)
                 """, warehouse, trackedProduct, expiredBatch, warehouse, trackedProduct, blockedBatch);
 
@@ -924,7 +921,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
         // Raw SQL: 12 on hand against 10 held — a loss of 3 then a mistaken receipt of 5.
         jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 12, 10)
                 """, warehouse, untrackedProduct);
         PostMovementCommand undoFive = new PostMovementCommand(warehouse, untrackedProduct, null,
@@ -950,7 +947,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 """, UUID.class, trackedProduct, unique("EXPR"), LocalDate.now().minusDays(1));
         jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, ?, 8, 0)
                 """, warehouse, trackedProduct, expiredBatch);
         PostMovementCommand undoFive = new PostMovementCommand(warehouse, trackedProduct,

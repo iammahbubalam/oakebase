@@ -55,7 +55,7 @@ public class DomainException extends RuntimeException {
     // ---------------------------------------------------------------- builders
     //
     // Read at the throw site as the sentence they represent:
-    //     throw notFound(BRANCH_NOT_FOUND, "branch", id);
+    //     throw notFound(LOCATION_NOT_FOUND, "location", id);
 
     public static DomainException notFound(ErrorCode code, String what, Object id) {
         return new DomainException(code, what + " " + id + " does not exist",

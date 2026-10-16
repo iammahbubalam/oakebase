@@ -10,7 +10,9 @@ import java.util.UUID;
 
 public record StockMovementView(
         UUID id,
-        UUID warehouseId,
+        UUID locationId,
+        /* The org unit that answered for the location when this was posted; {@code null} if it had none. */
+        @Nullable UUID orgUnitId,
         UUID productId,
         /* {@code null} for an untracked product — the nil-uuid sentinel never leaves this module. */
         @Nullable UUID batchId,

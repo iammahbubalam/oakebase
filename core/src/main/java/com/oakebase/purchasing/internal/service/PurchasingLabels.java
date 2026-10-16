@@ -4,10 +4,8 @@ import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomQuery;
 import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.UomSummary;
-import com.oakebase.organization.api.query.BranchQuery;
-import com.oakebase.organization.api.query.WarehouseQuery;
-import com.oakebase.organization.api.view.BranchSummary;
-import com.oakebase.organization.api.view.WarehouseSummary;
+import com.oakebase.organization.api.query.LocationQuery;
+import com.oakebase.organization.api.view.LocationRef;
 import com.oakebase.supplier.api.query.SupplierQuery;
 import com.oakebase.supplier.api.view.SupplierSummary;
 import org.springframework.stereotype.Component;
@@ -32,16 +30,13 @@ class PurchasingLabels {
     private final SupplierQuery suppliers;
     private final ProductQuery products;
     private final UomQuery uoms;
-    private final WarehouseQuery warehouses;
-    private final BranchQuery branches;
+    private final LocationQuery locations;
 
-    PurchasingLabels(SupplierQuery suppliers, ProductQuery products, UomQuery uoms, WarehouseQuery warehouses,
-                BranchQuery branches) {
+    PurchasingLabels(SupplierQuery suppliers, ProductQuery products, UomQuery uoms, LocationQuery locations) {
         this.suppliers = suppliers;
         this.products = products;
         this.uoms = uoms;
-        this.warehouses = warehouses;
-        this.branches = branches;
+        this.locations = locations;
     }
 
     Request request() {
@@ -53,8 +48,7 @@ class PurchasingLabels {
         private final Set<UUID> supplierIds = new HashSet<>();
         private final Set<UUID> productIds = new HashSet<>();
         private final Set<UUID> uomIds = new HashSet<>();
-        private final Set<UUID> warehouseIds = new HashSet<>();
-        private final Set<UUID> branchIds = new HashSet<>();
+        private final Set<UUID> locationIds = new HashSet<>();
 
         Request supplier(UUID id) {
             supplierIds.add(id);
@@ -71,25 +65,20 @@ class PurchasingLabels {
             return this;
         }
 
-        Request warehouse(UUID id) {
-            warehouseIds.add(id);
-            return this;
-        }
-
-        Request branch(UUID id) {
-            branchIds.add(id);
+        /** The place the goods went to — a location, or a location that took them straight in. */
+        Request location(UUID id) {
+            locationIds.add(id);
             return this;
         }
 
         Labels resolve() {
             return new Labels(suppliers.summariesOf(supplierIds), products.summariesOf(productIds),
-                    uoms.summariesOf(uomIds), warehouses.summariesOf(warehouseIds), branches.summariesOf(branchIds));
+                    uoms.summariesOf(uomIds), locations.refsOf(locationIds));
         }
     }
 
     record Labels(Map<UUID, SupplierSummary> suppliers, Map<UUID, ProductSummary> products,
-                  Map<UUID, UomSummary> uoms, Map<UUID, WarehouseSummary> warehouses,
-                  Map<UUID, BranchSummary> branches) {
+                  Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations) {
 
         SupplierSummary supplier(UUID id) {
             return require(suppliers, id, "supplier");
@@ -103,12 +92,8 @@ class PurchasingLabels {
             return require(uoms, id, "unit of measure");
         }
 
-        WarehouseSummary warehouse(UUID id) {
-            return require(warehouses, id, "warehouse");
-        }
-
-        BranchSummary branch(UUID id) {
-            return require(branches, id, "branch");
+        LocationRef location(UUID id) {
+            return require(locations, id, "location");
         }
 
         private static <T> T require(Map<UUID, T> found, UUID id, String what) {

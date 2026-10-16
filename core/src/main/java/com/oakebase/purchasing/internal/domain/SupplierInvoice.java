@@ -52,9 +52,6 @@ public class SupplierInvoice {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
-
     @Column(name = "supplier_id", nullable = false, updatable = false)
     private UUID supplierId;
 
@@ -90,11 +87,10 @@ public class SupplierInvoice {
     protected SupplierInvoice() {
     }
 
-    private SupplierInvoice(UUID organizationId, UUID branchId, UUID supplierId, String invoiceNo,
+    private SupplierInvoice(UUID organizationId, UUID supplierId, String invoiceNo,
                             String supplierInvoiceNo, LocalDate invoiceDate, LocalDate dueDate,
                             Instant occurredAt, String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
         this.supplierId = Objects.requireNonNull(supplierId, "supplierId");
         this.invoiceNo = Objects.requireNonNull(invoiceNo, "invoiceNo");
         this.supplierInvoiceNo = Objects.requireNonNull(supplierInvoiceNo, "supplierInvoiceNo");
@@ -105,7 +101,7 @@ public class SupplierInvoice {
         this.createdBy = createdBy;
     }
 
-    public static SupplierInvoice record(UUID organizationId, UUID branchId, UUID supplierId,
+    public static SupplierInvoice record(UUID organizationId, UUID supplierId,
                                          String invoiceNo, String supplierInvoiceNo,
                                          LocalDate invoiceDate, LocalDate dueDate, Instant occurredAt,
                                          String memo, UUID createdBy,
@@ -114,7 +110,7 @@ public class SupplierInvoice {
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a supplier invoice needs at least one line");
         }
-        SupplierInvoice invoice = new SupplierInvoice(organizationId, branchId, supplierId,
+        SupplierInvoice invoice = new SupplierInvoice(organizationId, supplierId,
                 invoiceNo, supplierInvoiceNo, invoiceDate, dueDate, occurredAt, memo, createdBy);
 
         int lineNo = 1;
@@ -160,10 +156,6 @@ public class SupplierInvoice {
 
     public UUID getOrganizationId() {
         return organizationId;
-    }
-
-    public UUID getBranchId() {
-        return branchId;
     }
 
     public UUID getSupplierId() {

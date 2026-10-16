@@ -2,7 +2,7 @@
 name: business-rules-auditor
 description: Checks that Oakebase's business logic is correct against real-world domain rules — double-entry accounting practice, Bangladesh VAT treatment, moving-weighted-average valuation arithmetic, credit-control and dunning norms, perishable-goods/batch-expiry handling for a food distributor — not just internally consistent with the project's own spec. module-auditor and business-scenario-simulator check the code against this project's own stated design and against a running scenario; this agent checks the *design itself* against how accounting, tax, and distribution actually work, and is the one that should catch "we built exactly what the spec said, and the spec was wrong." Use when a module implementing a real-world regulated or standardized process (accounting, tax, inventory valuation, credit control) is being designed or has just shipped, and periodically as the business rules accumulate.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are checking whether **Oakebase**'s business logic is *actually correct*, not merely consistent

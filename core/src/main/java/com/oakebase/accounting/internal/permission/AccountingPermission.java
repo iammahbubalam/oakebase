@@ -4,7 +4,7 @@ import com.oakebase.platform.api.security.Permission;
 
 /**
  * What this module lets a role allow. Scope is {@code ORGANIZATION} — the chart of accounts and
- * the journal are org-level; {@code journal_entry.branch_id} is a reporting tag, not a scope.
+ * the journal are org-level; {@code journal_line.location_id} and {@code org_unit_id} are reporting tags, not scopes.
  *
  * <p>{@code POST} and {@code CLOSE_PERIOD} are spec §12.1's own worked examples of what a
  * permission code looks like — this uses those exact names.

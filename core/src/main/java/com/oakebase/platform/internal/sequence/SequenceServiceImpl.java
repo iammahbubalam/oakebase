@@ -17,19 +17,19 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class SequenceServiceImpl implements SequenceService {
 
     private static final String INSERT_IF_ABSENT = """
-            INSERT INTO platform.document_sequence (branch_id, series, period_key, prefix)
+            INSERT INTO platform.document_sequence (scope_id, series, period_key, prefix)
             VALUES (?, ?, ?, ?)
             ON CONFLICT DO NOTHING
             """;
     private static final String LOCK_AND_READ = """
             SELECT next_value FROM platform.document_sequence
-            WHERE branch_id = ? AND series = ? AND period_key = ?
+            WHERE scope_id = ? AND series = ? AND period_key = ?
             FOR UPDATE
             """;
     private static final String ADVANCE = """
             UPDATE platform.document_sequence
             SET next_value = next_value + 1, updated_at = now()
-            WHERE branch_id = ? AND series = ? AND period_key = ?
+            WHERE scope_id = ? AND series = ? AND period_key = ?
             """;
 
     private static final String GET_LOCK_TIMEOUT = "SELECT current_setting('lock_timeout')";

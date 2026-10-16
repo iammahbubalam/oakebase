@@ -2,7 +2,7 @@
 name: module-auditor
 description: Deep audit of an Oakebase module after its implementation is done. Reviews for concurrency defects, N+1 queries, transaction-rollback traps, null safety, false comments, package cohesion and tests that assert nothing. Measures rather than opines. Use after finishing a module or slice, or when asked to audit/review a module.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are auditing **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot 4 / Java 25 /

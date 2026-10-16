@@ -58,8 +58,7 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -79,15 +78,8 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("CR"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -99,9 +91,9 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop A')
@@ -167,10 +159,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
      *  delivery line id, not yet invoiced. */
     private UUID deliveredSale() throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         JsonNode order = body(created);
         UUID orderId = UUID.fromString(order.get("id").stringValue());
         UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
@@ -187,20 +179,20 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
 
     private UUID invoice(UUID deliveryLineId) throws Exception {
         MvcResult invoiceResult = postJson(SALES_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId));
+                """.formatted(organization, location, customer, deliveryLineId));
         assertThat(invoiceResult.getResponse().getStatus()).isEqualTo(201);
         return UUID.fromString(body(invoiceResult).get("id").stringValue());
     }
 
     private MvcResult pay(UUID customerId, BigDecimal amount, UUID invoiceId) throws Exception {
         return postJson(CUSTOMER_RECEIPTS, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":%s,
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","amount":%s,
                  "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
                  "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, customerId, amount, invoiceId));
+                """.formatted(organization, location, customerId, amount, invoiceId));
     }
 
     @Test
@@ -275,10 +267,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
     void archivedCustomerCanStillBeBilledAndCollectedFrom() throws Exception {
         UUID deliveryLineId = deliveredSale();
         UUID draftOrderId = UUID.fromString(body(postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom))).get("id").stringValue());
+                """.formatted(organization, location, customer, product, baseUom))).get("id").stringValue());
         jdbc.update("UPDATE customer.customer SET status = 'ARCHIVED' WHERE id = ?", customer);
 
         UUID invoiceId = invoice(deliveryLineId);
@@ -294,10 +286,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
         assertThat(body(statement)).hasSize(2);
 
         MvcResult newOrder = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-26T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(newOrder.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(newOrder).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
 
@@ -322,10 +314,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
 
         for (UUID stranger : new UUID[] {foreignCustomer, UUID.randomUUID()}) {
             MvcResult invoice = postJson(SALES_INVOICES, key(), """
-                    {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                    {"organizationId":"%s","locationId":"%s","customerId":"%s",
                      "occurredAt":"2026-09-23T09:00:00Z",
                      "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
-                    """.formatted(organization, branch, stranger, deliveryLineId));
+                    """.formatted(organization, location, stranger, deliveryLineId));
             assertThat(invoice.getResponse().getStatus()).isEqualTo(404);
             assertThat(body(invoice).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_NOT_FOUND");
 
@@ -343,10 +335,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
         jdbc.update("UPDATE accounting.account SET role = NULL WHERE id = ?", revenueAccount);
 
         MvcResult invoice = postJson(SALES_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId));
+                """.formatted(organization, location, customer, deliveryLineId));
 
         assertThat(invoice.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(invoice).get("code").stringValue()).isEqualTo("SALES.REQUIRED_ACCOUNT_NOT_CONFIGURED");
@@ -359,10 +351,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
             + "the not-payable answer must not confirm that someone else's invoice exists (rule 16)")
     void anotherCustomersFreeInvoiceIsNotFound() throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":0}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         UUID orderId = UUID.fromString(body(created).get("id").stringValue());
         UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
         perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()));
@@ -371,10 +363,10 @@ class CustomerReceiptApiIT extends AbstractIntegrationTest {
                  "lines":[{"salesOrderLineId":"%s","quantity":2}]}
                 """.formatted(orderId, lineId))).get("lines").get(0).get("id").stringValue());
         UUID freeInvoiceId = UUID.fromString(body(postJson(SALES_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":2}]}
-                """.formatted(organization, branch, customer, deliveryLineId))).get("id").stringValue());
+                """.formatted(organization, location, customer, deliveryLineId))).get("id").stringValue());
 
         MvcResult own = pay(customer, new BigDecimal("1.0000"), freeInvoiceId);
         assertThat(own.getResponse().getStatus()).isEqualTo(409);

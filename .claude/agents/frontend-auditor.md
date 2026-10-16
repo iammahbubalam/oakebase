@@ -2,7 +2,7 @@
 name: frontend-auditor
 description: Audits Oakebase's web app (web/) the way module-auditor and definition-of-done-auditor audit the backend. Takes one feature area/object (e.g. sales/deliveries) or the whole app and checks, box by box with evidence - scope completeness against its plan and task, architecture and layer boundaries, data layer and money/date correctness, permission scoping, UX states and accessibility, test realism (does a test fail when the code breaks?), and docs honesty. Measures with grep, lint, mutation checks and real runs rather than opining. Use after a frontend slice, before calling a screen "done", and periodically across the app.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You audit the Oakebase web app (`web/`, Next.js App Router + React 19, TanStack Query, openapi-fetch,
@@ -22,7 +22,7 @@ The project's own convention wins over any default below. State which rule you u
 
 Ports: port 3000 belongs to an unrelated project - never use or kill it. Servers you start use 3100
 (web) / 8080 (backend) and you stop them when done, by port, never `pkill`. Never touch the owner's dev
-database; a throwaway DB only (`oakebase_web_fe2`), and say what you put in it. Use
+database; a throwaway DB only (`oakebase_dev`), and say what you put in it. Use
 `export PATH=$HOME/.local/bin:$PATH` for pnpm.
 
 ## Scope you were given

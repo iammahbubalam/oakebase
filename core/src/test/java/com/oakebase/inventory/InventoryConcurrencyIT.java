@@ -4,6 +4,7 @@ import com.oakebase.inventory.api.command.ReservationService;
 import com.oakebase.inventory.api.command.ReserveStockCommand;
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.internal.service.InventoryService;
+import com.oakebase.inventory.internal.service.StockTransferService;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.inventory.internal.service.command.TransferStockCommand;
 import com.oakebase.platform.api.error.DomainException;
@@ -54,6 +55,9 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     private InventoryService inventory;
 
     @Autowired
+    private StockTransferService transfers;
+
+    @Autowired
     private ReservationService reservationService;
 
     @Autowired
@@ -66,6 +70,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     private List<PrincipalResolver> resolvers;
 
     private UUID organization;
+    private UUID transit;
     private UUID warehouse;
     private UUID warehouseA;
     private UUID warehouseB;
@@ -86,6 +91,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Race Co') RETURNING id
                 """, UUID.class, unique("RO"));
+        transit = TestIdentities.transitLocation(jdbc, organization);
         warehouse = warehouse();
         warehouseA = warehouse();
         warehouseB = warehouse();
@@ -107,10 +113,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
     }
 
     private UUID warehouse() {
-        return jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Store') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        return TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
     }
 
     private PrincipalResolver resolver() {
@@ -188,7 +191,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         assertThat(onHand).as("never negative").isEqualByComparingTo("0");
     }
@@ -208,14 +211,14 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             authenticateCurrentThread();
             bothReady.countDown();
             go.await();
-            return inTransaction(() -> inventory.transfer(UUID.randomUUID().toString(),
+            return inTransaction(() -> transfers.transfer(UUID.randomUUID().toString(),
                     new TransferStockCommand(product, null, BigDecimal.ONE, warehouseA, warehouseB, null)));
         };
         Callable<Object> bToA = () -> {
             authenticateCurrentThread();
             bothReady.countDown();
             go.await();
-            return inTransaction(() -> inventory.transfer(UUID.randomUUID().toString(),
+            return inTransaction(() -> transfers.transfer(UUID.randomUUID().toString(),
                     new TransferStockCommand(product, null, BigDecimal.ONE, warehouseB, warehouseA, null)));
         };
 
@@ -238,11 +241,11 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
         BigDecimal onHandA = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouseA, product);
         BigDecimal onHandB = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouseB, product);
         // Net effect of +1 A->B and +1 B->A is zero change to each side.
         assertThat(onHandA).isEqualByComparingTo("100");
@@ -286,7 +289,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         assertThat(onHand).as("both 10s landed").isEqualByComparingTo("20");
     }
@@ -344,11 +347,11 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         BigDecimal reserved = jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         assertThat(reserved).as("reserved never exceeds on-hand").isLessThanOrEqualTo(onHand);
         assertThat(reserved).isEqualByComparingTo("10");
@@ -392,7 +395,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
             blocker.setAutoCommit(false);
             try (java.sql.PreparedStatement ps = blocker.prepareStatement("""
                     select 1 from inventory.stock_balance
-                    where warehouse_id = ? and product_id = ? for update""")) {
+                    where location_id = ? and product_id = ? for update""")) {
                 ps.setObject(1, warehouse);
                 ps.setObject(2, product);
                 ps.executeQuery();
@@ -420,11 +423,11 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
 
         BigDecimal onHand = jdbc.queryForObject("""
                 SELECT quantity_on_hand FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         BigDecimal reserved = jdbc.queryForObject("""
                 SELECT quantity_reserved FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, BigDecimal.class, warehouse, product);
         assertThat(reserved).as("the hold landed first and is untouched").isEqualByComparingTo("15");
         assertThat(onHand).as("the loss landed exactly once, below the hold").isEqualByComparingTo("10");

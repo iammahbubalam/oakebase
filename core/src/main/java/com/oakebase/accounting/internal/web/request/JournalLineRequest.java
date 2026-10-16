@@ -21,7 +21,6 @@ public record JournalLineRequest(
         UUID customerId,
         UUID supplierId,
         UUID projectId,
-        UUID costCenterId,
         Map<String, Object> dimensions,
         @Size(max = 500) String description) {
 }

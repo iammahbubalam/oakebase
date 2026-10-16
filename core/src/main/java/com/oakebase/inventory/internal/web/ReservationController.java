@@ -28,11 +28,11 @@ class ReservationController {
 
     @GetMapping
     CursorPage<StockReservationView> list(
-            @RequestParam UUID warehouseId,
+            @RequestParam UUID locationId,
             @RequestParam(required = false) UUID productId,
             @RequestParam(required = false) ReservationStatus status,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return reservations.listForWarehouse(warehouseId, productId, status, cursor, limit);
+        return reservations.listForLocation(locationId, productId, status, cursor, limit);
     }
 }

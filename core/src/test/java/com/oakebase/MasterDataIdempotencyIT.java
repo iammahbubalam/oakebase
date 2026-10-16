@@ -51,7 +51,7 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID org;
-    private UUID branch;
+    private UUID location;
     private UUID warehouse;
     private UUID litre;
     private UUID crate;
@@ -68,8 +68,8 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
     void seed() {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         org = TestIdentities.organization(jdbc, "IDM");
-        branch = insert("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, 'HQ', 'HQ')", org);
-        warehouse = insert("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'MAIN', 'Main')", org);
+        location = TestIdentities.locationOf(jdbc, "STORE", org, "HQ", "HQ", null, false);
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
         litre = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", UniqueCode.of("L"));
         crate = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Crate')", UniqueCode.of("CR"));
         product = insert("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, 'MILK', 'Milk', ?)",
@@ -92,10 +92,14 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
                 {"organizationId":"%s","code":"%s","name":"Customer %s"}""".formatted(o, t, t)));
         all.add(new Create("supplier", "/api/v1/suppliers", t -> """
                 {"organizationId":"%s","code":"%s","name":"Supplier %s"}""".formatted(o, t, t)));
-        all.add(new Create("branch", "/api/v1/branches", t -> """
-                {"organizationId":"%s","code":"%s","name":"Branch %s"}""".formatted(o, t, t)));
-        all.add(new Create("warehouse", "/api/v1/warehouses", t -> """
-                {"organizationId":"%s","code":"%s","name":"Warehouse %s"}""".formatted(o, t, t)));
+        UUID storeType = jdbc.queryForObject(
+                "SELECT id FROM organization.location_type WHERE code = 'STORE' AND organization_id IS NULL", UUID.class);
+        all.add(new Create("location", "/api/v1/locations", t -> """
+                {"organizationId":"%s","code":"%s","name":"Location %s","locationTypeId":"%s"}""".formatted(o, t, t, storeType)));
+        all.add(new Create("org unit", "/api/v1/org-units", t -> """
+                {"organizationId":"%s","code":"%s","kind":"AREA","name":"Org unit %s"}""".formatted(o, t, t)));
+        all.add(new Create("location type", "/api/v1/location-types", t -> """
+                {"organizationId":"%s","code":"%s","name":"Type %s","capabilities":["SELL"]}""".formatted(o, t, t)));
         all.add(new Create("user", "/api/v1/users?organizationId=" + o, t -> """
                 {"username":"%s","password":"correct-horse-battery","displayName":"User %s"}""".formatted(t.toLowerCase(), t)));
         all.add(new Create("role", "/api/v1/roles?organizationId=" + o, t -> """
@@ -119,19 +123,19 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
         all.add(new Create("supplier contact", "/api/v1/suppliers/" + supplier + "/contacts", t -> """
                 {"name":"Contact %s"}""".formatted(t)));
         all.add(new Create("uom conversion", "/api/v1/products/" + product + "/conversions", t -> """
-                {"fromUomId":"%s","toUomId":"%s","factor":%d}""".formatted(crate, litre, Math.abs(t.hashCode() % 90) + 2)));
+                {"fromUomId":"%s","toUomId":"%s","factor":%d}""".formatted(crate, litre, variant(t, 90) + 2)));
         all.add(new Create("fiscal year", "/api/v1/fiscal-years", t -> """
-                {"organizationId":"%s","startsOn":"%d-07-01"}""".formatted(o, 2040 + Math.abs(t.hashCode() % 50))));
+                {"organizationId":"%s","startsOn":"%d-07-01"}""".formatted(o, 2040 + variant(t, 50))));
         all.add(new Create("recurring template", "/api/v1/recurring-order-templates", t -> """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","startsOn":"2026-10-01","memo":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","startsOn":"2026-10-01","memo":"%s",
                  "slots":[{"kind":"DAILY","productId":"%s","uomId":"%s","quantity":1}]}"""
-                .formatted(o, branch, warehouse, customer, t, product, litre)));
+                .formatted(o, location, customer, t, product, litre)));
         // Core plan 19f, open question 8: the company itself, and a role grant.
         all.add(new Create("organization", "/api/v1/organizations", t -> """
                 {"code":"%s","name":"Company %s"}""".formatted(t, t)));
         UUID grantee = TestIdentities.account(jdbc, "grantee", org);
         all.add(new Create("role assignment", "/api/v1/users/" + grantee + "/roles", t -> """
-                {"roleId":"%s","scopeType":"WAREHOUSE","scopeId":"%s"}"""
+                {"roleId":"%s","scopeType":"LOCATION","scopeId":"%s"}"""
                 .formatted(TestIdentities.role(jdbc, "AS", "Role " + t, org, "INVENTORY.READ"), warehouse)));
         return all;
     }
@@ -148,6 +152,16 @@ class MasterDataIdempotencyIT extends AbstractIntegrationTest {
 
     private String id(MvcResult result) throws Exception {
         return json.readTree(result.getResponse().getContentAsString()).get("id").stringValue();
+    }
+
+    /**
+     * A number derived from the test token that can never be the same for the two tokens one create is
+     * called with ("K…" for the real request, "Z…" for the changed-body probe): the second lands in a
+     * range the first cannot reach. A bare {@code hashCode() % n} collided about one run in fifty and the
+     * "changed" body was then identical, so the server rightly replayed it.
+     */
+    private static int variant(String token, int range) {
+        return (token.startsWith("Z") ? range : 0) + Math.abs(token.hashCode() % range);
     }
 
     @Test

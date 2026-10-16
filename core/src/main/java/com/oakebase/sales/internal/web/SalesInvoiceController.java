@@ -33,7 +33,7 @@ import java.util.UUID;
  * {@code SALES_INVOICE} entry. A credit note is deferred with returns (see {@code docs/core/BACKLOG.md});
  * until then a mistake is corrected in the ledger only, by a manual adjusting journal entry, and the
  * invoice itself stays as recorded. {@code SALES.SELL} is checked per referenced
- * delivery's warehouse inside {@link SalesInvoiceService}, never here (rule 12).
+ * delivery's location inside {@link SalesInvoiceService}, never here (rule 12).
  */
 @RestController
 @RequestMapping("/api/v1/sales-invoices")
@@ -66,14 +66,15 @@ class SalesInvoiceController {
      *  inclusive (core plan 18e). */
     @GetMapping
     CursorPage<SalesInvoiceResponse> list(@RequestParam UUID organizationId,
-                                          @RequestParam(required = false) UUID branchId,
+                                          @RequestParam(required = false) UUID locationId,
+                                          @RequestParam(required = false) UUID orgUnitId,
                                           @RequestParam(required = false) UUID customerId,
                                           @RequestParam(required = false) Instant from,
                                           @RequestParam(required = false) Instant to,
                                           @RequestParam(required = false) Set<PaymentStatus> paymentStatus,
                                           @RequestParam(required = false) String cursor,
                                           @RequestParam(defaultValue = "50") int limit) {
-        return invoices.list(organizationId, branchId, customerId, from, to, paymentStatus, cursor, limit);
+        return invoices.list(organizationId, locationId, orgUnitId, customerId, from, to, paymentStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

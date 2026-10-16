@@ -4,9 +4,9 @@
 -- consume() itself (reserved must be decremented before or atomically with the ISSUE that lowers
 -- on_hand — proven live, during plan 11's design review, that posting the ISSUE first trips this
 -- exact constraint), refuses an ordinary wastage/damage adjustment on any product with an open
--- order, and silently defeats warehouse.allow_negative_stock the instant any reservation exists
+-- order, and silently defeats allow_negative_stock the instant any reservation exists
 -- (GREATEST(on_hand, 0) pins the ceiling to 0 once reserved > 0 — also proven live, on a
--- negative-stock-permitted warehouse). "Reserved can't exceed on-hand" is re-enforced single-layer,
+-- negative-stock-permitted location). "Reserved can't exceed on-hand" is re-enforced single-layer,
 -- in ReservationService.reserve() only — the identical reasoning V9 already used and documented for
 -- the negative-stock check itself. stock_balance_reserved_not_negative (quantity_reserved >= 0) is
 -- unaffected and stays.
@@ -36,7 +36,7 @@ ALTER TABLE inventory.stock_balance DROP CONSTRAINT stock_balance_reserved_not_e
 CREATE TABLE inventory.stock_reservation
 (
     id                 uuid PRIMARY KEY      DEFAULT uuidv7(),
-    warehouse_id       uuid          NOT NULL,
+    location_id        uuid          NOT NULL,   -- an organization.location id
     product_id         uuid          NOT NULL,
     batch_id           uuid          NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
     quantity           numeric(19, 6) NOT NULL,
@@ -82,21 +82,21 @@ CREATE INDEX stock_reservation_source_doc_idx
 CREATE INDEX stock_reservation_status_expires_idx
     ON inventory.stock_reservation (expires_at) WHERE status = 'ACTIVE';
 
--- Two indexes, not one, because GET /inventory/reservations?warehouseId=&productId=&status=ACTIVE
--- has productId OPTIONAL — a single (warehouse_id, product_id, created_at DESC) index (the first
+-- Two indexes, not one, because GET /inventory/reservations?locationId=&productId=&status=ACTIVE
+-- has productId OPTIONAL — a single (location_id, product_id, created_at DESC) index (the first
 -- draft's choice) serves the productId-supplied call and the reconciliation query well, but with
 -- product_id absent from the WHERE clause, Postgres cannot use it as a leading equality column and
--- falls back to scanning every ACTIVE row in the warehouse and sorting them at the heap — measured
+-- falls back to scanning every ACTIVE row in the location and sorting them at the heap — measured
 -- by the plan 11 definition-of-done pass at 20k rows: 663 buffers / 5000 rows read for a 51-row
 -- page with productId omitted, versus 53 buffers with it supplied. The migration comment that used
 -- to claim "index-only, single-digit buffers" unconditionally was true only for the latter case.
 
 -- The common case: GET /inventory/reservations with no productId, and any query that just wants
--- "what's ACTIVE at this warehouse." Index-only, single-digit buffers regardless of productId.
-CREATE INDEX stock_reservation_warehouse_active_idx ON inventory.stock_reservation
-    (warehouse_id, created_at DESC) WHERE status = 'ACTIVE';
+-- "what's ACTIVE at this location." Index-only, single-digit buffers regardless of productId.
+CREATE INDEX stock_reservation_location_active_idx ON inventory.stock_reservation
+    (location_id, created_at DESC) WHERE status = 'ACTIVE';
 
 -- The productId-supplied case, and the reservation-vs-balance reconciliation query, which always
 -- has both.
-CREATE INDEX stock_reservation_warehouse_product_active_idx ON inventory.stock_reservation
-    (warehouse_id, product_id, created_at DESC) WHERE status = 'ACTIVE';
+CREATE INDEX stock_reservation_location_product_active_idx ON inventory.stock_reservation
+    (location_id, product_id, created_at DESC) WHERE status = 'ACTIVE';

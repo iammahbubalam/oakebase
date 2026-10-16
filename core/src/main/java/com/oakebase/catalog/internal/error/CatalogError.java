@@ -10,7 +10,7 @@ import com.oakebase.platform.api.error.Problem;
  * sites, and a client can be handed the list as documentation.
  *
  * <p>{@code PRODUCT.*} for product-specific failures, matching how {@code organization} splits
- * {@code BRANCH.*}/{@code WAREHOUSE.*} from {@code ORGANIZATION.*} — product is the one entity here
+ * {@code LOCATION.*} from {@code ORGANIZATION.*} — product is the one entity here
  * with enough of its own failure modes to earn the split. Everything else answers to
  * {@code CATALOG.*}.
  *

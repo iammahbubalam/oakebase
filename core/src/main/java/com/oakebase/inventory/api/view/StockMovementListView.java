@@ -17,7 +17,8 @@ import java.util.UUID;
  */
 public record StockMovementListView(
         UUID id,
-        UUID warehouseId,
+        UUID locationId,
+        @Nullable UUID orgUnitId,
         UUID productId,
         Code productCode,
         String productName,
@@ -35,7 +36,7 @@ public record StockMovementListView(
         @Nullable UUID createdBy) {
 
     public static StockMovementListView of(StockMovementView movement, Code productCode, String productName) {
-        return new StockMovementListView(movement.id(), movement.warehouseId(), movement.productId(), productCode,
+        return new StockMovementListView(movement.id(), movement.locationId(), movement.orgUnitId(), movement.productId(), productCode,
                 productName, movement.batchId(), movement.quantity(), movement.unitCost(), movement.totalCost(),
                 movement.movementType(), movement.reasonCode(), movement.reasonDetail(), movement.sourceDocType(),
                 movement.sourceDocId(), movement.occurredAt(), movement.createdAt(), movement.createdBy());

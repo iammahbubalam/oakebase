@@ -30,10 +30,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * <strong>Test 6 of the nine mandatory tests, third module.</strong> A user scoped to organization
  * A cannot read or mutate organization B's category or product by supplying its id directly. Same
- * shape as {@code BranchIsolationIT} and {@code identity}'s {@code OrganizationBoundRolesIT}.
+ * shape as {@code LocationIsolationIT} and {@code identity}'s {@code OrganizationBoundRolesIT}.
  *
  * <p>Catalog has no scope narrower than organization — see plan 05's "Permissions" — so unlike
- * branch isolation there is only one boundary to prove: organization A's user against organization
+ * location isolation there is only one boundary to prove: organization A's user against organization
  * B's data. {@code uom}/{@code tax-code} are excluded: they are global by design, visible to every
  * organization, which is the point tested directly in {@code CatalogApiIT}.
  */

@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * <strong>immutable</strong> — changing it would orphan every document that already quotes it.
  *
  * <p>A type rather than a {@code String} because the same three rules — upper-case, no spaces,
- * bounded length — are wanted by organization, branch, warehouse, product, category, unit of
+ * bounded length — are wanted by organization, org unit, location, product, category, unit of
  * measure, partner and account. Written once here, they cannot drift apart.
  *
  * <p>Persisted as a plain {@code varchar} through {@code CodeConverter}, so the column is

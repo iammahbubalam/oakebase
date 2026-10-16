@@ -6,8 +6,8 @@
 -- ordinary entries against a freely extensible chart of accounts. Robustness is a small strict
 -- core, not a feature per scenario.
 --
--- No cross-module FK (rule 4 / spec §7.1): organization_id, branch_id, customer_id, supplier_id,
--- project_id, cost_center_id are plain uuid, validated in the service where possible and trusted
+-- No cross-module FK (rule 4 / spec §7.1): organization_id, location_id, org_unit_id, customer_id,
+-- supplier_id, project_id are plain uuid, validated in the service where possible and trusted
 -- from the posting caller where not. FKs WITHIN this schema are kept — cheapest correctness.
 
 CREATE SCHEMA IF NOT EXISTS accounting;  -- declared in V1
@@ -149,7 +149,6 @@ CREATE TABLE accounting.journal_entry
     id               uuid PRIMARY KEY     DEFAULT uuidv7(),
     entry_no         varchar(30)  NOT NULL,
     organization_id  uuid         NOT NULL,
-    branch_id        uuid,
     fiscal_period_id uuid         NOT NULL REFERENCES accounting.fiscal_period (id),
     occurred_at      timestamptz  NOT NULL,
     source_doc_type  varchar(50)  NOT NULL,
@@ -175,6 +174,11 @@ CREATE TABLE accounting.journal_line
     id               uuid PRIMARY KEY      DEFAULT uuidv7(),
     journal_entry_id uuid           NOT NULL REFERENCES accounting.journal_entry (id),
     line_no          smallint       NOT NULL,
+    -- The entry's occurred_at, always filled in by the journal_line_occurred_at trigger below - never trusted from
+    -- the writer, so it cannot drift from its entry (both rows are append-only). It cannot be added later - a
+    -- backfill is an UPDATE on an append-only table - and it is what makes "income by shop this month" an index range scan on the lines
+    -- alone, and a fiscal-year partitioning of this table a migration rather than a redesign (spec 7.4).
+    occurred_at      timestamptz    NOT NULL,
     account_id       uuid           NOT NULL REFERENCES accounting.account (id),
     debit            numeric(19, 4) NOT NULL DEFAULT 0,
     credit           numeric(19, 4) NOT NULL DEFAULT 0,
@@ -183,11 +187,19 @@ CREATE TABLE accounting.journal_line
     -- with a customer_id IS the receivable for that customer.
     customer_id      uuid,
     supplier_id      uuid,
-    -- Analysis dimensions, reserved. project_id / cost_center_id have no module yet. `dimensions`
-    -- is a free key/value bag the posting caller may pass through, so a new way to slice the P&L
-    -- never needs a ledger migration.
+    -- Where and who, stamped as they were when the line was posted (core plan 25, rule 19): this table is
+    -- append-only, so a dimension left out now can never be added later. location_id is the place the
+    -- business happened (a shop, a depot); org_unit_id is the org unit that answered for it - the
+    -- location's effective unit unless the poster named another. Plain uuids, no foreign key
+    -- (cross-module); both nullable (a head-office adjustment belongs to no place). Profit by shop and
+    -- cost by region are one GROUP BY on these two columns - only the tag is carried, cost-centre
+    -- reporting stays deferred.
+    location_id      uuid,
+    org_unit_id      uuid,
+    -- Analysis dimensions, reserved. project_id has no module yet. `dimensions` is a free key/value
+    -- bag the posting caller may pass through, so a new way to slice the P&L never needs a ledger
+    -- migration.
     project_id       uuid,
-    cost_center_id   uuid,
     dimensions       jsonb          NOT NULL DEFAULT '{}',
     description      varchar(500),
 
@@ -205,8 +217,27 @@ CREATE INDEX journal_line_ar_idx ON accounting.journal_line (account_id, custome
     WHERE customer_id IS NOT NULL;
 CREATE INDEX journal_line_ap_idx ON accounting.journal_line (account_id, supplier_id)
     WHERE supplier_id IS NOT NULL;
-CREATE INDEX journal_line_entry_idx ON accounting.journal_line (journal_entry_id, line_no);
 CREATE INDEX journal_line_account_idx ON accounting.journal_line (account_id);
+-- Profit by shop / cost by region: group a slice of lines by account (core plan 25).
+CREATE INDEX journal_line_location_idx ON accounting.journal_line (location_id, occurred_at DESC, journal_entry_id DESC)
+    WHERE location_id IS NOT NULL;
+CREATE INDEX journal_line_org_unit_idx ON accounting.journal_line (org_unit_id, occurred_at DESC, journal_entry_id DESC)
+    WHERE org_unit_id IS NOT NULL;
+
+CREATE FUNCTION accounting.stamp_line_occurred_at() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    SELECT occurred_at INTO NEW.occurred_at FROM accounting.journal_entry WHERE id = NEW.journal_entry_id;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER journal_line_occurred_at
+    BEFORE INSERT
+    ON accounting.journal_line
+    FOR EACH ROW
+EXECUTE FUNCTION accounting.stamp_line_occurred_at();
 
 -- Append-only guards (rule 3): the same trigger as audit_log and stock_movement.
 CREATE TRIGGER journal_entry_append_only BEFORE UPDATE OR DELETE ON accounting.journal_entry

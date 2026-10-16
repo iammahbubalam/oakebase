@@ -1,8 +1,6 @@
 package com.oakebase.purchasing.internal.service;
 
 import com.oakebase.catalog.api.query.ProductQuery;
-import com.oakebase.organization.api.query.BranchQuery;
-import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.supplier.api.query.SupplierQuery;
 import org.springframework.stereotype.Component;
@@ -10,10 +8,8 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.oakebase.purchasing.internal.error.PurchasingError.BRANCH_INACTIVE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.PRODUCT_INACTIVE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.SUPPLIER_INACTIVE;
-import static com.oakebase.purchasing.internal.error.PurchasingError.WAREHOUSE_INACTIVE;
 
 /**
  * The invariants every posting site in this module shares — genuinely its own, the same reasoning
@@ -26,45 +22,12 @@ import static com.oakebase.purchasing.internal.error.PurchasingError.WAREHOUSE_I
 @Component
 class PurchasingValidation {
 
-    private final WarehouseQuery warehouses;
     private final SupplierQuery suppliers;
     private final ProductQuery products;
-    private final BranchQuery branches;
 
-    PurchasingValidation(WarehouseQuery warehouses, SupplierQuery suppliers, ProductQuery products,
-                        BranchQuery branches) {
-        this.warehouses = warehouses;
+    PurchasingValidation(SupplierQuery suppliers, ProductQuery products) {
         this.suppliers = suppliers;
         this.products = products;
-        this.branches = branches;
-    }
-
-    /** Every document in this module carries a real {@code branch_id} — unlike {@code accounting},
-     *  where it is optional, this is always validated. */
-    void requireActiveBranchInOrg(UUID branchId, UUID organizationId) {
-        boolean ok = branches.existsAndActive(branchId)
-                && branches.findById(branchId).map(b -> organizationId.equals(b.organizationId())).orElse(false);
-        if (!ok) {
-            throw DomainException.conflict(BRANCH_INACTIVE,
-                    "branch " + branchId + " does not exist, is archived, or belongs to another "
-                            + "organization",
-                    Map.of("branchId", branchId.toString()));
-        }
-    }
-
-    /** @return the warehouse's organization, once confirmed active and matching. */
-    UUID requireActiveWarehouseInOrg(UUID warehouseId, UUID organizationId) {
-        UUID warehouseOrg = warehouses.organizationOf(warehouseId)
-                .filter(_ -> warehouses.existsAndActive(warehouseId))
-                .orElseThrow(() -> DomainException.conflict(WAREHOUSE_INACTIVE,
-                        "warehouse " + warehouseId + " does not exist or is archived",
-                        Map.of("warehouseId", warehouseId.toString())));
-        if (!warehouseOrg.equals(organizationId)) {
-            throw DomainException.conflict(WAREHOUSE_INACTIVE,
-                    "warehouse " + warehouseId + " does not belong to organization " + organizationId,
-                    Map.of("warehouseId", warehouseId.toString()));
-        }
-        return warehouseOrg;
     }
 
     /** The first draft's stated invariant used {@code existsAndActive(id)} alone, which the design

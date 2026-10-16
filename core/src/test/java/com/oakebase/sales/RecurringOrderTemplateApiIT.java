@@ -64,8 +64,7 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -81,15 +80,8 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("RT"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -101,9 +93,9 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand)
                 VALUES (?, ?, 1000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop A')
@@ -126,9 +118,9 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
 
     private MvcResult createTemplate(UUID customerId, String slotsJson) throws Exception {
         return perform(post(TEMPLATES).contentType(MediaType.APPLICATION_JSON).content("""
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "startsOn":"2030-01-01","memo":"usual milk","slots":%s}
-                """.formatted(organization, branch, warehouse, customerId, slotsJson))).andReturn();
+                """.formatted(organization, location, customerId, slotsJson))).andReturn();
     }
 
     /** Monday 5 L, Thursday 3 L. */
@@ -369,8 +361,8 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         assertThat(line.get("enteredUnitPrice").asDecimal()).isEqualByComparingTo("85");
         assertThat(line.get("lineTotal").asDecimal()).isEqualByComparingTo("425");
         assertThat(jdbc.queryForObject("""
-                SELECT quantity_reserved FROM inventory.stock_balance WHERE warehouse_id = ? AND product_id = ?
-                """, java.math.BigDecimal.class, warehouse, product)).isEqualByComparingTo("5");
+                SELECT quantity_reserved FROM inventory.stock_balance WHERE location_id = ? AND product_id = ?
+                """, java.math.BigDecimal.class, location, product)).isEqualByComparingTo("5");
     }
 
     @Test
@@ -485,17 +477,15 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("SELL at one warehouse does not prepare drafts for another warehouse's customer (rule 12)")
-    void prepareNeedsSellAtTheTemplatesWarehouse() throws Exception {
+    @DisplayName("SELL at one location does not prepare drafts for another location's customer (rule 12)")
+    void prepareNeedsSellAtTheTemplatesLocation() throws Exception {
         UUID id = id(createWeeklyTemplate());
-        UUID otherWarehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Depot') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        UUID otherLocation = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "Depot", null, false);
         UUID clerk = TestIdentities.account(jdbc, "depotclerk", organization);
         TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DRD", "Reader", organization, "SALES.READ"),
                 "ORGANIZATION", organization);
         TestIdentities.assign(jdbc, clerk, TestIdentities.role(jdbc, "DSL", "Depot seller", organization, "SALES.SELL"),
-                "WAREHOUSE", otherWarehouse);
+                "LOCATION", otherLocation);
 
         MvcResult refused = mvc.perform(post(TEMPLATES + "/due/drafts")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(PrincipalType.STAFF, clerk))
@@ -544,7 +534,7 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
         // The batch [A, B] locks A then B; the lone call names whichever it locks last.
         UUID lockedLast = first.compareTo(second) > 0 ? first : second;
         jdbc.update("""
-                INSERT INTO platform.document_sequence (branch_id, series, period_key, prefix)
+                INSERT INTO platform.document_sequence (scope_id, series, period_key, prefix)
                 VALUES (?, 'SALES_ORDER', 'ALL', 'SO-') ON CONFLICT DO NOTHING
                 """, organization);
 
@@ -553,7 +543,7 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
             holder.setAutoCommit(false);
             try (PreparedStatement hold = holder.prepareStatement("""
                     SELECT 1 FROM platform.document_sequence
-                    WHERE branch_id = ? AND series = 'SALES_ORDER' AND period_key = 'ALL' FOR UPDATE""")) {
+                    WHERE scope_id = ? AND series = 'SALES_ORDER' AND period_key = 'ALL' FOR UPDATE""")) {
                 hold.setObject(1, organization);
                 hold.executeQuery();
             }

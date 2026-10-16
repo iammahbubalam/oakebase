@@ -9,7 +9,7 @@ public record TransferStockCommand(
         UUID productId,
         UUID batchId,
         BigDecimal quantity,
-        UUID fromWarehouseId,
-        UUID toWarehouseId,
+        UUID fromLocationId,
+        UUID toLocationId,
         Instant occurredAt) {
 }

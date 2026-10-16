@@ -48,7 +48,6 @@ class JournalViews {
                 entry.getId(),
                 entry.getEntryNo(),
                 entry.getOrganizationId(),
-                entry.getBranchId(),
                 entry.getFiscalPeriodId(),
                 entry.getOccurredAt(),
                 entry.getSourceDocType(),
@@ -79,7 +78,8 @@ class JournalViews {
                 line.getCustomerId(),
                 line.getSupplierId(),
                 line.getProjectId(),
-                line.getCostCenterId(),
+                line.getLocationId(),
+                line.getOrgUnitId(),
                 line.getDimensions(),
                 line.getDescription());
     }

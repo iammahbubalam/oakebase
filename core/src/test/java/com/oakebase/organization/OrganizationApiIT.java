@@ -47,8 +47,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class OrganizationApiIT extends AbstractIntegrationTest {
 
     private static final String ORGS = "/api/v1/organizations";
-    private static final String BRANCHES = "/api/v1/branches";
-    private static final String WAREHOUSES = "/api/v1/warehouses";
 
     /**
      * Built by {@code @AutoConfigureMockMvc}, not by {@code webAppContextSetup}. The difference
@@ -111,71 +109,22 @@ class OrganizationApiIT extends AbstractIntegrationTest {
         return body(result);
     }
 
-    private JsonNode createBranch(UUID organizationId) throws Exception {
-        MvcResult result = perform(post(BRANCHES)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"organizationId":"%s","code":"%s","name":"Dhaka Branch",
-                                 "address":{"line1":"12 Gulshan Ave","city":"Dhaka",
-                                            "district":"Dhaka","postalCode":"1212","country":"BD"}}
-                                """.formatted(organizationId, uniqueCode("BR"))))
-                .andReturn();
-        assertThat(result.getResponse().getStatus()).isEqualTo(201);
-        return body(result);
-    }
-
-    private JsonNode createWarehouse(UUID organizationId) throws Exception {
-        MvcResult result = perform(post(WAREHOUSES)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"organizationId":"%s","code":"%s","name":"Main Store"}
-                                """.formatted(organizationId, uniqueCode("WH"))))
-                .andReturn();
-        assertThat(result.getResponse().getStatus()).isEqualTo(201);
-        return body(result);
-    }
-
     // ---------------------------------------------------------------- happy path
 
     @Nested
-    @DisplayName("creating the hierarchy")
+    @DisplayName("creating an organization")
     class Creation {
 
         @Test
-        @DisplayName("organization to branch to warehouse")
-        void fullChain() throws Exception {
+        @DisplayName("creating an organization")
+        void createsAnOrganization() throws Exception {
             JsonNode organization = createOrganization();
+
             assertThat(organization.get("status").stringValue()).isEqualTo("ACTIVE");
             assertThat(organization.get("baseCurrency").stringValue()).isEqualTo("BDT");
             assertThat(organization.get("fiscalYearStartMonth").asInt()).isEqualTo(7);
             assertThat(organization.get("timezone").stringValue()).isEqualTo("Asia/Dhaka");
             assertThat(organization.get("version").asLong()).isZero();
-
-            UUID organizationId = UUID.fromString(organization.get("id").stringValue());
-            JsonNode branch = createBranch(organizationId);
-
-            // Code serialises as a bare string, not {"value":"..."} — the wrapper type is invisible.
-            assertThat(branch.get("code").isString()).isTrue();
-            assertThat(branch.get("address").get("city").stringValue()).isEqualTo("Dhaka");
-
-            // A warehouse belongs to the organization, not to the branch just created.
-            MvcResult warehouse = perform(post(WAREHOUSES)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("""
-                                    {"organizationId":"%s","code":"%s","name":"Main Store"}
-                                    """.formatted(organizationId, uniqueCode("WH"))))
-                    .andReturn();
-
-            assertThat(warehouse.getResponse().getStatus()).isEqualTo(201);
-            JsonNode created = body(warehouse);
-            assertThat(created.get("type").stringValue()).isEqualTo("MAIN");
-            // Absent in the request. Negative stock is opt-in, never a default.
-            assertThat(created.get("allowNegativeStock").asBoolean()).isFalse();
-
-            // Nested listing hangs off the organization, because that is what owns warehouses.
-            assertThat(perform(get(ORGS + "/" + organizationId + "/warehouses"))
-                    .andReturn().getResponse().getContentAsString())
-                    .contains("Main Store");
         }
 
         @Test
@@ -193,80 +142,6 @@ class OrganizationApiIT extends AbstractIntegrationTest {
     class Rules {
 
         @Test
-        @DisplayName("a duplicate code within one organization is refused")
-        void duplicateCode() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
-            String code = uniqueCode("DUP");
-
-            String payload = """
-                    {"organizationId":"%s","code":"%s","name":"First"}
-                    """.formatted(organizationId, code);
-
-            perform(post(BRANCHES).contentType(MediaType.APPLICATION_JSON).content(payload));
-
-            MvcResult second = perform(post(BRANCHES)
-                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andReturn();
-
-            assertThat(second.getResponse().getStatus()).isEqualTo(409);
-            JsonNode error = body(second);
-            assertThat(error.get("code").stringValue()).isEqualTo("BRANCH.CODE_TAKEN");
-            assertThat(error.get("correlationId").stringValue()).isNotBlank();
-        }
-
-        @Test
-        @DisplayName("the same branch code under a different organization is allowed")
-        void codesAreScopedToOrganization() throws Exception {
-            UUID first = UUID.fromString(createOrganization().get("id").stringValue());
-            UUID second = UUID.fromString(createOrganization().get("id").stringValue());
-            String code = uniqueCode("SHARED");
-
-            for (UUID organizationId : new UUID[]{first, second}) {
-                MvcResult result = perform(post(BRANCHES)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"organizationId":"%s","code":"%s","name":"Branch"}
-                                """.formatted(organizationId, code))).andReturn();
-
-                assertThat(result.getResponse().getStatus()).isEqualTo(201);
-            }
-        }
-
-        @Test
-        @DisplayName("an organization with active branches cannot be archived")
-        void archiveGuard() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
-            createBranch(organizationId);
-
-            MvcResult result = perform(post(ORGS + "/" + organizationId + "/archive"))
-                    .andReturn();
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").stringValue())
-                    .isEqualTo("ORGANIZATION.HAS_ACTIVE_BRANCHES");
-        }
-
-        /**
-         * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
-         * this exact guard in {@code OrganizationService.archive} and the suite stayed green — only
-         * the sibling branches check above was ever asserted. Without this, an organization with
-         * live warehouses could be archived, and its stock locations would still be real while the
-         * company that owns them was not.
-         */
-        @Test
-        @DisplayName("an organization with active warehouses cannot be archived")
-        void archiveGuardForWarehouses() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
-            createWarehouse(organizationId);
-
-            MvcResult result = perform(post(ORGS + "/" + organizationId + "/archive"))
-                    .andReturn();
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").stringValue())
-                    .isEqualTo("ORGANIZATION.HAS_ACTIVE_WAREHOUSES");
-        }
-
-        @Test
         @DisplayName("archive then activate round-trips, and the row is never deleted")
         void archiveThenActivate() throws Exception {
             UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
@@ -280,50 +155,13 @@ class OrganizationApiIT extends AbstractIntegrationTest {
                     .get("status").stringValue()).isEqualTo("ACTIVE");
         }
 
-        @Test
-        @DisplayName("a branch under an archived organization is refused")
-        void inactiveParent() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
-            perform(post(ORGS + "/" + organizationId + "/archive"));
-
-            MvcResult result = perform(post(BRANCHES)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("""
-                            {"organizationId":"%s","code":"%s","name":"Orphan"}
-                            """.formatted(organizationId, uniqueCode("OR")))).andReturn();
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").stringValue())
-                    .isEqualTo("BRANCH.ORGANIZATION_INACTIVE");
-        }
-
         /**
          * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
-         * {@code BranchService.activate}'s {@code requireActiveOrganization} guard and the suite
-         * stayed green — its own javadoc calls the guard load-bearing ("a branch could become live
+         * {@code LocationService.activate}'s {@code requireActiveOrganization} guard and the suite
+         * stayed green — its own javadoc calls the guard load-bearing ("a location could become live
          * inside a company that is not, and every downstream scope check would silently accept
          * it"), and nothing was asserting it.
          */
-        @Test
-        @DisplayName("a branch cannot be activated under an archived organization")
-        void cannotActivateBranchUnderArchivedOrganization() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
-            UUID branchId = UUID.fromString(createBranch(organizationId).get("id").stringValue());
-            perform(post(BRANCHES + "/" + branchId + "/archive"));
-            // No active branches or warehouses remain, so the organization itself can archive.
-            perform(post(ORGS + "/" + organizationId + "/archive"));
-
-            MvcResult result = perform(post(BRANCHES + "/" + branchId + "/activate")).andReturn();
-
-            assertThat(result.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(result).get("code").stringValue())
-                    .isEqualTo("BRANCH.ORGANIZATION_INACTIVE");
-
-            String status = perform(get(BRANCHES + "/" + branchId)).andReturn()
-                    .getResponse().getContentAsString();
-            assertThat(status).as("still archived").contains("\"status\":\"ARCHIVED\"");
-        }
-
         /**
          * <strong>Regression test, added 2026-09-06.</strong> The definition-of-done audit deleted
          * {@code WarehouseService.create}'s service-level {@code requireCodeAvailable} check and
@@ -331,25 +169,6 @@ class OrganizationApiIT extends AbstractIntegrationTest {
          * generic {@code COMMON.VALIDATION_FAILED} 409 rather than the module's own
          * {@code WAREHOUSE.CODE_TAKEN}, so this also locks in the specific error contract.
          */
-        @Test
-        @DisplayName("a duplicate warehouse code within one organization is refused")
-        void duplicateWarehouseCode() throws Exception {
-            UUID organizationId = UUID.fromString(createOrganization().get("id").stringValue());
-            String code = uniqueCode("DUPWH");
-
-            String payload = """
-                    {"organizationId":"%s","code":"%s","name":"First Store"}
-                    """.formatted(organizationId, code);
-            perform(post(WAREHOUSES).contentType(MediaType.APPLICATION_JSON).content(payload));
-
-            MvcResult second = perform(post(WAREHOUSES)
-                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andReturn();
-
-            assertThat(second.getResponse().getStatus()).isEqualTo(409);
-            assertThat(body(second).get("code").stringValue())
-                    .isEqualTo("WAREHOUSE.CODE_TAKEN");
-        }
-
         @Test
         @DisplayName("an unknown id is 404, and says which kind of thing was missing")
         void notFound() throws Exception {

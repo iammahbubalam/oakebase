@@ -24,16 +24,16 @@ honest, a false `[test]` buys false confidence. `[test]` build fails · `[db]` d
 9. `[review]` **Every document and ledger movement carries `occurred_at`** — when it happened in the business. `created_at` is when this system was told. Never one column for both.
 10. `[config]` **All schema through Flyway.** `ddl-auto` stays `validate` forever.
 11. `[review]` **Entities are never exposed by controllers.** DTOs are records.
-12. `[plan 02]` **Authorization checks permission AND scope**, at the application service boundary — never only in a controller. A scope is an organization, an org unit or a location (plan 25; until slice 25b: organization, branch or warehouse); a grant covers everything under it.
+12. `[plan 02]` **Authorization checks permission AND scope**, at the application service boundary — never only in a controller. A scope is an organization, an org unit or a location; a grant covers everything under it.
 13. `[test]` **Every state-changing endpoint is safe to retry.** Document writes *require* `Idempotency-Key`; master-data creates *accept* it; master-data updates require `If-Match`; lifecycle transitions cannot apply twice.
 14. `[review]` **Every event handler is idempotent.** Delivery is at-least-once.
 15. `[review]` **No secret in any committed file.** No hardcoded fallback signing secret — absent secret means refuse to start.
 16. `[plan 02]` **Out-of-scope entities return 404, not 403** — with the same error code as a nonexistent id, or the pair still reveals which ids are real.
 17. `[review]` **Rich aggregates, not anemic ones.** Rules live in aggregate methods; services orchestrate and own the transaction.
-18. `[plan 25]` **Two keys: capability and permission.** An operation at a location needs the location to be *able* (a capability: `SELL`, `RECEIVE`, `HOLD_STOCK`) and the person to be *allowed* (a permission at that location). Each module checks its own capability in its application service; stock can always leave a location.
-19. `[plan 25]` **Stamp, don't look up.** Documents, journal lines and stock movements store `location_id` and `org_unit_id` as they were when recorded; a reorganization changes the future, never the past. Anything append-only that may need a dimension gets it now — it cannot be added later.
-20. `[plan 25]` **Code never depends on a business-defined type.** `location_type` codes and org-unit `kind` are the business's own words; a rule keys on a capability or on `location.usage`, never on a type code.
-21. `[plan 25]` **Changing the structure needs authority over the container, and is audited.** Moving, retyping, re-capabilitying or archiving a location (or org unit) needs the manage permission at its container *and* at the destination — never only at the location itself — and writes an audit entry with before/after.
+18. `[test]` **Two keys: capability and permission.** An operation at a location needs the location to be *able* (a capability: `SELL`, `RECEIVE`, `HOLD_STOCK`) and the person to be *allowed* (a permission at that location). Each module checks its own capability in its application service; stock can always leave a location.
+19. `[test]` **Stamp, don't look up.** Documents, journal lines and stock movements store `location_id` and `org_unit_id` as they were when recorded; a reorganization changes the future, never the past. Anything append-only that may need a dimension gets it now — it cannot be added later.
+20. `[review]` **Code never depends on a business-defined type.** `location_type` codes and org-unit `kind` are the business's own words; a rule keys on a capability or on `location.usage`, never on a type code.
+21. `[test]` **Changing the structure needs authority over the container, and is audited.** Moving, retyping, re-capabilitying or archiving a location (or org unit) needs the manage permission at its container *and* at the destination — never only at the location itself — and writes an audit entry with before/after.
 
 ## Module map
 
@@ -41,7 +41,7 @@ honest, a false `[test]` buys false confidence. `[test]` build fails · `[db]` d
 shared        value types (Money, Quantity). Depends on nothing.
 platform      errors · idempotency · audit · sequences · events · security
 identity      users · roles · permissions · scope assignments      → organization
-organization  organization · org unit · location · location types and capabilities   (plan 25 replaces branch · warehouse; lands in slices 25a–25b)
+organization  organization · org unit · location · location types and capabilities
 catalog       product · category · UoM · tax code · price
 customer      customer, address, contact — the buyer side; grows into CRM later
 supplier      supplier, address, contact — the sourcing side; stays a lean vendor master

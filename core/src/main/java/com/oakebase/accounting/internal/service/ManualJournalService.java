@@ -7,6 +7,7 @@ import com.oakebase.accounting.internal.domain.JournalEntry;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.service.command.ManualJournalCommand;
+import com.oakebase.organization.api.query.OrgUnitQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -49,11 +50,13 @@ public class ManualJournalService {
 
     private final JournalViews views;
     private final JdbcTemplate jdbc;
+    private final OrgUnitQuery orgUnits;
 
     ManualJournalService(PostingService posting, IdempotencyGuard idempotency,
                          AuthorizationService authorization, JournalEntryRepository entries,
-                         AuditLog audit, JournalViews views, JdbcTemplate jdbc) {
+                         AuditLog audit, JournalViews views, JdbcTemplate jdbc, OrgUnitQuery orgUnits) {
         this.views = views;
+        this.orgUnits = orgUnits;
         this.jdbc = jdbc;
         this.posting = posting;
         this.idempotency = idempotency;
@@ -94,20 +97,29 @@ public class ManualJournalService {
      * The organization's journal, newest first by {@code (occurred_at, id)} (core plan 18e-3) —
      * every entry, whichever document posted it, reversals included. Filters combine:
      * {@code sourceDocType} ({@code SALES_INVOICE}, {@code MANUAL}, {@code REVERSAL}…),
-     * {@code accountId} (entries with at least one line on that account), branch, and an inclusive
-     * time window. Out of scope reads as an empty page, indistinguishable from "none yet" (rule 16).
+     * {@code accountId} (entries with at least one line on that account), {@code locationId} and
+     * {@code orgUnitId} (entries with at least one line stamped there; an org unit includes every unit
+     * beneath it), and an inclusive time window. Out of scope reads as an empty page, indistinguishable from "none yet" (rule 16).
      */
     @Transactional(readOnly = true)
-    public CursorPage<JournalEntryView> list(UUID organizationId, UUID branchId, String sourceDocType,
-                                             UUID accountId, Instant from, Instant to, String cursor, int limit) {
+    public CursorPage<JournalEntryView> list(UUID organizationId, UUID locationId, UUID orgUnitId,
+                                             String sourceDocType, UUID accountId, Instant from, Instant to, String cursor, int limit) {
         if (!authorization.has(AccountingPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Condition> conditions = new ArrayList<>(
-                DocumentKeyset.filters("branch_id", branchId, "source_doc_type", sourceDocType));
+                DocumentKeyset.filters("source_doc_type", sourceDocType));
         conditions.add(DocumentKeyset.idIn(
                 "SELECT journal_entry_id FROM accounting.journal_line WHERE account_id = ?", accountId));
+        // Location and org unit are on the lines (core plan 25): an entry matches when any of its lines does.
+        conditions.add(DocumentKeyset.idIn(
+                "SELECT journal_entry_id FROM accounting.journal_line WHERE location_id = ?", locationId));
+        // An org unit means everything under it - the subtree comes from organization's published query, never
+        // its tables (rule 4). An unknown unit has an empty subtree, so the filter matches nothing.
+        conditions.add(DocumentKeyset.idIn(
+                "SELECT journal_entry_id FROM accounting.journal_line WHERE org_unit_id = ANY(?)",
+                orgUnitId == null ? null : orgUnits.subtreeIds(orgUnitId).toArray(UUID[]::new)));
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "accounting.journal_entry", organizationId,
                 conditions, from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;

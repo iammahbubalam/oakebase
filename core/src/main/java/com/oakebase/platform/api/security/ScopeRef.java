@@ -6,14 +6,14 @@ import java.util.UUID;
 /**
  * Where a grant applies: a {@link ScopeType} and the id of one thing of that type.
  *
- * <p>A type, not a string. {@code "warehouse:123"} scattered through the codebase is the failure
+ * <p>A type, not a string. {@code "location:123"} scattered through the codebase is the failure
  * mode this exists to prevent — it parses at every call site, typos silently never match, and
  * "never matches" reads exactly like "correctly denied".
  *
  * <p>Factories rather than a public constructor, so a call site says what it means:
  *
  * <pre>{@code
- * authorization.require(InventoryPermission.ADJUST, ScopeRef.warehouse(warehouseId));
+ * authorization.require(InventoryPermission.ADJUST, ScopeRef.location(locationId));
  * }</pre>
  *
  * <p>New scope types add a factory here and nothing else.
@@ -29,12 +29,12 @@ public record ScopeRef(ScopeType type, UUID id) {
         return new ScopeRef(ScopeType.ORGANIZATION, organizationId);
     }
 
-    public static ScopeRef branch(UUID branchId) {
-        return new ScopeRef(ScopeType.BRANCH, branchId);
+    public static ScopeRef orgUnit(UUID orgUnitId) {
+        return new ScopeRef(ScopeType.ORG_UNIT, orgUnitId);
     }
 
-    public static ScopeRef warehouse(UUID warehouseId) {
-        return new ScopeRef(ScopeType.WAREHOUSE, warehouseId);
+    public static ScopeRef location(UUID locationId) {
+        return new ScopeRef(ScopeType.LOCATION, locationId);
     }
 
     public boolean isOfType(ScopeType candidate) {

@@ -33,9 +33,6 @@ public class SupplierPayment {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
-
     @Column(name = "supplier_id", nullable = false, updatable = false)
     private UUID supplierId;
 
@@ -68,11 +65,10 @@ public class SupplierPayment {
     protected SupplierPayment() {
     }
 
-    private SupplierPayment(UUID organizationId, UUID branchId, UUID supplierId, String paymentNo,
+    private SupplierPayment(UUID organizationId, UUID supplierId, String paymentNo,
                             BigDecimal amount, PaymentMethod paymentMethod, String reference,
                             Instant occurredAt, String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
         this.supplierId = Objects.requireNonNull(supplierId, "supplierId");
         this.paymentNo = Objects.requireNonNull(paymentNo, "paymentNo");
         if (amount == null || amount.signum() <= 0) {
@@ -86,11 +82,11 @@ public class SupplierPayment {
         this.createdBy = createdBy;
     }
 
-    public static SupplierPayment record(UUID organizationId, UUID branchId, UUID supplierId,
+    public static SupplierPayment record(UUID organizationId, UUID supplierId,
                                          String paymentNo, BigDecimal amount,
                                          PaymentMethod paymentMethod, String reference,
                                          Instant occurredAt, String memo, UUID createdBy) {
-        return new SupplierPayment(organizationId, branchId, supplierId, paymentNo, amount,
+        return new SupplierPayment(organizationId, supplierId, paymentNo, amount,
                 paymentMethod, reference, occurredAt, memo, createdBy);
     }
 
@@ -100,10 +96,6 @@ public class SupplierPayment {
 
     public UUID getOrganizationId() {
         return organizationId;
-    }
-
-    public UUID getBranchId() {
-        return branchId;
     }
 
     public UUID getSupplierId() {

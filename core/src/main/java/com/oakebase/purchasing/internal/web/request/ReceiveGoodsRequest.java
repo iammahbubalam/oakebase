@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public record ReceiveGoodsRequest(
         @NotNull UUID purchaseOrderId,
-        @NotNull UUID warehouseId,
+        @NotNull UUID locationId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
         @NotEmpty @Valid List<GoodsReceiptLineItemRequest> lines) {
@@ -24,6 +24,6 @@ public record ReceiveGoodsRequest(
                         line.quantity(), line.unitCost(), line.batchNo(), line.manufacturedOn(),
                         line.expiresOn()))
                 .toList();
-        return new ReceiveGoodsCommand(purchaseOrderId, warehouseId, occurredAt, memo, lineCommands);
+        return new ReceiveGoodsCommand(purchaseOrderId, locationId, occurredAt, memo, lineCommands);
     }
 }

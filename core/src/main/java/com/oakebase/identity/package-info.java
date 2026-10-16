@@ -18,7 +18,7 @@
  * implementations at runtime. A caller writes:
  *
  * <pre>
- * authorization.require(InventoryPermission.ADJUST, ScopeRef.warehouse(id));
+ * authorization.require(InventoryPermission.ADJUST, ScopeRef.location(id));
  * </pre>
  *
  * <p>and never learns that {@code identity} exists. Adding {@code ecom} later works the same way:

@@ -74,8 +74,7 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -91,15 +90,8 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("RC"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -111,9 +103,9 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop A')
@@ -166,10 +158,10 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
 
     private JsonNode createAndConfirmOrder(String quantity, String unitPrice) throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitPrice":%s}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom,
+                """.formatted(organization, location, customer, product, baseUom,
                 quantity, unitPrice));
         assertThat(created.getResponse().getStatus()).isEqualTo(201);
         UUID orderId = UUID.fromString(body(created).get("id").stringValue());
@@ -253,10 +245,10 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         UUID deliveryLineId = UUID.fromString(body(deliveryResult).get("lines").get(0).get("id").stringValue());
 
         String invoiceBody = """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId);
+                """.formatted(organization, location, customer, deliveryLineId);
         String reverseBody = """
                 {"occurredAt":"2026-09-23T10:00:00Z"}
                 """;
@@ -332,10 +324,10 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
 
         // 20 delivered; two invoice lines of 15 each individually fit, but together would be 30.
         String invoiceBodyA = """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":15,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId);
+                """.formatted(organization, location, customer, deliveryLineId);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -389,19 +381,19 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         UUID deliveryLineId = UUID.fromString(body(deliveryResult).get("lines").get(0).get("id").stringValue());
 
         MvcResult invoiceResult = postJson(SALES_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":100.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId));
+                """.formatted(organization, location, customer, deliveryLineId));
         assertThat(invoiceResult.getResponse().getStatus()).isEqualTo(201);
         UUID invoiceId = UUID.fromString(body(invoiceResult).get("id").stringValue());
 
         // 1000 owed; two receipts of 700 each individually fit, but together would be 1400.
         String receiptBody = """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":700.0000,
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","amount":700.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
                  "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, customer, invoiceId);
+                """.formatted(organization, location, customer, invoiceId);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -447,15 +439,15 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 VALUES (?, ?, 'Scarce Milk', ?) RETURNING id
                 """, UUID.class, organization, unique("SCARCE"), baseUom);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 5, 50.0000)
-                """, warehouse, lastUnitProduct);
+                """, location, lastUnitProduct);
 
         String quickSaleBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}]}
-                """.formatted(organization, branch, warehouse, customer, lastUnitProduct, baseUom);
+                """.formatted(organization, location, customer, lastUnitProduct, baseUom);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -485,8 +477,8 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
             }
 
             assertThat(jdbc.queryForObject(
-                    "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                    BigDecimal.class, warehouse, lastUnitProduct)).isEqualByComparingTo("0");
+                    "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ?",
+                    BigDecimal.class, location, lastUnitProduct)).isEqualByComparingTo("0");
         } finally {
             pool.shutdownNow();
         }
@@ -504,26 +496,26 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 VALUES (?, ?, 'Butter', ?) RETURNING id
                 """, UUID.class, organization, unique("BUTTER"), baseUom);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, productB);
+                """, location, productB);
 
         MvcResult createdA = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000},
                            {"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom,
+                """.formatted(organization, location, customer, product, baseUom,
                 productB, baseUom));
         assertThat(createdA.getResponse().getStatus()).isEqualTo(201);
         UUID orderAId = UUID.fromString(body(createdA).get("id").stringValue());
 
         MvcResult createdB = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000},
                            {"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, productB, baseUom,
+                """.formatted(organization, location, customer, productB, baseUom,
                 product, baseUom));
         assertThat(createdB.getResponse().getStatus()).isEqualTo(201);
         UUID orderBId = UUID.fromString(body(createdB).get("id").stringValue());
@@ -644,21 +636,21 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 .isLessThan(0);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, ?, 5, 50.0000)
-                """, warehouse, batchProduct, batchX);
+                """, location, batchProduct, batchX);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, ?, 20, 50.0000)
-                """, warehouse, batchProduct, batchY);
+                """, location, batchProduct, batchY);
 
         // Order A: 8 units. FEFO draws X (expires sooner) first, exhausting it, then 3 from Y — the
         // reservation rows are created in that order, so A's own reservation-id order is X-then-Y.
         MvcResult createdA = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":8,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+                """.formatted(organization, location, customer, batchProduct, baseUom));
         assertThat(createdA.getResponse().getStatus()).isEqualTo(201);
         UUID orderAId = UUID.fromString(body(createdA).get("id").stringValue());
         perform(post(SALES_ORDERS + "/" + orderAId + "/confirm").header("Idempotency-Key", key()));
@@ -671,10 +663,10 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         // ultimately draws from each — X is already fully reserved by A, so B draws only from Y, but
         // still takes X's lock too, in id order.
         MvcResult createdB = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+                """.formatted(organization, location, customer, batchProduct, baseUom));
         assertThat(createdB.getResponse().getStatus()).isEqualTo(201);
         UUID orderBId = UUID.fromString(body(createdB).get("id").stringValue());
 
@@ -691,8 +683,8 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
             blocker.setAutoCommit(false);
             hold(blocker, """
                     select 1 from inventory.stock_balance
-                    where warehouse_id = ? and product_id = ? and batch_id = ? for update
-                    """, warehouse, batchProduct, batchX);
+                    where location_id = ? and product_id = ? and batch_id = ? for update
+                    """, location, batchProduct, batchX);
 
             Future<MvcResult> a = pool.submit(() -> postJson(DELIVERIES, key(), """
                     {"salesOrderId":"%s","occurredAt":"2026-09-22T14:00:00Z",
@@ -742,21 +734,21 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 VALUES (?, ?, 'Butter', ?) RETURNING id
                 """, UUID.class, organization, unique("BUTTER2"), baseUom);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, productB);
+                """, location, productB);
 
         String invoiceBody = """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId);
+                """.formatted(organization, location, customer, deliveryLineId);
         String quickSaleBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":90.0000}],
                  "amountPaidNow":180.0000,"paymentMethod":"CASH"}
-                """.formatted(organization, branch, warehouse, customer, productB, baseUom);
+                """.formatted(organization, location, customer, productB, baseUom);
 
         // Deterministic, not a timing race: a blocker connection holds the organization's one fiscal
         // period row, which both commands lock FOR UPDATE when they post. The quick sale starts
@@ -808,15 +800,15 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                 VALUES (?, ?, 'Shared Milk', ?) RETURNING id
                 """, UUID.class, organization, unique("SHMILK"), baseUom);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, sharedProduct);
+                """, location, sharedProduct);
 
         MvcResult createdA = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, sharedProduct, baseUom));
+                """.formatted(organization, location, customer, sharedProduct, baseUom));
         assertThat(createdA.getResponse().getStatus()).isEqualTo(201);
         UUID orderAId = UUID.fromString(body(createdA).get("id").stringValue());
         MvcResult confirmedA = perform(post(SALES_ORDERS + "/" + orderAId + "/confirm")
@@ -830,10 +822,10 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
                  "lines":[{"salesOrderLineId":"%s","quantity":5}]}
                 """.formatted(orderAId, lineAId);
         String quickSaleBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T14:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":90.0000}]}
-                """.formatted(organization, branch, warehouse, customer, sharedProduct, baseUom);
+                """.formatted(organization, location, customer, sharedProduct, baseUom);
 
         // Deterministic, not a timing race: a blocker connection holds the shared product's balance
         // row. The quick sale starts FIRST and is parked on it (at its confirm's reserve()) before
@@ -849,8 +841,8 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
             blocker.setAutoCommit(false);
             hold(blocker, """
                     select 1 from inventory.stock_balance
-                    where warehouse_id = ? and product_id = ? for update
-                    """, warehouse, sharedProduct);
+                    where location_id = ? and product_id = ? for update
+                    """, location, sharedProduct);
 
             Future<MvcResult> b = pool.submit(() -> postJson(QUICK_SALE, key(), quickSaleBody));
             awaitWaiters(1); // quick sale is queued on the balance row (already holding DLV-, with the fix)
@@ -939,9 +931,9 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         assertThat(batchY.compareTo(batchX)).as("batchY must sort before batchX").isLessThan(0);
         for (Object[] seed : new Object[][] {{batchY, onHandY}, {batchX, onHandX}}) {
             jdbc.update("""
-                    INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                    INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
                     VALUES (?, ?, ?, ?, 50.0000)
-                    """, warehouse, batchProduct, seed[0], seed[1]);
+                    """, location, batchProduct, seed[0], seed[1]);
         }
         return new UUID[] {batchProduct, batchY, batchX};
     }
@@ -984,7 +976,7 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
     }
 
     private String balanceRowLock(UUID product, UUID batch, String suffix) {
-        return "SELECT 1 FROM inventory.stock_balance WHERE warehouse_id = '" + warehouse
+        return "SELECT 1 FROM inventory.stock_balance WHERE location_id = '" + location
                 + "' AND product_id = '" + product + "' AND batch_id = '" + batch + "' FOR UPDATE" + suffix;
     }
 
@@ -1017,10 +1009,10 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
         UUID batchX = lot[2];
 
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":8,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom));
+                """.formatted(organization, location, customer, batchProduct, baseUom));
         UUID orderId = UUID.fromString(body(created).get("id").stringValue());
         UUID lineId = UUID.fromString(body(created).get("lines").get(0).get("id").stringValue());
         assertThat(perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()))
@@ -1060,11 +1052,11 @@ class SalesConcurrencyIT extends AbstractIntegrationTest {
 
         // Line 1 (5 units) is reserved first and takes all of X (FEFO); line 2 (3 units) gets Y.
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000},
                           {"productId":"%s","uomId":"%s","quantity":3,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, batchProduct, baseUom,
+                """.formatted(organization, location, customer, batchProduct, baseUom,
                 batchProduct, baseUom));
         JsonNode order = body(created);
         UUID orderId = UUID.fromString(order.get("id").stringValue());

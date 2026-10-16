@@ -1,5 +1,6 @@
 package com.oakebase.inventory;
 
+import com.oakebase.support.TestIdentities;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,10 +40,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
         UUID organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'DB Co') RETURNING id
                 """, UUID.class, unique("CO"));
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Store') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
                 """, UUID.class, unique("KG"));
@@ -55,7 +53,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     private UUID insertMovement(String type, String quantity, String reasonCode) {
         return jdbc.queryForObject("""
                 INSERT INTO inventory.stock_movement
-                    (warehouse_id, product_id, quantity, unit_cost, movement_type, reason_code,
+                    (location_id, product_id, quantity, unit_cost, movement_type, reason_code,
                      source_doc_type, source_doc_id, occurred_at)
                 VALUES (?, ?, CAST(? AS numeric), 5, ?, ?, 'TEST', gen_random_uuid(), now())
                 RETURNING id
@@ -143,7 +141,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     void negativeUnitCostRefused() {
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO inventory.stock_movement
-                    (warehouse_id, product_id, quantity, unit_cost, movement_type,
+                    (location_id, product_id, quantity, unit_cost, movement_type,
                      source_doc_type, source_doc_id, occurred_at)
                 VALUES (?, ?, 10, -1, 'RECEIPT', 'TEST', gen_random_uuid(), now())
                 """, warehouse, product))
@@ -155,12 +153,12 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     void stockBalanceTotalValueIsGenerated() {
         jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                    (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 40, 12.5)
                 """, warehouse, product);
         java.math.BigDecimal totalValue = jdbc.queryForObject("""
                 SELECT total_value FROM inventory.stock_balance
-                WHERE warehouse_id = ? AND product_id = ?
+                WHERE location_id = ? AND product_id = ?
                 """, java.math.BigDecimal.class, warehouse, product);
         assertThat(totalValue).isEqualByComparingTo("500.0000");
     }
@@ -177,7 +175,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
         // (ReservationService.reserve()), and unreserved issues keep StockBalance.issue()'s floor.
         int inserted = jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 10, 20)
                 """, warehouse, product);
         assertThat(inserted).isEqualTo(1);
@@ -188,7 +186,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     void negativeOnHandPermittedWhenNothingReserved() {
         int inserted = jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, -5, 0)
                 """, warehouse, product);
         assertThat(inserted).isEqualTo(1);
@@ -199,7 +197,7 @@ class InventoryDatabaseIT extends AbstractIntegrationTest {
     void reservedNotNegative() {
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO inventory.stock_balance
-                    (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                    (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 10, -1)
                 """, warehouse, product))
                 .hasMessageContaining("stock_balance_reserved_not_negative");

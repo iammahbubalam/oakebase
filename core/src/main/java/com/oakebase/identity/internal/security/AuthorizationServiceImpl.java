@@ -24,9 +24,9 @@ import java.util.Set;
 /**
  * The decision: does this caller hold this permission, here?
  *
- * <p>Both halves, always. A permission check without a scope check is a cross-branch data leak, and
- * it is the specific hazard of a multi-branch system: a manager who may adjust stock at their own
- * warehouse must not be able to adjust it at another one by supplying a different id. There is
+ * <p>Both halves, always. A permission check without a scope check is a cross-location data leak, and
+ * it is the specific hazard of a multi-location system: a manager who may adjust stock at their own
+ * location must not be able to adjust it at another one by supplying a different id. There is
  * deliberately no {@code require(permission)} overload — the scope is a required argument, so the
  * check cannot be written wrongly by omission.
  *
@@ -105,11 +105,11 @@ class AuthorizationServiceImpl implements AuthorizationService {
 
         // Exact grant first, and only then the ancestors.
         //
-        // ancestorsOf() is a database read for BRANCH and WAREHOUSE scopes — it asks the
-        // organization module which organization owns the row. Computing it up front meant every
-        // branch-scoped or warehouse-scoped check paid for that query even when the caller held
-        // the permission at that exact scope, which is the common case for branch staff. On the
-        // paths ahead (a stock issue checks a warehouse scope, and does so on every line) that is
+        // ancestorsOf() is a database read for ORG_UNIT and LOCATION scopes — it asks the
+        // organization module what contains the row. Computing it up front meant every
+        // location-scoped check paid for that query even when the caller held
+        // the permission at that exact scope, which is the common case for store staff. On the
+        // paths ahead (a stock issue checks a location scope, and does so on every line) that is
         // one avoidable query per check.
         //
         // Set.of() is the "no ancestors" case, and it is not a shortcut: passing an empty set is
@@ -151,7 +151,7 @@ class AuthorizationServiceImpl implements AuthorizationService {
 
     /**
      * Scopes that a grant at a higher level would satisfy. A grant at the organization covers its
-     * branches and its warehouses; a grant at a branch covers only that branch.
+     * org units and locations; a grant at an org unit or a location covers what lies beneath it.
      */
     private Set<ScopeRef> ancestorsOf(ScopeRef scope) {
         ScopeHierarchy hierarchy = hierarchies.get(scope.type());

@@ -534,7 +534,7 @@ class CatalogApiIT extends AbstractIntegrationTest {
                 // The property that makes one shared code worth it: without this, a caller holding
                 // only PRODUCT_MANAGE in their own organization could use a distinguishing code as
                 // an oracle for which ids are real in organizations they cannot otherwise see. Same
-                // shape as BranchIsolationIT.outOfScopeLooksLikeAbsent.
+                // shape as LocationIsolationIT.outOfScopeLooksLikeAbsent.
                 UUID uomId = createUomId();
                 UUID otherOrg = TestIdentities.organization(jdbc, "OO");
                 UUID parentInOtherOrg = createProductId(otherOrg, uomId);

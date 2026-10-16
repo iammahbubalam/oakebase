@@ -77,10 +77,7 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
                 RETURNING id
                 """, UUID.class, unique("LO"));
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Main Store') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main Store", null, false);
 
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
@@ -210,11 +207,11 @@ class InventoryPublishedApiIT extends AbstractIntegrationTest {
     @DisplayName("onHand reads a positive balance seeded with raw SQL — not built by the code under test")
     void onHandReadsARawSeededBalance() {
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand)
                 VALUES (?, ?, 42.5)
                 """, warehouse, untrackedProduct);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand)
                 VALUES (?, ?, ?, 7)
                 """, warehouse, trackedProduct, batch);
 

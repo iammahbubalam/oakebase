@@ -12,7 +12,9 @@ import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
 import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
-import com.oakebase.organization.api.query.BranchQuery;
+import com.oakebase.organization.api.query.LocationQuery;
+import com.oakebase.organization.api.query.OrgUnitQuery;
+import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.AuthorizationService;
@@ -36,7 +38,9 @@ import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ORG
 import static com.oakebase.accounting.internal.error.AccountingError.ALREADY_REVERSED;
 import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_HAS_ALLOCATIONS;
 import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_NOT_FOUND;
+import static com.oakebase.accounting.internal.error.AccountingError.LOCATION_NOT_FOUND;
 import static com.oakebase.accounting.internal.error.AccountingError.NO_PERIOD_FOR_DATE;
+import static com.oakebase.accounting.internal.error.AccountingError.ORG_UNIT_NOT_FOUND;
 import static com.oakebase.accounting.internal.error.AccountingError.PERIOD_LOCK_TIMEOUT;
 
 /**
@@ -60,7 +64,8 @@ public class PostingServiceImpl implements PostingService {
     private final JournalEntryRepository entries;
     private final SequenceService sequences;
     private final OrganizationQuery organizations;
-    private final BranchQuery branches;
+    private final LocationQuery locations;
+    private final OrgUnitQuery orgUnits;
     private final AuthorizationService authorization;
     private final JdbcTemplate jdbc;
     private final PaymentAllocationRepository allocations;
@@ -68,7 +73,7 @@ public class PostingServiceImpl implements PostingService {
 
     PostingServiceImpl(LedgerAccountRepository accounts, FiscalPeriodRepository periods,
                        JournalEntryRepository entries, SequenceService sequences,
-                       OrganizationQuery organizations, BranchQuery branches,
+                       OrganizationQuery organizations, LocationQuery locations, OrgUnitQuery orgUnits,
                        AuthorizationService authorization, JdbcTemplate jdbc,
                        PaymentAllocationRepository allocations, JournalViews views) {
         this.views = views;
@@ -77,7 +82,8 @@ public class PostingServiceImpl implements PostingService {
         this.entries = entries;
         this.sequences = sequences;
         this.organizations = organizations;
-        this.branches = branches;
+        this.locations = locations;
+        this.orgUnits = orgUnits;
         this.authorization = authorization;
         this.jdbc = jdbc;
         this.allocations = allocations;
@@ -91,10 +97,10 @@ public class PostingServiceImpl implements PostingService {
     @Override
     public JournalEntryView post(JournalCommand command) {
         FiscalPeriod period = resolvePeriod(command.organizationId(), command.occurredAt());
-        requireValidBranch(command.organizationId(), command.branchId());
-        List<PostingLine> lines = resolveLines(command.organizationId(), command.lines());
+        Tags tags = resolveTags(command.organizationId(), command.locationId(), command.orgUnitId());
+        List<PostingLine> lines = resolveLines(command.organizationId(), command.lines(), tags);
 
-        JournalEntry entry = JournalEntry.post(command.organizationId(), command.branchId(), period,
+        JournalEntry entry = JournalEntry.post(command.organizationId(), period,
                 command.occurredAt(), command.sourceDocType(), command.sourceDocId(),
                 command.memo(), allocateEntryNo(period), currentActor(), lines);
         return views.of(entries.saveAndFlush(entry));
@@ -169,21 +175,37 @@ public class PostingServiceImpl implements PostingService {
                 "entry " + original.getEntryNo() + " has already been reversed");
     }
 
-    /** {@code branchId} is a plain uuid (rule 4) — trusted from nowhere else; confirm it is an
-     *  active branch of the entry's own organization before it is stamped onto an append-only row. */
-    private void requireValidBranch(UUID organizationId, UUID branchId) {
-        if (branchId == null) {
-            return;
+    /** The two stamps every line of an entry carries (core plan 25, rule 19). */
+    private record Tags(UUID locationId, UUID orgUnitId) {
+    }
+
+    /**
+     * {@code locationId} and {@code orgUnitId} are plain uuids (rule 4), trusted from nowhere else: confirm each
+     * belongs to the entry's own organization and is live before it is stamped onto an append-only row that can
+     * never be corrected. The org unit defaults to whoever answers for the location <em>now</em>; a caller that has
+     * its source document's own stamp passes it, and that wins.
+     */
+    private Tags resolveTags(UUID organizationId, UUID locationId, UUID orgUnitId) {
+        UUID derivedOrgUnit = null;
+        if (locationId != null) {
+            LocationView location = locations.findById(locationId)
+                    .filter(found -> organizationId.equals(found.organizationId()))
+                    .filter(found -> found.status().isActive() && !found.isSystem())
+                    .orElseThrow(() -> new DomainException(LOCATION_NOT_FOUND,
+                            "location " + locationId + " does not exist in organization " + organizationId
+                                    + ", is archived, or is the system transit location"));
+            derivedOrgUnit = location.effectiveOrgUnitId();
         }
-        boolean sameOrgAndActive = branches.findById(branchId)
-                .filter(b -> organizationId.equals(b.organizationId()))
-                .filter(_ -> branches.existsAndActive(branchId))
-                .isPresent();
-        if (!sameOrgAndActive) {
-            throw new DomainException(ACCOUNT_ORGANIZATION_MISMATCH,
-                    "branch " + branchId + " does not belong to organization " + organizationId
-                            + ", or is archived");
+        if (orgUnitId == null) {
+            return new Tags(locationId, derivedOrgUnit);
         }
+        orgUnits.findById(orgUnitId)
+                .filter(found -> organizationId.equals(found.organizationId()))
+                .filter(found -> found.status().isActive())
+                .orElseThrow(() -> new DomainException(ORG_UNIT_NOT_FOUND,
+                        "org unit " + orgUnitId + " does not exist in organization " + organizationId
+                                + " or is archived"));
+        return new Tags(locationId, orgUnitId);
     }
 
     private static final String GET_LOCK_TIMEOUT = "SELECT current_setting('lock_timeout')";
@@ -226,7 +248,7 @@ public class PostingServiceImpl implements PostingService {
         }
     }
 
-    private List<PostingLine> resolveLines(UUID organizationId, List<JournalLineCommand> lines) {
+    private List<PostingLine> resolveLines(UUID organizationId, List<JournalLineCommand> lines, Tags tags) {
         if (lines == null || lines.isEmpty()) {
             // JournalEntry.post raises JOURNAL_TOO_FEW_LINES; keep the null-safe path here.
             return List.of();
@@ -238,7 +260,8 @@ public class PostingServiceImpl implements PostingService {
                 .map(line -> new PostingLine(
                         requireAccount(byId, line.accountId(), organizationId),
                         line.debit(), line.credit(), line.customerId(), line.supplierId(),
-                        line.projectId(), line.costCenterId(), line.dimensions(), line.description()))
+                        line.projectId(), tags.locationId(), tags.orgUnitId(), line.dimensions(),
+                        line.description()))
                 .toList();
     }
 

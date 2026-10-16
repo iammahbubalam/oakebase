@@ -58,8 +58,13 @@ public class JournalLine {
     @Column(name = "project_id", updatable = false)
     private UUID projectId;
 
-    @Column(name = "cost_center_id", updatable = false)
-    private UUID costCenterId;
+    /** The place the business happened, as it was when posted - stamped, never looked up (rule 19). */
+    @Column(name = "location_id", updatable = false)
+    private UUID locationId;
+
+    /** The org unit that answered for that place when this was posted. */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "dimensions", nullable = false, updatable = false)
@@ -73,7 +78,7 @@ public class JournalLine {
 
     JournalLine(JournalEntry entry, int lineNo, UUID accountId, BigDecimal debit, BigDecimal credit,
                 String currencyCode, UUID customerId, UUID supplierId, UUID projectId,
-                UUID costCenterId, Map<String, Object> dimensions, String description) {
+                UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description) {
         this.entry = entry;
         this.lineNo = (short) lineNo;
         this.accountId = accountId;
@@ -83,7 +88,8 @@ public class JournalLine {
         this.customerId = customerId;
         this.supplierId = supplierId;
         this.projectId = projectId;
-        this.costCenterId = costCenterId;
+        this.locationId = locationId;
+        this.orgUnitId = orgUnitId;
         this.dimensions = dimensions;
         this.description = description;
     }
@@ -124,8 +130,12 @@ public class JournalLine {
         return projectId;
     }
 
-    public UUID getCostCenterId() {
-        return costCenterId;
+    public UUID getLocationId() {
+        return locationId;
+    }
+
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public Map<String, Object> getDimensions() {

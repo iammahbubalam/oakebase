@@ -7,8 +7,8 @@ import java.util.Set;
  * Explains how one kind of scope nests inside another, so a grant at a wider scope covers a
  * narrower target.
  *
- * <p>A user granted a role at {@code ORGANIZATION:acme} can act on a warehouse of Acme. Deciding
- * that needs the warehouse's ancestry, which only the module owning warehouses knows — and
+ * <p>A user granted a role at {@code ORGANIZATION:acme} can act on a location of Acme. Deciding
+ * that needs the location's ancestry, which only the module owning locations knows — and
  * {@code identity} may not import it. So the module that owns a scope implements this, and
  * {@code identity} asks.
  *
@@ -29,8 +29,8 @@ public interface ScopeHierarchy {
      * The scopes that contain the given one, widest last, <strong>excluding the scope itself</strong>
      * — a grant on the exact scope is matched separately and needs no hierarchy to find.
      *
-     * <p>For a warehouse: {@code [ORGANIZATION:owner]}. Branch and warehouse are siblings, so a
-     * branch grant does not cover a warehouse.
+     * <p>For a location: the locations above it, its effective org unit and that unit's ancestors, then
+     * {@code ORGANIZATION:owner}. A grant on a location never covers its parent or a sibling.
      *
      * @return an empty list when the scope has no parents, is unknown, or has been deleted —
      *         all three mean the same thing to a caller, and all three deny

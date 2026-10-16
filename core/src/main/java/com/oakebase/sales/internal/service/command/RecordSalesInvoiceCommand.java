@@ -5,6 +5,6 @@ import java.util.List;
 import java.util.UUID;
 
 public record RecordSalesInvoiceCommand(
-        UUID organizationId, UUID branchId, UUID customerId, Instant occurredAt, String memo,
+        UUID organizationId, UUID locationId, UUID customerId, Instant occurredAt, String memo,
         List<SalesInvoiceLineCommand> lines) {
 }

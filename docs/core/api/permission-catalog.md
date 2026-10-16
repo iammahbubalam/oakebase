@@ -10,7 +10,7 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 46 | 9 |
+| 50 | 9 |
 
 ## ACCOUNTING
 
@@ -60,30 +60,34 @@ Codes are part of the API contract. Once published, a code never changes meaning
 |---|---|
 | `INVENTORY.ADJUST` | Post a manual stock adjustment (opening balance, wastage, damage, a recount), and create or change the status of a batch. |
 | `INVENTORY.READ` | View stock balances and the movement ledger. |
-| `INVENTORY.TRANSFER` | Move stock from one warehouse to another. Checked at both warehouses. |
+| `INVENTORY.SETTINGS_MANAGE` | Change what inventory decides for a location - today whether it may go below zero. Checked at the location's container (its parent location, else its org unit, else the organization), not at the location itself: letting a store switch off its own stock control would defeat the control. |
+| `INVENTORY.TRANSFER_DISPATCH` | Send stock out of a location, or refuse a request. Checked at the sending place. |
+| `INVENTORY.TRANSFER_RECEIVE` | Confirm stock that arrived at a location. Checked at the receiving place. |
+| `INVENTORY.TRANSFER_REQUEST` | Ask for stock to be sent to a location. Checked at the receiving place. |
 
 ## ORGANIZATION
 
 | Code | Allows |
 |---|---|
-| `ORGANIZATION.BRANCH_MANAGE` | Create, rename and archive branches. |
-| `ORGANIZATION.BRANCH_READ` | View branches within an organization. |
+| `ORGANIZATION.LOCATION_MANAGE` | Edit a location's name and contact details. Creating, moving, retyping, switching capabilities on and archiving a location is checked at the location's container (its parent location, else its org unit, else the organization), not at the location itself. |
+| `ORGANIZATION.LOCATION_READ` | View locations - stores, warehouses, factories, offices - within an organization. |
+| `ORGANIZATION.LOCATION_TYPE_MANAGE` | Create, rename and archive this company's own location types and set their default capabilities. System types are shared and cannot be changed. |
 | `ORGANIZATION.MANAGE` | Create, rename and archive organizations. In a single-tenant deployment this is an owner-level act and is normally held by nobody else. |
+| `ORGANIZATION.ORG_UNIT_MANAGE` | Create, rename, move and archive org units. Checked at the org unit's parent, else the organization. |
+| `ORGANIZATION.ORG_UNIT_READ` | View org units - regions, areas, departments - within an organization. |
 | `ORGANIZATION.READ` | View organizations — their name, currency, timezone and status. |
-| `ORGANIZATION.WAREHOUSE_MANAGE` | Create, rename and archive warehouses, and set whether one permits negative stock. |
-| `ORGANIZATION.WAREHOUSE_READ` | View warehouses within an organization. |
 
 ## PURCHASING
 
 | Code | Allows |
 |---|---|
 | `PURCHASING.APPROVE` | Approve a DRAFT purchase order, committing the business to buy. |
-| `PURCHASING.DIRECT_PURCHASE` | Record an informal purchase with no purchase order, from a supplier the receiver deals with directly — a storekeeper buying milk off a farmer's cart. Creates a payable like any other purchase (plan 13); settling it is a separate PURCHASING.PAY act. Checked at the receiving warehouse. |
+| `PURCHASING.DIRECT_PURCHASE` | Record an informal purchase with no purchase order, from a supplier the receiver deals with directly — a storekeeper buying milk off a farmer's cart. Creates a payable like any other purchase (plan 13); settling it is a separate PURCHASING.PAY act. Checked at the receiving location. |
 | `PURCHASING.INVOICE` | Record a supplier's invoice against goods already received. |
 | `PURCHASING.MANAGE` | Create, cancel or close a purchase order while it is still in a DRAFT/PARTIALLY_RECEIVED state. |
 | `PURCHASING.PAY` | Record a payment to a supplier. |
 | `PURCHASING.READ` | View purchase orders, goods receipts, supplier invoices, payments and direct purchases. |
-| `PURCHASING.RECEIVE` | Record a goods receipt against an approved purchase order, or reverse one. Checked at the receiving warehouse, not the whole organization. |
+| `PURCHASING.RECEIVE` | Record a goods receipt against an approved purchase order, or reverse one. Checked at the receiving location, not the whole organization. |
 
 ## SALES
 
@@ -93,8 +97,8 @@ Codes are part of the API contract. Once published, a code never changes meaning
 | `SALES.MANAGE_PRICES` | Set a customer's own selling price for a product, from a given moment on. |
 | `SALES.MANAGE_TEMPLATES` | Create, update, pause or archive a recurring order template. |
 | `SALES.READ` | View sales orders, deliveries, sales invoices, customer receipts and recurring order templates. |
-| `SALES.RECEIVE` | Record a payment received from a customer. |
-| `SALES.SELL` | The whole sale-making capability: record a sales order, confirm it, record a delivery or a sales invoice against it, or run a quick (instant) sale that does all of those in one call. Checked at the selling warehouse, not the whole organization — a route driver or storekeeper recording a sale is not an accountant. |
+| `SALES.RECEIVE` | Record a payment received from a customer. Checked at the location that takes the money. |
+| `SALES.SELL` | The whole sale-making capability: record a sales order, confirm it, record a delivery or a sales invoice against it, or run a quick (instant) sale that does all of those in one call. Checked at the selling location, not the whole organization — a shop's cashier sells at their own shop only. |
 
 ## SUPPLIER
 

@@ -199,7 +199,7 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
         // Inventory asks this before every movement. A missing product must fail closed — here that
         // means true, not false: false is the permissive answer for this question (it tells
         // inventory no batch is required), the opposite polarity from
-        // WarehouseQuery.allowsNegativeStock, where false is the strict one. See
+        // a location's allow_negative_stock setting, where false is the strict one. See
         // ProductService.isBatchTracked's javadoc.
         assertThat(products.isBatchTracked(UUID.randomUUID())).isTrue();
     }

@@ -33,7 +33,7 @@ import java.util.UUID;
  * update and no delete; a mis-keyed delivery is corrected with {@code /reverse}, which posts a new,
  * opposing delivery and never touches the original (rule 3), and is refused once any of its lines
  * has been billed on a {@code SalesInvoice} — mirrors {@code GoodsReceipt}'s own invoiced-guard
- * history. {@code SALES.SELL} is checked at the order's own warehouse inside
+ * history. {@code SALES.SELL} is checked at the order's own location inside
  * {@link DeliveryService}, never here (rule 12).
  */
 @RestController
@@ -86,8 +86,8 @@ class DeliveryController {
     /** Newest first; every filter optional, {@code from}/{@code to} inclusive (core plan 18e). */
     @GetMapping
     CursorPage<DeliveryResponse> list(@RequestParam UUID organizationId,
-                                      @RequestParam(required = false) UUID branchId,
-                                      @RequestParam(required = false) UUID warehouseId,
+                                      @RequestParam(required = false) UUID locationId,
+                                      @RequestParam(required = false) UUID orgUnitId,
                                       @RequestParam(required = false) UUID customerId,
                                       @RequestParam(required = false) UUID salesOrderId,
                                       @RequestParam(required = false) Instant from,
@@ -95,7 +95,7 @@ class DeliveryController {
                                       @RequestParam(required = false) Set<InvoiceStatus> invoiceStatus,
                                       @RequestParam(required = false) String cursor,
                                       @RequestParam(defaultValue = "50") int limit) {
-        return deliveries.list(organizationId, branchId, warehouseId, customerId, salesOrderId, from, to, invoiceStatus, cursor, limit);
+        return deliveries.list(organizationId, locationId, orgUnitId, customerId, salesOrderId, from, to, invoiceStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

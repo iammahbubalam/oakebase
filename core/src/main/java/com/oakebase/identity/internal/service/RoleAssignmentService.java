@@ -9,12 +9,12 @@ import com.oakebase.identity.internal.persistence.AccountRepository;
 import com.oakebase.identity.internal.persistence.RoleAssignmentRepository;
 import com.oakebase.identity.internal.persistence.RoleRepository;
 import com.oakebase.identity.internal.service.command.AssignRoleCommand;
-import com.oakebase.organization.api.query.BranchQuery;
+import com.oakebase.organization.api.query.LocationQuery;
+import com.oakebase.organization.api.query.OrgUnitQuery;
 import com.oakebase.organization.api.query.OrganizationQuery;
-import com.oakebase.organization.api.query.WarehouseQuery;
-import com.oakebase.organization.api.view.BranchSummary;
+import com.oakebase.organization.api.view.LocationRef;
+import com.oakebase.organization.api.view.OrgUnitRef;
 import com.oakebase.organization.api.view.OrganizationView;
-import com.oakebase.organization.api.view.WarehouseSummary;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -39,11 +39,11 @@ import java.util.function.Function;
 /**
  * Granting and revoking roles.
  *
- * <p>Guarded by {@code ROLE_ASSIGN} — <strong>R1</strong>: a branch manager may hand out the roles
+ * <p>Guarded by {@code ROLE_ASSIGN} — <strong>R1</strong>: a location manager may hand out the roles
  * that exist without being able to invent new ones.
  *
  * <p><strong>The permission is checked at the scope being granted</strong>, not globally. Someone
- * holding {@code ROLE_ASSIGN} at one branch can staff that branch and no other; without that, one
+ * holding {@code ROLE_ASSIGN} at one location can staff that location and no other; without that, one
  * permission would let any administrator place people anywhere in the business.
  */
 @Service
@@ -56,15 +56,15 @@ public class RoleAssignmentService {
     private final AuditLog audit;
 
     private final OrganizationQuery organizations;
-    private final BranchQuery branches;
-    private final WarehouseQuery warehouses;
+    private final LocationQuery locations;
+    private final OrgUnitQuery orgUnits;
     private final IdempotencyGuard idempotency;
 
     RoleAssignmentService(RoleAssignmentRepository assignments, RoleRepository roles,
                           AccountRepository accounts, AuthorizationService authorization,
                           AuditLog audit,
                           OrganizationQuery organizations,
-                          BranchQuery branches, WarehouseQuery warehouses, IdempotencyGuard idempotency) {
+                          LocationQuery locations, OrgUnitQuery orgUnits, IdempotencyGuard idempotency) {
         this.idempotency = idempotency;
         this.assignments = assignments;
         this.roles = roles;
@@ -72,8 +72,8 @@ public class RoleAssignmentService {
         this.authorization = authorization;
         this.audit = audit;
         this.organizations = organizations;
-        this.branches = branches;
-        this.warehouses = warehouses;
+        this.locations = locations;
+        this.orgUnits = orgUnits;
     }
 
     /**
@@ -99,7 +99,7 @@ public class RoleAssignmentService {
 
     @Transactional
     public RoleAssignment assign(AssignRoleCommand command) {
-        // R1, and the scope check: authority over this branch, not over roles in general.
+        // R1, and the scope check: authority over this scope, not over roles in general.
         authorization.require(IdentityPermission.ROLE_ASSIGN, command.scope());
         CurrentUser actor = authorization.current();
 
@@ -208,8 +208,8 @@ public class RoleAssignmentService {
         Map<UUID, Role> rolesById = new HashMap<>();
         roles.findAllWithPermissions(list.stream().map(RoleAssignment::getRoleId).distinct().toList())
                 .forEach(role -> rolesById.put(role.getId(), role));
-        Map<UUID, BranchSummary> branchNames = branches.summariesOf(idsOf(list, ScopeType.BRANCH));
-        Map<UUID, WarehouseSummary> warehouseNames = warehouses.summariesOf(idsOf(list, ScopeType.WAREHOUSE));
+        Map<UUID, LocationRef> locationNames = locations.refsOf(idsOf(list, ScopeType.LOCATION));
+        Map<UUID, OrgUnitRef> orgUnitNames = orgUnits.refsOf(idsOf(list, ScopeType.ORG_UNIT));
         Map<UUID, OrganizationView> organizationNames = new HashMap<>();
         idsOf(list, ScopeType.ORGANIZATION).forEach(id -> organizations.findById(id)
                 .ifPresent(organization -> organizationNames.put(id, organization)));
@@ -219,10 +219,10 @@ public class RoleAssignmentService {
             return switch (assignment.scope().type()) {
                 case ORGANIZATION -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
                         organizationNames.get(scopeId).code(), organizationNames.get(scopeId).name());
-                case BRANCH -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
-                        branchNames.get(scopeId).code(), branchNames.get(scopeId).name());
-                case WAREHOUSE -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
-                        warehouseNames.get(scopeId).code(), warehouseNames.get(scopeId).name());
+                case LOCATION -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
+                        locationNames.get(scopeId).code(), locationNames.get(scopeId).name());
+                case ORG_UNIT -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
+                        orgUnitNames.get(scopeId).code(), orgUnitNames.get(scopeId).name());
             };
         }).toList();
     }
@@ -276,12 +276,14 @@ public class RoleAssignmentService {
             case ORGANIZATION -> organizations.existsAndActive(scope.id())
                     ? Optional.of(scope.id())
                     : Optional.empty();
-            case BRANCH -> branches.findById(scope.id())
-                    .filter(branch -> branch.status() == LifecycleStatus.ACTIVE)
-                    .map(branch -> branch.organizationId());
-            case WAREHOUSE -> warehouses.findById(scope.id())
-                    .filter(warehouse -> warehouse.status() == LifecycleStatus.ACTIVE)
-                    .map(warehouse -> warehouse.organizationId());
+            // The system "In transit" location is never a scope: it holds no staff and no grant could
+            // mean anything there.
+            case LOCATION -> locations.findById(scope.id())
+                    .filter(location -> location.status() == LifecycleStatus.ACTIVE && !location.isSystem())
+                    .map(location -> location.organizationId());
+            case ORG_UNIT -> orgUnits.findById(scope.id())
+                    .filter(orgUnit -> orgUnit.status() == LifecycleStatus.ACTIVE)
+                    .map(orgUnit -> orgUnit.organizationId());
         };
 
         return organizationId.orElseThrow(() -> new DomainException(IdentityError.SCOPE_NOT_FOUND,

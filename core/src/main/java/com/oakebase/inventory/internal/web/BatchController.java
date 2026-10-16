@@ -13,7 +13,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
 
-/** HTTP for batches. Conventions as in {@code WarehouseController}. */
+/** HTTP for batches. Conventions as in {@code LocationController}. */
 @RestController
 @RequestMapping("/api/v1/inventory/batches")
 class BatchController {

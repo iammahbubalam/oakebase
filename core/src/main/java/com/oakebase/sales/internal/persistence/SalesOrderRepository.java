@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Module-private. The list pages ids with {@code DocumentKeyset} (so a warehouse filter needs no
+ * Module-private. The list pages ids with {@code DocumentKeyset} (so a location filter needs no
  * extra query here) and then fetch-joins them with {@link #findAllWithLinesByIdIn}; the row lock
  * mirrors {@code purchasing.PurchaseOrderRepository}'s reasoning.
  */

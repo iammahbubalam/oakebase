@@ -116,7 +116,7 @@ class ReservationExpirySweeper {
             return false;
         }
         if (amount.signum() > 0) {
-            StockBalance balance = inventory.lockOrCreateBalance(reservation.getWarehouseId(),
+            StockBalance balance = inventory.lockOrCreateBalance(reservation.getLocationId(),
                     reservation.getProductId(), reservation.getBatchId());
             balance.removeReservation(amount);
         }

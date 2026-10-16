@@ -61,8 +61,7 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID org;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID uom;
     private UUID product;
     private UUID walkIn;
@@ -83,15 +82,14 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         org = id(send(post("/api/v1/organizations"), """
                 {"code":"%s","name":"List Co"}""".formatted(unique("LST"))), "id");
-        branch = insert("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, 'HQ', 'HQ')", org);
-        warehouse = insert("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'MAIN', 'Main')", org);
+        location = TestIdentities.locationOf(jdbc, "STORE", org, "HQ", "HQ", null, false);
         uomCode = unique("L");
         uom = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", uomCode);
         productCode = unique("MILK");
         product = insert("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Fresh Milk', ?)",
                 org, productCode, uom);
-        jdbc.update("INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
-                warehouse, product);
+        jdbc.update("INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
+                location, product);
         walkIn = insert("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, 'WALKIN', 'Walk-in')", org);
         shop = insert("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, 'SHOP1', 'Corner Shop')", org);
 
@@ -104,9 +102,9 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
     private JsonNode quickSale(UUID customer, Instant at, String paidNow) throws Exception {
         String payment = paidNow == null ? "" : ",\"amountPaidNow\":%s,\"paymentMethod\":\"CASH\"".formatted(paidNow);
         return send(post("/api/v1/sales-orders/quick-sale").header("Idempotency-Key", UUID.randomUUID().toString()), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]%s}"""
-                .formatted(org, branch, warehouse, customer, at, product, uom, payment));
+                .formatted(org, location, customer, at, product, uom, payment));
     }
 
     // ---------------------------------------------------------------- helpers
@@ -175,8 +173,8 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
         JsonNode first = deliveries.getFirst();
         assertThat(first.get("customerCode").stringValue()).isEqualTo("SHOP1");
         assertThat(first.get("customerName").stringValue()).isEqualTo("Corner Shop");
-        assertThat(first.get("branchCode").stringValue()).isEqualTo("HQ");
-        assertThat(first.get("warehouseCode").stringValue()).isEqualTo("MAIN");
+        assertThat(first.get("locationCode").stringValue()).isEqualTo("HQ");
+        assertThat(first.has("location")).as("a sale names a location and nothing else").isFalse();
         JsonNode line = first.get("lines").get(0);
         assertThat(line.get("productCode").stringValue()).isEqualTo(productCode);
         assertThat(line.get("productName").stringValue()).isEqualTo("Fresh Milk");
@@ -201,9 +199,9 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
     void deliveriesCarryInvoiceStatus() throws Exception {
         // Ten litres ordered; delivered in four deliveries: billed 4 of 10 (part), billed none, and one reversed.
         JsonNode order = send(post("/api/v1/sales-orders").header("Idempotency-Key", UUID.randomUUID().toString()), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":9,"unitPrice":75.0000}]}"""
-                .formatted(org, branch, warehouse, shop, base.plus(5, ChronoUnit.HOURS), product, uom));
+                .formatted(org, location, shop, base.plus(5, ChronoUnit.HOURS), product, uom));
         String orderId = order.get("id").stringValue();
         String orderLine = order.get("lines").get(0).get("id").stringValue();
         mvc.perform(post("/api/v1/sales-orders/" + orderId + "/confirm").header(HttpHeaders.AUTHORIZATION, bearer)
@@ -216,9 +214,9 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
                 "{\"occurredAt\":\"%s\"}".formatted(base.plus(9, ChronoUnit.HOURS)));
         // Bill 3 of the first delivery's 4 litres.
         send(post("/api/v1/sales-invoices").header("Idempotency-Key", UUID.randomUUID().toString()), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"%s",
                  "lines":[{"deliveryLineId":"%s","quantity":3}]}"""
-                .formatted(org, branch, shop, base.plus(10, ChronoUnit.HOURS),
+                .formatted(org, location, shop, base.plus(10, ChronoUnit.HOURS),
                         partDelivery.get("lines").get(0).get("id").stringValue()));
 
         Map<String, JsonNode> byId = new java.util.HashMap<>();
@@ -343,11 +341,11 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
         JsonNode order = list("/api/v1/sales-orders", bearer, "organizationId", org.toString(), "limit", "1")
                 .get("items").get(0);
         assertThat(order.get("customerName").stringValue()).isEqualTo("Corner Shop");
-        assertThat(order.get("warehouseCode").stringValue()).isEqualTo("MAIN");
+        assertThat(order.get("locationCode").stringValue()).isEqualTo("HQ");
         assertThat(order.get("lines").get(0).get("productName").stringValue()).isEqualTo("Fresh Milk");
         assertThat(order.get("lines").get(0).get("uomCode").stringValue()).isEqualTo(uomCode);
 
-        JsonNode movement = list("/api/v1/inventory/movements", bearer, "warehouseId", warehouse.toString(), "limit", "1")
+        JsonNode movement = list("/api/v1/inventory/movements", bearer, "locationId", location.toString(), "limit", "1")
                 .get("items").get(0);
         assertThat(movement.get("productCode").stringValue()).isEqualTo(productCode);
         assertThat(movement.get("productName").stringValue()).isEqualTo("Fresh Milk");
@@ -359,7 +357,7 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
 
     private JsonNode movementsQuietly(String limit) {
         try {
-            return list("/api/v1/inventory/movements", bearer, "warehouseId", warehouse.toString(), "limit", limit);
+            return list("/api/v1/inventory/movements", bearer, "locationId", location.toString(), "limit", limit);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

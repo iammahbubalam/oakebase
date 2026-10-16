@@ -37,6 +37,15 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
 
 ## inventory
 
+- [ ] **P0 — stock adjustments never post to the general ledger** (plan 24 §4, found 2026-10-14). Opening
+  balance, wastage, damage, expiry, theft, recount and transit loss change stock value but write no journal
+  entry, so the GL "Inventory" account and the stock ledger diverge (demo company: 32,504 vs 1,853,114). The
+  accounts exist (`Opening Balance Equity`, `Inventory Gain`, `Inventory Loss`); nothing posts to them. Needs the
+  module-map arrow `inventory → accounting` (owner approval) and a "stock value == GL inventory" test.
+- [ ] Transfer gaps R1–R9 (plan 24 §3.4): send-back from transit, partial receipts, oldest-batch-first at dispatch,
+  shipment details, late-on-the-road view, loss reasons, per-shipment cost, request-time hold, notifications.
+- [ ] Per-place minimum/maximum stock and a replenishment list; a stock-count document; an expiry report across
+  products (plan 24 §5.2). `catalog.product.reorder_point` is one company-wide number with no reader.
 - [ ] **No alert when on-hand drops below what's reserved** (plan 17). A loss or a receipt reversal
   may leave a row holding more than it has; today the order only finds out when its delivery is
   refused with `INVENTORY.INSUFFICIENT_STOCK`. A report ("orders whose hold is no longer covered")
@@ -51,7 +60,7 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
 
 - [ ] `DELETE /users/{accountId}/roles/{assignmentId}` has no test at all. The existing fix for it
   (an out-of-scope revoke answers 404, not 403 — rule 16) has zero regression coverage protecting
-  it. Cheap to add; same shape as the isolation tests already written for branch/category/product.
+  it. Cheap to add; same shape as the isolation tests already written for location/category/product.
 - [ ] `RoleController.create`/`.update` write successfully, then read the result back through a path
   that separately requires `ROLE_READ`. A caller holding `ROLE_MANAGE` but not `ROLE_READ` gets a
   committed write followed by a 403 — looks like failure, wasn't. Fix: return the view without the
@@ -101,7 +110,7 @@ Built 2026-09-08 (plan 06). Audited the same day by `module-auditor` and `defini
   (Phase 3/4 — the AP ledger tagged with `supplier_id` is "owed/paid"). Neither exists yet, so
   there is nothing for a portal to read today. **Not `identity`'s staff RBAC** — a supplier needs
   exactly one thing, read-only access to their own record, not a role/permission/scope hierarchy
-  built for staff with different permissions at different branches. The right shape is a much
+  built for staff with different permissions at different locations. The right shape is a much
   simpler ownership check (a credential stamped with one `supplier_id`; every query it can run is
   filtered to that id) — plan this properly once `purchasing` and `accounting` exist and the AP
   ledger's actual shape is known, rather than guessing at it now.
@@ -109,7 +118,7 @@ Built 2026-09-08 (plan 06). Audited the same day by `module-auditor` and `defini
   correctly blocked by the database — no duplicate row is ever created — but the loser sees a
   generic `409 COMMON.VALIDATION_FAILED` instead of `SUPPLIER.CODE_TAKEN`/`SUPPLIER.BIN_TAKEN`, and
   the server logs a WARN claiming a missing service check for a race the service could not have
-  caught. Same shape as identity's username/role-code item and organization's branch-code item
+  caught. Same shape as identity's username/role-code item and organization's location-code item (closed by plan 25: structure writes take a per-organization lock)
   above; the fix everywhere is the same — catch `DataIntegrityViolationException` in the service
   and map the constraint name to the specific code. Proven with a real two-thread test during the
   audit (not committed).
@@ -225,10 +234,6 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
 
 ## organization
 
-- [ ] `warehouse` has noticeably thinner test coverage than `branch` — the reference module's own
-  weaker half. No isolation test asserts the actual *content* of rule 16 (identical error code, not
-  just identical status) for warehouses the way `BranchIsolationIT` does for branches; no test
-  exercises `WarehouseQuery.findById`; a few warehouse error codes are reachable but untested.
 - [ ] **No write attribution anywhere.** `created_at`/`created_by`/`updated_at`/`updated_by` exist on
   every table, but nothing ever populates the `_by` half — every row's `created_by`/`updated_by` is
   `NULL`, on every module, not just organization. There's no `AuditorAware`/`@EnableJpaAuditing`
@@ -241,14 +246,12 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   platform-level gap that organization's endpoints happen to be the ones that would surface it first
   (long-held locks during archive checks).
 - [ ] `@Transactional` sits above the javadoc on all three `update()` methods
-  (`OrganizationService`, `BranchService`, `WarehouseService`) — same defect already fixed in
+  (`OrganizationService`; the `BranchService` and `WarehouseService` copies were deleted by plan 25) — same defect already fixed in
   `catalog`. The module `catalog` was told to copy still has the older shape of its own bug.
 - [ ] Three `Organization.java` validation methods (`validCurrency`, `validFiscalMonth`,
   `validTimezone`) throw `IllegalArgumentException` instead of a `DomainException` with a real error
   code — breaks the one-exception-class rule. Masked today because Bean Validation catches bad input
   at the boundary first; would matter for a future importer or repair script that bypasses the API.
-- [ ] Branch-code uniqueness is read-check-write; a race loser gets a generic conflict code instead
-  of `BRANCH.CODE_TAKEN` — same shape as identity's username/role-code item above, same fix pattern.
 - [ ] `Organization.timezone` has an aggregate-level guard on write but no defense on read — a bad
   value written by a repair script makes `getTimezone()` throw an exception `GlobalExceptionHandler`
   doesn't map, landing as a generic 500. This is the method `accounting` will call on every posting
@@ -260,7 +263,7 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   class already found and fixed in plan 05's walkthrough. Cosmetic, but "the human runs this by hand
   to verify" is a real rule 1 requirement, so it should actually run.
 - [ ] Plan 01's "Open questions" section still lists four unclosed questions; two of them (shared
-  warehouses, BIN mandatory) were effectively settled by what shipped, just never marked closed.
+  stores of stock, BIN mandatory) were effectively settled by what shipped, just never marked closed.
 
 ## catalog
 
@@ -327,7 +330,7 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   auditor's third pass by reading the query, not measured against a populated table.
 - [ ] `POST /api/v1/recurring-order-templates` accepts an `Idempotency-Key` header per the plan's own
   manual-verification curl example, but `RecurringOrderTemplateController` ignores it deliberately —
-  matching `Customer`/`Warehouse`'s own master-data convention (`ETag`/`If-Match` instead). A retried
+  matching `Customer`/`Location`'s own master-data convention (`ETag`/`If-Match` instead). A retried
   create makes a duplicate template. Not a bug in the code; the plan's own verification step is
   written as though the endpoint were idempotent when it isn't — correct the doc, or decide this one
   master-data endpoint should actually honor the header (inconsistent with the rest of the module's
@@ -371,12 +374,12 @@ Built 2026-09-08 (plan 07). Audited the same day by `module-auditor` and `defini
   purchasing twin), which is returns — explicitly deferred in `CLAUDE.md`. Found by the sixth
   `module-auditor`/`definition-of-done-auditor` round (2026-09-24).
 - [ ] **`ReservationService.lockCandidateBalances` cannot lock a balance row that doesn't exist
-  yet.** A batch first received into the warehouse (a transfer-in of an older batch) after a
+  yet.** A batch first received into the location (a transfer-in of an older batch) after a
   delivery reversal's up-front lock, but before its re-reservation, is locked by `reserve()` after
   rows the reversal already holds — a concurrent confirm on that product can still deadlock with it.
   Narrow (milliseconds); PostgreSQL aborts one side and the caller gets a retryable
   `COMMON.CONCURRENT_CONTENTION`, no data is wrong. Closing it needs one lock per
-  (warehouse, product) taken first by every stock-touching command — an inventory-wide change, not a
+  (location, product) taken first by every stock-touching command — an inventory-wide change, not a
   sales fix. The method's own javadoc now states the limit (sixth round, 2026-09-24).
 - [ ] **The credit check re-reads every order the customer ever placed.**
   `SalesOrderRepository.findLineExposureRowsForOtherOrders` must include `DELIVERED`/`CLOSED`

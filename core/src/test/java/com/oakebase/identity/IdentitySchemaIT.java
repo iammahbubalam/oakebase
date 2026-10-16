@@ -59,7 +59,7 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("an account belongs to exactly one organization, and to no branch")
+    @DisplayName("an account belongs to exactly one organization, and to no location")
     void accountBelongsToOneOrganization() {
         // Deliberate, not incidental. A user carrying no organization would leave every
         // administrative endpoint with nothing to compare the caller's asserted scope against —
@@ -67,14 +67,14 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
         // close. A second organization means a second account, with its own credentials, not a
         // second assignment on a shared one.
         //
-        // No branch_id, though: within an organization, reach is still the assignments' answer.
+        // No location_id, though: within an organization, reach is still the assignments' answer.
         List<String> columns = jdbc.queryForList("""
                 SELECT column_name FROM information_schema.columns
                 WHERE table_schema = 'identity' AND table_name = 'account'
                 """, String.class);
 
         assertThat(columns).contains("organization_id");
-        assertThat(columns).doesNotContain("branch_id");
+        assertThat(columns).doesNotContain("location_id");
     }
 
     @Test
@@ -142,12 +142,12 @@ class IdentitySchemaIT extends AbstractIntegrationTest {
 
         jdbc.update("""
                 INSERT INTO identity.role_assignment (account_id, role_id, scope_type, scope_id)
-                VALUES (?, ?, 'BRANCH', ?)
+                VALUES (?, ?, 'LOCATION', ?)
                 """, accountId, roleId, scopeId);
 
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO identity.role_assignment (account_id, role_id, scope_type, scope_id)
-                VALUES (?, ?, 'BRANCH', ?)
+                VALUES (?, ?, 'LOCATION', ?)
                 """, accountId, roleId, scopeId))
                 .hasMessageContaining("role_assignment_unique");
     }

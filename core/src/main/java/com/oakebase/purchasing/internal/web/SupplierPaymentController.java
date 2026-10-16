@@ -62,13 +62,12 @@ class SupplierPaymentController {
     @GetMapping
     CursorPage<SupplierPaymentResponse> list(
             @RequestParam UUID organizationId,
-            @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return payments.list(organizationId, branchId, supplierId, from, to, cursor, limit);
+        return payments.list(organizationId, supplierId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

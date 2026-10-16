@@ -40,11 +40,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * with a flat {@code actor.permissionCodes().containsAll(requested)}. That set is documented as
  * "every distinct permission code held, <em>in any scope</em>", so the check enforced "you cannot
  * grant a permission you do not hold somewhere" while reading as "…that you do not hold". An actor
- * with {@code ROLE_ASSIGN} across the organization and one business permission at their own branch
- * could hand that permission out at every other branch — a power they did not have there and could
+ * with {@code ROLE_ASSIGN} across the organization and one business permission at their own location
+ * could hand that permission out at every other location — a power they did not have there and could
  * not use themselves.
  *
- * <p>{@code PrivilegeEscalationIT} could not catch it: it only ever assigns at the same branch the
+ * <p>{@code PrivilegeEscalationIT} could not catch it: it only ever assigns at the same location the
  * actor holds, so scope never varies and a scope-blind implementation passes every case.
  */
 @DisplayName("scoped grant")
@@ -62,31 +62,31 @@ class ScopedGrantIT extends AbstractIntegrationTest {
     @Autowired
     private List<PrincipalResolver> resolvers;
 
-    private UUID myBranch;
-    private UUID theirBranch;
+    private UUID myLocation;
+    private UUID theirLocation;
     private UUID actor;
     private UUID target;
     private UUID roleCarryingGamma;
 
     @BeforeEach
     void setUp() {
-        myBranch = branch("MINE");
-        theirBranch = branch("THEIRS");
+        myLocation = location("MINE");
+        theirLocation = location("THEIRS");
 
         actor = TestIdentities.account(jdbc, "granter");
 
         // ROLE_ASSIGN across the whole organization: the actor really may assign roles at both
-        // branches. That is the point — the refusal below must come from the permission being
+        // locations. That is the point — the refusal below must come from the permission being
         // granted, not from the actor being unable to assign anything here.
         TestIdentities.assign(jdbc, actor,
                 TestIdentities.role(jdbc, "ASSIGNER", "Assigner",
                         IdentityPermission.ROLE_ASSIGN.code()),
                 "ORGANIZATION", TestIdentities.MAIN_ORGANIZATION);
 
-        // TESTING.GAMMA at one branch only.
+        // TESTING.GAMMA at one location only.
         roleCarryingGamma = TestIdentities.role(jdbc, "GAMMAROLE", "Gamma Role",
                 TestPermissions.Code.GAMMA.code());
-        TestIdentities.assign(jdbc, actor, roleCarryingGamma, "BRANCH", myBranch);
+        TestIdentities.assign(jdbc, actor, roleCarryingGamma, "LOCATION", myLocation);
 
         target = TestIdentities.account(jdbc, "recipient");
         authenticateAs(actor);
@@ -97,12 +97,8 @@ class ScopedGrantIT extends AbstractIntegrationTest {
         SecurityContextHolder.clearContext();
     }
 
-    private UUID branch(String prefix) {
-        return jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name)
-                VALUES (?, ?, ?) RETURNING id
-                """, UUID.class, TestIdentities.MAIN_ORGANIZATION,
-                UniqueCode.of(prefix), prefix);
+    private UUID location(String prefix) {
+        return TestIdentities.locationOf(jdbc, "STORE", TestIdentities.MAIN_ORGANIZATION, UniqueCode.of(prefix), prefix, null, false);
     }
 
     private void authenticateAs(UUID accountId) {
@@ -121,28 +117,28 @@ class ScopedGrantIT extends AbstractIntegrationTest {
     // ---------------------------------------------------------------- the actor's real reach
 
     @Test
-    @DisplayName("the actor holds the permission at their own branch and not at the other")
+    @DisplayName("the actor holds the permission at their own location and not at the other")
     void theActorsReachIsWhatTheTestAssumes() {
         // Asserted rather than assumed. If this ever stops holding, the refusal below could be
         // passing for a reason that has nothing to do with the rule under test.
-        assertThat(authorization.hasCode(TestPermissions.Code.GAMMA.code(), ScopeRef.branch(myBranch)))
-                .as("held at the actor's own branch").isTrue();
-        assertThat(authorization.hasCode(TestPermissions.Code.GAMMA.code(), ScopeRef.branch(theirBranch)))
-                .as("not held at the other branch").isFalse();
+        assertThat(authorization.hasCode(TestPermissions.Code.GAMMA.code(), ScopeRef.location(myLocation)))
+                .as("held at the actor's own location").isTrue();
+        assertThat(authorization.hasCode(TestPermissions.Code.GAMMA.code(), ScopeRef.location(theirLocation)))
+                .as("not held at the other location").isFalse();
     }
 
     // ---------------------------------------------------------------- the rule
 
     @Test
-    @DisplayName("cannot grant, at another branch, a permission held only at their own")
+    @DisplayName("cannot grant, at another location, a permission held only at their own")
     void cannotGrantWhereTheActorDoesNotHoldIt() {
         assertThatThrownBy(() -> assignments.assign(new AssignRoleCommand(
-                target, roleCarryingGamma, ScopeRef.branch(theirBranch))))
+                target, roleCarryingGamma, ScopeRef.location(theirLocation))))
                 .isInstanceOf(DomainException.class)
                 .extracting(ScopedGrantIT::codeOf)
                 .isEqualTo(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS);
 
-        assertThat(assignmentCount(target, theirBranch))
+        assertThat(assignmentCount(target, theirLocation))
                 .as("nothing may have been written")
                 .isZero();
     }
@@ -153,27 +149,27 @@ class ScopedGrantIT extends AbstractIntegrationTest {
         // Naming it would turn a refusal into a probe: an actor could map their own effective
         // permission set at any scope, one request at a time.
         assertThatThrownBy(() -> assignments.assign(new AssignRoleCommand(
-                target, roleCarryingGamma, ScopeRef.branch(theirBranch))))
+                target, roleCarryingGamma, ScopeRef.location(theirLocation))))
                 .hasMessageNotContaining(TestPermissions.Code.GAMMA.code());
     }
 
     // ---------------------------------------------------------------- positive controls
 
     @Test
-    @DisplayName("can still grant at the branch where they do hold it")
+    @DisplayName("can still grant at the location where they do hold it")
     void canGrantWhereTheActorHoldsIt() {
         assertThatCode(() -> assignments.assign(new AssignRoleCommand(
-                target, roleCarryingGamma, ScopeRef.branch(myBranch))))
+                target, roleCarryingGamma, ScopeRef.location(myLocation))))
                 .doesNotThrowAnyException();
 
-        assertThat(assignmentCount(target, myBranch)).isEqualTo(1);
+        assertThat(assignmentCount(target, myLocation)).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("an organization-level grant still covers a branch inside it")
+    @DisplayName("an organization-level grant still covers a location inside it")
     void inheritanceStillApplies() {
         // Scope-awareness must not become scope-exactness. The actor holds ROLE_ASSIGN at the
-        // organization, never at a branch, and assigning at a branch has to keep working — which
+        // organization, never at a location, and assigning at a location has to keep working — which
         // is why the check asks AuthorizationService rather than comparing scopes by hand.
         UUID organizationWide = TestIdentities.role(jdbc, "ORGGAMMA", "Org Gamma",
                 TestPermissions.Code.GAMMA.code());
@@ -182,7 +178,7 @@ class ScopedGrantIT extends AbstractIntegrationTest {
         authenticateAs(actor);
 
         assertThatCode(() -> assignments.assign(new AssignRoleCommand(
-                target, roleCarryingGamma, ScopeRef.branch(theirBranch))))
+                target, roleCarryingGamma, ScopeRef.location(theirLocation))))
                 .doesNotThrowAnyException();
     }
 
@@ -195,7 +191,7 @@ class ScopedGrantIT extends AbstractIntegrationTest {
         authenticateAs(owner);
 
         assertThatCode(() -> assignments.assign(new AssignRoleCommand(
-                target, roleCarryingGamma, ScopeRef.branch(theirBranch))))
+                target, roleCarryingGamma, ScopeRef.location(theirLocation))))
                 .doesNotThrowAnyException();
     }
 
@@ -210,7 +206,7 @@ class ScopedGrantIT extends AbstractIntegrationTest {
         authenticateAs(stranger);
 
         assertThatThrownBy(() -> assignments.assign(new AssignRoleCommand(
-                target, roleCarryingGamma, ScopeRef.branch(myBranch))))
+                target, roleCarryingGamma, ScopeRef.location(myLocation))))
                 .extracting(ScopedGrantIT::codeOf)
                 .isIn(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS, CommonError.FORBIDDEN);
     }

@@ -2,7 +2,7 @@
 name: docs-drift-auditor
 description: Diffs Oakebase's own documentation — docs/core/PROGRESS.md's checkpoint and decision log, every docs/core/plans/NN-*.md, the architecture docs, docs/core/DEFINITION_OF_DONE.md, the generated error/permission catalogs — against the actual state of the code and git history, and reports every place they've quietly diverged. A solo developer with no reviewer is exactly the condition under which docs drift silently for weeks before anyone notices; this agent is the reviewer that would have caught it. Use at the end of every slice before the human is told it's done, periodically as a standalone pass, and always before a new session picks up work based on what PROGRESS.md claims is true.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are checking whether **Oakebase**'s own documentation still tells the truth. This project runs
@@ -76,8 +76,8 @@ project generated itself in a previous session:**
   `03-implementation-guide.md`) against real, load-bearing decisions recorded in `PROGRESS.md`'s
   decision log — the spec is meant to be the design's source of truth, but this project has already
   made and recorded real deviations from it (the customer/supplier split instead of one `Partner`, the
-  `customer_id`/`supplier_id` split on journal lines instead of one `partner_id`, warehouse staying
-  standalone rather than owned by a branch). For each recorded deviation, confirm the architecture doc
+  `customer_id`/`supplier_id` split on journal lines instead of one `partner_id`, branch and warehouse
+  replaced by one location tree and an org-unit tree, plan 25). For each recorded deviation, confirm the architecture doc
   itself was updated to say so (a footnote, a superseding note) rather than silently continuing to
   describe the original, now-inaccurate design as current.
 

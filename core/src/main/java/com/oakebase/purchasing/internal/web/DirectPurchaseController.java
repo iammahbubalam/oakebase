@@ -31,7 +31,7 @@ import java.util.UUID;
  * same act, no purchase order (the aggregate's own "Why"). Append-only, no update, no delete, no
  * reverse — a mistake here is corrected with a manual inventory adjustment plus a manual journal
  * entry, exactly as any other append-only document that has no downstream reference to unwind.
- * {@code PURCHASING.DIRECT_PURCHASE} is checked at the receiving warehouse inside
+ * {@code PURCHASING.DIRECT_PURCHASE} is checked at the receiving location inside
  * {@link DirectPurchaseService}, never here (rule 12).
  */
 @RestController
@@ -65,15 +65,15 @@ class DirectPurchaseController {
     @GetMapping
     CursorPage<DirectPurchaseResponse> list(
             @RequestParam UUID organizationId,
-            @RequestParam(required = false) UUID branchId,
-            @RequestParam(required = false) UUID warehouseId,
+            @RequestParam(required = false) UUID locationId,
+            @RequestParam(required = false) UUID orgUnitId,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
             @RequestParam(required = false) Set<PaymentStatus> paymentStatus,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return purchases.list(organizationId, branchId, warehouseId, supplierId, from, to, paymentStatus, cursor, limit);
+        return purchases.list(organizationId, locationId, orgUnitId, supplierId, from, to, paymentStatus, cursor, limit);
     }
 
     @GetMapping("/{id}")

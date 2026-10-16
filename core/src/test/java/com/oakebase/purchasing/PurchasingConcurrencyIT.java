@@ -76,7 +76,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
+    private UUID location;
     private UUID warehouse;
     private UUID baseUom;
     private UUID caseUom;
@@ -94,15 +94,9 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("RC"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
@@ -179,10 +173,10 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         // line's *remaining* capacity (OVER_RECEIPT), not because the order stopped being
         // receivable at all (which a 1-for-1 race on an exactly-matching order would instead prove).
         MvcResult orderResult = postJson(PURCHASE_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                {"organizationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1.25,"unitCost":120.0000}]}
-                """.formatted(organization, branch, supplier, product, caseUom));
+                """.formatted(organization, supplier, product, caseUom));
         assertThat(orderResult.getResponse().getStatus()).isEqualTo(201);
         JsonNode order = body(orderResult);
         UUID orderId = UUID.fromString(order.get("id").stringValue());
@@ -193,7 +187,7 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                 .isEqualTo(200);
 
         String receiveBody = """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
                 """.formatted(orderId, warehouse, lineId, caseUom);
 
@@ -239,35 +233,35 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
             + "succeeds, the loser gets INVOICE_EXCEEDS_RECEIPT, billed quantity never exceeds received")
     void concurrentInvoiceDoubleBillingIsRacedNotDoubleApplied() throws Exception {
         MvcResult orderResult = postJson(PURCHASE_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                {"organizationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitCost":120.0000}]}
-                """.formatted(organization, branch, supplier, product, caseUom));
+                """.formatted(organization, supplier, product, caseUom));
         JsonNode order = body(orderResult);
         UUID orderId = UUID.fromString(order.get("id").stringValue());
         UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
         perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve").header("Idempotency-Key", key()));
 
         MvcResult receiptResult = postJson(GOODS_RECEIPTS, key(), """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":2,"unitCost":120.0000}]}
                 """.formatted(orderId, warehouse, lineId, caseUom));
         assertThat(receiptResult.getResponse().getStatus()).isEqualTo(201);
         UUID grnLineId = UUID.fromString(body(receiptResult).get("lines").get(0).get("id").stringValue());
 
         String invoiceBody = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":24,"unitCost":10.0000}]}
-                """.formatted(organization, branch, supplier, unique("BILL"), grnLineId);
+                """.formatted(organization, supplier, unique("BILL"), grnLineId);
         // Two distinct supplierInvoiceNo values — the point is the GRN-line lock, not the
         // unrelated (supplier_id, supplier_invoice_no) unique constraint.
         String invoiceBodyA = invoiceBody;
         String invoiceBodyB = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s",
                  "invoiceDate":"2026-09-21","dueDate":"2026-10-21","occurredAt":"2026-09-21T09:00:00Z",
                  "lines":[{"goodsReceiptLineId":"%s","quantity":24,"unitCost":10.0000}]}
-                """.formatted(organization, branch, supplier, unique("BILL"), grnLineId);
+                """.formatted(organization, supplier, unique("BILL"), grnLineId);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -317,17 +311,17 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
             + "row lock, so whichever commits first determines the other's outcome.")
     void concurrentCancelRacingReceiptNeverLeavesAContradiction() throws Exception {
         MvcResult orderResult = postJson(PURCHASE_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                {"organizationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
-                """.formatted(organization, branch, supplier, product, caseUom));
+                """.formatted(organization, supplier, product, caseUom));
         JsonNode order = body(orderResult);
         UUID orderId = UUID.fromString(order.get("id").stringValue());
         UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
         perform(post(PURCHASE_ORDERS + "/" + orderId + "/approve").header("Idempotency-Key", key()));
 
         String receiveBody = """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":120.0000}]}
                 """.formatted(orderId, warehouse, lineId, caseUom);
 
@@ -398,19 +392,19 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
             + "test in this suite isolates it specifically")
     void concurrentPaymentsAgainstTheSameInvoiceAreRacedNotDoubleAllocated() throws Exception {
         MvcResult purchaseResult = postJson(DIRECT_PURCHASES, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                  "occurredAt":"2026-09-20T10:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":1000.0000}]}
-                """.formatted(organization, branch, warehouse, supplier, product, baseUom));
+                """.formatted(organization, warehouse, supplier, product, baseUom));
         assertThat(purchaseResult.getResponse().getStatus()).isEqualTo(201);
         UUID purchaseId = UUID.fromString(body(purchaseResult).get("id").stringValue());
 
         // 1000 owed; two payments of 700 each individually fit, but together would be 1400.
         String paymentBody = """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":700.0000,
+                {"organizationId":"%s","supplierId":"%s","amount":700.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-21T09:00:00Z",
                  "paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, supplier, purchaseId);
+                """.formatted(organization, supplier, purchaseId);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
@@ -494,20 +488,20 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                 RETURNING id
                 """, UUID.class, organization, unique("CU"));
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, lo);
+                """, location, lo);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, hi);
+                """, location, hi);
 
         MvcResult orderResult = postJson("/api/v1/sales-orders", key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000},
                           {"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, lo, baseUom, hi, baseUom));
+                """.formatted(organization, location, customer, lo, baseUom, hi, baseUom));
         assertThat(orderResult.getResponse().getStatus()).isEqualTo(201);
         UUID orderId = UUID.fromString(body(orderResult).get("id").stringValue());
 
@@ -515,8 +509,8 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
         try (Connection blocker = dataSource.getConnection()) {
             blocker.setAutoCommit(false);
             try (PreparedStatement ps = blocker.prepareStatement(
-                    "select 1 from inventory.stock_balance where warehouse_id = ? and product_id = ? for update")) {
-                ps.setObject(1, warehouse);
+                    "select 1 from inventory.stock_balance where location_id = ? and product_id = ? for update")) {
+                ps.setObject(1, location);
                 ps.setObject(2, lo);
                 ps.executeQuery();
             }
@@ -524,11 +518,11 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                     postJson("/api/v1/sales-orders/" + orderId + "/confirm", key(), "{}"));
             awaitWaiters(1); // confirm locks in (lo, hi) order, waits on lo
             Future<MvcResult> purchase = pool.submit(() -> postJson(DIRECT_PURCHASES, key(), """
-                    {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                    {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                      "occurredAt":"2026-09-20T10:00:00Z",
                      "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitCost":50.0000},
                               {"productId":"%s","uomId":"%s","quantity":3,"unitCost":50.0000}]}
-                    """.formatted(organization, branch, warehouse, supplier, hi, baseUom, lo, baseUom)));
+                    """.formatted(organization, location, supplier, hi, baseUom, lo, baseUom)));
             awaitWaiters(2); // purchase now sorts (lo, hi) too: locks lo, waits on lo — same queue
             blocker.rollback();
 

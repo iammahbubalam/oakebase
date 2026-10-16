@@ -128,7 +128,7 @@ public class UomService implements UomConverter, UomQuery {
     @Transactional
     /*
      * @param expectedVersion the version the caller's {@code If-Match} named, compared inside the
-     *                        writing transaction — see {@code WarehouseService.update}.
+     *                        writing transaction — see {@code LocationService.update}.
      */
     public UomView update(UUID id, long expectedVersion, UpdateUomCommand command) {
         requireManage(command.callerOrganizationId());

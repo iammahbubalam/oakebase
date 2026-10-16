@@ -14,7 +14,10 @@ import java.util.UUID;
 
 public record CreateJournalEntryRequest(
         @NotNull UUID organizationId,
-        UUID branchId,
+        /* Where it happened; stamped on every line. Optional. */
+        UUID locationId,
+        /* Who answers for it; defaults to the location's org unit. Optional. */
+        UUID orgUnitId,
         @NotNull Instant occurredAt,
         /* {@code MANUAL} when omitted. */
         ManualJournalType sourceDocType,
@@ -28,10 +31,10 @@ public record CreateJournalEntryRequest(
                         line.accountId(),
                         line.debit() == null ? BigDecimal.ZERO : line.debit(),
                         line.credit() == null ? BigDecimal.ZERO : line.credit(),
-                        line.customerId(), line.supplierId(), line.projectId(), line.costCenterId(),
+                        line.customerId(), line.supplierId(), line.projectId(),
                         line.dimensions(), line.description()))
                 .toList();
-        return new ManualJournalCommand(organizationId, branchId, occurredAt, type.name(), memo,
+        return new ManualJournalCommand(organizationId, locationId, orgUnitId, occurredAt, type.name(), memo,
                 lineCommands);
     }
 }

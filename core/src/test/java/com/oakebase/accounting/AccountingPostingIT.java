@@ -195,40 +195,36 @@ class AccountingPostingIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a branch from another organization is 422, a branch of the entry's own organization is accepted")
-    void branchIsValidatedAgainstTheEntrysOrganization() throws Exception {
+    @DisplayName("a location from another organization is 422, a location of the entry's own organization is accepted")
+    void locationIsValidatedAgainstTheEntrysOrganization() throws Exception {
         UUID otherOrg = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Other Co') RETURNING id
                 """, UUID.class, unique("OT"));
-        UUID foreignBranch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ') RETURNING id
-                """, UUID.class, otherOrg, unique("FB"));
+        UUID foreignLocation = TestIdentities.locationOf(jdbc, "STORE", otherOrg, unique("FB"), "HQ", null, false);
 
         MockHttpServletRequestBuilder foreign = post(ENTRIES)
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"organizationId":"%s","branchId":"%s","occurredAt":"2026-09-10T10:00:00Z",
+                        {"organizationId":"%s","locationId":"%s","occurredAt":"2026-09-10T10:00:00Z",
                          "memo":"t","lines":%s}
-                        """.formatted(organization, foreignBranch, saleLines()));
+                        """.formatted(organization, foreignLocation, saleLines()));
         MvcResult refused = perform(foreign).andReturn();
         assertThat(refused.getResponse().getStatus()).isEqualTo(422);
-        assertThat(body(refused).get("code").stringValue()).isEqualTo("ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH");
+        assertThat(body(refused).get("code").stringValue()).isEqualTo("ACCOUNTING.LOCATION_NOT_FOUND");
         assertThat(entryCount()).isZero();
 
-        UUID ownBranch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ') RETURNING id
-                """, UUID.class, organization, unique("MB"));
+        UUID ownLocation = TestIdentities.locationOf(jdbc, "STORE", organization, unique("MB"), "HQ", null, false);
         MockHttpServletRequestBuilder ok = post(ENTRIES)
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"organizationId":"%s","branchId":"%s","occurredAt":"2026-09-10T10:00:00Z",
+                        {"organizationId":"%s","locationId":"%s","occurredAt":"2026-09-10T10:00:00Z",
                          "memo":"t","lines":%s}
-                        """.formatted(organization, ownBranch, saleLines()));
+                        """.formatted(organization, ownLocation, saleLines()));
         MvcResult accepted = perform(ok).andReturn();
         assertThat(accepted.getResponse().getStatus()).isEqualTo(201);
-        assertThat(body(accepted).get("branchId").stringValue()).isEqualTo(ownBranch.toString());
+        assertThat(body(accepted).get("lines").get(0).get("locationId").stringValue()).isEqualTo(ownLocation.toString());
     }
 
     @Test
@@ -578,7 +574,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         try (Connection blocker = dataSource.getConnection()) {
             blocker.setAutoCommit(false);
             try (PreparedStatement seed = blocker.prepareStatement("""
-                    INSERT INTO platform.document_sequence (branch_id, series, period_key, prefix)
+                    INSERT INTO platform.document_sequence (scope_id, series, period_key, prefix)
                     VALUES (?, 'JOURNAL_ENTRY', ?, 'JE-') ON CONFLICT DO NOTHING
                     """)) {
                 seed.setObject(1, organization);
@@ -587,7 +583,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
             }
             try (PreparedStatement ps = blocker.prepareStatement(
                     "select 1 from platform.document_sequence "
-                            + "where branch_id = ? and series = 'JOURNAL_ENTRY' and period_key = ? for update")) {
+                            + "where scope_id = ? and series = 'JOURNAL_ENTRY' and period_key = ? for update")) {
                 ps.setObject(1, organization);
                 ps.setString(2, fiscalYearLabel);
                 ps.executeQuery();
@@ -617,12 +613,12 @@ class AccountingPostingIT extends AbstractIntegrationTest {
                 try {
                     return tx.execute(_ -> {
                         JournalEntryView receiptEntry = posting.post(new JournalCommand(
-                                organization, null, Instant.parse("2026-09-10T12:00:00Z"), "TEST_RECEIPT",
+                                organization, null, null, Instant.parse("2026-09-10T12:00:00Z"), "TEST_RECEIPT",
                                 null, "t", List.of(
                                         new JournalLineCommand(bank, new BigDecimal("1000"), null,
-                                                null, null, null, null, null, null),
+                                                null, null, null, null, null),
                                         new JournalLineCommand(revenue, null, new BigDecimal("1000"),
-                                                null, null, null, null, null, null))));
+                                                null, null, null, null, null))));
                         return allocationService.allocate(receiptEntry.id(), invoiceEntryId, customer,
                                 null, new BigDecimal("1000"), currentUser.id());
                     });
@@ -700,12 +696,12 @@ class AccountingPostingIT extends AbstractIntegrationTest {
         TransactionTemplate tx = new TransactionTemplate(txManager);
         List<String> readings = tx.execute(_ -> {
             String before = jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
-            posting.post(new JournalCommand(organization, null, Instant.parse("2026-09-10T10:00:00Z"),
+            posting.post(new JournalCommand(organization, null, null, Instant.parse("2026-09-10T10:00:00Z"),
                     "MANUAL", null, "t", List.of(
                             new JournalLineCommand(bank, new BigDecimal("100"), null,
-                                    null, null, null, null, null, null),
+                                    null, null, null, null, null),
                             new JournalLineCommand(revenue, null, new BigDecimal("100"),
-                                    null, null, null, null, null, null))));
+                                    null, null, null, null, null))));
             String after = jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
             return List.of(before, after);
         });

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record DeliveryResponse(
-        UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID warehouseId, Code warehouseCode,
+        UUID id, UUID organizationId, UUID locationId, Code locationCode, @Nullable UUID orgUnitId, 
         UUID customerId, Code customerCode, String customerName,
         UUID salesOrderId, String deliveryNo, @Nullable UUID reversalOfId, Instant occurredAt, @Nullable String memo,
         Instant createdAt, InvoiceStatus invoiceStatus, List<DeliveryLineResponse> lines) {

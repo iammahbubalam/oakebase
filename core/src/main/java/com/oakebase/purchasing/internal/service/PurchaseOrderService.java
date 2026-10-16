@@ -4,7 +4,6 @@ import com.oakebase.catalog.api.query.ProductQuery;
 import com.oakebase.catalog.api.query.UomConverter;
 import com.oakebase.catalog.api.view.ConvertedLine;
 import com.oakebase.catalog.api.view.ProductSummary;
-import com.oakebase.organization.api.query.WarehouseQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -59,15 +58,15 @@ public class PurchaseOrderService {
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
     private final PurchasingLabels labels;
-    private final WarehouseQuery warehouses;
+    private final PurchasingLocations locations;
 
     PurchaseOrderService(PurchaseOrderRepository orders, PurchasingValidation validation,
                         ProductQuery products, UomConverter uomConverter,
                         SequenceService sequences, AuthorizationService authorization,
                         AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics,
-                        PurchasingLabels labels, WarehouseQuery warehouses) {
+                        PurchasingLabels labels, PurchasingLocations locations) {
         this.labels = labels;
-        this.warehouses = warehouses;
+        this.locations = locations;
         this.orders = orders;
         this.validation = validation;
         this.products = products;
@@ -90,7 +89,6 @@ public class PurchaseOrderService {
 
     private PurchaseOrderResponse doCreate(CreatePurchaseOrderCommand command) {
         authorization.require(PurchasingPermission.MANAGE, ScopeRef.organization(command.organizationId()));
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveSupplierInOrg(command.supplierId(), command.organizationId());
 
         List<PurchaseOrderLineSpec> specs = new ArrayList<>();
@@ -106,7 +104,7 @@ public class PurchaseOrderService {
         }
 
         String poNo = sequences.next(SequenceRef.of(command.organizationId(), "PURCHASE_ORDER", "PO-"));
-        PurchaseOrder order = PurchaseOrder.create(command.organizationId(), command.branchId(),
+        PurchaseOrder order = PurchaseOrder.create(command.organizationId(),
                 command.supplierId(), poNo, command.occurredAt(), command.memo(), specs);
         PurchaseOrderResponse response = toResponse(orders.saveAndFlush(order));
         metrics.documentPosted("purchase_order");
@@ -207,8 +205,8 @@ public class PurchaseOrderService {
 
     /**
      * Whether the caller may see this organization's purchase orders: {@code READ} at the
-     * organization, or {@code READ} at any one of its warehouses (core plan 19f.3). A purchase order
-     * names no warehouse — the goods may be received at any of them — so the storekeeper who
+     * organization, or {@code READ} at any one of its locations (core plan 19f.3 / 23). A
+     * purchase order names no receiving place — the goods may be received at any of them — so the storekeeper who
      * receives against it must be able to open it and see its lines. Package-visible for
      * {@code GoodsReceiptService}, whose receive path asks the same question.
      */
@@ -216,8 +214,7 @@ public class PurchaseOrderService {
         if (authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
             return true;
         }
-        return warehouses.findByOrganization(organizationId).stream()
-                .anyMatch(warehouse -> authorization.has(PurchasingPermission.READ, ScopeRef.warehouse(warehouse.id())));
+        return locations.canReadAnyIn(organizationId);
     }
 
     /** For {@code GoodsReceiptService} — locks and returns the PO, having already confirmed it
@@ -279,7 +276,7 @@ public class PurchaseOrderService {
     private List<PurchaseOrderResponse> toResponses(List<PurchaseOrder> page) {
         PurchasingLabels.Request request = labels.request();
         for (PurchaseOrder order : page) {
-            request.branch(order.getBranchId()).supplier(order.getSupplierId());
+            request.supplier(order.getSupplierId());
             order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         PurchasingLabels.Labels names = request.resolve();
@@ -291,8 +288,8 @@ public class PurchaseOrderService {
                         product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
                         line.getOrderedQuantity(), line.getReceivedQuantity(), line.getUnitCost(), line.getTaxCodeId());
             }).toList();
-            return new PurchaseOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),
-                    names.branch(order.getBranchId()).code(), order.getSupplierId(), supplier.code(), supplier.name(),
+            return new PurchaseOrderResponse(order.getId(), order.getOrganizationId(),
+                    order.getSupplierId(), supplier.code(), supplier.name(),
                     order.getPoNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(),
                     lines);
         }).toList();

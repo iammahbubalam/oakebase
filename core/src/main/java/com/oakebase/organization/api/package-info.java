@@ -14,6 +14,6 @@
  * </ul>
  *
  * <p>A fourth, {@code event}, appears in modules that publish domain events. Organization does
- * not; nothing downstream reacts to a branch being renamed.
+ * not; nothing downstream reacts to a location being renamed.
  */
 package com.oakebase.organization.api;

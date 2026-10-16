@@ -17,6 +17,7 @@ import com.oakebase.inventory.api.command.StockLedger;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.BatchView;
 import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.purchasing.api.type.InvoiceStatus;
 import com.oakebase.platform.api.error.DomainException;
@@ -41,6 +42,7 @@ import com.oakebase.purchasing.internal.service.command.ReceiveGoodsCommand;
 import com.oakebase.purchasing.internal.web.response.GoodsReceiptLineResponse;
 import com.oakebase.purchasing.internal.web.response.GoodsReceiptResponse;
 import com.oakebase.supplier.api.view.SupplierSummary;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -55,6 +57,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,7 +68,6 @@ import static com.oakebase.purchasing.internal.error.PurchasingError.GOODS_RECEI
 import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_NOT_FOUND;
 import static com.oakebase.purchasing.internal.error.PurchasingError.PO_LINE_NOT_FOUND;
 import static com.oakebase.purchasing.internal.error.PurchasingError.PURCHASE_ORDER_NOT_FOUND;
-import static com.oakebase.purchasing.internal.error.PurchasingError.WAREHOUSE_NOT_FOUND;
 
 /**
  * The transaction boundary for {@link GoodsReceipt} — one command, one transaction, spanning three
@@ -73,12 +75,12 @@ import static com.oakebase.purchasing.internal.error.PurchasingError.WAREHOUSE_N
  * {@code Dr Inventory / Cr GRNI} journal entry. Any failure anywhere in that chain rolls back all
  * of it; there is no partial receipt.
  *
- * <p>{@code RECEIVE} is checked at the receiving <strong>warehouse</strong>, not the PO's
- * organization (see {@link PurchasingPermission}'s own javadoc) — but
- * {@link PurchasingValidation#requireActiveWarehouseInOrg} still confirms that warehouse genuinely
- * belongs to the locked PO's own organization first, which is what makes a storekeeper's warehouse
- * grant unable to receive against another organization's purchase order even though the two checks
- * are against different scope types.
+ * <p>{@code RECEIVE} is checked at the receiving <strong>location</strong> (a location, or a location
+ * taking goods straight in), not the PO's organization (see {@link PurchasingPermission}'s own
+ * javadoc) — but {@link PurchasingLocations#requireReceivable} still confirms that place genuinely
+ * belongs to the locked PO's own organization, which is what makes a storekeeper's grant unable to
+ * receive against another organization's purchase order even though the two checks are against
+ * different scope types.
  */
 @Service
 @Transactional(readOnly = true)
@@ -89,6 +91,7 @@ public class GoodsReceiptService {
     private final GoodsReceiptRepository goodsReceipts;
     private final PurchaseOrderService purchaseOrders;
     private final PurchasingValidation validation;
+    private final PurchasingLocations locations;
     private final ProductQuery products;
     private final UomConverter uomConverter;
     private final BatchCommand batches;
@@ -107,7 +110,7 @@ public class GoodsReceiptService {
     private final JdbcTemplate jdbc;
 
     GoodsReceiptService(GoodsReceiptRepository goodsReceipts, PurchaseOrderService purchaseOrders,
-                       PurchasingValidation validation, ProductQuery products,
+                       PurchasingValidation validation, PurchasingLocations locations, ProductQuery products,
                        UomConverter uomConverter, BatchCommand batches,
                        OrganizationQuery organizations, StockLedger stockLedger,
                        PostingService posting, LedgerQuery ledger, RequiredAccounts requiredAccounts,
@@ -120,6 +123,7 @@ public class GoodsReceiptService {
         this.goodsReceipts = goodsReceipts;
         this.purchaseOrders = purchaseOrders;
         this.validation = validation;
+        this.locations = locations;
         this.products = products;
         this.uomConverter = uomConverter;
         this.batches = batches;
@@ -149,12 +153,10 @@ public class GoodsReceiptService {
         PurchaseOrder order = purchaseOrders.lockForReceipt(command.purchaseOrderId());
         UUID organizationId = order.getOrganizationId();
         // Confirmed visible (404, not 403, if not — rule 16) before anything about this PO —
-        // including whether it belongs to the caller's own warehouse's organization — is revealed.
-        // Without this, a caller holding RECEIVE at their own warehouse could probe any purchase
-        // order id and learn from WAREHOUSE_INACTIVE (a 409, distinct from PURCHASE_ORDER_NOT_FOUND's
-        // 404) that it exists in some other organization — the exact oracle rule 16 forbids, and the
-        // same defect class WarehouseService.requireRead and InventoryService.requireWarehouseReadable
-        // already found and fixed elsewhere in this codebase.
+        // including whether it belongs to the caller's own location's organization — is revealed.
+        // Without this, a caller holding RECEIVE at their own location could probe any purchase
+        // order id and learn from LOCATION_INACTIVE (a 409, distinct from PURCHASE_ORDER_NOT_FOUND's
+        // 404) that it exists in some other organization — the exact oracle rule 16 forbids.
         if (!purchaseOrders.canRead(organizationId)) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", command.purchaseOrderId(),
                     Map.of("permission", PurchasingPermission.READ.code(),
@@ -163,8 +165,8 @@ public class GoodsReceiptService {
             throw DomainException.notFound(PURCHASE_ORDER_NOT_FOUND, "purchase order",
                     command.purchaseOrderId());
         }
-        validation.requireActiveWarehouseInOrg(command.warehouseId(), organizationId);
-        requireWarehouseReceivable(command.warehouseId());
+        LocationView point = locations.requireReceivable(command.locationId(), organizationId,
+                PurchasingPermission.RECEIVE);
 
         ZoneId zone = organizations.timezoneOf(organizationId);
         LocalDate occurredOn = command.occurredAt().atZone(zone).toLocalDate();
@@ -202,8 +204,8 @@ public class GoodsReceiptService {
         purchaseOrders.save(order);
 
         String grnNo = sequences.next(SequenceRef.of(organizationId, "GOODS_RECEIPT", "GRN-"));
-        GoodsReceipt receipt = GoodsReceipt.receive(organizationId, order.getBranchId(),
-                command.warehouseId(), order.getSupplierId(), order.getId(), grnNo,
+        GoodsReceipt receipt = GoodsReceipt.receive(organizationId,
+                command.locationId(), point.effectiveOrgUnitId(), order.getSupplierId(), order.getId(), grnNo,
                 command.occurredAt(), command.memo(), authorization.current().id(), specs);
         receipt = goodsReceipts.saveAndFlush(receipt);
 
@@ -218,12 +220,12 @@ public class GoodsReceiptService {
                                 Comparator.nullsFirst(Comparator.naturalOrder())))
                 .toList();
         for (GoodsReceiptLine line : lockOrderedForReceipt) {
-            stockLedger.post(new PostMovementCommand(receipt.getWarehouseId(), line.getProductId(),
+            stockLedger.post(new PostMovementCommand(receipt.getLocationId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(),
                     MovementType.RECEIPT, "GRN", receipt.getId(), receipt.getOccurredAt()));
         }
 
-        postGrnJournalEntry(receipt);
+        postGrnJournalEntry(receipt, point.id());
         metrics.documentPosted("goods_receipt");
         return toResponse(receipt);
     }
@@ -237,7 +239,8 @@ public class GoodsReceiptService {
 
     private GoodsReceiptResponse doReverse(UUID id, Instant occurredAt) {
         GoodsReceipt original = requireReadableGrn(id);
-        authorization.require(PurchasingPermission.RECEIVE, ScopeRef.warehouse(original.getWarehouseId()));
+        locations.requireReadable(original.getLocationId());
+        authorization.require(PurchasingPermission.RECEIVE, ScopeRef.location(original.getLocationId()));
         if (goodsReceipts.existsByReversalOfId(id)) {
             throw alreadyReversed(original);
         }
@@ -286,9 +289,9 @@ public class GoodsReceiptService {
                                 Comparator.nullsFirst(Comparator.naturalOrder())))
                 .toList();
         for (GoodsReceiptLine line : lockOrderedForReversal) {
-            stockLedger.reverseReceipt(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
+            stockLedger.reverseReceipt(new PostMovementCommand(saved.getLocationId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(), MovementType.ISSUE,
-                    "GRN", saved.getId(), saved.getOccurredAt()));
+                    "GRN", saved.getId(), saved.getOccurredAt(), saved.getOrgUnitId()));
         }
 
         JournalEntryView originalEntry = ledger.entriesForDocument(SourceDocType.GRN, original.getId())
@@ -309,22 +312,24 @@ public class GoodsReceiptService {
     }
 
     /**
-     * The organization's goods receipts (reversals included, with their {@code reversalOfId}), newest first by {@code (occurred_at, id)} (core plan 18e). Out of
+     * The organization's goods receipts (reversals included, with their {@code reversalOfId}), newest first by {@code (occurred_at, id)} (core plan 18e):
+     * at every location the caller's READ reaches, narrowed to {@code locationId} and/or to receipts stamped with
+     * {@code orgUnitId} or a unit beneath it (core plan 25). Out of
      * scope reads as an empty page, indistinguishable from "none yet" (rule 16); {@code from}/{@code to}
      * inclusive.
      */
     @Transactional(readOnly = true)
-    public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID supplierId,
-                                   UUID purchaseOrderId, Instant from, Instant to,
+    public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
+                                   UUID supplierId, UUID purchaseOrderId, Instant from, Instant to,
                                    Set<InvoiceStatus> invoiceStatus, String cursor, int limit) {
-        // With warehouseId, READ there is enough (core plan 19f.3); without it, the organization's.
-        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
-        if (!authorization.has(PurchasingPermission.READ, scope)) {
+        // Every location the caller's READ reaches, narrowed by the location / org unit asked for (core plan 25).
+        Optional<List<DocumentKeyset.Condition>> where = locations.listConditions(organizationId, locationId, orgUnitId);
+        if (where.isEmpty()) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.goods_receipt", organizationId,
-                filters(branchId, warehouseId, supplierId, purchaseOrderId, invoiceStatus), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                filters(where.get(), supplierId, purchaseOrderId, invoiceStatus), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, GoodsReceipt> byId = new HashMap<>();
         goodsReceipts.findAllWithLinesByIdIn(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
@@ -352,10 +357,10 @@ public class GoodsReceiptService {
                                                  WHERE il.goods_receipt_line_id = gl.id)) THEN 'PARTIALLY_INVOICED'
                ELSE 'INVOICED' END) = ANY (string_to_array(?, ','))""";
 
-    private static List<DocumentKeyset.Condition> filters(UUID branchId, UUID warehouseId, UUID supplierId,
+    private static List<DocumentKeyset.Condition> filters(List<DocumentKeyset.Condition> place, UUID supplierId,
                                                           UUID purchaseOrderId, Set<InvoiceStatus> invoiceStatus) {
-        List<DocumentKeyset.Condition> conditions = DocumentKeyset.filters("branch_id", branchId,
-                "warehouse_id", warehouseId, "supplier_id", supplierId, "purchase_order_id", purchaseOrderId);
+        List<DocumentKeyset.Condition> conditions = new java.util.ArrayList<>(place);
+        conditions.addAll(DocumentKeyset.filters("supplier_id", supplierId, "purchase_order_id", purchaseOrderId));
         conditions.add(new DocumentKeyset.Condition(INVOICE_BY_STATUS_SQL,
                 invoiceStatus == null || invoiceStatus.isEmpty() ? null
                         : invoiceStatus.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","))));
@@ -368,7 +373,7 @@ public class GoodsReceiptService {
     /** Dr Inventory / Cr GRNI, one entry per receipt — the standard posting (spec §9.6). GRNI is
      *  tagged with the supplier so "received, not yet billed" is answerable per supplier without a
      *  separate table (the same reasoning that makes AR/AP a query over tagged journal lines). */
-    private void postGrnJournalEntry(GoodsReceipt receipt) {
+    private void postGrnJournalEntry(GoodsReceipt receipt, @Nullable UUID locationId) {
         UUID inventoryAccount = requiredAccounts.require(receipt.getOrganizationId(), AccountRole.INVENTORY);
         UUID grniAccount = requiredAccounts.require(receipt.getOrganizationId(), AccountRole.GRNI);
 
@@ -378,30 +383,13 @@ public class GoodsReceiptService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<JournalLineCommand> lines = List.of(
-                new JournalLineCommand(inventoryAccount, total, BigDecimal.ZERO, null, null, null,
-                        null, null, "Goods receipt " + receipt.getGrnNo()),
+                new JournalLineCommand(inventoryAccount, total, BigDecimal.ZERO, null, null, null, null, "Goods receipt " + receipt.getGrnNo()),
                 new JournalLineCommand(grniAccount, BigDecimal.ZERO, total, null, receipt.getSupplierId(),
-                        null, null, null, "Goods receipt " + receipt.getGrnNo()));
+                        null, null, "Goods receipt " + receipt.getGrnNo()));
 
-        posting.post(new JournalCommand(receipt.getOrganizationId(), receipt.getBranchId(),
+        posting.post(new JournalCommand(receipt.getOrganizationId(), locationId, receipt.getOrgUnitId(),
                 receipt.getOccurredAt(), SourceDocType.GRN, receipt.getId(),
                 "Goods receipt " + receipt.getGrnNo(), lines));
-    }
-
-    /** Same has()-then-404-then-require() shape as {@code InventoryService.requireWarehouseAdjustable}
-     *  — a caller with no visibility at all on this warehouse must not be able to tell it apart from
-     *  one that doesn't exist (rule 16), even on a create-shaped operation with no prior resource to
-     *  load. A caller who *can* see the warehouse but lacks {@code RECEIVE} there gets an ordinary
-     *  403 instead. */
-    private void requireWarehouseReceivable(UUID warehouseId) {
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.warehouse(warehouseId))) {
-            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", warehouseId,
-                    Map.of("permission", PurchasingPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
-                            "principal", authorization.current().id().toString()));
-            throw DomainException.notFound(WAREHOUSE_NOT_FOUND, "warehouse", warehouseId);
-        }
-        authorization.require(PurchasingPermission.RECEIVE, ScopeRef.warehouse(warehouseId));
     }
 
     private static UUID resolvedBatchId(GoodsReceiptLine line) {
@@ -419,16 +407,16 @@ public class GoodsReceiptService {
     }
 
     /** Same READ-then-404 shape as {@code PurchaseOrderService.requireReadable}: confirmed to exist
-     *  only once the caller is known to hold {@code PURCHASING.READ} at its warehouse (an
+     *  only once the caller is known to hold {@code PURCHASING.READ} at its location (an
      *  organization grant covers it — core plan 19f.3), so an out-of-scope id and a nonexistent one
      *  are indistinguishable (rule 16). */
     private GoodsReceipt requireReadableGrn(UUID id) {
         GoodsReceipt receipt = goodsReceipts.findById(id)
                 .orElseThrow(() -> DomainException.notFound(GRN_NOT_FOUND, "goods receipt", id));
-        if (!authorization.has(PurchasingPermission.READ, ScopeRef.warehouse(receipt.getWarehouseId()))) {
+        if (!locations.canRead(receipt.getLocationId())) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", PurchasingPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(GRN_NOT_FOUND, "goods receipt", id);
         }
@@ -447,7 +435,7 @@ public class GoodsReceiptService {
     private List<GoodsReceiptResponse> toResponses(List<GoodsReceipt> page) {
         PurchasingLabels.Request request = labels.request();
         for (GoodsReceipt receipt : page) {
-            request.branch(receipt.getBranchId()).warehouse(receipt.getWarehouseId()).supplier(receipt.getSupplierId());
+            request.location(receipt.getLocationId()).supplier(receipt.getSupplierId());
             receipt.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         PurchasingLabels.Labels names = request.resolve();
@@ -462,8 +450,7 @@ public class GoodsReceiptService {
                         billing.billed(line), line.getUnitCost());
             }).toList();
             return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
-                    receipt.getBranchId(), names.branch(receipt.getBranchId()).code(),
-                    receipt.getWarehouseId(), names.warehouse(receipt.getWarehouseId()).code(),
+                    names.location(receipt.getLocationId()), receipt.getOrgUnitId(),
                     receipt.getSupplierId(), supplier.code(), supplier.name(),
                     receipt.getPurchaseOrderId(), receipt.getGrnNo(), receipt.getReversalOfId(),
                     receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), billing.statusOf(receipt), lines);

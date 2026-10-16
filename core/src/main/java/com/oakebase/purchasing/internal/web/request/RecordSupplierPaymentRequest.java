@@ -14,7 +14,6 @@ import java.util.UUID;
 
 public record RecordSupplierPaymentRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
         @NotNull UUID supplierId,
         @NotNull @Positive @Digits(integer = 15, fraction = 4) BigDecimal amount,
         @NotNull PaymentMethod paymentMethod,
@@ -25,7 +24,7 @@ public record RecordSupplierPaymentRequest(
         @NotNull UUID paidDocumentId) {
 
     public RecordSupplierPaymentCommand toCommand() {
-        return new RecordSupplierPaymentCommand(organizationId, branchId, supplierId, amount,
+        return new RecordSupplierPaymentCommand(organizationId, supplierId, amount,
                 paymentMethod, reference, occurredAt, memo, paidDocumentType, paidDocumentId);
     }
 }

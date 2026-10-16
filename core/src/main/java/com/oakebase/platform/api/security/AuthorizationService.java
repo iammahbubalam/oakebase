@@ -10,7 +10,7 @@ package com.oakebase.platform.api.security;
  * <pre>{@code
  * @Transactional
  * public void adjust(AdjustStockCommand command) {
- *     authorization.require(InventoryPermission.ADJUST, ScopeRef.warehouse(command.warehouseId()));
+ *     authorization.require(InventoryPermission.ADJUST, ScopeRef.location(command.locationId()));
  *     ...
  * }
  * }</pre>
@@ -21,7 +21,7 @@ public interface AuthorizationService {
      * Permits the operation, or throws.
      *
      * <p><strong>There is deliberately no {@code require(Permission)} overload.</strong> A
-     * permission check without a scope check is how a user in one branch reads another's data, and
+     * permission check without a scope check is how a user in one location reads another's data, and
      * how one supplier reads another's statement. Requiring the argument makes that call impossible
      * to write rather than merely discouraged — the most important line in this package.
      *

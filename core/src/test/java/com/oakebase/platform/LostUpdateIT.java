@@ -2,9 +2,9 @@ package com.oakebase.platform;
 
 import com.oakebase.identity.internal.service.RoleService;
 import com.oakebase.identity.internal.service.command.SaveRoleCommand;
-import com.oakebase.organization.internal.service.BranchService;
-import com.oakebase.organization.internal.service.command.CreateBranchCommand;
-import com.oakebase.organization.internal.service.command.UpdateBranchCommand;
+import com.oakebase.organization.internal.service.LocationService;
+import com.oakebase.organization.internal.service.command.CreateLocationCommand;
+import com.oakebase.organization.internal.service.command.UpdateLocationCommand;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.security.CurrentUser;
@@ -37,8 +37,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * and loaded the row again:
  *
  * <pre>{@code
- * ETag.verify(ifMatch, branches.getById(id).version());   // committed and gone
- * branches.update(id, command);                            // fresh transaction, fresh load
+ * ETag.verify(ifMatch, locations.getById(id).version());   // committed and gone
+ * locations.update(id, command);                            // fresh transaction, fresh load
  * }</pre>
  *
  * <p>Nothing carried the verified number into the writing transaction, so {@code @Version} compared
@@ -61,7 +61,7 @@ class LostUpdateIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private BranchService branches;
+    private LocationService locations;
 
     @Autowired
     private RoleService roles;
@@ -88,53 +88,58 @@ class LostUpdateIT extends AbstractIntegrationTest {
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }
 
-    // ---------------------------------------------------------------- branch
+    private UUID storeType() {
+        return jdbc.queryForObject(
+                "SELECT id FROM organization.location_type WHERE code = 'STORE' AND organization_id IS NULL", UUID.class);
+    }
+
+    // ---------------------------------------------------------------- location
 
     @Test
-    @DisplayName("a branch edit built from a superseded version is refused, not silently applied")
-    void branchUpdateFromASupersededVersionIsRefused() {
+    @DisplayName("a location edit built from a superseded version is refused, not silently applied")
+    void locationUpdateFromASupersededVersionIsRefused() {
         authenticateAsSuperAdmin();
 
-        UUID branchId = branches.create(new CreateBranchCommand(
+        UUID locationId = locations.create(new CreateLocationCommand(
                 TestIdentities.MAIN_ORGANIZATION, Code.of(UniqueCode.of("R")),
-                "Original", null, null, null)).id();
+                "Original", null, storeType(), null, null, Set.of(), null, null, null)).id();
 
         // What the controller reads to build the ETag it hands the client.
-        long versionTheClientSaw = branches.getById(branchId).version();
+        long versionTheClientSaw = locations.getById(locationId).version();
 
         // Someone else commits first. Raw SQL on purpose: building this through the service under
         // test would let a bug in that service agree with the same bug in the fixture.
-        jdbc.update("UPDATE organization.branch SET name = ?, version = version + 1 WHERE id = ?",
-                "Written by the other administrator", branchId);
+        jdbc.update("UPDATE organization.location SET name = ?, version = version + 1 WHERE id = ?",
+                "Written by the other administrator", locationId);
 
-        assertThatThrownBy(() -> branches.update(branchId, versionTheClientSaw,
-                new UpdateBranchCommand("Written by us", null, null, null)))
+        assertThatThrownBy(() -> locations.update(locationId, versionTheClientSaw,
+                new UpdateLocationCommand("Written by us", null, null, null, null, storeType(), null, Set.of())))
                 .isInstanceOf(DomainException.class)
                 .extracting(thrown -> ((DomainException) thrown).errorCode())
                 .isEqualTo(CommonError.VERSION_CONFLICT);
 
         // The point of the test: the earlier write survived.
         assertThat(jdbc.queryForObject(
-                "SELECT name FROM organization.branch WHERE id = ?", String.class, branchId))
+                "SELECT name FROM organization.location WHERE id = ?", String.class, locationId))
                 .as("the competing edit must still be there; overwriting it is the defect")
                 .isEqualTo("Written by the other administrator");
     }
 
     @Test
-    @DisplayName("a branch edit built from the current version still succeeds")
-    void branchUpdateFromTheCurrentVersionSucceeds() {
+    @DisplayName("a location edit built from the current version still succeeds")
+    void locationUpdateFromTheCurrentVersionSucceeds() {
         authenticateAsSuperAdmin();
 
-        UUID branchId = branches.create(new CreateBranchCommand(
+        UUID locationId = locations.create(new CreateLocationCommand(
                 TestIdentities.MAIN_ORGANIZATION, Code.of(UniqueCode.of("R")),
-                "Original", null, null, null)).id();
+                "Original", null, storeType(), null, null, Set.of(), null, null, null)).id();
 
-        long current = branches.getById(branchId).version();
+        long current = locations.getById(locationId).version();
 
         // Without this the test above would also pass against an implementation that refuses
         // every write, which would assert nothing about the version at all.
-        assertThat(branches.update(branchId, current,
-                new UpdateBranchCommand("Renamed", null, null, null)).name())
+        assertThat(locations.update(locationId, current,
+                new UpdateLocationCommand("Renamed", null, null, null, null, storeType(), null, Set.of())).name())
                 .isEqualTo("Renamed");
     }
 
@@ -151,11 +156,11 @@ class LostUpdateIT extends AbstractIntegrationTest {
 
         long versionTheClientSaw = roles.get(TestIdentities.MAIN_ORGANIZATION, roleId).getVersion();
 
-        // The other administrator grants BRANCH_READ and commits.
+        // The other administrator grants LOCATION_READ and commits.
         jdbc.update("UPDATE identity.role SET version = version + 1 WHERE id = ?", roleId);
         jdbc.update("""
                 INSERT INTO identity.role_permission (role_id, permission_code)
-                VALUES (?, 'ORGANIZATION.BRANCH_READ')
+                VALUES (?, 'ORGANIZATION.LOCATION_READ')
                 """, roleId);
 
         // Our edit names only ORGANIZATION.READ. Applied, it would strip the grant just made.
@@ -170,6 +175,6 @@ class LostUpdateIT extends AbstractIntegrationTest {
                 SELECT permission_code FROM identity.role_permission WHERE role_id = ?
                 """, String.class, roleId))
                 .as("the permission the other administrator granted must survive")
-                .contains("ORGANIZATION.BRANCH_READ");
+                .contains("ORGANIZATION.LOCATION_READ");
     }
 }

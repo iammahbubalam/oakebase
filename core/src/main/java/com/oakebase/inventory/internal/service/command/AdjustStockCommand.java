@@ -15,7 +15,7 @@ import java.util.UUID;
  * @param batchId  {@code null} for an untracked product.
  */
 public record AdjustStockCommand(
-        UUID warehouseId,
+        UUID locationId,
         UUID productId,
         UUID batchId,
         BigDecimal quantity,

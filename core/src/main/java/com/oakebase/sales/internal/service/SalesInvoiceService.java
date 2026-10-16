@@ -8,6 +8,7 @@ import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.sales.api.type.PaymentStatus;
+import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -46,7 +47,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,13 +64,11 @@ import static com.oakebase.sales.internal.error.SalesError.SALES_INVOICE_NOT_FOU
  * builds the aggregate (which validates remaining-quantity itself), then posts
  * {@code Dr AR_CONTROL[customer] / Cr SALES_REVENUE} — no VAT line, ever, in V1 (plan 14's "Why").
  *
- * <p>Requires {@code SALES.READ} at the organization first, before any caller-supplied id is
- * validated or locked (rule 16 — module-auditor found this ordering violated live). {@code
- * SALES.SELL} is warehouse-scoped ({@link SalesPermission}'s own javadoc), but one invoice can
- * consolidate deliveries across more than one order — and so, potentially, more than one warehouse
- * — for one customer, so it cannot be checked until the referenced delivery lines are resolved;
- * this checks {@code SELL} at every distinct warehouse they actually came from, not just one, so an
- * invoice cannot smuggle in a line from a warehouse the caller has no selling permission at.
+ * <p>Requires {@code SALES.READ} at the invoice's location first, before any caller-supplied id is
+ * validated or locked (rule 16 — module-auditor found this ordering violated live). An invoice is a
+ * location's: it may consolidate several deliveries of one customer, but only deliveries <em>that same
+ * location</em> made — a line from another location's delivery is refused as not found, so one location can
+ * neither bill nor learn about another's — and {@code SALES.SELL} is checked at that one location.
  */
 @Service
 @Transactional(readOnly = true)
@@ -93,6 +92,7 @@ public class SalesInvoiceService {
     private final SalesMetrics metrics;
     private final SalesLabels labels;
     private final JdbcTemplate jdbc;
+    private final SalesListPlaces places;
 
     SalesInvoiceService(SalesInvoiceRepository invoices, SalesInvoiceLineRepository invoiceLines,
                        DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
@@ -100,7 +100,8 @@ public class SalesInvoiceService {
                        SalesPaymentStatusReader paymentStatusReader, PostingService posting,
                        SequenceService sequences, AuthorizationService authorization, AuditLog audit,
                        IdempotencyGuard idempotency, SalesMetrics metrics, SalesLabels labels,
-                       JdbcTemplate jdbc) {
+                       JdbcTemplate jdbc, SalesListPlaces places) {
+        this.places = places;
         this.labels = labels;
         this.jdbc = jdbc;
         this.invoices = invoices;
@@ -145,33 +146,11 @@ public class SalesInvoiceService {
      *  javadoc for why. */
     SalesInvoice doRecord(RecordSalesInvoiceCommand command, String preAllocatedInvoiceNo) {
         // Checked first, before any id the caller supplied is validated or locked — module-auditor,
-        // live: branch/customer/delivery-line validation used to run first, so a caller with no
-        // sales permission at all in this organization could still fingerprint which foreign ids
-        // were real by which of three different error codes came back, one probe at a time. Every
-        // other command method in this module checks its own primary permission first (SELL for
-        // SalesOrderService.doCreate, RECEIVE for CustomerReceiptService.doRecord, MANAGE_TEMPLATES
-        // for RecurringOrderTemplateService) — this was the one exception. READ, not SELL: SELL is
-        // warehouse-scoped and unknown until the referenced delivery lines are resolved below (this
-        // class's own javadoc), so READ at the organization is the earliest gate available, and
-        // matches the module's own two-tier grant convention (every legitimate account holds
-        // organization-level READ alongside its narrower, warehouse-scoped SELL).
-        authorization.require(SalesPermission.READ, ScopeRef.organization(command.organizationId()));
-        return recordUngated(command, preAllocatedInvoiceNo);
-    }
-
-    /**
-     * For {@code QuickSaleService} only: bills the delivery that same call just made, so the
-     * organization-wide {@code READ} gate above has nothing to protect — every line was created a
-     * moment ago, in one warehouse, by a caller already holding {@code READ} and {@code SELL} there
-     * (core plan 19f.3: a counter cashier works inside their own warehouse). {@code SELL} at every
-     * touched warehouse is still checked below, as for any invoice.
-     */
-    SalesInvoice doRecordOwnDelivery(RecordSalesInvoiceCommand command, String preAllocatedInvoiceNo) {
-        return recordUngated(command, preAllocatedInvoiceNo);
-    }
-
-    private SalesInvoice recordUngated(RecordSalesInvoiceCommand command, String preAllocatedInvoiceNo) {
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
+        // live: location/customer/delivery-line validation used to run first, so a caller with no
+        // sales permission at all could fingerprint which foreign ids were real by which of three
+        // different error codes came back, one probe at a time. READ at the invoice's own location.
+        authorization.require(SalesPermission.READ, ScopeRef.location(command.locationId()));
+        LocationView where = validation.requireActiveLocation(command.locationId(), command.organizationId());
         validation.requireCustomerInOrg(command.customerId(), command.organizationId());
 
         // Every referenced delivery line is locked exactly once, in id order — sorted so two
@@ -198,20 +177,19 @@ public class SalesInvoiceService {
         Map<UUID, DeliveryBillingFacts> factsByDelivery = deliveries.findBillingFacts(deliveryIds).stream()
                 .collect(Collectors.toMap(DeliveryBillingFacts::id, facts -> facts));
         Set<UUID> reversedDeliveries = deliveries.findReversedAmong(deliveryIds);
-        Set<UUID> touchedWarehouseIds = new LinkedHashSet<>();
         for (DeliveryLine line : lockedLines.values()) {
             DeliveryBillingFacts facts = factsByDelivery.get(line.getDeliveryId());
             if (facts == null) {
                 throw new IllegalStateException("delivery line " + line.getId() + " has no parent delivery");
             }
-            if (!facts.customerId().equals(command.customerId())) {
+            if (!facts.customerId().equals(command.customerId()) || !facts.locationId().equals(command.locationId())) {
                 // Same code a genuinely nonexistent id gets (rule 16) — a real delivery line
-                // belonging to a delivery for a different customer must not be distinguishable from
-                // one that simply isn't there.
+                // belonging to a delivery for a different customer, or another location's sale, must
+                // not be distinguishable from one that simply isn't there.
                 throw DomainException.notFound(DELIVERY_LINE_NOT_FOUND, "delivery line", line.getId());
             }
             // CRITICAL (module-auditor, live): neither half of a reversal pair may ever be billed.
-            // A delivery that has been reversed no longer represents goods that left the warehouse —
+            // A delivery that has been reversed no longer represents goods that left the location —
             // reversing gives stock back and restores the order's own capacity, but nothing before
             // this checked whether the line being invoiced belonged to the delivery that was
             // reversed, so AR and revenue posted for stock physically back on the shelf. The mirror
@@ -222,11 +200,8 @@ public class SalesInvoiceService {
                         "delivery line " + line.getId() + "'s delivery has been reversed, or is "
                                 + "itself a reversal, and cannot be billed");
             }
-            touchedWarehouseIds.add(facts.warehouseId());
         }
-        for (UUID warehouseId : touchedWarehouseIds) {
-            authorization.require(SalesPermission.SELL, ScopeRef.warehouse(warehouseId));
-        }
+        authorization.require(SalesPermission.SELL, ScopeRef.location(command.locationId()));
 
         Map<UUID, BigDecimal> billedBefore = new LinkedHashMap<>();
         for (Object[] row : invoiceLines.sumQuantityByDeliveryLineIds(distinctLineIds)) {
@@ -246,8 +221,8 @@ public class SalesInvoiceService {
 
         String invoiceNo = preAllocatedInvoiceNo != null ? preAllocatedInvoiceNo
                 : sequences.next(SequenceRef.of(command.organizationId(), "SALES_INVOICE", "SINV-"));
-        SalesInvoice invoice = SalesInvoice.record(command.organizationId(), command.branchId(),
-                command.customerId(), invoiceNo, command.occurredAt(), command.memo(),
+        SalesInvoice invoice = SalesInvoice.record(command.organizationId(), command.locationId(),
+                where.effectiveOrgUnitId(), command.customerId(), invoiceNo, command.occurredAt(), command.memo(),
                 authorization.current().id(), specs);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
 
@@ -264,26 +239,28 @@ public class SalesInvoiceService {
 
     /**
      * The organization's sales invoices, newest first by {@code (occurred_at, id)} (core plan 18e),
-     * each with its live payment status — one ledger read for the whole page. Out of scope reads as
-     * an empty page (rule 16). No {@code paymentStatus} filter: the status is computed from
+     * each with its live payment status — one ledger read for the whole page. Covers every location the
+     * caller's {@code SALES.READ} reaches, narrowed to {@code locationId} and/or to invoices stamped with
+     * {@code orgUnitId} or a unit beneath it (core plan 25). Out of scope reads as an empty page (rule 16). No {@code paymentStatus} filter: the status is computed from
      * {@code accounting}, not a column this query can see (owner, 2026-09-27; backlog).
      */
     @Transactional(readOnly = true)
-    public CursorPage<SalesInvoiceResponse> list(UUID organizationId, UUID branchId, UUID customerId,
-                                                 Instant from, Instant to, Set<PaymentStatus> paymentStatus, String cursor, int limit) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(organizationId))) {
+    public CursorPage<SalesInvoiceResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
+                                                 UUID customerId, Instant from, Instant to, Set<PaymentStatus> paymentStatus, String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+        if (where.isEmpty()) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         if (paymentStatus != null && !paymentStatus.isEmpty()) {
             // Payment status lives in the ledger, so rows are read in chunks and filtered (core plan 21e).
             DocumentKeyset.Filtered filtered = DocumentKeyset.pageKeeping(jdbc, "sales.sales_invoice", organizationId,
-                    DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId), from, to, cursor, LIST_TAG, size,
+                    SalesOrderService.withPlaces(where.get(), DocumentKeyset.filters("customer_id", customerId)), from, to, cursor, LIST_TAG, size,
                     chunk -> withStatus(chunk, paymentStatus));
             return respond(filtered.rows(), filtered.nextCursor());
         }
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.sales_invoice", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "customer_id", customerId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                SalesOrderService.withPlaces(where.get(), DocumentKeyset.filters("customer_id", customerId)), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         return respond(kept, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
     }
@@ -356,11 +333,11 @@ public class SalesInvoiceService {
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
-                        null, null, null, null, "Sales invoice " + invoice.getInvoiceNo()),
-                new JournalLineCommand(revenueAccount, BigDecimal.ZERO, total, null, null, null,
-                        null, null, "Sales invoice " + invoice.getInvoiceNo()));
+                        null, null, null, "Sales invoice " + invoice.getInvoiceNo()),
+                new JournalLineCommand(revenueAccount, BigDecimal.ZERO, total, null, null, null, null,
+                        "Sales invoice " + invoice.getInvoiceNo()));
 
-        posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getBranchId(),
+        posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getLocationId(), invoice.getOrgUnitId(),
                 invoice.getOccurredAt(), SOURCE_DOC_TYPE, invoice.getId(),
                 "Sales invoice " + invoice.getInvoiceNo(), lines));
     }
@@ -368,10 +345,10 @@ public class SalesInvoiceService {
     private SalesInvoice requireReadable(UUID id) {
         SalesInvoice invoice = invoices.findById(id)
                 .orElseThrow(() -> DomainException.notFound(SALES_INVOICE_NOT_FOUND, "sales invoice", id));
-        if (!authorization.has(SalesPermission.READ, ScopeRef.organization(invoice.getOrganizationId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.location(invoice.getLocationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "ORGANIZATION",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(SALES_INVOICE_NOT_FOUND, "sales invoice", id);
         }
@@ -403,7 +380,7 @@ public class SalesInvoiceService {
                 .forEach(line -> productByDeliveryLine.put(line.getId(), line.getProductId()));
 
         SalesLabels.Request request = labels.request();
-        page.forEach(invoice -> request.branch(invoice.getBranchId()).customer(invoice.getCustomerId()));
+        page.forEach(invoice -> request.location(invoice.getLocationId()).customer(invoice.getCustomerId()));
         productByDeliveryLine.values().forEach(request::product);
         SalesLabels.Labels names = request.resolve();
 
@@ -414,7 +391,8 @@ public class SalesInvoiceService {
                     .map(line -> toResponse(line, productByDeliveryLine.get(line.getDeliveryLineId()), names))
                     .toList();
             return new SalesInvoiceResponse(invoice.getId(), invoice.getOrganizationId(),
-                    invoice.getBranchId(), names.branch(invoice.getBranchId()).code(), invoice.getCustomerId(),
+                    invoice.getLocationId(), names.location(invoice.getLocationId()).code(), invoice.getOrgUnitId(),
+                    invoice.getCustomerId(),
                     customer.code(), customer.name(), invoice.getInvoiceNo(), invoice.getOccurredAt(),
                     invoice.getMemo(), invoice.getCreatedAt(), summary.status(), summary.amountOutstanding(),
                     lines);

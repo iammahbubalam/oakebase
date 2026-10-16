@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("Grant")
 class GrantTest {
 
-    private static final ScopeRef SCOPE = ScopeRef.warehouse(UUID.randomUUID());
+    private static final ScopeRef SCOPE = ScopeRef.location(UUID.randomUUID());
 
     private enum P implements Permission {
         ADJUST("INVENTORY.ADJUST"), READ("INVENTORY.READ");

@@ -7,10 +7,10 @@ import com.oakebase.platform.api.security.Permission;
  *
  * <p>All prefixed {@code ORGANIZATION.} because the prefix names the <em>module</em> that declares
  * the permission, not the entity it acts on — {@code PermissionCatalogTest} checks the two agree,
- * and a code prefixed {@code BRANCH.} would sit in another module's section of the catalog and read
+ * and a code prefixed {@code LOCATION.} would sit in another module's section of the catalog and read
  * as that module's capability.
  *
- * <p>Read and manage are separate for every entity. Almost everyone needs to see the branch list;
+ * <p>Read and manage are separate for every entity. Almost everyone needs to see the location list;
  * very few should be able to rename one, and nobody should get the second because they needed the
  * first.
  */
@@ -22,15 +22,21 @@ public enum OrganizationPermission implements Permission {
             "Create, rename and archive organizations. In a single-tenant deployment this is an "
                     + "owner-level act and is normally held by nobody else."),
 
-    BRANCH_READ("ORGANIZATION.BRANCH_READ",
-            "View branches within an organization."),
-    BRANCH_MANAGE("ORGANIZATION.BRANCH_MANAGE",
-            "Create, rename and archive branches."),
+    LOCATION_READ("ORGANIZATION.LOCATION_READ",
+            "View locations - stores, warehouses, factories, offices - within an organization."),
+    LOCATION_MANAGE("ORGANIZATION.LOCATION_MANAGE",
+            "Edit a location's name and contact details. Creating, moving, retyping, switching capabilities "
+                    + "on and archiving a location is checked at the location's container (its parent location, "
+                    + "else its org unit, else the organization), not at the location itself."),
 
-    WAREHOUSE_READ("ORGANIZATION.WAREHOUSE_READ",
-            "View warehouses within an organization."),
-    WAREHOUSE_MANAGE("ORGANIZATION.WAREHOUSE_MANAGE",
-            "Create, rename and archive warehouses, and set whether one permits negative stock.");
+    ORG_UNIT_READ("ORGANIZATION.ORG_UNIT_READ",
+            "View org units - regions, areas, departments - within an organization."),
+    ORG_UNIT_MANAGE("ORGANIZATION.ORG_UNIT_MANAGE",
+            "Create, rename, move and archive org units. Checked at the org unit's parent, else the organization."),
+
+    LOCATION_TYPE_MANAGE("ORGANIZATION.LOCATION_TYPE_MANAGE",
+            "Create, rename and archive this company's own location types and set their default capabilities. "
+                    + "System types are shared and cannot be changed.");
 
     private final String code;
     private final String description;

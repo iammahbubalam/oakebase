@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record StockBalanceView(
-        UUID warehouseId,
+        UUID locationId,
         UUID productId,
         /* {@code null} for an untracked product's single balance row. */
         @Nullable UUID batchId,

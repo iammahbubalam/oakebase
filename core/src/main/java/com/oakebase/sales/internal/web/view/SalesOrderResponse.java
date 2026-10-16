@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /** @param scheduledFor the delivery date of a draft prepared from {@code sourceTemplateId}, else null */
 public record SalesOrderResponse(
-        UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID warehouseId, Code warehouseCode,
+        UUID id, UUID organizationId, UUID locationId, Code locationCode, @Nullable UUID orgUnitId, 
         UUID customerId, Code customerCode, String customerName,
         @Nullable UUID sourceTemplateId, @Nullable LocalDate scheduledFor, String orderNo, SalesOrderStatus status, Instant occurredAt,
         @Nullable String memo, long version, List<SalesOrderLineResponse> lines) {

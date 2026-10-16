@@ -147,7 +147,7 @@ public class ProductService implements ProductQuery {
 
     /**
      * @param expectedVersion the version the caller's {@code If-Match} named, compared inside the
-     *                        writing transaction — see {@code WarehouseService.update}.
+     *                        writing transaction — see {@code LocationService.update}.
      */
     @Transactional
     public ProductView update(UUID id, long expectedVersion, UpdateProductCommand command) {
@@ -254,8 +254,8 @@ public class ProductService implements ProductQuery {
     /**
      * Inventory asks this before every movement (spec §8.4): a batch-tracked product requires one.
      * Fails <strong>closed</strong> for a product id that resolves to nothing — {@code true}, not
-     * {@code false} — because the two safe defaults differ by direction: {@code
-     * WarehouseQuery.allowsNegativeStock} defaults to {@code false} because {@code false} is the
+     * {@code false} — because the two safe defaults differ by direction: a location's {@code
+     * allow_negative_stock} defaults to {@code false} because {@code false} is the
      * strict answer for that question, but here {@code false} is the <em>permissive</em> one — it
      * tells inventory a batch is not required, and an untracked movement posts. An unknown product
      * id should never reach this in practice (inventory validates existence first), so the only

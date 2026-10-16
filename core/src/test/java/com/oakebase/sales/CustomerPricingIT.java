@@ -53,8 +53,7 @@ class CustomerPricingIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID litre;
     private UUID milk;
     private UUID customer;
@@ -69,12 +68,7 @@ class CustomerPricingIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Dairy Co') RETURNING id
                 """, UUID.class, unique("PR"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ') RETURNING id
-                """, UUID.class, organization, unique("BR"));
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
         litre = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
                 """, UUID.class, unique("L"));
@@ -112,10 +106,10 @@ class CustomerPricingIT extends AbstractIntegrationTest {
 
     private MvcResult orderAt(String occurredAt, String unitPriceField) throws Exception {
         return postJson(SALES_ORDERS, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":10%s}]}
-                """.formatted(organization, branch, warehouse, customer, occurredAt, milk, litre, unitPriceField));
+                """.formatted(organization, location, customer, occurredAt, milk, litre, unitPriceField));
     }
 
     private MvcResult suggest() throws Exception {

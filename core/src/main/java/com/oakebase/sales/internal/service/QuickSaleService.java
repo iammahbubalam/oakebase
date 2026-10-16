@@ -51,12 +51,9 @@ import static com.oakebase.sales.internal.error.SalesError.QUICK_SALE_PAYMENT_ME
  * without {@code SALES.SELL} was row-locking the organization's document counters before being
  * refused. The same checks still run again inside each {@code doXxx} method; these are the early
  * copies. {@link SalesOrderService#doCreate} requires {@code SALES.SELL} at
- * {@code command.warehouseId()} (every document created here shares that same order/warehouse);
- * {@link SalesInvoiceService#doRecord} separately requires {@code SALES.READ} at the organization
- * (added after module-auditor found that check missing on the staged path — every real account this
- * flow is meant for is expected to hold organization-level READ alongside its warehouse-scoped SELL,
- * the module's own established two-tier grant convention, so this is not expected to change who a
- * legitimate quick-sale caller is); {@link CustomerReceiptService#doRecord} separately requires
+ * {@code command.locationId()} (every document created here shares that same location);
+ * {@link SalesInvoiceService#doRecord} requires {@code SALES.READ} there too, and
+ * {@link CustomerReceiptService#doRecord} separately requires
  * {@code SALES.RECEIVE} if a receipt is requested — the deliberate segregation-of-duties split
  * {@link SalesPermission}'s own javadoc describes, enforced here for free by simply calling the same
  * method a staged receipt would.
@@ -144,12 +141,12 @@ public class QuickSaleService {
         }
 
         // Before any lock is taken — see this class's own javadoc.
-        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));
-        // READ where the sale happens, not across the organization (core plan 19f.3): a counter
-        // cashier sees their own warehouse's documents, not every branch's.
-        authorization.require(SalesPermission.READ, ScopeRef.warehouse(command.warehouseId()));
+        // Everything at the location where the sale happens: a shop's cashier sells, reads and takes
+        // the money at their own shop, and nowhere else (core plan 23).
+        authorization.require(SalesPermission.SELL, ScopeRef.location(command.locationId()));
+        authorization.require(SalesPermission.READ, ScopeRef.location(command.locationId()));
         if (paysNow) {
-            authorization.require(SalesPermission.RECEIVE, ScopeRef.organization(command.organizationId()));
+            authorization.require(SalesPermission.RECEIVE, ScopeRef.location(command.locationId()));
         }
         UUID customerId = resolveCustomer(command);
 
@@ -166,7 +163,7 @@ public class QuickSaleService {
                         line.quantity(), line.unitPrice()))
                 .toList();
         SalesOrder order = salesOrders.doCreate(new CreateSalesOrderCommand(command.organizationId(),
-                command.branchId(), command.warehouseId(), customerId,
+                command.locationId(), customerId,
                 command.sourceTemplateId(), command.occurredAt(), command.memo(), orderLines), orderNo);
         order = salesOrders.doConfirm(order);
 
@@ -181,8 +178,8 @@ public class QuickSaleService {
         List<SalesInvoiceLineCommand> invoiceLines = delivery.getLines().stream()
                 .map(line -> new SalesInvoiceLineCommand(line.getId(), line.getQuantity(), null))
                 .toList();
-        SalesInvoice invoice = invoices.doRecordOwnDelivery(new RecordSalesInvoiceCommand(
-                command.organizationId(), command.branchId(), customerId,
+        SalesInvoice invoice = invoices.doRecord(new RecordSalesInvoiceCommand(
+                command.organizationId(), command.locationId(), customerId,
                 command.occurredAt(), command.memo(), invoiceLines), invoiceNo);
 
         CustomerReceiptResponse receipt = null;
@@ -191,7 +188,7 @@ public class QuickSaleService {
         }
         if (paysNow) {
             receipt = receipts.doRecord(new RecordCustomerReceiptCommand(command.organizationId(),
-                    command.branchId(), customerId, command.amountPaidNow(),
+                    command.locationId(), customerId, command.amountPaidNow(),
                     command.paymentMethod(), command.reference(), command.occurredAt(),
                     command.memo(), PaidDocumentType.SALES_INVOICE, invoice.getId()), receiptNo);
         }

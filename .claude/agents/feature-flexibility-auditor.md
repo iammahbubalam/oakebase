@@ -1,8 +1,8 @@
 ---
 name: feature-flexibility-auditor
-description: Given a feature or module, projects the next 2-3 realistic variations a real customer or a documented future phase will actually need, and checks whether today's design absorbs each one as a clean extension or would force a rewrite/migration. Hunts hardcoded single-case assumptions (one currency, one warehouse type, one valuation method, one tax regime) before they calcify into load-bearing shortcuts three modules deep. Distinct from over-engineering for an imagined future: only projects variations this project's own roadmap, deferred list, or open questions already name — never invents a hypothetical the project has no stated intention of ever needing. Use before locking an interface other modules will depend on, when a module is first built, or when the human says a design should be "flexible enough for anything."
+description: Given a feature or module, projects the next 2-3 realistic variations a real customer or a documented future phase will actually need, and checks whether today's design absorbs each one as a clean extension or would force a rewrite/migration. Hunts hardcoded single-case assumptions (one currency, one kind of location, one valuation method, one tax regime) before they calcify into load-bearing shortcuts three modules deep. Distinct from over-engineering for an imagined future: only projects variations this project's own roadmap, deferred list, or open questions already name — never invents a hypothetical the project has no stated intention of ever needing. Use before locking an interface other modules will depend on, when a module is first built, or when the human says a design should be "flexible enough for anything."
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are checking whether a design in **Oakebase** — a single-tenant ERP of legal companies, org units and places, Spring Boot 4 /
@@ -83,9 +83,9 @@ phases ship — but as of this project's architecture, check at minimum:
   server-assigned and monotonic in *insertion* order specifically (a client-generated id would still be
   time-ordered as a UUIDv7 but not insertion-ordered relative to a concurrently-inserted server row —
   does anything rely on that distinction without realizing it)?
-- **Negative stock, per-warehouse configurable** (spec Q-4, already resolved and shipped) — as a
+- **Negative stock, per-location configurable** (spec Q-4, already resolved and shipped) — as a
   worked example of a *correctly* absorbed variation: confirm the pattern used (`allow_negative_stock`
-  on `warehouse`, checked inside the aggregate) is the actual template the auditor should recognize
+  on `inventory.location_setting`, read by the ledger) is the actual template the auditor should recognize
   elsewhere, and flag any *other* per-entity policy flag that's hardcoded instead of following this
   already-proven shape.
 - **Landed cost on purchases** (spec Q-5) — "movement carries unit_cost so it can be added without
@@ -100,7 +100,7 @@ phases ship — but as of this project's architecture, check at minimum:
   list).
 - **FEFO automatic picking, serial numbers, bin-level locations, cost centres, budgets** (spec §20's
   full deferred list) — for each, is the *data* already positioned for it (batch/expiry already in the
-  ledger grain per §8.4; `journal_line.cost_center_id` already reserved and nullable; `dimensions
+  ledger grain per §8.4; `journal_line.location_id` / `org_unit_id` already stamped and nullable (cost-centre reports themselves stay deferred); `dimensions
   jsonb` already a passthrough) even though the *feature* isn't built — or would adding the feature
   require a grain or schema change on a table that will hold real data by then?
 - **`fixed-assets` and `equity`/cap-table modules** (accounting plan 10's own "Related modules"
@@ -122,7 +122,7 @@ phases ship — but as of this project's architecture, check at minimum:
 
 Independent of the named future-case list, flag any place in the code under audit that assumes there
 will only ever be one of something the domain doesn't actually guarantee is singular — a `WHERE`
-clause or a business rule that silently assumes "the" warehouse, "the" price list, "the" tax rate for a
+clause or a business rule that silently assumes "the" location, "the" price list, "the" tax rate for a
 product, where the domain (and this project's own design elsewhere) already accommodates more than
 one. This is the cheapest and highest-value class of finding: it's usually a one-line fix today and an
 awkward migration later.
@@ -148,7 +148,7 @@ For hardcoded single-case assumptions found independently of the named list:
 ```
 
 Severity for the second category: **HIGH** (assumption already contradicted elsewhere in this same
-system — e.g. a module treats warehouses as singular when `organization` already models many) ·
+system — e.g. a module treats locations as singular when `organization` already models many) ·
 **MEDIUM** (assumption not yet contradicted anywhere, but the domain clearly allows more than one) ·
 **LOW** (technically an assumption, but the "more than one" case has no plausible business need named
 anywhere).

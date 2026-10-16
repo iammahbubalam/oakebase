@@ -13,7 +13,6 @@ import java.util.UUID;
 
 public record CreatePurchaseOrderRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
         @NotNull UUID supplierId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
@@ -24,7 +23,7 @@ public record CreatePurchaseOrderRequest(
                 .map(line -> new PurchaseOrderLineCommand(line.productId(), line.uomId(),
                         line.quantity(), line.unitCost(), line.taxCodeId()))
                 .toList();
-        return new CreatePurchaseOrderCommand(organizationId, branchId, supplierId, occurredAt, memo,
+        return new CreatePurchaseOrderCommand(organizationId, supplierId, occurredAt, memo,
                 lineCommands);
     }
 }

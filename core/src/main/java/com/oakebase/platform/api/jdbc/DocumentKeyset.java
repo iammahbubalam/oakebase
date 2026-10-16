@@ -8,6 +8,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
@@ -52,6 +54,36 @@ public final class DocumentKeyset {
             conditions.add(new Condition(identifier((String) columnValuePairs[i]) + " = ?", columnValuePairs[i + 1]));
         }
         return conditions;
+    }
+
+    /**
+     * A list confined by place (core plan 25): the documents at the places the caller may read, at the one
+     * location asked for, and/or stamped with an org unit of the asked-for set - the three together.
+     *
+     * @param reachable  the location ids the caller may read, or {@code null} for every location of the
+     *                   organization (a grant at the organization, or a super admin)
+     * @param locationId the one location asked for, or {@code null}
+     * @param orgUnits   the org units whose stamped documents are wanted - the unit asked for and everything
+     *                   beneath it - or {@code null} for no org-unit filter; an empty set matches nothing
+     * @return the conditions, or empty when <em>nothing can match</em>: the caller reaches no location, or asked
+     *         for a location outside its reach. The caller answers that with an empty page, the same as "none
+     *         yet", so a page never says whether a forbidden location exists (rule 16).
+     */
+    public static Optional<List<Condition>> places(@Nullable Set<UUID> reachable, @Nullable UUID locationId,
+                                                   @Nullable Set<UUID> orgUnits) {
+        if (reachable != null && (reachable.isEmpty() || (locationId != null && !reachable.contains(locationId)))) {
+            return Optional.empty();
+        }
+        List<Condition> conditions = new ArrayList<>();
+        if (locationId != null) {
+            conditions.add(new Condition("location_id = ?", locationId));
+        } else if (reachable != null) {
+            conditions.add(new Condition("location_id = ANY(?)", reachable.toArray(UUID[]::new)));
+        }
+        if (orgUnits != null) {
+            conditions.add(new Condition("org_unit_id = ANY(?)", orgUnits.toArray(UUID[]::new)));
+        }
+        return Optional.of(conditions);
     }
 
     /**

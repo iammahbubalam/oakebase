@@ -171,11 +171,11 @@ CREATE TABLE identity.role_assignment
         REFERENCES identity.role (id),
     CONSTRAINT role_assignment_unique UNIQUE (account_id, role_id, scope_type, scope_id),
     CONSTRAINT role_assignment_scope_type_valid
-        CHECK (scope_type IN ('ORGANIZATION', 'BRANCH', 'WAREHOUSE'))
+        CHECK (scope_type IN ('ORGANIZATION', 'ORG_UNIT', 'LOCATION'))
 );
 
 -- The hot path: read on every authenticated request to build the caller's grants.
-CREATE INDEX role_assignment_account_idx ON identity.role_assignment (account_id);
+-- (role_assignment_unique, above, already leads with account_id)
 CREATE INDEX role_assignment_role_idx ON identity.role_assignment (role_id);
 
 -- ---------------------------------------------------------------- sessions

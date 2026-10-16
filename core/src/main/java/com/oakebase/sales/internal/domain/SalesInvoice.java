@@ -44,8 +44,15 @@ public class SalesInvoice {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
+
+    /**
+     * The org unit that answered for the location when this document was recorded - stamped, never looked up
+     * later (core plan 25, rule 19), so a reorganization changes only documents recorded afterwards.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
@@ -73,10 +80,11 @@ public class SalesInvoice {
     protected SalesInvoice() {
     }
 
-    private SalesInvoice(UUID organizationId, UUID branchId, UUID customerId, String invoiceNo,
+    private SalesInvoice(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId, String invoiceNo,
                          Instant occurredAt, String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.invoiceNo = Objects.requireNonNull(invoiceNo, "invoiceNo");
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -84,14 +92,14 @@ public class SalesInvoice {
         this.createdBy = createdBy;
     }
 
-    public static SalesInvoice record(UUID organizationId, UUID branchId, UUID customerId,
+    public static SalesInvoice record(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId,
                                       String invoiceNo, Instant occurredAt, String memo,
                                       UUID createdBy, List<SalesInvoiceLineSpec> lineSpecs) {
         Objects.requireNonNull(lineSpecs, "lineSpecs");
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a sales invoice needs at least one line");
         }
-        SalesInvoice invoice = new SalesInvoice(organizationId, branchId, customerId, invoiceNo,
+        SalesInvoice invoice = new SalesInvoice(organizationId, locationId, orgUnitId, customerId, invoiceNo,
                 occurredAt, memo, createdBy);
 
         int lineNo = 1;
@@ -138,8 +146,13 @@ public class SalesInvoice {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
+    }
+
+    /** {@code null} when no org unit answered for the location at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public UUID getCustomerId() {

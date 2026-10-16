@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * been spent, and then writes — three steps with no lock between them. Under {@code READ COMMITTED}
  * two callers can both pass the check before either writes, and then <strong>both</strong> receive
  * a working successor. The family is left with two live tokens, no theft signal fires, and the
- * attacker's branch of the chain survives indefinitely.
+ * attacker's location of the chain survives indefinitely.
  *
  * <p>It is not a theoretical window. It is exactly the situation reuse detection exists for: the
  * legitimate client and whoever stole its token both refreshing at once.
@@ -85,7 +85,7 @@ class RefreshRaceIT extends AbstractIntegrationTest {
 
         assertThat(succeeded.get()).isEqualTo(2);
         assertThat(refused.get()).isZero();
-        // Two live successors of one token — the retry's branch and the claimer's.
+        // Two live successors of one token — the retry's location and the claimer's.
         assertThat(live).isEqualTo(2);
         // But only one rotation was ever claimed: the conditional update still has one winner, which
         // is what keeps a thief's later replay (after either successor is used) detectable.

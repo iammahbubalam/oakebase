@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public record StockReservationView(
         UUID id,
-        UUID warehouseId,
+        UUID locationId,
         UUID productId,
         /* {@code null} for an untracked product's single balance row — the nil-uuid sentinel
          * never leaves this module, same convention as StockBalanceView/StockMovementView. */

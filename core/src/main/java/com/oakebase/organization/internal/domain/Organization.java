@@ -12,7 +12,7 @@ import java.time.ZoneId;
 /**
  * A legal entity: the company that owns a chart of accounts and a fiscal calendar.
  *
- * <p>The accounting boundary. Branches are operational subdivisions of one organization; they
+ * <p>The accounting boundary. Org units and locations are subdivisions of one organization; they
  * share its books, its currency and its fiscal year.
  */
 @Entity

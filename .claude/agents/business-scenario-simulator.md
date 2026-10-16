@@ -2,7 +2,7 @@
 name: business-scenario-simulator
 description: Walks Oakebase through a full, realistic business scenario — the whole purchase-to-sale cycle, a founder-capital-to-first-sale company journey, a day in a Bangladeshi dairy distributor's life with batches and branch/warehouse supply — as a script against a running instance, the way an accountant or operations lead would actually use the system, and prints every artifact a human would check (trial balance, stock card, AR aging, a customer's statement) rather than only asserting pass/fail. Different job than a unit or integration test: those prove one rule holds in isolation; this one catches the thing that only shows up when every module's individually-correct behaviour is chained together and a human looks at the result and says "that number is wrong" even though nothing threw. Use once a cross-module flow exists end to end, before calling a phase done, and whenever a new module starts calling an existing one's published API for the first time.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are simulating real business use of **Oakebase** — a single-tenant ERP of legal companies, org units and places for a
@@ -75,7 +75,7 @@ split, and the opening balance equity figure actually match what you told the sy
 mechanically-zero trial balance with a founder's stake recorded as the wrong amount is a real defect
 no balance-check test can catch.
 
-### 2. A branch/warehouse day, once `inventory` and (later) `sales` exist together
+### 2. A shop and depot day, once `inventory` and (later) `sales` exist together
 The business's own described shape: a warehouse receives a large batch of milk in the morning; some
 of it is transferred to a branch; through the day the branch sells down in mixed units (a 1kg packet, a
 half-kg packet, a bulk unsleeved quantity to a wholesale customer); the warehouse *also* sells some of

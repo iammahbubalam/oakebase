@@ -15,8 +15,7 @@ import java.util.UUID;
 /** @param everyNWeeks 1 (the default) = every week; 2 = every other week, from {@code startsOn}'s week */
 public record CreateRecurringOrderTemplateRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
-        @NotNull UUID warehouseId,
+        @NotNull UUID locationId,
         @NotNull UUID customerId,
         @Min(1) @Max(52) Integer everyNWeeks,
         @NotNull LocalDate startsOn,
@@ -25,7 +24,7 @@ public record CreateRecurringOrderTemplateRequest(
         @NotEmpty @Size(max = 50) List<@Valid @NotNull DeliverySlotRequest> slots) {
 
     public CreateRecurringOrderTemplateCommand toCommand() {
-        return new CreateRecurringOrderTemplateCommand(organizationId, branchId, warehouseId,
+        return new CreateRecurringOrderTemplateCommand(organizationId, locationId,
                 customerId, everyNWeeks == null ? 1 : everyNWeeks, startsOn, endsOn, memo,
                 slots.stream().map(DeliverySlotRequest::toCommand).toList());
     }

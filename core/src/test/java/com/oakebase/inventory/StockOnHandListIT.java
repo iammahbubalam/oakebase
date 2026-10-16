@@ -64,10 +64,8 @@ class StockOnHandListIT extends AbstractIntegrationTest {
     void seed() {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         UUID org = TestIdentities.organization(jdbc, "STK");
-        warehouse = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'MAIN', 'Main') RETURNING id",
-                UUID.class, org);
-        UUID other = jdbc.queryForObject("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, 'SHOP', 'Shop') RETURNING id",
-                UUID.class, org);
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "MAIN", "Main", null, false);
+        UUID other = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "SHOP", "Shop", null, false);
         UUID uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id",
                 UUID.class, UniqueCode.of("L"));
         // Inserted in this order so their UUIDv7 ids — the list's sort key — are in this order too.
@@ -98,14 +96,14 @@ class StockOnHandListIT extends AbstractIntegrationTest {
 
     private void balance(UUID where, UUID product, String batch, String onHand, String reserved) {
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, quantity_reserved, avg_unit_cost)
                 VALUES (?, ?, ?::uuid, ?::numeric, ?::numeric, 50)
                 """, where, product, batch, onHand, reserved);
     }
 
     private JsonNode page(String... params) throws Exception {
         MockHttpServletRequestBuilder request = get("/api/v1/inventory/balances").header(HttpHeaders.AUTHORIZATION, bearer)
-                .param("warehouseId", warehouse.toString());
+                .param("locationId", warehouse.toString());
         for (int i = 0; i < params.length; i += 2) {
             request.param(params[i], params[i + 1]);
         }

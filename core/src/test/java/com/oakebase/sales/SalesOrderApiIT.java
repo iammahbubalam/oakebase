@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * HTTP vertical slice for {@code SalesOrder}'s own lifecycle — create (including the validation
- * every posting site in this module shares: active branch/warehouse/product), confirm (credit
+ * every posting site in this module shares: active location/warehouse/product), confirm (credit
  * check + reservation), cancel, and the keyset-paginated list endpoint. {@code
  * cancel}/{@code close}'s downstream interaction with a real {@code Delivery} lives in {@code
  * SalesInvoiceApiIT} instead, which already has delivery/accounting fixtures set up. Fixtures are
@@ -65,8 +65,7 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -83,15 +82,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("SO"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -103,9 +95,9 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand)
                 VALUES (?, ?, 1000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop A')
@@ -147,10 +139,10 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
 
     private JsonNode createOrder(UUID customerId, String quantity, String unitPrice) throws Exception {
         MvcResult result = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitPrice":%s}]}
-                """.formatted(organization, branch, warehouse, customerId, product, baseUom,
+                """.formatted(organization, location, customerId, product, baseUom,
                 quantity, unitPrice));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         return body(result);
@@ -178,8 +170,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         assertThat(body(confirmed).get("status").stringValue()).isEqualTo("CONFIRMED");
 
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("10");
     }
 
     @Test
@@ -196,8 +188,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         assertThat(body(confirmed).get("code").stringValue()).isEqualTo("SALES.CREDIT_LIMIT_EXCEEDED");
 
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("0");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("0");
         JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(reread.get("status").stringValue()).isEqualTo("DRAFT");
     }
@@ -241,8 +233,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         UUID orderId = UUID.fromString(order.get("id").stringValue());
         perform(post(SALES_ORDERS + "/" + orderId + "/confirm").header("Idempotency-Key", key()));
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("10");
 
         MvcResult cancelled = perform(post(SALES_ORDERS + "/" + orderId + "/cancel")
                         .header("Idempotency-Key", key()))
@@ -250,8 +242,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         assertThat(cancelled.getResponse().getStatus()).isEqualTo(200);
 
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("0");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("0");
         assertThat(jdbc.queryForObject(
                 "select count(*) from inventory.stock_reservation where source_doc_id = ? and status = 'ACTIVE'",
                 Integer.class, orderId)).isEqualTo(0);
@@ -286,10 +278,10 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     void replayCreatesNothing() throws Exception {
         String idempotencyKey = key();
         String requestBody = """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom);
+                """.formatted(organization, location, customer, product, baseUom);
 
         String firstId = body(postJson(SALES_ORDERS, idempotencyKey, requestBody)).get("id").stringValue();
         MvcResult replay = postJson(SALES_ORDERS, idempotencyKey, requestBody);
@@ -305,10 +297,10 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     @DisplayName("the Idempotency-Key header is required on create")
     void missingIdempotencyKeyIs428() throws Exception {
         MvcResult result = postJson(SALES_ORDERS, null, """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(result.getResponse().getStatus()).isEqualTo(428);
     }
 
@@ -327,42 +319,27 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("creating an order against an archived branch, warehouse, or product is refused")
+    @DisplayName("creating an order against an archived location, a location, or an archived product is refused")
     void createAgainstInactiveReferencesRejected() throws Exception {
-        UUID archivedBranch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name, status)
-                VALUES (?, ?, 'Closed Branch', 'ARCHIVED') RETURNING id
-                """, UUID.class, organization, unique("ABR"));
-        UUID archivedWarehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name, status)
-                VALUES (?, ?, 'Closed Store', 'ARCHIVED') RETURNING id
-                """, UUID.class, organization, unique("AWH"));
+        UUID archivedLocation = TestIdentities.locationOf(jdbc, "STORE", organization, unique("ABR"), "Closed Location", "ARCHIVED", false);
         UUID archivedProduct = jdbc.queryForObject("""
                 INSERT INTO catalog.product (organization_id, code, name, base_uom_id, status)
                 VALUES (?, ?, 'Discontinued', ?, 'ARCHIVED') RETURNING id
                 """, UUID.class, organization, unique("APRD"), baseUom);
 
-        MvcResult branchResult = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+        MvcResult locationResult = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
-                """.formatted(organization, archivedBranch, warehouse, customer, product, baseUom));
-        assertThat(branchResult.getResponse().getStatus()).isEqualTo(409);
-        assertThat(body(branchResult).get("code").stringValue()).isEqualTo("SALES.BRANCH_INACTIVE");
-
-        MvcResult warehouseResult = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
-                 "occurredAt":"2026-09-22T09:00:00Z",
-                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, archivedWarehouse, customer, product, baseUom));
-        assertThat(warehouseResult.getResponse().getStatus()).isEqualTo(409);
-        assertThat(body(warehouseResult).get("code").stringValue()).isEqualTo("SALES.WAREHOUSE_INACTIVE");
+                """.formatted(organization, archivedLocation, customer, product, baseUom));
+        assertThat(locationResult.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(locationResult).get("code").stringValue()).isEqualTo("SALES.LOCATION_INACTIVE");
 
         MvcResult productResult = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, archivedProduct, baseUom));
+                """.formatted(organization, location, customer, archivedProduct, baseUom));
         assertThat(productResult.getResponse().getStatus()).isEqualTo(409);
         assertThat(body(productResult).get("code").stringValue()).isEqualTo("SALES.PRODUCT_INACTIVE");
     }
@@ -487,8 +464,8 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         assertThat(body(confirmed).get("code").stringValue()).isEqualTo("SALES.CUSTOMER_INACTIVE");
 
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("0");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("0");
         JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(reread.get("status").stringValue()).isEqualTo("DRAFT");
     }
@@ -501,9 +478,9 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         String lines = String.join(",", Collections.nCopies(501, line));
 
         MvcResult result = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z","lines":[%s]}
-                """.formatted(organization, branch, warehouse, customer, lines));
+                """.formatted(organization, location, customer, lines));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
         assertThat(body(result).get("code").stringValue()).isEqualTo("COMMON.VALIDATION_FAILED");

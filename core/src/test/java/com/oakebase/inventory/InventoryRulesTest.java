@@ -25,12 +25,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * they are testable in milliseconds. See {@code organization.OrganizationRulesTest}'s own javadoc
  * for the payoff.
  *
- * <p>{@code Batch}'s {@code EXPIRED}-is-terminal branches are deliberately not exercised here:
+ * <p>{@code Batch}'s {@code EXPIRED}-is-terminal locations are deliberately not exercised here:
  * nothing in this slice can put a batch into {@code EXPIRED} (that transition is a scheduled job,
- * next plan) — a test built by seeding the field reflectively would prove the branch compiles, not
+ * next plan) — a test built by seeding the field reflectively would prove the location compiles, not
  * that it is reachable the way the system actually reaches it. {@code InventoryApiIT} seeds an
  * {@code EXPIRED} row with raw SQL instead, the same "state the aggregate cannot produce yet" case
- * {@code WarehouseIsolationIT} already handles by seeding an archived branch directly.
+ * {@code WarehouseIsolationIT} already handles by seeding an archived location directly.
  */
 @DisplayName("inventory aggregates")
 class InventoryRulesTest {
@@ -44,7 +44,7 @@ class InventoryRulesTest {
 
     private static StockMovement anAdjustment(BigDecimal quantity, MovementType type,
                                               AdjustmentReason reason) {
-        return StockMovement.post(WAREHOUSE, PRODUCT, BATCH, quantity, BigDecimal.TEN, type,
+        return StockMovement.post(WAREHOUSE, null, PRODUCT, BATCH, quantity, BigDecimal.TEN, type,
                 reason, null, "ADJUSTMENT", SOURCE_DOC, NOW, ACTOR);
     }
 
@@ -78,7 +78,7 @@ class InventoryRulesTest {
         @Test
         @DisplayName("unit cost must not be negative")
         void unitCostNotNegative() {
-            assertThatThrownBy(() -> StockMovement.post(WAREHOUSE, PRODUCT, BATCH, BigDecimal.ONE,
+            assertThatThrownBy(() -> StockMovement.post(WAREHOUSE, null, PRODUCT, BATCH, BigDecimal.ONE,
                     BigDecimal.ONE.negate(), MovementType.ADJUSTMENT_IN,
                     AdjustmentReason.OPENING_BALANCE, null, "ADJUSTMENT", SOURCE_DOC, NOW, ACTOR))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -139,7 +139,7 @@ class InventoryRulesTest {
         @Test
         @DisplayName("a non-adjustment movement never carries a reason, even if one is passed")
         void nonAdjustmentIgnoresReason() {
-            StockMovement receipt = StockMovement.post(WAREHOUSE, PRODUCT, BATCH, BigDecimal.ONE,
+            StockMovement receipt = StockMovement.post(WAREHOUSE, null, PRODUCT, BATCH, BigDecimal.ONE,
                     BigDecimal.TEN, MovementType.RECEIPT, AdjustmentReason.WASTAGE, null,
                     "GRN", SOURCE_DOC, NOW, ACTOR);
             assertThat(receipt.getReasonCode()).isNull();

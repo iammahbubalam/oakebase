@@ -13,6 +13,7 @@ import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockReservationView;
 import com.oakebase.organization.api.query.OrganizationQuery;
+import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -92,6 +93,7 @@ public class SalesOrderService {
     private final SalesMetrics metrics;
     private final SalesLabels labels;
     private final JdbcTemplate jdbc;
+    private final SalesListPlaces places;
 
     SalesOrderService(SalesOrderRepository orders, SalesValidation validation, ProductQuery products,
                       UomConverter uomConverter, CreditPolicyQuery creditPolicy,
@@ -99,7 +101,8 @@ public class SalesOrderService {
                       ReservationQuery reservationQuery, SequenceService sequences,
                       AuthorizationService authorization, AuditLog audit,
                       IdempotencyGuard idempotency, SalesMetrics metrics, SalesPriceBook priceBook,
-                      OrganizationQuery organizations, SalesLabels labels, JdbcTemplate jdbc) {
+                      OrganizationQuery organizations, SalesLabels labels, JdbcTemplate jdbc, SalesListPlaces places) {
+        this.places = places;
         this.labels = labels;
         this.jdbc = jdbc;
         this.orders = orders;
@@ -156,9 +159,9 @@ public class SalesOrderService {
      * {@code QuickSaleService.doSell}'s own javadoc for the full reasoning.
      */
     SalesOrder doCreate(CreateSalesOrderCommand command, String preAllocatedOrderNo) {
-        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(command.warehouseId()));
-        validation.requireActiveWarehouseInOrg(command.warehouseId(), command.organizationId());
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
+        // The location is the one place a sale names, and the place its stock is drawn from (core plan 23).
+        authorization.require(SalesPermission.SELL, ScopeRef.location(command.locationId()));
+        LocationView where = validation.requireSellingLocation(command.locationId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
 
         List<SalesOrderLineSpec> specs = new ArrayList<>();
@@ -174,8 +177,8 @@ public class SalesOrderService {
 
         String orderNo = preAllocatedOrderNo != null ? preAllocatedOrderNo
                 : sequences.next(SequenceRef.of(command.organizationId(), "SALES_ORDER", "SO-"));
-        SalesOrder order = SalesOrder.record(command.organizationId(), command.branchId(),
-                command.warehouseId(), command.customerId(), command.sourceTemplateId(), orderNo,
+        SalesOrder order = SalesOrder.record(command.organizationId(), command.locationId(),
+                where.effectiveOrgUnitId(), command.customerId(), command.sourceTemplateId(), orderNo,
                 command.occurredAt(), command.memo(), specs);
         SalesOrder saved = orders.saveAndFlush(order);
         metrics.documentPosted("sales_order");
@@ -211,23 +214,22 @@ public class SalesOrderService {
      * Package-visible for {@code RecurringOrderTemplateService}, step one of preparing a draft: the
      * checks and the lines of the unpriced DRAFT for one delivery date of {@code template} (plan 16),
      * one line per slot due — everything short of an order number. {@code SELL} at the template's
-     * warehouse is checked here, like every order creation. Split from {@link #saveDraft} so a batch
+     * location is checked here, like every order creation. Split from {@link #saveDraft} so a batch
      * takes the organization's order-number lock only after every template is locked and checked:
      * that lock is held to commit, and holding it while still locking templates both deadlocked two
      * overlapping batches and kept every other sale in the organization waiting (module-auditor).
      */
     DraftPlan planDraft(RecurringOrderTemplate template, LocalDate date, List<DeliverySlot> dueSlots) {
-        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(template.getWarehouseId()));
+        authorization.require(SalesPermission.SELL, ScopeRef.location(template.getLocationId()));
         UUID organizationId = template.getOrganizationId();
-        validation.requireActiveWarehouseInOrg(template.getWarehouseId(), organizationId);
-        validation.requireActiveBranchInOrg(template.getBranchId(), organizationId);
+        LocationView where = validation.requireSellingLocation(template.getLocationId(), organizationId);
         validation.requireActiveCustomerInOrg(template.getCustomerId(), organizationId);
         List<SalesOrderLineSpec> specs = dueSlots.stream()
                 .map(slot -> lineSpec(organizationId, slot.getProductId(), slot.getUomId(),
                         slot.getQuantity(), null))
                 .toList();
         Instant occurredAt = date.atStartOfDay(organizations.timezoneOf(organizationId)).toInstant();
-        return new DraftPlan(template, date, occurredAt, specs);
+        return new DraftPlan(template, date, occurredAt, where.effectiveOrgUnitId(), specs);
     }
 
     /** Step two: numbers and saves a {@link #planDraft planned} draft. Nothing here may fail on the
@@ -235,8 +237,8 @@ public class SalesOrderService {
     SalesOrder saveDraft(DraftPlan plan) {
         RecurringOrderTemplate template = plan.template();
         String orderNo = sequences.next(SequenceRef.of(template.getOrganizationId(), "SALES_ORDER", "SO-"));
-        SalesOrder order = SalesOrder.prepare(template.getOrganizationId(), template.getBranchId(),
-                template.getWarehouseId(), template.getCustomerId(), template.getId(), plan.date(), orderNo,
+        SalesOrder order = SalesOrder.prepare(template.getOrganizationId(), template.getLocationId(),
+                plan.orgUnitId(), template.getCustomerId(), template.getId(), plan.date(), orderNo,
                 plan.occurredAt(), template.getMemo(), plan.lines());
         SalesOrder saved = orders.saveAndFlush(order);
         metrics.documentPosted("sales_order");
@@ -245,7 +247,7 @@ public class SalesOrderService {
 
     /** A checked, not yet numbered, draft — {@link #planDraft} to {@link #saveDraft}. */
     record DraftPlan(RecurringOrderTemplate template, LocalDate date, Instant occurredAt,
-                     List<SalesOrderLineSpec> lines) {
+                     @Nullable UUID orgUnitId, List<SalesOrderLineSpec> lines) {
     }
 
     /** Staff setting (or changing) one DRAFT line's price before confirming — typed, never looked
@@ -255,8 +257,7 @@ public class SalesOrderService {
                                                           PriceSalesOrderLineCommand command) {
         return idempotency.execute("sales.salesOrder.priceLine", scopedKey(idempotencyKey),
                 command, 200, SalesOrderResponse.class, () -> {
-                    SalesOrder order = requireLockedForWarehouseAction(command.salesOrderId(),
-                            SalesPermission.SELL);
+                    SalesOrder order = requireLockedFor(command.salesOrderId(), SalesPermission.SELL);
                     SalesOrderLine line = order.getLines().stream()
                             .filter(l -> l.getId().equals(command.lineId())).findFirst()
                             .orElseThrow(() -> DomainException.notFound(SALES_ORDER_LINE_NOT_FOUND,
@@ -288,7 +289,7 @@ public class SalesOrderService {
     public IdempotentResult<SalesOrderResponse> confirm(String idempotencyKey, UUID id) {
         return idempotency.execute("sales.salesOrder.confirm", scopedKey(idempotencyKey),
                 id, 200, SalesOrderResponse.class,
-                () -> toResponse(doConfirm(requireLockedForWarehouseAction(id, SalesPermission.SELL))));
+                () -> toResponse(doConfirm(requireLockedFor(id, SalesPermission.SELL))));
     }
 
     /**
@@ -353,7 +354,7 @@ public class SalesOrderService {
                 .sorted(Comparator.comparing(SalesOrderLine::getProductId))
                 .toList();
         for (SalesOrderLine line : sortedLines) {
-            reservations.reserve(new ReserveStockCommand(order.getWarehouseId(), line.getProductId(),
+            reservations.reserve(new ReserveStockCommand(order.getLocationId(), line.getProductId(),
                     null, line.getOrderedQuantity(), "SALES_ORDER", order.getId(), line.getId(),
                     expiresAt));
         }
@@ -437,7 +438,7 @@ public class SalesOrderService {
     public IdempotentResult<SalesOrderResponse> cancel(String idempotencyKey, UUID id) {
         return idempotency.execute("sales.salesOrder.cancel", scopedKey(idempotencyKey),
                 id, 200, SalesOrderResponse.class, () -> {
-                    SalesOrder order = requireLockedForOrgAction(id, SalesPermission.MANAGE);
+                    SalesOrder order = requireLockedFor(id, SalesPermission.MANAGE);
                     order.cancel();
                     releaseActiveReservations(order.getId());
                     orders.flush();
@@ -449,7 +450,7 @@ public class SalesOrderService {
     public IdempotentResult<SalesOrderResponse> close(String idempotencyKey, UUID id) {
         return idempotency.execute("sales.salesOrder.close", scopedKey(idempotencyKey),
                 id, 200, SalesOrderResponse.class, () -> {
-                    SalesOrder order = requireLockedForOrgAction(id, SalesPermission.MANAGE);
+                    SalesOrder order = requireLockedFor(id, SalesPermission.MANAGE);
                     order.close();
                     releaseActiveReservations(order.getId());
                     orders.flush();
@@ -467,7 +468,7 @@ public class SalesOrderService {
      * otherwise). Safe here only because of the {@code status() == ACTIVE} filter below — this never
      * calls {@code release} on anything {@code CONSUMED} in the first place, so {@code cancel}'s
      * nothing-reserved-yet case (a {@code DRAFT} order) and {@code close}'s partially-consumed-
-     * remainder case both just release whatever is still {@code ACTIVE}, with no branch needed.
+     * remainder case both just release whatever is still {@code ACTIVE}, with no location needed.
      *
      * <p>Sorted by (product, batch) before releasing, not {@code findBySourceDoc}'s own unordered
      * return — module-auditor, fourth pass, live: {@code release} locks the same {@code
@@ -497,22 +498,21 @@ public class SalesOrderService {
     }
 
     /**
-     * The organization's sales orders, newest first by {@code (occurred_at, id)}. With
-     * {@code warehouseId}, only that warehouse's — and then {@code READ} at that warehouse is enough
-     * (core plan 19f.3: a counter or store works inside its own warehouse); without it, the whole
-     * organization and {@code READ} there. Out of scope reads as an empty page, indistinguishable
-     * from "none yet" (rule 16).
+     * The organization's sales orders, newest first by {@code (occurred_at, id)}: those at every location the
+     * caller's {@code SALES.READ} reaches (core plan 25 - a regional manager sees the whole region), narrowed to
+     * {@code locationId} and/or to orders stamped with {@code orgUnitId} or a unit beneath it. Out of
+     * scope reads as an empty page, indistinguishable from "none yet" (rule 16).
      */
     @Transactional(readOnly = true)
-    public CursorPage<SalesOrderResponse> listFor(UUID organizationId, @Nullable UUID warehouseId,
-                                                  @Nullable SalesOrderStatus status, @Nullable String cursor, int limit) {
-        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
-        if (!authorization.has(SalesPermission.READ, scope)) {
+    public CursorPage<SalesOrderResponse> listFor(UUID organizationId, @Nullable UUID locationId,
+                                                  @Nullable UUID orgUnitId, @Nullable SalesOrderStatus status, @Nullable String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+        if (where.isEmpty()) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.sales_order", organizationId,
-                DocumentKeyset.filters("warehouse_id", warehouseId, "status", status == null ? null : status.name()),
+                withPlaces(where.get(), DocumentKeyset.filters("status", status == null ? null : status.name())),
                 null, null, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, SalesOrder> byId = new HashMap<>();
@@ -523,6 +523,14 @@ public class SalesOrderService {
     }
 
     private static final String LIST_TAG = "sales-orders";
+
+    /** The place conditions followed by the list's own filters, in one list for {@code DocumentKeyset.page}. */
+    static List<DocumentKeyset.Condition> withPlaces(List<DocumentKeyset.Condition> place,
+                                                     List<DocumentKeyset.Condition> more) {
+        List<DocumentKeyset.Condition> all = new ArrayList<>(place);
+        all.addAll(more);
+        return all;
+    }
 
     // ---------------------------------------------------------------- helpers
 
@@ -545,33 +553,18 @@ public class SalesOrderService {
     private SalesOrder requireReadable(UUID id) {
         SalesOrder order = orders.findById(id)
                 .orElseThrow(() -> DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id));
-        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(order.getWarehouseId()))) {
-            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
-                    Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
-                            "principal", authorization.current().id().toString()));
-            throw DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id);
-        }
+        requireReadVisible(order, id);
         return order;
     }
 
-    /** Loads and locks (every write here goes through one of these two methods, so "the order row
-     *  is locked for the whole operation" stays a single rule rather than something to remember per
-     *  transition). Checks READ first (404, not 403 — rule 16), then {@code action} — this variant
-     *  for the {@code ORGANIZATION}-scoped actions ({@code MANAGE}). */
-    private SalesOrder requireLockedForOrgAction(UUID id, SalesPermission action) {
+    /** Loads and locks (every write here goes through this one method, so "the order row is locked
+     *  for the whole operation" stays a single rule rather than something to remember per
+     *  transition). Checks READ first (404, not 403 — rule 16), then {@code action}; both are checked
+     *  at the order's own location (an organization grant covers it). */
+    private SalesOrder requireLockedFor(UUID id, SalesPermission action) {
         SalesOrder order = lockOrThrow(id);
         requireReadVisible(order, id);
-        authorization.require(action, ScopeRef.organization(order.getOrganizationId()));
-        return order;
-    }
-
-    /** Same shape as {@link #requireLockedForOrgAction}, for {@code SELL} — checked at the order's
-     *  own {@code warehouseId}, not the organization (the permission's own javadoc). */
-    private SalesOrder requireLockedForWarehouseAction(UUID id, SalesPermission action) {
-        SalesOrder order = lockOrThrow(id);
-        requireReadVisible(order, id);
-        authorization.require(action, ScopeRef.warehouse(order.getWarehouseId()));
+        authorization.require(action, ScopeRef.location(order.getLocationId()));
         return order;
     }
 
@@ -581,10 +574,10 @@ public class SalesOrderService {
     }
 
     private void requireReadVisible(SalesOrder order, UUID id) {
-        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(order.getWarehouseId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.location(order.getLocationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", id);
         }
@@ -596,7 +589,7 @@ public class SalesOrderService {
 
     /** Package-visible for {@code QuickSaleService} — builds the response DTO for the order it just
      *  created/confirmed, without a separate authorized read (it already holds {@code SELL} on this
-     *  order's own warehouse, established at {@link #doCreate}). */
+     *  order's own location, established at {@link #doCreate}). */
     SalesOrderResponse toResponse(SalesOrder order) {
         return toResponses(List.of(order)).getFirst();
     }
@@ -605,7 +598,7 @@ public class SalesOrderService {
     List<SalesOrderResponse> toResponses(List<SalesOrder> page) {
         SalesLabels.Request request = labels.request();
         for (SalesOrder order : page) {
-            request.branch(order.getBranchId()).warehouse(order.getWarehouseId()).customer(order.getCustomerId());
+            request.location(order.getLocationId()).customer(order.getCustomerId());
             order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
@@ -619,9 +612,9 @@ public class SalesOrderService {
                         line.getEnteredQuantity(), line.getEnteredUnitPrice(),
                         line.isPriced() ? line.lineTotal() : null);
             }).toList();
-            return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getBranchId(),
-                    names.branch(order.getBranchId()).code(), order.getWarehouseId(),
-                    names.warehouse(order.getWarehouseId()).code(), order.getCustomerId(), customer.code(),
+            return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getLocationId(),
+                    names.location(order.getLocationId()).code(), order.getOrgUnitId(),
+                    order.getCustomerId(), customer.code(),
                     customer.name(), order.getSourceTemplateId(), order.getScheduledFor(), order.getOrderNo(),
                     order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(), lines);
         }).toList();

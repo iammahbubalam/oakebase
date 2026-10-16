@@ -44,11 +44,8 @@ public class RecurringOrderTemplate extends AuditableEntity {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
-
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
 
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
@@ -80,20 +77,17 @@ public class RecurringOrderTemplate extends AuditableEntity {
     protected RecurringOrderTemplate() {
     }
 
-    private RecurringOrderTemplate(UUID organizationId, UUID branchId, UUID warehouseId,
-                                   UUID customerId) {
+    private RecurringOrderTemplate(UUID organizationId, UUID locationId, UUID customerId) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
-        this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
         this.customerId = Objects.requireNonNull(customerId, "customerId");
     }
 
-    public static RecurringOrderTemplate create(UUID organizationId, UUID branchId, UUID warehouseId,
+    public static RecurringOrderTemplate create(UUID organizationId, UUID locationId,
                                                 UUID customerId, int everyNWeeks, LocalDate startsOn,
                                                 LocalDate endsOn, String memo,
                                                 List<DeliverySlot> slots) {
-        RecurringOrderTemplate template = new RecurringOrderTemplate(organizationId, branchId,
-                warehouseId, customerId);
+        RecurringOrderTemplate template = new RecurringOrderTemplate(organizationId, locationId, customerId);
         template.apply(everyNWeeks, startsOn, endsOn, memo, slots);
         return template;
     }
@@ -183,13 +177,10 @@ public class RecurringOrderTemplate extends AuditableEntity {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
-    }
 
     public UUID getCustomerId() {
         return customerId;

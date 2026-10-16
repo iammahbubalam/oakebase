@@ -62,13 +62,14 @@ class CustomerReceiptController {
     /** Newest first; every filter optional, {@code from}/{@code to} inclusive (core plan 18e). */
     @GetMapping
     CursorPage<CustomerReceiptResponse> list(@RequestParam UUID organizationId,
-                                             @RequestParam(required = false) UUID branchId,
+                                             @RequestParam(required = false) UUID locationId,
+                                             @RequestParam(required = false) UUID orgUnitId,
                                              @RequestParam(required = false) UUID customerId,
                                              @RequestParam(required = false) Instant from,
                                              @RequestParam(required = false) Instant to,
                                              @RequestParam(required = false) String cursor,
                                              @RequestParam(defaultValue = "50") int limit) {
-        return receipts.list(organizationId, branchId, customerId, from, to, cursor, limit);
+        return receipts.list(organizationId, locationId, orgUnitId, customerId, from, to, cursor, limit);
     }
 
     @GetMapping("/{id}")

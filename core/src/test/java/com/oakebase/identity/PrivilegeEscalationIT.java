@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Every one of these tests describes an attack that works with nothing but permissions an
  * ordinary administrator legitimately holds. Delete any single rule from
  * {@code PrivilegeRules} and the corresponding test here goes red; delete the tests instead, and
- * the module silently becomes a way for a branch manager to make themselves the owner:
+ * the module silently becomes a way for a location manager to make themselves the owner:
  *
  * <pre>
  * holds ROLE_ASSIGN → creates a role containing every permission → assigns it to self → super admin
@@ -79,11 +79,8 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         return organization;
     }
 
-    private UUID branch() {
-        return jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name)
-                VALUES (?, ?, 'Test Branch') RETURNING id
-                """, UUID.class, organization(), UniqueCode.of("B"));
+    private UUID location() {
+        return TestIdentities.locationOf(jdbc, "STORE", organization(), UniqueCode.of("B"), "Test Location", null, false);
     }
 
     /** An account holding exactly the permissions named, at the organization. */
@@ -146,8 +143,8 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         @Test
         @DisplayName("ROLE_ASSIGN alone cannot create a role")
         void assignCannotCreate() {
-            // The first step of the attack. A branch manager gets ROLE_ASSIGN so they can staff
-            // their branch; if that also let them invent roles, the rest follows immediately.
+            // The first step of the attack. A location manager gets ROLE_ASSIGN so they can staff
+            // their location; if that also let them invent roles, the rest follows immediately.
             authenticateAs(actorHolding(IdentityPermission.ROLE_ASSIGN,
                     TestPermissions.Code.ALPHA));
 
@@ -445,7 +442,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
          * whose <em>code</em> was the literal string {@code SUPER_ADMIN}, assigned it to an
          * accomplice, and {@code PrincipalLookup} (matching the bypass on the code alone) made that
          * accomplice a genuine platform super admin: unconditional read/write on every
-         * organization, branch and warehouse, and the power to create new organizations
+         * organization, location and warehouse, and the power to create new organizations
          * ({@code OrganizationService.create}'s only gate is the same flag). R2 could not stop it —
          * the role carried no {@code IDENTITY.*} permission at all, so R4's own subset check was
          * vacuously satisfied, the identical shape {@code systemRolesCannotBeDelegated} above
@@ -527,13 +524,13 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("the full escalation path is closed end to end")
     void theAttackFails() {
-        // The scenario the four rules exist for, run as one sequence. A branch manager holding
-        // ROLE_ASSIGN over their own branch tries to become the owner.
-        UUID branch = branch();
+        // The scenario the four rules exist for, run as one sequence. A location manager holding
+        // ROLE_ASSIGN over their own location tries to become the owner.
+        UUID location = location();
         UUID attacker = TestIdentities.account(jdbc, "attacker", organization());
-        UUID managerRole = TestIdentities.role(jdbc, "MGR", "Branch Manager",
+        UUID managerRole = TestIdentities.role(jdbc, "MGR", "Location Manager",
                 IdentityPermission.ROLE_ASSIGN.code(), TestPermissions.Code.ALPHA.code());
-        TestIdentities.assign(jdbc, attacker, managerRole, "BRANCH", branch);
+        TestIdentities.assign(jdbc, attacker, managerRole, "LOCATION", location);
 
         authenticateAs(attacker);
 
@@ -549,7 +546,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         authenticateAs(attacker);
 
         assertThatThrownBy(() -> assignmentService.assign(new AssignRoleCommand(
-                attacker, powerful, ScopeRef.branch(branch))))
+                attacker, powerful, ScopeRef.location(location))))
                 .isInstanceOf(DomainException.class)
                 .extracting(PrivilegeEscalationIT::codeOf)
                 .isEqualTo(IdentityError.CANNOT_ASSIGN_TO_SELF);
@@ -557,7 +554,7 @@ class PrivilegeEscalationIT extends AbstractIntegrationTest {
         // Step 3 — via an accomplice account they control. Refused by R2: they do not hold it.
         UUID accomplice = TestIdentities.account(jdbc, "accomplice", organization());
         assertThatThrownBy(() -> assignmentService.assign(new AssignRoleCommand(
-                accomplice, powerful, ScopeRef.branch(branch))))
+                accomplice, powerful, ScopeRef.location(location))))
                 .isInstanceOf(DomainException.class)
                 .extracting(PrivilegeEscalationIT::codeOf)
                 .isEqualTo(IdentityError.ROLE_EXCEEDS_YOUR_PERMISSIONS);

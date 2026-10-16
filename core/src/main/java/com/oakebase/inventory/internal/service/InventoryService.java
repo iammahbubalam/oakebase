@@ -10,26 +10,27 @@ import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.view.StockBalanceListView;
 import com.oakebase.inventory.api.view.StockMovementListView;
 import com.oakebase.inventory.api.view.StockMovementView;
-import com.oakebase.inventory.api.view.TransferResultView;
 import com.oakebase.inventory.internal.domain.Batch;
 import com.oakebase.inventory.internal.domain.StockBalance;
 import com.oakebase.inventory.internal.domain.StockMovement;
 import com.oakebase.inventory.internal.permission.InventoryPermission;
 import com.oakebase.inventory.internal.persistence.BatchRepository;
+import com.oakebase.inventory.internal.persistence.LocationSettingRepository;
 import com.oakebase.inventory.internal.persistence.StockBalanceRepository;
 import com.oakebase.inventory.internal.persistence.StockMovementRepository;
 import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
-import com.oakebase.inventory.internal.service.command.TransferStockCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
-import com.oakebase.organization.api.query.WarehouseQuery;
+import com.oakebase.organization.api.query.LocationQuery;
+import com.oakebase.organization.api.type.LocationCapability;
+import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
-import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
@@ -51,13 +52,13 @@ import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NOT_FOU
 import static com.oakebase.inventory.internal.error.InventoryError.BATCH_REQUIRED;
 import static com.oakebase.inventory.internal.error.InventoryError.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT;
 import static com.oakebase.inventory.internal.error.InventoryError.PRODUCT_INACTIVE;
-import static com.oakebase.inventory.internal.error.InventoryError.SAME_WAREHOUSE_TRANSFER;
-import static com.oakebase.inventory.internal.error.InventoryError.WAREHOUSE_INACTIVE;
-import static com.oakebase.inventory.internal.error.InventoryError.WAREHOUSE_NOT_FOUND;
+import static com.oakebase.inventory.internal.error.InventoryError.LOCATION_CANNOT_HOLD_STOCK;
+import static com.oakebase.inventory.internal.error.InventoryError.LOCATION_INACTIVE;
+import static com.oakebase.inventory.internal.error.InventoryError.LOCATION_NOT_FOUND;
 
 /**
  * The transaction boundary for the stock ledger. One command, one method, one transaction (rule 6),
- * matching {@code WarehouseService}'s shape for the read-then-manage authorization layering.
+ * matching {@code LocationService}'s shape for the read-then-manage authorization layering.
  *
  * <p>Every balance mutation goes through {@link #lockOrCreateBalance} first — a real row lock
  * ({@code SELECT ... FOR UPDATE}), not only {@code @Version} — because the concurrency proof
@@ -83,20 +84,22 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private final StockBalanceRepository balances;
     private final StockMovementRepository movements;
     private final BatchRepository batches;
-    private final WarehouseQuery warehouses;
+    private final LocationQuery locations;
+    private final LocationSettingRepository settings;
     private final OrganizationQuery organizations;
     private final ProductQuery products;
     private final JdbcTemplate jdbc;
 
     InventoryService(StockBalanceRepository balances, StockMovementRepository movements,
-                     BatchRepository batches, WarehouseQuery warehouses,
+                     BatchRepository batches, LocationQuery locations, LocationSettingRepository settings,
                      OrganizationQuery organizations, ProductQuery products,
                      AuthorizationService authorization, AuditLog audit,
                      IdempotencyGuard idempotency, JdbcTemplate jdbc) {
         this.balances = balances;
         this.movements = movements;
         this.batches = batches;
-        this.warehouses = warehouses;
+        this.locations = locations;
+        this.settings = settings;
         this.organizations = organizations;
         this.products = products;
         this.authorization = authorization;
@@ -108,31 +111,35 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     // ---------------------------------------------------------------- authorization
 
     /**
-     * 404, not 403 (rule 16) — an out-of-scope warehouse is reported identically to one that does
-     * not exist. Audits the denial, the same defect class {@code WarehouseService.requireRead} and
-     * {@code SupplierService.requireReadable} already found and fixed — see their javadoc.
-     * Package-visible for {@code ReservationServiceImpl.listForWarehouse}, the same shape as
+     * 404, not 403 (rule 16) — a location the caller may not read is reported identically to one
+     * that does not exist. It is checked at the location's own scope, so a grant at the location, at an
+     * org unit that operates it or at the organization covers it. Audits a denial, the same defect class
+     * {@code LocationService.requireRead} already found and fixed — see its javadoc.
+     * Package-visible for {@code ReservationServiceImpl.listForLocation}, the same shape as
      * {@link #balancesFor}/{@link #movements}.
      */
-    void requireWarehouseReadable(UUID warehouseId) {
-        if (!authorization.has(InventoryPermission.READ, ScopeRef.warehouse(warehouseId))) {
-            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", warehouseId,
+    LocationView requireLocationReadable(UUID locationId) {
+        LocationView point = locations.findById(locationId)
+                .orElseThrow(() -> locationNotVisible(locationId));
+        if (!authorization.has(InventoryPermission.READ, InventoryLocations.scopeOf(point))) {
+            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", locationId,
                     Map.of("permission", InventoryPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
-            throw new DomainException(WAREHOUSE_NOT_FOUND,
-                    "No warehouse with id " + warehouseId + " is visible to you.");
+            throw locationNotVisible(locationId);
         }
+        return point;
     }
 
-    private void requireWarehouseAdjustable(UUID warehouseId) {
-        requireWarehouseReadable(warehouseId);
-        authorization.require(InventoryPermission.ADJUST, ScopeRef.warehouse(warehouseId));
+    private static DomainException locationNotVisible(UUID locationId) {
+        return new DomainException(LOCATION_NOT_FOUND,
+                "No location with id " + locationId + " is visible to you.");
     }
 
-    private void requireWarehouseTransferable(UUID warehouseId) {
-        requireWarehouseReadable(warehouseId);
-        authorization.require(InventoryPermission.TRANSFER, ScopeRef.warehouse(warehouseId));
+    private LocationView requireLocationAdjustable(UUID locationId) {
+        LocationView point = requireLocationReadable(locationId);
+        authorization.require(InventoryPermission.ADJUST, InventoryLocations.scopeOf(point));
+        return requireUsable(point);
     }
 
     private String scopedKey(String idempotencyKey) {
@@ -148,12 +155,13 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     private StockMovementView doAdjust(AdjustStockCommand command) {
-        UUID warehouseId = command.warehouseId();
-        requireWarehouseAdjustable(warehouseId);
-        UUID organizationId = requireActiveWarehouse(warehouseId);
-        requireProductInOrganization(command.productId(), organizationId);
+        LocationView point = requireLocationAdjustable(command.locationId());
+        requireProductInOrganization(command.productId(), point.organizationId());
 
         boolean issuing = command.quantity() != null && command.quantity().signum() < 0;
+        if (!issuing) {
+            requireCanHold(point);
+        }
         // An adjustment out records a loss already found on the shelf — an EXPIRED or BLOCKED batch
         // is exactly where most of those happen, so the batch's "may not issue" status does not
         // apply here (owner, 2026-09-26; plan 17 fix round). Sales and transfers keep it.
@@ -161,67 +169,42 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         MovementType type = issuing ? MovementType.ADJUSTMENT_OUT : MovementType.ADJUSTMENT_IN;
         Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
 
-        return applyMovement(warehouseId, command.productId(), batchId, command.quantity(),
+        return applyMovement(null, point, command.productId(), batchId, command.quantity(),
                 command.unitCost(), type, command.reasonCode(), command.reasonDetail(),
                 "ADJUSTMENT", UUID.randomUUID(), occurredAt, issuing);
     }
 
-    @Transactional
-    public IdempotentResult<TransferResultView> transfer(String idempotencyKey, TransferStockCommand command) {
-        return idempotency.execute("inventory.transfer", scopedKey(idempotencyKey), command,
-                201, TransferResultView.class, () -> doTransfer(command));
-    }
-
     /**
-     * Posts both halves of a transfer in one transaction (rule 6 — one command, one transaction,
-     * even though it touches two balance rows). The two balance rows are locked in a fixed order —
-     * by warehouse id, lowest first, regardless of which is source and which is destination — so a
-     * concurrent transfer running the opposite direction on the same product cannot deadlock
-     * against this one (spec §14.2).
+     * Moves stock between two locations as a {@code TRANSFER_OUT} / {@code TRANSFER_IN} pair, at the
+     * sender's moving-average cost (spec §8.5), in the caller's transaction. Package-visible: the
+     * {@code StockTransfer} service is the only caller, and it owns every validation about who may
+     * move what from where. The two balance rows are locked in a fixed order — by location id,
+     * lowest first, regardless of which is the sender — so a transfer running the opposite direction
+     * on the same product cannot deadlock against this one (spec §14.2).
      */
-    private TransferResultView doTransfer(TransferStockCommand command) {
-        UUID from = command.fromWarehouseId();
-        UUID to = command.toWarehouseId();
-        if (from.equals(to)) {
-            throw new DomainException(SAME_WAREHOUSE_TRANSFER,
-                    "source and destination warehouse must differ; both were " + from);
-        }
-        if (command.quantity() == null || command.quantity().signum() <= 0) {
+    MovementPair postTransferPair(LocationView from, LocationView to, UUID productId, UUID batchId,
+                                        BigDecimal quantity, UUID sourceDocId, Instant occurredAt) {
+        if (quantity == null || quantity.signum() <= 0) {
             throw new IllegalArgumentException("transfer quantity must be positive");
         }
-        requireWarehouseTransferable(from);
-        requireWarehouseTransferable(to);
-        UUID fromOrganization = requireActiveWarehouse(from);
-        UUID toOrganization = requireActiveWarehouse(to);
-        // The product must belong to both warehouses' organization — which, since a warehouse
-        // belongs to exactly one, also refuses a cross-organization transfer without a code of
-        // its own.
-        requireProductInOrganization(command.productId(), fromOrganization);
-        requireProductInOrganization(command.productId(), toOrganization);
-
-        UUID batchId = resolveBatch(command.productId(), command.batchId(), true);
-        Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
-        UUID sourceDocId = UUID.randomUUID();
-        BigDecimal quantity = command.quantity();
+        holdInUse(to);
         UUID actor = authorization.current().id();
 
-        boolean fromFirst = from.compareTo(to) <= 0;
-        UUID firstWarehouse = fromFirst ? from : to;
-        UUID secondWarehouse = fromFirst ? to : from;
-        StockBalance first = lockOrCreateBalance(firstWarehouse, command.productId(), batchId);
-        StockBalance second = lockOrCreateBalance(secondWarehouse, command.productId(), batchId);
+        boolean fromFirst = from.id().compareTo(to.id()) <= 0;
+        StockBalance first = lockOrCreateBalance(fromFirst ? from.id() : to.id(), productId, batchId);
+        StockBalance second = lockOrCreateBalance(fromFirst ? to.id() : from.id(), productId, batchId);
         StockBalance sourceBalance = fromFirst ? first : second;
         StockBalance destBalance = fromFirst ? second : first;
 
         BigDecimal transferCost = sourceBalance.getAvgUnitCost();
-        StockMovement outMovement = StockMovement.post(from, command.productId(), batchId,
+        StockMovement outMovement = StockMovement.post(from.id(), from.effectiveOrgUnitId(), productId, batchId,
                 quantity.negate(), transferCost, MovementType.TRANSFER_OUT, null, null,
                 "TRANSFER", sourceDocId, occurredAt, actor);
-        StockMovement inMovement = StockMovement.post(to, command.productId(), batchId,
+        StockMovement inMovement = StockMovement.post(to.id(), to.effectiveOrgUnitId(), productId, batchId,
                 quantity, transferCost, MovementType.TRANSFER_IN, null, null,
                 "TRANSFER", sourceDocId, occurredAt, actor);
 
-        sourceBalance.issue(quantity.negate(), warehouses.allowsNegativeStock(from));
+        sourceBalance.issue(quantity.negate(), allowsNegativeStock(from.id()));
         destBalance.receive(quantity, transferCost);
 
         movements.save(outMovement);
@@ -230,7 +213,22 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         balances.save(destBalance);
         movements.flush();
 
-        return new TransferResultView(toMovementView(outMovement), toMovementView(inMovement));
+        return new MovementPair(toMovementView(outMovement), toMovementView(inMovement));
+    }
+
+    /** The two halves of one transfer leg, named so nobody has to remember that index 0 is the outbound one. */
+    record MovementPair(StockMovementView out, StockMovementView in) {
+    }
+
+    /**
+     * Writes off stock that was dispatched but never arrived, from the in-transit location, citing
+     * the transfer. Package-visible for the same reason as {@link #postTransferPair}.
+     */
+    StockMovementView postTransitLoss(LocationView transit, UUID productId, UUID batchId,
+                                      BigDecimal quantity, UUID transferId, Instant occurredAt) {
+        return applyMovement(null, transit, productId, batchId, quantity.negate(), BigDecimal.ZERO,
+                MovementType.ADJUSTMENT_OUT, AdjustmentReason.TRANSIT_LOSS, null,
+                "TRANSFER", transferId, occurredAt, true);
     }
 
     /**
@@ -248,14 +246,17 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             throw new DomainException(MOVEMENT_INVALID_TYPE_FOR_ENDPOINT,
                     "StockLedger.post accepts only RECEIPT or ISSUE, was " + type);
         }
-        UUID organizationId = requireActiveWarehouse(command.warehouseId());
-        requireProductInOrganization(command.productId(), organizationId);
+        LocationView point = requireActiveLocation(command.locationId());
+        requireProductInOrganization(command.productId(), point.organizationId());
+        if (!issuing(type)) {
+            requireCanHold(point);
+        }
 
         boolean issuing = type == MovementType.ISSUE;
         UUID batchId = resolveBatch(command.productId(), command.batchId(), issuing);
         Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
 
-        return applyMovement(command.warehouseId(), command.productId(), batchId,
+        return applyMovement(command.orgUnitId(), point, command.productId(), batchId,
                 command.quantity(), command.unitCost(), type, null, null,
                 command.sourceDocType(), command.sourceDocId(), occurredAt, false);
     }
@@ -269,18 +270,34 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      */
     @Override
     @Transactional
+    public StockMovementView returnToStock(PostMovementCommand command) {
+        if (command.movementType() != MovementType.RECEIPT) {
+            throw new DomainException(MOVEMENT_INVALID_TYPE_FOR_ENDPOINT,
+                    "StockLedger.returnToStock accepts only RECEIPT, was " + command.movementType());
+        }
+        LocationView point = requireActiveLocation(command.locationId());
+        requireProductInOrganization(command.productId(), point.organizationId());
+        UUID batchId = resolveBatch(command.productId(), command.batchId(), false);
+        Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
+        return applyMovement(command.orgUnitId(), point, command.productId(), batchId,
+                command.quantity(), command.unitCost(), MovementType.RECEIPT, null, null,
+                command.sourceDocType(), command.sourceDocId(), occurredAt, false);
+    }
+
+    @Override
+    @Transactional
     public StockMovementView reverseReceipt(PostMovementCommand command) {
         if (command.movementType() != MovementType.ISSUE) {
             throw new DomainException(MOVEMENT_INVALID_TYPE_FOR_ENDPOINT,
                     "StockLedger.reverseReceipt accepts only ISSUE, was " + command.movementType());
         }
-        UUID organizationId = requireActiveWarehouse(command.warehouseId());
-        requireProductInOrganization(command.productId(), organizationId);
+        LocationView point = requireActiveLocation(command.locationId());
+        requireProductInOrganization(command.productId(), point.organizationId());
 
         UUID batchId = resolveBatch(command.productId(), command.batchId(), false);
         Instant occurredAt = command.occurredAt() != null ? command.occurredAt() : Instant.now();
 
-        return applyMovement(command.warehouseId(), command.productId(), batchId,
+        return applyMovement(command.orgUnitId(), point, command.productId(), batchId,
                 command.quantity(), command.unitCost(), MovementType.ISSUE, null, null,
                 command.sourceDocType(), command.sourceDocId(), occurredAt, true);
     }
@@ -292,28 +309,36 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * transaction, and flush so the database-generated columns are populated on the objects handed
      * back.
      */
-    private StockMovementView applyMovement(UUID warehouseId, UUID productId, UUID batchId,
+    private StockMovementView applyMovement(@Nullable UUID orgUnitStamp, LocationView point, UUID productId, UUID batchId,
                                             BigDecimal quantity, BigDecimal callerUnitCost,
                                             MovementType type, AdjustmentReason reasonCode,
                                             String reasonDetail, String sourceDocType,
                                             UUID sourceDocId, Instant occurredAt,
                                             boolean ignoreReservedFloor) {
-        StockBalance balance = lockOrCreateBalance(warehouseId, productId, batchId);
+        if (type.isReceiving()) {
+            // Stock arriving makes the location "in use": hold it so a concurrent archive either waits for this
+            // and then sees the stock, or wins and this is refused (core plan 25). Whether it may hold stock at
+            // all is decided by the caller where the arrival is decided (post, adjust, transfer open/dispatch) -
+            // not here, so stock already on its way back (a reversal, a dispatched transfer) is never stranded.
+            holdInUse(point);
+        }
+        StockBalance balance = lockOrCreateBalance(point.id(), productId, batchId);
 
         // Issues are valued at the current moving average (spec §8.5) — never at whatever the
         // caller supplied, which for an issue has no correct value in the first place.
         BigDecimal effectiveUnitCost = type.isReceiving() ? callerUnitCost : balance.getAvgUnitCost();
 
-        StockMovement movement = StockMovement.post(warehouseId, productId, batchId, quantity,
+        StockMovement movement = StockMovement.post(point.id(),
+                orgUnitStamp != null ? orgUnitStamp : point.effectiveOrgUnitId(), productId, batchId, quantity,
                 effectiveUnitCost, type, reasonCode, reasonDetail, sourceDocType, sourceDocId,
                 occurredAt, authorization.current().id());
 
         if (type.isReceiving()) {
             balance.receive(quantity, effectiveUnitCost);
         } else if (ignoreReservedFloor) {
-            balance.issueBelowReserved(quantity, warehouses.allowsNegativeStock(warehouseId));
+            balance.issueBelowReserved(quantity, allowsNegativeStock(point.id()));
         } else {
-            balance.issue(quantity, warehouses.allowsNegativeStock(warehouseId));
+            balance.issue(quantity, allowsNegativeStock(point.id()));
         }
 
         movements.save(movement);
@@ -328,21 +353,21 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * {@code ReservationServiceImpl.consume}, never through {@link StockLedger#post}: this is
      * deliberately <strong>not</strong> the public contract, because it must bypass the
      * unreserved-issue reserved-floor check {@link StockBalance#issue} enforces — {@code quantity}
-     * here was already set aside for exactly this by an earlier {@code reserve()}. The warehouse's
+     * here was already set aside for exactly this by an earlier {@code reserve()}. The location's
      * negative-stock policy still applies (plan 17: a loss can leave on-hand below the hold).
      * Valued at the current moving average, the same rule every other issue follows.
      */
-    StockMovementView postReservedIssue(UUID warehouseId, UUID productId, UUID batchId,
+    StockMovementView postReservedIssue(LocationView point, UUID productId, UUID batchId,
                                         BigDecimal quantity, String sourceDocType, UUID sourceDocId,
                                         Instant occurredAt) {
-        StockBalance balance = lockOrCreateBalance(warehouseId, productId, batchId);
+        StockBalance balance = lockOrCreateBalance(point.id(), productId, batchId);
         BigDecimal effectiveUnitCost = balance.getAvgUnitCost();
 
-        StockMovement movement = StockMovement.post(warehouseId, productId, batchId,
+        StockMovement movement = StockMovement.post(point.id(), point.effectiveOrgUnitId(), productId, batchId,
                 quantity.negate(), effectiveUnitCost, MovementType.ISSUE, null, null,
                 sourceDocType, sourceDocId, occurredAt, authorization.current().id());
 
-        balance.consumeReservation(quantity, warehouses.allowsNegativeStock(warehouseId));
+        balance.consumeReservation(quantity, allowsNegativeStock(point.id()));
 
         movements.save(movement);
         balances.save(balance);
@@ -353,19 +378,19 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
     /**
      * Locks the one row a movement is about to change, creating a zero row first if this is the
-     * very first movement ever posted for this (warehouse, product, batch) triple. The create is
+     * very first movement ever posted for this (location, product, batch) triple. The create is
      * {@code INSERT ... ON CONFLICT DO NOTHING} — so two transactions racing to post the first-ever
      * movement for one triple both proceed: one inserts, the other's insert is a no-op, and both
      * then lock the same row and serialise on it. Package-visible for
      * {@code ReservationServiceImpl}'s FEFO candidate locking — see
-     * {@link #requireActiveWarehouse}'s javadoc on why these are shared rather than duplicated.
+     * {@link #requireActiveLocation}'s javadoc on why these are shared rather than duplicated.
      */
-    StockBalance lockOrCreateBalance(UUID warehouseId, UUID productId, UUID batchId) {
-        balances.insertIfAbsent(warehouseId, productId, batchId);
-        return balances.findForUpdate(warehouseId, productId, batchId)
+    StockBalance lockOrCreateBalance(UUID locationId, UUID productId, UUID batchId) {
+        balances.insertIfAbsent(locationId, productId, batchId);
+        return balances.findForUpdate(locationId, productId, batchId)
                 .orElseThrow(() -> new IllegalStateException(
                         "balance row vanished between insert and lock: "
-                                + warehouseId + "/" + productId + "/" + batchId));
+                                + locationId + "/" + productId + "/" + batchId));
     }
 
     /**
@@ -373,7 +398,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      *                {@code EXPIRED}/{@code BLOCKED} batch refuses only that direction; a receiving
      *                movement may still top up a batch under a manual hold.
      */
-    private UUID resolveBatch(UUID productId, UUID requestedBatchId, boolean issuing) {
+    UUID resolveBatch(UUID productId, UUID requestedBatchId, boolean issuing) {
         if (!products.isBatchTracked(productId)) {
             return StockBalance.NIL_BATCH;
         }
@@ -393,17 +418,17 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     // ---------------------------------------------------------------- queries
 
     @Transactional(readOnly = true)
-    public CursorPage<StockBalanceListView> balancesFor(UUID warehouseId, UUID productId, UUID batchId,
+    public CursorPage<StockBalanceListView> balancesFor(UUID locationId, UUID productId, UUID batchId,
                                                         boolean includeEmpty, String cursor, int limit) {
-        requireWarehouseReadable(warehouseId);
+        requireLocationReadable(locationId);
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "stock-balances", 2);
 
         StringBuilder sql = new StringBuilder("""
-                SELECT warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved, avg_unit_cost,
+                SELECT location_id, product_id, batch_id, quantity_on_hand, quantity_reserved, avg_unit_cost,
                        total_value, version
-                FROM inventory.stock_balance WHERE warehouse_id = ?""");
-        List<Object> args = new ArrayList<>(List.of(warehouseId));
+                FROM inventory.stock_balance WHERE location_id = ?""");
+        List<Object> args = new ArrayList<>(List.of(locationId));
         if (productId != null) {
             sql.append(" AND product_id = ?");
             args.add(productId);
@@ -421,12 +446,12 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             args.add(Cursor.uuid(after.get(0)));
             args.add(Cursor.uuid(after.get(1)));
         }
-        // The primary key (warehouse_id, product_id, batch_id) is exactly this order. Not product
+        // The primary key (location_id, product_id, batch_id) is exactly this order. Not product
         // code: that is catalog's column, and rule 4 keeps catalog's table out of this query.
         sql.append(" ORDER BY product_id, batch_id LIMIT ?");
         args.add(size + 1);
         List<BalanceRow> fetched = jdbc.query(sql.toString(), (rs, _) -> new BalanceRow(
-                rs.getObject("warehouse_id", UUID.class), rs.getObject("product_id", UUID.class),
+                rs.getObject("location_id", UUID.class), rs.getObject("product_id", UUID.class),
                 rs.getObject("batch_id", UUID.class), rs.getBigDecimal("quantity_on_hand"),
                 rs.getBigDecimal("quantity_reserved"), rs.getBigDecimal("avg_unit_cost"),
                 rs.getBigDecimal("total_value"), rs.getLong("version")), args.toArray());
@@ -438,7 +463,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     /** A balance row as read; {@code batchId} still the internal nil sentinel for an untracked product. */
-    private record BalanceRow(UUID warehouseId, UUID productId, UUID batchId, BigDecimal onHand,
+    private record BalanceRow(UUID locationId, UUID productId, UUID batchId, BigDecimal onHand,
                               BigDecimal reserved, BigDecimal avgUnitCost, BigDecimal totalValue, long version) {
 
         StockBalanceListView view(Map<UUID, ProductSummary> names) {
@@ -446,7 +471,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             if (product == null) {
                 throw new IllegalStateException("stock balance references missing product " + productId);
             }
-            return new StockBalanceListView(warehouseId, productId, product.code(), product.name(),
+            return new StockBalanceListView(locationId, productId, product.code(), product.name(),
                     StockBalance.NIL_BATCH.equals(batchId) ? null : batchId, onHand, reserved, avgUnitCost,
                     totalValue, version);
         }
@@ -460,10 +485,10 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * {@code stock_movement_page_idx} covers the order exactly.
      */
     @Transactional(readOnly = true)
-    public CursorPage<StockMovementListView> movements(UUID warehouseId, UUID productId,
+    public CursorPage<StockMovementListView> movements(UUID locationId, UUID productId,
                                                        AdjustmentReason reasonCode, Instant from, Instant to,
                                                        String cursor, int limit) {
-        requireWarehouseReadable(warehouseId);
+        requireLocationReadable(locationId);
         int capped = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "stock-movements", 2);
         Instant cursorOccurredAt = after == null ? null : Cursor.instant(after.get(0));
@@ -472,7 +497,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         Timestamp cursorTs = toTimestamp(cursorOccurredAt);
 
         List<StockMovementView> fetched = jdbc.query(MOVEMENTS_PAGE_SQL, MOVEMENT_ROW_MAPPER,
-                warehouseId, productId, productId, reasonCodeParam, reasonCodeParam,
+                locationId, productId, productId, reasonCodeParam, reasonCodeParam,
                 toTimestamp(from), toTimestamp(from), toTimestamp(to), toTimestamp(to),
                 cursorTs, cursorTs, cursorId, capped + 1);
 
@@ -491,17 +516,17 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     @Override
-    public BigDecimal onHand(UUID warehouseId, UUID productId, UUID batchId) {
+    public BigDecimal onHand(UUID locationId, UUID productId, UUID batchId) {
         UUID resolved = batchId == null ? StockBalance.NIL_BATCH : batchId;
-        return balances.findByWarehouseIdAndProductIdAndBatchId(warehouseId, productId, resolved)
+        return balances.findByLocationIdAndProductIdAndBatchId(locationId, productId, resolved)
                 .map(b -> b.getQuantityOnHand())
                 .orElse(BigDecimal.ZERO);
     }
 
     @Override
-    public BigDecimal available(UUID warehouseId, UUID productId, UUID batchId) {
+    public BigDecimal available(UUID locationId, UUID productId, UUID batchId) {
         UUID resolved = batchId == null ? StockBalance.NIL_BATCH : batchId;
-        return balances.findByWarehouseIdAndProductIdAndBatchId(warehouseId, productId, resolved)
+        return balances.findByLocationIdAndProductIdAndBatchId(locationId, productId, resolved)
                 .map(b -> b.getQuantityOnHand().subtract(b.getQuantityReserved()))
                 .orElse(BigDecimal.ZERO);
     }
@@ -515,15 +540,15 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
      * which is most of a grocery/FMCG distributor's catalogue.
      */
     @Override
-    public BigDecimal availableAcrossBatches(UUID warehouseId, UUID productId) {
+    public BigDecimal availableAcrossBatches(UUID locationId, UUID productId) {
         if (!products.isBatchTracked(productId)) {
-            return available(warehouseId, productId, StockBalance.NIL_BATCH);
+            return available(locationId, productId, StockBalance.NIL_BATCH);
         }
         // One aggregate query, not one available() call per ACTIVE batch — measured by the plan 11
         // module-auditor pass as a real N+1 (3 statements for 1 batch, 12 for 10) on the method a
         // sales availability check calls once per order line.
         BigDecimal sum = jdbc.queryForObject(AVAILABLE_ACROSS_BATCHES_SQL, BigDecimal.class,
-                warehouseId, productId);
+                locationId, productId);
         return sum == null ? BigDecimal.ZERO : sum;
     }
 
@@ -531,20 +556,19 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             SELECT COALESCE(SUM(GREATEST(b.quantity_on_hand - b.quantity_reserved, 0)), 0)
             FROM inventory.stock_balance b
             JOIN inventory.batch bt ON bt.id = b.batch_id
-            WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
+            WHERE b.location_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
             """;
 
     @Override
-    public BigDecimal availableAcrossBatchesNotExpiringBefore(UUID warehouseId, UUID productId,
+    public BigDecimal availableAcrossBatchesNotExpiringBefore(UUID locationId, UUID productId,
                                                                Instant notExpiringBefore) {
         if (!products.isBatchTracked(productId)) {
-            return available(warehouseId, productId, StockBalance.NIL_BATCH);
+            return available(locationId, productId, StockBalance.NIL_BATCH);
         }
-        UUID organizationId = requireActiveWarehouse(warehouseId);
-        ZoneId zone = organizations.timezoneOf(organizationId);
+        ZoneId zone = organizations.timezoneOf(requireActiveLocation(locationId).organizationId());
         LocalDate shelfLifeFloor = notExpiringBefore.atZone(zone).toLocalDate();
         BigDecimal sum = jdbc.queryForObject(AVAILABLE_ACROSS_BATCHES_NOT_EXPIRING_BEFORE_SQL,
-                BigDecimal.class, warehouseId, productId, shelfLifeFloor);
+                BigDecimal.class, locationId, productId, shelfLifeFloor);
         return sum == null ? BigDecimal.ZERO : sum;
     }
 
@@ -552,7 +576,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             SELECT COALESCE(SUM(GREATEST(b.quantity_on_hand - b.quantity_reserved, 0)), 0)
             FROM inventory.stock_balance b
             JOIN inventory.batch bt ON bt.id = b.batch_id
-            WHERE b.warehouse_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
+            WHERE b.location_id = ? AND b.product_id = ? AND bt.status = 'ACTIVE'
               AND (bt.expires_on IS NULL OR bt.expires_on >= ?)
             """;
 
@@ -560,24 +584,75 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
     /**
      * Package-visible (not {@code private}) so {@code ReservationServiceImpl} reuses it rather than
-     * duplicating it — the same warehouse-validity check {@link StockLedger#post} already enforces
+     * duplicating it — the same location validity check {@link StockLedger#post} already enforces
      * as its own invariant, plan 11's {@code reserve()} needs identically.
      *
-     * @return the organization the warehouse belongs to.
+     * @return the location once confirmed active and not the system "In transit" location; it carries
+     *         the organization it belongs to.
      */
-    UUID requireActiveWarehouse(UUID warehouseId) {
-        return warehouses.organizationOf(warehouseId)
-                .filter(_ -> warehouses.existsAndActive(warehouseId))
-                .orElseThrow(() -> DomainException.conflict(WAREHOUSE_INACTIVE,
-                        "warehouse " + warehouseId + " does not exist or is archived",
-                        Map.of("warehouseId", warehouseId.toString())));
+    LocationView requireActiveLocation(UUID locationId) {
+        return locations.findById(locationId)
+                .filter(InventoryService::usable)
+                .orElseThrow(() -> inactive(locationId));
     }
 
     /**
-     * The product must exist, be active, and belong to {@code organizationId} — the warehouse's
+     * Stock may arrive only where the location is able to hold it (rule 18: the location must be <em>able</em>,
+     * then the person <em>allowed</em>). Stock can always leave - switching the capability off never strands
+     * what is already there - so this is asked for arrivals only.
+     */
+    static void requireCanHold(LocationView location) {
+        if (!location.can(LocationCapability.HOLD_STOCK)) {
+            throw DomainException.conflict(LOCATION_CANNOT_HOLD_STOCK,
+                    location.name() + " (" + location.code() + ") is not set up to hold stock. Switch on \"holds "
+                            + "stock\" for it in Locations, or choose another location.",
+                    Map.of("locationId", location.id().toString()));
+        }
+    }
+
+    /** Active and not the system transit location: the test every ordinary stock document applies. */
+    static boolean usable(LocationView location) {
+        return location.status().isActive() && !location.isSystem();
+    }
+
+    /**
+     * Holds the location against a concurrent archive until this transaction ends (core plan 25): called by every
+     * command that makes the location "in use" - stock arriving, stock set aside, a transfer opened. Refuses a
+     * location archived since it was read, from the locked row itself.
+     */
+    void holdInUse(LocationView location) {
+        if (!locations.holdActive(location.id())) {
+            throw inactive(location.id());
+        }
+    }
+
+    private static boolean issuing(MovementType type) {
+        return !type.isReceiving();
+    }
+
+    /** Whether the location may be driven below zero: its own setting, else the default (deny). */
+    private boolean allowsNegativeStock(UUID locationId) {
+        return settings.findAllowNegativeStockByLocationId(locationId).orElse(false);
+    }
+
+    private static LocationView requireUsable(LocationView point) {
+        if (!usable(point)) {
+            throw inactive(point.id());
+        }
+        return point;
+    }
+
+    private static DomainException inactive(UUID locationId) {
+        return DomainException.conflict(LOCATION_INACTIVE,
+                "location " + locationId + " does not exist, is archived, or is the system transit location",
+                Map.of("locationId", locationId.toString()));
+    }
+
+    /**
+     * The product must exist, be active, and belong to {@code organizationId} — the location's
      * organization. All three failures report {@code PRODUCT_INACTIVE} identically, so a caller
      * cannot use the response to learn whether some other organization's product id is real.
-     * Package-visible for {@code ReservationServiceImpl} — see {@link #requireActiveWarehouse}.
+     * Package-visible for {@code ReservationServiceImpl} — see {@link #requireActiveLocation}.
      */
     void requireProductInOrganization(UUID productId, UUID organizationId) {
         boolean ok = products.existsAndActive(productId)
@@ -593,7 +668,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         UUID batchId = StockBalance.NIL_BATCH.equals(movement.getBatchId()) ? null : movement.getBatchId();
         return new StockMovementView(
                 movement.getId(),
-                movement.getWarehouseId(),
+                movement.getLocationId(),
+                movement.getOrgUnitId(),
                 movement.getProductId(),
                 batchId,
                 movement.getQuantity(),
@@ -618,11 +694,11 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     // uses PostgreSQL row comparison — `(occurred_at, id) < (?, ?)` — so the pair is walked as one
     // ordered key, matching stock_movement_page_idx.
     private static final String MOVEMENTS_PAGE_SQL = """
-            SELECT id, warehouse_id, product_id, batch_id, quantity, unit_cost, total_cost,
+            SELECT id, location_id, org_unit_id, product_id, batch_id, quantity, unit_cost, total_cost,
                    movement_type, reason_code, reason_detail, source_doc_type, source_doc_id,
                    occurred_at, created_at, created_by
             FROM inventory.stock_movement
-            WHERE warehouse_id = ?
+            WHERE location_id = ?
               AND (CAST(? AS uuid) IS NULL OR product_id = CAST(? AS uuid))
               AND (CAST(? AS varchar) IS NULL OR reason_code = CAST(? AS varchar))
               AND (CAST(? AS timestamptz) IS NULL OR occurred_at >= CAST(? AS timestamptz))
@@ -641,7 +717,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         String reasonCode = rs.getString("reason_code");
         return new StockMovementView(
                 rs.getObject("id", UUID.class),
-                rs.getObject("warehouse_id", UUID.class),
+                rs.getObject("location_id", UUID.class),
+                rs.getObject("org_unit_id", UUID.class),
                 rs.getObject("product_id", UUID.class),
                 batchId,
                 rs.getBigDecimal("quantity"),

@@ -1,5 +1,6 @@
 package com.oakebase.identity;
 
+import com.oakebase.support.TestIdentities;
 import com.oakebase.platform.api.security.PasswordHasher;
 import com.oakebase.platform.api.security.TokenIssuer;
 import com.oakebase.support.AbstractIntegrationTest;

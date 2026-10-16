@@ -102,12 +102,11 @@ public class SupplierPaymentService {
 
     private SupplierPaymentResponse doRecord(RecordSupplierPaymentCommand command) {
         authorization.require(PurchasingPermission.PAY, ScopeRef.organization(command.organizationId()));
-        validation.requireActiveBranchInOrg(command.branchId(), command.organizationId());
         validation.requireActiveSupplierInOrg(command.supplierId(), command.organizationId());
         UUID invoiceEntryId = resolvePaidDocument(command);
 
         String paymentNo = sequences.next(SequenceRef.of(command.organizationId(), "SUPPLIER_PAYMENT", "PMT-"));
-        SupplierPayment payment = SupplierPayment.record(command.organizationId(), command.branchId(),
+        SupplierPayment payment = SupplierPayment.record(command.organizationId(),
                 command.supplierId(), paymentNo, command.amount(), command.paymentMethod(),
                 command.reference(), command.occurredAt(), command.memo(), authorization.current().id());
         payment = payments.saveAndFlush(payment);
@@ -151,14 +150,14 @@ public class SupplierPaymentService {
      * inclusive.
      */
     @Transactional(readOnly = true)
-    public CursorPage<SupplierPaymentResponse> list(UUID organizationId, UUID branchId, UUID supplierId, Instant from, Instant to,
+    public CursorPage<SupplierPaymentResponse> list(UUID organizationId, UUID supplierId, Instant from, Instant to,
                                    String cursor, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_payment", organizationId,
-                DocumentKeyset.filters("branch_id", branchId, "supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                DocumentKeyset.filters("supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, SupplierPayment> byId = new HashMap<>();
         payments.findAllById(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
@@ -177,7 +176,7 @@ public class SupplierPaymentService {
 
     private List<SupplierPaymentResponse> toResponses(List<SupplierPayment> page, Map<UUID, PaidDocumentView> paid) {
         PurchasingLabels.Request request = labels.request();
-        page.forEach(payment -> request.branch(payment.getBranchId()).supplier(payment.getSupplierId()));
+        page.forEach(payment -> request.supplier(payment.getSupplierId()));
         PurchasingLabels.Labels names = request.resolve();
         return page.stream().map(payment -> {
             PaidDocumentView document = paid.get(payment.getId());
@@ -187,7 +186,7 @@ public class SupplierPaymentService {
             }
             SupplierSummary supplier = names.supplier(payment.getSupplierId());
             return new SupplierPaymentResponse(payment.getId(), payment.getOrganizationId(),
-                    payment.getBranchId(), names.branch(payment.getBranchId()).code(), payment.getSupplierId(),
+                    payment.getSupplierId(),
                     supplier.code(), supplier.name(), payment.getPaymentNo(), payment.getAmount(),
                     payment.getPaymentMethod(), payment.getReference(), payment.getOccurredAt(), payment.getMemo(),
                     payment.getCreatedAt(), PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
@@ -203,12 +202,12 @@ public class SupplierPaymentService {
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(apAccount, payment.getAmount(), BigDecimal.ZERO,
-                        null, payment.getSupplierId(), null, null, null,
+                        null, payment.getSupplierId(), null, null,
                         "Payment " + payment.getPaymentNo()),
                 new JournalLineCommand(settlementAccount, BigDecimal.ZERO, payment.getAmount(),
-                        null, null, null, null, null, "Payment " + payment.getPaymentNo()));
+                        null, null, null, null, "Payment " + payment.getPaymentNo()));
 
-        return posting.post(new JournalCommand(payment.getOrganizationId(), payment.getBranchId(),
+        return posting.post(new JournalCommand(payment.getOrganizationId(), null, null,
                 payment.getOccurredAt(), SourceDocType.PAYMENT, payment.getId(),
                 "Payment " + payment.getPaymentNo(), lines));
     }

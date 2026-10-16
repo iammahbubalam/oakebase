@@ -35,7 +35,7 @@ import java.util.UUID;
 /**
  * HTTP for {@code RecurringOrderTemplate} — one customer's delivery schedule (plan 16), never
  * anything a scheduler reads. Editing is plain mutable master data: optimistic
- * concurrency via {@code ETag}/{@code If-Match}, same convention {@code WarehouseController}/
+ * concurrency via {@code ETag}/{@code If-Match}, same convention {@code LocationController}/
  * {@code CustomerController} already use for this exact shape of aggregate — no
  * {@code Idempotency-Key} here. Status transitions ({@code pause}/{@code resume}/{@code archive})
  * are their own command endpoints, not folded into the field-replacing {@code PUT} — CLAUDE.md's

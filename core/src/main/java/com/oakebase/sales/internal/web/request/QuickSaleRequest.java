@@ -23,8 +23,7 @@ import java.util.UUID;
  *                        given and positive. */
 public record QuickSaleRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
-        @NotNull UUID warehouseId,
+        @NotNull UUID locationId,
         UUID customerId,
         @Valid NewCustomerRequest newCustomer,
         UUID sourceTemplateId,
@@ -40,7 +39,7 @@ public record QuickSaleRequest(
                 .map(line -> new QuickSaleLineCommand(line.productId(), line.uomId(), line.quantity(),
                         line.unitPrice()))
                 .toList();
-        return new QuickSaleCommand(organizationId, branchId, warehouseId, customerId,
+        return new QuickSaleCommand(organizationId, locationId, customerId,
                 newCustomer == null ? null : newCustomer.toCommand(), sourceTemplateId, occurredAt, memo, lineCommands, amountPaidNow, paymentMethod,
                 reference);
     }

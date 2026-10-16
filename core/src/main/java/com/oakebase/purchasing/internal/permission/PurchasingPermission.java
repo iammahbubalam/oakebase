@@ -11,7 +11,8 @@ import com.oakebase.platform.api.security.Permission;
  * staffed business splitting them across people. Recorded here so a later slice does not "fix"
  * this into a lockout.
  *
- * <p>{@code RECEIVE}/{@code DIRECT_PURCHASE} are checked at {@code WAREHOUSE} scope, not
+ * <p>{@code RECEIVE}/{@code DIRECT_PURCHASE} are checked at the scope of the receiving location (a
+ * warehouse, or a store taking goods straight in - core plans 23e and 25), not
  * {@code ORGANIZATION} — a storekeeper physically receiving goods is not an accountant posting
  * journal entries, which is the precedent the first draft of plan 12 copied and its design review
  * found wrong. Every other permission here is {@code ORGANIZATION}-scoped.
@@ -27,7 +28,7 @@ public enum PurchasingPermission implements Permission {
             "Approve a DRAFT purchase order, committing the business to buy."),
     RECEIVE("PURCHASING.RECEIVE",
             "Record a goods receipt against an approved purchase order, or reverse one. Checked at "
-                    + "the receiving warehouse, not the whole organization."),
+                    + "the receiving location, not the whole organization."),
     INVOICE("PURCHASING.INVOICE",
             "Record a supplier's invoice against goods already received."),
     PAY("PURCHASING.PAY",
@@ -36,7 +37,7 @@ public enum PurchasingPermission implements Permission {
             "Record an informal purchase with no purchase order, from a supplier the receiver deals "
                     + "with directly — a storekeeper buying milk off a farmer's cart. Creates a "
                     + "payable like any other purchase (plan 13); settling it is a separate "
-                    + "PURCHASING.PAY act. Checked at the receiving warehouse.");
+                    + "PURCHASING.PAY act. Checked at the receiving location.");
 
     private final String code;
     private final String description;

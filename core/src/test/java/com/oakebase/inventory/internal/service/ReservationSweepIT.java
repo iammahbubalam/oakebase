@@ -1,5 +1,6 @@
 package com.oakebase.inventory.internal.service;
 
+import com.oakebase.support.TestIdentities;
 import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.query.StockAvailabilityQuery;
 import com.oakebase.support.AbstractIntegrationTest;
@@ -56,10 +57,7 @@ class ReservationSweepIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Sweep Co') RETURNING id
                 """, UUID.class, unique("SO"));
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Store') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Store", null, false);
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Kilogram') RETURNING id
                 """, UUID.class, unique("KG"));
@@ -121,12 +119,12 @@ class ReservationSweepIT extends AbstractIntegrationTest {
     @DisplayName("an ACTIVE reservation past expires_at becomes EXPIRED and gives quantity_reserved back")
     void activeReservationPastExpiryIsSweptAndBalanceReleased() {
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 100, 40)
                 """, warehouse, product);
         UUID reservation = jdbc.queryForObject("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 40, 'SALES_ORDER', ?, ?, ?) RETURNING id
                 """, UUID.class, warehouse, product, UUID.randomUUID(), UUID.randomUUID(),
@@ -146,12 +144,12 @@ class ReservationSweepIT extends AbstractIntegrationTest {
     @DisplayName("a reservation not yet past expires_at is untouched")
     void reservationNotYetExpiredIsUntouched() {
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, quantity_reserved)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, 100, 40)
                 """, warehouse, product);
         UUID reservation = jdbc.queryForObject("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, 40, 'SALES_ORDER', ?, ?, ?) RETURNING id
                 """, UUID.class, warehouse, product, UUID.randomUUID(), UUID.randomUUID(),
@@ -181,12 +179,12 @@ class ReservationSweepIT extends AbstractIntegrationTest {
                 VALUES (?, ?, ?) RETURNING id
                 """, UUID.class, product, unique("B"), LocalDate.now().minusDays(1));
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, quantity_reserved)
                 VALUES (?, ?, ?, 100, 10)
                 """, warehouse, product, batch);
         jdbc.update("""
                 INSERT INTO inventory.stock_reservation
-                    (warehouse_id, product_id, batch_id, quantity, source_doc_type, source_doc_id,
+                    (location_id, product_id, batch_id, quantity, source_doc_type, source_doc_id,
                      source_doc_line_id, expires_at)
                 VALUES (?, ?, ?, 10, 'SALES_ORDER', ?, ?, now() + interval '30 days')
                 """, warehouse, product, batch, UUID.randomUUID(), UUID.randomUUID());

@@ -13,8 +13,7 @@ import java.util.UUID;
 
 public record CreateSalesOrderRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
-        @NotNull UUID warehouseId,
+        @NotNull UUID locationId,
         @NotNull UUID customerId,
         UUID sourceTemplateId,
         @NotNull Instant occurredAt,
@@ -26,7 +25,7 @@ public record CreateSalesOrderRequest(
                 .map(line -> new SalesOrderLineCommand(line.productId(), line.uomId(),
                         line.quantity(), line.unitPrice()))
                 .toList();
-        return new CreateSalesOrderCommand(organizationId, branchId, warehouseId, customerId,
+        return new CreateSalesOrderCommand(organizationId, locationId, customerId,
                 sourceTemplateId, occurredAt, memo, lineCommands);
     }
 }

@@ -53,8 +53,7 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -70,15 +69,8 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("CS"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -90,9 +82,9 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop A')
@@ -149,10 +141,10 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
             + "running outstanding")
     void showsSaleAndReceiptChronologically() throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         JsonNode order = body(created);
         UUID orderId = UUID.fromString(order.get("id").stringValue());
         UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
@@ -165,17 +157,17 @@ class CustomerStatementApiIT extends AbstractIntegrationTest {
         UUID deliveryLineId = UUID.fromString(body(deliveryResult).get("lines").get(0).get("id").stringValue());
 
         MvcResult invoiceResult = postJson(SALES_INVOICES, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-23T09:00:00Z",
                  "lines":[{"deliveryLineId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, customer, deliveryLineId));
+                """.formatted(organization, location, customer, deliveryLineId));
         UUID invoiceId = UUID.fromString(body(invoiceResult).get("id").stringValue());
 
         postJson(CUSTOMER_RECEIPTS, key(), """
-                {"organizationId":"%s","branchId":"%s","customerId":"%s","amount":300.0000,
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","amount":300.0000,
                  "paymentMethod":"CASH","occurredAt":"2026-09-25T09:00:00Z",
                  "paidDocumentType":"SALES_INVOICE","paidDocumentId":"%s"}
-                """.formatted(organization, branch, customer, invoiceId));
+                """.formatted(organization, location, customer, invoiceId));
 
         MvcResult statement = perform(get("/api/v1/customers/" + customer + "/statement")
                         .param("organizationId", organization.toString()))

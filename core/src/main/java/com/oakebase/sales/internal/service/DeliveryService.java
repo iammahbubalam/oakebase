@@ -77,7 +77,7 @@ import static com.oakebase.sales.internal.error.SalesError.SALES_ORDER_NOT_FOUND
  * modules by necessity (rule 5): lock the {@link SalesOrder}, draw down its reservation(s), post
  * {@code Dr COGS / Cr Inventory} at the cost the stock ledger itself returns for each issue.
  *
- * <p>{@code SalesPermission.SELL} is checked at the order's own warehouse (mirrors
+ * <p>{@code SalesPermission.SELL} is checked at the order's own location (mirrors
  * {@code purchasing.RECEIVE}'s reasoning) — {@link SalesOrderService#lockForDelivery} is
  * deliberately unguarded (see its own javadoc); the READ-then-404-then-{@code SELL} check happens
  * here instead, in {@link #doDeliver(RecordDeliveryCommand)}, before anything about the locked
@@ -108,6 +108,8 @@ public class DeliveryService {
     private final SalesMetrics metrics;
     private final SalesLabels labels;
     private final JdbcTemplate jdbc;
+    private final SalesValidation validation;
+    private final SalesListPlaces places;
 
     DeliveryService(DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
                     SalesOrderService salesOrders, ReservationQuery reservationQuery,
@@ -116,7 +118,9 @@ public class DeliveryService {
                     SalesRequiredAccounts requiredAccounts, SalesInvoiceLineRepository invoiceLines,
                     SequenceService sequences, AuthorizationService authorization, AuditLog audit,
                     IdempotencyGuard idempotency, SalesMetrics metrics, SalesLabels labels,
-                    JdbcTemplate jdbc) {
+                    JdbcTemplate jdbc, SalesValidation validation, SalesListPlaces places) {
+        this.places = places;
+        this.validation = validation;
         this.labels = labels;
         this.jdbc = jdbc;
         this.deliveries = deliveries;
@@ -167,8 +171,8 @@ public class DeliveryService {
 
         String deliveryNo = preAllocatedDeliveryNo != null ? preAllocatedDeliveryNo
                 : sequences.next(SequenceRef.of(order.getOrganizationId(), "DELIVERY", "DLV-"));
-        Delivery delivery = Delivery.open(order.getOrganizationId(), order.getBranchId(),
-                order.getWarehouseId(), order.getCustomerId(), order.getId(), deliveryNo,
+        Delivery delivery = Delivery.open(order.getOrganizationId(), order.getLocationId(),
+                validation.orgUnitOf(order.getLocationId()), order.getCustomerId(), order.getId(), deliveryNo,
                 command.occurredAt(), command.memo(), authorization.current().id());
         delivery = deliveries.saveAndFlush(delivery);
 
@@ -196,18 +200,18 @@ public class DeliveryService {
     private DeliveryResponse doDeliver(RecordDeliveryCommand command) {
         SalesOrder order = salesOrders.lockForDelivery(command.salesOrderId());
         // Confirmed visible (404, not 403 — rule 16) before anything about this order — including
-        // whether it belongs to the caller's own warehouse's organization — is revealed. Without
-        // this, a caller holding SELL at their own warehouse could probe any sales order id and
+        // whether it belongs to the caller's own location's organization — is revealed. Without
+        // this, a caller holding SELL at their own location could probe any sales order id and
         // learn from a plain 403 that it exists in some other organization — the exact oracle rule
         // 16 forbids, mirrored from GoodsReceiptService.doReceive's identical check.
-        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(order.getWarehouseId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.location(order.getLocationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", command.salesOrderId(),
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(SALES_ORDER_NOT_FOUND, "sales order", command.salesOrderId());
         }
-        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(order.getWarehouseId()));
+        authorization.require(SalesPermission.SELL, ScopeRef.location(order.getLocationId()));
         return toResponse(doDeliver(order, command));
     }
 
@@ -220,7 +224,7 @@ public class DeliveryService {
 
     private DeliveryResponse doReverse(UUID id, Instant occurredAt) {
         Delivery original = requireReadable(id);
-        authorization.require(SalesPermission.SELL, ScopeRef.warehouse(original.getWarehouseId()));
+        authorization.require(SalesPermission.SELL, ScopeRef.location(original.getLocationId()));
         // A reversal mirror carries its own reversalOfId; reversing it a second time would call
         // order.recordReversal on quantities already reversed once, driving deliveredQuantity
         // negative and hitting the raw DB CHECK constraint before Delivery.reverse()'s own guard
@@ -262,7 +266,7 @@ public class DeliveryService {
         // A line already billed on a sales invoice must not be reversible — doing so would receive
         // the stock back in and give the SalesOrder its capacity back while the invoice's own
         // Dr AR / Cr Sales Revenue entry keeps standing, leaving AR and revenue permanently
-        // overstated for goods that no longer left the warehouse. Correcting an invoiced delivery is
+        // overstated for goods that no longer left the location. Correcting an invoiced delivery is
         // a manual adjusting entry, not this — mirrors GoodsReceiptService.doReverse's identical
         // guard, learning from that history rather than shipping without it this time.
         boolean anyLineInvoiced = invoiceLines.existsByDeliveryLineIdIn(
@@ -317,7 +321,7 @@ public class DeliveryService {
         List<UUID> touchedProductIds = saved.getLines().stream()
                 .map(DeliveryLine::getProductId).distinct().sorted().toList();
         for (UUID productId : touchedProductIds) {
-            reservationService.lockCandidateBalances(saved.getWarehouseId(), productId);
+            reservationService.lockCandidateBalances(saved.getLocationId(), productId);
         }
 
         // Sorted by (productId, batchId), not the mirror's own line order (which mirrors the
@@ -333,9 +337,10 @@ public class DeliveryService {
                                 Comparator.nullsFirst(Comparator.naturalOrder())))
                 .toList();
         for (DeliveryLine line : lockOrderedForReceipt) {
-            stockLedger.post(new PostMovementCommand(saved.getWarehouseId(), line.getProductId(),
+            // Back to where it left: no HOLD_STOCK question - switching that off never strands a reversal.
+            stockLedger.returnToStock(new PostMovementCommand(saved.getLocationId(), line.getProductId(),
                     resolvedBatchId(line), line.getQuantity(), line.getUnitCost(), MovementType.RECEIPT,
-                    "DELIVERY", saved.getId(), saved.getOccurredAt()));
+                    "DELIVERY", saved.getId(), saved.getOccurredAt(), saved.getOrgUnitId()));
         }
 
         reReserveGivenBackCapacity(order, saved);
@@ -457,7 +462,7 @@ public class DeliveryService {
                 reservationService.release(reservation.id());
             }
             BigDecimal available = availability.availableAcrossBatchesNotExpiringBefore(
-                    mirror.getWarehouseId(), orderLine.getProductId(), expiresAt);
+                    mirror.getLocationId(), orderLine.getProductId(), expiresAt);
             // Reserve as much as is actually available, never nothing — module-auditor, fifth pass,
             // live: the release above already gave up whatever this line held ACTIVE before; skipping
             // the re-reserve entirely on a shortfall used to leave the line with LESS coverage than
@@ -485,7 +490,7 @@ public class DeliveryService {
                         toReserve, remaining, orderLine.getProductId(), orderLineId,
                         mirror.getReversalOfId());
             }
-            reservationService.reserve(new ReserveStockCommand(mirror.getWarehouseId(),
+            reservationService.reserve(new ReserveStockCommand(mirror.getLocationId(),
                     orderLine.getProductId(), null, toReserve, "SALES_ORDER", order.getId(),
                     orderLineId, expiresAt));
         }
@@ -607,22 +612,22 @@ public class DeliveryService {
 
     /**
      * The organization's deliveries, newest first by {@code (occurred_at, id)} (core plan 18e).
-     * With {@code warehouseId}, that warehouse's only, and {@code READ} there is enough; without it,
-     * {@code READ} at the organization (core plan 19f.3). Out of scope reads as an empty page,
+     * Covers every location the caller's {@code SALES.READ} reaches, narrowed to {@code locationId} and/or to
+     * deliveries stamped with {@code orgUnitId} or a unit beneath it (core plan 25). Out of scope reads as an empty page,
      * indistinguishable from "none yet" (rule 16). Filters combine; {@code from}/{@code to} are
      * inclusive. Reversals are deliveries too and appear with their {@code reversalOfId}.
      */
     @Transactional(readOnly = true)
-    public CursorPage<DeliveryResponse> list(UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
-                                             UUID salesOrderId, Instant from, Instant to,
+    public CursorPage<DeliveryResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
+                                             UUID customerId, UUID salesOrderId, Instant from, Instant to,
                                              Set<InvoiceStatus> invoiceStatus, String cursor, int limit) {
-        ScopeRef scope = warehouseId == null ? ScopeRef.organization(organizationId) : ScopeRef.warehouse(warehouseId);
-        if (!authorization.has(SalesPermission.READ, scope)) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+        if (where.isEmpty()) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.delivery", organizationId,
-                filters(branchId, warehouseId, customerId, salesOrderId, invoiceStatus),
+                filters(where.get(), customerId, salesOrderId, invoiceStatus),
                 from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, Delivery> byId = new HashMap<>();
@@ -652,10 +657,10 @@ public class DeliveryService {
                                                  WHERE il.delivery_line_id = dl.id)) THEN 'PARTIALLY_INVOICED'
                ELSE 'INVOICED' END) = ANY (string_to_array(?, ','))""";
 
-    private static List<DocumentKeyset.Condition> filters(UUID branchId, UUID warehouseId, UUID customerId,
+    private static List<DocumentKeyset.Condition> filters(List<DocumentKeyset.Condition> place, UUID customerId,
                                                           UUID salesOrderId, Set<InvoiceStatus> invoiceStatus) {
-        List<DocumentKeyset.Condition> conditions = DocumentKeyset.filters("branch_id", branchId,
-                "warehouse_id", warehouseId, "customer_id", customerId, "sales_order_id", salesOrderId);
+        List<DocumentKeyset.Condition> conditions = SalesOrderService.withPlaces(place,
+                DocumentKeyset.filters("customer_id", customerId, "sales_order_id", salesOrderId));
         conditions.add(new DocumentKeyset.Condition(INVOICE_BY_STATUS_SQL,
                 invoiceStatus == null || invoiceStatus.isEmpty() ? null
                         : invoiceStatus.stream().map(Enum::name).collect(java.util.stream.Collectors.joining(","))));
@@ -685,12 +690,10 @@ public class DeliveryService {
         UUID inventoryAccount = requiredAccounts.require(delivery.getOrganizationId(), AccountRole.INVENTORY);
 
         List<JournalLineCommand> lines = List.of(
-                new JournalLineCommand(cogsAccount, total, BigDecimal.ZERO, null, null, null,
-                        null, null, "Delivery " + delivery.getDeliveryNo()),
-                new JournalLineCommand(inventoryAccount, BigDecimal.ZERO, total, null, null, null,
-                        null, null, "Delivery " + delivery.getDeliveryNo()));
+                new JournalLineCommand(cogsAccount, total, BigDecimal.ZERO, null, null, null, null, "Delivery " + delivery.getDeliveryNo()),
+                new JournalLineCommand(inventoryAccount, BigDecimal.ZERO, total, null, null, null, null, "Delivery " + delivery.getDeliveryNo()));
 
-        posting.post(new JournalCommand(delivery.getOrganizationId(), delivery.getBranchId(),
+        posting.post(new JournalCommand(delivery.getOrganizationId(), delivery.getLocationId(), delivery.getOrgUnitId(),
                 delivery.getOccurredAt(), SourceDocType.DELIVERY, delivery.getId(),
                 "Delivery " + delivery.getDeliveryNo(), lines));
     }
@@ -701,16 +704,16 @@ public class DeliveryService {
     }
 
     /** Same READ-then-404 shape as {@code SalesOrderService.requireReadable}: confirmed to exist
-     *  only once the caller is known to hold {@code SALES.READ} at this delivery's warehouse (an
+     *  only once the caller is known to hold {@code SALES.READ} at this delivery's location (an
      *  organization grant covers it), so an out-of-scope id and a nonexistent one are
      *  indistinguishable (rule 16). */
     private Delivery requireReadable(UUID id) {
         Delivery delivery = deliveries.findById(id)
                 .orElseThrow(() -> DomainException.notFound(DELIVERY_NOT_FOUND, "delivery", id));
-        if (!authorization.has(SalesPermission.READ, ScopeRef.warehouse(delivery.getWarehouseId()))) {
+        if (!authorization.has(SalesPermission.READ, ScopeRef.location(delivery.getLocationId()))) {
             audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", id,
                     Map.of("permission", SalesPermission.READ.code(),
-                            "scopeType", "WAREHOUSE",
+                            "scopeType", "LOCATION",
                             "principal", authorization.current().id().toString()));
             throw DomainException.notFound(DELIVERY_NOT_FOUND, "delivery", id);
         }
@@ -731,8 +734,7 @@ public class DeliveryService {
     private List<DeliveryResponse> toResponses(List<Delivery> page) {
         SalesLabels.Request request = labels.request();
         for (Delivery delivery : page) {
-            request.branch(delivery.getBranchId()).warehouse(delivery.getWarehouseId())
-                    .customer(delivery.getCustomerId());
+            request.location(delivery.getLocationId()).customer(delivery.getCustomerId());
             delivery.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
@@ -783,9 +785,8 @@ public class DeliveryService {
                 .map(line -> toResponse(line, names, billing.billed(line))).toList();
         CustomerSummary customer = names.customer(delivery.getCustomerId());
         return new DeliveryResponse(delivery.getId(), delivery.getOrganizationId(),
-                delivery.getBranchId(), names.branch(delivery.getBranchId()).code(),
-                delivery.getWarehouseId(), names.warehouse(delivery.getWarehouseId()).code(),
-                delivery.getCustomerId(), customer.code(), customer.name(),
+                delivery.getLocationId(), names.location(delivery.getLocationId()).code(),
+                delivery.getOrgUnitId(), delivery.getCustomerId(), customer.code(), customer.name(),
                 delivery.getSalesOrderId(), delivery.getDeliveryNo(), delivery.getReversalOfId(),
                 delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(),
                 billing.statusOf(delivery), lines);

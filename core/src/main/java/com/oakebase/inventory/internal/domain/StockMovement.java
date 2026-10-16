@@ -42,7 +42,7 @@ public class StockMovement {
     /** ADJUSTMENT_OUT-only reasons. Mirrors the database's stock_movement_reason_code_valid CHECK. */
     private static final Set<AdjustmentReason> OUT_REASONS = Set.of(
             AdjustmentReason.WASTAGE, AdjustmentReason.DAMAGE, AdjustmentReason.PROCESS_LOSS,
-            AdjustmentReason.EXPIRY, AdjustmentReason.THEFT,
+            AdjustmentReason.EXPIRY, AdjustmentReason.THEFT, AdjustmentReason.TRANSIT_LOSS,
             AdjustmentReason.RECOUNT, AdjustmentReason.OTHER);
 
     /** ADJUSTMENT_IN-only reasons. */
@@ -55,8 +55,15 @@ public class StockMovement {
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "warehouse_id", nullable = false, updatable = false)
-    private UUID warehouseId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
+
+    /**
+     * The org unit that answered for the location when this was posted - stamped, never looked up later
+     * (rule 19). Append-only rows cannot be given a dimension afterwards, which is why it is here from the start.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "product_id", nullable = false, updatable = false)
     private UUID productId;
@@ -110,12 +117,13 @@ public class StockMovement {
     protected StockMovement() {
     }
 
-    private StockMovement(UUID warehouseId, UUID productId, UUID batchId, BigDecimal quantity,
+    private StockMovement(UUID locationId, UUID orgUnitId, UUID productId, UUID batchId, BigDecimal quantity,
                           BigDecimal unitCost, MovementType movementType,
                           AdjustmentReason reasonCode, String reasonDetail,
                           String sourceDocType, UUID sourceDocId, Instant occurredAt,
                           UUID createdBy) {
-        this.warehouseId = Objects.requireNonNull(warehouseId, "warehouseId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.productId = Objects.requireNonNull(productId, "productId");
         this.batchId = Objects.requireNonNull(batchId, "batchId");
         this.quantity = requireSignMatchesType(
@@ -131,6 +139,7 @@ public class StockMovement {
     }
 
     /**
+     * @param orgUnitId  the location's effective org unit at posting time, or {@code null}
      * @param batchId    the resolved nil-uuid sentinel for an untracked product — never
      *                   {@code null}; resolving a caller's {@code null} into that sentinel is the
      *                   service's job, not this constructor's, so this class stays free of the
@@ -142,12 +151,12 @@ public class StockMovement {
      * @param createdBy  the authenticated principal id, or {@code null} for a movement posted by a
      *                   context with no principal (a scheduled job — none exist yet).
      */
-    public static StockMovement post(UUID warehouseId, UUID productId, UUID batchId,
+    public static StockMovement post(UUID locationId, UUID orgUnitId, UUID productId, UUID batchId,
                                      BigDecimal quantity, BigDecimal unitCost,
                                      MovementType movementType, AdjustmentReason reasonCode,
                                      String reasonDetail, String sourceDocType, UUID sourceDocId,
                                      Instant occurredAt, UUID createdBy) {
-        return new StockMovement(warehouseId, productId, batchId, quantity, unitCost, movementType,
+        return new StockMovement(locationId, orgUnitId, productId, batchId, quantity, unitCost, movementType,
                 reasonCode, reasonDetail, sourceDocType, sourceDocId, occurredAt, createdBy);
     }
 
@@ -194,8 +203,13 @@ public class StockMovement {
         return id;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    /** {@code null} when the location had no org unit at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
+    }
+
+    public UUID getLocationId() {
+        return locationId;
     }
 
     public UUID getProductId() {

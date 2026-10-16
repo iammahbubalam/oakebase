@@ -19,7 +19,7 @@ import java.util.UUID;
  * @param newCustomer    set instead of {@code customerId} for a buyer named at the counter (plan 16).
  */
 public record QuickSaleCommand(
-        UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId,
+        UUID organizationId, UUID locationId, UUID customerId,
         NewCustomerCommand newCustomer, UUID sourceTemplateId,
         Instant occurredAt, String memo, List<QuickSaleLineCommand> lines,
         BigDecimal amountPaidNow, PaymentMethod paymentMethod, String reference) {

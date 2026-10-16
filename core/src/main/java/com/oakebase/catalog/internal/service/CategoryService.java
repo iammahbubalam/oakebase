@@ -30,7 +30,7 @@ import static com.oakebase.catalog.internal.error.CatalogError.CATEGORY_NOT_FOUN
 import static com.oakebase.catalog.internal.error.CatalogError.CATEGORY_ORGANIZATION_INACTIVE;
 
 /**
- * The transaction boundary for categories. Same shape as {@code BranchService} — organization-
+ * The transaction boundary for categories. Same shape as {@code LocationService} — organization-
  * scoped master data, no children of its own to guard on archive.
  */
 @Service
@@ -132,7 +132,7 @@ public class CategoryService {
 
     /**
      * Every category here shares one scope — its organization — so there is no partial-visibility
-     * case the way {@code BranchService.listFor} has across individual branches: the caller either
+     * case the way {@code LocationService.listFor} has across individual locations: the caller either
      * holds {@code CATEGORY_READ} at this organization, or does not. Empty, not a thrown 403 — a
      * list endpoint answering "nothing" is indistinguishable from "nothing exists yet", which is
      * the same reasoning as a 404 on a direct read (rule 16).

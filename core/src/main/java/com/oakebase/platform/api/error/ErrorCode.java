@@ -16,7 +16,7 @@ package com.oakebase.platform.api.error;
  */
 public interface ErrorCode {
 
-    /** For example {@code BRANCH.CODE_TAKEN}. Must be {@code MODULE.CONDITION}, upper case. */
+    /** For example {@code LOCATION.CODE_TAKEN}. Must be {@code MODULE.CONDITION}, upper case. */
     String code();
 
     /** The semantic category. The web layer alone turns this into a status. */

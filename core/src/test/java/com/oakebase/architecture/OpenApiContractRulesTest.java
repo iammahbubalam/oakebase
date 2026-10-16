@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -45,6 +46,23 @@ class OpenApiContractRulesTest {
 
     private static final String ETAG = "com.oakebase.platform.api.web.ETag";
     private static final String IDEMPOTENCY_KEY = "com.oakebase.platform.api.web.IdempotencyKey";
+
+    @Test
+    @DisplayName("no two request or response records share a simple name — the OpenAPI document keys schemas by it, "
+            + "and a nested Line next to another nested Line silently becomes one schema")
+    void schemaNamesAreUnique() {
+        Map<String, List<String>> bySimpleName = new java.util.TreeMap<>();
+        CLASSES.stream()
+                .filter(c -> c.isRecord() && (c.getPackageName().contains(".web.request")
+                        || c.getPackageName().contains(".web.view") || c.getPackageName().contains(".web.response")
+                        || c.getPackageName().endsWith(".api.view")))
+                .forEach(c -> bySimpleName.computeIfAbsent(c.getSimpleName(), _ -> new ArrayList<>()).add(c.getName()));
+        assertThat(bySimpleName).as("records found").hasSizeGreaterThan(150);
+        Map<String, List<String>> clashes = bySimpleName.entrySet().stream()
+                .filter(e -> e.getValue().size() > 1)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        assertThat(clashes).as("rename one of each pair (e.g. DispatchLineItemRequest, not a nested Line)").isEmpty();
+    }
 
     @Test
     @DisplayName("a request record's helper methods are @JsonIgnore'd — else they become properties the server refuses (F-007)")

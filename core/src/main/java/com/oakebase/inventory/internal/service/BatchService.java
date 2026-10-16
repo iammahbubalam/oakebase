@@ -37,8 +37,8 @@ import static com.oakebase.inventory.internal.error.InventoryError.PRODUCT_INACT
 
 /**
  * The transaction boundary for batches. Separate from {@link InventoryService} — a batch has no
- * warehouse of its own, only a product, so its authorization resolves indirectly through
- * {@code ProductQuery.organizationOf} rather than the {@code WAREHOUSE} scope every stock command
+ * location of its own, only a product, so its authorization resolves indirectly through
+ * {@code ProductQuery.organizationOf} rather than the {@code LOCATION} scope every stock command
  * uses. Plan 09's "Permissions": {@code INVENTORY.ADJUST} covers batch create/block/activate too,
  * the same "managing a sub-resource falls under the one permission that manages its parent"
  * reasoning {@code catalog}/{@code supplier}/{@code customer} already use.
@@ -121,7 +121,7 @@ public class BatchService implements BatchQuery, BatchCommand {
                         "product " + command.productId() + " does not exist or is archived",
                         Map.of("productId", command.productId().toString())));
         // No existing resource to hide behind a 404 yet — a direct require, same as
-        // WarehouseService.create's WAREHOUSE_MANAGE check at organization scope.
+        // LocationService.create's LOCATION_MANAGE check at organization scope.
         authorization.require(InventoryPermission.ADJUST, ScopeRef.organization(organizationId));
         requireBatchNoAvailable(command.productId(), command.batchNo());
 

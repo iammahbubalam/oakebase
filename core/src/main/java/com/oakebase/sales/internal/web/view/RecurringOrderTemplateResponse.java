@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record RecurringOrderTemplateResponse(
-        UUID id, UUID organizationId, UUID branchId, Code branchCode, UUID warehouseId, Code warehouseCode,
+        UUID id, UUID organizationId, UUID locationId, Code locationCode,
         UUID customerId, Code customerCode, String customerName,
         int everyNWeeks, LocalDate startsOn, @Nullable LocalDate endsOn, RecurringOrderTemplateStatus status,
         @Nullable String memo, List<DeliverySlotResponse> slots, Instant createdAt, Instant updatedAt,

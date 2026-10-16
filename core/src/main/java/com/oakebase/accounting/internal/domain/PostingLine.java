@@ -17,7 +17,8 @@ public record PostingLine(
         UUID customerId,
         UUID supplierId,
         UUID projectId,
-        UUID costCenterId,
+        UUID locationId,
+        UUID orgUnitId,
         Map<String, Object> dimensions,
         String description) {
 }

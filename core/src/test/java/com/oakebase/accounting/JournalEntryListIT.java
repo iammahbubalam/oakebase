@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Core plan 18e-3: the journal can be listed — newest first, filtered by source document type, by
- * account (entries with a line on it), by branch and by time, each line naming its account. Entries
+ * account (entries with a line on it), by location and by time, each line naming its account. Entries
  * are seeded with raw SQL (two lines inserted in one statement, as the balance trigger requires),
  * so the list is read against rows the posting code did not write.
  */
@@ -55,13 +55,13 @@ class JournalEntryListIT extends AbstractIntegrationTest {
     private String bearer;
     private UUID organization;
     private UUID period;
-    private UUID branch;
+    private UUID location;
     private UUID bank;
     private UUID cash;
     private UUID revenue;
     private UUID invoiceEntry;
     private UUID manualEntry;
-    private UUID branchEntry;
+    private UUID locationEntry;
     private UUID receiptEntry;
     private final Instant base = Instant.parse("2026-08-01T10:00:00Z");
 
@@ -73,8 +73,7 @@ class JournalEntryListIT extends AbstractIntegrationTest {
     void seed() {
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
         organization = TestIdentities.organization(jdbc, "JRN");
-        branch = jdbc.queryForObject("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, 'HQ', 'HQ') RETURNING id",
-                UUID.class, organization);
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, "HQ", "HQ", null, false);
         UUID year = jdbc.queryForObject("""
                 INSERT INTO accounting.fiscal_year (organization_id, label, starts_on, ends_on)
                 VALUES (?, '2026-2027', DATE '2026-07-01', DATE '2027-06-30') RETURNING id
@@ -89,7 +88,7 @@ class JournalEntryListIT extends AbstractIntegrationTest {
 
         invoiceEntry = post("SALES_INVOICE", null, bank, revenue, 0);
         manualEntry = post("MANUAL", null, cash, revenue, 1);
-        branchEntry = post("MANUAL", branch, bank, cash, 2);
+        locationEntry = post("MANUAL", location, bank, cash, 2);
         receiptEntry = post("RECEIPT", null, cash, bank, 3);
     }
 
@@ -101,23 +100,24 @@ class JournalEntryListIT extends AbstractIntegrationTest {
     }
 
     /** A balanced two-line entry, {@code hours} after {@link #base}: debit {@code dr}, credit {@code cr}. */
-    private UUID post(String docType, UUID entryBranch, UUID dr, UUID cr, int hours) {
+    private UUID post(String docType, UUID lineLocation, UUID dr, UUID cr, int hours) {
+        // The location is a stamp on each line (core plan 25), not on the entry.
         return jdbc.queryForObject("""
                 WITH e AS (
                     INSERT INTO accounting.journal_entry
-                        (entry_no, organization_id, branch_id, fiscal_period_id, occurred_at, source_doc_type, source_doc_id)
-                    VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+                        (entry_no, organization_id, fiscal_period_id, occurred_at, source_doc_type, source_doc_id)
+                    VALUES (?, ?, ?, ?, ?, ?) RETURNING id
                 ), l AS (
-                    INSERT INTO accounting.journal_line (journal_entry_id, line_no, account_id, debit, credit)
-                    SELECT e.id, x.line_no, x.account_id, x.debit, x.credit
+                    INSERT INTO accounting.journal_line (journal_entry_id, line_no, account_id, debit, credit, location_id)
+                    SELECT e.id, x.line_no, x.account_id, x.debit, x.credit, ?::uuid
                     FROM e, (VALUES (1, ?::uuid, 100::numeric, 0::numeric), (2, ?::uuid, 0::numeric, 100::numeric))
                         AS x(line_no, account_id, debit, credit)
                     RETURNING 1
                 )
                 SELECT id FROM e
-                """, UUID.class, unique("JE"), organization, entryBranch, period,
+                """, UUID.class, unique("JE"), organization, period,
                 Timestamp.from(base.plusSeconds(hours * 3600L)), docType,
-                "MANUAL".equals(docType) ? null : UUID.randomUUID(), dr, cr);
+                "MANUAL".equals(docType) ? null : UUID.randomUUID(), lineLocation, dr, cr);
     }
 
     private JsonNode list(String bearerToken, String... params) throws Exception {
@@ -152,7 +152,7 @@ class JournalEntryListIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("walks every entry newest first across pages, each line naming its account")
     void walksNewestFirstWithAccountNames() throws Exception {
-        assertThat(walk()).containsExactly(receiptEntry.toString(), branchEntry.toString(), manualEntry.toString(),
+        assertThat(walk()).containsExactly(receiptEntry.toString(), locationEntry.toString(), manualEntry.toString(),
                 invoiceEntry.toString());
 
         JsonNode newest = list(bearer, "organizationId", organization.toString(), "limit", "1").get("items").get(0);
@@ -162,16 +162,16 @@ class JournalEntryListIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("filters combine: source document type, account, branch and an inclusive time window")
+    @DisplayName("filters combine: source document type, account, location and an inclusive time window")
     void filters() throws Exception {
-        assertThat(walk("sourceDocType", "MANUAL")).containsExactly(branchEntry.toString(), manualEntry.toString());
-        // Entries with a line on Bank: the invoice (debit), the branch entry (debit), the receipt (credit).
+        assertThat(walk("sourceDocType", "MANUAL")).containsExactly(locationEntry.toString(), manualEntry.toString());
+        // Entries with a line on Bank: the invoice (debit), the location entry (debit), the receipt (credit).
         assertThat(walk("accountId", bank.toString()))
-                .containsExactly(receiptEntry.toString(), branchEntry.toString(), invoiceEntry.toString());
-        assertThat(walk("branchId", branch.toString())).containsExactly(branchEntry.toString());
+                .containsExactly(receiptEntry.toString(), locationEntry.toString(), invoiceEntry.toString());
+        assertThat(walk("locationId", location.toString())).containsExactly(locationEntry.toString());
         String second = base.plusSeconds(3600).toString();
         assertThat(walk("from", second, "to", second)).containsExactly(manualEntry.toString());
-        assertThat(walk("sourceDocType", "MANUAL", "accountId", bank.toString())).containsExactly(branchEntry.toString());
+        assertThat(walk("sourceDocType", "MANUAL", "accountId", bank.toString())).containsExactly(locationEntry.toString());
     }
 
     @Test

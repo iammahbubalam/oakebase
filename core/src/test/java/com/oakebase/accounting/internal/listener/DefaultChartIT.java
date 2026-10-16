@@ -131,21 +131,16 @@ class DefaultChartIT extends AbstractIntegrationTest {
     @DisplayName("a quick sale posts straight away in a company created a moment ago — no setup step")
     void firstSalePostsWithoutSetup() throws Exception {
         UUID organization = createOrganizationOverHttp();
-        UUID branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ') RETURNING id
-                """, UUID.class, organization, unique("BR"));
-        UUID warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main') RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        UUID location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
         UUID uom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id",
                 UUID.class, unique("L"));
         UUID product = jdbc.queryForObject("""
                 INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?) RETURNING id
                 """, UUID.class, organization, unique("MILK"), uom);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 100, 50.0000)
-                """, warehouse, product);
+                """, location, product);
         UUID customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Walk-in') RETURNING id
                 """, UUID.class, organization, unique("CUST"));
@@ -155,11 +150,11 @@ class DefaultChartIT extends AbstractIntegrationTest {
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                                  "occurredAt":"%s",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":75.0000}],
                                  "amountPaidNow":375.0000,"paymentMethod":"CASH"}
-                                """.formatted(organization, branch, warehouse, customer, Instant.now().minusSeconds(60),
+                                """.formatted(organization, location, customer, Instant.now().minusSeconds(60),
                                 product, uom)))
                 .andReturn();
         assertThat(sale.getResponse().getStatus()).as(sale.getResponse().getContentAsString()).isEqualTo(201);

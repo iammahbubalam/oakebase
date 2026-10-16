@@ -1,5 +1,6 @@
 package com.oakebase.platform.api.security;
 
+import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -67,6 +68,22 @@ public record CurrentUser(
                 .filter(grant -> grant.isFor(permission))
                 .anyMatch(grant -> grant.scope().equals(target)
                         || (ancestors != null && ancestors.contains(grant.scope())));
+    }
+
+    /**
+     * The scopes at which this caller holds <em>any</em> of the permissions — the input a list needs to
+     * ask {@code LocationReachQuery} "which locations can this caller see?" in one query instead of one
+     * authorization check per row.
+     *
+     * <p>Pure, like {@link #holds}: no repository, so the super-admin bypass is deliberately not applied
+     * here — the caller handles {@link #superAdmin()} before asking.
+     */
+    public Set<ScopeRef> scopesHolding(Collection<? extends Permission> anyOf) {
+        Objects.requireNonNull(anyOf, "permissions");
+        return grants.stream()
+                .filter(grant -> anyOf.stream().anyMatch(grant::isFor))
+                .map(Grant::scope)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** Every distinct permission code held, in any scope. Used by {@code /me} to drive the UI. */

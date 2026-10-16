@@ -13,8 +13,7 @@ import java.util.UUID;
 
 public record RecordDirectPurchaseRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
-        @NotNull UUID warehouseId,
+        @NotNull UUID locationId,
         @NotNull UUID supplierId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
@@ -26,7 +25,7 @@ public record RecordDirectPurchaseRequest(
                         line.quantity(), line.unitCost(), line.batchNo(), line.manufacturedOn(),
                         line.expiresOn()))
                 .toList();
-        return new RecordDirectPurchaseCommand(organizationId, branchId, warehouseId, supplierId,
+        return new RecordDirectPurchaseCommand(organizationId, locationId, supplierId,
                 occurredAt, memo, lineCommands);
     }
 }

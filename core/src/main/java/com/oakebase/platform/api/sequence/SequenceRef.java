@@ -6,10 +6,8 @@ import java.util.UUID;
 /**
  * Identifies one counter in {@code platform.document_sequence}.
  *
- * <p>{@code scopeId} is stored in the table's {@code branch_id} column, but it is a <em>scope</em>
- * id, not strictly a branch: a document that has no branch (an org-level journal entry, say) keys
- * its counter on the organization id. The column keeps its name for now — renaming it is a
- * cosmetic follow-up.
+ * <p>{@code scopeId} is stored in the table's {@code scope_id} column. Every document type keys its
+ * counter on the organization id today, so numbers run per organization, not per location.
  *
  * <p>{@code periodKey} is a plain string — a fiscal-year label like {@code "2026-2027"}, or
  * {@code "ALL"} for a series that never resets. {@code prefix} is prepended verbatim to the

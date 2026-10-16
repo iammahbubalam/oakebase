@@ -114,7 +114,6 @@ CREATE TABLE platform.audit_log
     action         varchar(100) NOT NULL,
     entity_type    varchar(100) NOT NULL,
     entity_id      uuid,
-    branch_id      uuid,
     before_state   jsonb,
     after_state    jsonb,
     reason         text,
@@ -132,7 +131,7 @@ EXECUTE FUNCTION platform.forbid_mutation();
 
 -- ---------------------------------------------------------------- document numbering
 --
--- One counter per branch, series and period. Incremented under SELECT ... FOR UPDATE inside
+-- One counter per scope (the organization, for every document type today), series and period. Incremented under SELECT ... FOR UPDATE inside
 -- the document transaction, which serialises document creation within a series — a deliberate
 -- trade, because gapless numbering may be a statutory requirement. Spec §14.3, open question Q-1.
 --
@@ -141,13 +140,13 @@ EXECUTE FUNCTION platform.forbid_mutation();
 
 CREATE TABLE platform.document_sequence
 (
-    branch_id  uuid        NOT NULL,
+    scope_id   uuid        NOT NULL,
     series     varchar(50) NOT NULL,
     period_key varchar(20) NOT NULL DEFAULT 'ALL',
     prefix     varchar(20) NOT NULL DEFAULT '',
     next_value bigint      NOT NULL DEFAULT 1,
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT document_sequence_pk PRIMARY KEY (branch_id, series, period_key),
+    CONSTRAINT document_sequence_pk PRIMARY KEY (scope_id, series, period_key),
     CONSTRAINT document_sequence_next_value_positive CHECK (next_value > 0)
 );

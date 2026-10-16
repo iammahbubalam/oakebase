@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /** @param dueDate {@code null} derives it from {@code SupplierView.paymentTermsDays}. */
 public record RecordSupplierInvoiceCommand(
-        UUID organizationId, UUID branchId, UUID supplierId, String supplierInvoiceNo,
+        UUID organizationId, UUID supplierId, String supplierInvoiceNo,
         LocalDate invoiceDate, LocalDate dueDate, Instant occurredAt, String memo,
         List<SupplierInvoiceLineCommand> lines) {
 }

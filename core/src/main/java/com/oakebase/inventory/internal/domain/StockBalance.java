@@ -18,7 +18,7 @@ import java.util.UUID;
 import static com.oakebase.inventory.internal.error.InventoryError.INSUFFICIENT_STOCK;
 
 /**
- * The current on-hand quantity for one (warehouse, product, batch) — a cache the ledger can
+ * The current on-hand quantity for one (location, product, batch) — a cache the ledger can
  * always rebuild (spec §8.2, test 2), never itself the source of truth. Not master data: no code,
  * no status, no archive/activate. {@code @Version} only, for the concurrency mechanism spec §14.2
  * names.
@@ -38,8 +38,8 @@ public class StockBalance {
     private static final int COST_SCALE = 4;
 
     @Id
-    @Column(name = "warehouse_id", updatable = false)
-    private UUID warehouseId;
+    @Column(name = "location_id", updatable = false)
+    private UUID locationId;
 
     @Id
     @Column(name = "product_id", updatable = false)
@@ -69,15 +69,15 @@ public class StockBalance {
     protected StockBalance() {
     }
 
-    private StockBalance(UUID warehouseId, UUID productId, UUID batchId) {
-        this.warehouseId = warehouseId;
+    private StockBalance(UUID locationId, UUID productId, UUID batchId) {
+        this.locationId = locationId;
         this.productId = productId;
         this.batchId = batchId;
     }
 
     /** A zero balance, the row created lazily the first time a movement touches this triple. */
-    public static StockBalance zero(UUID warehouseId, UUID productId, UUID batchId) {
-        return new StockBalance(warehouseId, productId, batchId);
+    public static StockBalance zero(UUID locationId, UUID productId, UUID batchId) {
+        return new StockBalance(locationId, productId, batchId);
     }
 
     /**
@@ -92,7 +92,7 @@ public class StockBalance {
         // new_avg = (existing_qty * existing_avg + received_qty * received_cost) / new_qty.
         // newQty is positive here because quantity > 0 always (a receipt never decreases on-hand),
         // so existingQty + quantity > existingQty >= any negative floor — the only way this
-        // denominator is <= 0 is existingQty was already negative (a negative-stock warehouse) by
+        // denominator is <= 0 is existingQty was already negative (a negative-stock location) by
         // more than this receipt covers, an edge case defended by falling back to the received
         // cost outright rather than dividing by a non-positive number.
         if (newQty.signum() <= 0) {
@@ -124,7 +124,7 @@ public class StockBalance {
      * <p>To draw down this row's own reservation instead — where dipping below the reserved amount
      * is exactly the point — use {@link #consumeReservation}, not this method.
      *
-     * @param allowNegative this warehouse's policy, read by the caller from {@code organization}
+     * @param allowNegative this location's policy, read by the caller from {@code organization}
      * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
      *                          below what's reserved, or (with nothing reserved) below zero while
      *                          the policy denies it — either way, details carry
@@ -150,7 +150,7 @@ public class StockBalance {
      * disagree with the shelf; neither takes goods from another order, because the goods are not
      * there. Reservations are left untouched, so on-hand may end below reserved; the order holding
      * them finds out at delivery ({@link #consumeReservation}). Going below <em>zero</em> still
-     * follows the warehouse's policy.
+     * follows the location's policy.
      *
      * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
      *                          below zero while the policy denies it
@@ -203,7 +203,7 @@ public class StockBalance {
      * for exactly this by {@link #addReservation}. The negative-stock policy does: since plan 17 an
      * {@link #issueBelowReserved} can leave on-hand below what's reserved, so a held quantity is no longer
      * proof the goods are still there. Without this check, delivering a full hold after a loss
-     * would silently drive a deny-negative warehouse below zero.
+     * would silently drive a deny-negative location below zero.
      *
      * @throws DomainException {@code INVENTORY.INSUFFICIENT_STOCK} if this would drive on-hand
      *                          below zero while the policy denies it
@@ -217,8 +217,8 @@ public class StockBalance {
         quantityOnHand = newQty;
     }
 
-    public UUID getWarehouseId() {
-        return warehouseId;
+    public UUID getLocationId() {
+        return locationId;
     }
 
     public UUID getProductId() {

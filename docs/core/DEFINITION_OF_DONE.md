@@ -43,6 +43,7 @@ is the whole contract:
 | `internal/error` | the module's `ErrorCode` enum — **exactly one file** | a second error enum anywhere else |
 | `internal/permission` | one `Permission` enum + one `@Component` `PermissionCatalog` | permission checks themselves |
 | `internal/persistence` | Spring Data repository interfaces | business rules; `@Transactional` |
+| `internal/guard` | this module's implementations of `platform/api/guard` contracts — read-only answers about its own data (guide §2.6) | writes; `@Transactional`; authorization |
 | `internal/security` | this module's implementations of `platform/api/security` contracts | `@Transactional` — delegate to a service instead |
 | `internal/service` | application services — **the transaction boundary**, one command/method/transaction | SPI adapters; utilities; policy classes |
 | `internal/service/command` | command records — the input side of a service method | view/response shapes |
@@ -182,7 +183,7 @@ and the write?** Then answer it with a mechanism, not a hope.
       unbounded — spec §13.1).
 - [ ] No `SELECT *`-shaped over-fetch: projections/`@Query` for a single column a hot path needs
       (`findOrganizationIdById`, not loading the whole aggregate to read one field), the same
-      pattern `WarehouseRepository`/`ProductRepository` already use.
+      pattern `LocationRepository`/`ProductRepository` already use.
 - [ ] No blocking call inside a loop that could be a single batched query or a single `IN (...)`.
 - [ ] Nothing in this module runs a full-table scan on a table that will grow — checked against the
       migration's own index list, not assumed safe because it works on an empty dev database.

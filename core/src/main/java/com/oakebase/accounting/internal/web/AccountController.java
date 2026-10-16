@@ -19,7 +19,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.UUID;
 
-/** HTTP for the chart of accounts. Conventions as in {@code WarehouseController}. */
+/** HTTP for the chart of accounts. Conventions as in {@code LocationController}. */
 @RestController
 @RequestMapping("/api/v1/accounts")
 class AccountController {

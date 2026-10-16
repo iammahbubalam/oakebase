@@ -7,13 +7,13 @@ import java.util.UUID;
 
 /**
  * A posted journal entry and its lines, as seen from outside the module. No {@code version} — the
- * entry is append-only and never changes, so there is nothing to lock against.
+ * entry is append-only and never changes, so there is nothing to lock against. Location and org unit
+ * are on the lines, not here: they are the dimensions profit and cost are summed by (core plan 25).
  */
 public record JournalEntryView(
         UUID id,
         String entryNo,
         UUID organizationId,
-        @Nullable UUID branchId,
         UUID fiscalPeriodId,
         Instant occurredAt,
         String sourceDocType,

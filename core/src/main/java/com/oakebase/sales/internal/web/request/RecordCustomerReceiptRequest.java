@@ -14,7 +14,7 @@ import java.util.UUID;
 
 public record RecordCustomerReceiptRequest(
         @NotNull UUID organizationId,
-        @NotNull UUID branchId,
+        @NotNull UUID locationId,
         @NotNull UUID customerId,
         @NotNull @Positive @Digits(integer = 15, fraction = 4) BigDecimal amount,
         @NotNull PaymentMethod paymentMethod,
@@ -25,7 +25,7 @@ public record RecordCustomerReceiptRequest(
         @NotNull UUID paidDocumentId) {
 
     public RecordCustomerReceiptCommand toCommand() {
-        return new RecordCustomerReceiptCommand(organizationId, branchId, customerId, amount,
+        return new RecordCustomerReceiptCommand(organizationId, locationId, customerId, amount,
                 paymentMethod, reference, occurredAt, memo, paidDocumentType, paidDocumentId);
     }
 }

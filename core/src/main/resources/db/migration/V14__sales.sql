@@ -17,8 +17,12 @@ CREATE TABLE sales.sales_order
 (
     id                 uuid PRIMARY KEY     DEFAULT uuidv7(),
     organization_id    uuid          NOT NULL,
-    branch_id          uuid          NOT NULL,
-    warehouse_id       uuid          NOT NULL,
+    -- The selling location - the place a sale is made, and the place the stock comes out of (core plans
+    -- 23 and 25). A sale names nothing else.
+    location_id        uuid          NOT NULL,
+    -- The org unit that answered for location_id when this was recorded: stamped, never looked up
+    -- (core plan 25, rule 19). Plain uuid, nullable - a location nobody runs has none.
+    org_unit_id        uuid,
     customer_id        uuid          NOT NULL,
     source_template_id uuid,
     -- The delivery date a draft prepared from source_template_id is for (plan 16); null otherwise.
@@ -41,8 +45,9 @@ CREATE TABLE sales.sales_order
     -- No currency_code: multi-currency is out of scope project-wide (CLAUDE.md).
 );
 
-CREATE INDEX sales_order_org_occurred_idx
-    ON sales.sales_order (organization_id, occurred_at DESC, id DESC);
+-- The archive guard asks "any open order at this location?" (core plan 25). The org-wide list index lives in V15.
+CREATE INDEX sales_order_open_location_idx
+    ON sales.sales_order (location_id) WHERE status IN ('DRAFT', 'CONFIRMED', 'PARTIALLY_DELIVERED');
 CREATE INDEX sales_order_org_status_occurred_idx
     ON sales.sales_order (organization_id, status, occurred_at DESC, id DESC);
 CREATE INDEX sales_order_customer_idx ON sales.sales_order (customer_id);
@@ -105,8 +110,10 @@ CREATE TABLE sales.delivery
 (
     id              uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id uuid        NOT NULL,
-    branch_id       uuid        NOT NULL,
-    warehouse_id    uuid        NOT NULL,
+    location_id     uuid        NOT NULL,   -- the order's location; the stock left from here
+    -- The org unit that answered for location_id when this was recorded: stamped, never looked up
+    -- (core plan 25, rule 19). Plain uuid, nullable - a location nobody runs has none.
+    org_unit_id     uuid,
     -- Derived from sales_order.customer_id by the service, not accepted from the caller — a
     -- delivery header must not be able to disagree with its own order about who it's for.
     customer_id     uuid        NOT NULL,
@@ -186,7 +193,10 @@ CREATE TABLE sales.sales_invoice
 (
     id              uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id uuid        NOT NULL,
-    branch_id       uuid        NOT NULL,
+    location_id     uuid        NOT NULL,
+    -- The org unit that answered for location_id when this was recorded: stamped, never looked up
+    -- (core plan 25, rule 19). Plain uuid, nullable - a location nobody runs has none.
+    org_unit_id     uuid,
     customer_id     uuid        NOT NULL,
     invoice_no      varchar(30) NOT NULL,
     occurred_at     timestamptz NOT NULL,
@@ -237,7 +247,10 @@ CREATE TABLE sales.customer_receipt
 (
     id              uuid PRIMARY KEY DEFAULT uuidv7(),
     organization_id uuid           NOT NULL,
-    branch_id       uuid           NOT NULL,
+    location_id     uuid           NOT NULL,
+    -- The org unit that answered for location_id when this was recorded: stamped, never looked up
+    -- (core plan 25, rule 19). Plain uuid, nullable - a location nobody runs has none.
+    org_unit_id     uuid,
     customer_id     uuid           NOT NULL,
     receipt_no      varchar(30)    NOT NULL,
     amount          numeric(19, 4) NOT NULL,
@@ -270,8 +283,7 @@ CREATE TABLE sales.recurring_order_template
 (
     id              uuid PRIMARY KEY     DEFAULT uuidv7(),
     organization_id uuid          NOT NULL,
-    branch_id       uuid          NOT NULL,
-    warehouse_id    uuid          NOT NULL,
+    location_id     uuid          NOT NULL,
     customer_id     uuid          NOT NULL,
     -- 2 = every other week, counted in calendar weeks (Monday-based) from starts_on's week.
     -- Applies to DAILY and WEEKDAY slots; a day of the month or a date is already specific.

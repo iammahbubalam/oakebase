@@ -31,6 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * The spec's claims about presence and null, checked against what the server really sends (core
@@ -79,15 +80,18 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         // ---- a company created over HTTP: default chart and fiscal year, then one bare quick sale
         UUID org = uuid(call("post /api/v1/organizations", post("/api/v1/organizations"), """
                 {"code":"%s","name":"Truth Co"}""".formatted(unique("TRU"))), "id");
-        UUID branch = insert("INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')",
-                org, unique("BR"));
-        UUID warehouse = insert("INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')",
-                org, unique("WH"));
+        UUID location = TestIdentities.locationOf(jdbc, "STORE", org, unique("BR"), "HQ", null, false);
+        UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, unique("WH"), "Main", null, false);
+        UUID orgUnit = TestIdentities.orgUnit(jdbc, org, "OU", null);
+        UUID locationType = jdbc.queryForObject(
+                "SELECT id FROM organization.location_type WHERE code = 'STORE' AND organization_id IS NULL", UUID.class);
         UUID uom = insert("INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre')", unique("L"));
         UUID product = insert("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?)",
                 org, unique("MILK"), uom);
-        jdbc.update("INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
+        jdbc.update("INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
                 warehouse, product);
+        jdbc.update("INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost) VALUES (?, ?, 100, 50)",
+                location, product);
         UUID customer = insert("INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Walk-in')",
                 org, unique("CUST"));
         UUID supplier = insert("INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'Farm')",
@@ -104,19 +108,19 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
 
         JsonNode sale = call("post /api/v1/sales-orders/quick-sale", post("/api/v1/sales-orders/quick-sale")
                 .header("Idempotency-Key", UUID.randomUUID().toString()), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":2,"unitPrice":75.0000}]}"""
-                .formatted(org, branch, warehouse, customer, Instant.now().minusSeconds(60), product, uom));
+                .formatted(org, location, customer, Instant.now().minusSeconds(60), product, uom));
         JsonNode purchase = call("post /api/v1/direct-purchases", post("/api/v1/direct-purchases")
                 .header("Idempotency-Key", UUID.randomUUID().toString()), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s","occurredAt":"%s",
+                {"organizationId":"%s","locationId":"%s","supplierId":"%s","occurredAt":"%s",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":3,"unitCost":40.0000}]}"""
-                .formatted(org, branch, warehouse, supplier, Instant.now().minusSeconds(30), product, uom));
+                .formatted(org, warehouse, supplier, Instant.now().minusSeconds(30), product, uom));
         call("post /api/v1/supplier-payments", post("/api/v1/supplier-payments")
                 .header("Idempotency-Key", UUID.randomUUID().toString()), """
-                {"organizationId":"%s","branchId":"%s","supplierId":"%s","amount":50.0000,"paymentMethod":"CASH",
+                {"organizationId":"%s","supplierId":"%s","amount":50.0000,"paymentMethod":"CASH",
                  "occurredAt":"%s","paidDocumentType":"DIRECT_PURCHASE","paidDocumentId":"%s"}"""
-                .formatted(org, branch, supplier, Instant.now().minusSeconds(20), purchase.get("id").stringValue()));
+                .formatted(org, supplier, Instant.now().minusSeconds(20), purchase.get("id").stringValue()));
         UUID order = uuid(sale.get("order"), "id");
         UUID delivery = uuid(sale.get("delivery"), "id");
         UUID invoice = uuid(sale.get("invoice"), "id");
@@ -124,22 +128,32 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         // ---- plan 19b: an unpriced draft (lineTotal null), a warehouse-scoped assignment, a daily
         //      template (due today, nothing prepared yet: orderId null), a customer price
         UUID draft = insert("""
-                INSERT INTO sales.sales_order (organization_id, branch_id, warehouse_id, customer_id, order_no, occurred_at)
-                VALUES (?, ?, ?, ?, ?, now())""", org, branch, warehouse, customer, unique("SO-D"));
+                INSERT INTO sales.sales_order (organization_id, location_id, customer_id, order_no, occurred_at)
+                VALUES (?, ?, ?, ?, now())""", org, location, customer, unique("SO-D"));
         jdbc.update("""
                 INSERT INTO sales.sales_order_line (sales_order_id, line_no, product_id, uom_id, ordered_quantity, entered_quantity)
                 VALUES (?, 1, ?, ?, 1, 1)""", draft, product, uom);
         TestIdentities.assign(jdbc, user, TestIdentities.role(jdbc, "STK", "Storekeeper", org, "INVENTORY.READ"),
-                "WAREHOUSE", warehouse);
+                "LOCATION", warehouse);
         JsonNode template = call("post /api/v1/recurring-order-templates", post("/api/v1/recurring-order-templates"), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s","startsOn":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","startsOn":"%s",
                  "slots":[{"kind":"DAILY","productId":"%s","uomId":"%s","quantity":1}]}"""
-                .formatted(org, branch, warehouse, customer, java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")),
+                .formatted(org, location, customer, java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")),
                         product, uom));
         call("post /api/v1/customer-prices", post("/api/v1/customer-prices")
                 .header("Idempotency-Key", UUID.randomUUID().toString()), """
                 {"organizationId":"%s","customerId":"%s","productId":"%s","uomId":"%s","unitPrice":72.5000}"""
                 .formatted(org, customer, product, uom));
+
+        // ---- plan 25c: a stock transfer (a request, so nothing moves), and a location's inventory settings
+        JsonNode transfer = call("post /api/v1/stock-transfers", post("/api/v1/stock-transfers")
+                .header("Idempotency-Key", UUID.randomUUID().toString()), """
+                {"mode":"REQUEST","fromLocationId":"%s","toLocationId":"%s",
+                 "lines":[{"productId":"%s","quantity":5}]}"""
+                .formatted(warehouse, location, product));
+        call("put /api/v1/inventory/locations/{locationId}/settings",
+                put("/api/v1/inventory/locations/" + location + "/settings").header("If-Match", "\"0\""),
+                "{\"allowNegativeStock\":true}");
 
         // ---- every read, once
         Map<String, String> reads = new LinkedHashMap<>();
@@ -147,10 +161,17 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         reads.put("/api/v1/me/sessions", "/api/v1/me/sessions");
         reads.put("/api/v1/organizations", "/api/v1/organizations");
         reads.put("/api/v1/organizations/{id}", "/api/v1/organizations/" + org);
-        reads.put("/api/v1/organizations/{organizationId}/branches", "/api/v1/organizations/" + org + "/branches");
-        reads.put("/api/v1/branches/{id}", "/api/v1/branches/" + branch);
-        reads.put("/api/v1/organizations/{organizationId}/warehouses", "/api/v1/organizations/" + org + "/warehouses");
-        reads.put("/api/v1/warehouses/{id}", "/api/v1/warehouses/" + warehouse);
+        reads.put("/api/v1/organizations/{organizationId}/locations", "/api/v1/organizations/" + org + "/locations");
+        reads.put("/api/v1/locations/{id}", "/api/v1/locations/" + location);
+        reads.put("/api/v1/organizations/{organizationId}/org-units", "/api/v1/organizations/" + org + "/org-units");
+        reads.put("/api/v1/org-units/{id}", "/api/v1/org-units/" + orgUnit);
+        reads.put("/api/v1/organizations/{organizationId}/location-types", "/api/v1/organizations/" + org + "/location-types");
+        reads.put("/api/v1/location-types/{id}", "/api/v1/location-types/" + locationType);
+        reads.put("/api/v1/inventory/locations", "/api/v1/inventory/locations?organizationId=" + org);
+        reads.put("/api/v1/inventory/locations/{locationId}/settings", "/api/v1/inventory/locations/" + location + "/settings");
+        reads.put("/api/v1/inventory/availability", "/api/v1/inventory/availability?organizationId=" + org + "&productId=" + product);
+        reads.put("/api/v1/stock-transfers", "/api/v1/stock-transfers?organizationId=" + org);
+        reads.put("/api/v1/stock-transfers/{id}", "/api/v1/stock-transfers/" + transfer.get("id").stringValue());
         reads.put("/api/v1/products", "/api/v1/products?organizationId=" + org);
         reads.put("/api/v1/products/{id}", "/api/v1/products/" + product);
         reads.put("/api/v1/categories", "/api/v1/categories?organizationId=" + org);
@@ -163,9 +184,9 @@ class OpenApiTruthIT extends AbstractIntegrationTest {
         reads.put("/api/v1/suppliers/{id}", "/api/v1/suppliers/" + supplier);
         reads.put("/api/v1/inventory/batches", "/api/v1/inventory/batches?productId=" + product);
         reads.put("/api/v1/inventory/batches/{id}", "/api/v1/inventory/batches/" + batch);
-        reads.put("/api/v1/inventory/balances", "/api/v1/inventory/balances?warehouseId=" + warehouse + "&productId=" + product);
-        reads.put("/api/v1/inventory/movements", "/api/v1/inventory/movements?warehouseId=" + warehouse);
-        reads.put("/api/v1/inventory/reservations", "/api/v1/inventory/reservations?warehouseId=" + warehouse);
+        reads.put("/api/v1/inventory/balances", "/api/v1/inventory/balances?locationId=" + warehouse + "&productId=" + product);
+        reads.put("/api/v1/inventory/movements", "/api/v1/inventory/movements?locationId=" + warehouse);
+        reads.put("/api/v1/inventory/reservations", "/api/v1/inventory/reservations?locationId=" + warehouse);
         reads.put("/api/v1/accounts", "/api/v1/accounts?organizationId=" + org);
         reads.put("/api/v1/accounts/{id}", "/api/v1/accounts/" + account);
         reads.put("/api/v1/ledger/accounts/{accountId}/balance", "/api/v1/ledger/accounts/" + account + "/balance");

@@ -58,8 +58,7 @@ class DeliveryApiIT extends AbstractIntegrationTest {
 
     private String bearer;
     private UUID organization;
-    private UUID branch;
-    private UUID warehouse;
+    private UUID location;
     private UUID baseUom;
     private UUID product;
     private UUID customer;
@@ -77,15 +76,8 @@ class DeliveryApiIT extends AbstractIntegrationTest {
                 """, UUID.class, unique("DL"));
         bearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.superAdmin(jdbc));
 
-        branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
+        location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
 
-        warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
 
         baseUom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Litre') RETURNING id
@@ -97,9 +89,9 @@ class DeliveryApiIT extends AbstractIntegrationTest {
                 """, UUID.class, organization, unique("MILK"), baseUom);
 
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, 1000, 50.0000)
-                """, warehouse, product);
+                """, location, product);
 
         customer = jdbc.queryForObject("""
                 INSERT INTO customer.customer (organization_id, code, name) VALUES (?, ?, 'Shop A')
@@ -151,10 +143,10 @@ class DeliveryApiIT extends AbstractIntegrationTest {
     private JsonNode createAndConfirmOrder(UUID customerId, UUID productId, String quantity,
                                            String unitPrice) throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":%s,"unitPrice":%s}]}
-                """.formatted(organization, branch, warehouse, customerId, productId, baseUom,
+                """.formatted(organization, location, customerId, productId, baseUom,
                 quantity, unitPrice));
         assertThat(created.getResponse().getStatus()).isEqualTo(201);
         JsonNode order = body(created);
@@ -193,11 +185,11 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(cogsAccount, null)).isEqualByComparingTo("300.0000");
         assertThat(ledger.accountBalance(inventoryAccount, null)).isEqualByComparingTo("-300.0000");
         assertThat(jdbc.queryForObject(
-                "select quantity_on_hand from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("994");
+                "select quantity_on_hand from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("994");
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("4");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("4");
 
         JsonNode afterFirst = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(afterFirst.get("status").stringValue()).isEqualTo("PARTIALLY_DELIVERED");
@@ -210,8 +202,8 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         assertThat(ledger.accountBalance(cogsAccount, null)).isEqualByComparingTo("500.0000");
         assertThat(ledger.accountBalance(inventoryAccount, null)).isEqualByComparingTo("-500.0000");
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("0");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("0");
 
         JsonNode afterSecond = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(afterSecond.get("status").stringValue()).isEqualTo("DELIVERED");
@@ -237,8 +229,8 @@ class DeliveryApiIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from sales.delivery where sales_order_id = ?",
                 Integer.class, orderId)).isEqualTo(0);
         assertThat(jdbc.queryForObject(
-                "select quantity_reserved from inventory.stock_balance where warehouse_id = ? and product_id = ?",
-                BigDecimal.class, warehouse, product)).isEqualByComparingTo("10");
+                "select quantity_reserved from inventory.stock_balance where location_id = ? and product_id = ?",
+                BigDecimal.class, location, product)).isEqualByComparingTo("10");
         JsonNode reread = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
         assertThat(reread.get("status").stringValue()).isEqualTo("CONFIRMED");
     }
@@ -275,25 +267,27 @@ class DeliveryApiIT extends AbstractIntegrationTest {
                 VALUES (?, ?, 'Ghee', ?, true, 90) RETURNING id
                 """, UUID.class, organization, unique("GHEE"), baseUom);
 
+        // Relative to today: a reservation's hold lasts days, and FEFO skips a batch that expires inside it,
+        // so fixed calendar dates here turn this test red the day they come within reach.
         UUID earlyBatch = jdbc.queryForObject("""
                 INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on)
-                VALUES (?, ?, DATE '2026-08-01', DATE '2026-10-15') RETURNING id
+                VALUES (?, ?, CURRENT_DATE - 60, CURRENT_DATE + 30) RETURNING id
                 """, UUID.class, batchProduct, unique("LOT-EARLY"));
         UUID lateBatch = jdbc.queryForObject("""
                 INSERT INTO inventory.batch (product_id, batch_no, manufactured_on, expires_on)
-                VALUES (?, ?, DATE '2026-09-01', DATE '2026-12-31') RETURNING id
+                VALUES (?, ?, CURRENT_DATE - 30, CURRENT_DATE + 120) RETURNING id
                 """, UUID.class, batchProduct, unique("LOT-LATE"));
 
         // Early batch only has 5 on hand, at a different cost than the late one — proves both the
         // split itself and that each resulting DeliveryLine carries its own batch's own cost.
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, ?, 5, 200.0000)
-                """, warehouse, batchProduct, earlyBatch);
+                """, location, batchProduct, earlyBatch);
         jdbc.update("""
-                INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
+                INSERT INTO inventory.stock_balance (location_id, product_id, batch_id, quantity_on_hand, avg_unit_cost)
                 VALUES (?, ?, ?, 20, 220.0000)
-                """, warehouse, batchProduct, lateBatch);
+                """, location, batchProduct, lateBatch);
 
         // Requesting 8 must draw 5 from the early batch (FEFO) and 3 from the late one.
         JsonNode order = createAndConfirmOrder(customer, batchProduct, "8", "300.0000");
@@ -332,10 +326,10 @@ class DeliveryApiIT extends AbstractIntegrationTest {
     @DisplayName("delivering against an order still in DRAFT (never confirmed) is refused")
     void deliverAgainstUnconfirmedOrderRejected() throws Exception {
         MvcResult created = postJson(SALES_ORDERS, key(), """
-                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","customerId":"%s",
+                {"organizationId":"%s","locationId":"%s","customerId":"%s",
                  "occurredAt":"2026-09-22T09:00:00Z",
                  "lines":[{"productId":"%s","uomId":"%s","quantity":10,"unitPrice":70.0000}]}
-                """.formatted(organization, branch, warehouse, customer, product, baseUom));
+                """.formatted(organization, location, customer, product, baseUom));
         assertThat(created.getResponse().getStatus()).isEqualTo(201);
         JsonNode order = body(created);
         UUID orderId = UUID.fromString(order.get("id").stringValue());

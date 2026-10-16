@@ -21,21 +21,26 @@ public enum InventoryError implements ErrorCode {
     MOVEMENT_INVALID_TYPE_FOR_ENDPOINT("INVENTORY.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT", Problem.VALIDATION,
             "This endpoint does not accept that movement type. StockLedger.post is RECEIPT or ISSUE "
                     + "only; adjustments and transfers have their own endpoints."),
-    WAREHOUSE_NOT_FOUND("INVENTORY.WAREHOUSE_NOT_FOUND", Problem.NOT_FOUND,
-            "No warehouse exists with that id, or it is outside your scope. Both are reported the "
+    LOCATION_NOT_FOUND("INVENTORY.LOCATION_NOT_FOUND", Problem.NOT_FOUND,
+            "No location exists with that id, or it is outside your scope. Both are reported the "
                     + "same way so the response cannot be used to probe for existence."),
-    WAREHOUSE_INACTIVE("INVENTORY.WAREHOUSE_INACTIVE", Problem.CONFLICT,
-            "The warehouse does not exist or is archived."),
+    LOCATION_INACTIVE("INVENTORY.LOCATION_INACTIVE", Problem.CONFLICT,
+            "The location does not exist, is archived, or is the system transit location, which holds stock only between a dispatch and its receiving."),
+    LOCATION_CANNOT_HOLD_STOCK("INVENTORY.LOCATION_CANNOT_HOLD_STOCK", Problem.CONFLICT,
+            "This location is not set up to hold stock, so stock cannot arrive there (a receipt, a "
+                    + "positive adjustment or a transfer's destination). Switch on \"holds stock\" for the "
+                    + "location - a manager of its parent location or org unit can - or choose another "
+                    + "location. Stock can always leave a location, whatever its switches say."),
     PRODUCT_INACTIVE("INVENTORY.PRODUCT_INACTIVE", Problem.CONFLICT,
             "The product does not exist or is archived."),
 
     INSUFFICIENT_STOCK("INVENTORY.INSUFFICIENT_STOCK", Problem.CONFLICT,
-            "There is not enough stock to cover this — the warehouse does not have enough on "
+            "There is not enough stock to cover this — the location does not have enough on "
                     + "hand, enough of it is already held by other confirmed orders, or stock held "
                     + "for this order was lost after it was reserved. See the onHand/reserved/"
                     + "available/requested details for the breakdown."),
-    SAME_WAREHOUSE_TRANSFER("INVENTORY.SAME_WAREHOUSE_TRANSFER", Problem.VALIDATION,
-            "Source and destination warehouse must be different; a transfer to the same warehouse "
+    SAME_LOCATION_TRANSFER("INVENTORY.SAME_LOCATION_TRANSFER", Problem.VALIDATION,
+            "Source and destination must be different; a transfer to the same location "
                     + "moves nothing."),
     ADJUSTMENT_REASON_INVALID_FOR_DIRECTION("INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION",
             Problem.VALIDATION,
@@ -72,7 +77,31 @@ public enum InventoryError implements ErrorCode {
             "Another request changed this reservation at the same moment. Reload it and retry."),
     BATCH_ATTRIBUTES_MISMATCH("INVENTORY.BATCH_ATTRIBUTES_MISMATCH", Problem.CONFLICT,
             "A batch with this number already exists for this product, with a different "
-                    + "manufactured/expiry date than the one just supplied.");
+                    + "manufactured/expiry date than the one just supplied."),
+
+    TRANSFER_NOT_FOUND("INVENTORY.TRANSFER_NOT_FOUND", Problem.NOT_FOUND,
+            "No stock transfer exists with that id, or it is outside your scope. Both are reported the "
+                    + "same way so the response cannot be used to probe for existence."),
+    TRANSFER_NOT_REQUESTED("INVENTORY.TRANSFER_NOT_REQUESTED", Problem.CONFLICT,
+            "This transfer is no longer only a request, so it can no longer be dispatched, rejected or "
+                    + "cancelled."),
+    TRANSFER_NOT_DISPATCHED("INVENTORY.TRANSFER_NOT_DISPATCHED", Problem.CONFLICT,
+            "This transfer has not been dispatched, or has already been received, so there is nothing "
+                    + "to receive."),
+    TRANSFER_LINE_NOT_FOUND("INVENTORY.TRANSFER_LINE_NOT_FOUND", Problem.VALIDATION,
+            "A dispatch or receipt line names a line number this transfer does not have."),
+    TRANSFER_OVER_DISPATCH("INVENTORY.TRANSFER_OVER_DISPATCH", Problem.CONFLICT,
+            "A dispatch sends more of a requested line than was asked for."),
+    TRANSFER_OVER_RECEIPT("INVENTORY.TRANSFER_OVER_RECEIPT", Problem.CONFLICT,
+            "A receipt confirms more of a line than was dispatched."),
+    TRANSFER_DATE_ORDER("INVENTORY.TRANSFER_DATE_ORDER", Problem.VALIDATION,
+            "A transfer cannot be dispatched before it was requested, nor received before it was dispatched."),
+    TRANSFER_RECEIPT_MISMATCH("INVENTORY.TRANSFER_RECEIPT_MISMATCH", Problem.VALIDATION,
+            "A receipt that lists lines must list every dispatched line exactly once. Omit the lines "
+                    + "to receive everything in full."),
+    TRANSIT_UNAVAILABLE("INVENTORY.TRANSIT_UNAVAILABLE", Problem.CONFLICT,
+            "This organization has no system in-transit location, so stock cannot be dispatched. It is "
+                    + "created with every organization; one made by hand needs it added.");
 
     private final String code;
     private final Problem problem;

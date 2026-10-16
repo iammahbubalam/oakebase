@@ -15,14 +15,15 @@ import java.util.UUID;
  */
 public record ManualJournalCommand(
         UUID organizationId,
-        UUID branchId,
+        UUID locationId,
+        UUID orgUnitId,
         Instant occurredAt,
         String sourceDocType,
         String memo,
         List<JournalLineCommand> lines) {
 
     public JournalCommand toJournalCommand() {
-        return new JournalCommand(organizationId, branchId, occurredAt, sourceDocType, null, memo,
+        return new JournalCommand(organizationId, locationId, orgUnitId, occurredAt, sourceDocType, null, memo,
                 lines);
     }
 }

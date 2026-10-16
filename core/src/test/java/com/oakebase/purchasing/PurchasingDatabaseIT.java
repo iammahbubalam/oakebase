@@ -1,5 +1,6 @@
 package com.oakebase.purchasing;
 
+import com.oakebase.support.TestIdentities;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.UniqueCode;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,14 +46,8 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
         UUID organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Immutable Co') RETURNING id
                 """, UUID.class, unique("IM"));
-        UUID branch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organization, unique("BR"));
-        UUID warehouse = jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name) VALUES (?, ?, 'Main')
-                RETURNING id
-                """, UUID.class, organization, unique("WH"));
+        UUID location = TestIdentities.locationOf(jdbc, "STORE", organization, unique("BR"), "HQ", null, false);
+        UUID warehouse = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main", null, false);
         UUID uom = jdbc.queryForObject("""
                 INSERT INTO catalog.uom (code, name) VALUES (?, 'Piece') RETURNING id
                 """, UUID.class, unique("PC"));
@@ -67,9 +62,9 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
 
         UUID purchaseOrderId = jdbc.queryForObject("""
                 INSERT INTO purchasing.purchase_order
-                    (organization_id, branch_id, supplier_id, po_no, status, occurred_at)
-                VALUES (?, ?, ?, ?, 'APPROVED', now()) RETURNING id
-                """, UUID.class, organization, branch, supplier, unique("PO"));
+                    (organization_id, supplier_id, po_no, status, occurred_at)
+                VALUES (?, ?, ?, 'APPROVED', now()) RETURNING id
+                """, UUID.class, organization, supplier, unique("PO"));
         UUID purchaseOrderLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.purchase_order_line
                     (purchase_order_id, line_no, product_id, uom_id, ordered_quantity, unit_cost)
@@ -78,9 +73,9 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
 
         goodsReceiptId = jdbc.queryForObject("""
                 INSERT INTO purchasing.goods_receipt
-                    (organization_id, branch_id, warehouse_id, supplier_id, purchase_order_id, grn_no, occurred_at)
-                VALUES (?, ?, ?, ?, ?, ?, now()) RETURNING id
-                """, UUID.class, organization, branch, warehouse, supplier, purchaseOrderId, unique("GRN"));
+                    (organization_id, location_id, supplier_id, purchase_order_id, grn_no, occurred_at)
+                VALUES (?, ?, ?, ?, ?, now()) RETURNING id
+                """, UUID.class, organization, warehouse, supplier, purchaseOrderId, unique("GRN"));
         goodsReceiptLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.goods_receipt_line
                     (goods_receipt_id, purchase_order_id, purchase_order_line_id, line_no, product_id,
@@ -90,10 +85,10 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
 
         supplierInvoiceId = jdbc.queryForObject("""
                 INSERT INTO purchasing.supplier_invoice
-                    (organization_id, branch_id, supplier_id, invoice_no, supplier_invoice_no,
+                    (organization_id, supplier_id, invoice_no, supplier_invoice_no,
                      invoice_date, due_date, occurred_at)
-                VALUES (?, ?, ?, ?, ?, CURRENT_DATE, CURRENT_DATE, now()) RETURNING id
-                """, UUID.class, organization, branch, supplier, unique("INV"), unique("SINV"));
+                VALUES (?, ?, ?, ?, CURRENT_DATE, CURRENT_DATE, now()) RETURNING id
+                """, UUID.class, organization, supplier, unique("INV"), unique("SINV"));
         supplierInvoiceLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.supplier_invoice_line
                     (supplier_invoice_id, goods_receipt_line_id, line_no, quantity, unit_cost)
@@ -102,15 +97,15 @@ class PurchasingDatabaseIT extends AbstractIntegrationTest {
 
         supplierPaymentId = jdbc.queryForObject("""
                 INSERT INTO purchasing.supplier_payment
-                    (organization_id, branch_id, supplier_id, payment_no, amount, payment_method, occurred_at)
-                VALUES (?, ?, ?, ?, 1000.0000, 'CASH', now()) RETURNING id
-                """, UUID.class, organization, branch, supplier, unique("PMT"));
+                    (organization_id, supplier_id, payment_no, amount, payment_method, occurred_at)
+                VALUES (?, ?, ?, 1000.0000, 'CASH', now()) RETURNING id
+                """, UUID.class, organization, supplier, unique("PMT"));
 
         directPurchaseId = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase
-                    (organization_id, branch_id, warehouse_id, supplier_id, reference_no, occurred_at)
-                VALUES (?, ?, ?, ?, ?, now()) RETURNING id
-                """, UUID.class, organization, branch, warehouse, supplier, unique("DP"));
+                    (organization_id, location_id, supplier_id, reference_no, occurred_at)
+                VALUES (?, ?, ?, ?, now()) RETURNING id
+                """, UUID.class, organization, warehouse, supplier, unique("DP"));
         directPurchaseLineId = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase_line
                     (direct_purchase_id, line_no, product_id, uom_id, quantity, unit_cost)

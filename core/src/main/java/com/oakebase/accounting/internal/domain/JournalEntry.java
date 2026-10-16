@@ -62,9 +62,6 @@ public class JournalEntry {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", updatable = false)
-    private UUID branchId;
-
     @Column(name = "fiscal_period_id", nullable = false, updatable = false)
     private UUID fiscalPeriodId;
 
@@ -97,11 +94,10 @@ public class JournalEntry {
     protected JournalEntry() {
     }
 
-    private JournalEntry(UUID organizationId, UUID branchId, FiscalPeriod period, Instant occurredAt,
+    private JournalEntry(UUID organizationId, FiscalPeriod period, Instant occurredAt,
                          String sourceDocType, UUID sourceDocId, UUID reversalOfId, String memo,
                          String entryNo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = branchId;
         this.fiscalPeriodId = period.getId();
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
         this.sourceDocType = Objects.requireNonNull(sourceDocType, "sourceDocType");
@@ -116,7 +112,7 @@ public class JournalEntry {
      * Validates and builds a balanced entry. {@code period} is the open fiscal period the service
      * resolved {@code occurredAt} into and locked; {@code entryNo} the gapless number it allocated.
      */
-    public static JournalEntry post(UUID organizationId, UUID branchId, FiscalPeriod period,
+    public static JournalEntry post(UUID organizationId, FiscalPeriod period,
                                     Instant occurredAt, String sourceDocType, UUID sourceDocId,
                                     String memo, String entryNo, UUID createdBy,
                                     List<PostingLine> lines) {
@@ -128,7 +124,7 @@ public class JournalEntry {
                     "a journal entry needs at least 2 lines, had " + lines.size());
         }
 
-        JournalEntry entry = new JournalEntry(organizationId, branchId, period, occurredAt,
+        JournalEntry entry = new JournalEntry(organizationId, period, occurredAt,
                 sourceDocType, sourceDocId, null, memo, entryNo, createdBy);
 
         BigDecimal totalDebit = BigDecimal.ZERO;
@@ -143,7 +139,7 @@ public class JournalEntry {
 
             entry.lines.add(new JournalLine(entry, lineNo, line.account().getId(), debit, credit,
                     "BDT", line.customerId(), line.supplierId(), line.projectId(),
-                    line.costCenterId(), line.dimensions() == null ? Map.of() : line.dimensions(),
+                    line.locationId(), line.orgUnitId(), line.dimensions() == null ? Map.of() : line.dimensions(),
                     line.description()));
             totalDebit = totalDebit.add(debit);
             totalCredit = totalCredit.add(credit);
@@ -172,13 +168,13 @@ public class JournalEntry {
         }
         period.requireOpen();
 
-        JournalEntry mirror = new JournalEntry(organizationId, branchId, period, occurredAt,
+        JournalEntry mirror = new JournalEntry(organizationId, period, occurredAt,
                 SourceDocType.REVERSAL, sourceDocId, id, "Reversal of " + this.entryNo, entryNo, createdBy);
         int lineNo = 1;
         for (JournalLine line : lines) {
             mirror.lines.add(new JournalLine(mirror, lineNo++, line.getAccountId(),
                     line.getCredit(), line.getDebit(), line.getCurrencyCode(), line.getCustomerId(),
-                    line.getSupplierId(), line.getProjectId(), line.getCostCenterId(),
+                    line.getSupplierId(), line.getProjectId(), line.getLocationId(), line.getOrgUnitId(),
                     line.getDimensions(), line.getDescription()));
         }
         return mirror;
@@ -225,10 +221,6 @@ public class JournalEntry {
 
     public UUID getOrganizationId() {
         return organizationId;
-    }
-
-    public UUID getBranchId() {
-        return branchId;
     }
 
     public UUID getFiscalPeriodId() {

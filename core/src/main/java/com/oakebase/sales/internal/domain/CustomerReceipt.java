@@ -34,8 +34,15 @@ public class CustomerReceipt {
     @Column(name = "organization_id", nullable = false, updatable = false)
     private UUID organizationId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
-    private UUID branchId;
+    @Column(name = "location_id", nullable = false, updatable = false)
+    private UUID locationId;
+
+    /**
+     * The org unit that answered for the location when this document was recorded - stamped, never looked up
+     * later (core plan 25, rule 19), so a reorganization changes only documents recorded afterwards.
+     */
+    @Column(name = "org_unit_id", updatable = false)
+    private UUID orgUnitId;
 
     @Column(name = "customer_id", nullable = false, updatable = false)
     private UUID customerId;
@@ -69,11 +76,12 @@ public class CustomerReceipt {
     protected CustomerReceipt() {
     }
 
-    private CustomerReceipt(UUID organizationId, UUID branchId, UUID customerId, String receiptNo,
+    private CustomerReceipt(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId, String receiptNo,
                             BigDecimal amount, PaymentMethod paymentMethod, String reference,
                             Instant occurredAt, String memo, UUID createdBy) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
-        this.branchId = Objects.requireNonNull(branchId, "branchId");
+        this.locationId = Objects.requireNonNull(locationId, "locationId");
+        this.orgUnitId = orgUnitId;
         this.customerId = Objects.requireNonNull(customerId, "customerId");
         this.receiptNo = Objects.requireNonNull(receiptNo, "receiptNo");
         this.amount = Amounts.requirePositive(amount, "amount");
@@ -84,11 +92,11 @@ public class CustomerReceipt {
         this.createdBy = createdBy;
     }
 
-    public static CustomerReceipt record(UUID organizationId, UUID branchId, UUID customerId,
+    public static CustomerReceipt record(UUID organizationId, UUID locationId, UUID orgUnitId, UUID customerId,
                                          String receiptNo, BigDecimal amount,
                                          PaymentMethod paymentMethod, String reference,
                                          Instant occurredAt, String memo, UUID createdBy) {
-        return new CustomerReceipt(organizationId, branchId, customerId, receiptNo, amount,
+        return new CustomerReceipt(organizationId, locationId, orgUnitId, customerId, receiptNo, amount,
                 paymentMethod, reference, occurredAt, memo, createdBy);
     }
 
@@ -100,8 +108,13 @@ public class CustomerReceipt {
         return organizationId;
     }
 
-    public UUID getBranchId() {
-        return branchId;
+    public UUID getLocationId() {
+        return locationId;
+    }
+
+    /** {@code null} when no org unit answered for the location at the time. */
+    public UUID getOrgUnitId() {
+        return orgUnitId;
     }
 
     public UUID getCustomerId() {

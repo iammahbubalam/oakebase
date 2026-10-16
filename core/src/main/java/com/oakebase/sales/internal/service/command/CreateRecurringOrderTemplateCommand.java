@@ -5,6 +5,6 @@ import java.util.List;
 import java.util.UUID;
 
 public record CreateRecurringOrderTemplateCommand(
-        UUID organizationId, UUID branchId, UUID warehouseId, UUID customerId, int everyNWeeks,
+        UUID organizationId, UUID locationId, UUID customerId, int everyNWeeks,
         LocalDate startsOn, LocalDate endsOn, String memo, List<DeliverySlotCommand> slots) {
 }

@@ -30,15 +30,15 @@ public interface StockBalanceRepository extends JpaRepository<StockBalance, Stoc
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from StockBalance b "
-            + "where b.warehouseId = :warehouseId and b.productId = :productId and b.batchId = :batchId")
-    Optional<StockBalance> findForUpdate(@Param("warehouseId") UUID warehouseId,
+            + "where b.locationId = :locationId and b.productId = :productId and b.batchId = :batchId")
+    Optional<StockBalance> findForUpdate(@Param("locationId") UUID locationId,
                                          @Param("productId") UUID productId,
                                          @Param("batchId") UUID batchId);
 
     /**
      * Creates the zero-quantity row for this triple if it does not exist yet, doing nothing if it
      * does. {@code ON CONFLICT DO NOTHING} so two transactions racing to post the very first
-     * movement for a brand-new (warehouse, product, batch) — a GRN receiving a new batch while
+     * movement for a brand-new (location, product, batch) — a GRN receiving a new batch while
      * anything else touches it — both proceed: one inserts, the other's insert is a silent no-op,
      * and both then {@link #findForUpdate} the same row and serialise on its lock. The alternative
      * (catch the PK violation and retry) cannot work: PostgreSQL aborts the whole transaction on
@@ -46,16 +46,16 @@ public interface StockBalanceRepository extends JpaRepository<StockBalance, Stoc
      */
     @Modifying
     @Query(nativeQuery = true, value = """
-            INSERT INTO inventory.stock_balance (warehouse_id, product_id, batch_id)
-            VALUES (:warehouseId, :productId, :batchId)
+            INSERT INTO inventory.stock_balance (location_id, product_id, batch_id)
+            VALUES (:locationId, :productId, :batchId)
             ON CONFLICT DO NOTHING
             """)
-    void insertIfAbsent(@Param("warehouseId") UUID warehouseId,
+    void insertIfAbsent(@Param("locationId") UUID locationId,
                         @Param("productId") UUID productId,
                         @Param("batchId") UUID batchId);
 
-    Optional<StockBalance> findByWarehouseIdAndProductIdAndBatchId(
-            UUID warehouseId, UUID productId, UUID batchId);
+    Optional<StockBalance> findByLocationIdAndProductIdAndBatchId(
+            UUID locationId, UUID productId, UUID batchId);
 
     /**
      * A projection, not {@code List<StockBalance>} — deliberately. {@code ReservationServiceImpl}
@@ -68,7 +68,7 @@ public interface StockBalanceRepository extends JpaRepository<StockBalance, Stoc
      * persistence context, so there is nothing to conflict with.
      */
     @Query("select b.batchId from StockBalance b "
-            + "where b.warehouseId = :warehouseId and b.productId = :productId")
-    List<UUID> findBatchIdsByWarehouseIdAndProductId(@Param("warehouseId") UUID warehouseId,
+            + "where b.locationId = :locationId and b.productId = :productId")
+    List<UUID> findBatchIdsByLocationIdAndProductId(@Param("locationId") UUID locationId,
                                                      @Param("productId") UUID productId);
 }

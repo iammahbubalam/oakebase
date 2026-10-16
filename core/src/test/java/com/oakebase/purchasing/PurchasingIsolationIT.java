@@ -60,7 +60,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
 
     private UUID organizationA;
     private UUID organizationB;
-    private UUID branchA;
+    private UUID locationA;
     private UUID warehouseA;
     private UUID warehouseAOther;
     private UUID warehouseB;
@@ -84,10 +84,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Org B') RETURNING id
                 """, UUID.class, unique("OB"));
 
-        branchA = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organizationA, unique("BR"));
+        locationA = TestIdentities.locationOf(jdbc, "STORE", organizationA, unique("BR"), "HQ", null, false);
 
         warehouseA = warehouseIn(organizationA);
         warehouseAOther = warehouseIn(organizationA);
@@ -132,16 +129,13 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         // warehouseAOther or warehouseB — the RECEIVE/DIRECT_PURCHASE tests below rely on this.
         UUID warehouseRole = TestIdentities.role(jdbc, "PURW", "Purchasing Warehouse Staff", organizationA,
                 "PURCHASING.READ", "PURCHASING.RECEIVE", "PURCHASING.DIRECT_PURCHASE");
-        TestIdentities.assign(jdbc, account, warehouseRole, "WAREHOUSE", warehouseA);
+        TestIdentities.assign(jdbc, account, warehouseRole, "LOCATION", warehouseA);
 
         staffAtA = "Bearer " + tokens.issue(PrincipalType.STAFF, account);
     }
 
     private UUID warehouseIn(UUID organizationId) {
-        return jdbc.queryForObject("""
-                INSERT INTO organization.warehouse (organization_id, code, name)
-                VALUES (?, ?, 'Store') RETURNING id
-                """, UUID.class, organizationId, unique("WH"));
+        return TestIdentities.locationOf(jdbc, "WAREHOUSE", organizationId, unique("WH"), "Store", null, false);
     }
 
     private void account(UUID organizationId, String code, String name, String type, String normal,
@@ -161,15 +155,15 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         return UUID.randomUUID().toString();
     }
 
-    private UUID createAndApproveOrder(UUID organizationId, UUID branchId, UUID supplierId) throws Exception {
+    private UUID createAndApproveOrder(UUID organizationId, UUID locationId, UUID supplierId) throws Exception {
         MvcResult result = asStaff(post(PURCHASE_ORDERS)
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"organizationId":"%s","branchId":"%s","supplierId":"%s",
+                                {"organizationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
-                                """.formatted(organizationId, branchId, supplierId, product, baseUom)))
+                                """.formatted(organizationId, supplierId, product, baseUom)))
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         UUID orderId = UUID.fromString(JsonPath.read(result.getResponse().getContentAsString(), "$.id"));
@@ -182,18 +176,15 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("reading a purchase order in another organization by direct id is 404, not 403")
     void cannotReadAnotherOrganizationsPurchaseOrder() throws Exception {
-        UUID foreignBranch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organizationB, unique("FBR"));
+        UUID foreignLocation = TestIdentities.locationOf(jdbc, "STORE", organizationB, unique("FBR"), "HQ", null, false);
         UUID foreignSupplier = jdbc.queryForObject("""
                 INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'Foreign')
                 RETURNING id
                 """, UUID.class, organizationB, unique("FSUP"));
         UUID foreignOrder = jdbc.queryForObject("""
-                INSERT INTO purchasing.purchase_order (organization_id, branch_id, supplier_id, po_no, occurred_at)
-                VALUES (?, ?, ?, ?, now()) RETURNING id
-                """, UUID.class, organizationB, foreignBranch, foreignSupplier, unique("PO"));
+                INSERT INTO purchasing.purchase_order (organization_id, supplier_id, po_no, occurred_at)
+                VALUES (?, ?, ?, now()) RETURNING id
+                """, UUID.class, organizationB, foreignSupplier, unique("PO"));
 
         asStaff(get(PURCHASE_ORDERS + "/" + foreignOrder)).andExpect(status().isNotFound());
     }
@@ -202,13 +193,9 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     @DisplayName("an out-of-organization purchase order and a nonexistent one return the identical error code")
     void outOfOrgAndNonexistentOrderAreIndistinguishable() throws Exception {
         UUID foreignOrder = jdbc.queryForObject("""
-                INSERT INTO purchasing.purchase_order (organization_id, branch_id, supplier_id, po_no, occurred_at)
-                VALUES (?, ?, ?, ?, now()) RETURNING id
+                INSERT INTO purchasing.purchase_order (organization_id, supplier_id, po_no, occurred_at)
+                VALUES (?, ?, ?, now()) RETURNING id
                 """, UUID.class, organizationB,
-                jdbc.queryForObject("""
-                        INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                        RETURNING id
-                        """, UUID.class, organizationB, unique("FBR2")),
                 jdbc.queryForObject("""
                         INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
                         RETURNING id
@@ -230,14 +217,10 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     void cannotReadAnotherOrganizationsSupplierInvoice() throws Exception {
         UUID foreignInvoice = jdbc.queryForObject("""
                 INSERT INTO purchasing.supplier_invoice
-                    (organization_id, branch_id, supplier_id, invoice_no, supplier_invoice_no,
+                    (organization_id, supplier_id, invoice_no, supplier_invoice_no,
                      invoice_date, due_date, occurred_at)
-                VALUES (?, ?, ?, ?, ?, CURRENT_DATE, CURRENT_DATE, now()) RETURNING id
+                VALUES (?, ?, ?, ?, CURRENT_DATE, CURRENT_DATE, now()) RETURNING id
                 """, UUID.class, organizationB,
-                jdbc.queryForObject("""
-                        INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                        RETURNING id
-                        """, UUID.class, organizationB, unique("FBR3")),
                 jdbc.queryForObject("""
                         INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
                         RETURNING id
@@ -252,13 +235,9 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     void cannotReadAnotherOrganizationsSupplierPayment() throws Exception {
         UUID foreignPayment = jdbc.queryForObject("""
                 INSERT INTO purchasing.supplier_payment
-                    (organization_id, branch_id, supplier_id, payment_no, amount, payment_method, occurred_at)
-                VALUES (?, ?, ?, ?, 100, 'CASH', now()) RETURNING id
+                    (organization_id, supplier_id, payment_no, amount, payment_method, occurred_at)
+                VALUES (?, ?, ?, 100, 'CASH', now()) RETURNING id
                 """, UUID.class, organizationB,
-                jdbc.queryForObject("""
-                        INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                        RETURNING id
-                        """, UUID.class, organizationB, unique("FBR4")),
                 jdbc.queryForObject("""
                         INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
                         RETURNING id
@@ -273,13 +252,9 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     void cannotReadAnotherOrganizationsDirectPurchase() throws Exception {
         UUID foreignPurchase = jdbc.queryForObject("""
                 INSERT INTO purchasing.direct_purchase
-                    (organization_id, branch_id, warehouse_id, supplier_id, reference_no, occurred_at)
-                VALUES (?, ?, ?, ?, ?, now()) RETURNING id
+                    (organization_id, location_id, supplier_id, reference_no, occurred_at)
+                VALUES (?, ?, ?, ?, now()) RETURNING id
                 """, UUID.class, organizationB,
-                jdbc.queryForObject("""
-                        INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                        RETURNING id
-                        """, UUID.class, organizationB, unique("FBR5")),
                 warehouseB,
                 jdbc.queryForObject("""
                         INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
@@ -296,7 +271,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     @DisplayName("a caller who can see a warehouse (via its organization's READ) but holds no RECEIVE "
             + "there specifically is refused with an ordinary 403, not a silent no-op")
     void cannotReceiveIntoAnotherWarehouseWithoutReceivePermission() throws Exception {
-        UUID orderId = createAndApproveOrder(organizationA, branchA, supplierA);
+        UUID orderId = createAndApproveOrder(organizationA, locationA, supplierA);
         String orderJson = asStaff(get(PURCHASE_ORDERS + "/" + orderId)).andReturn()
                 .getResponse().getContentAsString();
         UUID lineId = UUID.fromString(JsonPath.read(orderJson, "$.lines[0].id"));
@@ -305,7 +280,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
                                 """.formatted(orderId, warehouseAOther, lineId, baseUom)))
                 .andReturn();
@@ -329,10 +304,10 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         // doReceive's visibility check fails first — before the warehouse is even looked at (the fix
         // crossOrganizationReceiveIsIndistinguishableFromNonexistent also covers) — identically to
         // a purchase order that was never created.
-        TestIdentities.assign(jdbc, blindAccount, blindRole, "WAREHOUSE", warehouseB);
+        TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", warehouseB);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
-        UUID orderId = createAndApproveOrder(organizationA, branchA, supplierA);
+        UUID orderId = createAndApproveOrder(organizationA, locationA, supplierA);
         String orderJson = asStaff(get(PURCHASE_ORDERS + "/" + orderId)).andReturn()
                 .getResponse().getContentAsString();
         UUID lineId = UUID.fromString(JsonPath.read(orderJson, "$.lines[0].id"));
@@ -342,7 +317,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
                                 """.formatted(orderId, warehouseA, lineId, baseUom)))
                 .andReturn();
@@ -355,10 +330,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
     @DisplayName("a purchase order from another organization cannot be received against through the "
             + "caller's own warehouse, and the refusal doesn't reveal whether the order exists elsewhere")
     void crossOrganizationReceiveIsIndistinguishableFromNonexistent() throws Exception {
-        UUID foreignBranch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organizationB, unique("FBR6"));
+        UUID foreignLocation = TestIdentities.locationOf(jdbc, "STORE", organizationB, unique("FBR6"), "HQ", null, false);
         UUID foreignSupplier = jdbc.queryForObject("""
                 INSERT INTO supplier.supplier (organization_id, code, name) VALUES (?, ?, 'F')
                 RETURNING id
@@ -369,9 +341,9 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                 """, UUID.class, organizationB, unique("FGHE"), baseUom);
         UUID foreignOrder = jdbc.queryForObject("""
                 INSERT INTO purchasing.purchase_order
-                    (organization_id, branch_id, supplier_id, po_no, status, occurred_at)
-                VALUES (?, ?, ?, ?, 'APPROVED', now()) RETURNING id
-                """, UUID.class, organizationB, foreignBranch, foreignSupplier, unique("FPO"));
+                    (organization_id, supplier_id, po_no, status, occurred_at)
+                VALUES (?, ?, ?, 'APPROVED', now()) RETURNING id
+                """, UUID.class, organizationB, foreignSupplier, unique("FPO"));
         UUID foreignLine = jdbc.queryForObject("""
                 INSERT INTO purchasing.purchase_order_line
                     (purchase_order_id, line_no, product_id, uom_id, ordered_quantity, unit_cost)
@@ -379,7 +351,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                 """, UUID.class, foreignOrder, foreignProduct, baseUom);
 
         String foreignAttempt = """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
                 """.formatted(foreignOrder, warehouseA, foreignLine, baseUom);
         MvcResult foreignResult = asStaff(post(GOODS_RECEIPTS)
@@ -388,7 +360,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                 .andReturn();
 
         String nonexistentAttempt = """
-                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
                 """.formatted(UUID.randomUUID(), warehouseA, UUID.randomUUID(), baseUom);
         MvcResult nonexistentResult = asStaff(post(GOODS_RECEIPTS)
@@ -413,10 +385,10 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationA, branchA, warehouseAOther, supplierA,
+                                """.formatted(organizationA, warehouseAOther, supplierA,
                                 product, baseUom)))
                 .andReturn();
         // Same reasoning as cannotReceiveIntoAnotherWarehouseWithoutReceivePermission — staffAtA's
@@ -432,7 +404,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
         UUID blindAccount = TestIdentities.account(jdbc, "blind2", organizationA);
         UUID blindRole = TestIdentities.role(jdbc, "PURB2", "Blind Purchasing Staff", organizationA,
                 "PURCHASING.READ", "PURCHASING.DIRECT_PURCHASE");
-        TestIdentities.assign(jdbc, blindAccount, blindRole, "WAREHOUSE", warehouseA);
+        TestIdentities.assign(jdbc, blindAccount, blindRole, "LOCATION", warehouseA);
         String blindBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, blindAccount);
 
         MvcResult result = mvc.perform(post(DIRECT_PURCHASES)
@@ -440,63 +412,60 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationA, branchA, warehouseAOther, supplierA,
+                                """.formatted(organizationA, warehouseAOther, supplierA,
                                 product, baseUom)))
                 .andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(404);
         assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
-                .isEqualTo("PURCHASING.WAREHOUSE_NOT_FOUND");
+                .isEqualTo("PURCHASING.LOCATION_NOT_FOUND");
     }
 
     @Test
     @DisplayName("claiming a foreign organization while using the caller's own real warehouse is refused "
-            + "before any foreign branch id is checked — a real branch in that organization and a fake "
+            + "before any foreign location id is checked — a real location in that organization and a fake "
             + "one must return the identical code, closing the same ordering oracle "
             + "GoodsReceiptService.doReceive was fixed for")
     void directPurchaseCannotProbeForeignOrganizationViaOwnWarehouse() throws Exception {
-        UUID foreignBranch = jdbc.queryForObject("""
-                INSERT INTO organization.branch (organization_id, code, name) VALUES (?, ?, 'HQ')
-                RETURNING id
-                """, UUID.class, organizationB, unique("FBR7"));
+        UUID foreignLocation = TestIdentities.locationOf(jdbc, "STORE", organizationB, unique("FBR7"), "HQ", null, false);
 
-        MvcResult withRealForeignBranch = asStaff(post(DIRECT_PURCHASES)
+        MvcResult withRealForeignLocation = asStaff(post(DIRECT_PURCHASES)
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationB, foreignBranch, warehouseA, supplierA,
+                                """.formatted(organizationB, warehouseA, supplierA,
                                 product, baseUom)))
                 .andReturn();
-        MvcResult withFakeBranch = asStaff(post(DIRECT_PURCHASES)
+        MvcResult withFakeLocation = asStaff(post(DIRECT_PURCHASES)
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"organizationId":"%s","branchId":"%s","warehouseId":"%s","supplierId":"%s",
+                                {"organizationId":"%s","locationId":"%s","supplierId":"%s",
                                  "occurredAt":"2026-09-20T10:00:00Z",
                                  "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitCost":50.0000}]}
-                                """.formatted(organizationB, UUID.randomUUID(), warehouseA, supplierA,
+                                """.formatted(organizationB, warehouseA, supplierA,
                                 product, baseUom)))
                 .andReturn();
 
-        assertThat(withRealForeignBranch.getResponse().getStatus()).isEqualTo(409);
-        assertThat(withFakeBranch.getResponse().getStatus()).isEqualTo(409);
-        assertThat(JsonPath.<String>read(withRealForeignBranch.getResponse().getContentAsString(), "$.code"))
-                .as("a real branch in a foreign organization must return the identical code a fake one "
+        assertThat(withRealForeignLocation.getResponse().getStatus()).isEqualTo(409);
+        assertThat(withFakeLocation.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(withRealForeignLocation.getResponse().getContentAsString(), "$.code"))
+                .as("a real location in a foreign organization must return the identical code a fake one "
                         + "does — the caller's own warehouse-organization mismatch is caught before "
-                        + "branch is ever validated")
-                .isEqualTo(JsonPath.read(withFakeBranch.getResponse().getContentAsString(), "$.code"))
-                .isEqualTo("PURCHASING.WAREHOUSE_INACTIVE");
+                        + "location is ever validated")
+                .isEqualTo(JsonPath.read(withFakeLocation.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("PURCHASING.LOCATION_INACTIVE");
     }
 
     @Test
     @DisplayName("sanity: the staff account CAN operate within its own organization and warehouse")
     void staffCanOperateWithinItsOwnScope() throws Exception {
-        UUID orderId = createAndApproveOrder(organizationA, branchA, supplierA);
+        UUID orderId = createAndApproveOrder(organizationA, locationA, supplierA);
         assertThat(asStaff(get(PURCHASE_ORDERS + "/" + orderId)).andReturn().getResponse().getStatus())
                 .isEqualTo(200);
 
@@ -508,7 +477,7 @@ class PurchasingIsolationIT extends AbstractIntegrationTest {
                         .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"purchaseOrderId":"%s","warehouseId":"%s","occurredAt":"2026-09-20T11:00:00Z",
+                                {"purchaseOrderId":"%s","locationId":"%s","occurredAt":"2026-09-20T11:00:00Z",
                                  "lines":[{"purchaseOrderLineId":"%s","uomId":"%s","quantity":1,"unitCost":100.0000}]}
                                 """.formatted(orderId, warehouseA, lineId, baseUom)))
                 .andReturn();
