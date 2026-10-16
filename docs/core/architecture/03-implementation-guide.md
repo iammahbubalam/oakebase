@@ -95,6 +95,11 @@ and write it down in a plan rather than invent one. (The sixth, §2.6, was writt
 
 ### 2.1 Calling another module — `api/query` and `api/command`
 
+> **Who posts to the books?** The module that owns a business document posts that document's journal entry (`purchasing` a
+> receipt, `sales` a delivery). A stock movement with no owning document — an adjustment, an in-transit write-off — is
+> `inventory`'s own, so `inventory` posts it, through `StockPostingPolicy` (accounts by role) and `StockJournal` (one entry).
+> Never by an event (rule 2), never from a controller.
+
 ```java
 // inventory needs to know a location exists
 private final LocationQuery locations;     // organization/api/query

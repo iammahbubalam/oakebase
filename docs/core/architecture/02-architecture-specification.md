@@ -282,7 +282,7 @@ Anything a screen labels "customer balance" is a read model over the general led
 | `organization` | `organization`, `org_unit`, `location`, `location_type` | `OrganizationQuery`, `LocationQuery`, `OrgUnitQuery`, `LocationReachQuery` | — |
 | `catalog` | `product`, `category`, `uom`, `uom_conversion`, `tax_code`, `price_list` | `ProductQuery`, `UomConverter`, `TaxCodeQuery`, `PriceQuery` | — |
 | `partner` | `partner`, `partner_role`, `partner_address`, `partner_contact` | `PartnerQuery`, `CreditPolicyQuery` | — |
-| `inventory` | `stock_movement`, `stock_balance`, `stock_reservation`, `batch` | `StockLedger` (post/reverse), `StockAvailabilityQuery`, `ReservationService` | `catalog`, `organization` |
+| `inventory` | `stock_movement`, `stock_balance`, `stock_reservation`, `batch` | `StockLedger` (post/reverse), `StockAvailabilityQuery`, `ReservationService` | `catalog`, `accounting`, `organization` |
 | `accounting` | `account`, `fiscal_year`, `fiscal_period`, `journal_entry`, `journal_line`, `payment_allocation` | `PostingService`, `LedgerQuery`, `PartnerExposureQuery` | `organization` |
 | `purchasing` | `purchase_order`, `goods_receipt`, `supplier_invoice`, `supplier_payment` | `PurchaseOrderQuery` | `inventory`, `accounting`, `catalog`, `partner`, `organization` |
 | `sales` | `sales_order`, `delivery`, `sales_invoice`, `customer_receipt` | `SalesOrderQuery` | `inventory`, `accounting`, `catalog`, `partner`, `organization` |

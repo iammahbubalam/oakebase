@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 236 | 14 |
+| 237 | 14 |
 
 ## ACCOUNTING
 
@@ -30,6 +30,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
 | `ACCOUNTING.ACCOUNT_ORGANIZATION_MISMATCH` | unprocessable | A line names an account that does not belong to the entry's organization. |
 | `ACCOUNTING.ACCOUNT_PARENT_INVALID` | conflict | The parent must be another account in the same organization, and may not be this account or one of its descendants. |
+| `ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED` | conflict | The chart of accounts has no active, postable account for a role this posting needs (for example Inventory, Inventory Loss, Inventory Gain or Opening Balance Equity). Map the role to an account in the chart, then retry. |
 | `ACCOUNTING.ACCOUNT_ROLE_TAKEN` | conflict | Another account in this organization already carries this role. A role maps to exactly one account. |
 | `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE` | conflict | This payment is larger than what the targeted invoice still owes. |
 | `ACCOUNTING.ALREADY_REVERSED` | conflict | That journal entry has already been reversed. An entry can be reversed at most once. |

@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Current phase | **V1 complete (Phases 0–5); preparing the hand-off to the frontend.** `sales` and `customer` are done with recorded gaps (eight audit rounds, plans 15–16). Plan 16 was verified by hand against a running app on 2026-09-25, all 7 steps passing. Plan 17 (2026-09-26) closed plan 11's two owner questions, plus a fix round after both audits; definition-of-done re-run **GO — plan 17 done with recorded gaps** (receipt reversals and expired-batch write-offs allowed, an availability undercount fixed). **Phase 6 (Manufacturing) and VAT are moved to `BACKLOG.md` → "Deferred phases"** (owner, 2026-09-26) — neither is cancelled; both wait until the frontend is running on V1. |
-| Next action | **Plan 25 is built end to end (slices 0, 25a–25f) and audited; waiting for the owner to review, run the hand-checks and make the one commit.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
+| Next action | **Plan 26 (stock adjustments post to the ledger) is built and waiting for the owner's review and hand-check; plan 25's hand-checks are still open.** Then: rebuild the local databases (`make db-drop`, `make db-create-dev`, `make restart-dev`, `make demo`) and let the web adopt B-003 once. Parked for a later plan: the place-filtered document-list rewrite and `journal_line` list shape (below), the stock-adjustment → general-ledger fix (plan 24 P0). |
 | Last updated | 2026-10-15 |
 | Blocked on | Nothing. Plan 11's two owner decisions were answered 2026-09-25 (see plan 17). VAT, when it comes back, is blocked on an accountant confirming the research's ⚠️ figures. |
 | Build | `./mvnw clean verify` (whole project, from `clean`) — **432 unit + 1065 integration tests (Maven totals), 0 failures, 0 errors, 0 skipped**, confirmed 2026-10-15 after slice 25f of plan 25 and its four audits (was 422 + 946 after plan 23). |
@@ -2355,6 +2355,37 @@ organization, backfill tags under a narrow exception to the append-only guard, e
 **Owner hand-checks still to run by hand:** 25b (a quick sale and a transfer over curl; `\dt organization.*`), 25c (switch
 `HOLD_STOCK` off at the DC; archive a location with stock), 25d (the `GROUP BY` over `journal_line`), 25e (`SELL` on/off at the DC),
 25f (`make demo` on a rebuilt database).
+
+### 2026-10-16 — plan 26: stock adjustments and transit losses post to the general ledger
+
+Approved by the owner on 2026-10-16 (defaults accepted). **Deviation from the module map, recorded:** `inventory → accounting`
+(no cycle - accounting depends only on `organization`); CLAUDE.md, AGENTS.md, spec §5, guide §2.1 and `inventory/package-info.java` say so.
+**The rule it writes down:** the module that owns a business document posts that document's journal entry; a stock movement with no
+owning document (an adjustment, an in-transit write-off) is `inventory`'s, and `inventory` posts it.
+**Built:** `StockPostingPolicy` (pure, exhaustive `switch` with no default: a new reason without accounting does not compile) maps
+(type, reason) to debit / credit **roles**; `StockJournal` resolves the roles through the new published
+`LedgerQuery.requireAccountFor` (409 `ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED` naming the role), and posts **one** entry for a list of
+movements - amounts are the database-computed `stock_movement.total_cost`, never recomputed; zero value posts nothing but still checks
+the fiscal period (test 8). The hook is `InventoryService.applyMovement`, which every adjustment passes through; the receipt of a
+transfer received short writes its losses in the existing lock order and posts one entry, charged to the **receiving** location (the
+movements sit at the system transit location, which the books refuse as a tag). `StockLedger.returnToStock` (new) lets a delivery
+reversal put stock back without asking `HOLD_STOCK` (an ArchUnit rule allows only `sales` to call it). New source types
+`STOCK_ADJUSTMENT` / `TRANSIT_LOSS`, both blocked from the generic journal reversal. B-004 tells the web about the three new refusals.
+**Tests:** `StockPostingPolicyTest` (17), `StockAdjustmentLedgerIT` (9: every row of the table, tags, zero value, closed period with nothing
+written, missing role rolls back, replay posts once, entry not reversible, and the **tenth must-have test** - Σ `total_cost` = the Inventory
+account, plus the books balance), `StockPostingConcurrencyIT` (24 threads of adjustments and quick sales on one stock: no deadlock, books
+balanced, GL = ledger), the tenth assertion also added to `PurchaseToSaleEndToEndIT`, and a boundary rule. `TestIdentities.withBooks` gives raw-SQL
+organizations the four inventory accounts and a wide open period (7 inventory test classes needed it). **Mutation checks, red then restored:** swap
+gain/loss; skip the period check on zero value; drop the transit entry; drop the hook (10 tests fail between the two runs).
+**Scoped `module-auditor` (sonnet), findings verified:** no defect in the posting path itself (same transaction, stock -> period -> sequence lock order,
+`total_cost` amounts). Fixed: `TRANSIT_LOSS` was accepted as an ordinary adjustment reason and would have been booked for a transfer that does not exist
+(now refused, `INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION`); `requireAccountFor` had no test of its own (unmapped / archived / heading); the concurrency
+test could pass without any quick sale succeeding (now asserts all 8 sales and 16 adjustments go through and one entry per adjustment); the transit-loss entry
+now has asserted amount, location **and** org unit, closed-period refusal, and not-reversible tests; stale javadocs and one over-claiming comment corrected.
+Accepted: an `ADJUST` holder creates ledger entries without an accounting permission - the existing design for every operational module.
+**Known and left:** two near-identical `RequiredAccounts` classes remain in sales and purchasing (their error codes are web contract - a
+separate consolidation); business-date sanity (plan 24 P0 item 2) is not built; GL inventory is not split by org unit.
+
 
 ---
 

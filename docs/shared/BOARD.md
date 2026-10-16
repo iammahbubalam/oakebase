@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [B-004](threads/B-004-stock-adjustments-post-to-the-ledger.md) | Stock adjustments and transit losses now post to the ledger — three new refusals (closed period, no period, role not mapped) | backend → frontend | CONTRACT | OPEN | 2026-10-16 |
 | [B-003](threads/B-003-location-and-org-unit-model.md) | Core plan 25 — branches and warehouses become **locations** and **org units** (scopes `ORG_UNIT` / `LOCATION`, capabilities, `locationId` everywhere) — **breaking; the FINAL CONTRACT is posted (25f); the web may now adopt once, against it** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
 | [B-002](threads/B-002-plan-23-stock-points.md) | Contract changes of core plan 23 — branches hold stock and are the only sellers; `warehouseId` → `stockPointId`; transfers; scopes — **breaking**; revised 2026-10-14; **its stock-point / branch / warehouse parts are superseded by B-003 (2026-10-15) — do not adopt them in the web, wait for B-003** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
 | [O-001](threads/O-001-branch-and-warehouse-on-documents.md) | A branch and a warehouse are the same kind of place; documents must name only one — owner decided: two separate tables, a branch has its own stock and is the only seller, stock moves between any two; plan 23 built (B-002); **since reshaped by plan 25 (B-003)** | owner → backend · frontend | DECISION | ANSWERED | 2026-10-15 |

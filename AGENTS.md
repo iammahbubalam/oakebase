@@ -45,7 +45,7 @@ organization  organization · org unit · location · location types and capabil
 catalog       product · category · UoM · tax code · price
 customer      customer, address, contact — the buyer side; grows into CRM later
 supplier      supplier, address, contact — the sourcing side; stays a lean vendor master
-inventory     stock ledger · balances · reservations · batches     → catalog, organization
+inventory     stock ledger · balances · reservations · batches     → catalog, organization, accounting
 accounting    chart of accounts · periods · journal · AR/AP        → organization
 purchasing    PO → GRN → bill → payment          → inventory, accounting, catalog, supplier
 sales         SO → delivery → invoice → receipt  → inventory, accounting, catalog, customer
@@ -94,7 +94,7 @@ test can agree with a bug and pass.
 | Tests | Testcontainers + real Postgres. No H2 — it cannot test locking, deferred constraints or triggers. |
 | Commits | One vertical slice per commit (migration + aggregate + service + controller + test). |
 
-## The nine tests that must exist
+## The ten tests that must exist
 
 They substitute for the code review a solo developer does not have. Last thing to cut, not first.
 
@@ -107,6 +107,7 @@ They substitute for the code review a solo developer does not have. Last thing t
 7. Immutability — `UPDATE`/`DELETE` on a ledger row fails at the database
 8. Posting into a closed fiscal period is rejected
 9. End-to-end purchase→sale with stock, AR, AP and trial balance asserted
+10. Stock value equals the general ledger — Σ `stock_movement.total_cost` of the organization = the Inventory account balance (catches any movement nobody posted)
 
 ## Do not
 

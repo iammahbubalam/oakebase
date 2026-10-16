@@ -1,6 +1,6 @@
 # Plan 26 — stock movements that inventory owns reach the general ledger
 
-Status: **proposed 2026-10-16 — waiting for the owner's review. No production code, tests or migrations until he approves** (CLAUDE.md, plan first).
+Status: **approved by the owner 2026-10-16 ("follow the plan", defaults accepted: `inventory → accounting`, refuse on a missing role, transit loss charged to the receiving location) and built 2026-10-16 — see PROGRESS for the build notes.**
 Origin: plan 24 §4.1, priority P0. Revision 2, after a principal-architect pass over the real code (not just plan 24's description).
 Plan 25 (locations, org units) is built, audited and committed; this is the next backend slice because it is the only known
 correctness bug in the books.
@@ -85,7 +85,7 @@ The accounting table (the policy's content):
 
 | Risk | Closed by |
 |---|---|
-| Adjustment saved, journal fails (or reverse) | same transaction (rule 2/6); `PostingServiceImpl` is `@Transactional` REQUIRED and joins it; a test forces the posting to fail and asserts **no** movement and **no** balance change |
+| Adjustment saved, journal fails (or reverse) | same transaction (rule 2/6); `PostingServiceImpl` is `@Transactional` REQUIRED and joins it; the movement is written first and a refused posting rolls the whole transaction back; a test forces a missing role and asserts **no** movement and **no** balance change |
 | Retry double-posts | adjustment endpoint already goes through `IdempotencyGuard`; entry rides in that transaction; test replays a key and counts entries = 1 |
 | Deadlock from the new lock chain | order today in sales/purchasing is *stock row → fiscal-period row → journal entry-number sequence*; adjust now follows the same order (stock lock is taken in `applyMovement` before the post). Mixed concurrency test: adjustments vs quick sales on the same product/location, ≥20 threads, asserts no deadlock/`CONCURRENT_CONTENTION` and trial balance zero (`concurrency-stress` style, sonnet) |
 | Back-dated adjustment into a closed or non-existent fiscal period | now refused (`ACCOUNTING.PERIOD_CLOSED` / `NO_PERIOD_FOR_DATE`) — **intended behaviour change**, listed in B-004 for the web; organizations created through the API already get a year |
