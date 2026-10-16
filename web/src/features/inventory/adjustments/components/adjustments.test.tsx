@@ -52,6 +52,78 @@ const sampleProducts: ProductAdjustmentOption[] = [
   { id: "prod-2", code: "P-200", name: "Fresh Milk", unit: "L", batchTracked: true },
 ];
 
+const twoPlaces = [
+  { id: "cold", label: "Cold room (COLD)", disabledReason: "isn't set up to hold stock" },
+  { id: "wh-1", label: "Main Warehouse (WH-MAIN)" },
+];
+
+describe("AdjustmentForm — two keys and the date", () => {
+  afterEach(() => {
+    cleanup();
+    POST.mockReset();
+  });
+
+  const fill = () => {
+    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: "prod-1" } });
+    fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record adjustment" }));
+  };
+
+  it("a place not set up to hold stock is listed disabled with the reason, and the first usable place is chosen", () => {
+    wrap(
+      <AdjustmentForm
+        organizationId="o1"
+        orgSlug="demo"
+        timeZone="UTC"
+        locations={twoPlaces}
+        products={sampleProducts}
+      />,
+    );
+    const select = screen.getByLabelText(/^Place/) as HTMLSelectElement;
+    const cold = Array.from(select.options).find((o) => o.value === "cold")!;
+    expect(cold.disabled).toBe(true);
+    expect(cold.textContent).toContain("isn't set up to hold stock");
+    expect(select.value).toBe("wh-1");
+  });
+
+  it.each([
+    ["COMMON.DATE_TOO_FAR_AHEAD", 422, /too far ahead/],
+    ["ACCOUNTING.PERIOD_CLOSED", 422, /closed accounting period/],
+    ["ACCOUNTING.NO_PERIOD_FOR_DATE", 422, /No fiscal year covers that date/],
+  ])("%s lands on the date field, not in a banner, and the typed values stay", async (code, status, text) => {
+    POST.mockResolvedValue(reply(status, { code, message: "x", correlationId: "c" }));
+    wrap(
+      <AdjustmentForm
+        organizationId="o1"
+        orgSlug="demo"
+        timeZone="UTC"
+        locations={twoPlaces}
+        products={sampleProducts}
+      />,
+    );
+    fill();
+    expect(await screen.findByText(text)).toBeTruthy();
+    expect((screen.getByLabelText(/^Quantity/) as HTMLInputElement).value).toBe("5");
+  });
+
+  it("a place that cannot hold stock (a stale page) is refused on the place field", async () => {
+    POST.mockResolvedValue(
+      reply(409, { code: "INVENTORY.LOCATION_CANNOT_HOLD_STOCK", message: "x", correlationId: "c" }),
+    );
+    wrap(
+      <AdjustmentForm
+        organizationId="o1"
+        orgSlug="demo"
+        timeZone="UTC"
+        locations={twoPlaces}
+        products={sampleProducts}
+      />,
+    );
+    fill();
+    expect(await screen.findByText(/not set up to hold stock\. Choose another/)).toBeTruthy();
+  });
+});
+
 describe("AdjustmentForm", () => {
   afterEach(() => {
     cleanup();

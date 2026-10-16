@@ -1,6 +1,7 @@
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -65,6 +66,7 @@ export const CUSTOMER_RECEIPT_FORM_FIELDS = [
 ] as const;
 
 export const CUSTOMER_RECEIPT_ERROR_FIELDS: Record<string, FieldErrorRule<CustomerReceiptFormValues>> = {
+  ...dateErrorFields<CustomerReceiptFormValues>("occurredAt"),
   "ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE": {
     field: "amount",
     message:

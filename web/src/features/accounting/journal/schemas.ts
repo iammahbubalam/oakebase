@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import { MONEY_SCALE, compareDecimals, formatDecimal, parseDecimal, sumDecimals } from "@/domain/decimal";
@@ -89,6 +90,7 @@ export type JournalFormValues = z.infer<typeof journalFormSchema>;
 export const JOURNAL_FORM_FIELDS = ["locationId", "occurredAt", "sourceDocType", "memo", "lines"] as const;
 
 export const JOURNAL_ERROR_FIELDS: Record<string, FieldErrorRule<JournalFormValues>> = {
+  ...dateErrorFields<JournalFormValues>("occurredAt"),
   "ACCOUNTING.JOURNAL_NOT_BALANCED": { field: "lines", message: "Debits and credits are not equal." },
   "ACCOUNTING.JOURNAL_TOO_FEW_LINES": { field: "lines", message: "An entry needs at least two lines." },
   "ACCOUNTING.ACCOUNT_NOT_POSTABLE": {
@@ -160,6 +162,7 @@ export const reverseFormSchema = z.object({
 export type ReverseFormValues = z.infer<typeof reverseFormSchema>;
 
 export const REVERSE_ERROR_FIELDS: Record<string, FieldErrorRule<ReverseFormValues>> = {
+  ...dateErrorFields<ReverseFormValues>("occurredAt"),
   "ACCOUNTING.NO_PERIOD_FOR_DATE": { field: "occurredAt", message: "No fiscal period covers this date." },
   "ACCOUNTING.PERIOD_CLOSED": {
     field: "occurredAt",

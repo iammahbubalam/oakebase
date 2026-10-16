@@ -1,6 +1,7 @@
 import * as z from "zod/mini";
 import { idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -82,6 +83,7 @@ export type SalesOrderFormValues = z.infer<typeof salesOrderFormSchema>;
 export const SALES_ORDER_FORM_FIELDS = ["customerId", "locationId", "occurredAt", "memo", "lines"] as const;
 
 export const SALES_ORDER_ERROR_FIELDS: Record<string, FieldErrorRule<SalesOrderFormValues>> = {
+  ...dateErrorFields<SalesOrderFormValues>("occurredAt"),
   "SALES.CUSTOMER_INACTIVE": {
     field: "customerId",
     message: "This customer is archived or no longer exists. Choose another.",

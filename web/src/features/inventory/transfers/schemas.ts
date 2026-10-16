@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { optionalText, orNone, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import { QUANTITY_SCALE, compareDecimals, formatDecimal, parseDecimal, trimDecimal } from "@/domain/decimal";
@@ -70,6 +71,7 @@ export const OPEN_TRANSFER_FORM_FIELDS = [
 ] as const;
 
 export const TRANSFER_ERROR_FIELDS: Record<string, FieldErrorRule<OpenTransferFormValues>> = {
+  ...dateErrorFields<OpenTransferFormValues>("occurredAt"),
   "INVENTORY.TRANSFER_SAME_STOCK_POINT": { field: "toLocationId", message: "Choose two different places." },
   "INVENTORY.INSUFFICIENT_STOCK": {
     field: "lines",
@@ -157,6 +159,7 @@ export type DispatchFormValues = z.infer<ReturnType<typeof dispatchFormSchema>>;
 export const DISPATCH_FORM_FIELDS = ["occurredAt", "lines"] as const;
 
 export const DISPATCH_ERROR_FIELDS: Record<string, FieldErrorRule<DispatchFormValues>> = {
+  ...dateErrorFields<DispatchFormValues>("occurredAt"),
   "INVENTORY.TRANSFER_OVER_DISPATCH": { field: "lines", message: "A line sends more than was asked for." },
   "INVENTORY.INSUFFICIENT_STOCK": {
     field: "lines",
@@ -226,6 +229,7 @@ export type ReceiveFormValues = z.infer<ReturnType<typeof receiveFormSchema>>;
 export const RECEIVE_FORM_FIELDS = ["occurredAt", "lines"] as const;
 
 export const RECEIVE_ERROR_FIELDS: Record<string, FieldErrorRule<ReceiveFormValues>> = {
+  ...dateErrorFields<ReceiveFormValues>("occurredAt"),
   "INVENTORY.TRANSFER_OVER_RECEIPT": { field: "lines", message: "A line has more arriving than was sent." },
   "INVENTORY.TRANSFER_RECEIPT_MISMATCH": {
     field: "lines",

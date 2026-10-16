@@ -17,8 +17,7 @@ import { orgPath } from "@/lib/url/org-path";
 import { batchesKeys } from "../../batches/keys";
 import { fetchBatchesPage } from "../../batches/queries";
 import { DECREASE_REASONS, INCREASE_REASONS, REASON_LABELS, type ProductAdjustmentOption } from "../mappers";
-import { LocationOptions } from "@/components/patterns/location-options";
-import type { StockLocation } from "../../locations/mappers";
+import { LocationOptions, type LocationChoice } from "@/components/patterns/location-options";
 import { useCreateAdjustment } from "../mutations";
 import {
   ADJUSTMENT_ERROR_FIELDS,
@@ -32,10 +31,15 @@ export interface AdjustmentFormProps {
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
-  locations: StockLocation[];
+  locations: LocationChoice[];
   products: ProductAdjustmentOption[];
   defaultLocationId?: string;
   defaultProductId?: string;
+}
+
+/** The place pre-selected: the first one that can be chosen (a disabled one cannot). */
+function firstUsable(places: readonly LocationChoice[]): string | undefined {
+  return places.find((place) => place.disabledReason === undefined)?.id;
 }
 
 export function AdjustmentForm({
@@ -51,7 +55,11 @@ export function AdjustmentForm({
 
   const form = useForm<AdjustmentFormValues>({
     resolver: zodResolver(adjustmentFormSchema),
-    defaultValues: adjustmentFormDefaults(timeZone, defaultLocationId ?? locations[0]?.id, defaultProductId),
+    defaultValues: adjustmentFormDefaults(
+      timeZone,
+      defaultLocationId ?? firstUsable(locations),
+      defaultProductId,
+    ),
   });
 
   const direction = useWatch({ control: form.control, name: "direction" });

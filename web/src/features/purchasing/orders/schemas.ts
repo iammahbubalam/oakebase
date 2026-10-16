@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import type { components } from "@/generated/schema";
@@ -56,6 +57,7 @@ export type PurchaseOrderFormValues = z.infer<typeof purchaseOrderFormSchema>;
 export const PO_FORM_FIELDS = ["supplierId", "occurredAt", "memo", "lines"] as const;
 
 export const PO_ERROR_FIELDS: Record<string, FieldErrorRule<PurchaseOrderFormValues>> = {
+  ...dateErrorFields<PurchaseOrderFormValues>("occurredAt"),
   "PURCHASING.SUPPLIER_INACTIVE": {
     field: "supplierId",
     message: "This supplier is archived or no longer exists. Choose another.",

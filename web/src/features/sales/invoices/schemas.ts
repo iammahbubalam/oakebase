@@ -2,6 +2,7 @@ import { PAYMENT_STATUSES, type PaymentStatusFilter } from "@/domain/payment-sta
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -92,6 +93,7 @@ export type SalesInvoiceFormValues = z.infer<ReturnType<typeof salesInvoiceFormS
 export const SALES_INVOICE_FORM_FIELDS = ["occurredAt", "memo", "lines"] as const;
 
 export const SALES_INVOICE_ERROR_FIELDS: Record<string, FieldErrorRule<SalesInvoiceFormValues>> = {
+  ...dateErrorFields<SalesInvoiceFormValues>("occurredAt"),
   "SALES.INVOICE_EXCEEDS_DELIVERY": {
     field: "lines",
     message:

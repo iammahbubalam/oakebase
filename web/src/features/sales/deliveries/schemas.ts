@@ -2,6 +2,7 @@ import { INVOICE_STATUS_FILTERS, type InvoiceStatusFilter } from "@/domain/invoi
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -87,6 +88,7 @@ export type DeliverFormValues = z.infer<ReturnType<typeof deliverFormSchema>>;
 export const DELIVER_FORM_FIELDS = ["occurredAt", "memo", "lines"] as const;
 
 export const DELIVER_ERROR_FIELDS: Record<string, FieldErrorRule<DeliverFormValues>> = {
+  ...dateErrorFields<DeliverFormValues>("occurredAt"),
   "SALES.OVER_DELIVERY": {
     field: "lines",
     message: "A line would deliver more than was ordered. Reload the order to see what is still open.",

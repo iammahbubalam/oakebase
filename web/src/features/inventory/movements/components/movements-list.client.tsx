@@ -11,6 +11,7 @@ import { formatQuantity } from "@/domain/quantity";
 import { REASON_LABELS } from "../../adjustments/mappers";
 import { SOURCE_DOC_LABELS, sourceDocumentHref } from "../../source-document";
 import { movementsKeys } from "../keys";
+import { orgUnitLabel } from "../mappers";
 import { fetchMovementsPage } from "../queries";
 import type { MovementFilters } from "../schemas";
 
@@ -20,6 +21,8 @@ export interface MovementsListProps {
   locationId: string;
   filters: MovementFilters;
   timeZone: string | null;
+  /** Names of the org units the person may read, by id. Empty: the column is left out rather than showing ids. */
+  orgUnitNames?: Readonly<Record<string, string>>;
 }
 
 export function MovementsList({
@@ -28,7 +31,9 @@ export function MovementsList({
   locationId,
   filters,
   timeZone,
+  orgUnitNames = {},
 }: MovementsListProps) {
+  const showUnits = Object.keys(orgUnitNames).length > 0;
   const list = useCursorList(
     movementsKeys.list(organizationId, locationId, filters),
     fetchMovementsPage(organizationId, locationId, filters),
@@ -55,6 +60,7 @@ export function MovementsList({
               <TableHead className="w-36">Movement</TableHead>
               <TableHead className="w-36">Reason</TableHead>
               <TableHead className="text-right">Quantity</TableHead>
+              {showUnits && <TableHead className="w-40">Org unit</TableHead>}
               <TableHead>Source doc</TableHead>
             </TableRow>
           </TableHeader>
@@ -75,6 +81,11 @@ export function MovementsList({
                 <TableCell className="text-right font-medium tabular-nums">
                   {formatQuantity(row.quantity)}
                 </TableCell>
+                {showUnits && (
+                  <TableCell className="text-sm text-muted-foreground">
+                    {orgUnitLabel(row, orgUnitNames)}
+                  </TableCell>
+                )}
                 <TableCell className="text-xs">
                   {sourceDocumentHref(orgSlug, row.sourceDocType, row.sourceDocId) ? (
                     <Link

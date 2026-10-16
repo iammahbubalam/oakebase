@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -90,6 +91,7 @@ export const QUICK_SALE_FORM_FIELDS = [
 ] as const;
 
 export const QUICK_SALE_ERROR_FIELDS: Record<string, FieldErrorRule<QuickSaleFormValues>> = {
+  ...dateErrorFields<QuickSaleFormValues>("occurredAt"),
   "SALES.QUICK_SALE_CUSTOMER_REQUIRED": {
     field: "customerId",
     message: "Choose the customer or enter a new one.",

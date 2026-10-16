@@ -539,3 +539,14 @@ form behaviour (type → switches, new unit fields, taken code on the field, sta
 the unit; taken code refused; edit; stock rule persists; archive blocked by stock shows the server's reason; a shop manager sees the limited form and no access to org units.
 
 **Not in this slice:** moving a place by drag and drop (the Inside field does it); a count of "places covered" per org unit (slice 8 computes coverage for the role screen).
+
+---
+
+## 14. Slice 3 — inventory
+
+Stock, Movements and Reservations already read one `locationId` from the stock picker (slice 1). Added here:
+
+- **Date refusals on the date field, everywhere a business date is typed** (`data/forms/date-errors.ts`, spread into 16 form tables): `COMMON.DATE_TOO_FAR_AHEAD/BACK`, `ACCOUNTING.PERIOD_CLOSED/NO_PERIOD_FOR_DATE` — plain words, never clamped in the browser (B-004/B-005). A drift test lists the forms and fails if one lacks the four codes.
+- **Adjustments:** the place list now carries each place's abilities (structure read): a place the person may adjust but that is not set up to hold stock is shown **disabled with the reason**; a person who cannot read the structure (F-012) gets the stock picker's places. `INVENTORY.LOCATION_CANNOT_HOLD_STOCK / LOCATION_INACTIVE / LOCATION_NOT_FOUND` land on the place field.
+- **Movements:** an "Org unit" column (the unit stamped when the movement was recorded, by name; left out when the person cannot read org units — never ids).
+- e2e: a place that cannot hold stock is disabled in the picker; a far-future date is refused on the date field (the closed-period case needs a closed fiscal period; its message path is covered by the unit tests).

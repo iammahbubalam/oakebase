@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { optionalText, orNone, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, toLocalInput } from "@/domain/datetime";
 import { formatDecimal, parseDecimal, MONEY_SCALE, QUANTITY_SCALE, compareDecimals } from "@/domain/decimal";
@@ -74,6 +75,7 @@ export const ADJUSTMENT_FORM_FIELDS = [
 ] as const;
 
 export const ADJUSTMENT_ERROR_FIELDS: Record<string, FieldErrorRule<AdjustmentFormValues>> = {
+  ...dateErrorFields<AdjustmentFormValues>("occurredAt"),
   "INVENTORY.BATCH_REQUIRED": {
     field: "batchId",
     message: "This product is batch-tracked. Select or create a batch.",
@@ -81,6 +83,18 @@ export const ADJUSTMENT_ERROR_FIELDS: Record<string, FieldErrorRule<AdjustmentFo
   "INVENTORY.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION": {
     field: "reasonCode",
     message: "Selected reason is not valid for this adjustment direction.",
+  },
+  "INVENTORY.LOCATION_CANNOT_HOLD_STOCK": {
+    field: "locationId",
+    message: "This place is not set up to hold stock. Choose another, or ask its manager to switch it on.",
+  },
+  "INVENTORY.LOCATION_INACTIVE": {
+    field: "locationId",
+    message: "That place isn't available. Choose another.",
+  },
+  "INVENTORY.LOCATION_NOT_FOUND": {
+    field: "locationId",
+    message: "That place was not found, or is not available to you. Choose another.",
   },
   "INVENTORY.INSUFFICIENT_STOCK": {
     field: "quantity",

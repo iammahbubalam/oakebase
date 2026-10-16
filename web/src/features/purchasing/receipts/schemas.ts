@@ -2,6 +2,7 @@ import { INVOICE_STATUS_FILTERS } from "@/domain/invoice-status";
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -95,6 +96,7 @@ export type ReceiveFormValues = z.infer<ReturnType<typeof receiveFormSchema>>;
 export const RECEIVE_FORM_FIELDS = ["locationId", "occurredAt", "memo", "lines"] as const;
 
 export const RECEIVE_ERROR_FIELDS: Record<string, FieldErrorRule<ReceiveFormValues>> = {
+  ...dateErrorFields<ReceiveFormValues>("occurredAt"),
   "PURCHASING.OVER_RECEIPT": {
     field: "lines",
     message: "A line would receive more than was ordered. Reload the order to see what is still open.",

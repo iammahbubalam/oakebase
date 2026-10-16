@@ -9,6 +9,7 @@ test.describe.configure({ mode: "serial" });
 
 let backend: Backend;
 let org: { slug: string };
+let orgId: string;
 const productCode = uniqueCode("OIL");
 
 test.beforeAll(async () => {
@@ -16,6 +17,7 @@ test.beforeAll(async () => {
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);
   org = { slug: organization.code.toLowerCase() };
+  orgId = organization.id;
   await backend.createLocation(organization.id, "WH-A", "Main store", "WAREHOUSE");
   await backend.createLocation(organization.id, "WH-B", "Branch store", "WAREHOUSE");
   const uom = await backend.createUom(organization.id, uniqueCode("U"), "Litre");
@@ -79,4 +81,24 @@ test("a transfer moves part of it: sent from one place, confirmed at the other; 
   await page.goto(url("/inventory/stock"));
   await page.getByLabel("Place:").selectOption({ label: "Main store (WH-A)" });
   await expect(page.getByRole("row", { name: new RegExp(`${productCode}.*\\b12\\b`) })).toBeVisible();
+});
+
+test("a place that cannot hold stock is listed disabled with the reason; a date in the far future is refused on the date field", async ({
+  page,
+}) => {
+  const office = await backend.createLocation(orgId, "OFF", "Head office", "OFFICE");
+  expect(office.capabilities).toEqual([]);
+  await page.goto(url("/inventory/adjustments/new"));
+  await page.waitForLoadState("networkidle");
+
+  const place = page.getByLabel(/^Place/);
+  const officeOption = place.locator("option", { hasText: "Head office" });
+  await expect(officeOption).toBeDisabled();
+  await expect(officeOption).toContainText("isn't set up to hold stock");
+
+  await page.getByLabel(/^Product/).selectOption({ label: `Mustard oil (${productCode})` });
+  await page.getByLabel(/^Quantity/).fill("1");
+  await page.getByLabel(/^Date & time/).fill("2099-01-01T10:00");
+  await page.getByRole("button", { name: "Record adjustment" }).click();
+  await expect(page.getByText("That date is too far ahead. Check the year.")).toBeVisible();
 });

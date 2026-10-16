@@ -2,6 +2,7 @@ import { PAYMENT_STATUSES } from "@/domain/payment-status";
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput, todayDateString } from "@/domain/datetime";
 import type { components } from "@/generated/schema";
@@ -108,6 +109,7 @@ export const INVOICE_FORM_FIELDS = [
 ] as const;
 
 export const INVOICE_ERROR_FIELDS: Record<string, FieldErrorRule<SupplierInvoiceFormValues>> = {
+  ...dateErrorFields<SupplierInvoiceFormValues>("occurredAt"),
   "PURCHASING.DUPLICATE_SUPPLIER_INVOICE_NO": {
     field: "supplierInvoiceNo",
     message: "This supplier already has an invoice recorded under that number.",

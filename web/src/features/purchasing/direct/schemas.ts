@@ -2,6 +2,7 @@ import { PAYMENT_STATUSES } from "@/domain/payment-status";
 import * as z from "zod/mini";
 import { dateParam, idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
+import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
 import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
 import {
@@ -75,6 +76,7 @@ export const DIRECT_PURCHASE_FORM_FIELDS = [
 ] as const;
 
 export const DIRECT_PURCHASE_ERROR_FIELDS: Record<string, FieldErrorRule<DirectPurchaseFormValues>> = {
+  ...dateErrorFields<DirectPurchaseFormValues>("occurredAt"),
   "PURCHASING.DIRECT_PURCHASE_REQUIRES_ACTIVE_SUPPLIER": {
     field: "supplierId",
     message: "This supplier is archived or no longer exists. Choose another.",

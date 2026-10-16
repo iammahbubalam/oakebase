@@ -17,8 +17,18 @@ export type MovementRow = {
   reasonDetail: string | null;
   sourceDocType: string;
   sourceDocId: string;
+  /** The org unit responsible for the place when this was recorded (stamped, never recomputed — rule 19). */
+  orgUnitId: string | null;
   occurredAt: string;
 };
+
+/** The org unit a movement was stamped with, by name; "—" when none was stamped or the person may not read the unit. */
+export function orgUnitLabel(
+  row: Pick<MovementRow, "orgUnitId">,
+  names: Readonly<Record<string, string>>,
+): string {
+  return (row.orgUnitId && names[row.orgUnitId]) || "—";
+}
 
 export function toMovementRow(view: StockMovementListView): MovementRow {
   return {
@@ -34,6 +44,7 @@ export function toMovementRow(view: StockMovementListView): MovementRow {
     reasonDetail: view.reasonDetail,
     sourceDocType: view.sourceDocType,
     sourceDocId: view.sourceDocId,
+    orgUnitId: view.orgUnitId ?? null,
     occurredAt: view.occurredAt,
   };
 }

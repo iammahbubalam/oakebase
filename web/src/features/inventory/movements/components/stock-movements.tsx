@@ -20,6 +20,7 @@ export interface StockMovementsProps {
   urlFilters: MovementFilters;
   productOptions: readonly PickerOption[];
   timeZone: string | null;
+  orgUnitNames?: Readonly<Record<string, string>>;
   /** The first page — or why there is none. The filter bar stays either way, so a filter can be undone. */
   result: { state: DehydratedState; error?: undefined } | { error: unknown; state?: undefined };
 }
@@ -33,6 +34,7 @@ export function StockMovements({
   urlFilters,
   productOptions,
   timeZone,
+  orgUnitNames,
   result,
 }: StockMovementsProps) {
   return (
@@ -64,6 +66,7 @@ export function StockMovements({
             locationId={locationId}
             filters={filters}
             timeZone={timeZone}
+            orgUnitNames={orgUnitNames}
           />
         </HydrationBoundary>
       ) : (

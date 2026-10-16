@@ -53,14 +53,14 @@ export class Backend {
   }
 
   /**
-   * A place. `STORE` sells, receives and holds stock; `WAREHOUSE` receives and holds (it cannot sell) — the system types'
+   * A place. `STORE` sells, receives and holds stock; `WAREHOUSE` receives and holds (it cannot sell), `OFFICE` does nothing with stock — the system types'
    * own defaults, so a test says what the place is for and gets exactly that.
    */
   async createLocation(
     organizationId: string,
     code: string,
     name: string,
-    type: "STORE" | "WAREHOUSE" | "STOCK_ROOM" = "STORE",
+    type: "STORE" | "WAREHOUSE" | "STOCK_ROOM" | "OFFICE" = "STORE",
     parentLocationId?: string,
     operatedByOrgUnitId?: string,
   ): Promise<LocationView> {

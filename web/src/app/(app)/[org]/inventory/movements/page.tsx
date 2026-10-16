@@ -13,6 +13,7 @@ import {
   loadMovementsScreen,
 } from "@/features/inventory/server";
 import { loadProductFilterOptions } from "@/features/catalog/server";
+import { loadOrgUnitOptions } from "@/features/organization/server";
 import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 
@@ -33,9 +34,10 @@ export default async function MovementsRoute({
 
   const urlFilters = parseSearchParams(MOVEMENT_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [locations, productOptions] = await Promise.all([
+  const [locations, productOptions, orgUnits] = await Promise.all([
     attempt(() => loadReadableStockLocations(session, organization.id)),
     attempt(() => loadProductFilterOptions(organization.id)),
+    attempt(() => loadOrgUnitOptions(organization.id)), // names for the org-unit column; unreadable → no column
   ]);
   if (!locations.ok) {
     return (
@@ -69,6 +71,7 @@ export default async function MovementsRoute({
       timeZone={organization.timezone}
       urlFilters={urlFilters}
       productOptions={productOptions.ok ? productOptions.data : []}
+      orgUnitNames={orgUnits.ok ? Object.fromEntries(orgUnits.data.map((u) => [u.id, u.name])) : {}}
       result={state.ok ? { state: state.data } : { error: state.error }}
     />
   );
