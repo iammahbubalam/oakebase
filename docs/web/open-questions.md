@@ -7,28 +7,28 @@ wait for the owner.
 
 ## Owner/design questions — all decided 2026-09-28
 
-| Q | Topic | Decided in |
-|---|---|---|
+| Q    | Topic                                         | Decided in                                                                         |
+| ---- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Q-01 | How server data and client interactivity meet | ADR-008 — server pages + TanStack for interactive lists + writes through the proxy |
-| Q-02 | Where the session is refreshed | ADR-009 — `proxy.ts`, one place |
-| Q-03 | Folder structure, client-file naming | ADR-010 — as proposed, `*.client.tsx` |
-| Q-04 | Lint mechanism for boundaries | ADR-011 — bundled `import/` rules, no new dependency |
-| Q-05 | Where the organization lives | ADR-012 — URL segment by code |
-| Q-06 | Roles and first screens | ADR-013 — permission-driven; business-day menu order |
-| Q-07 | Phone-capable screens | ADR-014 — quick sale, stock on hand, delivery, goods receipt |
-| Q-08 | First-run company details | ADR-015 — non-blocking banner |
-| Q-09 | Home screen | ADR-016 — shortcuts + today's due deliveries |
-| Q-10 | Client error reporting | ADR-017 — own server log |
-| Q-11 | Money format, live totals | ADR-018 — lakh/crore grouping; BigInt fixed-point preview |
-| Q-12 | zod in the browser | ADR-019 — `zod/mini` |
-| Q-13 | Dates, business time entry | ADR-020 — `27 Sep 2026, 14:05`, org timezone, date + time |
-| Q-14 | Bangla, dark mode | ADR-021 — deferred |
-| Q-15 | Visual direction | ADR-022 — compact, neutral, system font |
-| Q-16 | CI | ADR-023 — `web.yml` |
-| Q-17 | Cache Components | ADR-024 — off |
-| Q-18 | CSP | ADR-025 — nonces, report-only first |
-| Q-19 | Deployment shape | ADR-026 — one instance, same host |
-| Q-20 | Review agents | ADR-027 — architecture + security reviewers at W-027 |
+| Q-02 | Where the session is refreshed                | ADR-009 — `proxy.ts`, one place                                                    |
+| Q-03 | Folder structure, client-file naming          | ADR-010 — as proposed, `*.client.tsx`                                              |
+| Q-04 | Lint mechanism for boundaries                 | ADR-011 — bundled `import/` rules, no new dependency                               |
+| Q-05 | Where the organization lives                  | ADR-012 — URL segment by code                                                      |
+| Q-06 | Roles and first screens                       | ADR-013 — permission-driven; business-day menu order                               |
+| Q-07 | Phone-capable screens                         | ADR-014 — quick sale, stock on hand, delivery, goods receipt                       |
+| Q-08 | First-run company details                     | ADR-015 — non-blocking banner                                                      |
+| Q-09 | Home screen                                   | ADR-016 — shortcuts + today's due deliveries                                       |
+| Q-10 | Client error reporting                        | ADR-017 — own server log                                                           |
+| Q-11 | Money format, live totals                     | ADR-018 — lakh/crore grouping; BigInt fixed-point preview                          |
+| Q-12 | zod in the browser                            | ADR-019 — `zod/mini`                                                               |
+| Q-13 | Dates, business time entry                    | ADR-020 — `27 Sep 2026, 14:05`, org timezone, date + time                          |
+| Q-14 | Bangla, dark mode                             | ADR-021 — deferred                                                                 |
+| Q-15 | Visual direction                              | ADR-022 — compact, neutral, system font                                            |
+| Q-16 | CI                                            | ADR-023 — `web.yml`                                                                |
+| Q-17 | Cache Components                              | ADR-024 — off                                                                      |
+| Q-18 | CSP                                           | ADR-025 — nonces, report-only first                                                |
+| Q-19 | Deployment shape                              | ADR-026 — one instance, same host                                                  |
+| Q-20 | Review agents                                 | ADR-027 — architecture + security reviewers at W-027                               |
 
 ## Backend gaps
 

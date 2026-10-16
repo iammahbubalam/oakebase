@@ -40,7 +40,7 @@ Read this whole prompt before doing anything. Then do Phase 1 only, and stop.
 
 - Single-tenant, multi-branch ERP for a small-to-mid distribution business (Bangladesh; currency
   BDT; timezone per organization, default Asia/Dhaka). One deployment per business. **No
-  multi-tenancy** — the context boundary is *organization → branch/warehouse*, not tenant.
+  multi-tenancy** — the context boundary is _organization → branch/warehouse_, not tenant.
 - Backend: Spring Boot 4.1.1, Java 25, PostgreSQL 18, in `core/`. It is the source of truth.
 - Modules (backend): organization, identity, catalog, customer, supplier, inventory, accounting,
   purchasing, sales. Read `CLAUDE.md` (module map) and `docs/core/PROGRESS.md` for what exists.
@@ -50,22 +50,22 @@ Read this whole prompt before doing anything. Then do Phase 1 only, and stop.
 
 ### Backend rules the UI must respect (verified in the code — honour them, never contradict them)
 
-| Backend rule | What it means for the UI |
-|---|---|
-| All endpoints under `/api/v1`; state changes are commands (`POST /sales-orders/{id}/confirm`), never `PATCH status` | Actions are buttons that call commands. Never edit a status field. |
-| Every POST takes an `Idempotency-Key`; a replay returns the stored response | Generate the key **once per user intent** (when the form/action starts) and reuse it on retry. A new key per retry defeats the protection. The current proxy only adds one if missing — that is a fallback, not the design. |
-| Updates use `ETag` / `If-Match`; stale version → **412 `COMMON.VERSION_CONFLICT`** | Keep the ETag from the read; send it on save; on 412 show "someone changed this — reload" and never silently overwrite. |
-| Lists return `{ items, nextCursor }`; `?cursor=&limit=` (default 50, max 200); cursor is opaque | Use the shared cursor hook. Never build or parse a cursor. "Load more"/infinite scroll, not page numbers (there is no total count). |
-| Authorization = permission **and** scope (organization/branch), checked in the backend | The UI may hide what a user cannot do (from `/me` permissions) — that is convenience, not security. |
-| Out-of-scope or missing record → **404**, same code either way; lists outside scope return empty, not 403 | Treat 404 as "not found or not yours". Never hint that a record exists. |
-| One error shape: `{ code, message, correlationId, details[] }`, codes like `SALES.CREDIT_LIMIT_EXCEEDED` | Map errors by `code`, never by message text. Show `correlationId` on unexpected errors so I can find it in logs. Catalog: `docs/core/api/error-catalog.md`. |
-| Permission codes: `docs/core/api/permission-catalog.md` | Use these exact codes. Never invent a permission. |
-| Ledgers are append-only (journal, stock movement, payment allocation, audit) — corrections are reversals | Posted documents have **no edit and no delete**. Offer "Reverse" only where the backend has a reverse command. |
-| Master data is archived/activated, not deleted | "Archive" and "Activate", not "Delete". |
-| Money is `NUMERIC(19,4)`, quantity `NUMERIC(19,6)` | Never do money arithmetic with JS `number`. Display the backend's values. If a live preview total is truly needed, propose a decimal approach and ask me first. |
-| `occurredAt` (when it happened in the business) ≠ `createdAt` (when entered) | Forms ask for the business date/time; lists show `occurredAt`. Display in the organization's timezone. |
-| A new organization gets a standard chart of accounts and current fiscal year automatically | No "set up accounts" step in the UI. |
-| A V3 migration seeds one organization "Main Organization" (code MAIN) | First-run: the admin renames/completes it — do not assume a blank system. |
+| Backend rule                                                                                                        | What it means for the UI                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All endpoints under `/api/v1`; state changes are commands (`POST /sales-orders/{id}/confirm`), never `PATCH status` | Actions are buttons that call commands. Never edit a status field.                                                                                                                                                          |
+| Every POST takes an `Idempotency-Key`; a replay returns the stored response                                         | Generate the key **once per user intent** (when the form/action starts) and reuse it on retry. A new key per retry defeats the protection. The current proxy only adds one if missing — that is a fallback, not the design. |
+| Updates use `ETag` / `If-Match`; stale version → **412 `COMMON.VERSION_CONFLICT`**                                  | Keep the ETag from the read; send it on save; on 412 show "someone changed this — reload" and never silently overwrite.                                                                                                     |
+| Lists return `{ items, nextCursor }`; `?cursor=&limit=` (default 50, max 200); cursor is opaque                     | Use the shared cursor hook. Never build or parse a cursor. "Load more"/infinite scroll, not page numbers (there is no total count).                                                                                         |
+| Authorization = permission **and** scope (organization/branch), checked in the backend                              | The UI may hide what a user cannot do (from `/me` permissions) — that is convenience, not security.                                                                                                                         |
+| Out-of-scope or missing record → **404**, same code either way; lists outside scope return empty, not 403           | Treat 404 as "not found or not yours". Never hint that a record exists.                                                                                                                                                     |
+| One error shape: `{ code, message, correlationId, details[] }`, codes like `SALES.CREDIT_LIMIT_EXCEEDED`            | Map errors by `code`, never by message text. Show `correlationId` on unexpected errors so I can find it in logs. Catalog: `docs/core/api/error-catalog.md`.                                                                 |
+| Permission codes: `docs/core/api/permission-catalog.md`                                                             | Use these exact codes. Never invent a permission.                                                                                                                                                                           |
+| Ledgers are append-only (journal, stock movement, payment allocation, audit) — corrections are reversals            | Posted documents have **no edit and no delete**. Offer "Reverse" only where the backend has a reverse command.                                                                                                              |
+| Master data is archived/activated, not deleted                                                                      | "Archive" and "Activate", not "Delete".                                                                                                                                                                                     |
+| Money is `NUMERIC(19,4)`, quantity `NUMERIC(19,6)`                                                                  | Never do money arithmetic with JS `number`. Display the backend's values. If a live preview total is truly needed, propose a decimal approach and ask me first.                                                             |
+| `occurredAt` (when it happened in the business) ≠ `createdAt` (when entered)                                        | Forms ask for the business date/time; lists show `occurredAt`. Display in the organization's timezone.                                                                                                                      |
+| A new organization gets a standard chart of accounts and current fiscal year automatically                          | No "set up accounts" step in the UI.                                                                                                                                                                                        |
+| A V3 migration seeds one organization "Main Organization" (code MAIN)                                               | First-run: the admin renames/completes it — do not assume a blank system.                                                                                                                                                   |
 
 If you find a rule above that the code contradicts, trust the code, tell me, and note it.
 
@@ -140,15 +140,15 @@ Do these, in order, and then **stop**:
 3. **Audit of the existing `web/`** — keep/change/remove with evidence.
 4. **Design documents** in `docs/web/` (not `docs/frontend/`; keep what exists and extend it):
 
-   | File | Contents |
-   |---|---|
-   | `system-design.md` | The one architecture doc: layers, folder structure (with the rule for each folder), request/data flow diagram (browser → Next.js → Spring), auth/session, organization context, routing, state, caching and invalidation, error handling, testing, how a new module is added. Short and concrete. |
-   | `rules.md` | Enforceable rules: where API calls may live, import boundaries, naming, query-key format, form pattern, error pattern, what a component may not do. Mark which rules a tool enforces (lint/test) and which only review enforces — keep that honest. |
-   | `ui-patterns.md` | The repeated ERP patterns *as they actually occur in Oakebase*: list screen, detail screen, create/edit form, document with command buttons (Confirm/Cancel/Close/Reverse), and the states each must show. Plus layout, navigation, tables, forms, confirmations for destructive/irreversible actions, responsive rules. |
-   | `api-inventory.md` | Step 2's output. |
-   | `PROGRESS.md` | Existing file: what has been done, discoveries, blockers, and the decision log. **No task breakdown here.** |
-   | `BACKLOG.md` | Existing file: deliberately deferred work only. |
-   | `open-questions.md` | Numbered questions (Q-01…), each with: what I found, why it matters, options, your recommendation, status. |
+   | File                | Contents                                                                                                                                                                                                                                                                                                                 |
+   | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `system-design.md`  | The one architecture doc: layers, folder structure (with the rule for each folder), request/data flow diagram (browser → Next.js → Spring), auth/session, organization context, routing, state, caching and invalidation, error handling, testing, how a new module is added. Short and concrete.                        |
+   | `rules.md`          | Enforceable rules: where API calls may live, import boundaries, naming, query-key format, form pattern, error pattern, what a component may not do. Mark which rules a tool enforces (lint/test) and which only review enforces — keep that honest.                                                                      |
+   | `ui-patterns.md`    | The repeated ERP patterns _as they actually occur in Oakebase_: list screen, detail screen, create/edit form, document with command buttons (Confirm/Cancel/Close/Reverse), and the states each must show. Plus layout, navigation, tables, forms, confirmations for destructive/irreversible actions, responsive rules. |
+   | `api-inventory.md`  | Step 2's output.                                                                                                                                                                                                                                                                                                         |
+   | `PROGRESS.md`       | Existing file: what has been done, discoveries, blockers, and the decision log. **No task breakdown here.**                                                                                                                                                                                                              |
+   | `BACKLOG.md`        | Existing file: deliberately deferred work only.                                                                                                                                                                                                                                                                          |
+   | `open-questions.md` | Numbered questions (Q-01…), each with: what I found, why it matters, options, your recommendation, status.                                                                                                                                                                                                               |
 
    Do not create documents just to have them. If something fits in an existing file, put it there.
 
@@ -172,25 +172,44 @@ Do these, in order, and then **stop**:
      # W-XXX — Task name
 
      ## Status
-     ## Objective            — what this task delivers, in one or two sentences
-     ## Context              — why it is needed now; what it unblocks
+
+     ## Objective — what this task delivers, in one or two sentences
+
+     ## Context — why it is needed now; what it unblocks
+
      ## Scope
+
      ## Out of scope
-     ## Depends on           — task IDs (W-…) that must be DONE first
-     ## Backend endpoints    — method + path + permission, from the OpenAPI spec
-     ## Business rules       — the backend rules this screen must respect (with the error codes)
-     ## Screens and states   — loading / empty / error / success / refreshing / no permission
-     ## Data flow            — which queries and mutations; query keys; what is invalidated after
+
+     ## Depends on — task IDs (W-…) that must be DONE first
+
+     ## Backend endpoints — method + path + permission, from the OpenAPI spec
+
+     ## Business rules — the backend rules this screen must respect (with the error codes)
+
+     ## Screens and states — loading / empty / error / success / refreshing / no permission
+
+     ## Data flow — which queries and mutations; query keys; what is invalidated after
+
      ## Idempotency and versioning — where the Idempotency-Key is created; If-Match / 412 handling
-     ## Security             — scoping, cache clearing, anything sensitive
+
+     ## Security — scoping, cache clearing, anything sensitive
+
      ## Accessibility and responsive
+
      ## Files to add / change
-     ## Tests                — what is tested and at which level (unit, component, e2e)
+
+     ## Tests — what is tested and at which level (unit, component, e2e)
+
      ## How I verify it by hand — exact URL, clicks and expected result, against a real backend
+
      ## Risks
-     ## Open questions       — links to Q-XX in open-questions.md
+
+     ## Open questions — links to Q-XX in open-questions.md
+
      ## Definition of done
-     ## Completion notes     — filled in when finished: what actually shipped, surprises
+
+     ## Completion notes — filled in when finished: what actually shipped, surprises
      ```
 
    - Write all task files in Phase 1 so I can see the whole plan, but keep later tasks shorter where
@@ -257,6 +276,7 @@ when possible, with options and your recommendation. Never re-ask something alre
 check the decision log in `PROGRESS.md` and `open-questions.md` first.
 
 Questions I expect you may need to raise (answer from the code if you can):
+
 - Which roles use which screens daily (owner/admin, accountant, sales counter, warehouse)?
 - Which screens must work on phone/tablet?
 - First-run: should the admin see a "complete your company details" screen for the seeded MAIN

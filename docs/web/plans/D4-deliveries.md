@@ -41,10 +41,10 @@ there (else 404, rule 16); consumes the order's reservations. Refusals: `OVER_DE
 ## Tests
 
 Unit: remaining quantity exactness, deliverable lines, schema (per-row maximum, ≥ 1 row, request body, zone instant), status table. Component: deliver form (pre-fill, short delivery, over-delivery blocked, request body,
-backend refusal kept on screen), reverse button. e2e: stock arrives → order created and confirmed → Deliver goods from the order page (partial) → order *Partially delivered* → deliver the rest from the Deliveries list → *Delivered* → reverse one delivery → order back to *Partially delivered*.
+backend refusal kept on screen), reverse button. e2e: stock arrives → order created and confirmed → Deliver goods from the order page (partial) → order _Partially delivered_ → deliver the rest from the Deliveries list → _Delivered_ → reverse one delivery → order back to _Partially delivered_.
 
 ## Manual check
 
-1. Open a confirmed order → **Deliver goods** → lower one quantity → *Deliver goods* → the order says *Partially delivered*.
-2. *Sales → Deliveries → Deliver goods* → choose the order → deliver the rest → *Delivered*.
-3. Open a delivery → **Reverse** → pick the date → the order goes back to *Partially delivered*.
+1. Open a confirmed order → **Deliver goods** → lower one quantity → _Deliver goods_ → the order says _Partially delivered_.
+2. _Sales → Deliveries → Deliver goods_ → choose the order → deliver the rest → _Delivered_.
+3. Open a delivery → **Reverse** → pick the date → the order goes back to _Partially delivered_.

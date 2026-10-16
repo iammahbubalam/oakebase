@@ -14,17 +14,17 @@ the backend's error code, and one reference screen shows the pattern every other
 
 ## Stack (versions checked 2026-09-26)
 
-| Concern | Choice | Why |
-|---|---|---|
-| Framework | **Next.js 16.3.6** (current latest), App Router, React 19, TypeScript `strict` | Owner's choice |
-| Package manager | **pnpm** via corepack (Node 24 on this machine) | fast, strict dependency tree; lockfile committed |
-| Styling / components | **Tailwind CSS 4 + shadcn/ui** (components copied into the repo, not a dependency) | owned code, accessible primitives, no theme lock-in |
-| Server state | **TanStack Query 5** | caching, retries, cursor pages (`useInfiniteQuery`) |
-| API client | **openapi-typescript 7 + openapi-fetch** generated from `/v3/api-docs` | types come from the backend; a renamed field fails the build, not production |
-| Forms | react-hook-form 7 + zod 4 | validation mirrors the backend's Bean Validation |
-| Unit tests | Vitest + Testing Library | |
-| End-to-end | Playwright (one smoke flow against `make demo` data) | |
-| Lint / format | ESLint (Next config) + Prettier | |
+| Concern              | Choice                                                                             | Why                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Framework            | **Next.js 16.3.6** (current latest), App Router, React 19, TypeScript `strict`     | Owner's choice                                                               |
+| Package manager      | **pnpm** via corepack (Node 24 on this machine)                                    | fast, strict dependency tree; lockfile committed                             |
+| Styling / components | **Tailwind CSS 4 + shadcn/ui** (components copied into the repo, not a dependency) | owned code, accessible primitives, no theme lock-in                          |
+| Server state         | **TanStack Query 5**                                                               | caching, retries, cursor pages (`useInfiniteQuery`)                          |
+| API client           | **openapi-typescript 7 + openapi-fetch** generated from `/v3/api-docs`             | types come from the backend; a renamed field fails the build, not production |
+| Forms                | react-hook-form 7 + zod 4                                                          | validation mirrors the backend's Bean Validation                             |
+| Unit tests           | Vitest + Testing Library                                                           |                                                                              |
+| End-to-end           | Playwright (one smoke flow against `make demo` data)                               |                                                                              |
+| Lint / format        | ESLint (Next config) + Prettier                                                    |                                                                              |
 
 ## Auth — backend-for-frontend (owner-approved)
 

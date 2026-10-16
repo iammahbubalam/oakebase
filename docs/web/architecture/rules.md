@@ -299,46 +299,45 @@ and how hard it is for a future engineer to introduce a bug by accident.
 
 ## Changes in v1 (Phase 1 audit, 2026-09-27)
 
-| Rule | Change | Reason |
-|---|---|---|
-| A2 | `[ci]` → `[todo: ci]` | There is no CI workflow for `web/` yet; the command exists, the gate does not. |
-| B1 | direction written out, incl. `data → lib → domain` | `lib/session` (cookie names) is needed by the server API client in `data`; see `folder-structure.md` (part of ADR-010). |
-| B2 | two public entry points; backend module direction | One mixed `index.ts` would pull server-only code into client components. |
-| C9 | new | Next 16 docs: Server Components must not fetch our own Route Handlers. |
-| D5, D6 | exact key shape; how the cache is dropped | The scaffold's keys (`["me"]`) had no organization; `invalidateQueries()` on switch showed stale data. |
-| D11 | + no per-row lookups | Documents returned only ids in Phase 1; the tempting fix is an N+1 over HTTP (the backend now sends names). |
-| D12 | new | Every Oakebase read is per user and must be fresh. |
-| E1 | scoped to the 25 endpoints that require a key; proxy never invents one | Verified in code: master-data writes do not accept a key; the proxy's random key hides missing per-intent keys. |
-| E2 | `If-Match` from `version` | `ETag.of(version)` is the quoted version; views carry `version`. |
-| F2, F2a | one refresh point | Backend revokes the whole session family on refresh-token reuse. |
-| F3 | scope-aware `can()` from grants | The scaffold used the flat list, which the backend documents as scope-blind. |
-| G2 | + 409 idempotency, 422, 428, 503 | These are real statuses in `GlobalExceptionHandler.statusFor`. |
-| J3 | format marked `[todo]` | `pnpm format:check` fails today. |
-| K2 | `[ci]` → `[todo: ci]` | No CI yet. |
+| Rule    | Change                                                                 | Reason                                                                                                                  |
+| ------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| A2      | `[ci]` → `[todo: ci]`                                                  | There is no CI workflow for `web/` yet; the command exists, the gate does not.                                          |
+| B1      | direction written out, incl. `data → lib → domain`                     | `lib/session` (cookie names) is needed by the server API client in `data`; see `folder-structure.md` (part of ADR-010). |
+| B2      | two public entry points; backend module direction                      | One mixed `index.ts` would pull server-only code into client components.                                                |
+| C9      | new                                                                    | Next 16 docs: Server Components must not fetch our own Route Handlers.                                                  |
+| D5, D6  | exact key shape; how the cache is dropped                              | The scaffold's keys (`["me"]`) had no organization; `invalidateQueries()` on switch showed stale data.                  |
+| D11     | + no per-row lookups                                                   | Documents returned only ids in Phase 1; the tempting fix is an N+1 over HTTP (the backend now sends names).             |
+| D12     | new                                                                    | Every Oakebase read is per user and must be fresh.                                                                      |
+| E1      | scoped to the 25 endpoints that require a key; proxy never invents one | Verified in code: master-data writes do not accept a key; the proxy's random key hides missing per-intent keys.         |
+| E2      | `If-Match` from `version`                                              | `ETag.of(version)` is the quoted version; views carry `version`.                                                        |
+| F2, F2a | one refresh point                                                      | Backend revokes the whole session family on refresh-token reuse.                                                        |
+| F3      | scope-aware `can()` from grants                                        | The scaffold used the flat list, which the backend documents as scope-blind.                                            |
+| G2      | + 409 idempotency, 422, 428, 503                                       | These are real statuses in `GlobalExceptionHandler.statusFor`.                                                          |
+| J3      | format marked `[todo]`                                                 | `pnpm format:check` fails today.                                                                                        |
+| K2      | `[ci]` → `[todo: ci]`                                                  | No CI yet.                                                                                                              |
 
 ## Changes in v1.1 (Phase 2 start, 2026-09-28)
 
-| Rule | Change | Reason |
-|---|---|---|
+| Rule                   | Change                               | Reason                                                                                                                            |
+| ---------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | B1, B2, B3, C3, D1, F6 | `[todo: lint]`/`[review]` → `[lint]` | Enforced in `eslint.config.mjs` (W-003); every rule has a fixture in `pnpm lint:fixtures` that proves it fires, mutation-checked. |
-| C6 | shadcn primitives excepted | The CLI writes them; adding comments would be overwritten on the next `shadcn add`. |
-| J3 | format part → `[todo: ci]` | Enforced by `pnpm check` locally (W-001); not a lint rule. |
+| C6                     | shadcn primitives excepted           | The CLI writes them; adding comments would be overwritten on the next `shadcn add`.                                               |
+| J3                     | format part → `[todo: ci]`           | Enforced by `pnpm check` locally (W-001); not a lint rule.                                                                        |
 
 ## Changes in v1.2 (W-003b structure hardening, 2026-09-28)
 
-| Rule | Change | Reason |
-|---|---|---|
-| B1 | `components/layout` → `components/shell`; `generated` added at the bottom | Area/object structure (`folder-structure.md`), owner approved. |
-| B2 | area map in `features.config.mjs`; manifests read only by the registry | One source for the lint and the generator. |
-| B8, B9, B10 | new | Browser-safe entry points; registry completeness; generated objects start compliant. |
-| C5 | `[build]` → `[lint]` `[build]` | The build only catches a *missing* guard once someone imports the file from the client; the lint catches the missing import itself. |
-| C10, E7, F13, F14 | new, `[lint]` | Rules 5–11 of the approved structure; each has a fixture in `pnpm lint:fixtures`, each mutation-checked (rule off → its fixtures fail). |
-| D1, C3 | now `oakebase/no-fetch` / `oakebase/client-boundary` instead of `no-restricted-syntax` | Flat-config options do not merge across overrides, so several `no-restricted-syntax` scopes silently replaced each other; one rule id per rule removes that trap. |
+| Rule              | Change                                                                                 | Reason                                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1                | `components/layout` → `components/shell`; `generated` added at the bottom              | Area/object structure (`folder-structure.md`), owner approved.                                                                                                    |
+| B2                | area map in `features.config.mjs`; manifests read only by the registry                 | One source for the lint and the generator.                                                                                                                        |
+| B8, B9, B10       | new                                                                                    | Browser-safe entry points; registry completeness; generated objects start compliant.                                                                              |
+| C5                | `[build]` → `[lint]` `[build]`                                                         | The build only catches a _missing_ guard once someone imports the file from the client; the lint catches the missing import itself.                               |
+| C10, E7, F13, F14 | new, `[lint]`                                                                          | Rules 5–11 of the approved structure; each has a fixture in `pnpm lint:fixtures`, each mutation-checked (rule off → its fixtures fail).                           |
+| D1, C3            | now `oakebase/no-fetch` / `oakebase/client-boundary` instead of `no-restricted-syntax` | Flat-config options do not merge across overrides, so several `no-restricted-syntax` scopes silently replaced each other; one rule id per rule removes that trap. |
 
 ## Changes in v1.3 (W-012 … W-015, 2026-09-28)
 
-| Rule | Change | Reason |
-|---|---|---|
+| Rule   | Change                | Reason                                                                                                                                                     |
+| ------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | E1, E2 | `[review]` → `[type]` | The OpenAPI spec now marks the headers required, so openapi-fetch refuses the call without them (proven with a probe); the intent-key lifecycle is tested. |
-| D5 | + `[type]` | `useCursorList`/`cursorListOptions` accept only `AppQueryKey` (`["org", id, …]` or `["global", …]`). |
-
+| D5     | + `[type]`            | `useCursorList`/`cursorListOptions` accept only `AppQueryKey` (`["org", id, …]` or `["global", …]`).                                                       |

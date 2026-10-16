@@ -33,14 +33,14 @@ Out: reversing an invoice or receipt (corrections are reversing entries — a la
 ## Files
 
 `features/sales/invoices/` and `features/sales/receipts/` (keys, mappers, schemas, queries, loaders, mutations, components), routes `sales/invoices/{page,[id],new}` and `sales/receipts/{page,[id],new}`, `orders/policies.ts`
-(`canReadSalesFinance`, `canReceiveMoney`), hub cards, delivery page button, e2e `sales-flow.spec.ts` (order → deliver → invoice → receipt in two parts → *Paid*).
+(`canReadSalesFinance`, `canReceiveMoney`), hub cards, delivery page button, e2e `sales-flow.spec.ts` (order → deliver → invoice → receipt in two parts → _Paid_).
 
 ## Tests
 
 Unit: invoice schema (≤ delivered, ≥ 1 row, price format, request incl. explicit price), receipt schema (0/negative/over refused, request), open-receivables mapping, policies matrix additions. Component: invoice form, receipt form.
-e2e: the whole chain through the UI, ending with the invoice *Paid* and "Nothing is waiting to be received".
+e2e: the whole chain through the UI, ending with the invoice _Paid_ and "Nothing is waiting to be received".
 
 ## Manual check
 
-1. Open a delivery → **Record sales invoice** → *Record invoice* → *Unpaid* with the total.
-2. **Record receipt** → lower the amount → *Partially paid* → receive the rest → *Paid*.
+1. Open a delivery → **Record sales invoice** → _Record invoice_ → _Unpaid_ with the total.
+2. **Record receipt** → lower the amount → _Partially paid_ → receive the rest → _Paid_.

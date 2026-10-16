@@ -45,7 +45,7 @@ double-entry accounting. One deployment per business. Solo owner-developer who r
 
 - **Backend** (`core/`): Spring Boot 4, Java 25, PostgreSQL 18. Built by a separate session; its rules
   are in the root `CLAUDE.md`. **The backend decides everything; the frontend shows it and never
-  re-implements a business rule as the authority** — it may *mirror* a rule to hide impossible
+  re-implements a business rule as the authority** — it may _mirror_ a rule to hide impossible
   buttons, and must handle the backend refusing anyway.
 - **Frontend** (`web/`): Next.js 16 App Router (server components first), React 19 + React
   Compiler, TanStack Query 5, openapi-fetch with generated types, zod/mini, react-hook-form,
@@ -53,19 +53,19 @@ double-entry accounting. One deployment per business. Solo owner-developer who r
 
 ### Backend facts the UI must honour
 
-| Fact | Consequence in the UI |
-|---|---|
-| Money/quantities are **decimal strings** in JSON (`"1250.0000"`) | Never `Number()` them for maths; `domain/decimal.ts`, `MoneyText` |
-| Every entity id is a UUIDv7; every record belongs to an organization | Organization comes from the URL (`/[org]/…`), never from a form |
-| Master data has `version`; `PUT` needs `If-Match: "<version>"` and replaces **every** field | `ifMatch(version)`; body typed `EveryField<Request>`; 412 → stale banner |
-| Document writes **require** `Idempotency-Key`; master-data creates accept it | `useApiMutation` passes one key per user intent |
-| State changes are commands (`POST /customers/{id}/convert`), not `PATCH status` | One button per legal command, from a mirrored transition table |
-| Master data is archived, never deleted; ledgers are append-only (corrections = reversals) | No delete buttons; "Reverse" is a document command |
-| One error shape `{code, message, correlationId, details[]}`; codes `MODULE.CONDITION` | Branch on `code`/`category`, never on `message`; catalog `docs/core/api/error-catalog.md` |
-| Out-of-scope records are 404, same as nonexistent | "Not found, or not available to you." — never "forbidden" |
-| Permissions are `permission @ scope` (organization / branch / warehouse) | `can(session, Permission.X, scope)` with the record's real scope |
-| Lists are cursor-paged (`items`, `nextCursor`), no totals, no page numbers | `useCursorList` + "Load more" |
-| Every document has `occurredAt` (business time) separate from `createdAt` | Date + time entry in the organization's timezone |
+| Fact                                                                                        | Consequence in the UI                                                                     |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Money/quantities are **decimal strings** in JSON (`"1250.0000"`)                            | Never `Number()` them for maths; `domain/decimal.ts`, `MoneyText`                         |
+| Every entity id is a UUIDv7; every record belongs to an organization                        | Organization comes from the URL (`/[org]/…`), never from a form                           |
+| Master data has `version`; `PUT` needs `If-Match: "<version>"` and replaces **every** field | `ifMatch(version)`; body typed `EveryField<Request>`; 412 → stale banner                  |
+| Document writes **require** `Idempotency-Key`; master-data creates accept it                | `useApiMutation` passes one key per user intent                                           |
+| State changes are commands (`POST /customers/{id}/convert`), not `PATCH status`             | One button per legal command, from a mirrored transition table                            |
+| Master data is archived, never deleted; ledgers are append-only (corrections = reversals)   | No delete buttons; "Reverse" is a document command                                        |
+| One error shape `{code, message, correlationId, details[]}`; codes `MODULE.CONDITION`       | Branch on `code`/`category`, never on `message`; catalog `docs/core/api/error-catalog.md` |
+| Out-of-scope records are 404, same as nonexistent                                           | "Not found, or not available to you." — never "forbidden"                                 |
+| Permissions are `permission @ scope` (organization / branch / warehouse)                    | `can(session, Permission.X, scope)` with the record's real scope                          |
+| Lists are cursor-paged (`items`, `nextCursor`), no totals, no page numbers                  | `useCursorList` + "Load more"                                                             |
+| Every document has `occurredAt` (business time) separate from `createdAt`                   | Date + time entry in the organization's timezone                                          |
 
 ---
 
@@ -94,18 +94,18 @@ pnpm install && pnpm dev -p 3001                  # :3001 (or `make dev` from th
 
 ### Commands you will run
 
-| Command | When |
-|---|---|
-| `pnpm check` | Before calling anything done. Lint (incl. architecture rules), lint fixtures, generator self-test, typecheck, unit tests, format, API/permission/inventory drift |
-| `pnpm build` | After `check`, for any change to routes or client code |
-| `OAKEBASE_E2E_PASSWORD=$(cat e2e/.auth/throwaway-admin.pw) pnpm e2e` | Against running web + backend. All suites green; a new screen adds its journey |
-| `pnpm budget` | After `pnpm build`: client JavaScript per page against its budget (also in CI) |
-| `pnpm audit:check` | Before a release and in CI: production dependencies, high severity and above. Fix by upgrading; a finding is accepted only with an ADR |
-| `pnpm gen:api` | Backend changed its API (a `CONTRACT` thread says so). Then fix what no longer compiles |
-| `pnpm gen:permissions` | Backend added/renamed a permission |
-| `pnpm api:inventory` | After `gen:api`, refreshes `docs/web/architecture/api-inventory.md` |
-| `pnpm new:object <area>/<object> --view <XxxView> [--route /path]` | The start of every new screen |
-| `pnpm exec prettier --write src e2e` | Format code. **Never run prettier over `docs/`** — it reflows every Markdown table in the repo |
+| Command                                                              | When                                                                                                                                                             |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                         | Before calling anything done. Lint (incl. architecture rules), lint fixtures, generator self-test, typecheck, unit tests, format, API/permission/inventory drift |
+| `pnpm build`                                                         | After `check`, for any change to routes or client code                                                                                                           |
+| `OAKEBASE_E2E_PASSWORD=$(cat e2e/.auth/throwaway-admin.pw) pnpm e2e` | Against running web + backend. All suites green; a new screen adds its journey                                                                                   |
+| `pnpm budget`                                                        | After `pnpm build`: client JavaScript per page against its budget (also in CI)                                                                                   |
+| `pnpm audit:check`                                                   | Before a release and in CI: production dependencies, high severity and above. Fix by upgrading; a finding is accepted only with an ADR                           |
+| `pnpm gen:api`                                                       | Backend changed its API (a `CONTRACT` thread says so). Then fix what no longer compiles                                                                          |
+| `pnpm gen:permissions`                                               | Backend added/renamed a permission                                                                                                                               |
+| `pnpm api:inventory`                                                 | After `gen:api`, refreshes `docs/web/architecture/api-inventory.md`                                                                                              |
+| `pnpm new:object <area>/<object> --view <XxxView> [--route /path]`   | The start of every new screen                                                                                                                                    |
+| `pnpm exec prettier --write src e2e`                                 | Format code. **Never run prettier over `docs/`** — it reflows every Markdown table in the repo                                                                   |
 
 ---
 
@@ -201,8 +201,8 @@ ERRORS              ApiError{status, code, category, details, correlationId}
 8. **Exactness.** Money and quantities are decimal strings and BigInt maths; dates are shown in the
    organization's timezone; never guess a timezone or currency (show UTC / no symbol and open a
    shared-channel thread instead).
-9. **Small, honest files.** One responsibility per file; comments say *why* (a backend behaviour, a
-   rule code, a trade-off), never *what*. No dead code, no speculative abstraction, no `utils.ts`.
+9. **Small, honest files.** One responsibility per file; comments say _why_ (a backend behaviour, a
+   rule code, a trade-off), never _what_. No dead code, no speculative abstraction, no `utils.ts`.
 10. **Tests prove behaviour, the owner proves correctness.** Unit-test every pure decision; component-
     test what the user sees; e2e every journey against the real backend. Green is necessary, not
     sufficient.
@@ -213,13 +213,13 @@ ERRORS              ApiError{status, code, category, details, correlationId}
 
 Reference implementations to read first:
 
-| Kind of screen | Read this |
-|---|---|
+| Kind of screen                                                                          | Read this                                                                                                 |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Big record: list → detail → create/edit pages, lifecycle + state commands, phone lookup | `features/customer/customers/**`, routes `app/(app)/[org]/customers/**` (newest, uses every shared block) |
-| Big record with sub-resources (conversions, price) | `features/catalog/products/**` |
-| Small master data: list + dialog form | `features/catalog/categories/**` (also `units`, `tax-codes`) |
-| Per-row permissions by branch/warehouse scope | `features/organization/branches/**`, `warehouses/**` |
-| Single settings record (no list) | `features/organization/company/**` |
+| Big record with sub-resources (conversions, price)                                      | `features/catalog/products/**`                                                                            |
+| Small master data: list + dialog form                                                   | `features/catalog/categories/**` (also `units`, `tax-codes`)                                              |
+| Per-row permissions by branch/warehouse scope                                           | `features/organization/branches/**`, `warehouses/**`                                                      |
+| Single settings record (no list)                                                        | `features/organization/company/**`                                                                        |
 
 ### R1 — A new list screen
 
@@ -252,12 +252,13 @@ row actions (`Edit` dialog + `LifecycleButton size="xs"`). Toast on success.
 ### R3 — Big record: detail + create/edit pages
 
 Follow `customer/customers`:
+
 - `mappers.ts`: `XxxDetail` (all shown fields + `version` + fields the form must carry over).
 - `loaders.ts`: `loadXxx(orgId, id)` — if `view.organizationId !== orgId` throw
   `new ApiError(404, {code: "XXX.NOT_FOUND"})` (another organization's record reads as not found).
 - `schemas.ts`: form schema from `data/forms/fields.ts` builders (all inputs are strings);
   `XXX_FORM_FIELDS = Object.keys(schema.def.shape)`; `XXX_ERROR_FIELDS`; `toXxxRequest(values, keep):
-  EveryField<UpdateXxxRequest>` (empty input → `undefined` via `orNone`; carry over fields the form
+EveryField<UpdateXxxRequest>` (empty input → `undefined` via `orNone`; carry over fields the form
   does not show); `xxxFormDefaults(detail?)`. Unit-test the round trip.
 - `mutations.ts`: create (`Idempotency-Key`, `normalizeCode`), update (`If-Match`, `refresh: true`),
   status (archive/activate), commands.
@@ -279,11 +280,12 @@ Follow `customer/customers`:
 3. `STATUS_PATHS satisfies Record<Command, path>` + one `useXxxCommand` hook (`refresh: true`).
 4. Buttons from the function. Irreversible/consequential ones go through `ConfirmDialog` with a verb
    label and a sentence of consequence. On the backend's "invalid transition" code: `router.refresh()`
-   + an info toast ("already changed — showing it now").
+   - an info toast ("already changed — showing it now").
 
 ### R5 — A document with lines (orders, receipts, invoices) — proven by the purchase order form (W-054) and the receive form (W-055)
 
 Reference code: `features/purchasing/orders/components/order-form.client.tsx` (free lines) and `features/purchasing/receipts/components/receive-form.client.tsx` (lines pre-filled from another document); plan `plans/D1-purchasing-create-flow.md`. In addition to the points below: pickers are `OptionPicker` (type-ahead), totals are shown live and exact, the next step of the business chain is the primary button on the page the user lands on, and a pure `schemas.ts` holds the validation, the exact totals and the request builder (all unit-tested).
+
 - Lines with `useFieldArray`; each line's quantity/price are **strings**; live totals with
   `lineTotal` + `addDecimals` (BigInt) — never `Number`.
 - `occurredAt`: `<input type="datetime-local">` ⇄ instant via `toLocalInput`/`fromLocalInput` in the
@@ -357,63 +359,63 @@ Only on its second real use. Checklist: `component-design.md` §6.
 
 ## 8. Traps that already cost time here
 
-| Trap | What to do |
-|---|---|
-| `typedRoutes`: a template-string href does not type-check | Build links with `orgPath(slug, path)`; a justified `as Route` only inside a URL helper |
-| React Compiler lint: `form.watch()`, `setState` in an effect, reading a ref in render, `Date.now()` in render | `useWatch`; derive during render; callback ref; module-level clock helper |
-| Production hides thrown error messages from `error.tsx` | Expected failures via `attempt()` → `<ErrorState>` |
-| Wrapping every error swallowed Next's internal redirect/dynamic signals | Only fetch failures are wrapped (`isFetchFailure`, ADR-030); never catch-all around Next APIs |
-| A comment containing `*/` inside a JSDoc block | Breaks parsing — rephrase |
-| Running prettier on `docs/` | Reflows ~100 Markdown files; format `src e2e` only |
-| Editing a file by string replacement after prettier reflowed it | Re-read the file first; match what is on disk |
-| Playwright: `<option>` text is never "visible" | `locator("option:checked")` |
-| Playwright: Chrome's timezone list has `Asia/Calcutta`, not `Asia/Kolkata` | Test with a zone both agree on (`Asia/Dubai`) |
-| `MoneyText` renders the amount twice (visual + `sr-only` "50,000.00 BDT") | Assert the sr-only text: `getByText("50,000.00 BDT")` |
-| Clicking a link then asserting immediately races the navigation | `await page.waitForURL(...)` first |
-| A screenshot right after `goto` in dev shows the loading skeleton | Wait for the heading (`getByRole("heading", {level: 1})`) |
-| The shared sign-in rate limit tripped every user | Server calls forward the caller's address (ADR-033) — keep `clientHeaders` |
-| A big client import in an entry page blew the JS budget | No zod on login; `"sideEffects": ["*.css"]` stays; check budgets (ADR-034) |
-| Long blocking server starts annoyed the owner | Start servers in the background; never sleep-wait in the foreground |
-| Customer **stage** `INACTIVE` vs record **status** `ARCHIVED` | Different things: stage is the pipeline, status is lifecycle. Both exist on one customer |
-| A date or id filter sent raw to the backend: `from`/`to` are date-times, ids are UUIDs, so `2026-10-01` or a typed fragment returned 400 and the page became an error | URL holds plain dates/UUIDs: declare them with `dateParam()` / `idParam()` (`lib/url/filter-fields.ts`), convert once in the route with `dateRangeToInstants(filters, organization.timezone)`; `to` is inclusive so it becomes the end of that day. Use `<DateRangeFilter>` for the inputs |
-| A filter bar rendered only when the data loaded, so a failing filter hid its own undo | Render the bar first, put `<ErrorState>` where the list would be |
-| `SALES.PRICE_REQUIRED` is a 400, not a 404; React Hook Form marks `append`ed rows dirty; the backend marks nothing on a reversed delivery/receipt (the reversal is a second document pointing back) | Handle the 400 as "no price"; track price origin explicitly; find the link with `reversalLinkOf` |
-| `pkill -f ...` inside a command killed the shell running it (exit 144) | Stop servers by listening port (`ss -ltnp`), never `pkill` |
-| A safety behaviour (organization check in a loader, `invalidates` in a mutation) had no test: removing it left every test green | Prove it with a test that fails without it — `features/org-scope.test.ts` (add the loader to `cases`), `mutation-invalidation.test.ts` (add the expected keys to `STALE_AFTER` for a document write). Guards fail on a new loader/mutation that skips the rule |
-| A wait loop `until grep -q X file` with no timeout ran for hours after the process feeding it was killed | Every wait has a timeout; check the process is alive, or wait on the tool's own completion |
-| A form button disables only after React re-renders, so a double click sent two requests | `useSubmitForm` ignores a submit while one runs (do not add per-form guards); the Idempotency-Key is still the backstop |
-| A child component that receives the `form` object and reads `form.formState.errors` showed no errors in the browser (unit tests passed): the React Compiler skips re-rendering a child whose props did not change, and the form object never changes | Inside such a child subscribe explicitly: `useFormState({ control: form.control })` / `useWatch`. Only an e2e run catches this — keep one e2e that submits an invalid form for every shared form part |
-| Every e2e test now fails on a Content-Security-Policy violation; a new screen that loads or injects something from elsewhere breaks the suite | Fix the screen (self-hosted, no third-party origin); the policy is in `lib/security/csp.ts` (ADR-038). Pages must stay dynamic: a prerendered page has no nonce |
-| e2e spec text collides with a filter `<option>` ("Active", "Received") | Scope the assertion to `getByRole("table")` |
-| The backend's `target/classes` is recompiled by the backend session while you test | Run e2e against a stable jar built from a git worktree of HEAD (`mvn package -DskipTests`, `java -jar`), not `make run` |
-| A finished screen nobody could reach (the direct-purchase form had no link) | Every new route gets a button/link on the page the user is on before it; the e2e journey starts from the list, not from the URL |
+| Trap                                                                                                                                                                                                                                                 | What to do                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `typedRoutes`: a template-string href does not type-check                                                                                                                                                                                            | Build links with `orgPath(slug, path)`; a justified `as Route` only inside a URL helper                                                                                                                                                                                                    |
+| React Compiler lint: `form.watch()`, `setState` in an effect, reading a ref in render, `Date.now()` in render                                                                                                                                        | `useWatch`; derive during render; callback ref; module-level clock helper                                                                                                                                                                                                                  |
+| Production hides thrown error messages from `error.tsx`                                                                                                                                                                                              | Expected failures via `attempt()` → `<ErrorState>`                                                                                                                                                                                                                                         |
+| Wrapping every error swallowed Next's internal redirect/dynamic signals                                                                                                                                                                              | Only fetch failures are wrapped (`isFetchFailure`, ADR-030); never catch-all around Next APIs                                                                                                                                                                                              |
+| A comment containing `*/` inside a JSDoc block                                                                                                                                                                                                       | Breaks parsing — rephrase                                                                                                                                                                                                                                                                  |
+| Running prettier on `docs/`                                                                                                                                                                                                                          | Reflows ~100 Markdown files; format `src e2e` only                                                                                                                                                                                                                                         |
+| Editing a file by string replacement after prettier reflowed it                                                                                                                                                                                      | Re-read the file first; match what is on disk                                                                                                                                                                                                                                              |
+| Playwright: `<option>` text is never "visible"                                                                                                                                                                                                       | `locator("option:checked")`                                                                                                                                                                                                                                                                |
+| Playwright: Chrome's timezone list has `Asia/Calcutta`, not `Asia/Kolkata`                                                                                                                                                                           | Test with a zone both agree on (`Asia/Dubai`)                                                                                                                                                                                                                                              |
+| `MoneyText` renders the amount twice (visual + `sr-only` "50,000.00 BDT")                                                                                                                                                                            | Assert the sr-only text: `getByText("50,000.00 BDT")`                                                                                                                                                                                                                                      |
+| Clicking a link then asserting immediately races the navigation                                                                                                                                                                                      | `await page.waitForURL(...)` first                                                                                                                                                                                                                                                         |
+| A screenshot right after `goto` in dev shows the loading skeleton                                                                                                                                                                                    | Wait for the heading (`getByRole("heading", {level: 1})`)                                                                                                                                                                                                                                  |
+| The shared sign-in rate limit tripped every user                                                                                                                                                                                                     | Server calls forward the caller's address (ADR-033) — keep `clientHeaders`                                                                                                                                                                                                                 |
+| A big client import in an entry page blew the JS budget                                                                                                                                                                                              | No zod on login; `"sideEffects": ["*.css"]` stays; check budgets (ADR-034)                                                                                                                                                                                                                 |
+| Long blocking server starts annoyed the owner                                                                                                                                                                                                        | Start servers in the background; never sleep-wait in the foreground                                                                                                                                                                                                                        |
+| Customer **stage** `INACTIVE` vs record **status** `ARCHIVED`                                                                                                                                                                                        | Different things: stage is the pipeline, status is lifecycle. Both exist on one customer                                                                                                                                                                                                   |
+| A date or id filter sent raw to the backend: `from`/`to` are date-times, ids are UUIDs, so `2026-10-01` or a typed fragment returned 400 and the page became an error                                                                                | URL holds plain dates/UUIDs: declare them with `dateParam()` / `idParam()` (`lib/url/filter-fields.ts`), convert once in the route with `dateRangeToInstants(filters, organization.timezone)`; `to` is inclusive so it becomes the end of that day. Use `<DateRangeFilter>` for the inputs |
+| A filter bar rendered only when the data loaded, so a failing filter hid its own undo                                                                                                                                                                | Render the bar first, put `<ErrorState>` where the list would be                                                                                                                                                                                                                           |
+| `SALES.PRICE_REQUIRED` is a 400, not a 404; React Hook Form marks `append`ed rows dirty; the backend marks nothing on a reversed delivery/receipt (the reversal is a second document pointing back)                                                  | Handle the 400 as "no price"; track price origin explicitly; find the link with `reversalLinkOf`                                                                                                                                                                                           |
+| `pkill -f ...` inside a command killed the shell running it (exit 144)                                                                                                                                                                               | Stop servers by listening port (`ss -ltnp`), never `pkill`                                                                                                                                                                                                                                 |
+| A safety behaviour (organization check in a loader, `invalidates` in a mutation) had no test: removing it left every test green                                                                                                                      | Prove it with a test that fails without it — `features/org-scope.test.ts` (add the loader to `cases`), `mutation-invalidation.test.ts` (add the expected keys to `STALE_AFTER` for a document write). Guards fail on a new loader/mutation that skips the rule                             |
+| A wait loop `until grep -q X file` with no timeout ran for hours after the process feeding it was killed                                                                                                                                             | Every wait has a timeout; check the process is alive, or wait on the tool's own completion                                                                                                                                                                                                 |
+| A form button disables only after React re-renders, so a double click sent two requests                                                                                                                                                              | `useSubmitForm` ignores a submit while one runs (do not add per-form guards); the Idempotency-Key is still the backstop                                                                                                                                                                    |
+| A child component that receives the `form` object and reads `form.formState.errors` showed no errors in the browser (unit tests passed): the React Compiler skips re-rendering a child whose props did not change, and the form object never changes | Inside such a child subscribe explicitly: `useFormState({ control: form.control })` / `useWatch`. Only an e2e run catches this — keep one e2e that submits an invalid form for every shared form part                                                                                      |
+| Every e2e test now fails on a Content-Security-Policy violation; a new screen that loads or injects something from elsewhere breaks the suite                                                                                                        | Fix the screen (self-hosted, no third-party origin); the policy is in `lib/security/csp.ts` (ADR-038). Pages must stay dynamic: a prerendered page has no nonce                                                                                                                            |
+| e2e spec text collides with a filter `<option>` ("Active", "Received")                                                                                                                                                                               | Scope the assertion to `getByRole("table")`                                                                                                                                                                                                                                                |
+| The backend's `target/classes` is recompiled by the backend session while you test                                                                                                                                                                   | Run e2e against a stable jar built from a git worktree of HEAD (`mvn package -DskipTests`, `java -jar`), not `make run`                                                                                                                                                                    |
+| A finished screen nobody could reach (the direct-purchase form had no link)                                                                                                                                                                          | Every new route gets a button/link on the page the user is on before it; the e2e journey starts from the list, not from the URL                                                                                                                                                            |
 
 ---
 
 ## 9. Glossary
 
-| Term | Meaning here |
-|---|---|
-| Organization / org slug | The business entity; its lower-cased code is the first URL segment (`/demo/…`) |
-| Branch, warehouse | Scopes below the organization; warehouses hang off the organization, not a branch |
-| Grant / scope | A permission held at one organization, branch or warehouse |
-| Intent key | The `Idempotency-Key` one user action keeps across retries |
-| Stale (412) | Someone saved the record after you opened it; reload, re-apply |
-| Archive / activate | Lifecycle of master data; archived records cannot be used on new documents |
-| Cursor | Opaque "next page" token; never parsed or built by the UI |
-| Meta map | `Record<Enum, {label, tone}>` that is the only place an enum gets words |
-| Policy | `can<Verb><Thing>()` in the object's `policies.ts` |
-| Loader / query / mutation | Server read / browser read / browser write of one object |
-| Area / object | Backend module folder / one business object inside it |
-| Shared channel | `docs/shared/` — where backend and frontend sessions talk |
+| Term                      | Meaning here                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Organization / org slug   | The business entity; its lower-cased code is the first URL segment (`/demo/…`)    |
+| Branch, warehouse         | Scopes below the organization; warehouses hang off the organization, not a branch |
+| Grant / scope             | A permission held at one organization, branch or warehouse                        |
+| Intent key                | The `Idempotency-Key` one user action keeps across retries                        |
+| Stale (412)               | Someone saved the record after you opened it; reload, re-apply                    |
+| Archive / activate        | Lifecycle of master data; archived records cannot be used on new documents        |
+| Cursor                    | Opaque "next page" token; never parsed or built by the UI                         |
+| Meta map                  | `Record<Enum, {label, tone}>` that is the only place an enum gets words           |
+| Policy                    | `can<Verb><Thing>()` in the object's `policies.ts`                                |
+| Loader / query / mutation | Server read / browser read / browser write of one object                          |
+| Area / object             | Backend module folder / one business object inside it                             |
+| Shared channel            | `docs/shared/` — where backend and frontend sessions talk                         |
 
 ## Running the whole stack (dev and prod)
 
 Two independent stacks, driven by `make` from the repository root (details in the `Makefile` and `scripts/stack.sh`):
 
-| | backend | web | database | env files |
-|---|---|---|---|---|
-| dev | :8080 | :3001 (`next dev`) | `oakebase_dev` | `env/backend.dev.env`, `env/web.dev.env` |
+|      | backend              | web                                 | database                      | env files                                  |
+| ---- | -------------------- | ----------------------------------- | ----------------------------- | ------------------------------------------ |
+| dev  | :8080                | :3001 (`next dev`)                  | `oakebase_dev`                | `env/backend.dev.env`, `env/web.dev.env`   |
 | prod | :8081 (prod profile) | :3002 (`next build` + `next start`) | `oakebase_prod`, its own role | `env/backend.prod.env`, `env/web.prod.env` |
 
 `make env-init` (once) · `make dev` / `make prod` · `make status` · `make stop` · `make restart-dev` · `make logs-dev-be` ·

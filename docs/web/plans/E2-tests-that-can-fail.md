@@ -22,7 +22,7 @@ place it exists — and a rule in the lint/test suite keeps new ones honest.
 
 - **Loader test, one table-driven file per area** (`features/<area>/loaders.org-scope.test.ts`): mock only `serverApi`
   (`@/data/api/server`) to answer `GET …/{id}` with a record of **another** organization; call every `load…Detail`
-  /chooser loader; expect an `ApiError` 404 with the module's own *not found* code — the same code a nonexistent id gives
+  /chooser loader; expect an `ApiError` 404 with the module's own _not found_ code — the same code a nonexistent id gives
   (rule 16: foreign and fake must look identical). A second case with the **same** organization returns the record, so the
   test cannot pass by always throwing.
 - **A guard test** (`features/org-scope-guard.test.ts`): reads every `*/loaders.ts`, finds each exported function that calls

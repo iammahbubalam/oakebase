@@ -31,14 +31,14 @@ the user's commands. It never invents a business rule, a field or a calculation 
 
 ## Layers
 
-| Layer | Folder | Knows about |
-|---|---|---|
-| Routes | `app/` | which feature renders which URL |
-| Features | `features/<area>/` | one Oakebase area: its screens, loaders, queries, mutations, policies |
-| Shared UI | `components/{layout,patterns,ui}` | how things look and behave, not what they mean |
-| Backend access | `data/{api,query,session}` | how to talk to Spring and cache the answers |
-| Infrastructure | `lib/{session,url,errors}` | cookies, URLs, error wording |
-| Vocabulary | `domain/` | Oakebase concepts: money, dates, permissions, scope |
+| Layer          | Folder                            | Knows about                                                           |
+| -------------- | --------------------------------- | --------------------------------------------------------------------- |
+| Routes         | `app/`                            | which feature renders which URL                                       |
+| Features       | `features/<area>/`                | one Oakebase area: its screens, loaders, queries, mutations, policies |
+| Shared UI      | `components/{layout,patterns,ui}` | how things look and behave, not what they mean                        |
+| Backend access | `data/{api,query,session}`        | how to talk to Spring and cache the answers                           |
+| Infrastructure | `lib/{session,url,errors}`        | cookies, URLs, error wording                                          |
+| Vocabulary     | `domain/`                         | Oakebase concepts: money, dates, permissions, scope                   |
 
 Dependencies point one way (`folder-structure.md` → Dependency direction) and the lint enforces it.
 
@@ -55,19 +55,19 @@ Dependencies point one way (`folder-structure.md` → Dependency direction) and 
 
 ## Document map
 
-| Question | File |
-|---|---|
-| Where does a file go, what may import what? | `folder-structure.md` |
-| Server or client component? The open data-model choice (ADR-008) | `server-client-boundary.md` |
-| How data moves, cache keys, races | `data-flow.md`, `state-and-cache.md` |
-| Sessions, refresh, `can()`, the organization in the URL | `auth-and-permissions.md` |
-| What the user sees when something fails | `errors-and-recovery.md` |
-| Threats and headers | `security.md` |
-| JS budget, streaming, large lists | `performance.md` |
-| Tokens, primitives, patterns | `design-system.md`, `ui-ux-patterns.md` |
-| How code is written and reviewed | `coding-standards.md` |
-| Tests and gates | `testing-and-quality.md` |
-| Packages and the add-a-package checklist | `dependencies.md` |
-| Every backend endpoint | `api-inventory.md` |
-| What the scaffold got right and wrong | `existing-web-audit.md` |
-| The rules, short and enforceable | `rules.md` |
+| Question                                                         | File                                    |
+| ---------------------------------------------------------------- | --------------------------------------- |
+| Where does a file go, what may import what?                      | `folder-structure.md`                   |
+| Server or client component? The open data-model choice (ADR-008) | `server-client-boundary.md`             |
+| How data moves, cache keys, races                                | `data-flow.md`, `state-and-cache.md`    |
+| Sessions, refresh, `can()`, the organization in the URL          | `auth-and-permissions.md`               |
+| What the user sees when something fails                          | `errors-and-recovery.md`                |
+| Threats and headers                                              | `security.md`                           |
+| JS budget, streaming, large lists                                | `performance.md`                        |
+| Tokens, primitives, patterns                                     | `design-system.md`, `ui-ux-patterns.md` |
+| How code is written and reviewed                                 | `coding-standards.md`                   |
+| Tests and gates                                                  | `testing-and-quality.md`                |
+| Packages and the add-a-package checklist                         | `dependencies.md`                       |
+| Every backend endpoint                                           | `api-inventory.md`                      |
+| What the scaffold got right and wrong                            | `existing-web-audit.md`                 |
+| The rules, short and enforceable                                 | `rules.md`                              |

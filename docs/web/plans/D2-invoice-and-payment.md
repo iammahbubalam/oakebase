@@ -45,17 +45,17 @@ Invoices: `invoices/schemas.ts` (factory with per-row maximum, request builder, 
 · invoice detail button · invoices list button. Payments: `payments/schemas.ts` · `loaders.ts` (`loadPayableDocument`, `loadOpenPayables`) ·
 `components/payment-form.client.tsx` (rewrite) · `components/open-payables.tsx` · `mutations.ts` · route `payments/new/page.tsx` · buttons on invoice detail,
 direct purchase detail, payments list. Receipt detail: Record supplier invoice button. e2e: extend `purchasing-flow.spec.ts` (receipt → invoice → payment →
-invoice shows *Paid*).
+invoice shows _Paid_).
 
 ## Tests
 
 Unit: invoice schema (row maximum, ≥ 1 row billed, due ≥ invoice date, request body, exact totals), payment schema (0, negative, over outstanding refused;
 exact outstanding), open-payables filtering. Component: invoice form (pre-fill, empty row skipped, over quantity blocked, refusal on the right field), payment
-form (pre-filled amount, cannot exceed outstanding, request body). e2e: the second half of the chain through the UI, ending with the invoice *Paid* and nothing
+form (pre-filled amount, cannot exceed outstanding, request body). e2e: the second half of the chain through the UI, ending with the invoice _Paid_ and nothing
 left in "choose a document".
 
 ## Manual check
 
-1. Open a goods receipt → **Record supplier invoice** → fill the supplier's invoice number → *Save* → the invoice page shows *Unpaid* with the amount.
-2. **Record payment** → the amount is the whole outstanding; lower it to pay part → *Partially paid*; pay the rest → *Paid* and no payment button.
-3. *Payments → Record payment* lists only what is still open.
+1. Open a goods receipt → **Record supplier invoice** → fill the supplier's invoice number → _Save_ → the invoice page shows _Unpaid_ with the amount.
+2. **Record payment** → the amount is the whole outstanding; lower it to pay part → _Partially paid_; pay the rest → _Paid_ and no payment button.
+3. _Payments → Record payment_ lists only what is still open.

@@ -44,5 +44,5 @@ price-line dialog (PUT with key, refusal shown). e2e: create the order through t
 
 ## Manual check
 
-1. *Sales → Sales orders → New sales order*: type a customer, add a product — the price appears with "Customer price" or "List price"; change quantity, watch the total; *Save draft*.
-2. On the order page, a line without a price says so; *Set price*; then *Confirm order*.
+1. _Sales → Sales orders → New sales order_: type a customer, add a product — the price appears with "Customer price" or "List price"; change quantity, watch the total; _Save draft_.
+2. On the order page, a line without a price says so; _Set price_; then _Confirm order_.

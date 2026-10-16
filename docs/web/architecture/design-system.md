@@ -5,11 +5,11 @@ neutral, system font (ADR-022).
 
 ## Three layers
 
-| Layer | Folder | What it is | Rule |
-|---|---|---|---|
-| **Tokens** | `app/globals.css` (`:root` CSS variables, Tailwind `@theme`) | colours, radius, spacing scale, font sizes, density | one source; components use tokens, never raw hex |
-| **Primitives** | `components/ui/` | shadcn components on Base UI: Button, Input, Label, Card, Table, Dialog, DropdownMenu, Badge, Skeleton, Separator, Alert, Toaster (today) | one canonical primitive per job (rule H1); they own accessibility (rule H2) |
-| **Patterns** | `components/patterns/` | Oakebase-shaped compositions used by ≥ 2 features: PageHeader, EmptyState, ErrorState, NoPermission, LoadMoreTable, FormField, ConfirmDialog, MoneyText, DateTimeText | created on the second real use (rule B7) |
+| Layer          | Folder                                                       | What it is                                                                                                                                                            | Rule                                                                        |
+| -------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Tokens**     | `app/globals.css` (`:root` CSS variables, Tailwind `@theme`) | colours, radius, spacing scale, font sizes, density                                                                                                                   | one source; components use tokens, never raw hex                            |
+| **Primitives** | `components/ui/`                                             | shadcn components on Base UI: Button, Input, Label, Card, Table, Dialog, DropdownMenu, Badge, Skeleton, Separator, Alert, Toaster (today)                             | one canonical primitive per job (rule H1); they own accessibility (rule H2) |
+| **Patterns**   | `components/patterns/`                                       | Oakebase-shaped compositions used by ≥ 2 features: PageHeader, EmptyState, ErrorState, NoPermission, LoadMoreTable, FormField, ConfirmDialog, MoneyText, DateTimeText | created on the second real use (rule B7)                                    |
 
 Feature-specific UI (`SalesOrderLinesEditor`) stays in its feature until a second feature needs it.
 

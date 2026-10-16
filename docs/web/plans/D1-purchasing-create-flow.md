@@ -33,6 +33,7 @@ Every step offers the next one as the primary button on the page where the user 
 ## Scope
 
 In:
+
 - `Purchase orders` list: **New purchase order** button (needs `PURCHASING.MANAGE` at the organization).
 - **Create PO** page `/purchasing/orders/new`: supplier picker, branch, date/time, memo, product lines (picker, unit shown,
   quantity, unit cost, live line total), live order total, remove line, add line. Saves as DRAFT.
@@ -75,15 +76,15 @@ Unit: PO commands vs the backend table; PO and receive schemas (positive quantit
 the instant in the organization's zone and `uomId` from the product); `openLines`/`remainingQuantity` with decimals that break floats;
 OptionPicker behaviour (typing selects, unknown text clears, keyboard). Component: PO form (totals update, body sent, double click =
 one request, backend refusal shown, input kept); receive form (pre-fill, zero lines skipped, over-receipt blocked, batch fields only for
-tracked products). e2e (real backend, own organization): create PO through the form → approve → receive part → PO shows *Partially
-received* and the receipt exists; then receive the rest → *Received*; over-receipt refused; a warehouse-only user cannot create a PO.
+tracked products). e2e (real backend, own organization): create PO through the form → approve → receive part → PO shows _Partially
+received_ and the receipt exists; then receive the rest → _Received_; over-receipt refused; a warehouse-only user cannot create a PO.
 
 ## How the owner verifies by hand
 
-1. *Purchasing → Purchase orders → New purchase order*: pick a supplier by typing, add two product lines by typing the code, watch the total, *Save draft*.
-2. On the order page click **Approve**, then **Receive goods**: the lines are pre-filled with the open quantities; lower one, *Receive goods*.
-3. The order now says *Partially received*; click **Receive goods** again — only the rest is offered; a quantity above it is refused.
-4. *Purchasing → Goods receipts → Receive goods* shows the orders still waiting; open one.
+1. _Purchasing → Purchase orders → New purchase order_: pick a supplier by typing, add two product lines by typing the code, watch the total, _Save draft_.
+2. On the order page click **Approve**, then **Receive goods**: the lines are pre-filled with the open quantities; lower one, _Receive goods_.
+3. The order now says _Partially received_; click **Receive goods** again — only the rest is offered; a quantity above it is refused.
+4. _Purchasing → Goods receipts → Receive goods_ shows the orders still waiting; open one.
 5. Phone width (390 px): the lines stack, no sideways scroll.
 
 ## Open questions
