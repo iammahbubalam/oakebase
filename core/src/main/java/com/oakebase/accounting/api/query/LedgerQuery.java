@@ -45,6 +45,15 @@ public interface LedgerQuery {
      */
     Optional<UUID> accountFor(UUID organizationId, AccountRole role);
 
+    /**
+     * As {@link #accountFor}, but a posting site cannot continue without the account: an unmapped, archived or
+     * non-postable role is refused at once with {@code ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED} naming the role, as an
+     * exception the caller's transaction rolls back - not discovered at the last step of a posting. One definition for every module that posts.
+     *
+     * @throws com.oakebase.platform.api.error.DomainException if the role is not usable
+     */
+    UUID requireAccountFor(UUID organizationId, AccountRole role);
+
     /** Every payment allocated against this invoice entry, oldest first — plan 13's traceability
      *  surface. Empty means nothing has been paid toward it yet. */
     List<AllocationView> allocationsFor(UUID invoiceJournalEntryId);

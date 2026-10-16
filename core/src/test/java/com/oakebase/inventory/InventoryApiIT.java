@@ -71,6 +71,7 @@ class InventoryApiIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'API Co') RETURNING id
                 """, UUID.class, unique("AO"));
+        TestIdentities.withBooks(jdbc, organization);
         TestIdentities.transitLocation(jdbc, organization);
 
         stockLocationA = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WA"), "Dhaka Store", null, false);

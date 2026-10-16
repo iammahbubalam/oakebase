@@ -99,6 +99,7 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Reservation Co')
                 RETURNING id
                 """, UUID.class, unique("RO"));
+        TestIdentities.withBooks(jdbc, organization);
 
         stockLocation = TestIdentities.locationOf(jdbc, "WAREHOUSE", organization, unique("WH"), "Main Store", null, false);
 

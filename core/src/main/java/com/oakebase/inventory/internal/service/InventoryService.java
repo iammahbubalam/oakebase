@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.oakebase.inventory.internal.error.InventoryError.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION;
 import static com.oakebase.inventory.internal.error.InventoryError.BATCH_NOT_FOUND;
 import static com.oakebase.inventory.internal.error.InventoryError.BATCH_REQUIRED;
 import static com.oakebase.inventory.internal.error.InventoryError.MOVEMENT_INVALID_TYPE_FOR_ENDPOINT;
@@ -89,12 +90,14 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private final OrganizationQuery organizations;
     private final ProductQuery products;
     private final JdbcTemplate jdbc;
+    private final StockJournal stockJournal;
 
     InventoryService(StockBalanceRepository balances, StockMovementRepository movements,
                      BatchRepository batches, LocationQuery locations, LocationSettingRepository settings,
                      OrganizationQuery organizations, ProductQuery products,
                      AuthorizationService authorization, AuditLog audit,
-                     IdempotencyGuard idempotency, JdbcTemplate jdbc) {
+                     IdempotencyGuard idempotency, JdbcTemplate jdbc, StockJournal stockJournal) {
+        this.stockJournal = stockJournal;
         this.balances = balances;
         this.movements = movements;
         this.batches = batches;
@@ -155,6 +158,12 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     private StockMovementView doAdjust(AdjustStockCommand command) {
+        if (command.reasonCode() == AdjustmentReason.TRANSIT_LOSS) {
+            // Written only by receiving a transfer short, citing the transfer; as an adjustment it would be booked as a
+            // loss in transit for a transfer that does not exist.
+            throw new DomainException(ADJUSTMENT_REASON_INVALID_FOR_DIRECTION,
+                    "TRANSIT_LOSS is recorded by receiving a transfer short, not by an adjustment");
+        }
         LocationView point = requireLocationAdjustable(command.locationId());
         requireProductInOrganization(command.productId(), point.organizationId());
 
@@ -221,14 +230,23 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     /**
-     * Writes off stock that was dispatched but never arrived, from the in-transit location, citing
-     * the transfer. Package-visible for the same reason as {@link #postTransferPair}.
+     * Writes off stock that was dispatched but never arrived, from the in-transit location, citing the transfer. Written
+     * in the caller's lock order, one line at a time; the books are posted once for the whole receipt by
+     * {@link #postTransitLossEntry}. Package-visible for the same reason as {@link #postTransferPair}.
      */
-    StockMovementView postTransitLoss(LocationView transit, UUID productId, UUID batchId,
-                                      BigDecimal quantity, UUID transferId, Instant occurredAt) {
-        return applyMovement(null, transit, productId, batchId, quantity.negate(), BigDecimal.ZERO,
-                MovementType.ADJUSTMENT_OUT, AdjustmentReason.TRANSIT_LOSS, null,
-                "TRANSFER", transferId, occurredAt, true);
+    StockMovement writeTransitLoss(LocationView transit, UUID productId, UUID batchId, BigDecimal quantity,
+                                   UUID transferId, Instant occurredAt) {
+        return writeMovement(null, transit, productId, batchId, quantity.negate(), BigDecimal.ZERO,
+                MovementType.ADJUSTMENT_OUT, AdjustmentReason.TRANSIT_LOSS, null, "TRANSFER", transferId, occurredAt, true);
+    }
+
+    /**
+     * Posts <strong>one</strong> journal entry for all the shortages of a receipt. The loss is charged to
+     * {@code chargeTo} - the location that counted the shortage - because the movements sit at the system transit
+     * location, which the books refuse as a place.
+     */
+    void postTransitLossEntry(List<StockMovement> losses, LocationView chargeTo) {
+        stockJournal.post(losses, chargeTo);
     }
 
     /**
@@ -264,9 +282,9 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     /**
      * {@inheritDoc}
      *
-     * <p>Same validation as {@link #post}, minus two checks that only make sense for taking goods
-     * someone could still use: the reserved floor, and the batch's issuable status. A reversal only
-     * removes stock that should never have been booked (plan 17 fix round, owner 2026-09-26).
+     * <p>Same validation as {@link #post} except the one question that is about <em>new</em> stock: whether the location
+     * may hold stock. This puts back stock that left this same location, and switching {@code HOLD_STOCK} off never
+     * strands what was already taken (rule 18, core plan 26).
      */
     @Override
     @Transactional
@@ -303,13 +321,28 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     }
 
     /**
-     * Shared by every command above: lock (or create) the one balance row a movement changes,
-     * build the movement so its own invariants (sign matches type, quantity non-zero, reason
-     * direction) run <em>before</em> the balance is touched, apply it, persist both rows in this
-     * transaction, and flush so the database-generated columns are populated on the objects handed
-     * back.
+     * Writes one movement (see {@link #writeMovement}) and, if it is one {@code inventory} owns, posts it to the general
+     * ledger in the same transaction ({@link StockJournal}, core plan 26). Every adjustment passes through here, so a new
+     * caller cannot forget the books.
      */
     private StockMovementView applyMovement(@Nullable UUID orgUnitStamp, LocationView point, UUID productId, UUID batchId,
+                                            BigDecimal quantity, BigDecimal callerUnitCost,
+                                            MovementType type, AdjustmentReason reasonCode,
+                                            String reasonDetail, String sourceDocType,
+                                            UUID sourceDocId, Instant occurredAt,
+                                            boolean ignoreReservedFloor) {
+        StockMovement movement = writeMovement(orgUnitStamp, point, productId, batchId, quantity, callerUnitCost, type, reasonCode, reasonDetail, sourceDocType, sourceDocId, occurredAt, ignoreReservedFloor);
+        stockJournal.post(List.of(movement), point);
+        return toMovementView(movement);
+    }
+
+    /**
+     * The ledger half, shared by every command above: lock (or create) the one balance row a movement changes, build the
+     * movement so its own invariants (sign matches type, quantity non-zero, reason direction) run <em>before</em> the
+     * balance is touched, apply it, persist both rows in this transaction, and flush so the database-generated columns are
+     * populated on the object handed back. Posts nothing to the books.
+     */
+    private StockMovement writeMovement(@Nullable UUID orgUnitStamp, LocationView point, UUID productId, UUID batchId,
                                             BigDecimal quantity, BigDecimal callerUnitCost,
                                             MovementType type, AdjustmentReason reasonCode,
                                             String reasonDetail, String sourceDocType,
@@ -345,7 +378,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         balances.save(balance);
         movements.flush();
 
-        return toMovementView(movement);
+        return movement;
     }
 
     /**

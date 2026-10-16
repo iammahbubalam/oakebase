@@ -299,6 +299,16 @@ class PurchaseToSaleEndToEndIT extends AbstractIntegrationTest {
                         .map(row -> row.net()).reduce(BigDecimal.ZERO, BigDecimal::add))
                 .isEqualByComparingTo("0");
 
+        // ---------------------------------------------------------------- tenth test: stock value == GL inventory
+        // The immutable stock ledger's signed total_cost, over every movement of the company (receipt, transfer legs,
+        // issue), must equal the Inventory account - it also catches any movement a module forgot to post.
+        assertThat(jdbc.queryForObject("""
+                SELECT coalesce(sum(m.total_cost), 0) FROM inventory.stock_movement m
+                JOIN organization.location l ON l.id = m.location_id WHERE l.organization_id = ?
+                """, BigDecimal.class, organization))
+                .as("sum of the stock ledger's value")
+                .isEqualByComparingTo(ledger.accountBalance(inventoryAccount, null));
+
         // ---------------------------------------------------------------- tags: where and who, on every fact (rule 19)
         // Goods came in at the stock location, the sale happened at the shop; documents with no place carry none.
         assertThat(tagsOf("GRN")).containsExactly(stockLocation + "/" + stockLocationUnit);

@@ -75,6 +75,7 @@ class InventoryLedgerReconciliationIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Recon Co') RETURNING id
                 """, UUID.class, unique("CO"));
+        TestIdentities.withBooks(jdbc, organization);
         transit = TestIdentities.transitLocation(jdbc, organization);
         stockLocationA = stockLocation();
         stockLocationB = stockLocation();

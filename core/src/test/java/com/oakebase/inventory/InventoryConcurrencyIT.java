@@ -91,6 +91,7 @@ class InventoryConcurrencyIT extends AbstractIntegrationTest {
         organization = jdbc.queryForObject("""
                 INSERT INTO organization.organization (code, name) VALUES (?, 'Race Co') RETURNING id
                 """, UUID.class, unique("RO"));
+        TestIdentities.withBooks(jdbc, organization);
         transit = TestIdentities.transitLocation(jdbc, organization);
         stockLocation = stockLocation();
         stockLocationA = stockLocation();

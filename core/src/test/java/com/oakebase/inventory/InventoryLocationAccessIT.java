@@ -64,7 +64,9 @@ class InventoryLocationAccessIT extends AbstractIntegrationTest {
     @BeforeEach
     void seed() {
         org = TestIdentities.organization(jdbc, "SPA");
+        TestIdentities.withBooks(jdbc, org);
         UUID otherOrg = TestIdentities.organization(jdbc, "SPB");
+        TestIdentities.withBooks(jdbc, otherOrg);
         shopOne = TestIdentities.locationOf(jdbc, "STORE", org, "ONE", "Shop One", null, false);
         shopTwo = TestIdentities.locationOf(jdbc, "STORE", org, "TWO", "Shop Two", null, false);
         store = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "STORE", "Store", null, false);

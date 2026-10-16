@@ -139,6 +139,33 @@ public final class TestIdentities {
                 UniqueCode.of(codePrefix), "Other Organization");
     }
 
+    /**
+     * The books a stock adjustment posts to (core plan 26): the four inventory account roles, mapped to postable
+     * accounts, and one open fiscal period wide enough for any date a test uses. For organizations made with raw SQL,
+     * which - unlike one created through the API - get no chart and no fiscal year of their own.
+     */
+    public static void withBooks(JdbcTemplate jdbc, UUID organizationId) {
+        String[][] accounts = {
+                {"1300", "Inventory", "ASSET", "DEBIT", "INVENTORY"},
+                {"3900", "Opening Balance Equity", "EQUITY", "CREDIT", "OPENING_BALANCE_EQUITY"},
+                {"4200", "Inventory Gain", "INCOME", "CREDIT", "INVENTORY_GAIN"},
+                {"5200", "Inventory Loss", "EXPENSE", "DEBIT", "INVENTORY_LOSS"}};
+        for (String[] account : accounts) {
+            jdbc.update("""
+                    INSERT INTO accounting.account (organization_id, code, name, account_type, normal_balance, role)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """, organizationId, account[0], account[1], account[2], account[3], account[4]);
+        }
+        UUID year = jdbc.queryForObject("""
+                INSERT INTO accounting.fiscal_year (organization_id, label, starts_on, ends_on)
+                VALUES (?, 'TEST', DATE '2020-01-01', DATE '2035-12-31') RETURNING id
+                """, UUID.class, organizationId);
+        jdbc.update("""
+                INSERT INTO accounting.fiscal_period (fiscal_year_id, period_no, starts_on, ends_on)
+                VALUES (?, 1, DATE '2020-01-01', DATE '2035-12-31')
+                """, year);
+    }
+
     public static UUID role(JdbcTemplate jdbc, String codePrefix, String name, String... permissions) {
         return role(jdbc, codePrefix, name, MAIN_ORGANIZATION, permissions);
     }

@@ -52,6 +52,10 @@ public enum AccountingError implements ErrorCode {
             "No fiscal period covers that date for this organization. Create the fiscal year first."),
     PERIOD_CLOSED("ACCOUNTING.PERIOD_CLOSED", Problem.UNPROCESSABLE,
             "The fiscal period that date falls in is closed. Reopen it or post into an open period."),
+    ACCOUNT_ROLE_NOT_MAPPED("ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED", Problem.CONFLICT,
+            "The chart of accounts has no active, postable account for a role this posting needs (for example "
+                    + "Inventory, Inventory Loss, Inventory Gain or Opening Balance Equity). Map the role to an account "
+                    + "in the chart, then retry."),
     ACCOUNT_NOT_POSTABLE("ACCOUNTING.ACCOUNT_NOT_POSTABLE", Problem.UNPROCESSABLE,
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),

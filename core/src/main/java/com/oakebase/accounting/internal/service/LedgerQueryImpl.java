@@ -17,6 +17,7 @@ import com.oakebase.accounting.internal.domain.PaymentAllocation;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
 import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
+import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,6 +36,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+
+import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ROLE_NOT_MAPPED;
 
 /**
  * The read side of the general ledger — trial balance, per-account balance, document traceability,
@@ -283,6 +286,13 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     @Override
     public List<JournalEntryView> entriesForDocument(String sourceDocType, UUID sourceDocId) {
         return views.of(entries.findBySourceDocTypeAndSourceDocIdOrderByOccurredAtAsc(sourceDocType, sourceDocId));
+    }
+
+    @Override
+    public UUID requireAccountFor(UUID organizationId, AccountRole role) {
+        return accountFor(organizationId, role).orElseThrow(() -> new DomainException(ACCOUNT_ROLE_NOT_MAPPED,
+                "organization " + organizationId + " has no active, postable account mapped to role " + role,
+                Map.of("role", role.name())));
     }
 
     @Override

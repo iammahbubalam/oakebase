@@ -83,6 +83,7 @@ class LocationBehaviorIT extends AbstractIntegrationTest {
     @BeforeEach
     void seed() {
         org = TestIdentities.organization(jdbc, "LBH");
+        TestIdentities.withBooks(jdbc, org);
         TestIdentities.transitLocation(jdbc, org);
         unitA = TestIdentities.orgUnit(jdbc, org, "UA", null);
         unitB = TestIdentities.orgUnit(jdbc, org, "UB", null);

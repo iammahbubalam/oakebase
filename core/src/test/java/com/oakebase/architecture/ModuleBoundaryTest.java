@@ -150,7 +150,9 @@ class ModuleBoundaryTest {
                 .whereLayer("supplier").mayOnlyBeAccessedByLayers("purchasing")
                 .whereLayer("customer").mayOnlyBeAccessedByLayers("sales")
                 .whereLayer("inventory").mayOnlyBeAccessedByLayers("purchasing", "sales")
-                .whereLayer("accounting").mayOnlyBeAccessedByLayers("purchasing", "sales")
+                // inventory posts the stock movements it owns - adjustments and in-transit write-offs - itself
+                // (core plan 26); it is below purchasing and sales, and accounting depends only on organization.
+                .whereLayer("accounting").mayOnlyBeAccessedByLayers("inventory", "purchasing", "sales")
 
                 // documents orchestrate; nothing orchestrates them, and they never see each other
                 .whereLayer("purchasing").mayNotBeAccessedByAnyLayer()
@@ -282,6 +284,21 @@ class ModuleBoundaryTest {
                         "reverseReceipt",
                         com.oakebase.inventory.api.command.PostMovementCommand.class)
                 .because("a receipt reversal is the only issue allowed below what is reserved")
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    @DisplayName("only sales may put stock back after a delivery reversal - StockLedger.returnToStock skips HOLD_STOCK")
+    void onlySalesReturnsStockToItsLocation() {
+        // Core plan 26: returnToStock re-receives stock that left this same location, so it does not ask whether the
+        // location may hold stock. Any other caller could use it to bring new stock into a location that cannot hold it.
+        noClasses()
+                .that().resideOutsideOfPackages("..sales..", "..inventory..")
+                .should().callMethod(com.oakebase.inventory.api.command.StockLedger.class,
+                        "returnToStock",
+                        com.oakebase.inventory.api.command.PostMovementCommand.class)
+                .because("returning stock to where it left is the only arrival allowed at a location that cannot hold stock")
                 .allowEmptyShould(true)
                 .check(CLASSES);
     }

@@ -12,6 +12,7 @@ import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
+import com.oakebase.accounting.internal.error.AccountingError;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.support.AbstractIntegrationTest;
 import com.oakebase.support.UniqueCode;
@@ -145,6 +146,25 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
 
         jdbc.update("UPDATE accounting.account SET status = 'ACTIVE', is_postable = false WHERE id = ?", ar);
         assertThat(ledger.accountFor(organization, AccountRole.AR_CONTROL)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("requireAccountFor returns a usable account and refuses an unmapped, archived or non-postable role, naming it")
+    void requireAccountFor() {
+        assertThat(ledger.requireAccountFor(organization, AccountRole.AR_CONTROL)).isEqualTo(ar);
+
+        jdbc.update("UPDATE accounting.account SET role = NULL WHERE id = ?", ar);
+        assertThatThrownBy(() -> ledger.requireAccountFor(organization, AccountRole.AR_CONTROL))
+                .isInstanceOf(DomainException.class).hasMessageContaining("AR_CONTROL")
+                .extracting(e -> ((DomainException) e).errorCode()).isEqualTo(AccountingError.ACCOUNT_ROLE_NOT_MAPPED);
+
+        jdbc.update("UPDATE accounting.account SET role = 'AR_CONTROL', status = 'ARCHIVED' WHERE id = ?", ar);
+        assertThatThrownBy(() -> ledger.requireAccountFor(organization, AccountRole.AR_CONTROL))
+                .isInstanceOf(DomainException.class);
+
+        jdbc.update("UPDATE accounting.account SET status = 'ACTIVE', is_postable = false WHERE id = ?", ar);
+        assertThatThrownBy(() -> ledger.requireAccountFor(organization, AccountRole.AR_CONTROL))
+                .isInstanceOf(DomainException.class);
     }
 
     @Test

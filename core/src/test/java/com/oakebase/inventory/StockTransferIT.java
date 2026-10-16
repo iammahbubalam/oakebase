@@ -85,7 +85,9 @@ class StockTransferIT extends AbstractIntegrationTest {
     @BeforeEach
     void seed() throws Exception {
         org = TestIdentities.organization(jdbc, "TRF");
+        TestIdentities.withBooks(jdbc, org);
         otherOrg = TestIdentities.organization(jdbc, "TRG");
+        TestIdentities.withBooks(jdbc, otherOrg);
         transit = TestIdentities.transitLocation(jdbc, org);
         central = TestIdentities.locationOf(jdbc, "WAREHOUSE", org, "CENTRAL", "Central Store", null, false);
         cold = TestIdentities.locationOf(jdbc, "COLD_STORAGE", org, "COLD", "Cold Room", null, false);

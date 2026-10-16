@@ -155,6 +155,9 @@ public class ManualJournalService {
      *      identically) though not separately live-reproduced.</li>
      *  </ul>
      *
+     *  <p>{@code STOCK_ADJUSTMENT} and {@code TRANSIT_LOSS} are here for the same reason as {@code DIRECT_PURCHASE}: the
+     *  stock they moved would not unwind with the entry. A wrong adjustment is corrected by an opposite adjustment.
+     *
      *  <p><strong>This means these three document types currently have no correction mechanism at
      *  all</strong> — not this endpoint, and no module-specific one either. A real fix (a credit
      *  note, or a reversal that also unwinds the document's own state) is deferred, out of scope for
@@ -162,7 +165,8 @@ public class ManualJournalService {
      *  {@code docs/core/BACKLOG.md}, not silently accepted. */
     private static final Set<String> ENTRY_OWNING_DOCUMENT_TYPES =
             Set.of(SourceDocType.DELIVERY, SourceDocType.GRN, SourceDocType.SALES_INVOICE,
-                    SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE);
+                    SourceDocType.SUPPLIER_INVOICE, SourceDocType.DIRECT_PURCHASE,
+                    SourceDocType.STOCK_ADJUSTMENT, SourceDocType.TRANSIT_LOSS);
 
     /**
      * An entry the caller may reverse: in their scope (else 404, rule 16), with

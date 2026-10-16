@@ -8,6 +8,7 @@ import com.oakebase.inventory.api.view.StockTransferLineView;
 import com.oakebase.inventory.api.view.StockTransferView;
 import com.oakebase.inventory.api.view.TransferResultView;
 import com.oakebase.inventory.internal.domain.StockBalance;
+import com.oakebase.inventory.internal.domain.StockMovement;
 import com.oakebase.inventory.internal.domain.StockTransfer;
 import com.oakebase.inventory.internal.domain.StockTransfer.DispatchEntry;
 import com.oakebase.inventory.internal.domain.StockTransfer.LineSpec;
@@ -337,6 +338,7 @@ public class StockTransferService {
         LocationView transit = transitOf(transfer.getOrganizationId());
         List<StockTransferLine> carrying = transfer.receive(entries, at, authorization.current().id());
         List<MovementPair> posted = new ArrayList<>();
+        List<StockMovement> losses = new ArrayList<>();
         for (StockTransferLine line : inLockOrder(carrying)) {
             BigDecimal received = line.getReceivedQuantity();
             if (received.signum() > 0) {
@@ -345,10 +347,12 @@ public class StockTransferService {
             }
             BigDecimal shortage = line.getShortageQuantity();
             if (shortage.signum() > 0) {
-                inventory.postTransitLoss(transit, line.getProductId(), line.getBatchId(), shortage,
-                        transfer.getId(), at);
+                losses.add(inventory.writeTransitLoss(transit, line.getProductId(), line.getBatchId(), shortage,
+                        transfer.getId(), at));
             }
         }
+        // One entry for the whole receipt, charged to the location that counted the shortage.
+        inventory.postTransitLossEntry(losses, to);
         flushed(transfer);
         return posted;
     }

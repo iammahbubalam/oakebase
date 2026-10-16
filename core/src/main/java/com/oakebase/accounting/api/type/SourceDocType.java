@@ -27,6 +27,10 @@ public final class SourceDocType {
     public static final String DIRECT_PURCHASE = "DIRECT_PURCHASE";
     /** {@code purchasing.SupplierPayment}: Dr AP / Cr Cash-or-Bank. */
     public static final String PAYMENT = "PAYMENT";
+    /** {@code inventory} adjustment: Dr Inventory / Cr Opening Balance Equity or Inventory Gain, or Dr Inventory Loss / Cr Inventory. */
+    public static final String STOCK_ADJUSTMENT = "STOCK_ADJUSTMENT";
+    /** {@code inventory} in-transit write-off (a transfer received short): Dr Inventory Loss / Cr Inventory. */
+    public static final String TRANSIT_LOSS = "TRANSIT_LOSS";
     /** A reversing mirror posted by {@code PostingService.reverse}. */
     public static final String REVERSAL = "REVERSAL";
 
