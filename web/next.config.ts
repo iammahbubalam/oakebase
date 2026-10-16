@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
   // Links and router.push() are type-checked against the real routes.
   typedRoutes: true,
   poweredByHeader: false,
+  allowedDevOrigins: ["192.168.0.213"],
+
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
