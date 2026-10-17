@@ -56,7 +56,7 @@ class SalesLabels {
         private final Set<UUID> productIds = new HashSet<>();
         private final Set<UUID> uomIds = new HashSet<>();
         private final Set<UUID> locationIds = new HashSet<>();
-        private UUID deliveryPointsOrganization;
+        private final Set<UUID> deliveryPointOrganizations = new HashSet<>();
 
         Request customer(UUID id) {
             customerIds.add(id);
@@ -80,18 +80,20 @@ class SalesLabels {
 
         /**
          * Also resolve where to deliver to each requested customer (core plan 31) - one more query for the whole page, and
-         * only for a caller who may read customers in {@code organizationId}: a map point is address data, and the address
-         * is {@code CUSTOMER.READ}'s, so holding {@code SALES.READ} alone never reveals it. Opt-in: only the responses that
+         * only for a caller who may read customers in <em>every</em> organization named here: a map point is address data, and
+         * the address is {@code CUSTOMER.READ}'s, so holding {@code SALES.READ} alone never reveals it. Name the organization of
+         * each document on the page; if the page ever mixed organizations, one the caller may not read customers in withholds
+         * the points of the whole page rather than letting the last organization named decide. Opt-in: only the responses that
          * show a point ask, so the others keep their query count.
          */
         Request deliveryPoints(UUID organizationId) {
-            deliveryPointsOrganization = organizationId;
+            deliveryPointOrganizations.add(organizationId);
             return this;
         }
 
         private boolean mayReadCustomerPoints() {
-            return deliveryPointsOrganization != null
-                    && authorization.hasCode("CUSTOMER.READ", ScopeRef.organization(deliveryPointsOrganization));
+            return !deliveryPointOrganizations.isEmpty() && deliveryPointOrganizations.stream()
+                    .allMatch(organization -> authorization.hasCode("CUSTOMER.READ", ScopeRef.organization(organization)));
         }
 
         Labels resolve() {
