@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -72,4 +74,48 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, UUID> {
               and o.status <> com.oakebase.sales.api.type.SalesOrderStatus.CANCELLED
             """)
     List<SalesOrder> findLiveScheduled(Collection<UUID> templateIds, LocalDate scheduledFor);
+
+    /** The ids of the templates that have a live order for {@code scheduledFor} - {@link #findLiveScheduled} without loading the orders. */
+    @Query("""
+            select o.sourceTemplateId from SalesOrder o
+            where o.sourceTemplateId in :templateIds and o.scheduledFor = :scheduledFor
+              and o.status <> com.oakebase.sales.api.type.SalesOrderStatus.CANCELLED
+            """)
+    List<UUID> liveTemplateIds(Collection<UUID> templateIds, LocalDate scheduledFor);
+
+    /**
+     * What orders already ask of the shelf for one delivery day, per place and product, in the product's base unit (core
+     * plan 30). A day's orders are those prepared for it ({@code scheduled_for}) and those with no such date whose
+     * business date falls in it ({@code dayStart <= occurred_at < dayEnd}, the day's bounds in the organization's own
+     * timezone). DRAFT orders are {@code drafted}; confirmed and part-delivered ones are {@code committed} for what
+     * remains to deliver. One statement, grouped in the database, no entity loaded.
+     *
+     * @param placeIds ignored when {@code allPlaces}; never empty (callers pass a sentinel) so the {@code IN} stays valid SQL
+     */
+    @Query(nativeQuery = true, value = """
+            SELECT o.location_id AS locationId, l.product_id AS productId,
+                   COALESCE(SUM(CASE WHEN o.status = 'DRAFT' THEN l.ordered_quantity ELSE 0 END), 0) AS drafted,
+                   COALESCE(SUM(CASE WHEN o.status <> 'DRAFT'
+                                     THEN GREATEST(l.ordered_quantity - l.delivered_quantity, 0) ELSE 0 END), 0) AS committed
+            FROM sales.sales_order o
+            JOIN sales.sales_order_line l ON l.sales_order_id = o.id
+            WHERE o.organization_id = :organizationId
+              AND o.status IN ('DRAFT', 'CONFIRMED', 'PARTIALLY_DELIVERED')
+              AND (CAST(:allPlaces AS boolean) OR o.location_id IN (:placeIds))
+              AND (o.scheduled_for = :date
+                   OR (o.scheduled_for IS NULL AND o.occurred_at >= :dayStart AND o.occurred_at < :dayEnd))
+            GROUP BY o.location_id, l.product_id
+            """)
+    List<DemandRow> demandFor(UUID organizationId, boolean allPlaces, Collection<UUID> placeIds, LocalDate date,
+                              Instant dayStart, Instant dayEnd);
+
+    interface DemandRow {
+        UUID getLocationId();
+
+        UUID getProductId();
+
+        BigDecimal getDrafted();
+
+        BigDecimal getCommitted();
+    }
 }

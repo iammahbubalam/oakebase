@@ -2,6 +2,8 @@ package com.oakebase.inventory.api.query;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -30,6 +32,15 @@ public interface StockAvailabilityQuery {
      * {@code reserve} — see {@link #availableAcrossBatchesNotExpiringBefore}.
      */
     BigDecimal availableAcrossBatches(UUID locationId, UUID productId);
+
+    /**
+     * {@link #availableAcrossBatches(UUID, UUID)} for many products at one location, in one statement (core plan 30) - what
+     * a planning view needs instead of one call per row. Same meaning per product: an untracked product's single row,
+     * on-hand minus reserved (it can be negative); a batch-tracked product the sum over its {@code ACTIVE} batches, each
+     * counted at least zero. A product with no balance row at this location is absent from the map (read it as zero);
+     * an empty collection runs no query.
+     */
+    Map<UUID, BigDecimal> availableAcrossBatches(UUID locationId, Collection<UUID> productIds);
 
     /**
      * Like {@link #availableAcrossBatches}, but additionally excludes any batch expiring before

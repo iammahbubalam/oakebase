@@ -411,4 +411,24 @@ public class ProductService implements ProductQuery {
         return products.summariesByIdIn(Set.copyOf(ids)).stream()
                 .collect(Collectors.toMap(ProductSummary::id, summary -> summary));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> batchTrackedOf(Collection<UUID> productIds) {
+        if (productIds.isEmpty()) {
+            return Set.of();
+        }
+        return Set.copyOf(products.batchTrackedIdsIn(Set.copyOf(productIds)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> baseUomsOf(Collection<UUID> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        return products.baseUomsByIdIn(Set.copyOf(productIds)).stream()
+                .collect(Collectors.toMap(ProductRepository.BaseUomRow::getProductId,
+                        ProductRepository.BaseUomRow::getBaseUomId));
+    }
 }

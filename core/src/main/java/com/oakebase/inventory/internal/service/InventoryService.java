@@ -46,9 +46,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.oakebase.inventory.internal.error.InventoryError.ADJUSTMENT_REASON_INVALID_FOR_DIRECTION;
@@ -654,6 +657,41 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                 locationId, productId);
         return sum == null ? BigDecimal.ZERO : sum;
     }
+
+    @Override
+    public Map<UUID, BigDecimal> availableAcrossBatches(UUID locationId, Collection<UUID> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        UUID[] ids = Set.copyOf(productIds).toArray(UUID[]::new);
+        // Whether a product is batch-tracked is the catalog's word, exactly as for the one-product method: a product whose
+        // flag changed after it was stocked may keep rows of the other kind, and those must not be counted.
+        UUID[] tracked = products.batchTrackedOf(List.of(ids)).toArray(UUID[]::new);
+        Map<UUID, BigDecimal> available = new HashMap<>();
+        jdbc.query(AVAILABLE_ACROSS_BATCHES_MANY_SQL, rs -> {
+            available.put(rs.getObject("product_id", UUID.class), rs.getBigDecimal("available"));
+        }, tracked, StockBalance.NIL_BATCH, StockBalance.NIL_BATCH, locationId, ids);
+        return available;
+    }
+
+    /**
+     * The same two readings as the single-product method. A batch-tracked product counts its real batches that are
+     * {@code ACTIVE}, each at least zero (a nil-batch row it may still carry is ignored); any other product counts its nil
+     * batch row, on-hand minus reserved, which can be negative (a real-batch row it may still carry is ignored).
+     */
+    private static final String AVAILABLE_ACROSS_BATCHES_MANY_SQL = """
+            SELECT b.product_id AS product_id,
+                   SUM(CASE WHEN b.product_id = ANY(?)
+                                THEN CASE WHEN b.batch_id <> ? AND bt.status = 'ACTIVE'
+                                          THEN GREATEST(b.quantity_on_hand - b.quantity_reserved, 0) ELSE 0 END
+                            ELSE CASE WHEN b.batch_id = ?
+                                      THEN b.quantity_on_hand - b.quantity_reserved ELSE 0 END
+                       END) AS available
+            FROM inventory.stock_balance b
+            LEFT JOIN inventory.batch bt ON bt.id = b.batch_id
+            WHERE b.location_id = ? AND b.product_id = ANY(?)
+            GROUP BY b.product_id
+            """;
 
     private static final String AVAILABLE_ACROSS_BATCHES_SQL = """
             SELECT COALESCE(SUM(GREATEST(b.quantity_on_hand - b.quantity_reserved, 0)), 0)

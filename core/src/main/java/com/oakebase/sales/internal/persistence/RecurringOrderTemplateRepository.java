@@ -33,6 +33,17 @@ public interface RecurringOrderTemplateRepository extends JpaRepository<Recurrin
             """)
     List<RecurringOrderTemplate> findWithSlots(UUID organizationId, RecurringOrderTemplateStatus status);
 
+    /**
+     * {@link #findWithSlots} for the given locations only (core plan 30): a read scoped to a few places must not pay for
+     * every standing order in the company. {@code locationIds} is never empty (callers return early for no reach).
+     */
+    @Query("""
+            select distinct t from RecurringOrderTemplate t left join fetch t.slots
+            where t.organizationId = :organizationId and t.status = :status and t.locationId in :locationIds
+            """)
+    List<RecurringOrderTemplate> findWithSlotsAt(UUID organizationId, RecurringOrderTemplateStatus status,
+                                                 Collection<UUID> locationIds);
+
     /** Preparing a date's draft holds this lock until commit, so two staff pressing "prepare" for
      *  the same customer at once make one draft, not a unique-index failure. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -61,6 +61,20 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             order by p.code asc, p.id asc""")
     List<Product> pageAfter(UUID organizationId, Code code, UUID id, Limit limit);
 
+    /** Backs {@code baseUomsOf} - one {@code IN} query, the primary key serves it (core plan 30). */
+    @Query("select e.id as productId, e.baseUomId as baseUomId from Product e where e.id in :ids")
+    List<BaseUomRow> baseUomsByIdIn(Collection<UUID> ids);
+
+    /** Backs {@code batchTrackedOf} - one {@code IN} query (core plan 30). */
+    @Query("select e.id from Product e where e.id in :ids and e.batchTracked = true")
+    List<UUID> batchTrackedIdsIn(Collection<UUID> ids);
+
+    interface BaseUomRow {
+        UUID getProductId();
+
+        UUID getBaseUomId();
+    }
+
     /** Backs {@code summariesOf} — one {@code IN} query, the primary key serves it. */
     @Query("select new com.oakebase.catalog.api.view.ProductSummary(e.id, e.code, e.name) from Product e where e.id in :ids")
     List<ProductSummary> summariesByIdIn(Collection<UUID> ids);

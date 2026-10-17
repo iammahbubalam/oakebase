@@ -6,6 +6,7 @@ import com.oakebase.catalog.api.view.ProductView;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -43,4 +44,18 @@ public interface ProductQuery {
      * document that references these ids.
      */
     Map<UUID, ProductSummary> summariesOf(Collection<UUID> ids);
+
+    /**
+     * The base unit of each product that exists, in one query however many ids (core plan 30) - what a caller needs
+     * to turn quantities entered in many units into one comparable figure. Ids that do not exist are absent from the
+     * map; an empty collection runs no query. No permission check, like every published query here.
+     */
+    Map<UUID, UUID> baseUomsOf(Collection<UUID> productIds);
+
+    /**
+     * Which of these products are batch-tracked, in one query however many ids (core plan 30) - {@link #isBatchTracked} for a
+     * collection. A product that is not batch-tracked, or does not exist, is simply absent; an empty collection runs no query.
+     * No permission check, like every published query here.
+     */
+    Set<UUID> batchTrackedOf(Collection<UUID> productIds);
 }

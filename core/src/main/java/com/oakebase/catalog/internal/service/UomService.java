@@ -168,27 +168,58 @@ public class UomService implements UomConverter, UomQuery {
         if (fromUomId.equals(toUomId)) {
             return new ConvertedLine(quantity, unitCost);
         }
+        Resolved resolved = resolve(productId, fromUomId, toUomId);
+        return new ConvertedLine(resolved.quantity(quantity), resolved.unitCost(unitCost));
+    }
+
+    @Override
+    public Map<BigDecimal, BigDecimal> convertAll(UUID productId, Collection<BigDecimal> quantities,
+                                                  UUID fromUomId, UUID toUomId) {
+        if (quantities.isEmpty()) {
+            return Map.of();
+        }
+        if (fromUomId.equals(toUomId)) {
+            return quantities.stream().distinct().collect(Collectors.toMap(quantity -> quantity, quantity -> quantity));
+        }
+        Resolved resolved = resolve(productId, fromUomId, toUomId);
+        return quantities.stream().distinct().collect(Collectors.toMap(quantity -> quantity, resolved::quantity));
+    }
+
+    /**
+     * The one place a conversion is looked up: the stored direction first, then the inverse row with the factor inverted -
+     * only one direction needs to be seeded per pair, rather than requiring both rows for every conversion anyone will ever
+     * ask for. A conversion is a factor and which way it applies; both {@code convert} and {@code convertAll} apply it
+     * through the same two methods, so they cannot round differently.
+     */
+    private Resolved resolve(UUID productId, UUID fromUomId, UUID toUomId) {
         Optional<UomConversion> direct = conversions
                 .findByProductIdAndFromUomIdAndToUomId(productId, fromUomId, toUomId);
         if (direct.isPresent()) {
-            BigDecimal factor = direct.get().getFactor();
-            return new ConvertedLine(
-                    quantity.multiply(factor).setScale(QUANTITY_SCALE, RoundingMode.HALF_UP),
-                    unitCost.divide(factor, COST_SCALE, RoundingMode.HALF_UP));
+            return new Resolved(direct.get().getFactor(), false);
         }
-        // Only one direction needs to be seeded per pair — the inverse is derived, factor inverted,
-        // rather than requiring both rows to exist for every conversion anyone will ever ask for.
         Optional<UomConversion> inverse = conversions
                 .findByProductIdAndFromUomIdAndToUomId(productId, toUomId, fromUomId);
         if (inverse.isPresent()) {
-            BigDecimal factor = inverse.get().getFactor();
-            return new ConvertedLine(
-                    quantity.divide(factor, QUANTITY_SCALE, RoundingMode.HALF_UP),
-                    unitCost.multiply(factor).setScale(COST_SCALE, RoundingMode.HALF_UP));
+            return new Resolved(inverse.get().getFactor(), true);
         }
         throw new DomainException(CONVERSION_NOT_DEFINED,
                 "no conversion exists for product " + productId + " between " + fromUomId
                         + " and " + toUomId);
+    }
+
+    private record Resolved(BigDecimal factor, boolean inverted) {
+
+        BigDecimal quantity(BigDecimal quantity) {
+            return inverted
+                    ? quantity.divide(factor, QUANTITY_SCALE, RoundingMode.HALF_UP)
+                    : quantity.multiply(factor).setScale(QUANTITY_SCALE, RoundingMode.HALF_UP);
+        }
+
+        BigDecimal unitCost(BigDecimal unitCost) {
+            return inverted
+                    ? unitCost.multiply(factor).setScale(COST_SCALE, RoundingMode.HALF_UP)
+                    : unitCost.divide(factor, COST_SCALE, RoundingMode.HALF_UP);
+        }
     }
 
     public UomView getById(UUID id) {

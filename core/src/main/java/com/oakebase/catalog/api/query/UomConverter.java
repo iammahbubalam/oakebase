@@ -4,7 +4,9 @@ import com.oakebase.catalog.api.view.ConvertedLine;
 import com.oakebase.catalog.api.view.UomView;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,4 +39,16 @@ public interface UomConverter {
      */
     ConvertedLine convert(UUID productId, BigDecimal quantity, BigDecimal unitCost,
                          UUID fromUomId, UUID toUomId);
+
+    /**
+     * {@link #convert} for many quantities of one product between one pair of units, looking the conversion up <strong>once</strong>
+     * (core plan 30) - each answer is exactly what {@code convert(productId, quantity, ..., fromUomId, toUomId).quantity()} would
+     * give, rounded the same way. What a caller summing many entered quantities needs instead of a lookup per quantity.
+     * The same unit on both sides returns each quantity unchanged without a lookup; an empty collection asks the database nothing.
+     *
+     * @return each distinct quantity mapped to its converted value
+     * @throws com.oakebase.platform.api.error.DomainException
+     *         {@code PRODUCT.CONVERSION_NOT_DEFINED} if neither direction has a conversion row for this product
+     */
+    Map<BigDecimal, BigDecimal> convertAll(UUID productId, Collection<BigDecimal> quantities, UUID fromUomId, UUID toUomId);
 }

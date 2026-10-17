@@ -321,6 +321,83 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("baseUomsOf gives each existing product's base unit in one statement, drops unknown ids, and runs nothing for none (core plan 30)")
+    void baseUomsOfProducts() {
+        UUID otherUom = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id",
+                UUID.class, UniqueCode.of("BU"), "Other unit");
+        UUID first = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("BA"), "Product one", activeUom);
+        UUID second = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("BA"), "Product two", otherUom);
+        UUID unknown = UUID.randomUUID();
+
+        StatementCount.Counted<Map<UUID, UUID>> counted = StatementCount.of(entityManagerFactory,
+                () -> products.baseUomsOf(List.of(first, second, unknown, first)));
+
+        assertThat(counted.result()).containsOnlyKeys(first, second);
+        assertThat(counted.result().get(first)).isEqualTo(activeUom);
+        assertThat(counted.result().get(second)).isEqualTo(otherUom);
+        assertThat(counted.statements()).as("one IN query however many ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> products.baseUomsOf(List.of())).statements())
+                .as("no ids, no query").isZero();
+    }
+
+    @Test
+    @DisplayName("batchTrackedOf names the batch-tracked products among the ids in one statement; untracked and unknown ids are absent; none runs nothing (core plan 30)")
+    void batchTrackedOfProducts() {
+        UUID tracked = jdbc.queryForObject("""
+                INSERT INTO catalog.product (organization_id, code, name, base_uom_id, is_batch_tracked, shelf_life_days)
+                VALUES (?, ?, 'Tracked', ?, true, 7) RETURNING id
+                """, UUID.class, organization, UniqueCode.of("BT"), activeUom);
+        UUID untracked = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("BT"), "Untracked", activeUom);
+
+        StatementCount.Counted<java.util.Set<UUID>> counted = StatementCount.of(entityManagerFactory,
+                () -> products.batchTrackedOf(List.of(tracked, untracked, UUID.randomUUID(), tracked)));
+
+        assertThat(counted.result()).containsExactly(tracked);
+        assertThat(counted.statements()).as("one IN query however many ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> products.batchTrackedOf(List.of())).statements())
+                .as("no ids, no query").isZero();
+    }
+
+    @Test
+    @DisplayName("convertAll gives exactly what convert gives for each quantity - direct, inverse, same unit - but looks the conversion up once (core plan 30)")
+    void convertAllAgreesWithConvert() {
+        UUID crate = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id", UUID.class, UniqueCode.of("CA"), "Crate");
+        UUID product = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("CV"), "Milk", activeUom);
+        jdbc.update("INSERT INTO catalog.uom_conversion (product_id, from_uom_id, to_uom_id, factor) VALUES (?, ?, ?, 12)", product, crate, activeUom);
+        List<java.math.BigDecimal> quantities = new java.util.ArrayList<>();
+        for (int i = 1; i <= 20; i++) {
+            quantities.add(new java.math.BigDecimal(i).divide(new java.math.BigDecimal("3"), 6, java.math.RoundingMode.HALF_UP));
+        }
+
+        for (UUID[] units : new UUID[][] {{crate, activeUom}, {activeUom, crate}, {activeUom, activeUom}}) {   // direct, inverse, same
+            Map<java.math.BigDecimal, java.math.BigDecimal> all = uoms.convertAll(product, quantities, units[0], units[1]);
+            assertThat(all).hasSize(20);
+            for (java.math.BigDecimal quantity : quantities) {
+                assertThat(all.get(quantity)).as("%s -> %s of %s", units[0], units[1], quantity)
+                        .isEqualByComparingTo(uoms.convert(product, quantity, java.math.BigDecimal.ONE, units[0], units[1]).quantity());
+            }
+        }
+
+        StatementCount.Counted<Map<java.math.BigDecimal, java.math.BigDecimal>> inverse = StatementCount.of(entityManagerFactory,
+                () -> uoms.convertAll(product, quantities, activeUom, crate));
+        assertThat(inverse.statements()).as("at most the direct lookup and the inverse lookup, for 20 quantities").isLessThanOrEqualTo(2);
+        assertThat(StatementCount.of(entityManagerFactory, () -> uoms.convertAll(product, quantities, activeUom, activeUom)).statements())
+                .as("the same unit needs no lookup").isZero();
+        assertThat(StatementCount.of(entityManagerFactory, () -> uoms.convertAll(product, List.of(), crate, activeUom)).statements())
+                .as("no quantities, no lookup").isZero();
+
+        UUID unrelated = jdbc.queryForObject("INSERT INTO catalog.uom (code, name) VALUES (?, ?) RETURNING id", UUID.class, UniqueCode.of("UN"), "Unrelated");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> uoms.convertAll(product, quantities, unrelated, activeUom))
+                .isInstanceOf(com.oakebase.platform.api.error.DomainException.class)
+                .extracting(e -> ((com.oakebase.platform.api.error.DomainException) e).errorCode().code())
+                .isEqualTo("PRODUCT.CONVERSION_NOT_DEFINED");
+    }
+
+    @Test
     @DisplayName("summariesOf names every id that exists in one statement, drops unknown ids, and runs nothing for none")
     void summariesOfUoms() {
         String firstCode = UniqueCode.of("S");
