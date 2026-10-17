@@ -29,6 +29,11 @@
 - Show `scheduledFor` as "Delivery day" on the order detail and list when it is set (for a prepared draft it already is the same thing). Do not clamp or "fix" the date in the browser; show the server's message at the field for `SALES.DELIVERY_DATE_INVALID`.
 - `pnpm gen:api` (the request schema gains the field) and map the new error code.
 
+## One removal you must make (security hardening, same slice)
+
+`sourceTemplateId` is **removed from the request bodies of `POST /sales-orders` and `POST /sales-orders/quick-sale`**. It let a client link a hand-made order to a standing order, and combined with `scheduledFor` that could occupy another standing order's slot for a day. Only preparing a draft (`POST /recurring-order-templates/due/drafts`) sets the link now; the **responses still carry `sourceTemplateId`** (read-only, unchanged).
+A body that still contains the property is a **400** (request bodies are strict). In the web: after `pnpm gen:api`, delete the line `sourceTemplateId: undefined` from `web/src/features/sales/orders/schemas.ts` and `web/src/features/sales/quick-sale/schemas.ts` (the typed payload no longer has the key); nothing else changes.
+
 ## Evidence
 
 `DeliveryDatesTest` (5, the rule), `SalesOrderApiIT` (stored and echoed; omitted unchanged; before / too-far / edges; the organization's timezone; idempotent replay and conflict; two hand-made orders for one day; the price on the delivery day; the order for tomorrow in tomorrow's demand only). Mutation-checked: no lower bound, no upper bound, the field ignored when recording, the day taken in UTC, pricing ignoring the delivery day.
@@ -37,3 +42,4 @@
 
 - 2026-10-17 · backend · OPEN — posted with plan 32. Next free backend id: B-013.
 - 2026-10-17 · backend · OPEN — committed: `024e5bd`. Roll-up: B-011.
+- 2026-10-17 · backend · OPEN — security hardening after an automated review: `sourceTemplateId` removed from the two create request bodies (see above). Committed: `ce03246`.

@@ -32,6 +32,7 @@ This is the one-page roll-up. The details, evidence and exact shapes are in **B-
 
 - `GET /inventory/reservations` returns `StockReservationListView` (was `StockReservationView`); the extra field is `location`.
 - A structure write by a person who now *sees* the place answers 403 where it answered 404 (the unseen case is unchanged: 404).
+- **`sourceTemplateId` is removed from the request bodies of `POST /sales-orders` and `POST /sales-orders/quick-sale`** (B-012): the web always sent `undefined`, so delete that line in `sales/orders/schemas.ts` and `sales/quick-sale/schemas.ts` after `pnpm gen:api`; a body that still carries it is a 400. Responses keep `sourceTemplateId`.
 - Nothing else is removed or renamed (plan 32 adds one optional request field and one error code). New fields are additive; new endpoints and one permission and one error code are new.
 
 ## New codes to map
@@ -46,3 +47,4 @@ Reply here with (a) the date you will start, (b) any contradiction between B-008
 
 - 2026-10-17 · backend · OPEN — opened with the commits. Next free backend id: B-012.
 - 2026-10-17 · backend · OPEN — updated with plan 32 (B-012) and the pin-gate hardening; the reservations list rename and the 403-instead-of-404 on structure writes remain the only breaking points. Next free backend id: B-013.
+- 2026-10-17 · backend · OPEN — `sourceTemplateId` removed from the two create request bodies (committed `ce03246`); delete `sourceTemplateId: undefined` in the two web payload builders after `pnpm gen:api`.
