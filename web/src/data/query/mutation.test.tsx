@@ -13,7 +13,7 @@ vi.mock("sonner", () => ({ toast: { message } }));
 
 function setup<T>(
   call: (v: T, ctx: { idempotencyKey: string }) => Promise<unknown>,
-  extra: { refresh?: boolean; alreadyDone?: readonly string[] } = {},
+  extra: { refresh?: boolean; alreadyDone?: readonly string[]; refreshOnError?: boolean } = {},
 ) {
   const client = makeQueryClient();
   const invalidate = vi.spyOn(client, "invalidateQueries");
@@ -167,6 +167,22 @@ describe("useApiMutation", () => {
     await act(() => result.current.mutateAsync({}).catch(() => undefined));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(message).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("a write made of several calls can redraw on failure too (what went through before it is real); a plain write does not", async () => {
+    const fail = async () => {
+      throw new ApiError(500, { code: "COMMON.UNEXPECTED" });
+    };
+    const several = setup(fail, { refreshOnError: true });
+    await act(() => several.result.current.mutateAsync({}).catch(() => undefined));
+    await waitFor(() => expect(several.result.current.isError).toBe(true));
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    refresh.mockReset();
+    const plain = setup(fail);
+    await act(() => plain.result.current.mutateAsync({}).catch(() => undefined));
+    await waitFor(() => expect(plain.result.current.isError).toBe(true));
     expect(refresh).not.toHaveBeenCalled();
   });
 

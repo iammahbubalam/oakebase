@@ -193,12 +193,32 @@ export class Backend {
     uomId: string;
     quantity: string;
     unitPrice: string;
+    /** The day the goods are wanted (`YYYY-MM-DD`); left out, the order is for its own day. */
+    scheduledFor?: string;
   }): Promise<SalesOrderResponse> {
     const { productId, uomId, quantity, unitPrice, ...header } = fields;
     return this.post("/api/v1/sales-orders", {
       ...header,
       occurredAt: new Date().toISOString(),
       lines: [{ productId, uomId, quantity, unitPrice }],
+    });
+  }
+
+  /** A standing order that delivers `quantity` of a product on one date (`DATE`), starting that day. */
+  async createStandingOrderOn(fields: {
+    organizationId: string;
+    locationId: string;
+    customerId: string;
+    productId: string;
+    uomId: string;
+    quantity: string;
+    date: string;
+  }): Promise<{ id: string }> {
+    const { productId, uomId, quantity, date, ...header } = fields;
+    return this.post("/api/v1/recurring-order-templates", {
+      ...header,
+      startsOn: date,
+      slots: [{ kind: "DATE", onDate: date, productId, uomId, quantity }],
     });
   }
 

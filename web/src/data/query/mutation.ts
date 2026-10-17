@@ -35,6 +35,11 @@ export type ApiMutationOptions<TVariables, TData> = {
    * screen out of date. One calm notice and one redraw, like a stale access answer; the form still shows the refusal.
    */
   alreadyDone?: readonly string[];
+  /**
+   * Redraw the page when the write fails too — for a write made of several calls (preparing drafts in batches), where the calls
+   * before the failing one are real and the page must show them.
+   */
+  refreshOnError?: boolean;
   onSuccess?: (data: TData, variables: TVariables) => void;
 };
 
@@ -69,6 +74,7 @@ export function useApiMutation<TVariables, TData>(options: ApiMutationOptions<TV
         toast.message(ALREADY_DONE_NOTICE);
         router.refresh();
       }
+      if (options.refreshOnError) router.refresh();
       // The key was already used (by an attempt whose answer was lost, or with different values): the same key would
       // be refused forever. The message tells the user to check the list first; their next save is a new attempt.
       if (error.category === "idempotency_conflict") intent.renew();

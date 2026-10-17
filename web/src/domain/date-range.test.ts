@@ -71,3 +71,20 @@ describe("formatCalendarDate", () => {
     expect(formatCalendarDate("soon")).toBe("soon");
   });
 });
+
+describe("addDays", () => {
+  it("moves a calendar day across month and year ends, and back", async () => {
+    const { addDays } = await import("./datetime");
+    expect(addDays("2026-10-17", 1)).toBe("2026-10-18");
+    expect(addDays("2026-10-31", 1)).toBe("2026-11-01");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2024-02-28", 1)).toBe("2024-02-29");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDays("2026-10-17", 0)).toBe("2026-10-17");
+  });
+
+  it("refuses what is not a real day", async () => {
+    const { addDays } = await import("./datetime");
+    expect(() => addDays("2026-02-30", 1)).toThrow(RangeError);
+  });
+});

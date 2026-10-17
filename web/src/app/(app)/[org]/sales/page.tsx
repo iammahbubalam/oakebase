@@ -1,6 +1,7 @@
 import {
   BanknoteIcon,
   CalendarClockIcon,
+  ChartNoAxesColumnIcon,
   ReceiptTextIcon,
   ShoppingCartIcon,
   TruckIcon,
@@ -29,6 +30,12 @@ const SECTIONS = [
     href: "/sales/due",
     description: "Standing orders due today or any day: prepare them as draft orders.",
     icon: CalendarClockIcon,
+  },
+  {
+    title: "Next-day demand",
+    href: "/sales/demand",
+    description: "What is wanted on a day, place by place, against the shelf — and what is short.",
+    icon: ChartNoAxesColumnIcon,
   },
   {
     title: "Sales orders",

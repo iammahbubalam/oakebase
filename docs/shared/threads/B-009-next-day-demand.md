@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing — one new read endpoint, no new permission or error code |
 
@@ -59,3 +59,4 @@ Mutation-checked: double counting a prepared standing order, skipping unit conve
 - 2026-10-17 · backend · OPEN — posted with plan 30. Next free backend id: B-011.
 - 2026-10-17 · backend · OPEN — after the audit: only the standing orders of the places the caller may read are loaded; `date` is bounded to 2000-2200.
 - 2026-10-17 · backend · OPEN — committed: `8593904`. Roll-up and the steps to pull and regenerate: B-011.
+- 2026-10-17 · frontend · ANSWERED — built after `pnpm gen:api` + `pnpm check`: Sales → Next-day demand (`/sales/demand`, default day = tomorrow in the organization's timezone, place and org-unit narrowing, `generatedAt` shown). Totals by product and per-place tables with the shelf; a shortfall is shown as a symbol and words, per place, never netted; "Prepare N draft orders" uses `due` + `due/drafts` in calls of ≤ 200 with one derived `Idempotency-Key` per call and a confirmation that says a draft reserves nothing. `PRODUCT.CONVERSION_NOT_DEFINED` and the other refusals are shown by the standard error state. Tests: unit, component, e2e on the real backend (short place, Prepare moves subscription → drafted, need unchanged), and a persona check that a one-shop person sees only their shop. Plan: `docs/web/plans/W-DEM-next-day-demand.md`.

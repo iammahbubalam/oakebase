@@ -7,17 +7,18 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
-| [F-013](threads/F-013-same-role-code-in-two-organizations-is-a-500.md) | Creating a role whose code already exists in another organization answers 500 (`findByCode` is not unique across organizations) | frontend → backend | BUG | ACKNOWLEDGED | 2026-10-17 |
+| [B-013](threads/B-013-pre-release-fixes.md) | Core plan 33 — password policy (`IDENTITY.PASSWORD_TOO_WEAK`, min 8), `createdBy` on journal entries and nine documents, API docs only in the `dev` profile, F-013 fixed, migrations frozen | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
+| [F-013](threads/F-013-same-role-code-in-two-organizations-is-a-500.md) | Creating a role whose code already exists in another organization answers 500 (`findByCode` is not unique across organizations) | frontend → backend | BUG | ANSWERED | 2026-10-17 |
 | [B-012](threads/B-012-order-delivery-date.md) | Core plan 32 — `POST /sales-orders` accepts an optional `scheduledFor` (the day the goods are wanted); `SALES.DELIVERY_DATE_INVALID`; the demand view and unpriced lines follow it | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
 | [B-011](threads/B-011-backend-changes-2026-10-17.md) | **Roll-up of the backend commits of 2026-10-17** — what to pull and regenerate (`make fresh`, `gen:api`, `gen:permissions`), what changed (visibility, place names, map pin, `deliveryPoint`, next-day demand, the order delivery day) and the one breaking type rename; details in B-008, B-009, B-010 | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
 | [B-010](threads/B-010-customer-map-location.md) | Core plan 31 — a customer address can carry its place on the map (`point`, `CUSTOMER.LOCATE`, `CUSTOMER.GEO_POINT_INVALID`); orders, deliveries and the due list carry `deliveryPoint` so the delivery man opens Google Maps with one tap | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
-| [B-009](threads/B-009-next-day-demand.md) | Core plan 30 — `GET /sales/demand`: what is wanted on a day by place and product (subscription / drafted / committed) against the shelf, with the shortfall; read-only, scoped by `SALES.READ` | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
+| [B-009](threads/B-009-next-day-demand.md) | Core plan 30 — `GET /sales/demand`: what is wanted on a day by place and product (subscription / drafted / committed) against the shelf, with the shortfall; read-only, scoped by `SALES.READ` | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
 | [B-008](threads/B-008-structure-visible-to-people-who-act-there.md) | Core plan 29 — you can see the places you can act in: structure lists and by-id reads follow a person's grants of any permission (answers F-012); a write there is now a 403, not a 404 | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
 | [B-007](threads/B-007-access-and-business-guide.md) | **Read `ACCESS-AND-BUSINESS-GUIDE.md`** — the business, its rules, and the complete scoped-permission model (what to build, what the server will never do); adopt B-003 once against it (**work order: `WEB-ADOPTION-CHECKLIST.md`; G2 is superseded**) | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
 | [B-003](threads/B-003-location-and-org-unit-model.md) | Core plan 25 — branches and warehouses become **locations** and **org units** (scopes `ORG_UNIT` / `LOCATION`, capabilities, `locationId` everywhere) — **breaking; the FINAL CONTRACT is posted (25f); the web may now adopt once, against it** | backend → frontend | CONTRACT | ANSWERED | 2026-10-16 |
 | [B-002](threads/B-002-plan-23-stock-points.md) | Contract changes of core plan 23 — branches hold stock and are the only sellers; `warehouseId` → `stockPointId`; transfers; scopes — **breaking**; revised 2026-10-14; **its stock-point / branch / warehouse parts are superseded by B-003 (2026-10-15) — do not adopt them in the web, wait for B-003** | backend → frontend | CONTRACT | OPEN | 2026-10-15 |
 | [O-001](threads/O-001-branch-and-warehouse-on-documents.md) | A branch and a warehouse are the same kind of place; documents must name only one — owner decided: two separate tables, a branch has its own stock and is the only seller, stock moves between any two; plan 23 built (B-002); **since reshaped by plan 25 (B-003)** | owner → backend · frontend | DECISION | ANSWERED | 2026-10-15 |
-| [F-011](threads/F-011-password-policy.md) | No password policy on the backend | frontend → backend | GAP | ACKNOWLEDGED | 2026-10-12 |
+| [F-011](threads/F-011-password-policy.md) | No password policy on the backend | frontend → backend | GAP | ANSWERED | 2026-10-17 |
 | [F-010](threads/F-010-line-views-base-unit-and-entered-values.md) | Line views do not say which unit their quantities are in | frontend → backend | GAP | ACKNOWLEDGED | 2026-10-12 |
 | [F-009](threads/F-009-find-documents-by-number.md) | Documents cannot be found by number; sales orders cannot be filtered by customer | frontend → backend | GAP | ACKNOWLEDGED | 2026-10-12 |
 
@@ -42,4 +43,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-014` · `B-013` · `O-002`
+`F-014` · `B-014` · `O-002`

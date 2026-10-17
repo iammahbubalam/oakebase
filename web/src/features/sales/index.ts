@@ -21,5 +21,7 @@ export { CustomerPriceForm } from "./prices/components/price-form.client";
 export { QuickSaleForm } from "./quick-sale/components/quick-sale-form.client";
 export { StandingOrder } from "./templates/components/standing-order.client";
 export { DueDeliveries } from "./templates/components/due-deliveries.client";
+export { DemandTable } from "./demand/components/demand-table";
+export { PrepareDrafts } from "./demand/components/prepare-drafts.client";
 export { TemplateView } from "./templates/components/template-view";
 export { canInvoiceDeliveryStatus } from "./invoices/mappers";

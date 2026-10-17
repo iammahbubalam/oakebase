@@ -83,6 +83,13 @@ function offsetAt(epochMs: number, timeZone: string): number {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(epochMs / 1000) * 1000;
 }
 
+/** The calendar day `days` after (or before, if negative) a calendar day: `2026-10-31` + 1 = `2026-11-01`. No time zone is involved. */
+export function addDays(value: string, days: number): string {
+  if (!isCalendarDate(value)) throw new RangeError(`not a calendar date: "${value}"`);
+  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 /** A calendar day (`2026-10-10`) as people read it (`10 Oct 2026`). No time zone is involved: a day is a day. Anything that is not a real day is returned as it came. */
 export function formatCalendarDate(value: string): string {
   if (!isCalendarDate(value)) return value;

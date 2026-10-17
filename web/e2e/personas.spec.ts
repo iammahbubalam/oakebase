@@ -137,6 +137,16 @@ asPersona("counter", () => {
     await expectNoPermissionCodes(page);
   });
 
+  test("can plan the day from the demand screen and never sees another place on it", async ({ page }) => {
+    for (const offset of [0, 1]) {
+      const day = new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+      await page.goto(url(`/sales/demand?date=${day}`));
+      await expect(page.getByRole("heading", { level: 1, name: "Next-day demand" })).toBeVisible();
+      await expect(page.getByText(/Gulshan|Dhaka Wholesale|Central/)).toHaveCount(0);
+      await expectNoPermissionCodes(page);
+    }
+  });
+
   test("can confirm an order but never cancel or close it; Gulshan's order is not found", async ({
     page,
   }) => {
