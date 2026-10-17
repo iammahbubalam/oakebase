@@ -85,7 +85,7 @@ test can agree with a bug and pass.
 | | |
 |---|---|
 | Schema | One Postgres schema per module |
-| Migrations | **Pre-launch: edit in place.** Nothing is deployed and no real data exists, so a change to an existing table goes into that module's own migration (`V2` organization, `V9` inventory, `V13` purchasing, `V14` sales…) as if the table had always been that way — no `ALTER TABLE … RENAME`, no backfill, no data migration. A new `Vn` file is only for something genuinely new (a new module, or a new feature's own tables). Editing an applied migration changes its checksum, so local databases are rebuilt (`make fresh`); never wipe one for the owner. This ends the day the owner says the system has launched. |
+| Migrations | **Launched 2026-10-17: applied migrations are frozen.** `V1`–`V18` are the baseline; `MigrationFreezeTest` holds their SHA-256 and fails the build if one is edited or removed. Every schema change is a **new** `Vn` file with the next number — additive first (new nullable column, or `NOT NULL` with a default; new table; new index `CONCURRENTLY`), one concern per file, never rewrite history. Checklist: `docs/core/MIGRATIONS.md`. Never wipe a database that holds data; a throw-away local one may be rebuilt with `make fresh`. |
 | Keys | **UUIDv7.** Entities `@UuidGenerator(style = VERSION_7)`; raw SQL `DEFAULT uuidv7()`. **Never hand-roll one.** |
 | Tables | `snake_case`, singular, `*_id` references |
 | Enums | `varchar` + `CHECK`. Not Postgres enum types, never ordinals. Never `char(n)`. |
