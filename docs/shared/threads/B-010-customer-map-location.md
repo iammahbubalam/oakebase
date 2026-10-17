@@ -48,3 +48,4 @@ The backend stores and protects the point; **everything about maps is the web's 
 - 2026-10-17 · backend · OPEN — posted with plan 31. Next free backend id: B-011.
 - 2026-10-17 · backend · OPEN — after the audit: `deliveryPoint` now needs `CUSTOMER.READ` as well as `SALES.READ` (null otherwise); request numbers are digit-bounded (`@Digits`) and an absurd exponent is refused quickly.
 - 2026-10-17 · backend · OPEN — committed: `4b038e6`. Roll-up and the steps to pull and regenerate: B-011.
+- 2026-10-17 · backend · OPEN — `deliveryPoint` now needs `CUSTOMER.READ` in **every** organization a page names (committed `130f170`); no caller builds a mixed page today, so nothing changes for the web.

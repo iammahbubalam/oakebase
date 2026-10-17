@@ -7,7 +7,8 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
-| [B-011](threads/B-011-backend-changes-2026-10-17.md) | **Roll-up of the backend commits of 2026-10-17** — what to pull and regenerate (`make fresh`, `gen:api`, `gen:permissions`), what changed (visibility, place names, map pin, `deliveryPoint`, next-day demand) and the one breaking type rename; details in B-008, B-009, B-010 | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
+| [B-012](threads/B-012-order-delivery-date.md) | Core plan 32 — `POST /sales-orders` accepts an optional `scheduledFor` (the day the goods are wanted); `SALES.DELIVERY_DATE_INVALID`; the demand view and unpriced lines follow it | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
+| [B-011](threads/B-011-backend-changes-2026-10-17.md) | **Roll-up of the backend commits of 2026-10-17** — what to pull and regenerate (`make fresh`, `gen:api`, `gen:permissions`), what changed (visibility, place names, map pin, `deliveryPoint`, next-day demand, the order delivery day) and the one breaking type rename; details in B-008, B-009, B-010 | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
 | [B-010](threads/B-010-customer-map-location.md) | Core plan 31 — a customer address can carry its place on the map (`point`, `CUSTOMER.LOCATE`, `CUSTOMER.GEO_POINT_INVALID`); orders, deliveries and the due list carry `deliveryPoint` so the delivery man opens Google Maps with one tap | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
 | [B-009](threads/B-009-next-day-demand.md) | Core plan 30 — `GET /sales/demand`: what is wanted on a day by place and product (subscription / drafted / committed) against the shelf, with the shortfall; read-only, scoped by `SALES.READ` | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
 | [B-008](threads/B-008-structure-visible-to-people-who-act-there.md) | Core plan 29 — you can see the places you can act in: structure lists and by-id reads follow a person's grants of any permission (answers F-012); a write there is now a 403, not a 404 | backend → frontend | CONTRACT | OPEN | 2026-10-17 |
@@ -40,4 +41,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-013` · `B-012` · `O-002`
+`F-013` · `B-013` · `O-002`

@@ -2461,6 +2461,12 @@ organization-wide grant of anything make places visible; drop the chain above; i
 
 Full suite after all three, the audit fixes and the DoD fixes: 489 unit + 1144 integration, 0 failures.
 
+**Follow-up after the commits (automated security review, uncommitted):** the delivery-point gate in `SalesLabels` now requires `CUSTOMER.READ` in *every* organization a page names, not the last one named (no caller builds a mixed page today; defence in depth). `SalesLabelsDeliveryPointTest` (4) added; one mutation (any-one-organization decides) turns it red.
+
+### 2026-10-17 — plan 32: a hand-made order can say which day it is for
+
+Closes plan 30's open question (the owner chose "add it", then "go"). `POST /sales-orders` takes an optional `scheduledFor`, **reusing the existing `sales_order.scheduled_for` column** - the field and response already existed for prepared drafts, and the demand view already read it first - so there is **no schema change** (not even a comment edit in `V14`, which would have forced another rebuild). `DeliveryDates` (pure) refuses a day before the order's own day or more than 366 days after it, judged in the organization's timezone (`SALES.DELIVERY_DATE_INVALID`, 422, nothing written). A line sent without a price takes the price in force on the delivery day (`SalesPriceBook.momentOn`, as a prepared draft does) - written into the plan as a correction, because the first draft attributed it to `pricingMoment`, which only prices lines left unpriced. The quick sale is unchanged; the day is immutable once recorded. **Tests:** `DeliveryDatesTest` (5) and eight additions to `SalesOrderApiIT` (stored and echoed, omitted unchanged, refusals and edges with nothing written, the organization's timezone, idempotent replay and conflict, two orders for one day, the price on the delivery day, tomorrow's order in tomorrow's demand only). **Mutation checks, red then restored (5):** no lower bound; no upper bound; the field ignored when recording; the day taken in UTC; pricing ignoring the delivery day. B-012. No module-auditor run: the slice is one rule, one field and one pricing moment, all mutation-checked.
+
 ---
 
 ## Open questions

@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 245 | 14 |
+| 246 | 14 |
 
 ## ACCOUNTING
 
@@ -290,6 +290,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.CUSTOMER_RECEIPT_NOT_FOUND` | not_found | No customer receipt exists with that id, or it is outside your scope. |
 | `SALES.DELIVERY_ALREADY_INVOICED` | conflict | At least one line of this delivery has already been billed on a sales invoice — reversing it now would leave COGS and accounts receivable dangling for goods that no longer exist. There is no invoice correction path yet (credit notes are deferred); correct the ledger with a manual adjusting journal entry. |
 | `SALES.DELIVERY_ALREADY_REVERSED` | conflict | This delivery has already been reversed. |
+| `SALES.DELIVERY_DATE_INVALID` | unprocessable | The delivery day cannot be before the day the order is taken, and cannot be more than a year after it. Check the day; a typo in the year is the usual cause. |
 | `SALES.DELIVERY_LINE_NOT_FOUND` | not_found | No line with that id exists on this delivery. |
 | `SALES.DELIVERY_LINE_NOT_INVOICEABLE` | conflict | This delivery line cannot be billed — its delivery has been reversed, or is itself a reversal, so the goods it represents either came back or never actually left. |
 | `SALES.DELIVERY_NOT_FOUND` | not_found | No delivery exists with that id, or it is outside your scope. |

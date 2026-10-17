@@ -13,7 +13,7 @@ This is the one-page roll-up. The details, evidence and exact shapes are in **B-
 
 ## Do first (every item below needs it)
 
-1. Pull the backend commits: `dcd66d7` (plan 29, visibility), `43390b6` (plan 29 slice 2), `4b038e6` (plan 31, map pin), `8593904` (plan 30, demand).
+1. Pull the backend commits: `dcd66d7` (plan 29, visibility), `43390b6` (plan 29 slice 2), `4b038e6` (plan 31, map pin), `8593904` (plan 30, demand), `130f170` (pin gate hardening, no wire change) and `024e5bd` (plan 32, order delivery day).
 2. Rebuild the backend database: **`make fresh`**, then **`make demo`** — `V8__customer.sql` was edited in place (new `customer_address` columns), and the demo customers now carry pins.
 3. `pnpm gen:api` and `pnpm gen:permissions` (**52 permissions**: `CUSTOMER.LOCATE` is new), then `pnpm check`. Expect the compile errors listed under "Breaking" below, and nothing else.
 
@@ -25,17 +25,18 @@ This is the one-page roll-up. The details, evidence and exact shapes are in **B-
 | 2 | **Place names on the stock lists.** `StockBalanceListView.location`, `StockMovementListView.location` (`{id, code, name}`), and the reservations list type is now **`StockReservationListView`** (same fields plus `location`). | B-008 (slice 2) | Use `row.location` instead of resolving names from the picker. **Breaking (type rename):** `StockReservationView` → `StockReservationListView` for `GET /inventory/reservations`. |
 | 3 | **A customer address can carry its place on the map** (`point`: latitude, longitude, source `MANUAL`/`DEVICE`/`MAP`/`LINK`, accuracy, `setAt`, `setBy`). New commands `PUT`/`DELETE /customers/{id}/addresses/{addressId}/point` (`If-Match`; `DELETE` answers **200 + the address view**); `POST …/addresses` accepts an optional `point`; the address text `PUT` **does not** accept `point`. New permission **`CUSTOMER.LOCATE`**, new error **`CUSTOMER.GEO_POINT_INVALID`** (422; never send 0,0). | B-010 | The address form: coordinates field, "paste coordinates or a maps link", **"Use my current location"** (browser Geolocation, HTTPS), a lazily loaded **OpenStreetMap + Leaflet** picker; no Google key anywhere. Role editor picks up `CUSTOMER.LOCATE` from the catalog. |
 | 4 | **`deliveryPoint {latitude, longitude} \| null`** on `SalesOrderResponse`, `DeliveryResponse` and `DueDeliveryResponse` — **only for a caller who also holds `CUSTOMER.READ`** (a `SALES.READ`-only caller gets `null`). | B-010 | "Open in Maps" button built as `https://www.google.com/maps/search/?api=1&query=<lat>,<lng>` (opens the Google Maps app on a phone); hidden when `null`. A delivery man's role needs `SALES.READ` **and** `CUSTOMER.READ`. |
+| 6 | **A hand-made order can say which day it is for.** `POST /sales-orders` takes an optional **`scheduledFor`** (`YYYY-MM-DD`; not before the order's own day, at most 366 days after it, else 422 **`SALES.DELIVERY_DATE_INVALID`**). `SalesOrderResponse.scheduledFor` already existed, so no response change. The demand view (row 5) and the price of a line sent without a price follow it. | B-012 | One optional "Delivery day" date on the order form; show it on the order detail and list; map the new error. `pnpm gen:api` picks up the request field. |
 | 5 | **Next-day demand:** `GET /api/v1/sales/demand?organizationId&date[&locationId][&orgUnitId]` — per place and product (base unit): `subscription`, `drafted`, `committed`, `needsStock`, `available`, `shortfall`, plus `totals` and `preparable.templateCount`. Read-only, scoped by `SALES.READ`. "Prepare all" is the existing `due` + `due/drafts`. | B-009 | A planning screen: the table, the shortfall highlighted, a "Prepare N drafts" action (batches of 200), `generatedAt` shown. |
 
 ## Breaking, exactly
 
 - `GET /inventory/reservations` returns `StockReservationListView` (was `StockReservationView`); the extra field is `location`.
 - A structure write by a person who now *sees* the place answers 403 where it answered 404 (the unseen case is unchanged: 404).
-- Nothing else is removed or renamed. New fields are additive; new endpoints and one permission and one error code are new.
+- Nothing else is removed or renamed (plan 32 adds one optional request field and one error code). New fields are additive; new endpoints and one permission and one error code are new.
 
 ## New codes to map
 
-`CUSTOMER.GEO_POINT_INVALID` (422) · `COMMON.VALIDATION_FAILED` (400) on `GET /sales/demand` for a `date` outside 2000–2200 · `PRODUCT.CONVERSION_NOT_DEFINED` can now surface from the demand read (a standing order in a unit with no conversion to the base unit — show the server's message).
+`CUSTOMER.GEO_POINT_INVALID` (422) · `SALES.DELIVERY_DATE_INVALID` (422) on `POST /sales-orders` · `COMMON.VALIDATION_FAILED` (400) on `GET /sales/demand` for a `date` outside 2000–2200 · `PRODUCT.CONVERSION_NOT_DEFINED` can now surface from the demand read (a standing order in a unit with no conversion to the base unit — show the server's message).
 
 ## Smallest change asked for
 
@@ -44,3 +45,4 @@ Reply here with (a) the date you will start, (b) any contradiction between B-008
 ## Log
 
 - 2026-10-17 · backend · OPEN — opened with the commits. Next free backend id: B-012.
+- 2026-10-17 · backend · OPEN — updated with plan 32 (B-012) and the pin-gate hardening; the reservations list rename and the 403-instead-of-404 on structure writes remain the only breaking points. Next free backend id: B-013.
