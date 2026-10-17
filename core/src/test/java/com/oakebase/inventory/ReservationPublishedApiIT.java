@@ -11,6 +11,7 @@ import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.type.MovementType;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockMovementView;
+import com.oakebase.inventory.api.view.StockReservationListView;
 import com.oakebase.inventory.api.view.StockReservationView;
 import com.oakebase.inventory.internal.service.InventoryService;
 import com.oakebase.inventory.internal.service.ReservationServiceImpl;
@@ -688,20 +689,28 @@ class ReservationPublishedApiIT extends AbstractIntegrationTest {
                     reserveCommand(untrackedProduct, null, "10", UUID.randomUUID(), UUID.randomUUID()));
         }
 
-        CursorPage<StockReservationView> firstPage = reservationServiceImpl.listForLocation(
+        CursorPage<StockReservationListView> firstPage = reservationServiceImpl.listForLocation(
                 stockLocation, untrackedProduct, ReservationStatus.ACTIVE, null, 3);
         assertThat(firstPage.items()).hasSize(3);
         assertThat(firstPage.nextCursor()).isNotNull();
 
-        CursorPage<StockReservationView> secondPage = reservationServiceImpl.listForLocation(
+        CursorPage<StockReservationListView> secondPage = reservationServiceImpl.listForLocation(
                 stockLocation, untrackedProduct, ReservationStatus.ACTIVE, firstPage.nextCursor(), 3);
         assertThat(secondPage.items()).hasSize(2);
         assertThat(secondPage.nextCursor()).isNull();
 
         // No overlap between the two pages.
-        List<UUID> firstIds = firstPage.items().stream().map(StockReservationView::id).toList();
-        List<UUID> secondIds = secondPage.items().stream().map(StockReservationView::id).toList();
+        List<UUID> firstIds = firstPage.items().stream().map(StockReservationListView::id).toList();
+        List<UUID> secondIds = secondPage.items().stream().map(StockReservationListView::id).toList();
         assertThat(firstIds).doesNotContainAnyElementsOf(secondIds);
+
+        // Every row names its place (core plan 29): the id the caller asked for, with the current code and name.
+        assertThat(firstPage.items()).allSatisfy(row -> {
+            assertThat(row.location().id()).isEqualTo(stockLocation);
+            assertThat(row.location().name()).isEqualTo("Main Store");
+            assertThat(row.location().code().value())
+                    .isEqualTo(jdbc.queryForObject("SELECT code FROM organization.location WHERE id = ?", String.class, stockLocation));
+        });
     }
 
     // ---------------------------------------------------------------- lockCandidateBalances

@@ -2,6 +2,7 @@ package com.oakebase.inventory.api.view;
 
 import com.oakebase.inventory.api.type.AdjustmentReason;
 import com.oakebase.inventory.api.type.MovementType;
+import com.oakebase.organization.api.view.LocationRef;
 import com.oakebase.shared.Code;
 import org.jspecify.annotations.Nullable;
 
@@ -18,6 +19,8 @@ import java.util.UUID;
 public record StockMovementListView(
         UUID id,
         UUID locationId,
+        /* The location's current id, code and name, so the screen need not look it up (core plan 29). */
+        LocationRef location,
         @Nullable UUID orgUnitId,
         UUID productId,
         Code productCode,
@@ -35,8 +38,9 @@ public record StockMovementListView(
         Instant createdAt,
         @Nullable UUID createdBy) {
 
-    public static StockMovementListView of(StockMovementView movement, Code productCode, String productName) {
-        return new StockMovementListView(movement.id(), movement.locationId(), movement.orgUnitId(), movement.productId(), productCode,
+    public static StockMovementListView of(StockMovementView movement, LocationRef location, Code productCode,
+                                           String productName) {
+        return new StockMovementListView(movement.id(), movement.locationId(), location, movement.orgUnitId(), movement.productId(), productCode,
                 productName, movement.batchId(), movement.quantity(), movement.unitCost(), movement.totalCost(),
                 movement.movementType(), movement.reasonCode(), movement.reasonDetail(), movement.sourceDocType(),
                 movement.sourceDocId(), movement.occurredAt(), movement.createdAt(), movement.createdBy());

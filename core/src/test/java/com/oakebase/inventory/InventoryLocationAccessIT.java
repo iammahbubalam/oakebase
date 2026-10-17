@@ -151,8 +151,18 @@ class InventoryLocationAccessIT extends AbstractIntegrationTest {
                 .isEqualTo(1);
         MvcResult page = mvc.perform(get("/api/v1/inventory/balances").header(HttpHeaders.AUTHORIZATION, actors.get("manager of shop one"))
                 .param("locationId", shopOne.toString())).andReturn();
-        assertThat(json.readTree(page.getResponse().getContentAsString()).get("items").get(0).get("locationId").stringValue())
-                .isEqualTo(shopOne.toString());
+        var item = json.readTree(page.getResponse().getContentAsString()).get("items").get(0);
+        assertThat(item.get("locationId").stringValue()).isEqualTo(shopOne.toString());
+        // The row names its place so the screen needs no second lookup (core plan 29): current id, code and name.
+        assertThat(item.get("location").get("id").stringValue()).isEqualTo(shopOne.toString());
+        assertThat(item.get("location").get("name").stringValue()).isEqualTo("Shop One");
+        assertThat(item.get("location").get("code").stringValue()).isEqualTo("ONE");
+
+        MvcResult ledger = mvc.perform(get("/api/v1/inventory/movements").header(HttpHeaders.AUTHORIZATION, actors.get("manager of shop one"))
+                .param("locationId", shopOne.toString())).andReturn();
+        var movement = json.readTree(ledger.getResponse().getContentAsString()).get("items").get(0);
+        assertThat(movement.get("location").get("id").stringValue()).isEqualTo(shopOne.toString());
+        assertThat(movement.get("location").get("name").stringValue()).isEqualTo("Shop One");
     }
 
     @Test

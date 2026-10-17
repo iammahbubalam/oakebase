@@ -1,5 +1,6 @@
 package com.oakebase.inventory.api.view;
 
+import com.oakebase.organization.api.view.LocationRef;
 import com.oakebase.shared.Code;
 import org.jspecify.annotations.Nullable;
 
@@ -11,9 +12,12 @@ import java.util.UUID;
  * balance at a location (a location), with the product's current code and name for display (core plan 19d).
  * Separate from {@link StockBalanceView}, which other modules read inside their own transactions,
  * so only the list pays for names — once per page.
+ *
+ * @param location the location's current id, code and name, so the screen need not look it up (core plan 29)
  */
 public record StockBalanceListView(
         UUID locationId,
+        LocationRef location,
         UUID productId,
         Code productCode,
         String productName,

@@ -22,6 +22,7 @@ import com.oakebase.inventory.internal.service.command.AdjustStockCommand;
 import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.organization.api.query.LocationQuery;
 import com.oakebase.organization.api.type.LocationCapability;
+import com.oakebase.organization.api.view.LocationRef;
 import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
@@ -137,6 +138,11 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
             throw locationNotVisible(locationId);
         }
         return point;
+    }
+
+    /** The label a list page carries for its one location - taken from the view the access check already loaded. */
+    static LocationRef locationRef(LocationView location) {
+        return new LocationRef(location.id(), location.code(), location.name());
     }
 
     private static DomainException locationNotVisible(UUID locationId) {
@@ -517,7 +523,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     @Transactional(readOnly = true)
     public CursorPage<StockBalanceListView> balancesFor(UUID locationId, UUID productId, UUID batchId,
                                                         boolean includeEmpty, String cursor, int limit) {
-        requireLocationReadable(locationId);
+        LocationRef place = locationRef(requireLocationReadable(locationId));
         int size = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "stock-balances", 2);
 
@@ -555,7 +561,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
         Map<UUID, ProductSummary> names = products.summariesOf(
                 fetched.stream().map(BalanceRow::productId).distinct().toList());
-        return CursorPage.of(fetched, size, row -> row.view(names),
+        return CursorPage.of(fetched, size, row -> row.view(place, names),
                 last -> Cursor.encode("stock-balances", last.productId(), last.batchId()));
     }
 
@@ -563,12 +569,12 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private record BalanceRow(UUID locationId, UUID productId, UUID batchId, BigDecimal onHand,
                               BigDecimal reserved, BigDecimal avgUnitCost, BigDecimal totalValue, long version) {
 
-        StockBalanceListView view(Map<UUID, ProductSummary> names) {
+        StockBalanceListView view(LocationRef place, Map<UUID, ProductSummary> names) {
             ProductSummary product = names.get(productId);
             if (product == null) {
                 throw new IllegalStateException("stock balance references missing product " + productId);
             }
-            return new StockBalanceListView(locationId, productId, product.code(), product.name(),
+            return new StockBalanceListView(locationId, place, productId, product.code(), product.name(),
                     StockBalance.NIL_BATCH.equals(batchId) ? null : batchId, onHand, reserved, avgUnitCost,
                     totalValue, version);
         }
@@ -585,7 +591,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     public CursorPage<StockMovementListView> movements(UUID locationId, UUID productId,
                                                        AdjustmentReason reasonCode, Instant from, Instant to,
                                                        String cursor, int limit) {
-        requireLocationReadable(locationId);
+        LocationRef place = locationRef(requireLocationReadable(locationId));
         int capped = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "stock-movements", 2);
         Instant cursorOccurredAt = after == null ? null : Cursor.instant(after.get(0));
@@ -607,7 +613,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
                         throw new IllegalStateException("stock movement " + movement.id()
                                 + " references missing product " + movement.productId());
                     }
-                    return StockMovementListView.of(movement, product.code(), product.name());
+                    return StockMovementListView.of(movement, place, product.code(), product.name());
                 },
                 last -> Cursor.encode("stock-movements", last.occurredAt(), last.id()));
     }

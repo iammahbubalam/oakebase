@@ -1,6 +1,6 @@
 package com.oakebase.inventory.internal.web;
 
-import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.inventory.api.view.StockReservationListView;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.internal.service.ReservationServiceImpl;
@@ -27,7 +27,7 @@ class ReservationController {
     }
 
     @GetMapping
-    CursorPage<StockReservationView> list(
+    CursorPage<StockReservationListView> list(
             @RequestParam UUID locationId,
             @RequestParam(required = false) UUID productId,
             @RequestParam(required = false) ReservationStatus status,

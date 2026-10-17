@@ -10,7 +10,9 @@ import com.oakebase.inventory.api.query.ReservationQuery;
 import com.oakebase.inventory.api.type.BatchStatus;
 import com.oakebase.inventory.api.type.ReservationStatus;
 import com.oakebase.inventory.api.view.StockMovementView;
+import com.oakebase.inventory.api.view.StockReservationListView;
 import com.oakebase.inventory.api.view.StockReservationView;
+import com.oakebase.organization.api.view.LocationRef;
 import com.oakebase.inventory.internal.domain.Batch;
 import com.oakebase.inventory.internal.domain.Reservation;
 import com.oakebase.inventory.internal.domain.StockBalance;
@@ -336,10 +338,10 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
      * {@code status} is omitted — the ops-visibility question this endpoint exists for.
      */
     @Transactional(readOnly = true)
-    public CursorPage<StockReservationView> listForLocation(UUID locationId, UUID productId,
+    public CursorPage<StockReservationListView> listForLocation(UUID locationId, UUID productId,
                                                              ReservationStatus status, String cursor,
                                                              int limit) {
-        inventory.requireLocationReadable(locationId);
+        LocationRef place = InventoryService.locationRef(inventory.requireLocationReadable(locationId));
         int capped = Cursor.limit(limit);
         List<String> after = Cursor.decode(cursor, "reservations", 2);
         Instant cursorCreatedAt = after == null ? null : Cursor.instant(after.get(0));
@@ -351,7 +353,7 @@ public class ReservationServiceImpl implements ReservationService, ReservationQu
                 locationId, productId, productId, effectiveStatus.name(),
                 cursorTs, cursorTs, cursorId, capped + 1);
 
-        return CursorPage.of(fetched, capped, ReservationRow::view,
+        return CursorPage.of(fetched, capped, row -> StockReservationListView.of(row.view(), place),
                 last -> Cursor.encode("reservations", last.createdAt(), last.view().id()));
     }
 
