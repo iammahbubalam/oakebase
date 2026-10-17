@@ -6,6 +6,8 @@
 #
 # A backup nobody has restored is a hope, not a backup: run deploy/restore-check.sh regularly (the README says when).
 set -euo pipefail
+# A dump holds every customer, supplier and ledger row: readable by its owner only (files 600, directory 700).
+umask 077
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 ENV_FILE="${ENV_FILE:-.env}"
@@ -13,6 +15,7 @@ KEEP_DAYS="${KEEP_DAYS:-14}"
 dc() { docker compose -f docker-compose.yml --env-file "$ENV_FILE" "$@"; }
 
 mkdir -p backups
+chmod 700 backups
 stamp="$(date -u +%Y%m%d-%H%M%S)"
 file="backups/oakebase-$stamp.sql.gz"
 
