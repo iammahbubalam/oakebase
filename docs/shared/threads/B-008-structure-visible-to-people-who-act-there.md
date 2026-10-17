@@ -35,10 +35,12 @@ The stock picker `GET /inventory/locations` is unchanged (it is the stock-specif
 `StructureVisibilityIT` (raw-SQL seeded; 8 actors × lists and by-id reads of every place; the by-id read must agree with the list), `LocationQueryCountIT` (statement count flat as places grow),
 `CurrentUserTest.ScopesOfAnyGrant`. Mutation-checked: widening to organization grants, dropping the chain above, dropping the units that run reached places, and skipping the audit each turn a test red.
 
-## Not in this change (asked for in F-012 / Q-B5, deferred to a second slice)
+## Slice 2 (Q-B5) - place names on the stock lists
 
-`location: {id, code, name}` on stock balances, movements and reservations. It waits for the owner's review of this slice.
+`GET /inventory/balances` and `GET /inventory/movements` rows gain `location: {id, code, name}` (the location's current code and name; `locationId` stays). `GET /inventory/reservations` rows gain the same and the response schema is now **`StockReservationListView`** (was `StockReservationView`; the fields are the same plus `location`) - regenerate the types. Each list is for one location, so the label costs no extra query. `POST /inventory/adjustments` still answers with `StockMovementView` (no `location`; you sent the id).
 
 ## Log
 
 - 2026-10-17 · backend · OPEN — posted with plan 29, slice 1. Next free backend id: B-009.
+- 2026-10-17 · backend · OPEN — slice 2 posted (place names on balances, movements, reservations): `StockBalanceListView.location`, `StockMovementListView.location`, and the reservations list type renamed `StockReservationListView`. Run `pnpm gen:api`.
+- 2026-10-17 · backend · OPEN — committed: `dcd66d7` (slice 1) and `43390b6` (slice 2). Roll-up and the steps to pull and regenerate: B-011.

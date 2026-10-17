@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 244 | 14 |
+| 245 | 14 |
 
 ## ACCOUNTING
 
@@ -100,6 +100,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `CUSTOMER.CODE_TAKEN` | conflict | Another customer in this organization already uses this code. |
 | `CUSTOMER.CONTACT_NOT_FOUND` | not_found | No contact exists with that id for this customer. |
 | `CUSTOMER.EXTERNAL_REFERENCE_TAKEN` | conflict | Another customer in this organization already uses this external reference — a sync should treat this as the existing customer, not create a new one. |
+| `CUSTOMER.GEO_POINT_INVALID` | unprocessable | The map location is not usable: latitude must be between -90 and 90 and longitude between -180 and 180, both are required together, (0, 0) is refused as the usual sign of a missing location, and the accuracy must be between 0 and 100000 metres. |
 | `CUSTOMER.INTERACTION_NOT_FOUND` | not_found | No interaction exists with that id for this customer. |
 | `CUSTOMER.INVALID_STAGE_TRANSITION` | conflict | This stage change is not legal from the customer's current stage. |
 | `CUSTOMER.NOT_FOUND` | not_found | No customer exists with that id. |

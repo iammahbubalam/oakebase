@@ -1,6 +1,6 @@
 # Plan 29 — you can see the places you can act in (shared thread F-012)
 
-Status: **approved by the owner 2026-10-17 ("ok", defaults accepted); slice 1 built 2026-10-17 - see PROGRESS for the build notes. Slice 2 (§6) waits for the owner's review of slice 1.**
+Status: **approved by the owner 2026-10-17 ("ok", defaults accepted); slice 1 built 2026-10-17 - see PROGRESS for the build notes. slice 2 (§6) built 2026-10-17 on the owner's instruction ("go with 29b then 31 then 30").**
 
 > **Refinements made while building (nothing else differs):** (1) the scope-to-reach translation moved out of `LocationService` into `StructureVisibility` (`LocationService.within` now delegates), because both services need it and `OrgUnitService` cannot depend on `LocationService` (a cycle). (2) A write by someone who can now *see* a place but lacks the manage authority answers the ordinary **403** instead of the old 404 - `requireRead` is the first gate of every structure write, and "visible but not allowed" is a 403 everywhere else in the system. (3) A plain `LOCATION_READ` holder skips the second reach query (their read grants already are all their grants below the organization), so their statement count is unchanged. (4) The plan named `canSeeLocation` / `canSeeOrgUnit` on the class; they do not exist - the services ask for the visible set (or the acting reach) and test membership, which keeps one rule and one query shape. (5) A location-only person also sees the org units that run the *sub-locations* below their place (and those units' ancestors), not only their own place's chain, because a sub-location that names its own unit cannot be shown without it; the plan text said "the chain of L" and is slightly narrower than the code. (6) One existing test (`OrgUnitApiIT.containerAuthority`) asserted the old narrow list; it now expects the region above the area manager's area - the intended change, not a relaxation.
 Origin: shared thread F-012 (frontend, 2026-10-16), reproduced against the code on 2026-10-17. Related: Q-B1, Q-B5 in `docs/web/plans/G3-locations-and-scoped-access.md` §10.
@@ -71,7 +71,9 @@ No duplicated rule: `ReachEqualsHasIT` already proves a list-form reach equals t
 - Mutation checks, each red then restored: include org-wide unrelated grants; drop the ancestors; drop the sub-location descent; skip the audit on the 404.
 - Touches test 6 (authorization negative) and the existing `ReachEqualsHasIT` family; none of the other nine.
 
-## 6. Slice 2 (additive, separate commit) - stock views name their place (Q-B5)
+## 6. Slice 2 (additive, separate commit) - stock list views name their place (Q-B5) - BUILT
+
+> **As built:** the three *lists* the web consumes carry the label (`StockBalanceListView`, `StockMovementListView`, and the reservations list as a new `StockReservationListView`), not the api views other modules read inside their own transactions (`StockBalanceView`, `StockMovementView`, `StockReservationView` are unchanged). Every list is for exactly one location and the access check already loads it, so the label costs no query.
 
 `StockBalanceView`, `StockMovementView`, `StockReservationView` carry only `locationId`. Add `location: {id, code, name}` (nullable never; the nil place cannot occur) resolved with one `LocationQuery.findAllById` per page,
 so the web need not resolve names itself. Backend decision: **include** - it removes a whole class of frontend lookups and is purely additive. Files: the three views and their list variants, `InventoryService`/the query mappers, tests that assert the new field and one query for the page. Skippable

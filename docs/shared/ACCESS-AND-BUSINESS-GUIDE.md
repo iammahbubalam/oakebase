@@ -290,6 +290,7 @@ unit above it, or the organization covers it). Descriptions are verbatim from th
 | `CATALOG.UOM_READ` / `UOM_MANAGE` | view; create/rename units of measure — **global, affects every organization** |
 | `CATALOG.TAX_CODE_READ` / `TAX_CODE_MANAGE` | view; create/rename tax codes — **global** |
 | `CUSTOMER.READ` / `CUSTOMER.MANAGE` | view customers, addresses, contacts, interactions; create/edit/archive, pipeline stage (qualify, convert, deactivate, reactivate), addresses, contacts, interaction log |
+| `CUSTOMER.LOCATE` | set or clear the map location of an **existing** customer address (a delivery man or field rep correcting a pin) without being able to edit, archive or re-stage customers; `CUSTOMER.MANAGE` also allows it |
 | `SUPPLIER.READ` / `SUPPLIER.MANAGE` | view; create/edit/archive suppliers, addresses, contacts |
 
 ### Inventory
@@ -382,9 +383,11 @@ a customer or product. Each persona is a test of *scope*, not just *permission*.
 - **Sales invoice**: **`Dr Accounts Receivable / Cr Revenue`**, *net only* — **VAT output is not posted in V1** (owner decision; parked in `docs/core/research/vat-tax-architecture.md`). Do not show a VAT line as if it were booked.
 - **Customer receipt**: **`Dr Bank / Cr Accounts Receivable`** plus an allocation to the named invoice; partial payments allowed.
 - **Quick sale** (`POST /sales-orders/quick-sale`): order + delivery + invoice (+ receipt if `amountPaidNow` is sent) in one call. Needs `SELL`, `READ` **and** (if paid now) `RECEIVE` at the shop.
+- **Where to deliver (plan 31):** a customer address can carry a map point (`point`: latitude, longitude, how it was captured - `MANUAL`, `DEVICE`, `MAP`, `LINK` - the phone's accuracy, who and when). It is set by its own commands (`PUT`/`DELETE /customers/{id}/addresses/{addressId}/point`, `If-Match`), never by editing the address text. Sales orders, deliveries and the due-delivery list carry `deliveryPoint {latitude, longitude}` **only for a caller who also holds `CUSTOMER.READ`** (a pin is address data; a `SALES.READ`-only caller gets `null`, so a delivery man's role needs both) (the customer's default shipping address, else the default address, else a shipping address, else any address with a point; `null` when none). The web builds the link that opens a maps app (`https://www.google.com/maps/search/?api=1&query=<lat>,<lng>`) - no key, nothing sent to Google by the backend. Coordinates can be a private person's home: show them only where the address is already shown.
 - **Cancel / close** an order is `SALES.MANAGE` at the order's location — separate from selling.
 - **Customer prices**: a customer's own price (from a date) beats the catalog price; an unpriced draft line resolves at confirm.
 - **Recurring order templates**: master data that *prepares drafts* for a delivery date (`/due`, `/due/drafts`); a prepared draft is dated on its **future delivery date** (legitimate, not a ledger fact). No scheduler posts anything by itself.
+- **Next-day demand (plan 30):** `GET /sales/demand?organizationId&date` sums, per place and product in the base unit, the standing orders due with no draft yet (`subscription`), orders in DRAFT (`drafted`) and what confirmed orders still have to deliver (`committed`), against what is free on the shelf; `shortfall` is per place and never netted across places. Read-only and scoped by `SALES.READ`; "prepare all" is the existing `due` + `due/drafts` pair. It is advice, not a reservation.
 - `GET /customers/{id}/statement`: invoices, receipts, running balance.
 
 ### 6.3 Inventory
