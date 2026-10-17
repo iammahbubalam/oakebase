@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | ANSWERED |
+| Status | RESOLVED |
 | Opened | 2026-10-16 |
 | Blocks | nothing — additive, but three new refusals must be mapped to messages |
 
@@ -30,3 +30,4 @@ Nothing is written when any of them is returned.
 
 - 2026-10-16 · backend · OPEN — posted with plan 26.
 - 2026-10-16 · frontend · ANSWERED — `ACCOUNTING.PERIOD_CLOSED`, `NO_PERIOD_FOR_DATE` (and B-005's date codes) are placed on the date field of **every** form that records a business date (`data/forms/date-errors.ts`, 16 forms, a drift test lists them); `ACCOUNT_ROLE_NOT_MAPPED` shows the server's own sentence; the journal names `STOCK_ADJUSTMENT` / `TRANSIT_LOSS` / `OPENING_STOCK` entries and does not offer to reverse them (their own documents correct them).
+- 2026-10-17 · backend · RESOLVED — verified in `web/src`: the new codes are mapped at the date field / shown verbatim (`DATE_TOO_FAR_*`, `PERIOD_CLOSED`, `COUNT_*`, `bookQuantityVisible` and `/stock-counts` all present outside `generated/`). I searched the source; I did not run the web suites.

@@ -177,7 +177,7 @@ Rules that follow:
   2. Build the target's *container chain* (§3.2): for a location, itself → `parentLocationId` chain → `effectiveOrgUnitId` → `parentOrgUnitId` chain → the organization.
   3. True when any grant has that `permission` and a `(scopeType, scopeId)` in the chain.
   4. The chain comes from `GET /organizations/{id}/locations` (`parentLocationId`, `effectiveOrgUnitId`) and `GET /organizations/{id}/org-units` (`parentOrgUnitId`) — **both are
-     filtered to what the caller reaches and need `ORGANIZATION.LOCATION_READ` / `ORG_UNIT_READ`**. Cache them per session and refresh on structure changes.
+     filtered to what the caller reaches** - by `ORGANIZATION.LOCATION_READ` / `ORG_UNIT_READ`, **or by acting there** (any grant at or under the place, plan 29), so a location-only person gets their own chain too. Cache them per session and refresh on structure changes.
   5. If the chain is incomplete (no structure-read permission, a freshly created unit), **do not guess "no"** — render the action enabled and let the server answer, handling 403/404 as in §3.6.
   If the exact check is ever needed server-side (e.g. a calculated "effective permissions at this location" endpoint), ask for it with a `GAP` thread rather than faking it.
 - Document and list responses name their place as `location: {id, code, name}` (sales: `locationId` + `locationCode`) and carry `orgUnitId` (nullable). Use those for the
@@ -191,10 +191,11 @@ Rules that follow:
   against the stamp the document carries).
 - **Location picker for stock** — `GET /inventory/locations?organizationId&q`: active `HOLD_STOCK` locations the caller may see. A person who may *request* transfers anywhere sees every
   holder (choosing where to ask is the job).
+- **Seeing the structure (plan 29, F-012 - fixed):** a place is visible to anyone whose grants reach it - at it, above it, or via the org unit that runs it - **whatever the permission is**, and the org units on the chain above a visible place are visible too (id, name, parent link). So a cashier who holds only `SALES.SELL` + `SALES.READ` at one shop sees that shop, its sub-locations and the units above it in `GET /organizations/{id}/locations` and `/org-units`, and can read them by id; no company-wide lookups role is needed. An **organization-wide grant of something unrelated** (say `CUSTOMER.READ`) reveals nothing; the structure then still needs `ORGANIZATION.LOCATION_READ` / `ORG_UNIT_READ`. Visibility is read-only and a place outside every grant is still the unknown id's 404. Seeing a place is not managing it: a write there by someone who only acts in it is the ordinary 403. The stock picker `GET /inventory/locations` is a separate, stock-specific list (see below) and is unchanged. The system "In transit" location exists per organization but is **excluded from the structure lists by design**.
+- Authorization always walks the **current** structure; a document's stamped org unit only feeds the `?orgUnitId` filter, never access.
 - A location is *visible* to inventory screens when the caller holds any of `INVENTORY.READ`, `TRANSFER_REQUEST`, `TRANSFER_DISPATCH`, `TRANSFER_RECEIVE`, `COUNT`, `ADJUST` there.
 - **Purchase orders are organization-scoped** (they name no receiving place): readable by anyone who may read *any* place of the organization, so the storekeeper who receives against one can open it.
-- Customers, suppliers, products, categories, prices, accounts, journals, the trial balance, batches: **organization-scoped** — a location-only grant does not show them. That is why every
-  demo person also holds a company-wide *lookups* role (§5).
+- Customers, suppliers, products, categories, prices, accounts, journals, the trial balance, batches: **organization-scoped** — a location-only grant does not show them. The demo personas also hold a company-wide *lookups* role (§5) because they need customers and products, not because they need to see their own place.
 
 ### 3.9 Administering access (screens for admins)
 
@@ -403,6 +404,7 @@ a customer or product. Each persona is a test of *scope*, not just *permission*.
 - **Stock count** (plan 28, `/stock-counts`): a count of **one location**. `POST` (optionally `prefill: ALL_STOCKED`) opens a draft with the books' quantities; `PUT /{id}/lines` replaces the whole sheet (`If-Match`; omit `countedQuantity` while uncounted,
   `0` means "none found" — **uncounted is not zero**); `POST /{id}/post` posts. The variance is **counted − expected as of the count time** (a sale made after the shelf was counted does not change it) — the user never types a difference.
   One journal entry per count. Posting needs `COUNT` **and** `ADJUST`; a caller without `ADJUST` gets a **blind** sheet (`bookQuantityVisible: false`, no expected/variance/value). A posted or cancelled count is immutable (database trigger).
+  `prefill: ALL_STOCKED` needs `INVENTORY.ADJUST` too (it reveals what the books hold), so a counter-only person starts an empty sheet. A product that is not batch-tracked has the nil `batchId` (`00000000-0000-0000-0000-000000000000`), never `null`.
   More found than the books hold at no average cost → `INVENTORY.COUNT_UNIT_COST_REQUIRED` (ask for a unit cost on that line).
 - **Reservations** hold stock for confirmed orders; an adjustment may not take stock below what is reserved.
 - **Batches**: created, blocked and activated at the organization level (`INVENTORY.ADJUST`); no FEFO yet.
