@@ -101,8 +101,10 @@ class PurchaseOrderController {
     CursorPage<PurchaseOrderResponse> list(
             @RequestParam UUID organizationId,
             @RequestParam(required = false) PurchaseOrderStatus status,
+            @RequestParam(required = false) UUID supplierId,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return orders.listFor(organizationId, status, cursor, limit);
+        return orders.listFor(organizationId, status, supplierId, q, cursor, limit);
     }
 }

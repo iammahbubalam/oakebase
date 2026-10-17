@@ -1,6 +1,7 @@
 package com.oakebase.platform.api.jdbc;
 
 import com.oakebase.platform.api.web.Cursor;
+import com.oakebase.platform.api.web.SearchText;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -43,6 +44,38 @@ public final class DocumentKeyset {
      * filtered" and adds nothing to the SQL.
      */
     public record Condition(String sql, @Nullable Object value) {
+    }
+
+    /** {@code base} followed by {@code more}, as one list for {@link #page}. */
+    public static List<Condition> and(List<Condition> base, Condition... more) {
+        List<Condition> all = new ArrayList<>(base);
+        all.addAll(List.of(more));
+        return all;
+    }
+
+    /** One value bound to several {@code ?} of a single condition (see {@link #containing}). */
+    public record Repeated(Object value, int times) {
+    }
+
+    /**
+     * A list's {@code ?q=} on its document number (core plan 34): the number <em>contains</em> the text, case-insensitive.
+     * With several columns (a supplier invoice has its own number and the supplier's), any one may match.
+     *
+     * <p>Each column is written as {@code lower(<column>)} - exactly the expression of its trigram index (V19) - and the
+     * text is lower-cased and escaped by {@link SearchText}, so a {@code %}, {@code _} or {@code \} someone types
+     * matches itself. Blank or absent text is "not filtered": the condition carries a {@code null} value and adds
+     * nothing to the SQL. Narrows the list only - the place and permission conditions still apply.
+     *
+     * @param columns identifiers fixed by the calling module, never a request's text
+     */
+    public static Condition containing(@Nullable String q, String... columns) {
+        String search = SearchText.normalize(q);
+        StringBuilder sql = new StringBuilder("(");
+        for (int i = 0; i < columns.length; i++) {
+            sql.append(i == 0 ? "" : " OR ").append("lower(").append(identifier(columns[i])).append(") LIKE ? ESCAPE '\\'");
+        }
+        sql.append(')');
+        return new Condition(sql.toString(), search == null ? null : new Repeated(SearchText.contains(search), columns.length));
     }
 
     /**
@@ -109,7 +142,13 @@ public final class DocumentKeyset {
         for (Condition condition : conditions) {
             if (condition.value() != null) {
                 sql.append(" AND ").append(condition.sql());
-                args.add(condition.value());
+                if (condition.value() instanceof Repeated repeated) {
+                    for (int i = 0; i < repeated.times(); i++) {
+                        args.add(repeated.value());
+                    }
+                } else {
+                    args.add(condition.value());
+                }
             }
         }
         if (from != null) {

@@ -60,3 +60,11 @@ logging:
     org.flywaydb: INFO
   pattern:
     console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level) %clr([%X{correlationId:-              }]){faint} %clr(%-40.40logger{39}){cyan} %msg%n"
+
+# The API document and the Swagger UI exist in this profile only (core plan 33): the web's `pnpm gen:api` and the CI
+# end-to-end job both start the backend with `dev`. Everywhere else they answer 404.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

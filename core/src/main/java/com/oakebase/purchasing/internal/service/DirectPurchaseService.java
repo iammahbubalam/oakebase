@@ -211,9 +211,10 @@ public class DirectPurchaseService {
      */
     @Transactional(readOnly = true)
     public CursorPage<DirectPurchaseResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
-                                                   UUID supplierId, Instant from, Instant to, Set<PaymentStatus> paymentStatus, String cursor, int limit) {
+                                                   UUID supplierId, Instant from, Instant to, Set<PaymentStatus> paymentStatus, String q, String cursor, int limit) {
         // Every location the caller's READ reaches, narrowed by the location / org unit asked for (core plan 25).
-        Optional<List<DocumentKeyset.Condition>> where = locations.listConditions(organizationId, locationId, orgUnitId);
+        Optional<List<DocumentKeyset.Condition>> where = locations.listConditions(organizationId, locationId, orgUnitId)
+                .map(c -> DocumentKeyset.and(c, DocumentKeyset.containing(q, "reference_no")));
         if (where.isEmpty()) {
             return CursorPage.empty();
         }
@@ -311,7 +312,7 @@ public class DirectPurchaseService {
         Map<UUID, BigDecimal> totals = new HashMap<>();
         page.forEach(purchase -> totals.put(purchase.getId(), purchase.total()));
         Map<UUID, PaymentSummary> payments = paymentStatusReader.summarizeAll(PaidDocumentType.DIRECT_PURCHASE, totals);
-        PurchasingLabels.Request request = labels.request();
+        PurchasingLabels.Request request = labels.request().baseUnits();
         for (DirectPurchase purchase : page) {
             request.location(purchase.getLocationId()).supplier(purchase.getSupplierId());
             purchase.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
@@ -324,12 +325,13 @@ public class DirectPurchaseService {
                 ProductSummary product = names.product(line.getProductId());
                 return new DirectPurchaseLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
                         product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
+                        names.baseUom(line.getProductId()).id(), names.baseUom(line.getProductId()).code(),
                         resolvedBatchId(line), line.getQuantity(), line.getUnitCost());
             }).toList();
             return new DirectPurchaseResponse(purchase.getId(), purchase.getOrganizationId(),
                     names.location(purchase.getLocationId()), purchase.getOrgUnitId(),
                     purchase.getSupplierId(), supplier.code(), supplier.name(), purchase.getReferenceNo(),
-                    purchase.getOccurredAt(), purchase.getMemo(), purchase.getCreatedAt(), summary.status(),
+                    purchase.getOccurredAt(), purchase.getMemo(), purchase.getCreatedAt(), purchase.getCreatedBy(), summary.status(),
                     summary.amountOutstanding(), lines);
         }).toList();
     }

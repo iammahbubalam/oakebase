@@ -100,14 +100,15 @@ class IdentityApiIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("refuses a password below the minimum")
+        @DisplayName("refuses a password that breaks the policy, naming the rule, and creates no account")
         void refusesWeakPassword() throws Exception {
             as(owner, post("/api/v1/users?organizationId=" + organization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json("""
                             {"username":"weak%s","password":"abcd","displayName":"Weak"}
                             """.formatted(UniqueCode.of("")))))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("IDENTITY.PASSWORD_TOO_WEAK"));
         }
 
         @Test
@@ -126,6 +127,42 @@ class IdentityApiIT extends AbstractIntegrationTest {
                     .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("IDENTITY.USERNAME_TAKEN"));
+        }
+
+        @Test
+        @DisplayName("the policy names the rule it applies: a common password, the username, a plain run - on create and on change - and a refused change keeps the old password and the sessions")
+        void policyOnCreateAndChange() throws Exception {
+            String username = UniqueCode.username("pol");
+            for (String weak : new String[] {"Password123!", username + "-xyz", "12345678"}) {
+                as(owner, post("/api/v1/users?organizationId=" + organization).contentType(MediaType.APPLICATION_JSON)
+                        .content(json("""
+                                {"username":"%s","password":"%s","displayName":"P"}
+                                """.formatted(username, weak))))
+                        .andExpect(status().isUnprocessableContent())
+                        .andExpect(jsonPath("$.code").value("IDENTITY.PASSWORD_TOO_WEAK"));
+            }
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM identity.account WHERE username = ?", Long.class, username.toLowerCase()))
+                    .as("a refused create leaves no account").isZero();
+
+            String created = as(owner, post("/api/v1/users?organizationId=" + organization).contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"username":"%s","password":"correct-horse","displayName":"P"}
+                            """.formatted(username))))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+            String before = jdbc.queryForObject("SELECT password_hash FROM identity.account WHERE id = ?", String.class, id);
+
+            as(owner, post("/api/v1/users/" + id + "/password?organizationId=" + organization).contentType(MediaType.APPLICATION_JSON)
+                    .content(json("""
+                            {"password":"short"}
+                            """)))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("IDENTITY.PASSWORD_TOO_WEAK"))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("at least 8 characters")));
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT password_hash FROM identity.account WHERE id = ?", String.class, id))
+                    .as("a refused change leaves the hash alone").isEqualTo(before);
         }
 
         @Test

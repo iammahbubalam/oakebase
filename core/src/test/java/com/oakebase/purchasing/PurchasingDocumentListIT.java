@@ -332,6 +332,93 @@ class PurchasingDocumentListIT extends AbstractIntegrationTest {
                 .containsExactly(idOf(paidPurchase));
     }
 
+    // ---------------------------------------------------------------- find by number (F-009, core plan 34)
+
+    /** A list, the document the seed made in it, and the number of that document the list searches. */
+    private record Searchable(String path, JsonNode document, String number) {
+    }
+
+    private List<Searchable> searchable() {
+        return List.of(
+                new Searchable("/api/v1/purchase-orders", order, order.get("poNo").stringValue()),
+                new Searchable("/api/v1/goods-receipts", receipt, receipt.get("grnNo").stringValue()),
+                new Searchable("/api/v1/supplier-invoices", invoice, invoice.get("invoiceNo").stringValue()),
+                new Searchable("/api/v1/supplier-payments", invoicePayment, invoicePayment.get("paymentNo").stringValue()),
+                new Searchable("/api/v1/direct-purchases", paidPurchase, paidPurchase.get("referenceNo").stringValue()));
+    }
+
+    @Test
+    @DisplayName("q finds a document by its number - whole, in any case, padded - on every purchasing list")
+    void searchByNumber() throws Exception {
+        for (Searchable list : searchable()) {
+            assertThat(ids(walk(list.path(), "q", list.number().toLowerCase())))
+                    .as(list.path() + " lower case").contains(idOf(list.document()));
+            assertThat(ids(walk(list.path(), "q", " " + list.number().toUpperCase() + " ")))
+                    .as(list.path() + " upper case, padded").contains(idOf(list.document()));
+            assertThat(ids(walk(list.path(), "q", list.number().substring(list.number().length() - 3))))
+                    .as(list.path() + " a trailing fragment").contains(idOf(list.document()));
+            assertThat(walk(list.path(), "q", "no-such-document-xyz")).as(list.path() + " no match").isEmpty();
+            assertThat(walk(list.path(), "q", "")).as(list.path() + " blank q is no filter")
+                    .hasSameSizeAs(walk(list.path()));
+        }
+    }
+
+    @Test
+    @DisplayName("a supplier invoice is also found by the supplier's own invoice number")
+    void supplierInvoiceFoundBySuppliersReference() throws Exception {
+        String theirs = invoice.get("supplierInvoiceNo").stringValue();
+
+        assertThat(ids(walk("/api/v1/supplier-invoices", "q", theirs.toLowerCase()))).containsExactly(idOf(invoice));
+        assertThat(ids(walk("/api/v1/supplier-invoices", "q", theirs.substring(2)))).containsExactly(idOf(invoice));
+    }
+
+    @Test
+    @DisplayName("q is text, never a pattern: % _ and \\ match only themselves")
+    void searchTextIsNotAPattern() throws Exception {
+        for (Searchable list : searchable()) {
+            for (String wildcard : List.of("%", "_", "\\", "%%")) {
+                assertThat(walk(list.path(), "q", wildcard)).as(list.path() + " q=" + wildcard).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("purchase orders can be listed for one supplier, and q narrows with it")
+    void purchaseOrdersBySupplierAndNumber() throws Exception {
+        assertThat(ids(walk("/api/v1/purchase-orders", "supplierId", farm.toString()))).containsExactly(idOf(order));
+        assertThat(walk("/api/v1/purchase-orders", "supplierId", dairy.toString())).isEmpty();
+        assertThat(ids(walk("/api/v1/purchase-orders", "supplierId", farm.toString(), "q", order.get("poNo").stringValue())))
+                .containsExactly(idOf(order));
+        assertThat(walk("/api/v1/purchase-orders", "supplierId", dairy.toString(), "q", order.get("poNo").stringValue()))
+                .as("a number the supplier filter excludes").isEmpty();
+        assertThat(ids(walk("/api/v1/purchase-orders", "status", "RECEIVED", "q", order.get("poNo").stringValue())))
+                .as("q with the status filter that already existed").containsExactly(idOf(order));
+    }
+
+    @Test
+    @DisplayName("a search never reaches a document the caller's grants do not cover (rule 16)")
+    void searchStaysInsideScope() throws Exception {
+        String outsiderBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, TestIdentities.account(jdbc, "outsider"));
+        // Someone who may read purchasing only at ANOTHER location: a goods receipt or direct purchase made elsewhere
+        // is out of their places, so its number finds nothing (organization-level documents need the organization grant).
+        UUID elsewhere = TestIdentities.locationOf(jdbc, "STORE", org, "ELSE", "Elsewhere", null, false);
+        UUID elsewhereReader = TestIdentities.account(jdbc, "elsewhere");
+        TestIdentities.assign(jdbc, elsewhereReader,
+                TestIdentities.role(jdbc, "PURR", "Purchasing Reader", org, "PURCHASING.READ"), "LOCATION", elsewhere);
+        String elsewhereBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, elsewhereReader);
+
+        for (Searchable list : searchable()) {
+            // A purchase order belongs to no location: anyone who may read purchasing at any place of the company sees
+            // the company's orders (the existing rule), so only the account with no grants is shut out of that list.
+            List<String> readers = list.path().equals("/api/v1/purchase-orders")
+                    ? List.of(outsiderBearer) : List.of(outsiderBearer, elsewhereBearer);
+            for (String bearerToken : readers) {
+                JsonNode page = list(list.path(), bearerToken, "organizationId", org.toString(), "q", list.number());
+                assertThat(page.get("items")).as(list.path()).isEmpty();
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- scope, cost
 
     @Test

@@ -13,5 +13,5 @@ public record SupplierPaymentResponse(
         UUID id, UUID organizationId, UUID supplierId, Code supplierCode,
         String supplierName, String paymentNo,
         BigDecimal amount, PaymentMethod paymentMethod, @Nullable String reference, Instant occurredAt,
-        @Nullable String memo, Instant createdAt, PaidDocumentType paidDocumentType, UUID paidDocumentId) {
+        @Nullable String memo, Instant createdAt, @Nullable UUID createdBy, PaidDocumentType paidDocumentType, UUID paidDocumentId) {
 }

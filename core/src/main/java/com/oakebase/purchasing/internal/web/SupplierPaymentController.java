@@ -65,9 +65,10 @@ class SupplierPaymentController {
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return payments.list(organizationId, supplierId, from, to, cursor, limit);
+        return payments.list(organizationId, supplierId, from, to, q, cursor, limit);
     }
 
     @GetMapping("/{id}")

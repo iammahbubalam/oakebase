@@ -13,5 +13,5 @@ public record GoodsReceiptResponse(
         UUID id, UUID organizationId, LocationRef location, @Nullable UUID orgUnitId, 
         UUID supplierId, Code supplierCode, String supplierName,
         UUID purchaseOrderId, String grnNo, @Nullable UUID reversalOfId, Instant occurredAt, @Nullable String memo,
-        Instant createdAt, InvoiceStatus invoiceStatus, List<GoodsReceiptLineResponse> lines) {
+        Instant createdAt, @Nullable UUID createdBy, InvoiceStatus invoiceStatus, List<GoodsReceiptLineResponse> lines) {
 }

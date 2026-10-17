@@ -38,6 +38,13 @@
 
     <properties>
         <java.version>25</java.version>
+        <!-- Security patch overrides over Spring Boot 4.1.1's managed versions (found by the dependency scan, core
+             plan 34): Tomcat 11.0.25 (three critical advisories in tomcat-embed-core 11.0.24) and Jackson 2.21.7 / 3.1.7
+             (databind and core, several high). Drop each override when the Boot release in use manages a version at or
+             above it - the scan in .github/workflows/core.yml keeps these honest in both directions. -->
+        <tomcat.version>11.0.25</tomcat.version>
+        <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
+        <jackson-bom.version>3.1.7</jackson-bom.version>
         <!-- 2.x, not 1.x: Spring Boot 4's own release train targets Testcontainers 2.x, and 2.x's
              docker-java negotiates the daemon's real API version instead of hardcoding 1.32 —
              which Docker Engine 25+ refuses outright ("client version 1.32 is too old"). Pinning

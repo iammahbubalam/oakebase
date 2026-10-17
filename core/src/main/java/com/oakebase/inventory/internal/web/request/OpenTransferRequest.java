@@ -20,7 +20,7 @@ public record OpenTransferRequest(
         @NotNull UUID toLocationId,
         Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Size(max = 200) @Valid List<TransferLineItemRequest> lines) {
+        @NotEmpty @Size(max = 200) List<@Valid TransferLineItemRequest> lines) {
 
     public enum Mode { REQUEST, SEND }
 

@@ -14,5 +14,5 @@ public record CustomerReceiptResponse(
         Code customerCode,
         String customerName, String receiptNo,
         BigDecimal amount, PaymentMethod paymentMethod, @Nullable String reference, Instant occurredAt,
-        @Nullable String memo, Instant createdAt, PaidDocumentType paidDocumentType, UUID paidDocumentId) {
+        @Nullable String memo, Instant createdAt, @Nullable UUID createdBy, PaidDocumentType paidDocumentType, UUID paidDocumentId) {
 }

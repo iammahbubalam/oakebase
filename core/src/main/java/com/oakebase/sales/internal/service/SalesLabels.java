@@ -57,6 +57,7 @@ class SalesLabels {
         private final Set<UUID> uomIds = new HashSet<>();
         private final Set<UUID> locationIds = new HashSet<>();
         private final Set<UUID> deliveryPointOrganizations = new HashSet<>();
+        private boolean baseUnits;
 
         Request customer(UUID id) {
             customerIds.add(id);
@@ -91,21 +92,34 @@ class SalesLabels {
             return this;
         }
 
+        /**
+         * Also resolve each requested product's <strong>base</strong> unit (core plan 34, F-010): a line's quantity is in the
+         * base unit while its {@code uomCode} is the unit it was entered in, so a screen cannot label the quantity without
+         * it. One more batched query for the whole page; opt-in so responses that do not show it keep their query count.
+         */
+        Request baseUnits() {
+            baseUnits = true;
+            return this;
+        }
+
         private boolean mayReadCustomerPoints() {
             return !deliveryPointOrganizations.isEmpty() && deliveryPointOrganizations.stream()
                     .allMatch(organization -> authorization.hasCode("CUSTOMER.READ", ScopeRef.organization(organization)));
         }
 
         Labels resolve() {
+            Map<UUID, UUID> baseUomOf = baseUnits ? products.baseUomsOf(productIds) : Map.of();
+            Set<UUID> allUoms = new HashSet<>(uomIds);
+            allUoms.addAll(baseUomOf.values());
             return new Labels(customers.summariesOf(customerIds), products.summariesOf(productIds),
-                    uoms.summariesOf(uomIds), locations.refsOf(locationIds),
-                    mayReadCustomerPoints() ? customers.deliveryPointsOf(customerIds) : Map.of());
+                    uoms.summariesOf(allUoms), locations.refsOf(locationIds),
+                    mayReadCustomerPoints() ? customers.deliveryPointsOf(customerIds) : Map.of(), baseUomOf);
         }
     }
 
     record Labels(Map<UUID, CustomerSummary> customers, Map<UUID, ProductSummary> products,
                   Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations,
-                  Map<UUID, DeliveryPointView> points) {
+                  Map<UUID, DeliveryPointView> points, Map<UUID, UUID> baseUomOf) {
 
         CustomerSummary customer(UUID id) {
             return require(customers, id, "customer");
@@ -116,6 +130,15 @@ class SalesLabels {
         }
 
         UomSummary uom(UUID id) {
+            return require(uoms, id, "unit of measure");
+        }
+
+        /** The unit this product's quantities are held in; only for a request that asked for {@code baseUnits()}. */
+        UomSummary baseUom(UUID productId) {
+            UUID id = baseUomOf.get(productId);
+            if (id == null) {
+                throw new IllegalStateException("base unit of product " + productId + " was not resolved");
+            }
             return require(uoms, id, "unit of measure");
         }
 

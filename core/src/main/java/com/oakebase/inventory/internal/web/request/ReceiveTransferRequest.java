@@ -13,6 +13,6 @@ import java.util.List;
  */
 public record ReceiveTransferRequest(
         Instant occurredAt,
-        @Size(max = 200) @Valid List<ReceiveLineItemRequest> lines) {
+        @Size(max = 200) List<@Valid ReceiveLineItemRequest> lines) {
 
 }

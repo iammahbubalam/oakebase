@@ -71,9 +71,10 @@ class DirectPurchaseController {
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
             @RequestParam(required = false) Set<PaymentStatus> paymentStatus,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return purchases.list(organizationId, locationId, orgUnitId, supplierId, from, to, paymentStatus, cursor, limit);
+        return purchases.list(organizationId, locationId, orgUnitId, supplierId, from, to, paymentStatus, q, cursor, limit);
     }
 
     @GetMapping("/{id}")

@@ -223,6 +223,11 @@ public class JournalEntry {
         return organizationId;
     }
 
+    /** Who posted it: the signed-in principal at the time, or {@code null} for an entry the system itself posted. */
+    public UUID getCreatedBy() {
+        return createdBy;
+    }
+
     public UUID getFiscalPeriodId() {
         return fiscalPeriodId;
     }

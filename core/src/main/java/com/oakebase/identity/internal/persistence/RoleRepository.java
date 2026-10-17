@@ -16,7 +16,16 @@ import java.util.UUID;
 /** Module-private. */
 public interface RoleRepository extends JpaRepository<Role, UUID> {
 
-    Optional<Role> findByCode(Code code);
+    /**
+     * The platform-wide <strong>system</strong> role with this code - at most one, by the unique index on
+     * system role codes. Deliberately not "any role with this code": an ordinary role's code may repeat across
+     * organizations, so a lookup by code alone returns several rows (shared thread F-013).
+     */
+    @Query("SELECT r FROM Role r WHERE r.code = :code AND r.systemRole = true")
+    Optional<Role> findSystemRoleByCode(@Param("code") Code code);
+
+    /** Whether a system role uses this code - the question the reserved-code check actually asks. */
+    boolean existsByCodeAndSystemRoleTrue(Code code);
 
     /** Uniqueness within one organization — an ordinary role's code may repeat across organizations. */
     boolean existsByCodeAndOrganizationId(Code code, UUID organizationId);
@@ -41,7 +50,7 @@ public interface RoleRepository extends JpaRepository<Role, UUID> {
 
     /**
      * One page of one organization's role ids by (code, id) — core plan 18. A platform-wide role
-     * never appears here: reaching {@code SUPER_ADMIN} goes through {@link #findByCode}, by its
+     * never appears here: reaching {@code SUPER_ADMIN} goes through {@link #findSystemRoleByCode}, by its
      * known seeded code, the way {@code BootstrapAdminService} does. Ids only: paging a fetch join
      * would page in memory, so the caller loads the page with {@link #findAllWithPermissions}.
      */

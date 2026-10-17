@@ -13,6 +13,6 @@ import java.util.List;
  */
 public record DispatchTransferRequest(
         Instant occurredAt,
-        @NotEmpty @Size(max = 200) @Valid List<DispatchLineItemRequest> lines) {
+        @NotEmpty @Size(max = 200) List<@Valid DispatchLineItemRequest> lines) {
 
 }

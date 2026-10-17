@@ -16,5 +16,6 @@ public record SalesOrderResponse(
         UUID customerId, Code customerCode, String customerName,
         @Nullable DeliveryPointView deliveryPoint,
         @Nullable UUID sourceTemplateId, @Nullable LocalDate scheduledFor, String orderNo, SalesOrderStatus status, Instant occurredAt,
-        @Nullable String memo, long version, List<SalesOrderLineResponse> lines) {
+        @Nullable String memo, long version, @Nullable UUID createdBy,
+        List<SalesOrderLineResponse> lines) {
 }

@@ -7,6 +7,6 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public record DirectPurchaseLineResponse(
-        UUID id, short lineNo, UUID productId, Code productCode, String productName, UUID uomId, Code uomCode, @Nullable UUID batchId, BigDecimal quantity,
+        UUID id, short lineNo, UUID productId, Code productCode, String productName, UUID uomId, Code uomCode, UUID baseUomId, Code baseUomCode, @Nullable UUID batchId, BigDecimal quantity,
         BigDecimal unitCost) {
 }

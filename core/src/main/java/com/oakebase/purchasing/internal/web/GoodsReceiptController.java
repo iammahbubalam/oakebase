@@ -91,9 +91,10 @@ class GoodsReceiptController {
             @RequestParam(required = false) Instant from,
             @RequestParam(required = false) Instant to,
             @RequestParam(required = false) Set<InvoiceStatus> invoiceStatus,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit) {
-        return receipts.list(organizationId, locationId, orgUnitId, supplierId, purchaseOrderId, from, to, invoiceStatus, cursor, limit);
+        return receipts.list(organizationId, locationId, orgUnitId, supplierId, purchaseOrderId, from, to, invoiceStatus, q, cursor, limit);
     }
 
     @GetMapping("/{id}")

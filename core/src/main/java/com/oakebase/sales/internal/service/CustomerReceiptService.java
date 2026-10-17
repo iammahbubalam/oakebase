@@ -201,8 +201,9 @@ public class CustomerReceiptService {
      */
     @Transactional(readOnly = true)
     public CursorPage<CustomerReceiptResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
-                                                    UUID customerId, Instant from, Instant to, String cursor, int limit) {
-        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+                                                    UUID customerId, Instant from, Instant to, String q, String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId)
+                .map(c -> DocumentKeyset.and(c, DocumentKeyset.containing(q, "receipt_no")));
         if (where.isEmpty()) {
             return CursorPage.empty();
         }
@@ -245,7 +246,7 @@ public class CustomerReceiptService {
                     receipt.getCustomerId(),
                     customer.code(), customer.name(), receipt.getReceiptNo(), receipt.getAmount(),
                     receipt.getPaymentMethod(), receipt.getReference(), receipt.getOccurredAt(),
-                    receipt.getMemo(), receipt.getCreatedAt(),
+                    receipt.getMemo(), receipt.getCreatedAt(), receipt.getCreatedBy(),
                     PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
         }).toList();
     }

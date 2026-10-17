@@ -149,6 +149,10 @@ it: ## Integration tests only — needs Docker
 verify: ## Everything: unit, architecture and integration tests
 	$(MVN) verify
 
+load: ## Throughput/latency baseline of the real endpoints (own app + own throw-away PostgreSQL container; ~3 min); writes core/target/load-baseline.md
+	$(MVN) verify -Dtest=NoSuch -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=LoadBaseline -Dfailsafe.failIfNoSpecifiedTests=false
+	@cat core/target/load-baseline.md
+
 boundary: ## Just the module boundary rules
 	$(MVN) -q test -Dtest=ModuleBoundaryTest
 

@@ -16,7 +16,7 @@ public record CreatePurchaseOrderRequest(
         @NotNull UUID supplierId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<PurchaseOrderLineItemRequest> lines) {
+        @NotEmpty List<@Valid PurchaseOrderLineItemRequest> lines) {
 
     public CreatePurchaseOrderCommand toCommand() {
         List<PurchaseOrderLineCommand> lineCommands = lines.stream()

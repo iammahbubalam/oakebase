@@ -173,6 +173,39 @@ class OrganizationBoundRolesIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("the same code is allowed in a third organization too, and in a fourth (F-013: the reserved-code check once loaded by code across the platform and failed with two rows)")
+    void sameCodeAllowedInManyOrganizations() {
+        String code = UniqueCode.of("MANY");
+        for (int i = 0; i < 4; i++) {
+            UUID org = i == 0 ? TestIdentities.MAIN_ORGANIZATION : TestIdentities.organization(jdbc, "ORG" + i);
+            authenticateAs(adminOf(org));
+            assertThatCode(() -> roleService.create(org, new SaveRoleCommand(
+                    code, "Shared Name", null, Set.of(TestPermissions.Code.ALPHA.code()))))
+                    .as("organization %d creating %s", i, code)
+                    .doesNotThrowAnyException();
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM identity.role WHERE code = ?", Long.class, code)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("a reserved system code stays refused even when other organizations already share a code")
+    void reservedCodeStillRefusedWithSharedCodesAround() {
+        String shared = UniqueCode.of("SHR");
+        UUID orgA = TestIdentities.MAIN_ORGANIZATION;
+        UUID orgB = TestIdentities.organization(jdbc, "RSV");
+        for (UUID org : new UUID[] {orgA, orgB}) {
+            authenticateAs(adminOf(org));
+            roleService.create(org, new SaveRoleCommand(shared, "Shared", null, Set.of(TestPermissions.Code.ALPHA.code())));
+        }
+        authenticateAs(adminOf(orgB));
+        assertThatThrownBy(() -> roleService.create(orgB, new SaveRoleCommand(
+                "SUPER_ADMIN", "Nope", null, Set.of(TestPermissions.Code.ALPHA.code()))))
+                .isInstanceOf(DomainException.class)
+                .extracting(OrganizationBoundRolesIT::codeOf)
+                .isEqualTo(IdentityError.ROLE_CODE_RESERVED);
+    }
+
+    @Test
     @DisplayName("the same code twice in one organization is refused")
     void duplicateCodeWithinOneOrganizationIsRefused() {
         UUID orgA = TestIdentities.MAIN_ORGANIZATION;

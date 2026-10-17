@@ -17,7 +17,7 @@ public record RecordDirectPurchaseRequest(
         @NotNull UUID supplierId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<DirectPurchaseLineItemRequest> lines) {
+        @NotEmpty List<@Valid DirectPurchaseLineItemRequest> lines) {
 
     public RecordDirectPurchaseCommand toCommand() {
         List<DirectPurchaseLineCommand> lineCommands = lines.stream()

@@ -16,6 +16,9 @@ on:
       - 'core/**'
       - '.github/workflows/core.yml'
   workflow_dispatch:
+  schedule:
+    # A new advisory appears without any commit of ours; the scan below runs weekly (Monday 06:00 UTC) as well as on every push.
+    - cron: '0 6 * * 1'
 
 concurrency:
   # A new push supersedes an in-flight run on the same branch. No point finishing a build
@@ -65,9 +68,40 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  dependency-scan:
+    name: dependency vulnerabilities (runtime)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # The resolved set, not the pom: Spring Boot manages most versions, so scanning pom.xml alone resolves nothing
+      # and reports a false "clean" (measured). A CycloneDX SBOM of the runtime dependencies is exactly what ships.
+      # Test-scope libraries are not in the image and are left out.
+      - name: Build the dependency list (SBOM)
+        run: >
+          ./core/mvnw -f core/pom.xml -B --no-transfer-progress
+          org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom
+          -DincludeTestScope=false -DoutputFormat=json -DoutputDirectory="$RUNNER_TEMP/sbom" -DoutputName=bom
+
+      # Fails the job on any known vulnerability in a shipped dependency (OSV database: GitHub advisories, NVD, ...).
+      # A finding with no fix yet is not ignored silently: record it in core/osv-scanner.toml with a reason and an expiry.
+      - name: Scan
+        run: >
+          docker run --rm -v "$RUNNER_TEMP/sbom:/sbom:ro" -v "${{ github.workspace }}/core:/config:ro"
+          ghcr.io/google/osv-scanner:v2.3.8 scan source --config=/config/osv-scanner.toml -L /sbom/bom.json
+
   publish:
     name: build and push docker image
-    needs: verify
+    needs: [verify, dependency-scan]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     permissions:

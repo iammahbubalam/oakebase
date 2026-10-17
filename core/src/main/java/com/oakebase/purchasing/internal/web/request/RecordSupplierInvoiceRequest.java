@@ -22,7 +22,7 @@ public record RecordSupplierInvoiceRequest(
         LocalDate dueDate,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<SupplierInvoiceLineItemRequest> lines) {
+        @NotEmpty List<@Valid SupplierInvoiceLineItemRequest> lines) {
 
     public RecordSupplierInvoiceCommand toCommand() {
         List<SupplierInvoiceLineCommand> lineCommands = lines.stream()

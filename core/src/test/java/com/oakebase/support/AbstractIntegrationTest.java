@@ -46,6 +46,10 @@ public abstract class AbstractIntegrationTest {
 
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {
+        // The tests that read the OpenAPI document (OpenApiTruthIT, OpenApiContractIT) need it served; no profile
+        // serves it (it is dev-only, core plan 33), so the test base turns it on.
+        registry.add("springdoc.api-docs.enabled", () -> "true");
+        registry.add("springdoc.swagger-ui.enabled", () -> "true");
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);

@@ -21,6 +21,9 @@ public record StockBalanceListView(
         UUID productId,
         Code productCode,
         String productName,
+        /* The unit every quantity on this row is held in (core plan 34, F-010). */
+        UUID baseUomId,
+        Code baseUomCode,
         /* {@code null} for an untracked product's single balance row. */
         @Nullable UUID batchId,
         BigDecimal quantityOnHand,

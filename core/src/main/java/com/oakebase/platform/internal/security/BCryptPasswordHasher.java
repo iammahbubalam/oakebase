@@ -25,6 +25,10 @@ class BCryptPasswordHasher implements PasswordHasher {
      * eight). It is recorded here rather than argued: staff enter this on warehouse phones, and a
      * longer minimum in this setting produces written-down passwords, which is the worse failure.
      * Lockout after five attempts is what carries the weight instead — see {@code Account}.
+     *
+     * <p>This is the last guard, not the policy: since core plan 33 the identity module's {@code PasswordPolicy} sits in
+     * front of it on every create and change with a minimum of 8, a deny-list and an own error code. Lower that
+     * one constant, not this, if the owner wants the phone-friendly 5 back.
      */
     private static final int MIN_LENGTH = 5;
 

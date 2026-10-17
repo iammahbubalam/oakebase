@@ -321,9 +321,10 @@ public class GoodsReceiptService {
     @Transactional(readOnly = true)
     public CursorPage<GoodsReceiptResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
                                    UUID supplierId, UUID purchaseOrderId, Instant from, Instant to,
-                                   Set<InvoiceStatus> invoiceStatus, String cursor, int limit) {
+                                   Set<InvoiceStatus> invoiceStatus, String q, String cursor, int limit) {
         // Every location the caller's READ reaches, narrowed by the location / org unit asked for (core plan 25).
-        Optional<List<DocumentKeyset.Condition>> where = locations.listConditions(organizationId, locationId, orgUnitId);
+        Optional<List<DocumentKeyset.Condition>> where = locations.listConditions(organizationId, locationId, orgUnitId)
+                .map(c -> DocumentKeyset.and(c, DocumentKeyset.containing(q, "grn_no")));
         if (where.isEmpty()) {
             return CursorPage.empty();
         }
@@ -433,7 +434,7 @@ public class GoodsReceiptService {
 
     /** Every code and name the page shows, resolved once for the whole page (one lookup per type). */
     private List<GoodsReceiptResponse> toResponses(List<GoodsReceipt> page) {
-        PurchasingLabels.Request request = labels.request();
+        PurchasingLabels.Request request = labels.request().baseUnits();
         for (GoodsReceipt receipt : page) {
             request.location(receipt.getLocationId()).supplier(receipt.getSupplierId());
             receipt.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
@@ -446,14 +447,15 @@ public class GoodsReceiptService {
                 ProductSummary product = names.product(line.getProductId());
                 return new GoodsReceiptLineResponse(line.getId(), line.getPurchaseOrderLineId(), line.getLineNo(),
                         line.getProductId(), product.code(), product.name(), line.getUomId(),
-                        names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(),
+                        names.uom(line.getUomId()).code(), names.baseUom(line.getProductId()).id(),
+                        names.baseUom(line.getProductId()).code(), resolvedBatchId(line), line.getQuantity(),
                         billing.billed(line), line.getUnitCost());
             }).toList();
             return new GoodsReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
                     names.location(receipt.getLocationId()), receipt.getOrgUnitId(),
                     receipt.getSupplierId(), supplier.code(), supplier.name(),
                     receipt.getPurchaseOrderId(), receipt.getGrnNo(), receipt.getReversalOfId(),
-                    receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), billing.statusOf(receipt), lines);
+                    receipt.getOccurredAt(), receipt.getMemo(), receipt.getCreatedAt(), receipt.getCreatedBy(), billing.statusOf(receipt), lines);
         }).toList();
     }
 

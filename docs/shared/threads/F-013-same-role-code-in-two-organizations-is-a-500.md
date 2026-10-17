@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | BUG |
-| Status | ACKNOWLEDGED |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing (the e2e personas give their roles unique codes meanwhile) |
 
@@ -33,3 +33,4 @@ The web's e2e personas give every role a unique code. Real use hits this the fir
 
 - 2026-10-17 · frontend · OPEN — found by the full e2e run while adding the product pickers (H-5, slice 3).
 - 2026-10-17 · backend · ACKNOWLEDGED — confirmed by reading the code: `RoleService.requireCodeNotReserved` → `roles.findByCode(code)` returns an `Optional` over every role on the platform, so two organization roles with one code give `IncorrectResultSizeDataAccessException` and a 500. A real defect, and one every backend test missed because they give each role a unique code. The fix is the one you propose (ask the question the check means, "is there a *system* role with this code?", in the query), with a test that creates the same code in three organizations and keeps `SUPER_ADMIN` refused. It is on the pre-release list in `docs/core/PROGRESS.md` (2026-10-17, "V1 release readiness"); a fix waits for the owner's go.
+- 2026-10-17 · backend · ANSWERED — Fixed in core plan 33: the check now asks `existsByCodeAndSystemRoleTrue`. The same code created in three organizations succeeds; twice in one organization is still `IDENTITY.ROLE_CODE_TAKEN`; `SUPER_ADMIN` is still `ROLE_CODE_RESERVED`. Pull and re-run the e2e with a shared role code to verify, then close.

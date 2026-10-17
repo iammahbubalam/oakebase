@@ -20,6 +20,10 @@ public enum IdentityError implements ErrorCode {
      * <p>The real reason is not lost: it goes to the audit log, where an administrator can see that
      * a particular account is locked and tell the person so.
      */
+    PASSWORD_TOO_WEAK("IDENTITY.PASSWORD_TOO_WEAK", Problem.UNPROCESSABLE,
+            "The new password breaks the password policy: at least 8 characters, at most 72 bytes, not the username, "
+                    + "not one repeated character, not a plain run such as 12345678, and not one of the most commonly "
+                    + "used passwords. The message names the rule that was broken."),
     INVALID_CREDENTIALS("IDENTITY.INVALID_CREDENTIALS", Problem.UNAUTHENTICATED,
             "The username or password is incorrect, or the account cannot sign in. Repeated failures lock the account temporarily."),
 

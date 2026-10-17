@@ -246,8 +246,9 @@ public class SalesInvoiceService {
      */
     @Transactional(readOnly = true)
     public CursorPage<SalesInvoiceResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
-                                                 UUID customerId, Instant from, Instant to, Set<PaymentStatus> paymentStatus, String cursor, int limit) {
-        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+                                                 UUID customerId, Instant from, Instant to, Set<PaymentStatus> paymentStatus, String q, String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId)
+                .map(c -> DocumentKeyset.and(c, DocumentKeyset.containing(q, "invoice_no")));
         if (where.isEmpty()) {
             return CursorPage.empty();
         }
@@ -394,7 +395,7 @@ public class SalesInvoiceService {
                     invoice.getLocationId(), names.location(invoice.getLocationId()).code(), invoice.getOrgUnitId(),
                     invoice.getCustomerId(),
                     customer.code(), customer.name(), invoice.getInvoiceNo(), invoice.getOccurredAt(),
-                    invoice.getMemo(), invoice.getCreatedAt(), summary.status(), summary.amountOutstanding(),
+                    invoice.getMemo(), invoice.getCreatedAt(), invoice.getCreatedBy(), summary.status(), summary.amountOutstanding(),
                     lines);
         }).toList();
     }

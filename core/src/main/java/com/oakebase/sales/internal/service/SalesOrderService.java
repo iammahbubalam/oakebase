@@ -518,14 +518,16 @@ public class SalesOrderService {
      */
     @Transactional(readOnly = true)
     public CursorPage<SalesOrderResponse> listFor(UUID organizationId, @Nullable UUID locationId,
-                                                  @Nullable UUID orgUnitId, @Nullable SalesOrderStatus status, @Nullable String cursor, int limit) {
-        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+                                                  @Nullable UUID orgUnitId, @Nullable UUID customerId, @Nullable SalesOrderStatus status,
+                                                  @Nullable String q, @Nullable String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId)
+                .map(c -> DocumentKeyset.and(c, DocumentKeyset.containing(q, "order_no")));
         if (where.isEmpty()) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "sales.sales_order", organizationId,
-                withPlaces(where.get(), DocumentKeyset.filters("status", status == null ? null : status.name())),
+                withPlaces(where.get(), DocumentKeyset.filters("customer_id", customerId, "status", status == null ? null : status.name())),
                 null, null, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, SalesOrder> byId = new HashMap<>();
@@ -609,7 +611,7 @@ public class SalesOrderService {
 
     /** Codes and names for a whole page at once — one lookup per referenced type (core plan 19b). */
     List<SalesOrderResponse> toResponses(List<SalesOrder> page) {
-        SalesLabels.Request request = labels.request();
+        SalesLabels.Request request = labels.request().baseUnits();
         for (SalesOrder order : page) {
             request.location(order.getLocationId()).customer(order.getCustomerId()).deliveryPoints(order.getOrganizationId());
             order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
@@ -621,6 +623,7 @@ public class SalesOrderService {
                 ProductSummary product = names.product(line.getProductId());
                 return new SalesOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
                         product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
+                        names.baseUom(line.getProductId()).id(), names.baseUom(line.getProductId()).code(),
                         line.getOrderedQuantity(), line.getDeliveredQuantity(), line.getUnitPrice(),
                         line.getEnteredQuantity(), line.getEnteredUnitPrice(),
                         line.isPriced() ? line.lineTotal() : null);
@@ -629,7 +632,7 @@ public class SalesOrderService {
                     names.location(order.getLocationId()).code(), order.getOrgUnitId(),
                     order.getCustomerId(), customer.code(),
                     customer.name(), names.deliveryPoint(order.getCustomerId()), order.getSourceTemplateId(), order.getScheduledFor(), order.getOrderNo(),
-                    order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(), lines);
+                    order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(), order.getCreatedBy(), lines);
         }).toList();
     }
 }

@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 246 | 14 |
+| 247 | 14 |
 
 ## ACCOUNTING
 
@@ -119,6 +119,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `IDENTITY.DEVICE_ID_REQUIRED` | validation | An X-Device-Id header is required. Generate a stable random identifier once per installation and send it on every sign-in and refresh. |
 | `IDENTITY.INVALID_CREDENTIALS` | unauthenticated | The username or password is incorrect, or the account cannot sign in. Repeated failures lock the account temporarily. |
 | `IDENTITY.INVALID_SESSION` | unauthenticated | This session is no longer valid. Sign in again. Reusing an old refresh token, or presenting one from a different device, ends every session in that chain. |
+| `IDENTITY.PASSWORD_TOO_WEAK` | unprocessable | The new password breaks the password policy: at least 8 characters, at most 72 bytes, not the username, not one repeated character, not a plain run such as 12345678, and not one of the most commonly used passwords. The message names the rule that was broken. |
 | `IDENTITY.PERMISSIONS_RESTRICTED` | forbidden | Only a super admin may create or grant a role carrying IDENTITY permissions. Otherwise an administrator could build a role that hands out administration. |
 | `IDENTITY.PERMISSION_UNKNOWN` | validation | One or more permission codes are not declared by any module, or are no longer in use. See the permission catalog for the current list. |
 | `IDENTITY.ROLE_CODE_RESERVED` | conflict | This code is reserved for a system role and cannot be used for an organization-scoped one. |

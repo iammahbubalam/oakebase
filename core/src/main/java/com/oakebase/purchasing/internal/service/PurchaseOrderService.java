@@ -12,6 +12,7 @@ import com.oakebase.platform.api.security.AuthorizationService;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.sequence.SequenceRef;
 import com.oakebase.platform.api.sequence.SequenceService;
+import com.oakebase.platform.api.jdbc.DocumentKeyset;
 import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.purchasing.api.type.PurchaseOrderStatus;
@@ -24,7 +25,7 @@ import com.oakebase.purchasing.internal.service.command.PurchaseOrderLineCommand
 import com.oakebase.purchasing.internal.web.response.PurchaseOrderLineResponse;
 import com.oakebase.purchasing.internal.web.response.PurchaseOrderResponse;
 import com.oakebase.supplier.api.view.SupplierSummary;
-import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,12 +60,14 @@ public class PurchaseOrderService {
     private final PurchasingMetrics metrics;
     private final PurchasingLabels labels;
     private final PurchasingLocations locations;
+    private final JdbcTemplate jdbc;
 
     PurchaseOrderService(PurchaseOrderRepository orders, PurchasingValidation validation,
                         ProductQuery products, UomConverter uomConverter,
                         SequenceService sequences, AuthorizationService authorization,
                         AuditLog audit, IdempotencyGuard idempotency, PurchasingMetrics metrics,
-                        PurchasingLabels labels, PurchasingLocations locations) {
+                        PurchasingLabels labels, PurchasingLocations locations, JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.labels = labels;
         this.locations = locations;
         this.orders = orders;
@@ -154,8 +157,6 @@ public class PurchaseOrderService {
      *  could ever be — the "from the start" sentinel {@link #listFor} substitutes for a {@code null}
      *  cursor, so the paging query never has to check {@code is null} (see the repository's own
      *  javadoc for why that alone breaks Postgres's parameter type inference). */
-    private static final Instant NO_CURSOR_OCCURRED_AT = Instant.parse("9999-12-31T23:59:59.999999Z");
-    private static final UUID NO_CURSOR_ID = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
 
     /**
      * All-or-nothing by {@link #canRead} (an unauthorized caller gets an empty page, never a 403 —
@@ -164,42 +165,30 @@ public class PurchaseOrderService {
      * §7.4) with no bound on rows per organization must never be returned in one unbounded list.
      */
     @Transactional(readOnly = true)
-    public CursorPage<PurchaseOrderResponse> listFor(UUID organizationId, PurchaseOrderStatus status, String cursor, int limit) {
+    public CursorPage<PurchaseOrderResponse> listFor(UUID organizationId, PurchaseOrderStatus status, UUID supplierId,
+                                                     String q, String cursor, int limit) {
         if (!canRead(organizationId)) {
             return CursorPage.empty();
         }
-        int capped = Cursor.limit(limit);
-        Limit fetchLimit = Limit.of(capped + 1);
-        List<String> after = Cursor.decode(cursor, "purchase-orders", 2);
-        Instant effectiveCursorOccurredAt = after == null ? NO_CURSOR_OCCURRED_AT : Cursor.instant(after.get(0));
-        UUID effectiveCursorId = after == null ? NO_CURSOR_ID : Cursor.uuid(after.get(1));
-        List<Object[]> idPage = status == null
-                ? orders.findIdPageByOrganizationId(organizationId, effectiveCursorOccurredAt,
-                        effectiveCursorId, fetchLimit)
-                : orders.findIdPageByOrganizationIdAndStatus(organizationId, status,
-                        effectiveCursorOccurredAt, effectiveCursorId, fetchLimit);
-
-        boolean hasMore = idPage.size() > capped;
-        List<Object[]> page = hasMore ? idPage.subList(0, capped) : idPage;
-        if (page.isEmpty()) {
+        int size = Cursor.limit(limit);
+        List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.purchase_order", organizationId,
+                DocumentKeyset.and(DocumentKeyset.filters("status", status == null ? null : status.name(),
+                        "supplier_id", supplierId), DocumentKeyset.containing(q, "po_no")),
+                null, null, DocumentKeyset.after(cursor, LIST_TAG), size);
+        List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
+        if (kept.isEmpty()) {
             return CursorPage.empty();
         }
-
-        // id lookup does not preserve order — re-sort the fetch-joined rows against the id page's
-        // own (occurred_at, id) ordering, which is the ordering that actually matters to the caller.
-        List<UUID> orderedIds = page.stream().map(row -> (UUID) row[0]).toList();
+        // The id lookup does not preserve order: re-sort the fetch-joined rows against the page's own
+        // (occurred_at, id) order, which is the order that matters to the caller.
+        List<UUID> orderedIds = kept.stream().map(DocumentKeyset.Row::id).toList();
         Map<UUID, PurchaseOrder> byId = new LinkedHashMap<>();
         orders.findAllWithLinesByIdIn(orderedIds).forEach(o -> byId.put(o.getId(), o));
         List<PurchaseOrderResponse> entries = toResponses(orderedIds.stream().map(byId::get).toList());
-
-        if (!hasMore) {
-            return new CursorPage<>(entries, null);
-        }
-        Object[] lastRow = page.get(page.size() - 1);
-        return new CursorPage<>(entries,
-                Cursor.encode("purchase-orders", (Instant) lastRow[1], orderedIds.get(orderedIds.size() - 1)));
+        return new CursorPage<>(entries, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
     }
 
+    private static final String LIST_TAG = "purchase-orders";
 
     // ---------------------------------------------------------------- helpers
 
@@ -274,7 +263,7 @@ public class PurchaseOrderService {
 
     /** Codes and names for a whole page at once — one lookup per referenced type (core plan 19b). */
     private List<PurchaseOrderResponse> toResponses(List<PurchaseOrder> page) {
-        PurchasingLabels.Request request = labels.request();
+        PurchasingLabels.Request request = labels.request().baseUnits();
         for (PurchaseOrder order : page) {
             request.supplier(order.getSupplierId());
             order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
@@ -286,11 +275,12 @@ public class PurchaseOrderService {
                 ProductSummary product = names.product(line.getProductId());
                 return new PurchaseOrderLineResponse(line.getId(), line.getLineNo(), line.getProductId(),
                         product.code(), product.name(), line.getUomId(), names.uom(line.getUomId()).code(),
+                        names.baseUom(line.getProductId()).id(), names.baseUom(line.getProductId()).code(),
                         line.getOrderedQuantity(), line.getReceivedQuantity(), line.getUnitCost(), line.getTaxCodeId());
             }).toList();
             return new PurchaseOrderResponse(order.getId(), order.getOrganizationId(),
                     order.getSupplierId(), supplier.code(), supplier.name(),
-                    order.getPoNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(),
+                    order.getPoNo(), order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(), order.getCreatedBy(),
                     lines);
         }).toList();
     }

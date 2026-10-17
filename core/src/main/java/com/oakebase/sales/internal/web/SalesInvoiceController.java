@@ -72,9 +72,10 @@ class SalesInvoiceController {
                                           @RequestParam(required = false) Instant from,
                                           @RequestParam(required = false) Instant to,
                                           @RequestParam(required = false) Set<PaymentStatus> paymentStatus,
+                                          @RequestParam(required = false) String q,
                                           @RequestParam(required = false) String cursor,
                                           @RequestParam(defaultValue = "50") int limit) {
-        return invoices.list(organizationId, locationId, orgUnitId, customerId, from, to, paymentStatus, cursor, limit);
+        return invoices.list(organizationId, locationId, orgUnitId, customerId, from, to, paymentStatus, q, cursor, limit);
     }
 
     @GetMapping("/{id}")

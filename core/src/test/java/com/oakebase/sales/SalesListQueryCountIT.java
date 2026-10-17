@@ -93,10 +93,10 @@ class SalesListQueryCountIT extends AbstractIntegrationTest {
 
         authenticateAtOrgUnit(small);
         var few = StatementCount.of(entityManagerFactory,
-                () -> orders.listFor(small.organization(), null, null, null, null, 100));
+                () -> orders.listFor(small.organization(), null, null, null, null, null, null, 100));
         authenticateAtOrgUnit(big);
         var many = StatementCount.of(entityManagerFactory,
-                () -> orders.listFor(big.organization(), null, null, null, null, 100));
+                () -> orders.listFor(big.organization(), null, null, null, null, null, null, 100));
 
         assertThat(few.result().items()).hasSize(3);
         assertThat(many.result().items()).hasSize(30);
@@ -111,10 +111,10 @@ class SalesListQueryCountIT extends AbstractIntegrationTest {
 
         authenticateAtOrgUnit(small);
         var few = StatementCount.of(entityManagerFactory,
-                () -> orders.listFor(small.organization(), null, small.unit(), null, null, 100));
+                () -> orders.listFor(small.organization(), null, small.unit(), null, null, null, null, 100));
         authenticateAtOrgUnit(big);
         var many = StatementCount.of(entityManagerFactory,
-                () -> orders.listFor(big.organization(), null, big.unit(), null, null, 100));
+                () -> orders.listFor(big.organization(), null, big.unit(), null, null, null, null, 100));
 
         assertThat(few.result().items()).hasSize(3);
         assertThat(many.result().items()).hasSize(30);

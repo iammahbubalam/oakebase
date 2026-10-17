@@ -20,7 +20,7 @@ public record CreateSalesOrderRequest(
         // The day the goods are wanted (core plan 32), when it is not the day the order is taken. Optional.
         LocalDate scheduledFor,
         @Size(max = 500) String memo,
-        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) @Valid List<SalesOrderLineItemRequest> lines) {
+        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) List<@Valid SalesOrderLineItemRequest> lines) {
 
     public CreateSalesOrderCommand toCommand() {
         List<SalesOrderLineCommand> lineCommands = lines.stream()

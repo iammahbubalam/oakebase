@@ -18,5 +18,5 @@ public record OpenStockCountRequest(
         Instant countedAt,
         @Size(max = 500) String memo,
         Prefill prefill,
-        @Valid @Size(max = 2000) List<StockCountLineRequest> lines) {
+        @Size(max = 2000) List<@Valid StockCountLineRequest> lines) {
 }

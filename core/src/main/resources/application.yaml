@@ -12,6 +12,13 @@ spring:
   application:
     name: oakebase
 
+  autoconfigure:
+    exclude:
+      # Authentication is our own (identity + a bearer-token filter). Spring Boot's default in-memory user is dead
+      # weight here and logs "Using generated security password", sending a reader looking for a default password
+      # that does not exist. Nothing authenticates against it.
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
   jackson:
     deserialization:
       # A typo'd field name in a state-changing request body is otherwise a silent no-op: the
@@ -39,6 +46,11 @@ spring:
     locations: classpath:db/migration
     # Migrations are forward-only. A "repair" that rewrites history hides what actually ran.
     validate-on-migrate: true
+    # Flyway's PostgreSQL default holds a transaction open for its advisory lock while a migration runs. A migration that
+    # builds an index CONCURRENTLY (the first one is V19) waits for every open transaction to finish - including that
+    # one - and never returns. Take the lock as a session lock instead (it is still held for the whole migration run).
+    postgresql:
+      transactional-lock: false
 
   # One request, one virtual thread. Blocking JDBC stops costing a platform thread, so
   # concurrency is bounded by the connection pool rather than by the servlet thread pool —
@@ -175,10 +187,17 @@ server:
 # OpenAPI (core plan 18 E). The web app generates its typed client from /v3/api-docs; without these
 # springdoc documents every body as "*/*" and a generated client cannot infer response types.
 springdoc:
-  # Pinned, not left to the library's default: the web app's generated types depend on it, and
-  # OpenAPI 3.1 is what writes a nullable field as type: [T, "null"] (plan 18 E1).
+  # OFF unless a profile turns it on - and only application-dev.yaml does. The document lists every endpoint and body of
+  # the API, and the paths are open to unauthenticated callers in SecurityConfig (the web's type generation reads them),
+  # so anything that is not the dev profile - production, a run with no profile, a profile added later - must not serve
+  # them. Off by default, on by exception, is the direction that cannot be left open by accident (core plan 33).
   api-docs:
+    enabled: false
+    # Pinned, not left to the library's default: the web app's generated types depend on it, and
+    # OpenAPI 3.1 is what writes a nullable field as type: [T, "null"] (plan 18 E1).
     version: openapi_3_1
+  swagger-ui:
+    enabled: false
   default-produces-media-type: application/json
   default-consumes-media-type: application/json
 

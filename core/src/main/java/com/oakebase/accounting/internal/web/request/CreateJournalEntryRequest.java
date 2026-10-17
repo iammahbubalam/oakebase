@@ -22,7 +22,7 @@ public record CreateJournalEntryRequest(
         /* {@code MANUAL} when omitted. */
         ManualJournalType sourceDocType,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<JournalLineRequest> lines) {
+        @NotEmpty List<@Valid JournalLineRequest> lines) {
 
     public ManualJournalCommand toCommand() {
         ManualJournalType type = sourceDocType == null ? ManualJournalType.MANUAL : sourceDocType;

@@ -55,6 +55,7 @@ class JournalViews {
                 entry.getReversalOfId(),
                 entry.getMemo(),
                 entry.getCreatedAt(),
+                entry.getCreatedBy(),
                 entry.getLines().stream().map(line -> toView(line, accounts)).toList());
     }
 

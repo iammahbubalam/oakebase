@@ -1,6 +1,7 @@
 package com.oakebase.identity.internal.service;
 
 import com.oakebase.identity.internal.domain.Account;
+import com.oakebase.identity.internal.domain.PasswordPolicy;
 import com.oakebase.identity.internal.error.IdentityError;
 import com.oakebase.identity.internal.permission.IdentityPermission;
 import com.oakebase.identity.internal.persistence.AccountRepository;
@@ -73,9 +74,10 @@ public class UserService {
     public Account create(UUID organizationId, CreateUserCommand command) {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
 
-        // Hash first: the aggregate never sees a raw password, so it cannot accidentally log,
-        // store or compare one. The strength rule lives with the hasher, where the cost of a
-        // weak password is actually paid.
+        // The policy first (core plan 33): the quality rules need the username, which the hasher does not know. Then
+        // hash: the aggregate never sees a raw password, so it cannot accidentally log, store or compare one. The
+        // hasher keeps its own technical limits (5..72 bytes) as a backstop.
+        PasswordPolicy.require(command.password(), command.username());
         String hash = passwords.hash(command.password());
 
         Account account = Account.create(organizationId, command.username(), hash,
@@ -100,6 +102,7 @@ public class UserService {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
 
         Account account = requireWithin(organizationId, accountId);
+        PasswordPolicy.require(newPassword, account.getUsername());
         account.changePassword(passwords.hash(newPassword));
         sessions.revokeAllSessions(accountId);
     }

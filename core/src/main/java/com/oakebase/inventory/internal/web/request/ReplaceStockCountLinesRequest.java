@@ -12,6 +12,6 @@ import java.util.List;
  *
  * @param countedAt when the shelf was actually looked at, if that is not the date the count was opened with
  */
-public record ReplaceStockCountLinesRequest(@NotNull @Valid @Size(max = 2000) List<StockCountLineRequest> lines,
+public record ReplaceStockCountLinesRequest(@NotNull @Size(max = 2000) List<@Valid StockCountLineRequest> lines,
                                             Instant countedAt) {
 }

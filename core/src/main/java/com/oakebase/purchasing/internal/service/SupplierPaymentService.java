@@ -151,13 +151,13 @@ public class SupplierPaymentService {
      */
     @Transactional(readOnly = true)
     public CursorPage<SupplierPaymentResponse> list(UUID organizationId, UUID supplierId, Instant from, Instant to,
-                                   String cursor, int limit) {
+                                   String q, String cursor, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
         int size = Cursor.limit(limit);
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_payment", organizationId,
-                DocumentKeyset.filters("supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                DocumentKeyset.and(DocumentKeyset.filters("supplier_id", supplierId), DocumentKeyset.containing(q, "payment_no")), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         Map<UUID, SupplierPayment> byId = new HashMap<>();
         payments.findAllById(kept.stream().map(DocumentKeyset.Row::id).toList()).forEach(d -> byId.put(d.getId(), d));
@@ -189,7 +189,7 @@ public class SupplierPaymentService {
                     payment.getSupplierId(),
                     supplier.code(), supplier.name(), payment.getPaymentNo(), payment.getAmount(),
                     payment.getPaymentMethod(), payment.getReference(), payment.getOccurredAt(), payment.getMemo(),
-                    payment.getCreatedAt(), PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
+                    payment.getCreatedAt(), payment.getCreatedBy(), PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
         }).toList();
     }
 

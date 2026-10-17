@@ -16,7 +16,7 @@ public record ReceiveGoodsRequest(
         @NotNull UUID locationId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Valid List<GoodsReceiptLineItemRequest> lines) {
+        @NotEmpty List<@Valid GoodsReceiptLineItemRequest> lines) {
 
     public ReceiveGoodsCommand toCommand() {
         List<GoodsReceiptLineCommand> lineCommands = lines.stream()

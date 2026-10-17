@@ -22,5 +22,7 @@ public record JournalEntryView(
         @Nullable UUID reversalOfId,
         @Nullable String memo,
         Instant createdAt,
+        /* Who posted it - the signed-in principal's id, {@code null} for an entry the system posted itself (core plan 33). */
+        @Nullable UUID createdBy,
         List<JournalLineView> lines) {
 }

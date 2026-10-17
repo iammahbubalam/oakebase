@@ -17,7 +17,7 @@ public record RecordSalesInvoiceRequest(
         @NotNull UUID customerId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) @Valid List<SalesInvoiceLineItemRequest> lines) {
+        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) List<@Valid SalesInvoiceLineItemRequest> lines) {
 
     public RecordSalesInvoiceCommand toCommand() {
         List<SalesInvoiceLineCommand> lineCommands = lines.stream()

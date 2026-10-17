@@ -14,5 +14,5 @@ public record DeliveryResponse(
         UUID customerId, Code customerCode, String customerName,
         @Nullable DeliveryPointView deliveryPoint,
         UUID salesOrderId, String deliveryNo, @Nullable UUID reversalOfId, Instant occurredAt, @Nullable String memo,
-        Instant createdAt, InvoiceStatus invoiceStatus, List<DeliveryLineResponse> lines) {
+        Instant createdAt, @Nullable UUID createdBy, InvoiceStatus invoiceStatus, List<DeliveryLineResponse> lines) {
 }

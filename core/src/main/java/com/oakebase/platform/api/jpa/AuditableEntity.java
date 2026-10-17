@@ -3,8 +3,12 @@ package com.oakebase.platform.api.jpa;
 import com.oakebase.platform.api.error.CommonError;
 import com.oakebase.platform.api.error.DomainException;
 import jakarta.persistence.Column;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.CreatedBy;
 import jakarta.persistence.Version;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -27,8 +31,9 @@ import java.util.UUID;
  *       forgotten on a new aggregate.</li>
  * </ul>
  *
- * <p>{@code createdBy} and {@code updatedBy} stay null until {@code identity} exists and can say
- * who the actor is. They are columns now because adding them later means rewriting every table.
+ * <p>{@code createdBy} and {@code updatedBy} are filled by Spring Data's auditing (core plan 33) with the signed-in
+ * principal's id: set when the row is created, and {@code updatedBy} again on every change. They stay {@code null} for a
+ * row written with nobody signed in (a scheduled job, a listener after the request) - the system, not a person.
  *
  * <p>This is a persistence concern sitting in a domain class, which strict hexagonal architecture
  * would separate. That trade is deliberate and recorded in spec §3.2: the cost of a parallel
@@ -36,6 +41,7 @@ import java.util.UUID;
  * being swapped, and Testcontainers makes infrastructure-backed tests fast enough to not need it.
  */
 @MappedSuperclass
+@EntityListeners(AuditingEntityListener.class)
 public abstract class AuditableEntity {
 
     @Id
@@ -47,6 +53,7 @@ public abstract class AuditableEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @CreatedBy
     @Column(name = "created_by", updatable = false)
     private UUID createdBy;
 
@@ -54,6 +61,7 @@ public abstract class AuditableEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @LastModifiedBy
     @Column(name = "updated_by")
     private UUID updatedBy;
 

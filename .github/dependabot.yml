@@ -1,0 +1,23 @@
+# Dependency update pull requests. Security updates for the runtime libraries matter most; the weekly grouping keeps
+# a solo developer to a few pull requests, not one per library. Web dependencies are handled by the web's own setup.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /core
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      spring-boot:
+        patterns: ["org.springframework.*"]
+      patches:
+        update-types: ["patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]

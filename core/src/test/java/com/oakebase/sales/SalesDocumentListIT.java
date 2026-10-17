@@ -304,6 +304,118 @@ class SalesDocumentListIT extends AbstractIntegrationTest {
         assertThat(receipts.getLast().get("paidDocumentId").stringValue()).isEqualTo(idOf(paidSale, "invoice"));
     }
 
+    // ---------------------------------------------------------------- find by number (F-009, core plan 34)
+
+    /** Every list that takes {@code ?q=}: its path, the response field holding the number, and the sale's document. */
+    private record Searchable(String path, String numberField, String document) {
+    }
+
+    private static final List<Searchable> SEARCHABLE = List.of(
+            new Searchable("/api/v1/sales-orders", "orderNo", "order"),
+            new Searchable("/api/v1/deliveries", "deliveryNo", "delivery"),
+            new Searchable("/api/v1/sales-invoices", "invoiceNo", "invoice"),
+            new Searchable("/api/v1/customer-receipts", "receiptNo", "receipt"));
+
+    private String numberOf(Searchable list, JsonNode sale) throws Exception {
+        for (JsonNode item : walk(list.path())) {
+            if (item.get("id").stringValue().equals(idOf(sale, list.document()))) {
+                return item.get(list.numberField()).stringValue();
+            }
+        }
+        throw new AssertionError("no " + list.document() + " in " + list.path());
+    }
+
+    @Test
+    @DisplayName("q finds a document by its number - whole, a fragment, in any case - on every sales list")
+    void searchByNumber() throws Exception {
+        for (Searchable list : SEARCHABLE) {
+            String number = numberOf(list, paidSale);
+            String fragment = number.substring(number.length() - 3);
+
+            assertThat(ids(walk(list.path(), "q", number.toLowerCase())))
+                    .as(list.path() + " whole number, lower case").containsExactly(idOf(paidSale, list.document()));
+            assertThat(ids(walk(list.path(), "q", number.toUpperCase())))
+                    .as(list.path() + " whole number, upper case").containsExactly(idOf(paidSale, list.document()));
+            assertThat(ids(walk(list.path(), "q", "  " + fragment + " ")))
+                    .as(list.path() + " a trailing fragment, padded").contains(idOf(paidSale, list.document()));
+            assertThat(walk(list.path(), "q", "no-such-document-xyz")).as(list.path() + " no match").isEmpty();
+            assertThat(walk(list.path(), "q", "")).as(list.path() + " blank q is no filter")
+                    .hasSameSizeAs(walk(list.path()));
+        }
+    }
+
+    @Test
+    @DisplayName("q is text, never a pattern: % _ and \\ match only themselves")
+    void searchTextIsNotAPattern() throws Exception {
+        for (Searchable list : SEARCHABLE) {
+            for (String wildcard : List.of("%", "_", "\\", "%%", "S_")) {
+                assertThat(walk(list.path(), "q", wildcard)).as(list.path() + " q=" + wildcard).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("q too long is 400, and q pages with the cursor like any other filter")
+    void searchLimitsAndPaging() throws Exception {
+        MvcResult tooLong = mvc.perform(get("/api/v1/deliveries").header(HttpHeaders.AUTHORIZATION, bearer)
+                .param("organizationId", org.toString()).param("q", "x".repeat(101))).andReturn();
+        assertThat(tooLong.getResponse().getStatus()).isEqualTo(400);
+
+        // The longest prefix all three numbers share matches all three: two pages at limit 2, no repeat, no gap.
+        List<String> numbers = new ArrayList<>();
+        for (JsonNode item : walk("/api/v1/deliveries")) {
+            numbers.add(item.get("deliveryNo").stringValue());
+        }
+        String common = numbers.getFirst();
+        for (String number : numbers) {
+            while (!number.startsWith(common)) {
+                common = common.substring(0, common.length() - 1);
+            }
+        }
+        assertThat(common).isNotEmpty();
+        assertThat(ids(walk("/api/v1/deliveries", "q", common)))
+                .containsExactly(idOf(partPaidSale, "delivery"), idOf(unpaidSale, "delivery"), idOf(paidSale, "delivery"));
+    }
+
+    @Test
+    @DisplayName("q narrows with the other filters, and sales orders can be listed for one customer")
+    void searchCombinesWithOtherFilters() throws Exception {
+        String shopOrder = numberOf(SEARCHABLE.getFirst(), partPaidSale);
+        String walkInOrder = numberOf(SEARCHABLE.getFirst(), paidSale);
+
+        assertThat(ids(walk("/api/v1/sales-orders", "customerId", shop.toString())))
+                .containsExactly(idOf(partPaidSale, "order"));
+        assertThat(ids(walk("/api/v1/sales-orders", "customerId", walkIn.toString())))
+                .containsExactly(idOf(unpaidSale, "order"), idOf(paidSale, "order"));
+        assertThat(walk("/api/v1/sales-orders", "customerId", shop.toString(), "q", walkInOrder))
+                .as("a number the customer filter excludes").isEmpty();
+        assertThat(ids(walk("/api/v1/sales-orders", "customerId", shop.toString(), "q", shopOrder)))
+                .containsExactly(idOf(partPaidSale, "order"));
+    }
+
+    @Test
+    @DisplayName("a search never reaches a document the caller's grants do not cover (rule 16)")
+    void searchStaysInsideScope() throws Exception {
+        UUID outsider = TestIdentities.account(jdbc, "outsider");
+        String outsiderBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, outsider);
+
+        // Someone who may read sales only at ANOTHER location of the same company: the places the grant covers narrow
+        // the search, so the number of a document at HQ finds nothing for them.
+        UUID elsewhere = TestIdentities.locationOf(jdbc, "STORE", org, "ELSE", "Elsewhere", null, false);
+        UUID elsewhereReader = TestIdentities.account(jdbc, "elsewhere");
+        TestIdentities.assign(jdbc, elsewhereReader, TestIdentities.role(jdbc, "SALR", "Sales Reader", org, "SALES.READ"),
+                "LOCATION", elsewhere);
+        String elsewhereBearer = "Bearer " + tokens.issue(PrincipalType.STAFF, elsewhereReader);
+
+        for (Searchable list : SEARCHABLE) {
+            String number = numberOf(list, paidSale);
+            for (String bearerToken : List.of(outsiderBearer, elsewhereBearer)) {
+                JsonNode page = list(list.path(), bearerToken, "organizationId", org.toString(), "q", number);
+                assertThat(page.get("items")).as(list.path()).isEmpty();
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- scope, cost, cursor
 
     @Test

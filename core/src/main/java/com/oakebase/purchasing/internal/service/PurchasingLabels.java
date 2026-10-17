@@ -49,6 +49,7 @@ class PurchasingLabels {
         private final Set<UUID> productIds = new HashSet<>();
         private final Set<UUID> uomIds = new HashSet<>();
         private final Set<UUID> locationIds = new HashSet<>();
+        private boolean baseUnits;
 
         Request supplier(UUID id) {
             supplierIds.add(id);
@@ -71,14 +72,27 @@ class PurchasingLabels {
             return this;
         }
 
+        /**
+         * Also resolve each requested product's <strong>base</strong> unit (core plan 34, F-010): a line's quantity is in the
+         * base unit while its {@code uomCode} is the unit it was entered in, so a screen cannot label the quantity without
+         * it. One more batched query for the whole page; opt-in so responses that do not show it keep their query count.
+         */
+        Request baseUnits() {
+            baseUnits = true;
+            return this;
+        }
+
         Labels resolve() {
+            Map<UUID, UUID> baseUomOf = baseUnits ? products.baseUomsOf(productIds) : Map.of();
+            Set<UUID> allUoms = new HashSet<>(uomIds);
+            allUoms.addAll(baseUomOf.values());
             return new Labels(suppliers.summariesOf(supplierIds), products.summariesOf(productIds),
-                    uoms.summariesOf(uomIds), locations.refsOf(locationIds));
+                    uoms.summariesOf(allUoms), locations.refsOf(locationIds), baseUomOf);
         }
     }
 
     record Labels(Map<UUID, SupplierSummary> suppliers, Map<UUID, ProductSummary> products,
-                  Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations) {
+                  Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations, Map<UUID, UUID> baseUomOf) {
 
         SupplierSummary supplier(UUID id) {
             return require(suppliers, id, "supplier");
@@ -89,6 +103,15 @@ class PurchasingLabels {
         }
 
         UomSummary uom(UUID id) {
+            return require(uoms, id, "unit of measure");
+        }
+
+        /** The unit this product's quantities are held in; only for a request that asked for {@code baseUnits()}. */
+        UomSummary baseUom(UUID productId) {
+            UUID id = baseUomOf.get(productId);
+            if (id == null) {
+                throw new IllegalStateException("base unit of product " + productId + " was not resolved");
+            }
             return require(uoms, id, "unit of measure");
         }
 

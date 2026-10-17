@@ -13,7 +13,7 @@ import java.util.UUID;
 public record DirectPurchaseResponse(
         UUID id, UUID organizationId, LocationRef location, @Nullable UUID orgUnitId, 
         UUID supplierId, Code supplierCode, String supplierName,
-        String referenceNo, Instant occurredAt, @Nullable String memo, Instant createdAt,
+        String referenceNo, Instant occurredAt, @Nullable String memo, Instant createdAt, @Nullable UUID createdBy,
         PaymentStatus paymentStatus, BigDecimal amountOutstanding,
         List<DirectPurchaseLineResponse> lines) {
 }

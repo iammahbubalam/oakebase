@@ -1,6 +1,7 @@
 package com.oakebase.identity.internal.service;
 
 import com.oakebase.identity.internal.domain.Account;
+import com.oakebase.identity.internal.domain.PasswordPolicy;
 import com.oakebase.identity.internal.domain.RoleAssignment;
 import com.oakebase.identity.internal.persistence.AccountRepository;
 import com.oakebase.identity.internal.persistence.RoleAssignmentRepository;
@@ -98,10 +99,14 @@ class BootstrapAdminService {
             return;
         }
 
-        UUID roleId = roles.findByCode(SUPER_ADMIN)
+        UUID roleId = roles.findSystemRoleByCode(SUPER_ADMIN)
                 .orElseThrow(() -> new IllegalStateException(
                         "the SUPER_ADMIN role is missing — V5__seed_identity.sql did not run"))
                 .getId();
+
+        // Warned about, not refused: refusing would stop a developer's `make run`. Whoever deploys is told in the log.
+        PasswordPolicy.violation(password, username).ifPresent(reason -> log.warn(
+                "The bootstrap administrator's password {}. Change it after the first sign-in.", reason));
 
         Account admin = accounts.save(
                 Account.create(scope, username, passwords.hash(password), "Administrator"));

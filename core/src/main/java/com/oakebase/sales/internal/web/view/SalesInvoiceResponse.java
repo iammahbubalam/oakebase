@@ -13,6 +13,6 @@ public record SalesInvoiceResponse(
         UUID id, UUID organizationId, UUID locationId, Code locationCode, @Nullable UUID orgUnitId, UUID customerId,
         Code customerCode,
         String customerName, String invoiceNo,
-        Instant occurredAt, @Nullable String memo, Instant createdAt, PaymentStatus paymentStatus,
+        Instant occurredAt, @Nullable String memo, Instant createdAt, @Nullable UUID createdBy, PaymentStatus paymentStatus,
         BigDecimal amountOutstanding, List<SalesInvoiceLineResponse> lines) {
 }

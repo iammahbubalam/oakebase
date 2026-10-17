@@ -620,8 +620,9 @@ public class DeliveryService {
     @Transactional(readOnly = true)
     public CursorPage<DeliveryResponse> list(UUID organizationId, UUID locationId, UUID orgUnitId,
                                              UUID customerId, UUID salesOrderId, Instant from, Instant to,
-                                             Set<InvoiceStatus> invoiceStatus, String cursor, int limit) {
-        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId);
+                                             Set<InvoiceStatus> invoiceStatus, String q, String cursor, int limit) {
+        Optional<List<DocumentKeyset.Condition>> where = places.conditions(organizationId, locationId, orgUnitId)
+                .map(c -> DocumentKeyset.and(c, DocumentKeyset.containing(q, "delivery_no")));
         if (where.isEmpty()) {
             return CursorPage.empty();
         }
@@ -732,7 +733,7 @@ public class DeliveryService {
 
     /** Every code and name the page shows, resolved once for the whole page (one lookup per type). */
     private List<DeliveryResponse> toResponses(List<Delivery> page) {
-        SalesLabels.Request request = labels.request();
+        SalesLabels.Request request = labels.request().baseUnits();
         for (Delivery delivery : page) {
             request.location(delivery.getLocationId()).customer(delivery.getCustomerId())
                     .deliveryPoints(delivery.getOrganizationId());
@@ -790,7 +791,7 @@ public class DeliveryService {
                 delivery.getOrgUnitId(), delivery.getCustomerId(), customer.code(), customer.name(),
                 names.deliveryPoint(delivery.getCustomerId()),
                 delivery.getSalesOrderId(), delivery.getDeliveryNo(), delivery.getReversalOfId(),
-                delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(),
+                delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(), delivery.getCreatedBy(),
                 billing.statusOf(delivery), lines);
     }
 
@@ -798,7 +799,8 @@ public class DeliveryService {
         ProductSummary product = names.product(line.getProductId());
         return new DeliveryLineResponse(line.getId(), line.getSalesOrderLineId(), line.getLineNo(),
                 line.getProductId(), product.code(), product.name(), line.getUomId(),
-                names.uom(line.getUomId()).code(), resolvedBatchId(line), line.getQuantity(), billed,
+                names.uom(line.getUomId()).code(), names.baseUom(line.getProductId()).id(),
+                names.baseUom(line.getProductId()).code(), resolvedBatchId(line), line.getQuantity(), billed,
                 line.getUnitCost());
     }
 

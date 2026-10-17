@@ -266,7 +266,7 @@ public class SupplierInvoiceService {
      */
     @Transactional(readOnly = true)
     public CursorPage<SupplierInvoiceResponse> list(UUID organizationId, UUID supplierId, Instant from, Instant to,
-                                   Set<PaymentStatus> paymentStatus, String cursor, int limit) {
+                                   Set<PaymentStatus> paymentStatus, String q, String cursor, int limit) {
         if (!authorization.has(PurchasingPermission.READ, ScopeRef.organization(organizationId))) {
             return CursorPage.empty();
         }
@@ -274,12 +274,12 @@ public class SupplierInvoiceService {
         if (paymentStatus != null && !paymentStatus.isEmpty()) {
             // Payment status lives in the ledger, so rows are read in chunks and filtered (core plan 21e).
             DocumentKeyset.Filtered filtered = DocumentKeyset.pageKeeping(jdbc, "purchasing.supplier_invoice", organizationId,
-                    DocumentKeyset.filters("supplier_id", supplierId), from, to, cursor, LIST_TAG, size,
+                    DocumentKeyset.and(DocumentKeyset.filters("supplier_id", supplierId), DocumentKeyset.containing(q, "invoice_no", "supplier_invoice_no")), from, to, cursor, LIST_TAG, size,
                     chunk -> withStatus(chunk, paymentStatus));
             return respond(filtered.rows(), filtered.nextCursor());
         }
         List<DocumentKeyset.Row> rows = DocumentKeyset.page(jdbc, "purchasing.supplier_invoice", organizationId,
-                DocumentKeyset.filters("supplier_id", supplierId), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
+                DocumentKeyset.and(DocumentKeyset.filters("supplier_id", supplierId), DocumentKeyset.containing(q, "invoice_no", "supplier_invoice_no")), from, to, DocumentKeyset.after(cursor, LIST_TAG), size);
         List<DocumentKeyset.Row> kept = rows.size() > size ? rows.subList(0, size) : rows;
         return respond(kept, rows.size() > size ? DocumentKeyset.next(LIST_TAG, kept.getLast()) : null);
     }
@@ -411,7 +411,7 @@ public class SupplierInvoiceService {
                     invoice.getSupplierId(),
                     supplier.code(), supplier.name(), invoice.getInvoiceNo(), invoice.getSupplierInvoiceNo(),
                     invoice.getInvoiceDate(), invoice.getDueDate(), invoice.getOccurredAt(), invoice.getMemo(),
-                    invoice.getCreatedAt(), summary.status(), summary.amountOutstanding(), lines);
+                    invoice.getCreatedAt(), invoice.getCreatedBy(), summary.status(), summary.amountOutstanding(), lines);
         }).toList();
     }
 }

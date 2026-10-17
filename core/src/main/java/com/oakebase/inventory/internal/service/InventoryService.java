@@ -1,6 +1,8 @@
 package com.oakebase.inventory.internal.service;
 
 import com.oakebase.catalog.api.query.ProductQuery;
+import com.oakebase.catalog.api.query.UomQuery;
+import com.oakebase.catalog.api.view.UomSummary;
 import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.inventory.api.command.PostMovementCommand;
 import com.oakebase.inventory.api.command.StockLedger;
@@ -95,13 +97,14 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private final LocationSettingRepository settings;
     private final OrganizationQuery organizations;
     private final ProductQuery products;
+    private final UomQuery uoms;
     private final JdbcTemplate jdbc;
     private final StockJournal stockJournal;
     private final BusinessDates businessDates;
 
     InventoryService(StockBalanceRepository balances, StockMovementRepository movements,
                      BatchRepository batches, LocationQuery locations, LocationSettingRepository settings,
-                     OrganizationQuery organizations, ProductQuery products,
+                     OrganizationQuery organizations, ProductQuery products, UomQuery uoms,
                      AuthorizationService authorization, AuditLog audit,
                      IdempotencyGuard idempotency, JdbcTemplate jdbc, StockJournal stockJournal,
                      BusinessDates businessDates) {
@@ -114,6 +117,7 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         this.settings = settings;
         this.organizations = organizations;
         this.products = products;
+        this.uoms = uoms;
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
@@ -564,7 +568,8 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
 
         Map<UUID, ProductSummary> names = products.summariesOf(
                 fetched.stream().map(BalanceRow::productId).distinct().toList());
-        return CursorPage.of(fetched, size, row -> row.view(place, names),
+        Map<UUID, UomSummary> baseUnits = baseUnitsOf(fetched.stream().map(BalanceRow::productId).distinct().toList());
+        return CursorPage.of(fetched, size, row -> row.view(place, names, baseUnits),
                 last -> Cursor.encode("stock-balances", last.productId(), last.batchId()));
     }
 
@@ -572,12 +577,13 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
     private record BalanceRow(UUID locationId, UUID productId, UUID batchId, BigDecimal onHand,
                               BigDecimal reserved, BigDecimal avgUnitCost, BigDecimal totalValue, long version) {
 
-        StockBalanceListView view(LocationRef place, Map<UUID, ProductSummary> names) {
+        StockBalanceListView view(LocationRef place, Map<UUID, ProductSummary> names, Map<UUID, UomSummary> baseUnits) {
             ProductSummary product = names.get(productId);
             if (product == null) {
                 throw new IllegalStateException("stock balance references missing product " + productId);
             }
             return new StockBalanceListView(locationId, place, productId, product.code(), product.name(),
+                    baseUnits.get(productId).id(), baseUnits.get(productId).code(),
                     StockBalance.NIL_BATCH.equals(batchId) ? null : batchId, onHand, reserved, avgUnitCost,
                     totalValue, version);
         }
@@ -610,15 +616,35 @@ public class InventoryService implements StockLedger, StockAvailabilityQuery {
         // Product names for the page in one published lookup (core plan 19b), not one per row.
         Map<UUID, ProductSummary> names = products.summariesOf(
                 fetched.stream().map(StockMovementView::productId).distinct().toList());
+        Map<UUID, UomSummary> baseUnits = baseUnitsOf(fetched.stream().map(StockMovementView::productId).distinct().toList());
         return CursorPage.of(fetched, capped, movement -> {
                     ProductSummary product = names.get(movement.productId());
                     if (product == null) {
                         throw new IllegalStateException("stock movement " + movement.id()
                                 + " references missing product " + movement.productId());
                     }
-                    return StockMovementListView.of(movement, place, product.code(), product.name());
+                    return StockMovementListView.of(movement, place, product.code(), product.name(),
+                            baseUnits.get(movement.productId()));
                 },
                 last -> Cursor.encode("stock-movements", last.occurredAt(), last.id()));
+    }
+
+    /**
+     * The base unit of each product, for a page - two published lookups however many rows (core plan 34, F-010). Every
+     * quantity in the stock ledger is in the product's base unit; the row says which, so a screen never has to ask.
+     */
+    private Map<UUID, UomSummary> baseUnitsOf(List<UUID> productIds) {
+        Map<UUID, UUID> baseOf = products.baseUomsOf(productIds);
+        Map<UUID, UomSummary> byUom = uoms.summariesOf(baseOf.values());
+        Map<UUID, UomSummary> byProduct = new java.util.HashMap<>();
+        baseOf.forEach((product, uom) -> {
+            UomSummary summary = byUom.get(uom);
+            if (summary == null) {
+                throw new IllegalStateException("product " + product + " has a base unit " + uom + " that does not exist");
+            }
+            byProduct.put(product, summary);
+        });
+        return byProduct;
     }
 
     @Override
