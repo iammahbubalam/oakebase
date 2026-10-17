@@ -1,0 +1,97 @@
+# Oakebase in production: one machine, four containers behind automatic HTTPS.
+#
+#   cp deploy/.env.example deploy/.env      # fill in every value (see the comments there)
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#
+# Only Caddy is reachable from outside (ports 80 and 443). The database, the backend and the web app live on a private network.
+# The backend runs the `prod` profile: it has no defaults, a missing value stops the boot, and its API documentation is off.
+# Full runbook — deploy, update, roll back, back up, restore, monitor — in deploy/README.md.
+
+name: oakebase-prod
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-oakebase}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      # Postgres 18 keeps its data under /var/lib/postgresql (not .../data).
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks: [private]
+
+  backend:
+    build:
+      context: ../core
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8080"
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-oakebase}
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY (make jwt-keygen)}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-P7D}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:?set BOOTSTRAP_ADMIN_USERNAME}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD}
+      CORS_ORIGINS: https://${SITE_ADDRESS:?set SITE_ADDRESS}
+      TZ: UTC
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [private]
+
+  web:
+    build:
+      context: ../web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      OAKEBASE_API_URL: http://backend:8080
+      CSP_MODE: ${CSP_MODE:-enforce}
+      # Caddy is the proxy in front: it sets the caller's address, and the app passes it on.
+      TRUST_PROXY: "1"
+    networks: [private]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [web]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [private]
+
+networks:
+  private:
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:

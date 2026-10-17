@@ -1,0 +1,4 @@
+code,name,unit,price,batch_tracked,barcode,brand
+MILK-1L,Fresh milk 1 L,L,75,no,,Acme Dairy
+GHEE-500,Ghee 500 g,KG,950,no,,Acme Dairy
+SALT-1,Salt 1 kg,KG,40,no,,

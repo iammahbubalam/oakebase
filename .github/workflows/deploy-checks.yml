@@ -1,0 +1,61 @@
+# The deployment kit and the go-live importer: the things nobody runs every day and everybody needs on the day.
+# Cheap to run, so it runs on every change to them — a broken backup script found on launch day is found too late.
+
+name: deploy-checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - 'scripts/import/**'
+      - 'web/Dockerfile'
+      - 'core/Dockerfile'
+      - '.github/workflows/deploy-checks.yml'
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'scripts/import/**'
+      - 'web/Dockerfile'
+      - 'core/Dockerfile'
+      - '.github/workflows/deploy-checks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Importer unit tests
+        run: python3 -I -m unittest discover -s scripts/import/tests -v
+
+      - name: Scripts parse
+        run: for f in deploy/*.sh; do bash -n "$f"; done
+
+      - name: Production compose file is valid (with throwaway values)
+        run: |
+          printf 'SITE_ADDRESS=example.test\nPOSTGRES_USER=u\nPOSTGRES_PASSWORD=p\nJWT_PRIVATE_KEY=k\nBOOTSTRAP_ADMIN_USERNAME=a\nBOOTSTRAP_ADMIN_PASSWORD=p\n' > /tmp/ci.env
+          docker compose -f deploy/docker-compose.yml --env-file /tmp/ci.env config --quiet
+
+      - name: Caddyfile is valid
+        run: docker run --rm -e SITE_ADDRESS=example.test -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+
+      - name: The web image builds
+        run: docker build -t oakebase-web:ci web
+
+      - name: Backup and restore are proven on a real database
+        run: |
+          printf 'SITE_ADDRESS=example.test\nPOSTGRES_USER=oakebase\nPOSTGRES_PASSWORD=ci-only\nPOSTGRES_DB=oakebase\nJWT_PRIVATE_KEY=k\nBOOTSTRAP_ADMIN_USERNAME=a\nBOOTSTRAP_ADMIN_PASSWORD=p\n' > deploy/.env
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --wait db
+          # A schema with a ledger in it, applied by the backend's own migrations (the same files production runs).
+          for f in $(ls core/src/main/resources/db/migration/V*.sql | sort -V); do
+            docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$f"
+          done
+          deploy/backup.sh
+          deploy/restore-check.sh

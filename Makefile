@@ -4,7 +4,7 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: help web-e2e web-gates credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
+.PHONY: import-test deploy-backup deploy-restore-check help web-e2e web-gates credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
         logs-prod-be logs-prod-fe be-dev be-prod fe-dev fe-prod db-create db-create-dev db-create-prod db-backup \
         db-restore db-drop psql-dev psql-prod rebuild up-db web-check demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
@@ -123,7 +123,9 @@ psql: ## Open a psql shell
 
 migrate: ## Apply pending migrations without booting the app
 	@# Not -q: the whole point is seeing which migrations ran, or that none did.
-	$(MVN) flyway:migrate -ntp \
+	@# The Maven plugin does not read application.yaml, so the lock setting is repeated here: without it Flyway's own
+	@# lock connection sits idle in a transaction and V19's CREATE INDEX CONCURRENTLY waits for it forever (thread F-014).
+	$(MVN) flyway:migrate -ntp -Dflyway.postgresql.transactional.lock=false \
 		-Ddb.url=jdbc:postgresql://localhost:$(DB_PORT)/$(DB_NAME) \
 		-Ddb.user=$(DB_USER) -Ddb.password=$(DB_PASS)
 
@@ -255,6 +257,15 @@ psql-dev: ## psql shell on the dev database
 
 psql-prod: ## psql shell on the prod database
 	@$(STACK) psql prod
+
+import-test: ## Unit tests of the go-live importer (no backend needed)
+	@python3 -I -m unittest discover -s scripts/import/tests
+
+deploy-backup: ## Production database dump (deploy/backup.sh)
+	@deploy/backup.sh
+
+deploy-restore-check: ## Prove the newest production dump restores and the books balance
+	@deploy/restore-check.sh
 
 db-backup: ## Dump a database to backups/: make db-backup ENV=dev|prod
 	@$(STACK) db-backup $(ENV)

@@ -5,6 +5,14 @@
 name: web-e2e
 
 on:
+  # Nightly, on demand, and on every push to main that touches the web or the backend: a green gate that has never run the
+  # real-backend suite proves little, and the suite takes about ten minutes.
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'core/**'
+      - '.github/workflows/web-e2e.yml'
   schedule:
     - cron: '30 20 * * *'
   workflow_dispatch:
