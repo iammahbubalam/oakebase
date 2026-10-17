@@ -70,6 +70,9 @@ public enum SalesError implements ErrorCode {
             "This recurring order template is not ACTIVE, so it cannot be paused."),
     RECURRING_ORDER_TEMPLATE_NOT_PAUSED("SALES.RECURRING_ORDER_TEMPLATE_NOT_PAUSED", Problem.CONFLICT,
             "This recurring order template is not PAUSED, so it cannot be resumed."),
+    DELIVERY_DATE_INVALID("SALES.DELIVERY_DATE_INVALID", Problem.UNPROCESSABLE,
+            "The delivery day cannot be before the day the order is taken, and cannot be more than a year after it. "
+                    + "Check the day; a typo in the year is the usual cause."),
     TEMPLATE_SCHEDULE_INVALID("SALES.TEMPLATE_SCHEDULE_INVALID", Problem.VALIDATION,
             "A delivery template needs at least one slot; each slot names exactly the day its kind "
                     + "needs (WEEKDAY 1-7, MONTH_DAY 1-31, DATE a date, DAILY none); every-N-weeks is "

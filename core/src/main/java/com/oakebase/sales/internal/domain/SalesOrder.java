@@ -116,12 +116,25 @@ public class SalesOrder extends AuditableEntity {
                                     UUID customerId, UUID sourceTemplateId, String orderNo,
                                     Instant occurredAt, String memo,
                                     List<SalesOrderLineSpec> lineSpecs) {
+        return record(organizationId, locationId, orgUnitId, customerId, sourceTemplateId, orderNo, occurredAt,
+                null, memo, lineSpecs);
+    }
+
+    /**
+     * As above, for the day the order is for (core plan 32): {@code scheduledFor} null means "no particular day" and the order
+     * belongs to its own day. The date is already checked against the order's day by the service ({@code DeliveryDates}).
+     */
+    public static SalesOrder record(UUID organizationId, UUID locationId, UUID orgUnitId,
+                                    UUID customerId, UUID sourceTemplateId, String orderNo,
+                                    Instant occurredAt, LocalDate scheduledFor, String memo,
+                                    List<SalesOrderLineSpec> lineSpecs) {
         Objects.requireNonNull(lineSpecs, "lineSpecs");
         if (lineSpecs.isEmpty()) {
             throw new IllegalArgumentException("a sales order needs at least one line");
         }
         SalesOrder order = new SalesOrder(organizationId, locationId, orgUnitId, customerId,
                 sourceTemplateId, orderNo, occurredAt, memo);
+        order.scheduledFor = scheduledFor;
         int lineNo = 1;
         for (SalesOrderLineSpec spec : lineSpecs) {
             order.lines.add(new SalesOrderLine(order, lineNo++, spec));

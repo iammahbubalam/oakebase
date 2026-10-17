@@ -28,6 +28,7 @@ import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.sales.api.type.SalesOrderStatus;
 import com.oakebase.sales.internal.domain.DeliverySlot;
 import com.oakebase.sales.internal.domain.RecurringOrderTemplate;
+import com.oakebase.sales.internal.domain.DeliveryDates;
 import com.oakebase.sales.internal.domain.SalesOrder;
 import com.oakebase.sales.internal.domain.SalesOrderLine;
 import com.oakebase.sales.internal.domain.SalesOrderLineSpec;
@@ -46,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -164,13 +166,21 @@ public class SalesOrderService {
         LocationView where = validation.requireSellingLocation(command.locationId(), command.organizationId());
         validation.requireActiveCustomerInOrg(command.customerId(), command.organizationId());
 
+        // The day the order is for (core plan 32), judged against the day it was taken in the organization's own calendar.
+        ZoneId zone = organizations.timezoneOf(command.organizationId());
+        DeliveryDates.require(command.occurredAt().atZone(zone).toLocalDate(), command.scheduledFor());
+        // A line sent without a price takes the price in force when the goods go out: on the delivery day if one was given
+        // (as a draft prepared from a standing order does, plan 16), else at the order's date.
+        Instant pricedAt = command.scheduledFor() == null ? command.occurredAt()
+                : SalesPriceBook.momentOn(command.scheduledFor(), zone, Instant.now());
+
         List<SalesOrderLineSpec> specs = new ArrayList<>();
         for (SalesOrderLineCommand line : command.lines()) {
-            // No price sent: the customer's own price in force at the order's date, else the
+            // No price sent: the customer's own price in force at the order's date (or its delivery day), else the
             // catalog's — editable, since a price the caller sends always wins (plan 16).
             BigDecimal unitPrice = line.unitPrice() != null ? line.unitPrice()
                     : priceBook.require(command.organizationId(), command.customerId(), line.productId(),
-                            line.uomId(), command.occurredAt());
+                            line.uomId(), pricedAt);
             specs.add(lineSpec(command.organizationId(), line.productId(), line.uomId(),
                     line.quantity(), unitPrice));
         }
@@ -179,7 +189,7 @@ public class SalesOrderService {
                 : sequences.next(SequenceRef.of(command.organizationId(), "SALES_ORDER", "SO-"));
         SalesOrder order = SalesOrder.record(command.organizationId(), command.locationId(),
                 where.effectiveOrgUnitId(), command.customerId(), command.sourceTemplateId(), orderNo,
-                command.occurredAt(), command.memo(), specs);
+                command.occurredAt(), command.scheduledFor(), command.memo(), specs);
         SalesOrder saved = orders.saveAndFlush(order);
         metrics.documentPosted("sales_order");
         return saved;

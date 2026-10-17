@@ -164,7 +164,7 @@ public class QuickSaleService {
                 .toList();
         SalesOrder order = salesOrders.doCreate(new CreateSalesOrderCommand(command.organizationId(),
                 command.locationId(), customerId,
-                command.sourceTemplateId(), command.occurredAt(), command.memo(), orderLines), orderNo);
+                command.sourceTemplateId(), command.occurredAt(), null, command.memo(), orderLines), orderNo);
         order = salesOrders.doConfirm(order);
 
         List<DeliveryLineCommand> deliveryLines = order.getLines().stream()

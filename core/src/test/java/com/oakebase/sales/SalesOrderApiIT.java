@@ -487,4 +487,142 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE customer_id = ?",
                 Integer.class, customer)).isZero();
     }
+
+    // ---------------------------------------------------------------- the day an order is for (core plan 32)
+
+    private static final java.time.ZoneId DHAKA = java.time.ZoneId.of("Asia/Dhaka");
+
+    /** A hand-made order, priced or not (a null {@code unitPrice} leaves the price to the price book), for a given day or none. */
+    private MvcResult orderFor(String occurredAt, String scheduledFor, String unitPrice, String idempotencyKey) throws Exception {
+        return postJson(SALES_ORDERS, idempotencyKey, """
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"%s"%s,
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5%s}]}
+                """.formatted(organization, location, customer, occurredAt,
+                scheduledFor == null ? "" : ",\"scheduledFor\":\"" + scheduledFor + "\"",
+                product, baseUom, unitPrice == null ? "" : ",\"unitPrice\":" + unitPrice));
+    }
+
+    private long orderCount() {
+        return jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE organization_id = ?", Long.class, organization);
+    }
+
+    @Test
+    @DisplayName("an order can say which day it is for: stored, echoed, and a hand-made order has no template")
+    void storesTheDeliveryDay() throws Exception {
+        MvcResult result = orderFor("2026-09-22T09:00:00Z", "2026-09-23", "70", key());
+        assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString()).isEqualTo(201);
+        JsonNode order = body(result);
+        assertThat(order.get("scheduledFor").stringValue()).isEqualTo("2026-09-23");
+        assertThat(order.get("occurredAt").stringValue()).startsWith("2026-09-22T09:00");
+        assertThat(order.get("sourceTemplateId").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT scheduled_for::text FROM sales.sales_order WHERE id = ?::uuid", String.class,
+                order.get("id").stringValue())).isEqualTo("2026-09-23");
+    }
+
+    @Test
+    @DisplayName("left out, the order has no particular day and behaves exactly as before")
+    void noDeliveryDayIsUnchanged() throws Exception {
+        JsonNode order = body(orderFor("2026-09-22T09:00:00Z", null, "70", key()));
+        assertThat(order.get("scheduledFor").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a delivery day before the day the order is taken, or more than a year after it, is refused and nothing is written")
+    void refusesImpossibleDays() throws Exception {
+        long before = orderCount();
+        for (String day : new String[] {"2026-09-21", "2027-09-24", "2030-01-01"}) {
+            MvcResult result = orderFor("2026-09-22T09:00:00Z", day, "70", key());
+            assertThat(result.getResponse().getStatus()).as(day).isEqualTo(422);
+            assertThat(body(result).get("code").stringValue()).as(day).isEqualTo("SALES.DELIVERY_DATE_INVALID");
+        }
+        assertThat(orderCount()).as("a refused order leaves nothing behind").isEqualTo(before);
+
+        // The edges are in: the same day, and exactly 366 days after.
+        assertThat(orderFor("2026-09-22T09:00:00Z", "2026-09-22", "70", key()).getResponse().getStatus()).isEqualTo(201);
+        assertThat(orderFor("2026-09-22T09:00:00Z", "2027-09-23", "70", key()).getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("the order's day is the organization's: 18:30 UTC is already the next day in Dhaka, so the same UTC date is 'before' it")
+    void judgedInTheOrganizationsTimezone() throws Exception {
+        MvcResult result = orderFor("2026-09-22T18:30:00Z", "2026-09-22", "70", key());
+        assertThat(result.getResponse().getStatus()).isEqualTo(422);
+        assertThat(orderFor("2026-09-22T18:30:00Z", "2026-09-23", "70", key()).getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("a retried create with the same key and body makes one order; the same key with another day is a conflict")
+    void idempotentWithTheDay() throws Exception {
+        String key = key();
+        long before = orderCount();
+        JsonNode first = body(orderFor("2026-09-22T09:00:00Z", "2026-09-23", "70", key));
+        JsonNode again = body(orderFor("2026-09-22T09:00:00Z", "2026-09-23", "70", key));
+        assertThat(again.get("id").stringValue()).isEqualTo(first.get("id").stringValue());
+        assertThat(orderCount()).isEqualTo(before + 1);
+
+        MvcResult different = orderFor("2026-09-22T09:00:00Z", "2026-09-24", "70", key);
+        assertThat(different.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(different).get("code").stringValue()).isEqualTo("COMMON.IDEMPOTENCY_KEY_CONFLICT");
+    }
+
+    @Test
+    @DisplayName("two hand-made orders for one customer and day do not collide with the standing-order uniqueness")
+    void handMadeOrdersMayShareADay() throws Exception {
+        assertThat(orderFor("2026-09-22T09:00:00Z", "2026-09-23", "70", key()).getResponse().getStatus()).isEqualTo(201);
+        assertThat(orderFor("2026-09-22T10:00:00Z", "2026-09-23", "70", key()).getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("a line sent without a price takes the price in force on the delivery day, not the day the order was taken")
+    void unpricedLineIsPricedOnTheDeliveryDay() throws Exception {
+        java.time.Instant now = java.time.Instant.now();
+        java.time.LocalDate today = now.atZone(DHAKA).toLocalDate();
+        jdbc.update("""
+                INSERT INTO sales.customer_price (organization_id, customer_id, product_id, uom_id, unit_price, effective_from)
+                VALUES (?, ?, ?, ?, 85, TIMESTAMPTZ '2020-01-01 00:00:00+00'),
+                       (?, ?, ?, ?, 95, ?)
+                """, organization, customer, product, baseUom,
+                organization, customer, product, baseUom,
+                java.sql.Timestamp.from(today.plusDays(5).atStartOfDay(DHAKA).toInstant()));
+
+        assertThat(enteredPrice(orderFor(now.toString(), null, null, key())))
+                .as("no delivery day: the price at the order's date").isEqualByComparingTo("85");
+        assertThat(enteredPrice(orderFor(now.toString(), today.plusDays(2).toString(), null, key())))
+                .as("delivery before the new price starts").isEqualByComparingTo("85");
+        assertThat(enteredPrice(orderFor(now.toString(), today.plusDays(10).toString(), null, key())))
+                .as("delivery after the new price starts").isEqualByComparingTo("95");
+        assertThat(enteredPrice(orderFor(now.toString(), today.plusDays(10).toString(), "70", key())))
+                .as("a price that was sent always wins").isEqualByComparingTo("70");
+    }
+
+    /** The entered unit price of the first line of a just-created order. */
+    private java.math.BigDecimal enteredPrice(MvcResult created) throws Exception {
+        assertThat(created.getResponse().getStatus()).as(created.getResponse().getContentAsString()).isEqualTo(201);
+        return body(created).get("lines").get(0).get("enteredUnitPrice").asDecimal();
+    }
+
+    @Test
+    @DisplayName("an order for tomorrow is in tomorrow's demand and not today's; one with no day is today's")
+    void theDemandViewFollowsTheDeliveryDay() throws Exception {
+        java.time.Instant now = java.time.Instant.now();
+        java.time.LocalDate today = now.atZone(DHAKA).toLocalDate();
+        orderFor(now.toString(), today.plusDays(1).toString(), "70", key());      // 5 L, for tomorrow
+        orderFor(now.toString(), null, "70", key());                                // 5 L, for today
+
+        assertThat(drafted(today)).isEqualByComparingTo("5");
+        assertThat(drafted(today.plusDays(1))).isEqualByComparingTo("5");
+        assertThat(drafted(today.plusDays(2))).isEqualByComparingTo("0");
+    }
+
+    private java.math.BigDecimal drafted(java.time.LocalDate day) throws Exception {
+        MvcResult result = perform(get("/api/v1/sales/demand").param("organizationId", organization.toString())
+                .param("date", day.toString())).andReturn();
+        assertThat(result.getResponse().getStatus()).as(result.getResponse().getContentAsString()).isEqualTo(200);
+        for (JsonNode row : body(result).get("rows")) {
+            if (row.get("product").get("id").stringValue().equals(product.toString())) {
+                return row.get("drafted").asDecimal();
+            }
+        }
+        return java.math.BigDecimal.ZERO;
+    }
 }
