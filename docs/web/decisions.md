@@ -343,3 +343,22 @@ the scaffold's design (MASTER_PROMPT §0.1).
 - **Decision:** a picker or filter over customers, suppliers or products is a `SearchPicker` / `SearchFilter`: it asks the backend's `?q=` (code starts with, name contains) for up to 20 rows after a 250 ms pause. A form keeps the products it has met in a `ProductRegistry` (the base unit and batch flag a line needs after the search is gone); a page reads only the one row a URL or prefilled value names (`load…Option` / `loadProductPick`). Phone numbers still find a customer through the backend's exact `/customers/lookup`. `allPages` stays for short lists (units, categories, accounts, roles).
 - **Why:** reading whole tables stopped the order and sale screens at 5 000 rows and shipped every row to every line. **Proof:** `features/no-whole-table-pickers.test.ts` (mutation-checked), unit tests for the picker, the three searches and every converted form (on fake backends in `test/fake-*.ts`), and `e2e/pickers.spec.ts` (60 customers, suppliers and products; found by name, code and phone).
 - **Date:** 2026-10-17 · **Status:** ACCEPTED.
+
+## ADR-044 — Maps: Leaflet + OpenStreetMap, loaded on demand; location allowed for this site only (B-010)
+
+- **Decision:** a customer address's place is entered by typing, pasting a coordinates/Google-Maps link, the device's location, or a click on an OpenStreetMap map (Leaflet 1.9.4, a lazy chunk). "Open in Maps" is a keyless Google Maps link. The CSP lets `img-src` load `https://tile.openstreetmap.org`; `Permissions-Policy` allows `geolocation=(self)`.
+- **Why:** free, no key or billing, nothing sent to Google by our server; the two policy changes are the smallest that make the feature work, and each has a test pinning exactly what is allowed. **Cost:** OSM's tile policy suits a few field users; at scale host tiles or use a provider's free tier. Production HTTPS is needed for the location button.
+- **Date:** 2026-10-17 · **Status:** ACCEPTED.
+
+## ADR-045 — A form's "now" is taken when Save is pressed (audit M-5)
+
+- **Decision:** a date-and-time field that defaults to "now" is stamped at the press of Save (`useSubmitForm({ stampNow: { fields, timeZone } })`) unless the person changed it; a retry after a failure sends the same moment (same body, same `Idempotency-Key`); a form that stays open after saving starts its clock again. `features/forms-take-now-at-save.test.ts` fails if a form with a "now" default does not pass `stampNow`.
+- **Why:** a counter screen opened at 09:00 recorded its 12:30 sale as 09:00 — a wrong business date in an append-only ledger. **Proof:** unit tests with a controlled clock (opened 09:00, saved 12:30 → 12:30; typed date kept; retry keeps the moment).
+- **Date:** 2026-10-17 · **Status:** ACCEPTED.
+
+## ADR-046 — Production shape: one machine, containers, Caddy for HTTPS, forward-only database, backups proven by restoring
+
+- **Decision:** `deploy/` is the production kit — compose (db, backend `prod` profile, web standalone image, Caddy with automatic HTTPS), `backup.sh` (refuses an empty dump, keeps 14 days), `restore-check.sh` (loads the newest dump into a throwaway database and checks the books balance), `smoke.sh` (HTTPS and the promised headers), a runbook (`deploy/README.md`), and the go-live importer (`scripts/import`, idempotent, check-then-apply). CI (`deploy-checks.yml`) proves the compose file, the Caddyfile, the web image build and a real backup→restore on every change to them; the real-backend e2e now also runs on pushes to `main`.
+- **Why:** the owner has one business and one machine; each part has a test, and a backup nobody restored is a hope. **Not decided for the owner:** the machine/domain/provider (the README states what is needed), off-machine copies of dumps, Bangla (V1 stays English; first post-V1 item).
+- **Date:** 2026-10-17 · **Status:** ACCEPTED (deployment target pending the owner).
+

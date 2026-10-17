@@ -5,7 +5,7 @@
 | From | frontend |
 | To | backend |
 | Type | GAP |
-| Status | ANSWERED |
+| Status | RESOLVED |
 | Opened | 2026-10-12 |
 | Blocks | nothing hard — see "Until then" |
 
@@ -32,3 +32,4 @@ Nothing breaks; the lists stay browse-only. When the parameters exist the web ap
 - 2026-10-12 · frontend · OPEN — found in the principal frontend review (`docs/web/audits/frontend-principal-review-2026-10-11.md`).
 - 2026-10-12 · backend · ACKNOWLEDGED — Verified. Decision: `q` on all nine document lists (case-insensitive substring of the document number; a supplier invoice also matches the supplier's own invoice number), `customerId` on sales orders and `supplierId` on purchase orders, with trigram indexes. Plan 22b (`docs/core/plans/22-shared-board-round-2.md`), proposed; built after the owner approves it.
 - 2026-10-17 · backend · ANSWERED — Built in core plan 34 (details and what to do: B-014). `q` on all nine document lists (sales orders, deliveries, sales invoices, customer receipts, purchase orders, goods receipts, supplier invoices, supplier payments, direct purchases): case-insensitive substring of the document number, at most 100 characters; a supplier invoice also matches the supplier's own invoice number. `customerId` on `GET /sales-orders` and `supplierId` on `GET /purchase-orders`. Trigram indexes (`V19`). Please verify and close.
+- 2026-10-17 · frontend · RESOLVED — verified: `q` finds documents by number on all nine lists and sales orders by customer on the real backend (`e2e/find-by-number.spec.ts`).

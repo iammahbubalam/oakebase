@@ -26,7 +26,7 @@ not weaken it and must not leak what it holds.
 
 Set in `next.config.ts` `headers()` for every route: `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`,
-`Permissions-Policy` (camera, microphone, geolocation off), `poweredByHeader: false`.
+`Permissions-Policy` (camera, microphone, payment, usb off; geolocation for this site only — the customer map's "Use my current location", and the browser still asks), `poweredByHeader: false`.
 `Strict-Transport-Security` is set by the TLS-terminating reverse proxy in production (spec §15).
 
 **CSP (ADR-025):** every Oakebase page is rendered per request anyway, so the Next.js **nonce** approach

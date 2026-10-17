@@ -1,6 +1,6 @@
 # V1 release plan — everything left in the web, plus what the backend added on 2026-10-17
 
-Status: **PROPOSED — waiting for the owner's approval. No code until then** (CLAUDE.md: plan first, one step at a time).
+Status: **APPROVED 2026-10-17 ("go", all seven defaults) — BUILT except what only the owner can do (§12).**
 Written 2026-10-17 by the frontend. Combines four sources into one ordered list:
 
 1. **Left over** from the work already planned (G3 follow-ups, H-5, the principal review, the V1 list in `PROGRESS.md`).
@@ -126,3 +126,29 @@ Production/BOM, VAT, multi-currency, returns, reports and financial statements, 
 2. The owner has hand-checked and marked the tracker tasks DONE.
 3. A rehearsed deploy, rollback, backup restore and data import.
 4. Board: no OPEN thread addressed to `frontend`; `PROGRESS.md` and the decision log current.
+
+## 12. Completion record (2026-10-17)
+
+| Plan item | Result |
+|---|---|
+| N1–N3 sync, B-008, place names | done; persona without structure-read proves B-008; F-012 resolved |
+| N4 delivery day (B-012) | done (`e2e/delivery-day.spec.ts`) |
+| N5 demand screen (B-009) | done (`plans/W-DEM-next-day-demand.md`) |
+| N6 map pin (B-010) | done (`plans/W-MAP-customer-location.md`, ADR-044) |
+| L1–L2 product pickers, H-5 | done (ADR-043) |
+| L3 M-5 date at Save | done (ADR-045, 18 forms + 2 reverse dialogs, gate test) |
+| L4 account detail and balance | done: `/accounting/accounts/[id]` (natural-side balance, as-of day, entries); linked from the chart and the trial balance |
+| L5 opening stock | done: `/inventory/opening-stock` (a sheet; one stock-in per row, key derived from one press; half-done sheets resume) |
+| L6 home | done: tomorrow's demand card, Open in Maps on scheduled deliveries |
+| L7 printable documents | done: Print on the 7 sales/purchasing documents, letterhead, no shell on paper (`e2e/print.spec.ts`) |
+| L9 backend threads | F-009, F-011, F-013 resolved; F-010 step 1 adopted (`baseUomCode`) |
+| Plan 33 follow-ups | password policy + `IDENTITY.PASSWORD_TOO_WEAK` at the field; "Recorded by" by name where allowed |
+| P1 accessibility | axe (WCAG 2.1 A/AA) on 17 screens + a dialog with the map, a keyboard-only order entry, real defects fixed (name must contain the visible label; `<dl>` content); manual screen-reader pass remains the owner's |
+| P2 production readiness | `deploy/` kit, Dockerfile, Caddy HTTPS, backup + restore-check (tested), smoke, runbook, monitoring/log guidance, load guidance |
+| P3 go-live import | `scripts/import` (tested against a real backend: check, apply, re-apply changes nothing) |
+| P4 CI | e2e workflow now also runs on pushes to `main`; `deploy-checks.yml` added (**not yet run on GitHub — it runs on the next push**) |
+| P5 Bangla | not in V1 (D4 default); first post-V1 item |
+| P6 owner hand check | **the owner's** — the tracker's REVIEW tasks and the new screens |
+| L8 refactors (M-3/M-4/M-7) | deliberately left (D7: after V1) |
+
+What is left is not code: choose the machine and domain, run the first deploy and the restore check there, rehearse the import on a restored copy, hand-check, sign off.

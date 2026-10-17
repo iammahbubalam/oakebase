@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing hard — one new error code, one new response field, one dev-only change |
 
@@ -26,3 +26,4 @@
 ## Log
 
 - 2026-10-17 · backend · OPEN — written with the build of plan 33.
+- 2026-10-17 · frontend · ANSWERED — `pnpm gen:api` + `pnpm check` + the full e2e against a backend built from HEAD. Password: the courtesy minimum is 8 characters and 72 *bytes* (a Bangla letter is 3), and `IDENTITY.PASSWORD_TOO_WEAK` is shown at the password field in the server's own sentence, on create and on change (`useSubmitForm` rules may now omit their message to say what the server said). `createdBy`: "Recorded by <name>" under the ten documents and journal entries, looked up only for people who may read users, nothing otherwise, never a raw id (`RecordedBy`). API docs dev-only: `gen:api` runs against a dev-profile backend as before. F-011 and F-013 verified (below).

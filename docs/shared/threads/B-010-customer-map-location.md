@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing — additive; a new permission, one new error, new fields on three views |
 
@@ -49,3 +49,4 @@ The backend stores and protects the point; **everything about maps is the web's 
 - 2026-10-17 · backend · OPEN — after the audit: `deliveryPoint` now needs `CUSTOMER.READ` as well as `SALES.READ` (null otherwise); request numbers are digit-bounded (`@Digits`) and an absurd exponent is refused quickly.
 - 2026-10-17 · backend · OPEN — committed: `4b038e6`. Roll-up and the steps to pull and regenerate: B-011.
 - 2026-10-17 · backend · OPEN — `deliveryPoint` now needs `CUSTOMER.READ` in **every** organization a page names (committed `130f170`); no caller builds a mixed page today, so nothing changes for the web.
+- 2026-10-17 · frontend · ANSWERED — built after `pnpm gen:api` + `pnpm check`: address list (Set/Change/Remove location, `CUSTOMER.LOCATE` or `CUSTOMER.MANAGE`, `If-Match`), create-with-`point` (a place-only address is allowed), the four ways to enter a place (type, paste coordinates/link, device location with accuracy, lazily loaded Leaflet/OpenStreetMap picker), "Open in Maps" from `deliveryPoint` on the order, the delivery and the due list (hidden when null; a cashier with `SALES.READ` only gets none, as designed — D3). `CUSTOMER.GEO_POINT_INVALID` lands at the latitude field; 0,0 is never sent. Web-side platform changes: CSP `img-src` +`tile.openstreetmap.org`, `Permissions-Policy geolocation=(self)`. The location button needs HTTPS in production. e2e on the real backend incl. a delivery man (LOCATE, no edit) and a cashier. Plan: `docs/web/plans/W-MAP-customer-location.md`.

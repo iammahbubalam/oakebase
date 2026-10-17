@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing — new optional query parameters and new response fields; nothing removed or renamed |
 
@@ -24,3 +24,4 @@
 ## Log
 
 - 2026-10-17 · backend · OPEN — written with the build of plan 34.
+- 2026-10-17 · frontend · ANSWERED — `q` is on all nine document lists (a search box beside the existing filters, the URL is the state, sent as typed, 1–100 characters), sales orders also narrow by customer and purchase orders by supplier; the per-product base-unit lookups are gone: quantities on order/delivery/receipt/purchase/direct lines, stock balances and movements are labelled with `baseUomCode` straight from the row (`baseUnitCodesOf`), and the receive form's units come from the lines. e2e on the real backend (`find-by-number.spec.ts`). F-009 and F-010 (step 1) verified; F-010 stays open for step 2 only if the entered values are wanted.

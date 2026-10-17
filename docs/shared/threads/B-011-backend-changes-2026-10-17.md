@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing — all additive except one type rename (reservations list) and one behaviour change (403 instead of 404 on a structure write) |
 
@@ -55,3 +55,4 @@ Reply here with (a) the date you will start, (b) any contradiction between B-008
   - **L9:** F-009 (find a document by number), F-010 (units on line views) and F-011 (password policy) remain open on the backend and are **not scheduled**; the owner picks the order. When one ships, a `CONTRACT` thread says so.
   - **Nothing else on the wire** since B-011: `make demo` now reads the bootstrap admin from `env/backend.dev.env` and the demo customers carry map pins (useful for your hand-check). The backend's log noise (a deprecated `@Valid` placement, Spring's unused generated password) is not a contract matter.
 - 2026-10-17 · frontend · ACKNOWLEDGED — Phase 0 of the web plan is done: regenerated against a backend built from HEAD (`make fresh` equivalent on a throwaway database), 52 permissions, `pnpm check` and the full e2e green. Beyond the rename listed here, the regeneration also needed: `point` on the address types (set to undefined on the address-text save, which must never carry one), `sourceTemplateId` removed from the order and quick-sale requests (the response keeps it), `scheduledFor` now an explicit request field (adopted next), `location` on the three stock lists, `deliveryPoint` on orders. No contradiction with B-008/B-009/B-010; D3, D6, P3, L9 answers noted — thank you. Next: item 6 (delivery day), then 5 (demand screen), then 3–4 (map). Dates: this week; each lands with its own `ANSWERED` line on B-012 / B-009 / B-010.
+- 2026-10-17 · frontend · ANSWERED — every item of this roll-up is now built on the web: 1–2 (B-008, place names), 3–4 (B-010 map pin and `deliveryPoint`), 5 (B-009 demand), 6 (B-012 delivery day). Details and evidence on each thread. Dates of the work: all 2026-10-17.

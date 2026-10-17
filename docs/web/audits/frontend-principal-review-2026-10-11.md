@@ -272,7 +272,7 @@ verified, impact reasoned.
 | M-2 batches cache key | **FIXED** | `batchesKeys.options`. |
 | M-3 duplication | **PARTIAL** | `HubGrid` (5 hubs), `AddressFields`/`ContactFields`. Forms ↔ forms, line editors, list tables: open. |
 | M-4 fat routes | **OPEN** | Screens still compose in routes. |
-| M-5 `occurredAt` at open | **OPEN** | |
+| M-5 `occurredAt` at open | **FIXED 2026-10-17** | `useSubmitForm({ stampNow })` takes the moment at Save; a gate test fails any form with a "now" default that does not use it (ADR-045) |
 | M-6 hub gating | **FIXED** | `HubGrid` says "no access" when the user may open nothing. |
 | M-7 `as never` / string maps | **OPEN** | Statement document types are constants now (P-36); the line editor's path casts remain. |
 | M-8 component calls the API | **FIXED** | `productsKeys.conversions` + `fetchProductConversions`. |
@@ -293,5 +293,4 @@ verified, impact reasoned.
 | L-5, L-9, L-11, L-12, L-13 | **OPEN** | |
 
 Not in the review's table but raised by it and still open: opening-balance journal lines drop their customer/supplier
-tags; opening stock is one product per submit; account detail / balance screen; printable invoice and delivery
-challan; reversing a sales invoice, customer receipt, supplier invoice or payment (no backend endpoint).
+tags; (built since: opening stock sheet, account detail / balance screen, printable documents — 2026-10-17;) reversing a sales invoice, customer receipt, supplier invoice or payment (no backend endpoint).
