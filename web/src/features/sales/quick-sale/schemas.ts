@@ -188,7 +188,6 @@ export function toQuickSaleRequest(
           phone: values.newPhone.trim(),
           priceCategory: values.newPriceCategory,
         },
-    sourceTemplateId: undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
     lines: values.lines.map((line) => ({

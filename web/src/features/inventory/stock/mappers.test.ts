@@ -3,6 +3,7 @@ import { toStockBalanceRow, type StockBalanceListView } from "./mappers";
 
 const sampleBalanceView: StockBalanceListView = {
   locationId: "wh-1",
+  location: { id: "wh-1", code: "WH-1", name: "Main warehouse" },
   productId: "p-1",
   productCode: "MILK-500",
   productName: "Whole Milk 500ml",

@@ -39,6 +39,20 @@ const ROLES: Record<string, string[]> = {
     "CUSTOMER.READ",
     "SUPPLIER.READ",
   ],
+  /**
+   * The lookups a person acting at one place still needs (the catalog and the parties are the organization's), **without** any
+   * right to read the structure: B-008 says a person sees the places they act in whatever they hold there, so this persona
+   * must still find, pick and be checked against their own place.
+   */
+  LOOKUPS_NO_STRUCTURE: [
+    "ORGANIZATION.READ",
+    "CATALOG.PRODUCT_READ",
+    "CATALOG.CATEGORY_READ",
+    "CATALOG.PRICE_READ",
+    "CATALOG.UOM_READ",
+    "CUSTOMER.READ",
+    "SUPPLIER.READ",
+  ],
   STORE_MANAGER: [
     "SALES.READ",
     "SALES.SELL",
@@ -158,7 +172,7 @@ export async function buildCompany(admin: Backend): Promise<Company> {
       "counter",
       "Jamal",
       [
-        ["LOOKUPS", "ORGANIZATION", org],
+        ["LOOKUPS_NO_STRUCTURE", "ORGANIZATION", org],
         ["COUNTER", "LOCATION", ctg.id],
       ],
     ],

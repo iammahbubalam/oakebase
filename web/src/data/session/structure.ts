@@ -84,7 +84,7 @@ export async function withStructure(session: Session, organizationId: string): P
       structure: buildStructure(organizationId, await loadStructureViews(organizationId)),
     };
   } catch {
-    // Not readable (e.g. no LOCATION_READ): leave it out; `access()` answers `unknown` and the server decides (F-012).
+    // Not readable (a person whose only grants are organization-wide and unrelated to structure, B-008): leave it out; `access()` answers `unknown` and the server decides.
     return session;
   }
 }

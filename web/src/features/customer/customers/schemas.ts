@@ -209,6 +209,8 @@ export function toCustomerAddressRequest(
       postalCode: orNone(values.postalCode),
     },
     isDefault: values.isDefault,
+    // The map point has its own commands (`PUT`/`DELETE …/point`); an address text save never carries one (W-MAP adds the create-with-point path).
+    point: undefined,
   };
 }
 

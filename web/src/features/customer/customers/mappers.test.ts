@@ -49,6 +49,7 @@ const addressView: CustomerAddressView = {
     country: "BD",
   },
   isDefault: true,
+  point: null,
   version: 2,
 };
 

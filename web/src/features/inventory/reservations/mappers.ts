@@ -1,7 +1,7 @@
 import type { components } from "@/generated/schema";
 
-export type StockReservationView = components["schemas"]["StockReservationView"];
-export type ReservationStatus = StockReservationView["status"];
+export type StockReservationListView = components["schemas"]["StockReservationListView"];
+export type ReservationStatus = StockReservationListView["status"];
 
 export const RESERVATION_STATUS: Record<
   ReservationStatus,
@@ -26,7 +26,7 @@ export type ReservationRow = {
   expiresAt: string;
 };
 
-export function toReservationRow(view: StockReservationView): ReservationRow {
+export function toReservationRow(view: StockReservationListView): ReservationRow {
   return {
     id: view.id,
     productId: view.productId,

@@ -5410,6 +5410,330 @@
         }
       }
     },
+    "/api/v1/customers/{customerId}/addresses/{addressId}/point": {
+      "put": {
+        "tags": [
+          "customer"
+        ],
+        "operationId": "putCustomersByCustomerIdAddressesByAddressIdPoint",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addressId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAddressPointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddressView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was rejected — see details for the fields at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission for this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or outside the caller's scope — the two are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The record changed since it was read — fetch it and reapply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A business rule refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required on this update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure; quote the correlationId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The record is busy; retry shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "customer"
+        ],
+        "operationId": "deleteCustomersByCustomerIdAddressesByAddressIdPoint",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "addressId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAddressView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was rejected — see details for the fields at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission for this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or outside the caller's scope — the two are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The record changed since it was read — fetch it and reapply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A business rule refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "If-Match is required on this update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure; quote the correlationId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The record is busy; retry shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/categories/{id}": {
       "get": {
         "tags": [
@@ -23839,6 +24163,154 @@
         }
       }
     },
+    "/api/v1/sales/demand": {
+      "get": {
+        "tags": [
+          "sales"
+        ],
+        "operationId": "getSalesDemand",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "locationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "orgUnitId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemandResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was rejected — see details for the fields at fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks the permission for this action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or outside the caller's scope — the two are indistinguishable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with the current state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A business rule refused the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests — see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected failure; quote the correlationId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The record is busy; retry shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales-prices/suggest": {
       "get": {
         "tags": [
@@ -25851,7 +26323,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CursorPageStockReservationView"
+                  "$ref": "#/components/schemas/CursorPageStockReservationListView"
                 }
               }
             }
@@ -29137,6 +29609,27 @@
           "unitPrice"
         ]
       },
+      "DeliveryPointView": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "longitude": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      },
       "SalesOrderLineResponse": {
         "type": "object",
         "properties": {
@@ -29262,6 +29755,16 @@
           "customerName": {
             "type": "string"
           },
+          "deliveryPoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPointView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sourceTemplateId": {
             "type": [
               "string",
@@ -29315,6 +29818,7 @@
           "customerCode",
           "customerId",
           "customerName",
+          "deliveryPoint",
           "id",
           "lines",
           "locationCode",
@@ -30821,6 +31325,16 @@
           "isDefault": {
             "type": "boolean"
           },
+          "point": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeoPointView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "integer",
             "format": "int64"
@@ -30832,7 +31346,99 @@
           "customerId",
           "id",
           "isDefault",
+          "point",
           "version"
+        ]
+      },
+      "GeoPointView": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "longitude": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "DEVICE",
+              "MAP",
+              "LINK"
+            ]
+          },
+          "accuracyMeters": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "setAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "setBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "accuracyMeters",
+          "latitude",
+          "longitude",
+          "setAt",
+          "setBy",
+          "source"
+        ]
+      },
+      "SetAddressPointRequest": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "longitude": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "DEVICE",
+              "MAP",
+              "LINK"
+            ]
+          },
+          "accuracyMeters": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "source"
         ]
       },
       "UpdateCategoryRequest": {
@@ -32245,13 +32851,13 @@
             "type": "string",
             "format": "uuid"
           },
-          "sourceTemplateId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "occurredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "scheduledFor": {
+            "type": "string",
+            "format": "date"
           },
           "memo": {
             "type": "string",
@@ -32379,10 +32985,6 @@
           },
           "newCustomer": {
             "$ref": "#/components/schemas/NewCustomerRequest"
-          },
-          "sourceTemplateId": {
-            "type": "string",
-            "format": "uuid"
           },
           "occurredAt": {
             "type": "string",
@@ -32641,6 +33243,16 @@
           "customerName": {
             "type": "string"
           },
+          "deliveryPoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPointView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "salesOrderId": {
             "type": "string",
             "format": "uuid"
@@ -32691,6 +33303,7 @@
           "customerId",
           "customerName",
           "deliveryNo",
+          "deliveryPoint",
           "id",
           "invoiceStatus",
           "lines",
@@ -35028,6 +35641,9 @@
           },
           "isDefault": {
             "type": "boolean"
+          },
+          "point": {
+            "$ref": "#/components/schemas/SetAddressPointRequest"
           }
         },
         "required": [
@@ -35592,6 +36208,209 @@
           "nextCursor"
         ]
       },
+      "DemandResponse": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            }
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Total"
+            }
+          },
+          "preparable": {
+            "$ref": "#/components/schemas/Preparable"
+          }
+        },
+        "required": [
+          "date",
+          "generatedAt",
+          "organizationId",
+          "preparable",
+          "rows",
+          "totals"
+        ]
+      },
+      "Preparable": {
+        "type": "object",
+        "properties": {
+          "templateCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "templateCount"
+        ]
+      },
+      "ProductSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "id",
+          "name"
+        ]
+      },
+      "Row": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/LocationRef"
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductSummary"
+          },
+          "baseUom": {
+            "$ref": "#/components/schemas/UomSummary"
+          },
+          "subscription": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "drafted": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "committed": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "needsStock": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "available": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "shortfall": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "required": [
+          "available",
+          "baseUom",
+          "committed",
+          "drafted",
+          "location",
+          "needsStock",
+          "product",
+          "shortfall",
+          "subscription"
+        ]
+      },
+      "Total": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductSummary"
+          },
+          "baseUom": {
+            "$ref": "#/components/schemas/UomSummary"
+          },
+          "subscription": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "drafted": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "committed": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "needsStock": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          },
+          "shortfall": {
+            "type": "string",
+            "format": "decimal",
+            "example": "375.0000",
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$"
+          }
+        },
+        "required": [
+          "baseUom",
+          "committed",
+          "drafted",
+          "needsStock",
+          "product",
+          "shortfall",
+          "subscription"
+        ]
+      },
+      "UomSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "id",
+          "name"
+        ]
+      },
       "PriceSuggestionResponse": {
         "type": "object",
         "properties": {
@@ -35715,6 +36534,16 @@
           "customerName": {
             "type": "string"
           },
+          "deliveryPoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryPointView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "locationId": {
             "type": "string",
             "format": "uuid"
@@ -35765,6 +36594,7 @@
           "customerId",
           "customerName",
           "date",
+          "deliveryPoint",
           "lines",
           "locationCode",
           "locationId",
@@ -36137,13 +36967,13 @@
           "nextCursor"
         ]
       },
-      "CursorPageStockReservationView": {
+      "CursorPageStockReservationListView": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StockReservationView"
+              "$ref": "#/components/schemas/StockReservationListView"
             }
           },
           "nextCursor": {
@@ -36158,7 +36988,7 @@
           "nextCursor"
         ]
       },
-      "StockReservationView": {
+      "StockReservationListView": {
         "type": "object",
         "properties": {
           "id": {
@@ -36168,6 +36998,9 @@
           "locationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationRef"
           },
           "productId": {
             "type": "string",
@@ -36231,6 +37064,7 @@
           "batchId",
           "expiresAt",
           "id",
+          "location",
           "locationId",
           "productId",
           "quantity",
@@ -36274,6 +37108,9 @@
           "locationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationRef"
           },
           "orgUnitId": {
             "type": [
@@ -36383,6 +37220,7 @@
           "createdAt",
           "createdBy",
           "id",
+          "location",
           "locationId",
           "movementType",
           "occurredAt",
@@ -36493,6 +37331,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "location": {
+            "$ref": "#/components/schemas/LocationRef"
+          },
           "productId": {
             "type": "string",
             "format": "uuid"
@@ -36545,6 +37386,7 @@
         "required": [
           "avgUnitCost",
           "batchId",
+          "location",
           "locationId",
           "productCode",
           "productId",

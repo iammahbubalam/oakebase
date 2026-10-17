@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { RESERVATION_FILTERS } from "./schemas";
-import { RESERVATION_STATUS, toReservationRow, type StockReservationView } from "./mappers";
+import { RESERVATION_STATUS, toReservationRow, type StockReservationListView } from "./mappers";
 import { parseSearchParams } from "@/lib/url/search-params";
 
-const view: StockReservationView = {
+const view: StockReservationListView = {
   id: "r-1",
   locationId: "w-1",
+  location: { id: "w-1", code: "W-1", name: "Main warehouse" },
   productId: "p-1",
   batchId: null,
   quantity: "10.000000",

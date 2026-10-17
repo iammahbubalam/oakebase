@@ -156,8 +156,8 @@ export function toCreateSalesOrderRequest(
     organizationId,
     locationId: values.locationId,
     customerId: values.customerId,
-    sourceTemplateId: undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
+    scheduledFor: undefined,
     memo: values.memo?.trim() || undefined,
     lines: values.lines.map((line) => ({
       productId: line.productId,

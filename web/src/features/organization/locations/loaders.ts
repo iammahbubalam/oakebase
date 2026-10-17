@@ -38,9 +38,11 @@ export async function loadLocationsScreen(
 
 /**
  * The places for a "which place" select on a document form: the two keys (permitted ∧ able, disabled-with-reason when not able).
- * The abilities come from the structure read; a person who holds roles only at places cannot read it (F-012), so then the places
- * come from the stock picker instead (`GET /inventory/locations`: every place that holds stock which the person may see), with no
- * ability information — the server still refuses a place that cannot do the thing, and the form shows that on the place field.
+ * The abilities come from the structure read, which follows a person's grants of any permission at a place (B-008: a person who acts
+ * only at one shop reads that shop). Someone whose grants are all organization-wide and unrelated to structure reads no place at
+ * all, so then the places come from the stock picker instead (`GET /inventory/locations`: every place that holds stock which the
+ * person may see), with no ability information — the server still refuses a place that cannot do the thing, and the form shows
+ * that on the place field.
  */
 export async function loadPlaceChoices(
   organizationId: string,

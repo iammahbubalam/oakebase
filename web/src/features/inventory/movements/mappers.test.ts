@@ -4,6 +4,7 @@ import { orgUnitLabel, toMovementRow, type StockMovementListView } from "./mappe
 const sampleMovementView: StockMovementListView = {
   id: "mov-1",
   locationId: "wh-1",
+  location: { id: "wh-1", code: "WH-1", name: "Main warehouse" },
   orgUnitId: null,
   productId: "p-1",
   productCode: "MILK-500",

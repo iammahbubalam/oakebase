@@ -53,7 +53,7 @@ describe("loadPlaceChoices", () => {
     expect(GET).not.toHaveBeenCalled();
   });
 
-  it("when the structure cannot be read (F-012), the stock picker's places stand in — only those the person may use", async () => {
+  it("when no place can be read (organization-wide grants only, B-008), the stock picker's places stand in — only those the person may use", async () => {
     structure.mockRejectedValue(new Error("403"));
     GET.mockResolvedValue(
       ok([

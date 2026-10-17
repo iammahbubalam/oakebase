@@ -324,6 +324,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/customers/{customerId}/addresses/{addressId}/point": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations["putCustomersByCustomerIdAddressesByAddressIdPoint"];
+    post?: never;
+    delete: operations["deleteCustomersByCustomerIdAddressesByAddressIdPoint"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/categories/{id}": {
     parameters: {
       query?: never;
@@ -1924,6 +1940,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/sales/demand": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getSalesDemand"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/sales-prices/suggest": {
     parameters: {
       query?: never;
@@ -2737,6 +2769,18 @@ export interface components {
        */
       unitPrice: string;
     };
+    DeliveryPointView: {
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      latitude: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      longitude: string;
+    };
     SalesOrderLineResponse: {
       /** Format: uuid */
       id: string;
@@ -2794,6 +2838,7 @@ export interface components {
       customerId: string;
       customerCode: string;
       customerName: string;
+      deliveryPoint: components["schemas"]["DeliveryPointView"] | null;
       /** Format: uuid */
       sourceTemplateId: string | null;
       /** Format: date */
@@ -3232,8 +3277,51 @@ export interface components {
       addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
       address: components["schemas"]["Address"];
       isDefault: boolean;
+      point: components["schemas"]["GeoPointView"] | null;
       /** Format: int64 */
       version: number;
+    };
+    GeoPointView: {
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      latitude: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      longitude: string;
+      /** @enum {string} */
+      source: "MANUAL" | "DEVICE" | "MAP" | "LINK";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      accuracyMeters: string | null;
+      /** Format: date-time */
+      setAt: string;
+      /** Format: uuid */
+      setBy: string | null;
+    };
+    SetAddressPointRequest: {
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      latitude: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      longitude: string;
+      /** @enum {string} */
+      source: "MANUAL" | "DEVICE" | "MAP" | "LINK";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      accuracyMeters?: string;
     };
     UpdateCategoryRequest: {
       name: string;
@@ -3721,10 +3809,10 @@ export interface components {
       locationId: string;
       /** Format: uuid */
       customerId: string;
-      /** Format: uuid */
-      sourceTemplateId?: string;
       /** Format: date-time */
       occurredAt: string;
+      /** Format: date */
+      scheduledFor?: string;
       memo?: string;
       lines: components["schemas"]["SalesOrderLineItemRequest"][];
     };
@@ -3774,8 +3862,6 @@ export interface components {
       /** Format: uuid */
       customerId?: string;
       newCustomer?: components["schemas"]["NewCustomerRequest"];
-      /** Format: uuid */
-      sourceTemplateId?: string;
       /** Format: date-time */
       occurredAt: string;
       memo?: string;
@@ -3868,6 +3954,7 @@ export interface components {
       customerId: string;
       customerCode: string;
       customerName: string;
+      deliveryPoint: components["schemas"]["DeliveryPointView"] | null;
       /** Format: uuid */
       salesOrderId: string;
       deliveryNo: string;
@@ -4697,6 +4784,7 @@ export interface components {
       addressType: "BILLING" | "SHIPPING" | "REGISTERED" | "OTHER";
       address?: components["schemas"]["Address"];
       isDefault?: boolean;
+      point?: components["schemas"]["SetAddressPointRequest"];
     };
     RecordCustomerReceiptRequest: {
       /** Format: uuid */
@@ -4879,6 +4967,97 @@ export interface components {
       items: components["schemas"]["StockCountView"][];
       nextCursor: string | null;
     };
+    DemandResponse: {
+      /** Format: date */
+      date: string;
+      /** Format: uuid */
+      organizationId: string;
+      /** Format: date-time */
+      generatedAt: string;
+      rows: components["schemas"]["Row"][];
+      totals: components["schemas"]["Total"][];
+      preparable: components["schemas"]["Preparable"];
+    };
+    Preparable: {
+      /** Format: int32 */
+      templateCount: number;
+    };
+    ProductSummary: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
+    Row: {
+      location: components["schemas"]["LocationRef"];
+      product: components["schemas"]["ProductSummary"];
+      baseUom: components["schemas"]["UomSummary"];
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      subscription: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      drafted: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      committed: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      needsStock: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      available: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      shortfall: string;
+    };
+    Total: {
+      product: components["schemas"]["ProductSummary"];
+      baseUom: components["schemas"]["UomSummary"];
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      subscription: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      drafted: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      committed: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      needsStock: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      shortfall: string;
+    };
+    UomSummary: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
     PriceSuggestionResponse: {
       /**
        * Format: decimal
@@ -4911,6 +5090,7 @@ export interface components {
       customerId: string;
       customerCode: string;
       customerName: string;
+      deliveryPoint: components["schemas"]["DeliveryPointView"] | null;
       /** Format: uuid */
       locationId: string;
       locationCode: string;
@@ -5032,15 +5212,16 @@ export interface components {
       items: components["schemas"]["JournalEntryView"][];
       nextCursor: string | null;
     };
-    CursorPageStockReservationView: {
-      items: components["schemas"]["StockReservationView"][];
+    CursorPageStockReservationListView: {
+      items: components["schemas"]["StockReservationListView"][];
       nextCursor: string | null;
     };
-    StockReservationView: {
+    StockReservationListView: {
       /** Format: uuid */
       id: string;
       /** Format: uuid */
       locationId: string;
+      location: components["schemas"]["LocationRef"];
       /** Format: uuid */
       productId: string;
       /** Format: uuid */
@@ -5081,6 +5262,7 @@ export interface components {
       id: string;
       /** Format: uuid */
       locationId: string;
+      location: components["schemas"]["LocationRef"];
       /** Format: uuid */
       orgUnitId: string | null;
       /** Format: uuid */
@@ -5151,6 +5333,7 @@ export interface components {
     StockBalanceListView: {
       /** Format: uuid */
       locationId: string;
+      location: components["schemas"]["LocationRef"];
       /** Format: uuid */
       productId: string;
       productCode: string;
@@ -9642,6 +9825,258 @@ export interface operations {
       };
       /** @description A business rule refused the request. */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  putCustomersByCustomerIdAddressesByAddressIdPoint: {
+    parameters: {
+      query?: never;
+      header: {
+        "If-Match": string;
+      };
+      path: {
+        customerId: string;
+        addressId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetAddressPointRequest"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerAddressView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  deleteCustomersByCustomerIdAddressesByAddressIdPoint: {
+    parameters: {
+      query?: never;
+      header: {
+        "If-Match": string;
+      };
+      path: {
+        customerId: string;
+        addressId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerAddressView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record changed since it was read — fetch it and reapply. */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description If-Match is required on this update. */
+      428: {
         headers: {
           [name: string]: unknown;
         };
@@ -24278,6 +24713,112 @@ export interface operations {
       };
     };
   };
+  getSalesDemand: {
+    parameters: {
+      query: {
+        organizationId: string;
+        date: string;
+        locationId?: string;
+        orgUnitId?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemandResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
   getSalesPricesSuggest: {
     parameters: {
       query: {
@@ -25856,7 +26397,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["CursorPageStockReservationView"];
+          "application/json": components["schemas"]["CursorPageStockReservationListView"];
         };
       };
       /** @description The request was rejected — see details for the fields at fault. */

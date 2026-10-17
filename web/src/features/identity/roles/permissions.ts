@@ -126,6 +126,12 @@ export const MODULE_PERMISSIONS: ModulePermissionGroup[] = [
         description:
           "Create, edit and archive customers, advance pipeline stage, manage addresses, contacts, and log interactions.",
       },
+      {
+        code: Permission.CUSTOMER_LOCATE,
+        action: "Set customer map locations",
+        description:
+          "Set or clear the map location of an existing customer address, for a delivery man or field rep who may not edit customers. Used together with View customers.",
+      },
     ],
   },
   {

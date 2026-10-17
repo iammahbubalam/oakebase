@@ -141,13 +141,15 @@ button is written in the feature's `policies.ts` after reading the service.
 | POST | `/api/v1/products/{productId}/conversions` | `postProductsByProductIdConversions` | 201 | `UomConversionView` | CATALOG.PRODUCT_MANAGE @ organization | optional | — |
 | DELETE | `/api/v1/products/{productId}/conversions/{conversionId}` | `deleteProductsByProductIdConversionsByConversionId` | 204 | `—` | CATALOG.PRODUCT_MANAGE @ organization | — | — |
 
-### customer — customers, addresses, contacts, interactions (23)
+### customer — customers, addresses, contacts, interactions (25)
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/customers/{customerId}/addresses` | `getCustomersByCustomerIdAddresses` | 200 | `array of CustomerAddressView` | CUSTOMER.READ (filters) @ organization | — | — |
 | POST | `/api/v1/customers/{customerId}/addresses` | `postCustomersByCustomerIdAddresses` | 201 | `CustomerAddressView` | CUSTOMER.MANAGE @ organization | optional | — |
 | PUT | `/api/v1/customers/{customerId}/addresses/{addressId}` | `putCustomersByCustomerIdAddressesByAddressId` | 200 | `CustomerAddressView` | CUSTOMER.MANAGE @ organization | — | **required** |
+| PUT | `/api/v1/customers/{customerId}/addresses/{addressId}/point` | `putCustomersByCustomerIdAddressesByAddressIdPoint` | 200 | `CustomerAddressView` | CUSTOMER.LOCATE @ organization | — | **required** |
+| DELETE | `/api/v1/customers/{customerId}/addresses/{addressId}/point` | `deleteCustomersByCustomerIdAddressesByAddressIdPoint` | 200 | `CustomerAddressView` | CUSTOMER.LOCATE @ organization | — | **required** |
 | DELETE | `/api/v1/customers/{customerId}/addresses/{addressId}` | `deleteCustomersByCustomerIdAddressesByAddressId` | 204 | `—` | CUSTOMER.MANAGE @ organization | — | — |
 | GET | `/api/v1/customers/{customerId}/contacts` | `getCustomersByCustomerIdContacts` | 200 | `array of CustomerContactView` | CUSTOMER.READ (filters) @ organization | — | — |
 | POST | `/api/v1/customers/{customerId}/contacts` | `postCustomersByCustomerIdContacts` | 201 | `CustomerContactView` | CUSTOMER.MANAGE @ organization | optional | — |
@@ -205,7 +207,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/inventory/availability?organizationId*&productId*` | `getInventoryAvailability` | 200 | `array of StockAvailabilityView` | signed in | — | — |
 | GET | `/api/v1/inventory/locations/{locationId}/settings` | `getInventoryLocationsByLocationIdSettings` | 200 | `LocationSettingView` | INVENTORY.READ (filters) | — | — |
 | PUT | `/api/v1/inventory/locations/{locationId}/settings` | `putInventoryLocationsByLocationIdSettings` | 200 | `LocationSettingView` | INVENTORY.SETTINGS_MANAGE | — | **required** |
-| GET | `/api/v1/inventory/reservations?locationId*&productId&status&cursor&limit` | `getInventoryReservations` | 200 | `CursorPageStockReservationView` | INVENTORY.READ (filters) | — | — |
+| GET | `/api/v1/inventory/reservations?locationId*&productId&status&cursor&limit` | `getInventoryReservations` | 200 | `CursorPageStockReservationListView` | INVENTORY.READ (filters) | — | — |
 | POST | `/api/v1/stock-counts` | `postStockCounts` | 200 | `StockCountView` | INVENTORY.ADJUST, INVENTORY.COUNT | **required** | — |
 | PUT | `/api/v1/stock-counts/{id}/lines` | `putStockCountsByIdLines` | 200 | `StockCountView` | INVENTORY.COUNT | — | **required** |
 | POST | `/api/v1/stock-counts/{id}/post` | `postStockCountsByIdPost` | 200 | `StockCountView` | INVENTORY.ADJUST, INVENTORY.COUNT | **required** | — |
@@ -245,7 +247,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/supplier-payments/{id}` | `getSupplierPaymentsById` | 200 | `SupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` | `getSuppliersBySupplierIdStatement` | 200 | `array of SupplierStatementLineResponse` | PURCHASING.READ @ organization | — | — |
 
-### sales — order → delivery → invoice → receipt, quick sale, templates, prices (31)
+### sales — order → delivery → invoice → receipt, quick sale, templates, prices (32)
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
@@ -260,6 +262,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | POST | `/api/v1/deliveries/{id}/reverse` | `postDeliveriesByIdReverse` | 201 | `DeliveryResponse` | SALES.SELL | **required** | — |
 | GET | `/api/v1/deliveries?organizationId*&locationId&orgUnitId&customerId&salesOrderId&from&to&invoiceStatus&cursor&limit` | `getDeliveries` | 200 | `CursorPageDeliveryResponse` | signed in | — | — |
 | GET | `/api/v1/deliveries/{id}` | `getDeliveriesById` | 200 | `DeliveryResponse` | SALES.READ (filters) | — | — |
+| GET | `/api/v1/sales/demand?organizationId*&date*&locationId&orgUnitId` | `getSalesDemand` | 200 | `DemandResponse` | signed in | — | — |
 | POST | `/api/v1/sales-orders/quick-sale` | `postSalesOrdersQuickSale` | 201 | `QuickSaleResponse` | SALES.READ, SALES.RECEIVE, SALES.SELL | **required** | — |
 | POST | `/api/v1/recurring-order-templates` | `postRecurringOrderTemplates` | 201 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES | optional | — |
 | PUT | `/api/v1/recurring-order-templates/{id}` | `putRecurringOrderTemplatesById` | 200 | `RecurringOrderTemplateResponse` | SALES.MANAGE_TEMPLATES | — | **required** |

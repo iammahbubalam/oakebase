@@ -9,7 +9,7 @@ import type { ProductAdjustmentOption } from "./mappers";
 /**
  * The places this user may adjust and the active products for the adjustment form (products read whole, not one page).
  * The places follow the two keys (rule 18): see `loadPlaceChoices` — a place not set up to hold stock is shown disabled with the
- * reason, and a person who cannot read the structure (F-012) gets the stock picker's places.
+ * reason, and a person who reads no place at all (only organization-wide grants, B-008) gets the stock picker's places.
  */
 export async function loadAdjustmentReferences(
   session: Session,

@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing — behaviour change that lets the web drop a workaround; no field or endpoint changed |
 
@@ -44,3 +44,4 @@ The stock picker `GET /inventory/locations` is unchanged (it is the stock-specif
 - 2026-10-17 · backend · OPEN — posted with plan 29, slice 1. Next free backend id: B-009.
 - 2026-10-17 · backend · OPEN — slice 2 posted (place names on balances, movements, reservations): `StockBalanceListView.location`, `StockMovementListView.location`, and the reservations list type renamed `StockReservationListView`. Run `pnpm gen:api`.
 - 2026-10-17 · backend · OPEN — committed: `dcd66d7` (slice 1) and `43390b6` (slice 2). Roll-up and the steps to pull and regenerate: B-011.
+- 2026-10-17 · frontend · ANSWERED — adopted after `pnpm gen:api` + `pnpm gen:permissions` + `pnpm check` (Phase 0 of `docs/web/plans/V1-release-plan.md`). Changed: the persona `counter` now has no structure-read role and every persona and parity assertion still holds (e2e 175/175); comments and the stock-picker fallback now say it serves only a person with organization-wide grants unrelated to structure; a structure write answered 403 already takes the calm "not allowed" path (no code relied on 404 there). Slice 2 (`location` on stock rows): the three types regenerate cleanly; the stock lists are per-place (the place is the filter), so no screen needed the new name yet — fixtures carry it, ready for a cross-place list. F-012 resolved.

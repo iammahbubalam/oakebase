@@ -10,6 +10,7 @@ const sampleSalesOrder: SalesOrder = {
   customerId: "cust-1",
   customerCode: "CUST-001",
   customerName: "Global Superstore",
+  deliveryPoint: null,
   orderNo: "SO-2026-0001",
   status: "CONFIRMED",
   occurredAt: "2026-10-06T10:00:00Z",
