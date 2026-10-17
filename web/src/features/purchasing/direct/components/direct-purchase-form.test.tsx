@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fakeSuppliersGet } from "@test/fake-suppliers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DirectPurchaseForm } from "./direct-purchase-form.client";
 
@@ -15,7 +16,9 @@ vi.mock("@/data/api/browser", async () => {
     api: {
       POST: (...a: unknown[]) => POST(...a),
       // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
-      GET: () => Promise.resolve({ data: [], response: new Response(null, { status: 200 }) }),
+      GET: (...a: unknown[]) =>
+        fakeSuppliersGet(a[0], a[1]) ??
+        Promise.resolve({ data: [], response: new Response(null, { status: 200 }) }),
     },
     unwrap: dataOrThrow,
   };
@@ -30,10 +33,6 @@ const props = {
   timeZone: "Asia/Dhaka",
   currency: "BDT",
   places: [{ id: "w-1", label: "Main store (MAIN)" }],
-  suppliers: [
-    { id: "s-1", name: "Farmer Cart" },
-    { id: "s-2", name: "Village Dairy" },
-  ],
   units: [
     { id: "u-l", code: "L" },
     { id: "u-kg", code: "kg" },
@@ -52,8 +51,13 @@ function fillLine(n: number, product: string, quantity: string, cost: string) {
   fireEvent.change(within(row(n)).getByLabelText("Quantity"), { target: { value: quantity } });
   fireEvent.change(within(row(n)).getByLabelText("Unit cost"), { target: { value: cost } });
 }
-const chooseSupplier = () =>
-  fireEvent.change(screen.getByRole("combobox", { name: /^Supplier/ }), { target: { value: "Farmer Cart" } });
+/** Type the supplier's name and move on: the form must hold the supplier that text names (found by the server). */
+async function chooseSupplier() {
+  const box = screen.getByRole("combobox", { name: /^Supplier/ }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: "Farmer Cart" } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/\(.+\)$/));
+}
 const renderForm = () =>
   render(
     <QueryClientProvider client={testQueryClient()}>
@@ -110,7 +114,7 @@ describe("DirectPurchaseForm", () => {
   it("records with each product's unit, full-scale numbers, batch details only where tracked, and an Idempotency-Key", async () => {
     POST.mockResolvedValue(ok({ id: "dp-9" }));
     renderForm();
-    chooseSupplier();
+    await chooseSupplier();
     fillLine(1, "MILK-1L", "20", "42.5");
     fireEvent.change(within(row(1)).getByLabelText("Batch number"), { target: { value: "LOT-77" } });
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
@@ -124,7 +128,7 @@ describe("DirectPurchaseForm", () => {
     expect(init.body).toMatchObject({
       organizationId: "org-1",
       locationId: "w-1",
-      supplierId: "s-1",
+      supplierId: "s-3",
     });
     expect(init.body.lines).toEqual([
       {
@@ -153,7 +157,7 @@ describe("DirectPurchaseForm", () => {
   it("a batch number typed on a tracked product and abandoned by changing the product is never sent", async () => {
     POST.mockResolvedValue(ok({ id: "dp-9" }));
     renderForm();
-    chooseSupplier();
+    await chooseSupplier();
     fillLine(1, "MILK-1L", "1", "5");
     fireEvent.change(within(row(1)).getByLabelText("Batch number"), { target: { value: "LOT-OLD" } });
     fillLine(1, "SALT-1", "1", "5");
@@ -179,7 +183,7 @@ describe("DirectPurchaseForm", () => {
       }),
     );
     renderForm();
-    chooseSupplier();
+    await chooseSupplier();
     fillLine(1, "SALT-1", "10", "3");
     fireEvent.click(screen.getByRole("button", { name: "Record direct purchase" }));
     expect(await screen.findByText(/supplier is archived or no longer exists/i)).toBeTruthy();
@@ -191,7 +195,7 @@ describe("DirectPurchaseForm", () => {
     let finish!: (value: unknown) => void;
     POST.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     renderForm();
-    chooseSupplier();
+    await chooseSupplier();
     fillLine(1, "SALT-1", "1", "3");
     const button = screen.getByRole("button", { name: "Record direct purchase" });
     fireEvent.click(button);

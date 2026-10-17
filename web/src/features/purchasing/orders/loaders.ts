@@ -1,7 +1,6 @@
 import "server-only";
 import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
-import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
@@ -68,12 +67,8 @@ export async function loadPurchaseOrderDetail(
   return { ...toPurchaseOrderDetail(view), baseUnits };
 }
 
-/** What the new-order form offers: every active supplier and active product, read whole. */
+/** What the new-order form offers: active products and every unit read whole (suppliers are searched as typed). */
 export async function loadPurchaseOrderReferences(organizationId: string) {
-  const [suppliers, products, units] = await Promise.all([
-    loadSupplierOptions(organizationId),
-    loadProductOptions(organizationId),
-    loadUnitOptions(),
-  ]);
-  return { suppliers, products, units };
+  const [products, units] = await Promise.all([loadProductOptions(organizationId), loadUnitOptions()]);
+  return { products, units };
 }

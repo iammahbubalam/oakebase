@@ -71,6 +71,20 @@ public interface OrgUnitRepository extends JpaRepository<OrgUnit, UUID> {
             """, nativeQuery = true)
     List<UUID> ancestorsOf(@Param("id") UUID id);
 
+    /**
+     * Each of these org units and all of its ancestors, as one distinct set - the chain above a set of places,
+     * for the visibility rule (core plan 29). Depth-capped like every recursive read here.
+     */
+    @Query(value = """
+            WITH RECURSIVE up(id, parent_id, depth) AS (
+                SELECT u.id, u.parent_org_unit_id, 0 FROM organization.org_unit u WHERE u.id IN (:ids)
+                UNION
+                SELECT p.id, p.parent_org_unit_id, up.depth + 1
+                FROM organization.org_unit p JOIN up ON p.id = up.parent_id WHERE up.depth < 32)
+            SELECT DISTINCT id FROM up
+            """, nativeQuery = true)
+    List<UUID> chainOfAny(@Param("ids") Collection<UUID> ids);
+
     interface DepthRow {
         UUID getId();
 

@@ -6,3 +6,4 @@ export {
   supplierContactFormDefaults,
   supplierFormDefaults,
 } from "./suppliers/schemas";
+export { searchSuppliers, supplierSearchKey } from "./suppliers/search";

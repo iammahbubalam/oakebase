@@ -1,3 +1,4 @@
+import type { PickerOption } from "@/components/patterns/option-picker.client";
 import type { LifecycleStatus } from "@/domain/lifecycle-status";
 import type { components } from "@/generated/schema";
 
@@ -174,4 +175,9 @@ export function toSupplierContactRow(view: SupplierContactView): SupplierContact
     primary: view.primary,
     version: view.version,
   };
+}
+
+/** A supplier as a picker offers it: `Name (CODE)`; the code also selects it when typed whole. */
+export function toSupplierOption(supplier: Pick<SupplierView, "id" | "code" | "name">): PickerOption {
+  return { id: supplier.id, label: `${supplier.name} (${supplier.code})`, keys: [supplier.code] };
 }

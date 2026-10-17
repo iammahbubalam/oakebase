@@ -86,6 +86,17 @@ public record CurrentUser(
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /**
+     * The scopes at which this caller holds <em>any</em> permission at all - "where does this person act?".
+     * What a place's visibility is built on (core plan 29): you can see the places you can act in, whatever
+     * the permission is. Pure, like {@link #scopesHolding}; the super-admin bypass is the caller's to apply.
+     */
+    public Set<ScopeRef> scopesOfAnyGrant() {
+        return grants.stream()
+                .map(Grant::scope)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     /** Every distinct permission code held, in any scope. Used by {@code /me} to drive the UI. */
     public Set<String> permissionCodes() {
         // An explicit lambda rather than Grant::permissionCode. The method reference makes the

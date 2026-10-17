@@ -1,3 +1,5 @@
+import { loadSupplierOption } from "@/features/supplier/server";
+import { isUuid } from "@/lib/url/ids";
 import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
@@ -29,10 +31,17 @@ export default async function NewDirectPurchaseRoute({
     return <NoPermission what="recording direct purchases" />;
   }
 
-  const references = await attempt(() => loadDirectPurchaseReferences(organization.id));
-  if (!references.ok) return <ErrorState error={references.error} />;
-  const { suppliers, products, units } = references.data;
   const pick = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
+  const supplierId =
+    pick(query.supplierId) && isUuid(pick(query.supplierId)!) ? pick(query.supplierId) : undefined;
+  const [references, defaultSupplier] = await Promise.all([
+    attempt(() => loadDirectPurchaseReferences(organization.id)),
+    attempt(() =>
+      supplierId ? loadSupplierOption(organization.id, supplierId) : Promise.resolve(undefined),
+    ),
+  ]);
+  if (!references.ok) return <ErrorState error={references.error} />;
+  const { products, units } = references.data;
 
   // Two keys (rule 18): only places the person may buy into; a place not set up to receive stays, disabled with the reason.
   const places = await loadPlaceChoices(organization.id, {
@@ -60,11 +69,10 @@ export default async function NewDirectPurchaseRoute({
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
         places={places}
-        suppliers={suppliers}
         products={products}
         units={units}
         defaultLocationId={pick(query.locationId)}
-        defaultSupplierId={pick(query.supplierId)}
+        defaultSupplier={defaultSupplier.ok ? defaultSupplier.data : undefined}
       />
     </div>
   );

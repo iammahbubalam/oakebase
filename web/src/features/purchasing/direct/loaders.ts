@@ -2,7 +2,6 @@ import "server-only";
 import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
 import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
-import { loadSupplierOptions } from "@/features/supplier/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
@@ -89,12 +88,8 @@ export async function loadDirectPurchaseDetail(
   return { ...toDirectPurchaseDetail(view), baseUnits };
 }
 
-/** What the new-document form offers: every supplier and product, read whole. */
+/** What the new-document form offers: products and units read whole (suppliers are searched as typed). */
 export async function loadDirectPurchaseReferences(organizationId: string) {
-  const [suppliers, products, units] = await Promise.all([
-    loadSupplierOptions(organizationId),
-    loadProductOptions(organizationId),
-    loadUnitOptions(),
-  ]);
-  return { suppliers, products, units };
+  const [products, units] = await Promise.all([loadProductOptions(organizationId), loadUnitOptions()]);
+  return { products, units };
 }

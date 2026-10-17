@@ -1,7 +1,7 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
-import { ApiError } from "@/data/api/errors";
-import { allPages } from "@/data/api/all-pages";
+import type { PickerOption } from "@/components/patterns/option-picker.client";
+import { ApiError, isApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -10,6 +10,7 @@ import {
   toSupplierAddressRow,
   toSupplierContactRow,
   toSupplierDetail,
+  toSupplierOption,
   toSupplierRow,
   type SupplierAddressRow,
   type SupplierContactRow,
@@ -69,25 +70,22 @@ export async function loadSupplierContacts(supplierId: string): Promise<Supplier
   return contacts.map(toSupplierContactRow);
 }
 
-/** Active suppliers for a picker (a new document is never raised against an archived one), read whole. */
-export async function loadSupplierOptions(organizationId: string): Promise<{ id: string; name: string }[]> {
-  const suppliers = await allPages((cursor) =>
-    serverApi.GET("/api/v1/suppliers", { params: { query: { organizationId, cursor, limit: 200 } } }),
-  );
-  return suppliers
-    .filter((supplier) => supplier.status === "ACTIVE")
-    .map((supplier) => ({ id: supplier.id, name: supplier.name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Every supplier, archived ones too, as a filter offers them: a list of old documents must be filterable by a supplier since archived. */
-export async function loadSupplierFilterOptions(
+/**
+ * The one supplier a form or filter already stands for (`?supplierId=` in the URL, a prefilled order), as the picker
+ * shows it — one read, not a list. Unknown, another organization's or not readable by this person → `undefined`:
+ * the picker then starts empty rather than showing an id.
+ */
+export async function loadSupplierOption(
   organizationId: string,
-): Promise<{ id: string; label: string }[]> {
-  const suppliers = await allPages((cursor) =>
-    serverApi.GET("/api/v1/suppliers", { params: { query: { organizationId, cursor, limit: 200 } } }),
-  );
-  return suppliers
-    .map((supplier) => ({ id: supplier.id, label: supplier.name }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  id: string,
+): Promise<PickerOption | undefined> {
+  try {
+    const view = await unwrap(serverApi.GET("/api/v1/suppliers/{id}", { params: { path: { id } } }));
+    if (view.organizationId !== organizationId) return undefined; // another organization's supplier is "not found" (rule F5)
+    return toSupplierOption(view);
+  } catch (error) {
+    if (isApiError(error) && (error.category === "not_found" || error.category === "forbidden"))
+      return undefined;
+    throw error;
+  }
 }

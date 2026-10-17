@@ -84,9 +84,6 @@ import static com.oakebase.organization.internal.error.OrganizationError.ORG_UNI
 @Transactional(readOnly = true)
 public class LocationService implements LocationQuery, LocationReachQuery {
 
-    /** An {@code IN ()} with nothing in it is invalid SQL; a list that matches nothing is this instead. */
-    private static final UUID NOTHING = new UUID(0L, 0L);
-
     private final AuthorizationService authorization;
     private final AuditLog audit;
     private final LocationRepository locations;
@@ -96,11 +93,13 @@ public class LocationService implements LocationQuery, LocationReachQuery {
     private final OrgUnitService orgUnitService;
     private final ObjectProvider<LocationArchiveGuard> archiveGuards;
     private final IdempotencyGuard idempotency;
+    private final StructureVisibility visibility;
 
     LocationService(LocationRepository locations, LocationTypeRepository types, OrgUnitRepository orgUnits,
                     OrganizationRepository organizations, OrgUnitService orgUnitService,
                     ObjectProvider<LocationArchiveGuard> archiveGuards,
-                    AuthorizationService authorization, AuditLog audit, IdempotencyGuard idempotency) {
+                    AuthorizationService authorization, AuditLog audit, IdempotencyGuard idempotency,
+                    StructureVisibility visibility) {
         this.locations = locations;
         this.types = types;
         this.orgUnits = orgUnits;
@@ -110,23 +109,40 @@ public class LocationService implements LocationQuery, LocationReachQuery {
         this.authorization = authorization;
         this.audit = audit;
         this.idempotency = idempotency;
+        this.visibility = visibility;
     }
 
     // ---------------------------------------------------------------- authorization
 
     /**
-     * 404, not 403: a 403 would confirm the location exists, which is exactly the cross-location leak
-     * rule 16 exists to prevent. The denial is audited because {@code has()} does not write the
-     * {@code SECURITY.PERMISSION_DENIED} entry that {@code require()} would.
+     * A location is readable by anyone who holds {@code LOCATION_READ} at it, or whose grants of any permission
+     * reach it (core plan 29: you can see the places you can act in). Otherwise 404, not 403: a 403 would confirm
+     * the location exists, which is exactly the cross-location leak rule 16 exists to prevent. The denial is
+     * audited because {@code has()} does not write the {@code SECURITY.PERMISSION_DENIED} entry that
+     * {@code require()} would.
+     *
+     * <p>Also the first gate of every structure write: a caller who may see the place but lacks the manage
+     * authority then gets the ordinary 403 from the check that follows.
      */
     private void requireRead(UUID locationId) {
-        if (!authorization.has(OrganizationPermission.LOCATION_READ, ScopeRef.location(locationId))) {
-            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", locationId,
-                    Map.of("permission", OrganizationPermission.LOCATION_READ.code(),
-                            "scopeType", "LOCATION",
-                            "principal", authorization.current().id().toString()));
-            throw new DomainException(LOCATION_NOT_FOUND, "No location with id " + locationId + ".");
+        if (authorization.has(OrganizationPermission.LOCATION_READ, ScopeRef.location(locationId))) {
+            return;
         }
+        // The common case above costs one authorization check; only a caller without LOCATION_READ pays for the
+        // reach query. It is the same reach the list builds its "acting" half from (StructureVisibility), and the
+        // parity test in StructureVisibilityIT holds the two answers together.
+        boolean actsThere = locations.findOrganizationIdById(locationId)
+                .map(organizationId -> visibility.actingLocations(organizationId, authorization.current())
+                        .contains(locationId))
+                .orElse(false);
+        if (actsThere) {
+            return;
+        }
+        audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", locationId,
+                Map.of("permission", OrganizationPermission.LOCATION_READ.code(),
+                        "scopeType", "LOCATION",
+                        "principal", authorization.current().id().toString()));
+        throw new DomainException(LOCATION_NOT_FOUND, "No location with id " + locationId + ".");
     }
 
     /** {@code LOCATION_MANAGE} at the org unit itself; a no-op for "no unit". Unknown and forbidden units answer alike (403). */
@@ -397,28 +413,7 @@ public class LocationService implements LocationQuery, LocationReachQuery {
 
     @Override
     public LocationReach within(UUID organizationId, Collection<ScopeRef> scopes) {
-        Set<UUID> orgUnitIds = new HashSet<>();
-        Set<UUID> locationIds = new HashSet<>();
-        for (ScopeRef scope : scopes) {
-            switch (scope.type()) {
-                case ORGANIZATION -> {
-                    if (scope.id().equals(organizationId)) {
-                        return LocationReach.EVERYTHING;
-                    }
-                }
-                case ORG_UNIT -> orgUnitIds.add(scope.id());
-                case LOCATION -> locationIds.add(scope.id());
-                default -> {
-                    // No other scope type reaches a location.
-                }
-            }
-        }
-        if (orgUnitIds.isEmpty() && locationIds.isEmpty()) {
-            return LocationReach.of(Set.of());
-        }
-        return LocationReach.of(new HashSet<>(locations.reachableBy(organizationId,
-                orgUnitIds.isEmpty() ? Set.of(NOTHING) : orgUnitIds,
-                locationIds.isEmpty() ? Set.of(NOTHING) : locationIds)));
+        return visibility.reachOf(organizationId, scopes);
     }
 
     // ---------------------------------------------------------------- reads for the controller
@@ -439,8 +434,7 @@ public class LocationService implements LocationQuery, LocationReachQuery {
                                       @Nullable LocationCapability capability, @Nullable UUID parentLocationId,
                                       @Nullable LifecycleStatus status, @Nullable String q) {
         CurrentUser caller = authorization.current();
-        LocationReach reach = caller.superAdmin() ? LocationReach.EVERYTHING
-                : within(organizationId, caller.scopesHolding(List.of(OrganizationPermission.LOCATION_READ)));
+        LocationReach reach = visibility.visibleLocations(organizationId, caller, OrganizationPermission.LOCATION_READ);
         if (reach.isEmpty()) {
             return List.of();
         }

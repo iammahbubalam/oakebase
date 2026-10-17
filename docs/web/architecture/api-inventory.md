@@ -85,7 +85,7 @@ button is written in the feature's `policies.ts` after reading the service.
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/v1/organizations/{organizationId}/locations?locationTypeId&capability&parentLocationId&status&q` | `getOrganizationsByOrganizationIdLocations` | 200 | `array of LocationView` | ORGANIZATION.LOCATION_READ, super admin | — | — |
+| GET | `/api/v1/organizations/{organizationId}/locations?locationTypeId&capability&parentLocationId&status&q` | `getOrganizationsByOrganizationIdLocations` | 200 | `array of LocationView` | ORGANIZATION.LOCATION_READ | — | — |
 | GET | `/api/v1/locations/{id}` | `getLocationsById` | 200 | `LocationView` | ORGANIZATION.LOCATION_READ (filters) | — | — |
 | POST | `/api/v1/locations` | `postLocations` | 201 | `LocationView` | ORGANIZATION.LOCATION_MANAGE, ORGANIZATION.ORG_UNIT_MANAGE | optional | — |
 | PUT | `/api/v1/locations/{id}` | `putLocationsById` | 200 | `LocationView` | ORGANIZATION.LOCATION_MANAGE | — | **required** |
@@ -97,7 +97,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | PUT | `/api/v1/location-types/{id}` | `putLocationTypesById` | 200 | `LocationTypeView` | ORGANIZATION.LOCATION_READ, ORGANIZATION.LOCATION_TYPE_MANAGE, super admin @ organization | — | **required** |
 | POST | `/api/v1/location-types/{id}/archive` | `postLocationTypesByIdArchive` | 200 | `LocationTypeView` | ORGANIZATION.LOCATION_READ, ORGANIZATION.LOCATION_TYPE_MANAGE, super admin @ organization | — | — |
 | POST | `/api/v1/location-types/{id}/activate` | `postLocationTypesByIdActivate` | 200 | `LocationTypeView` | ORGANIZATION.LOCATION_READ, ORGANIZATION.LOCATION_TYPE_MANAGE, super admin @ organization | — | — |
-| GET | `/api/v1/organizations/{organizationId}/org-units` | `getOrganizationsByOrganizationIdOrgUnits` | 200 | `array of OrgUnitView` | super admin @ organization | — | — |
+| GET | `/api/v1/organizations/{organizationId}/org-units` | `getOrganizationsByOrganizationIdOrgUnits` | 200 | `array of OrgUnitView` | ORGANIZATION.ORG_UNIT_READ | — | — |
 | GET | `/api/v1/org-units/{id}` | `getOrgUnitsById` | 200 | `OrgUnitView` | ORGANIZATION.ORG_UNIT_READ (filters) | — | — |
 | POST | `/api/v1/org-units` | `postOrgUnits` | 201 | `OrgUnitView` | ORGANIZATION.ORG_UNIT_MANAGE | optional | — |
 | PUT | `/api/v1/org-units/{id}` | `putOrgUnitsById` | 200 | `OrgUnitView` | ORGANIZATION.ORG_UNIT_MANAGE | — | **required** |

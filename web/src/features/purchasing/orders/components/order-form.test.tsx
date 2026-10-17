@@ -1,10 +1,18 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fakeSuppliersGet } from "@test/fake-suppliers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PurchaseOrderForm } from "./order-form.client";
 
 const push = vi.fn();
+/** Type what the buyer types and move on: the form must hold the supplier that text names (found by the server). */
+async function chooseSupplier(text: string) {
+  const box = screen.getByRole("combobox", { name: /^Supplier/ }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/\(.+\)$/));
+}
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 const success = vi.fn();
 vi.mock("sonner", () => ({ toast: { success: (m: string) => success(m), error: vi.fn(), info: vi.fn() } }));
@@ -16,7 +24,9 @@ vi.mock("@/data/api/browser", async () => {
     api: {
       POST: (...a: unknown[]) => POST(...a),
       // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
-      GET: () => Promise.resolve({ data: CONVERSIONS(), response: new Response(null, { status: 200 }) }),
+      GET: (...a: unknown[]) =>
+        fakeSuppliersGet(a[0], a[1]) ??
+        Promise.resolve({ data: CONVERSIONS(), response: new Response(null, { status: 200 }) }),
     },
     unwrap: dataOrThrow,
   };
@@ -30,10 +40,6 @@ const props = {
   orgSlug: "demo",
   timeZone: "Asia/Dhaka",
   currency: "BDT",
-  suppliers: [
-    { id: "s-1", name: "Sylhet Tea Estates" },
-    { id: "s-2", name: "Dinajpur Rice Traders" },
-  ],
   units: [
     { id: "u-l", code: "L" },
     { id: "u-kg", code: "kg" },
@@ -87,9 +93,7 @@ describe("PurchaseOrderForm", () => {
   it("saves the draft with each product's unit, full-scale numbers and an Idempotency-Key, then opens it", async () => {
     POST.mockResolvedValue(ok({ id: "po-9" }));
     renderForm();
-    fireEvent.change(screen.getByRole("combobox", { name: /^Supplier/ }), {
-      target: { value: "Sylhet Tea Estates" },
-    });
+    await chooseSupplier("Sylhet Tea Estates");
     fillLine(0, "TEA-250", "10", "50.5");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
@@ -123,9 +127,7 @@ describe("PurchaseOrderForm", () => {
       }),
     );
     renderForm();
-    fireEvent.change(screen.getByRole("combobox", { name: /^Supplier/ }), {
-      target: { value: "Sylhet Tea Estates" },
-    });
+    await chooseSupplier("Sylhet Tea Estates");
     fillLine(0, "TEA-250", "10", "50");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
@@ -153,9 +155,7 @@ describe("PurchaseOrderForm", () => {
     ]);
     POST.mockResolvedValue(ok({ id: "po-9" }));
     renderForm();
-    fireEvent.change(screen.getByRole("combobox", { name: /^Supplier/ }), {
-      target: { value: "Sylhet Tea Estates" },
-    });
+    await chooseSupplier("Sylhet Tea Estates");
     const row = screen.getByRole("group", { name: "Line 1" });
     fireEvent.change(within(row).getByRole("combobox", { name: "Product" }), {
       target: { value: "TEA-250" },

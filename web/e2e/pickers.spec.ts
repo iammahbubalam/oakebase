@@ -2,9 +2,9 @@ import { expect, test } from "./support/test";
 import { Backend, uniqueCode } from "./support/backend";
 
 /**
- * Pickers over long lists (H-5): the customer box asks the server for what was typed — a few rows, never the whole
- * table — so a customer far past any page can still be found by name, by code or by phone, and a filter in the URL
- * shows its name without a list being loaded. Real backend, own organization with 60 customers.
+ * Pickers over long lists (H-5): the customer and supplier boxes ask the server for what was typed — a few rows, never
+ * the whole table — so a row far past any page can still be found by name, by code (or, for customers, by phone), and a
+ * filter in the URL shows its name without a list being loaded. Real backend, own organization with 60 of each.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -14,6 +14,8 @@ const prefix = uniqueCode("PK");
 const milk = uniqueCode("MLK");
 let target: { id: string; code: string };
 const TARGET_NAME = "Zenith Traders";
+const SUPPLIER_NAME = "Highland Dairy";
+let supplier: { id: string; code: string };
 
 test.beforeAll(async () => {
   backend = await Backend.signedIn();
@@ -34,6 +36,22 @@ test.beforeAll(async () => {
               target = { id: c.id, code: c.code };
             })
           : backend.createCustomer(org.id, `${prefix}-${no}`, `Shop number ${no}`);
+      }),
+    );
+  }
+});
+
+test.beforeAll(async () => {
+  for (let start = 1; start <= 60; start += 10) {
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => {
+        const n = start + i;
+        const no = String(n).padStart(3, "0");
+        return n === 57
+          ? backend.createSupplier(org.id, `${prefix}-S${no}`, SUPPLIER_NAME).then((s) => {
+              supplier = { id: s.id, code: s.code };
+            })
+          : backend.createSupplier(org.id, `${prefix}-S${no}`, `Farm number ${no}`);
       }),
     );
   }
@@ -102,4 +120,44 @@ test("an unknown customer id in the address leaves the filter empty instead of b
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
   await expect(page.getByLabel("Customer", { exact: true })).toHaveValue("");
+});
+
+test("a supplier far past the first rows is found by name and the purchase order is saved for them", async ({
+  page,
+}) => {
+  await page.goto(url("/purchasing/orders/new"));
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("combobox", { name: /^Supplier/ });
+  await box.fill("Highland");
+  const suggestions = page.getByRole("listbox").getByRole("option");
+  await expect(suggestions).toHaveCount(1);
+  await suggestions.click();
+  await expect(box).toHaveValue(`${SUPPLIER_NAME} (${supplier.code})`);
+  const line = page.getByRole("group", { name: "Line 1" });
+  await line.getByRole("combobox", { name: "Product" }).fill(milk);
+  await line.getByLabel("Quantity").fill("4");
+  await line.getByLabel("Unit cost").fill("30");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/purchasing\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(SUPPLIER_NAME).first()).toBeVisible();
+});
+
+test("a supplier code typed whole selects it even when the person tabs on at once", async ({ page }) => {
+  await page.goto(url("/purchasing/orders/new"));
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("combobox", { name: /^Supplier/ });
+  await box.fill(supplier.code);
+  await page.getByRole("group", { name: "Line 1" }).getByRole("combobox", { name: "Product" }).click(); // leaves the box
+  await expect(box).toHaveValue(`${SUPPLIER_NAME} (${supplier.code})`);
+});
+
+test("a supplier in the address shows its name in the filter, and clearing the box removes it", async ({
+  page,
+}) => {
+  await page.goto(url(`/purchasing/invoices?supplierId=${supplier.id}`));
+  await page.waitForLoadState("networkidle");
+  const filter = page.getByLabel("Supplier", { exact: true });
+  await expect(filter).toHaveValue(`${SUPPLIER_NAME} (${supplier.code})`);
+  await filter.fill("");
+  await expect(page).not.toHaveURL(/supplierId=/);
 });

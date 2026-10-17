@@ -163,7 +163,7 @@ class OrgUnitApiIT extends AbstractLocationHttpIT {
     }
 
     @Test
-    @DisplayName("an area manager sees their area and what is beneath it, may rename their own area, but cannot move it out from under the region")
+    @DisplayName("an area manager sees their area, what is beneath it and the region above it (never a sibling), may rename their own area, but cannot move it out from under the region")
     void containerAuthority() throws Exception {
         UUID region = TestIdentities.orgUnit(jdbc, organization, "REG", null);
         UUID area = TestIdentities.orgUnit(jdbc, organization, "ARE", region);
@@ -173,7 +173,8 @@ class OrgUnitApiIT extends AbstractLocationHttpIT {
                 OrganizationPermission.ORG_UNIT_READ, OrganizationPermission.ORG_UNIT_MANAGE);
 
         var list = send(areaManager, get("/api/v1/organizations/" + organization + "/org-units")).andExpect(status().isOk());
-        assertThat(read(list).findValuesAsString("id")).containsExactlyInAnyOrder(area.toString(), team.toString());
+        // The region is visible because it is on the chain above the area (plan 29) - read-only; the sibling is not.
+        assertThat(read(list).findValuesAsString("id")).containsExactlyInAnyOrder(region.toString(), area.toString(), team.toString());
         send(areaManager, get("/api/v1/org-units/" + sibling)).andExpect(status().isNotFound());
 
         update(areaManager, area, "Renamed area", region).andExpect(status().isOk());

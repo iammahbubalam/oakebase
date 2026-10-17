@@ -1,3 +1,5 @@
+import { loadSupplierOption } from "@/features/supplier/server";
+import { isUuid } from "@/lib/url/ids";
 import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
@@ -22,7 +24,14 @@ export default async function NewPurchaseOrderRoute({
     return <NoPermission what="creating purchase orders" />;
   }
 
-  const references = await attempt(() => loadPurchaseOrderReferences(organization.id));
+  const supplierId =
+    typeof query.supplierId === "string" && isUuid(query.supplierId) ? query.supplierId : undefined;
+  const [references, defaultSupplier] = await Promise.all([
+    attempt(() => loadPurchaseOrderReferences(organization.id)),
+    attempt(() =>
+      supplierId ? loadSupplierOption(organization.id, supplierId) : Promise.resolve(undefined),
+    ),
+  ]);
   if (!references.ok) {
     return (
       <>
@@ -31,7 +40,7 @@ export default async function NewPurchaseOrderRoute({
       </>
     );
   }
-  const { suppliers, products, units } = references.data;
+  const { products, units } = references.data;
 
   return (
     <>
@@ -44,10 +53,9 @@ export default async function NewPurchaseOrderRoute({
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        suppliers={suppliers}
         products={products}
         units={units}
-        defaultSupplierId={typeof query.supplierId === "string" ? query.supplierId : undefined}
+        defaultSupplier={defaultSupplier.ok ? defaultSupplier.data : undefined}
       />
     </>
   );

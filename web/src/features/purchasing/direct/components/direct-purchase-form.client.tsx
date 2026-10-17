@@ -12,6 +12,8 @@ import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
 import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import { searchSuppliers, supplierSearchKey } from "@/features/supplier";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -37,7 +39,6 @@ export interface DirectPurchaseFormProps {
   currency: string | null;
   /** The places this person may buy into, already narrowed by the page (permitted; able or disabled with the reason). */
   places: LocationChoice[];
-  suppliers: { id: string; name: string }[];
   products: {
     id: string;
     code: string;
@@ -49,7 +50,8 @@ export interface DirectPurchaseFormProps {
   /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
   units: Unit[];
   defaultLocationId?: string;
-  defaultSupplierId?: string;
+  /** The supplier the document starts with (`?supplierId=` from a supplier page), already read by the page. */
+  defaultSupplier?: PickerOption;
 }
 
 /**
@@ -63,11 +65,10 @@ export function DirectPurchaseForm({
   timeZone,
   currency,
   places,
-  suppliers,
   products,
   units,
   defaultLocationId,
-  defaultSupplierId,
+  defaultSupplier,
 }: DirectPurchaseFormProps) {
   const router = useRouter();
   const form = useForm<DirectPurchaseFormValues>({
@@ -75,7 +76,7 @@ export function DirectPurchaseForm({
     defaultValues: directPurchaseFormDefaults(
       {
         locationId: defaultLocationId ?? soleChoiceId(places),
-        supplierId: defaultSupplierId,
+        supplierId: defaultSupplier?.id ?? "",
       },
       timeZone,
     ),
@@ -99,7 +100,6 @@ export function DirectPurchaseForm({
   });
   const { errors } = form.formState;
 
-  const supplierOptions: PickerOption[] = suppliers.map((s) => ({ id: s.id, label: s.name }));
   const productOptions: PickerOption[] = products.map((p) => ({
     id: p.id,
     label: `${p.code} — ${p.name}`,
@@ -124,13 +124,15 @@ export function DirectPurchaseForm({
               control={form.control}
               name="supplierId"
               render={({ field: { value, onChange, ref } }) => (
-                <OptionPicker
+                <SearchPicker
                   {...field}
                   ref={ref}
-                  options={supplierOptions}
+                  queryKey={supplierSearchKey(organizationId, true)}
+                  search={searchSuppliers(organizationId, { activeOnly: true })}
+                  selected={defaultSupplier}
                   value={value}
                   onChange={onChange}
-                  placeholder="Type a supplier name"
+                  placeholder="Type a supplier name or code"
                 />
               )}
             />

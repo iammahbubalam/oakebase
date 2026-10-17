@@ -4,7 +4,6 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { PageHeader } from "@/components/patterns/page-header";
-import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { InvoiceForm, ReceiptsToInvoice, canInvoiceStatus } from "@/features/purchasing";
@@ -13,7 +12,7 @@ import {
   loadInvoiceContext,
   loadInvoiceableReceipts,
 } from "@/features/purchasing/server";
-import { loadSupplierOptions } from "@/features/supplier/server";
+import { SupplierFilter } from "@/features/supplier/server";
 import { idParam } from "@/lib/url/filter-fields";
 import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
@@ -40,19 +39,11 @@ export default async function NewSupplierInvoiceRoute({
   const receiptId = typeof query.receiptId === "string" ? query.receiptId : undefined;
   if (!receiptId) {
     const { supplierId } = parseSearchParams({ supplierId: idParam() }, query);
-    const [receipts, partyOptions] = await Promise.all([
-      attempt(() => loadInvoiceableReceipts(organization.id, supplierId)),
-      attempt(() => loadSupplierOptions(organization.id)),
-    ]);
+    const receipts = await attempt(() => loadInvoiceableReceipts(organization.id, supplierId));
     return (
       <>
         <PageHeader title="Record supplier invoice" description="Choose the delivery the invoice is for." />
-        <PartyFilter
-          label="Supplier"
-          param="supplierId"
-          value={supplierId}
-          options={partyOptions.ok ? partyOptions.data.map((p) => ({ id: p.id, label: p.name })) : []}
-        />
+        <SupplierFilter session={session} organizationId={organization.id} value={supplierId} />
         {receipts.ok ? (
           <ReceiptsToInvoice
             receipts={receipts.data}

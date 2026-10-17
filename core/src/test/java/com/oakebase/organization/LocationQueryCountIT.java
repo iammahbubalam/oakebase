@@ -3,6 +3,7 @@ package com.oakebase.organization;
 import com.oakebase.organization.api.query.LocationQuery;
 import com.oakebase.organization.internal.permission.OrganizationPermission;
 import com.oakebase.organization.internal.service.LocationService;
+import com.oakebase.organization.internal.service.OrgUnitService;
 import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.PrincipalResolver;
 import com.oakebase.platform.api.security.PrincipalType;
@@ -42,6 +43,9 @@ class LocationQueryCountIT extends AbstractIntegrationTest {
     private LocationService locationService;
 
     @Autowired
+    private OrgUnitService orgUnitService;
+
+    @Autowired
     private LocationQuery locationQuery;
 
     @Autowired
@@ -68,6 +72,17 @@ class LocationQueryCountIT extends AbstractIntegrationTest {
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }
 
+    /** A caller whose only grant is a permission unrelated to structure, at one place - plan 29's "acts there". */
+    private void authenticateActing(UUID organization, String scopeType, UUID scopeId) {
+        UUID account = TestIdentities.account(jdbc, "qa", organization);
+        UUID role = TestIdentities.role(jdbc, "QA", "Seller", organization, "SALES.READ");
+        TestIdentities.assign(jdbc, account, role, scopeType, scopeId);
+        CurrentUser user = resolvers.stream().filter(resolver -> resolver.type() == PrincipalType.STAFF)
+                .findFirst().orElseThrow().resolve(account).orElseThrow();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user, null, List.of()));
+    }
+
     private UUID companyWithLocations(int count, UUID unit) {
         UUID organization = TestIdentities.organization(jdbc, "QO");
         UUID parent = null;
@@ -77,6 +92,78 @@ class LocationQueryCountIT extends AbstractIntegrationTest {
             parent = location;
         }
         return organization;
+    }
+
+    @Test
+    @DisplayName("a person who only acts at a place (no structure permission) pays the same statements to see 3 locations as 30, and 3 org units as 3")
+    void visibilityCostIsFlatForSomeoneWhoOnlyActsThere() {
+        UUID small = TestIdentities.organization(jdbc, "QS");
+        UUID big = TestIdentities.organization(jdbc, "QB");
+        UUID smallUnit = TestIdentities.orgUnit(jdbc, small, "U", null);
+        UUID bigUnit = TestIdentities.orgUnit(jdbc, big, "U", null);
+        UUID smallParent = TestIdentities.location(jdbc, small, "P", null, smallUnit, "STORE");
+        UUID bigParent = TestIdentities.location(jdbc, big, "P", null, bigUnit, "STORE");
+        for (int i = 0; i < 2; i++) {
+            TestIdentities.location(jdbc, small, "S", smallParent, null, "STORE", "SELL");
+        }
+        for (int i = 0; i < 29; i++) {
+            TestIdentities.location(jdbc, big, "B", bigParent, null, "STORE", "SELL");
+        }
+
+        // The big organization also has many org units the caller has nothing to do with: the cost must not follow them.
+        for (int i = 0; i < 25; i++) {
+            TestIdentities.orgUnit(jdbc, big, "X", null);
+        }
+
+        authenticateActing(small, "LOCATION", smallParent);
+        var fewLocations = StatementCount.of(entityManagerFactory,
+                () -> locationService.listFor(small, null, null, null, null, null));
+        var fewUnits = StatementCount.of(entityManagerFactory, () -> orgUnitService.listFor(small));
+        authenticateActing(big, "LOCATION", bigParent);
+        var manyLocations = StatementCount.of(entityManagerFactory,
+                () -> locationService.listFor(big, null, null, null, null, null));
+        var manyUnits = StatementCount.of(entityManagerFactory, () -> orgUnitService.listFor(big));
+
+        assertThat(fewLocations.result()).hasSize(3);
+        assertThat(manyLocations.result()).hasSize(30);
+        // Flat, and no more than a plain reader pays (reach, load, type words, effective units): 4.
+        assertThat(manyLocations.statements()).isEqualTo(fewLocations.statements()).isLessThanOrEqualTo(4);
+        assertThat(fewUnits.result()).hasSize(1);
+        assertThat(manyUnits.result()).hasSize(1);
+        assertThat(manyUnits.statements()).isEqualTo(fewUnits.statements());
+    }
+
+    @Test
+    @DisplayName("someone who only acts at an org unit pays the same statements to see 3 places as 30 - for locations and for org units")
+    void visibilityCostIsFlatForAnOrgUnitGrant() {
+        UUID small = TestIdentities.organization(jdbc, "QS");
+        UUID big = TestIdentities.organization(jdbc, "QB");
+        UUID smallUnit = TestIdentities.orgUnit(jdbc, small, "U", null);
+        UUID bigUnit = TestIdentities.orgUnit(jdbc, big, "U", null);
+        UUID smallParent = TestIdentities.location(jdbc, small, "P", null, smallUnit, "STORE");
+        UUID bigParent = TestIdentities.location(jdbc, big, "P", null, bigUnit, "STORE");
+        for (int i = 0; i < 2; i++) {
+            TestIdentities.location(jdbc, small, "S", smallParent, null, "STORE", "SELL");
+        }
+        for (int i = 0; i < 29; i++) {
+            TestIdentities.location(jdbc, big, "B", bigParent, null, "STORE", "SELL");
+        }
+
+        authenticateActing(small, "ORG_UNIT", smallUnit);
+        var fewLocations = StatementCount.of(entityManagerFactory,
+                () -> locationService.listFor(small, null, null, null, null, null));
+        var fewUnits = StatementCount.of(entityManagerFactory, () -> orgUnitService.listFor(small));
+        authenticateActing(big, "ORG_UNIT", bigUnit);
+        var manyLocations = StatementCount.of(entityManagerFactory,
+                () -> locationService.listFor(big, null, null, null, null, null));
+        var manyUnits = StatementCount.of(entityManagerFactory, () -> orgUnitService.listFor(big));
+
+        assertThat(fewLocations.result()).hasSize(3);
+        assertThat(manyLocations.result()).hasSize(30);
+        assertThat(manyLocations.statements()).isEqualTo(fewLocations.statements());
+        assertThat(fewUnits.result()).hasSize(1);
+        assertThat(manyUnits.result()).hasSize(1);
+        assertThat(manyUnits.statements()).isEqualTo(fewUnits.statements());
     }
 
     @Test

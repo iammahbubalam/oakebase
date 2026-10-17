@@ -1,6 +1,6 @@
 # H5 — Server-searched pickers (review item H-5)
 
-Status: **APPROVED ("go", defaults accepted) — slice 1 (SearchPicker + customers) built and verified; slices 2–4 next.**
+Status: **APPROVED ("go", defaults accepted) — slices 1 (SearchPicker + customers) and 2 (suppliers) built and verified; slices 3–4 next.**
 Source: `docs/web/audits/frontend-principal-review-2026-10-11.md` H-5 ("largest remaining item").
 
 ## 1. Problem, measured
@@ -163,3 +163,13 @@ Never touched: `core/`, `docs/core/`, `src/generated/`, the owner's `web/next.co
   search inside a `.client` file); quick typists tab away before the answer arrives (`settle`).
 - Tests: unit (picker, search, forms moved onto a fake customer backend `test/fake-customers.ts`), e2e `pickers.spec.ts`
   (60 customers; finds the 57th by name, by code, by phone; filter label from the URL; unknown id).
+
+## 13. Slice 2 — built (suppliers)
+
+Same pattern as customers: `features/supplier/suppliers/{search.ts, components/supplier-filter.tsx,
+components/supplier-search-filter.client.tsx}`, `loadSupplierOption`, `canReadSuppliers`, `toSupplierOption` (`Name (CODE)`).
+Converted: the purchase order and direct purchase forms (the supplier from `?supplierId=` arrives as `defaultSupplier`, read
+once) and the supplier filter of receipts, invoices, payments and direct purchases plus the invoice / payment "pick the
+document" screens. `loadSupplierOptions` and `loadSupplierFilterOptions` are deleted; the reference loaders no longer read
+suppliers. Tests: `search.test.ts`, the two form tests on a fake supplier backend (`test/fake-suppliers.ts`), e2e
+`pickers.spec.ts` (60 suppliers: found by name, by code with an immediate tab-away, filter label from the URL).

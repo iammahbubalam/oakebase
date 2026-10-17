@@ -266,6 +266,35 @@ class CurrentUserTest {
     }
 
     @Nested
+    @DisplayName("scopesOfAnyGrant - where the caller acts, whatever the permission (plan 29)")
+    class ScopesOfAnyGrant {
+
+        private final UUID unit = UUID.randomUUID();
+        private final UUID location = UUID.randomUUID();
+
+        @Test
+        @DisplayName("is the scope of every grant, each once, whatever its permission")
+        void everyScopeOnce() {
+            CurrentUser user = userWith(
+                    Grant.of(TestPermission.READ, ScopeRef.orgUnit(unit)),
+                    Grant.of(TestPermission.ADJUST, ScopeRef.orgUnit(unit)),
+                    Grant.of(TestPermission.POST, ScopeRef.location(location)),
+                    Grant.of(TestPermission.POST, ScopeRef.organization(ORG)));
+
+            assertThat(user.scopesOfAnyGrant()).containsExactlyInAnyOrder(
+                    ScopeRef.orgUnit(unit), ScopeRef.location(location), ScopeRef.organization(ORG));
+        }
+
+        @Test
+        @DisplayName("is empty for a caller with no grants - a super admin's bypass is the caller's to apply, not this method's")
+        void none() {
+            assertThat(userWith().scopesOfAnyGrant()).isEmpty();
+            CurrentUser superAdmin = new CurrentUser(UUID.randomUUID(), PrincipalType.STAFF, "Admin", true, Set.of());
+            assertThat(superAdmin.scopesOfAnyGrant()).isEmpty();
+        }
+    }
+
+    @Nested
     @DisplayName("reporting")
     class Reporting {
 

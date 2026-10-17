@@ -16,9 +16,7 @@ import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
 import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.security.AuthorizationService;
-import com.oakebase.platform.api.security.CurrentUser;
 import com.oakebase.platform.api.security.ScopeRef;
-import com.oakebase.platform.api.security.ScopeType;
 import com.oakebase.shared.Code;
 import com.oakebase.shared.LifecycleStatus;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -68,9 +65,12 @@ public class OrgUnitService implements OrgUnitQuery {
     private final LocationRepository locations;
     private final OrganizationRepository organizations;
     private final IdempotencyGuard idempotency;
+    private final StructureVisibility visibility;
 
     OrgUnitService(OrgUnitRepository orgUnits, LocationRepository locations, OrganizationRepository organizations,
-                   AuthorizationService authorization, AuditLog audit, IdempotencyGuard idempotency) {
+                   AuthorizationService authorization, AuditLog audit, IdempotencyGuard idempotency,
+                   StructureVisibility visibility) {
+        this.visibility = visibility;
         this.orgUnits = orgUnits;
         this.locations = locations;
         this.organizations = organizations;
@@ -81,15 +81,32 @@ public class OrgUnitService implements OrgUnitQuery {
 
     // ---------------------------------------------------------------- authorization
 
-    /** 404, not 403 - a 403 would confirm the org unit exists (rule 16) - and the denial is audited. */
+    /**
+     * An org unit is readable by anyone who holds {@code ORG_UNIT_READ} at it, or who acts beneath it (core plan 29):
+     * the units a person's own grants sit in or under, and the chain above the places they work at. Otherwise 404,
+     * not 403 - a 403 would confirm the org unit exists (rule 16) - and the denial is audited. Also the first gate
+     * of every structure write: a caller who may see the unit but lacks the manage authority then gets the ordinary
+     * 403 from the check that follows.
+     */
     private void requireRead(UUID orgUnitId) {
-        if (!authorization.has(OrganizationPermission.ORG_UNIT_READ, ScopeRef.orgUnit(orgUnitId))) {
-            audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", orgUnitId,
-                    Map.of("permission", OrganizationPermission.ORG_UNIT_READ.code(),
-                            "scopeType", "ORG_UNIT",
-                            "principal", authorization.current().id().toString()));
-            throw new DomainException(ORG_UNIT_NOT_FOUND, "No org unit with id " + orgUnitId + ".");
+        if (authorization.has(OrganizationPermission.ORG_UNIT_READ, ScopeRef.orgUnit(orgUnitId))) {
+            return;
         }
+        boolean visible = orgUnits.findOrganizationIdById(orgUnitId)
+                .map(organizationId -> {
+                    Set<UUID> seen = visibility.visibleOrgUnits(organizationId, authorization.current(),
+                            OrganizationPermission.ORG_UNIT_READ);
+                    return seen == null || seen.contains(orgUnitId);
+                })
+                .orElse(false);
+        if (visible) {
+            return;
+        }
+        audit.record("SECURITY.PERMISSION_DENIED", "SCOPE", orgUnitId,
+                Map.of("permission", OrganizationPermission.ORG_UNIT_READ.code(),
+                        "scopeType", "ORG_UNIT",
+                        "principal", authorization.current().id().toString()));
+        throw new DomainException(ORG_UNIT_NOT_FOUND, "No org unit with id " + orgUnitId + ".");
     }
 
     private void lockStructure(UUID organizationId) {
@@ -252,25 +269,20 @@ public class OrgUnitService implements OrgUnitQuery {
     }
 
     /**
-     * The org units the caller may see: every one for an organization-wide reader, otherwise those at or
-     * beneath an org unit the caller holds {@code ORG_UNIT_READ} at. Out of reach reads as an empty list
-     * (rule 16). Bounded by the domain - a company's org units number in the hundreds - so a plain list
-     * like the branches and warehouses they replaced, not a cursor page.
+     * The org units the caller may see: every one for an organization-wide reader, otherwise the units at or
+     * beneath one where the caller holds {@code ORG_UNIT_READ}, the units at or beneath one where they hold any
+     * permission, and the chain above the places they act in (core plan 29, {@link StructureVisibility}). Out of
+     * reach reads as an empty list (rule 16). Bounded by the domain - a company's org units number in the hundreds -
+     * so a plain list like the branches and warehouses they replaced, not a cursor page.
      */
     public List<OrgUnitView> listFor(UUID organizationId) {
         List<OrgUnit> all = orgUnits.findByOrganizationIdOrderByCodeAsc(organizationId);
-        CurrentUser caller = authorization.current();
-        if (caller.superAdmin()
-                || authorization.has(OrganizationPermission.ORG_UNIT_READ, ScopeRef.organization(organizationId))) {
+        Set<UUID> visible = visibility.visibleOrgUnits(organizationId, authorization.current(),
+                OrganizationPermission.ORG_UNIT_READ);
+        if (visible == null) {
             return all.stream().map(OrgUnitService::toView).toList();
         }
-        Set<UUID> reachable = new HashSet<>();
-        for (ScopeRef scope : caller.scopesHolding(List.of(OrganizationPermission.ORG_UNIT_READ))) {
-            if (scope.isOfType(ScopeType.ORG_UNIT)) {
-                orgUnits.subtreeOf(scope.id()).forEach(row -> reachable.add(row.getId()));
-            }
-        }
-        return all.stream().filter(unit -> reachable.contains(unit.getId())).map(OrgUnitService::toView).toList();
+        return all.stream().filter(unit -> visible.contains(unit.getId())).map(OrgUnitService::toView).toList();
     }
 
     // ---------------------------------------------------------------- helpers

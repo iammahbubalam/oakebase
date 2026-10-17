@@ -4,9 +4,9 @@ export {
   loadSupplier,
   loadSupplierAddresses,
   loadSupplierContacts,
-  loadSupplierOptions,
-  loadSupplierFilterOptions,
+  loadSupplierOption,
   loadSuppliersScreen,
 } from "./suppliers/loaders";
-export { canManageSuppliers } from "./suppliers/policies";
+export { SupplierFilter } from "./suppliers/components/supplier-filter";
+export { canManageSuppliers, canReadSuppliers } from "./suppliers/policies";
 export { SUPPLIER_FILTERS } from "./suppliers/schemas";

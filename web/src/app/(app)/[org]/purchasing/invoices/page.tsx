@@ -22,8 +22,7 @@ import { DateRangeFilter } from "@/components/patterns/date-range-filter.client"
 import { SelectFilter } from "@/components/patterns/select-filter.client";
 import { PAYMENT_STATUS_OPTIONS } from "@/domain/payment-status";
 import { FilterBar } from "@/components/patterns/filter-bar";
-import { PartyFilter } from "@/components/patterns/party-filter.client";
-import { loadSupplierFilterOptions } from "@/features/supplier/server";
+import { SupplierFilter } from "@/features/supplier/server";
 
 export const metadata: Metadata = { title: "Supplier Invoices" };
 
@@ -42,10 +41,7 @@ export default async function SupplierInvoicesRoute({
 
   const urlFilters = parseSearchParams(INVOICE_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [state, partyOptions] = await Promise.all([
-    attempt(() => loadSupplierInvoicesScreen(organization.id, filters)),
-    attempt(() => loadSupplierFilterOptions(organization.id)),
-  ]);
+  const state = await attempt(() => loadSupplierInvoicesScreen(organization.id, filters));
 
   return (
     <>
@@ -65,12 +61,7 @@ export default async function SupplierInvoicesRoute({
         }
       />
       <FilterBar>
-        <PartyFilter
-          label="Supplier"
-          param="supplierId"
-          value={urlFilters.supplierId}
-          options={partyOptions.ok ? partyOptions.data : []}
-        />
+        <SupplierFilter session={session} organizationId={organization.id} value={urlFilters.supplierId} />
         <SelectFilter
           label="Payment"
           param="paymentStatus"
