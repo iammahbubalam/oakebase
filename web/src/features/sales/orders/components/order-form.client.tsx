@@ -8,7 +8,7 @@ import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
-import type { Unit } from "@/features/catalog";
+import { useProductRegistry, type Unit } from "@/features/catalog";
 import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { SearchPicker } from "@/components/patterns/search-picker.client";
 import { customerSearchKey, searchCustomers } from "@/features/customer";
@@ -30,8 +30,6 @@ import {
   type SalesOrderFormValues,
 } from "../schemas";
 
-type Product = { id: string; code: string; name: string; unit: string; baseUomId: string };
-
 /**
  * Create a sales order (a DRAFT). Pick the customer by typing a name, code or phone number, add products
  * by typing a code: each line's price is filled in from the customer's own price, else the list price —
@@ -44,7 +42,6 @@ export function SalesOrderForm({
   timeZone,
   currency,
   places,
-  products,
   units,
   defaultCustomer,
 }: {
@@ -54,7 +51,7 @@ export function SalesOrderForm({
   currency: string | null;
   /** The places this person may sell from, already narrowed by the page (permitted; able, or disabled with the reason). */
   places: LocationChoice[];
-  products: Product[];
+  /** Every unit of measure (a short list): the unit choice on a line and each product's base unit caption. */
   units: Unit[];
   /** The customer the order starts with (`?customerId=` from a customer page), already read by the page. */
   defaultCustomer?: PickerOption;
@@ -71,7 +68,8 @@ export function SalesOrderForm({
     ),
   });
   const create = useCreateSalesOrder(organizationId);
-  const productById = (id: string) => products.find((p) => p.id === id);
+  const registry = useProductRegistry();
+  const productById = registry.get;
   const { onSubmit, formError, messages } = useSubmitForm({
     form,
     submit: (values) =>
@@ -170,6 +168,13 @@ export function SalesOrderForm({
           {(field) => <Input {...field} type="datetime-local" {...form.register("occurredAt")} />}
         </FormField>
         <FormField
+          label="Delivery day"
+          description="Optional. Leave empty if the goods are wanted the day the order is taken."
+          error={errors.scheduledFor?.message}
+        >
+          {(field) => <Input {...field} type="date" {...form.register("scheduledFor")} />}
+        </FormField>
+        <FormField
           label="Memo"
           description="Optional."
           error={errors.memo?.message}
@@ -183,7 +188,7 @@ export function SalesOrderForm({
         form={form}
         organizationId={organizationId}
         units={units}
-        products={products}
+        registry={registry}
         currency={currency}
         headingId="so-lines"
         totalLabel="Order total"

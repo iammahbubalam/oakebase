@@ -1,6 +1,6 @@
 # H5 — Server-searched pickers (review item H-5)
 
-Status: **APPROVED ("go", defaults accepted) — slices 1 (SearchPicker + customers) and 2 (suppliers) built and verified; slices 3–4 next.**
+Status: **APPROVED ("go", defaults accepted) — **ALL FOUR SLICES BUILT AND VERIFIED (2026-10-17).****
 Source: `docs/web/audits/frontend-principal-review-2026-10-11.md` H-5 ("largest remaining item").
 
 ## 1. Problem, measured
@@ -173,3 +173,12 @@ once) and the supplier filter of receipts, invoices, payments and direct purchas
 document" screens. `loadSupplierOptions` and `loadSupplierFilterOptions` are deleted; the reference loaders no longer read
 suppliers. Tests: `search.test.ts`, the two form tests on a fake supplier backend (`test/fake-suppliers.ts`), e2e
 `pickers.spec.ts` (60 suppliers: found by name, by code with an immediate tab-away, filter label from the URL).
+
+## 14. Slices 3 and 4 — built (products, retire)
+
+- `features/catalog/products/{pick.ts, use-product-registry.ts, components/{product-filter, product-search-filter.client, product-name.client}}`, `loadProductPick`, `loadBatchTrackedIds`, `canReadProducts`; `ProductPick` = label + code + name + base unit (id and code) + batch flag.
+- Converted: sales lines editor (sales order, quick sale), purchase order and direct purchase lines, adjustment form, transfer form, count sheet's "Add a product", customer price form, standing-order (template) form, and the product filter of the movement ledger and reservations (a reservation row names its product through `ProductName`). The receive form and transfer detail learn batch tracking from one read per line product, not the catalog.
+- Deleted: `loadProductOptions`, `loadProductFilterOptions`, `loadCustomerOptions`, `loadCustomerFilterOptions`, `loadPurchaseOrderReferences`, `loadDirectPurchaseReferences`, `loadSalesOrderReferences`. `features/no-whole-table-pickers.test.ts` fails if a file combines `allPages` with these endpoints or asks them for a page of 200 (mutation-checked both ways).
+- A form whose line needs to know the product long after the search (base unit, batch flag) keeps it in a `ProductRegistry` filled by `onChange(id, option)`.
+- Found on the way: **F-013** (backend bug: creating a role whose code exists in two other organizations answers 500).
+- Verification: `pnpm check` ✓, unit 1 457, full e2e 180/180 against a backend built from HEAD.

@@ -2,7 +2,6 @@ import "server-only";
 
 export {
   loadSalesOrderDetail,
-  loadSalesOrderReferences,
   loadSalesOrdersScreen,
   loadDueDeliveries,
   type DueDelivery,

@@ -5,6 +5,7 @@ import {
   salesOrderFormDefaults,
   salesOrderFormSchema,
   salesOrderFormTotal,
+  SALES_ORDER_ERROR_FIELDS,
   salesOrderLineAmount,
   toCreateSalesOrderRequest,
   type SalesOrderFormValues,
@@ -14,6 +15,7 @@ const valid = (): SalesOrderFormValues => ({
   customerId: "c-1",
   locationId: "wh-1",
   occurredAt: "2026-10-10T13:36",
+  scheduledFor: "",
   memo: "",
   lines: [{ productId: "p-1", uomId: "", quantity: "5", unitPrice: "70.5", priceSource: "" }],
 });
@@ -80,6 +82,40 @@ describe("sales order form", () => {
       { productId: "p-1", uomId: "uom-p-1", quantity: "5.000000", unitPrice: "70.5000" },
       { productId: "p-2", uomId: "uom-p-2", quantity: "1.500000", unitPrice: "9.0000" },
     ]);
+  });
+});
+
+describe("the delivery day (B-012)", () => {
+  it("starts empty, which means the order's own day", () => {
+    expect(salesOrderFormDefaults({ locationId: "wh-1" }, "Asia/Dhaka").scheduledFor).toBe("");
+    expect(
+      toCreateSalesOrderRequest(valid(), "org-1", "Asia/Dhaka", (id) => id).scheduledFor,
+    ).toBeUndefined();
+  });
+
+  it("a chosen day is sent as typed — never clamped or moved in the browser", () => {
+    const request = toCreateSalesOrderRequest(
+      { ...valid(), scheduledFor: "2026-10-12" },
+      "org-1",
+      "Asia/Dhaka",
+      (id) => id,
+    );
+    expect(request.scheduledFor).toBe("2026-10-12");
+    // even a day the server will refuse is the server's to refuse
+    expect(
+      toCreateSalesOrderRequest({ ...valid(), scheduledFor: "2099-01-01" }, "o", "Asia/Dhaka", (id) => id)
+        .scheduledFor,
+    ).toBe("2099-01-01");
+  });
+
+  it("only a real calendar day (or nothing) passes the form", () => {
+    expect(salesOrderFormSchema.safeParse({ ...valid(), scheduledFor: "2026-10-12" }).success).toBe(true);
+    for (const bad of ["2026-02-30", "tomorrow", "12/10/2026"])
+      expect(salesOrderFormSchema.safeParse({ ...valid(), scheduledFor: bad }).success).toBe(false);
+  });
+
+  it("the server's refusal is placed on the day field in the catalog's words", () => {
+    expect(SALES_ORDER_ERROR_FIELDS["SALES.DELIVERY_DATE_INVALID"]).toMatchObject({ field: "scheduledFor" });
   });
 });
 

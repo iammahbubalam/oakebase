@@ -9,7 +9,8 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog.client";
 import { FormError } from "@/components/patterns/form-error";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import { productSearchKey, searchProducts, type ProductPick } from "@/features/catalog";
 import { StaleBanner } from "@/components/patterns/stale-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,8 @@ import {
   type CountSheetValues,
 } from "../schemas";
 
-export type CountProduct = { id: string; code: string; name: string; batchTracked: boolean };
+/** What a sheet row needs of a product: found by the search, kept for the row. */
+export type CountProduct = Pick<ProductPick, "id" | "code" | "name" | "batchTracked">;
 
 /**
  * The sheet of an open count. A blank row is *not counted* (it stays out of the posting) and `0` means "none found" — the two are
@@ -44,15 +46,12 @@ export type CountProduct = { id: string; code: string; name: string; batchTracke
 export function CountSheet({
   organizationId,
   count,
-  products,
   batchLabels,
   canPost,
   canCancel,
 }: {
   organizationId: string;
   count: StockCount;
-  /** Active products, for adding a row. */
-  products: readonly CountProduct[];
   /** Names for the batches already on the sheet, by id. */
   batchLabels: ReadonlyMap<string, string>;
   canPost: boolean;
@@ -250,11 +249,7 @@ export function CountSheet({
         </p>
       )}
 
-      <AddProduct
-        organizationId={organizationId}
-        products={products}
-        onAdd={(line) => append(line, { shouldFocus: false })}
-      />
+      <AddProduct organizationId={organizationId} onAdd={(line) => append(line, { shouldFocus: false })} />
 
       <div className="flex flex-wrap items-center gap-2 border-t pt-4">
         <Button type="submit" disabled={save.isPending || !isDirty} aria-busy={save.isPending}>
@@ -311,21 +306,14 @@ export function CountSheet({
 /** Add a product (and, for a batch-tracked one, the batch) to the sheet. The books' figure for it appears once the sheet is saved. */
 function AddProduct({
   organizationId,
-  products,
   onAdd,
 }: {
   organizationId: string;
-  products: readonly CountProduct[];
   onAdd: (line: ReturnType<typeof emptySheetLine>) => void;
 }) {
-  const [productId, setProductId] = useState("");
+  const [product, setProduct] = useState<ProductPick | undefined>(undefined);
   const [batchId, setBatchId] = useState("");
-  const product = products.find((p) => p.id === productId);
-  const options: PickerOption[] = products.map((p) => ({
-    id: p.id,
-    label: `${p.code} — ${p.name}`,
-    keys: [p.code],
-  }));
+  const productId = product?.id ?? "";
   const batches = useQuery({
     queryKey: batchesKeys.options(organizationId, productId),
     queryFn: () => fetchBatchesPage(productId, false)(undefined, 100),
@@ -340,12 +328,14 @@ function AddProduct({
         <span className="text-sm font-medium" id="count-add-label">
           Add a product
         </span>
-        <OptionPicker
+        <SearchPicker
           aria-labelledby="count-add-label"
-          options={options}
+          queryKey={productSearchKey(organizationId, true)}
+          search={searchProducts(organizationId, { activeOnly: true })}
+          selected={product}
           value={productId}
-          onChange={(id) => {
-            setProductId(id);
+          onChange={(_id, picked) => {
+            setProduct(picked);
             setBatchId("");
           }}
           placeholder="Type a code or name"
@@ -376,7 +366,7 @@ function AddProduct({
         onClick={() => {
           if (!product) return;
           onAdd(emptySheetLine(product, batch ? { id: batch.id, label: batch.batchNo } : undefined));
-          setProductId("");
+          setProduct(undefined);
           setBatchId("");
         }}
       >

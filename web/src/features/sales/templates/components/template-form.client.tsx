@@ -8,7 +8,14 @@ import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import {
+  productSearchKey,
+  searchProducts,
+  useProductRegistry,
+  type ProductPick,
+  type Unit,
+} from "@/features/catalog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -29,8 +36,6 @@ import {
   type TemplateFormValues,
 } from "../schemas";
 
-type Product = { id: string; code: string; name: string; unit: string; baseUomId: string };
-
 /**
  * Create or change a customer's standing order: what is delivered on which days. Creating also asks where it
  * delivers from (fixed afterwards, as the backend does not change it). Changing sends the version that was shown;
@@ -41,7 +46,8 @@ export function TemplateForm({
   customerId,
   today,
   places,
-  products,
+  units,
+  knownProducts = [],
   template,
   onDone,
 }: {
@@ -51,7 +57,10 @@ export function TemplateForm({
   today: string;
   /** The places a standing order may deliver from (permitted; able to sell, or disabled with the reason). */
   places: LocationChoice[];
-  products: Product[];
+  /** Every unit of measure (a short list): each searched product's base unit caption. */
+  units: Unit[];
+  /** The products an existing standing order already names, read by the page (a slot shows its product without any search). */
+  knownProducts?: ProductPick[];
   /** Given: change this one. Missing: create. */
   template?: Template;
   onDone?: () => void;
@@ -65,7 +74,8 @@ export function TemplateForm({
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "slots" });
   const slots = useWatch({ control: form.control, name: "slots" });
-  const productById = (id: string) => products.find((p) => p.id === id);
+  const registry = useProductRegistry(knownProducts);
+  const productById = registry.get;
   const uomOf = (id: string) => productById(id)?.baseUomId ?? "";
   const create = useCreateTemplate(organizationId, customerId, uomOf);
   const update = useUpdateTemplate(organizationId, template ?? { id: "", version: 0 }, uomOf);
@@ -82,11 +92,7 @@ export function TemplateForm({
   });
   const { errors } = form.formState;
   const hasWeekday = (slots ?? []).some((s) => s.kind === "WEEKDAY");
-  const options: PickerOption[] = products.map((p) => ({
-    id: p.id,
-    label: `${p.code} — ${p.name}`,
-    keys: [p.code],
-  }));
+  const searchActiveProducts = searchProducts(organizationId, { activeOnly: true, units });
   const slotsError = errors.slots?.message ?? errors.slots?.root?.message;
 
   return (
@@ -204,12 +210,17 @@ export function TemplateForm({
                         control={form.control}
                         name={`slots.${index}.productId`}
                         render={({ field: { value, onChange, ref } }) => (
-                          <OptionPicker
+                          <SearchPicker
                             {...field}
                             ref={ref}
-                            options={options}
+                            queryKey={productSearchKey(organizationId, true)}
+                            search={searchActiveProducts}
+                            selected={registry.get(value)}
                             value={value}
-                            onChange={onChange}
+                            onChange={(id, product) => {
+                              registry.remember(product);
+                              onChange(id);
+                            }}
                             placeholder="Type a code or name"
                           />
                         )}

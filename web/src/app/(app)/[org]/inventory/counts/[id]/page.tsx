@@ -4,7 +4,6 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { loadProductOptions } from "@/features/catalog/server";
 import { CountDetail } from "@/features/inventory";
 import { countActions, canUseCountsAnywhere, loadBatchLabels, loadCount } from "@/features/inventory/server";
 import { isUuid } from "@/lib/url/ids";
@@ -25,11 +24,8 @@ export default async function CountDetailRoute({ params }: PageProps<"/[org]/inv
   const count = loaded.data;
   const actions = countActions(session, organization.id, count);
 
-  // Only an open count the person may fill in needs the product list (to add rows); batch names are for display.
-  const [products, batchLabels] = await Promise.all([
-    actions.edit ? attempt(() => loadProductOptions(organization.id)) : Promise.resolve(null),
-    loadBatchLabels(count),
-  ]);
+  // Batch names are for display; products are searched as the person adds rows.
+  const batchLabels = await loadBatchLabels(count);
 
   return (
     <CountDetail
@@ -39,11 +35,6 @@ export default async function CountDetailRoute({ params }: PageProps<"/[org]/inv
       currency={organization.baseCurrency}
       count={count}
       actions={actions}
-      products={
-        products?.ok
-          ? products.data.map((p) => ({ id: p.id, code: p.code, name: p.name, batchTracked: p.batchTracked }))
-          : []
-      }
       batchLabels={batchLabels}
     />
   );

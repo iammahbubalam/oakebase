@@ -41,7 +41,11 @@ test("an adjustment needs the product chosen (none is pre-selected), then brings
   await page.getByRole("button", { name: "Record adjustment" }).click();
   await expect(page.getByText("Select a product.")).toBeVisible();
 
-  await page.getByLabel(/^Product/).selectOption({ label: `Mustard oil (${productCode})` });
+  // The product box searches the server as one types: the code, then leaving the box, holds the product.
+  const product = page.getByRole("combobox", { name: /^Product/ });
+  await product.fill(productCode);
+  await product.blur();
+  await expect(product).toHaveValue(new RegExp(`^${productCode} — Mustard oil`));
   await page.getByRole("button", { name: "Record adjustment" }).click();
   await expect(page.getByText("Stock adjustment recorded")).toBeVisible();
 });
@@ -96,7 +100,11 @@ test("a place that cannot hold stock is listed disabled with the reason; a date 
   await expect(officeOption).toBeDisabled();
   await expect(officeOption).toContainText("isn't set up to hold stock");
 
-  await page.getByLabel(/^Product/).selectOption({ label: `Mustard oil (${productCode})` });
+  // The product box searches the server as one types: the code, then leaving the box, holds the product.
+  const product = page.getByRole("combobox", { name: /^Product/ });
+  await product.fill(productCode);
+  await product.blur();
+  await expect(product).toHaveValue(new RegExp(`^${productCode} — Mustard oil`));
   await page.getByLabel(/^Quantity/).fill("1");
   await page.getByLabel(/^Date & time/).fill("2099-01-01T10:00");
   await page.getByRole("button", { name: "Record adjustment" }).click();

@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fakeProductsGet } from "@test/fake-products";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Template } from "../mappers";
 import { TemplateForm } from "./template-form.client";
@@ -14,7 +15,11 @@ const PUT = vi.fn();
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
   return {
-    api: { POST: (...a: unknown[]) => POST(...a), PUT: (...a: unknown[]) => PUT(...a), GET: vi.fn() },
+    api: {
+      POST: (...a: unknown[]) => POST(...a),
+      PUT: (...a: unknown[]) => PUT(...a),
+      GET: (...a: unknown[]) => fakeProductsGet(a[0], a[1]),
+    },
     unwrap: dataOrThrow,
   };
 });
@@ -26,7 +31,7 @@ const props = {
   customerId: "c-1",
   today: "2026-10-12",
   places: [{ id: "w-1", label: "Main store (WH-A)" }],
-  products: [{ id: "p-1", code: "MILK-1L", name: "Milk 1 L", unit: "L", baseUomId: "u-l" }],
+  units: [{ id: "u-l", code: "L" }],
 };
 const renderForm = (extra: Partial<React.ComponentProps<typeof TemplateForm>> = {}) =>
   render(
@@ -35,10 +40,11 @@ const renderForm = (extra: Partial<React.ComponentProps<typeof TemplateForm>> = 
     </QueryClientProvider>,
   );
 const slot = (n: number) => screen.getByRole("group", { name: `Delivery ${n}` });
-const fillSlot = (n: number, product: string, quantity: string) => {
-  fireEvent.change(within(slot(n)).getByRole("combobox", { name: "Product" }), {
-    target: { value: product },
-  });
+const fillSlot = async (n: number, product: string, quantity: string) => {
+  const box = within(slot(n)).getByRole("combobox", { name: "Product" }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: product } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/ — /)); // the slot holds the product the code names
   fireEvent.change(within(slot(n)).getByLabelText("Quantity"), { target: { value: quantity } });
 };
 
@@ -85,7 +91,7 @@ describe("TemplateForm", () => {
     POST.mockResolvedValue(ok({ id: "t-9" }, 201));
     renderForm();
     fireEvent.change(within(slot(1)).getByLabelText("Weekday"), { target: { value: "5" } });
-    fillSlot(1, "MILK-1L", "5");
+    await fillSlot(1, "MILK-1L", "5");
     fireEvent.click(screen.getByRole("button", { name: "Create standing order" }));
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
     const [path, init] = POST.mock.calls[0]!;
@@ -107,7 +113,7 @@ describe("TemplateForm", () => {
       refused(409, { code: "SALES.RECURRING_ORDER_TEMPLATE_EXISTS", message: "x", correlationId: "c" }),
     );
     renderForm();
-    fillSlot(1, "MILK-1L", "5");
+    await fillSlot(1, "MILK-1L", "5");
     fireEvent.click(screen.getByRole("button", { name: "Create standing order" }));
     expect(await screen.findByText(/already has a standing order/)).toBeTruthy();
     expect((within(slot(1)).getByLabelText("Quantity") as HTMLInputElement).value).toBe("5");

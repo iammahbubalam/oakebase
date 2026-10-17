@@ -3,12 +3,20 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { PageHeader } from "@/components/patterns/page-header";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import {
+  productSearchKey,
+  searchProducts,
+  useProductRegistry,
+  type ProductPick,
+  type Unit,
+} from "@/features/catalog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +24,7 @@ import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { orgPath } from "@/lib/url/org-path";
 import { batchesKeys } from "../../batches/keys";
 import { fetchBatchesPage } from "../../batches/queries";
-import { DECREASE_REASONS, INCREASE_REASONS, REASON_LABELS, type ProductAdjustmentOption } from "../mappers";
+import { DECREASE_REASONS, INCREASE_REASONS, REASON_LABELS } from "../mappers";
 import { LocationOptions, type LocationChoice } from "@/components/patterns/location-options";
 import { useCreateAdjustment } from "../mutations";
 import {
@@ -32,9 +40,11 @@ export interface AdjustmentFormProps {
   orgSlug: string;
   timeZone: string | null;
   locations: LocationChoice[];
-  products: ProductAdjustmentOption[];
+  /** Every unit of measure (a short list): each searched product's base unit caption. */
+  units: Unit[];
   defaultLocationId?: string;
-  defaultProductId?: string;
+  /** The product the form starts with (`?productId=` from a product page), already read by the page. */
+  defaultProduct?: ProductPick;
 }
 
 /** The place pre-selected: the first one that can be chosen (a disabled one cannot). */
@@ -47,9 +57,9 @@ export function AdjustmentForm({
   orgSlug,
   timeZone,
   locations,
-  products,
+  units,
   defaultLocationId,
-  defaultProductId,
+  defaultProduct,
 }: AdjustmentFormProps) {
   const router = useRouter();
 
@@ -58,14 +68,15 @@ export function AdjustmentForm({
     defaultValues: adjustmentFormDefaults(
       timeZone,
       defaultLocationId ?? firstUsable(locations),
-      defaultProductId,
+      defaultProduct?.id,
     ),
   });
 
   const direction = useWatch({ control: form.control, name: "direction" });
   const selectedProductId = useWatch({ control: form.control, name: "productId" });
 
-  const selectedProduct = products.find((p) => p.id === selectedProductId);
+  const registry = useProductRegistry(defaultProduct ? [defaultProduct] : []);
+  const selectedProduct = selectedProductId ? registry.get(selectedProductId) : undefined;
 
   // Fetch batches if product is batch-tracked
   const { data: batchesData } = useQuery({
@@ -120,19 +131,26 @@ export function AdjustmentForm({
 
             <FormField label="Product" required error={errors.productId?.message}>
               {(field) => (
-                <Select
-                  {...field}
-                  {...form.register("productId", {
-                    onChange: () => form.setValue("batchId", ""),
-                  })}
-                >
-                  <option value="">Select a product…</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.code})
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={form.control}
+                  name="productId"
+                  render={({ field: { value, onChange, ref } }) => (
+                    <SearchPicker
+                      {...field}
+                      ref={ref}
+                      queryKey={productSearchKey(organizationId, true)}
+                      search={searchProducts(organizationId, { activeOnly: true, units })}
+                      selected={registry.get(value)}
+                      value={value}
+                      onChange={(id, product) => {
+                        registry.remember(product);
+                        onChange(id);
+                        form.setValue("batchId", "");
+                      }}
+                      placeholder="Type a code or name"
+                    />
+                  )}
+                />
               )}
             </FormField>
           </div>

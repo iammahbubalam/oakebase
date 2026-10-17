@@ -15,3 +15,8 @@ export function canReadPrice(session: Session, organizationId: string): boolean 
 export function canManagePrice(session: Session, organizationId: string): boolean {
   return can(session, Permission.CATALOG_PRICE_MANAGE, { type: "ORGANIZATION", id: organizationId });
 }
+
+/** Look products up (pickers and filters): `CATALOG.PRODUCT_READ` at the organization. */
+export function canReadProducts(session: Session, organizationId: string): boolean {
+  return can(session, Permission.CATALOG_PRODUCT_READ, { type: "ORGANIZATION", id: organizationId });
+}

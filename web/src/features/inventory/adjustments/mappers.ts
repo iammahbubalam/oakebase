@@ -64,11 +64,3 @@ export function toStockMovementRow(view: StockMovementView): StockMovementRow {
     createdAt: view.createdAt,
   };
 }
-
-export type ProductAdjustmentOption = {
-  id: string;
-  code: string;
-  name: string;
-  unit: string;
-  batchTracked: boolean;
-};

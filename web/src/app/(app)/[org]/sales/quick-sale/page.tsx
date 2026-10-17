@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
@@ -8,13 +7,7 @@ import { loadUnitOptions } from "@/features/catalog/server";
 import { CapabilityNotice } from "@/components/patterns/capability-notice";
 import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
 import { QuickSaleForm } from "@/features/sales";
-import {
-  canReceiveMoney,
-  canSellAnywhere,
-  SELLING_FIX,
-  canSellSales,
-  loadSalesOrderReferences,
-} from "@/features/sales/server";
+import { canReceiveMoney, canSellAnywhere, SELLING_FIX, canSellSales } from "@/features/sales/server";
 
 export const metadata: Metadata = { title: "Quick sale" };
 
@@ -28,19 +21,7 @@ export default async function QuickSaleRoute({ params }: PageProps<"/[org]/sales
     return <NoPermission what="recording sales" />;
   }
 
-  const [references, units] = await Promise.all([
-    attempt(() => loadSalesOrderReferences(organization.id)),
-    attempt(() => loadUnitOptions()),
-  ]);
-  if (!references.ok) {
-    return (
-      <>
-        <PageHeader title="Quick sale" />
-        <ErrorState error={references.error} />
-      </>
-    );
-  }
-  const { products } = references.data;
+  const [units] = await Promise.all([attempt(() => loadUnitOptions())]);
 
   // Two keys (rule 18): a place the person may not sell at is not listed; one not set up to sell is, disabled with the reason.
   const places = await loadPlaceChoices(organization.id, {
@@ -68,7 +49,6 @@ export default async function QuickSaleRoute({ params }: PageProps<"/[org]/sales
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
         places={places}
-        products={products}
         units={units.ok ? units.data : []}
         paymentPlaceIds={places
           .filter((p) => canReceiveMoney(session, organization.id, p.id))

@@ -57,3 +57,17 @@ describe("day boundaries in the organization's timezone", () => {
     expect(() => endOfDayInstant("nope", null)).toThrow(RangeError);
   });
 });
+
+describe("formatCalendarDate", () => {
+  it("writes a day the way people read it, with no time zone involved", async () => {
+    const { formatCalendarDate } = await import("./datetime");
+    expect(formatCalendarDate("2026-10-10")).toBe("10 Oct 2026");
+    expect(formatCalendarDate("2026-01-05")).toBe("5 Jan 2026");
+  });
+
+  it("returns anything that is not a real day unchanged", async () => {
+    const { formatCalendarDate } = await import("./datetime");
+    expect(formatCalendarDate("2026-02-30")).toBe("2026-02-30");
+    expect(formatCalendarDate("soon")).toBe("soon");
+  });
+});

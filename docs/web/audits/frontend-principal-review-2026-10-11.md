@@ -266,7 +266,7 @@ verified, impact reasoned.
 | H-2 stock writes untested | **FIXED** | Transfer schema tests, adjustment date/product tests, e2e `stock-moves.spec.ts` (adjust in, refused transfer, transfer, ledger, per-warehouse balance). Transfer component test not added. |
 | H-3 "GRN" movements | **FIXED** | `GRN` in the movement map; test uses the backend's constant. |
 | H-4 find by number | **THREAD** | F-009 opened; UI follows when the backend ships it. |
-| H-5 pickers read whole tables | **OPEN** | Needs server-searched pickers (parties, products) and one datalist per form. Largest remaining item. |
+| H-5 pickers read whole tables | **FIXED** (2026-10-17) | Server-searched pickers for customers, suppliers and products (`SearchPicker`, ADR-043); the whole-table loaders are gone and a test keeps them gone. |
 | H-6 docs contradict code | **FIXED** | PROGRESS, W-074 (PARTIAL), W-025, ports in HANDBOOK/README, component catalog. |
 | M-1 idempotency dead end | **FIXED** | Message says "may already be saved — check the list"; the key moves on after a conflict; test. |
 | M-2 batches cache key | **FIXED** | `batchesKeys.options`. |

@@ -1,6 +1,5 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
-import { allPages } from "@/data/api/all-pages";
 import { ApiError, isApiError } from "@/data/api/errors";
 import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { serverApi, unwrap } from "@/data/api/server";
@@ -111,34 +110,4 @@ export async function loadCustomerOption(
       return undefined;
     throw error;
   }
-}
-
-/** An active customer as a picker offers it: code, name and phone (a phone typed whole selects it), read whole. */
-export type CustomerOption = { id: string; code: string; name: string; phone: string | null };
-
-export async function loadCustomerOptions(organizationId: string): Promise<CustomerOption[]> {
-  const customers = await allPages((cursor) =>
-    serverApi.GET("/api/v1/customers", { params: { query: { organizationId, cursor, limit: 200 } } }),
-  );
-  return customers
-    .filter((customer) => customer.status === "ACTIVE")
-    .map((customer) => ({
-      id: customer.id,
-      code: customer.code,
-      name: customer.name,
-      phone: customer.phone ?? null,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Every customer, archived ones too, as a filter offers them (see `loadSupplierFilterOptions`). */
-export async function loadCustomerFilterOptions(
-  organizationId: string,
-): Promise<{ id: string; label: string }[]> {
-  const customers = await allPages((cursor) =>
-    serverApi.GET("/api/v1/customers", { params: { query: { organizationId, cursor, limit: 200 } } }),
-  );
-  return customers
-    .map((customer) => ({ id: customer.id, label: customer.name }))
-    .sort((a, b) => a.label.localeCompare(b.label));
 }

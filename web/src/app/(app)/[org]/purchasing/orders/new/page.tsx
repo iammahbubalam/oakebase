@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { PurchaseOrderForm } from "@/features/purchasing";
-import { canManagePurchasing, loadPurchaseOrderReferences } from "@/features/purchasing/server";
+import { canManagePurchasing } from "@/features/purchasing/server";
+import { loadUnitOptions } from "@/features/catalog/server";
 
 export const metadata: Metadata = { title: "New purchase order" };
 
@@ -27,7 +28,7 @@ export default async function NewPurchaseOrderRoute({
   const supplierId =
     typeof query.supplierId === "string" && isUuid(query.supplierId) ? query.supplierId : undefined;
   const [references, defaultSupplier] = await Promise.all([
-    attempt(() => loadPurchaseOrderReferences(organization.id)),
+    attempt(() => loadUnitOptions()),
     attempt(() =>
       supplierId ? loadSupplierOption(organization.id, supplierId) : Promise.resolve(undefined),
     ),
@@ -40,7 +41,7 @@ export default async function NewPurchaseOrderRoute({
       </>
     );
   }
-  const { products, units } = references.data;
+  const units = references.data;
 
   return (
     <>
@@ -53,7 +54,6 @@ export default async function NewPurchaseOrderRoute({
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        products={products}
         units={units}
         defaultSupplier={defaultSupplier.ok ? defaultSupplier.data : undefined}
       />

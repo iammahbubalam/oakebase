@@ -23,6 +23,8 @@ export type SalesOrderRow = {
   totalAmount: string;
   status: SOStatus;
   occurredAt: string;
+  /** The day the goods are wanted (`YYYY-MM-DD`), when the order says one. */
+  scheduledFor: string | null;
 };
 
 type SalesOrderLine = SalesOrder["lines"][number];
@@ -80,6 +82,7 @@ export function toSalesOrderRow(view: SalesOrder): SalesOrderRow {
     totalAmount: salesOrderTotal(view.lines),
     status: view.status,
     occurredAt: view.occurredAt,
+    scheduledFor: view.scheduledFor ?? null,
   };
 }
 

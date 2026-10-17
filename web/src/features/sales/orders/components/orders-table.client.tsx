@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { LoadMoreFooter } from "@/components/patterns/load-more-footer.client";
 import { StatusBadge } from "@/components/patterns/status-badge";
+import { formatCalendarDate } from "@/domain/datetime";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCursorList } from "@/data/query/cursor-list";
 import { orgPath } from "@/lib/url/org-path";
@@ -55,6 +56,7 @@ export function SalesOrdersTable({
               <TableHead>Total Amount</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Order Date</TableHead>
+              <TableHead>Delivery day</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -78,6 +80,9 @@ export function SalesOrdersTable({
                 </TableCell>
                 <TableCell>
                   <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {row.scheduledFor ? formatCalendarDate(row.scheduledFor) : "—"}
                 </TableCell>
               </TableRow>
             ))}

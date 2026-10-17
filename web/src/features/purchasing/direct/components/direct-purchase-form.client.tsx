@@ -5,13 +5,19 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ProductUnitSelect, type Unit } from "@/features/catalog";
+import {
+  ProductUnitSelect,
+  productSearchKey,
+  searchProducts,
+  useProductRegistry,
+  type Unit,
+} from "@/features/catalog";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { SearchPicker } from "@/components/patterns/search-picker.client";
 import { searchSuppliers, supplierSearchKey } from "@/features/supplier";
 import { Button } from "@/components/ui/button";
@@ -39,14 +45,6 @@ export interface DirectPurchaseFormProps {
   currency: string | null;
   /** The places this person may buy into, already narrowed by the page (permitted; able or disabled with the reason). */
   places: LocationChoice[];
-  products: {
-    id: string;
-    code: string;
-    name: string;
-    unit: string;
-    baseUomId: string;
-    batchTracked: boolean;
-  }[];
   /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
   units: Unit[];
   defaultLocationId?: string;
@@ -65,7 +63,6 @@ export function DirectPurchaseForm({
   timeZone,
   currency,
   places,
-  products,
   units,
   defaultLocationId,
   defaultSupplier,
@@ -83,7 +80,8 @@ export function DirectPurchaseForm({
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const lines = useWatch({ control: form.control, name: "lines" });
-  const productById = (id: string) => products.find((p) => p.id === id);
+  const registry = useProductRegistry();
+  const productById = registry.get;
   const create = useCreateDirectPurchase(organizationId, timeZone, {
     uomOf: (id) => productById(id)?.baseUomId ?? "",
     isBatchTracked: (id) => productById(id)?.batchTracked ?? false,
@@ -100,11 +98,7 @@ export function DirectPurchaseForm({
   });
   const { errors } = form.formState;
 
-  const productOptions: PickerOption[] = products.map((p) => ({
-    id: p.id,
-    label: `${p.code} — ${p.name}`,
-    keys: [p.code],
-  }));
+  const searchActiveProducts = searchProducts(organizationId, { activeOnly: true, units });
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
 
   return (
@@ -194,12 +188,15 @@ export function DirectPurchaseForm({
                         control={form.control}
                         name={`lines.${index}.productId`}
                         render={({ field: { value, onChange, ref } }) => (
-                          <OptionPicker
+                          <SearchPicker
                             {...field}
                             ref={ref}
-                            options={productOptions}
+                            queryKey={productSearchKey(organizationId, true)}
+                            search={searchActiveProducts}
+                            selected={registry.get(value)}
                             value={value}
-                            onChange={(id) => {
+                            onChange={(id, product) => {
+                              registry.remember(product);
                               onChange(id);
                               // A new product starts in its base unit.
                               form.setValue(`lines.${index}.uomId`, "");

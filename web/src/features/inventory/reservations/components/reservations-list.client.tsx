@@ -1,5 +1,6 @@
 "use client"; // cursor list with "load more"
 
+import { ProductName } from "@/features/catalog";
 import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { EmptyState } from "@/components/patterns/empty-state";
@@ -22,7 +23,6 @@ export function ReservationsList({
   locationId,
   filters,
   timeZone,
-  productNames,
 }: {
   organizationId: string;
   orgSlug: string;
@@ -30,7 +30,6 @@ export function ReservationsList({
   filters: ReservationFilters;
   timeZone: string | null;
   /** product id → "CODE — name", for the products the user may read (an id alone says nothing). */
-  productNames: Record<string, string>;
 }) {
   const list = useCursorList(
     reservationsKeys.list(organizationId, locationId, filters),
@@ -67,7 +66,9 @@ export function ReservationsList({
               const label = SOURCE_DOC_LABELS[row.sourceDocType] ?? row.sourceDocType;
               return (
                 <TableRow key={row.id}>
-                  <TableCell className="font-medium">{productNames[row.productId] ?? "—"}</TableCell>
+                  <TableCell className="font-medium">
+                    <ProductName organizationId={organizationId} productId={row.productId} />
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">{formatQuantity(row.quantity)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatQuantity(row.quantityConsumed)}

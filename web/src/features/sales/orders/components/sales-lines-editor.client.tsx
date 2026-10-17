@@ -11,10 +11,16 @@ import {
   type Path,
   type UseFormReturn,
 } from "react-hook-form";
-import { ProductUnitSelect, type Unit } from "@/features/catalog";
+import {
+  ProductUnitSelect,
+  productSearchKey,
+  searchProducts,
+  type ProductRegistry,
+  type Unit,
+} from "@/features/catalog";
 import { FormField } from "@/components/patterns/form-field";
 import { MoneyText } from "@/components/patterns/money-text";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -28,8 +34,6 @@ const SOURCE_TEXT = { CUSTOMER: "Customer price", CATALOG: "List price" } as con
 
 type SalesLinesForm = FieldValues & { lines: SalesOrderLineValues[] };
 
-export type SalesLineProduct = { id: string; code: string; name: string; unit: string; baseUomId: string };
-
 /**
  * The product lines of a sale (a sales order or a quick sale): type-ahead product, quantity, unit price with a note on
  * where the price came from, exact line and total amounts. The form decides how a price is found
@@ -39,7 +43,7 @@ export function SalesLinesEditor<T extends SalesLinesForm>({
   form,
   organizationId,
   units,
-  products,
+  registry,
   currency,
   headingId,
   totalLabel,
@@ -51,7 +55,8 @@ export function SalesLinesEditor<T extends SalesLinesForm>({
   organizationId: string;
   /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
   units: readonly Unit[];
-  products: readonly SalesLineProduct[];
+  /** The products met on this form: a chosen product is kept here, with its base unit, for the rest of the form. */
+  registry: ProductRegistry;
   currency: string | null;
   headingId: string;
   /** "Order total" / "Sale total". */
@@ -77,12 +82,8 @@ export function SalesLinesEditor<T extends SalesLinesForm>({
     >;
   };
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
-  const productOptions: PickerOption[] = products.map((p) => ({
-    id: p.id,
-    label: `${p.code} — ${p.name}`,
-    keys: [p.code],
-  }));
-  const productById = (id: string) => products.find((p) => p.id === id);
+  const productById = registry.get;
+  const searchActiveProducts = searchProducts(organizationId, { activeOnly: true, units });
 
   return (
     <section aria-labelledby={headingId} className="rounded-lg border bg-card p-4">
@@ -116,12 +117,15 @@ export function SalesLinesEditor<T extends SalesLinesForm>({
                       control={form.control}
                       name={path(`lines.${index}.productId`)}
                       render={({ field: { value, onChange, ref } }) => (
-                        <OptionPicker
+                        <SearchPicker
                           {...field}
                           ref={ref}
-                          options={productOptions}
+                          queryKey={productSearchKey(organizationId, true)}
+                          search={searchActiveProducts}
+                          selected={registry.get(value as string)}
                           value={value as string}
-                          onChange={(id) => {
+                          onChange={(id, product) => {
+                            registry.remember(product);
                             onChange(id);
                             // A new product starts in its base unit.
                             form.setValue(path(`lines.${index}.uomId`), "" as never);

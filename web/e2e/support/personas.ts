@@ -44,7 +44,7 @@ const ROLES: Record<string, string[]> = {
    * right to read the structure: B-008 says a person sees the places they act in whatever they hold there, so this persona
    * must still find, pick and be checked against their own place.
    */
-  LOOKUPS_NO_STRUCTURE: [
+  LOOKUPS_NARROW: [
     "ORGANIZATION.READ",
     "CATALOG.PRODUCT_READ",
     "CATALOG.CATEGORY_READ",
@@ -172,7 +172,7 @@ export async function buildCompany(admin: Backend): Promise<Company> {
       "counter",
       "Jamal",
       [
-        ["LOOKUPS_NO_STRUCTURE", "ORGANIZATION", org],
+        ["LOOKUPS_NARROW", "ORGANIZATION", org],
         ["COUNTER", "LOCATION", ctg.id],
       ],
     ],

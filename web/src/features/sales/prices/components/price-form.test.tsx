@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fakeProductsGet } from "@test/fake-products";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CustomerPriceForm } from "./price-form.client";
 
@@ -11,23 +12,33 @@ vi.mock("sonner", () => ({ toast: { success: (m: string) => success(m), error: v
 const POST = vi.fn();
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
-  return { api: { POST: (...a: unknown[]) => POST(...a), GET: vi.fn() }, unwrap: dataOrThrow };
+  return {
+    api: { POST: (...a: unknown[]) => POST(...a), GET: (...a: unknown[]) => fakeProductsGet(a[0], a[1]) },
+    unwrap: dataOrThrow,
+  };
 });
 const ok = (body: object) => ({ data: body, response: new Response(null, { status: 201 }) });
 const refused = (status: number, body: object) => ({ error: body, response: new Response(null, { status }) });
 
-const products = [
-  { id: "p-1", code: "MILK-1L", name: "Milk 1 L", unit: "L", baseUomId: "u-l" },
-  { id: "p-2", code: "GHEE-500", name: "Ghee 500 g", unit: "pcs", baseUomId: "u-pcs" },
+const units = [
+  { id: "u-l", code: "L" },
+  { id: "u-pcs", code: "pcs" },
 ];
 const renderForm = () =>
   render(
     <QueryClientProvider client={testQueryClient()}>
-      <CustomerPriceForm organizationId="org-1" customerId="c-1" timeZone="Asia/Dhaka" products={products} />
+      <CustomerPriceForm organizationId="org-1" customerId="c-1" timeZone="Asia/Dhaka" units={units} />
     </QueryClientProvider>,
   );
-const fill = (product: string, price: string, starts = "2026-10-10T13:36") => {
-  fireEvent.change(screen.getByRole("combobox", { name: /^Product/ }), { target: { value: product } });
+/** Type a product code and move on: the form must hold the product that text names (found by the server). */
+const chooseProduct = async (code: string) => {
+  const box = screen.getByRole("combobox", { name: /^Product/ }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: code } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/ — /));
+};
+const fill = async (product: string, price: string, starts = "2026-10-10T13:36") => {
+  await chooseProduct(product);
   fireEvent.change(screen.getByLabelText(/^Price/), { target: { value: price } });
   fireEvent.change(screen.getByLabelText(/^Starts/), { target: { value: starts } });
 };
@@ -46,16 +57,16 @@ describe("CustomerPriceForm", () => {
     expect((screen.getByLabelText(/^Price/) as HTMLInputElement).value).toBe("");
   });
 
-  it("shows the unit of the chosen product beside the price", () => {
+  it("shows the unit of the chosen product beside the price", async () => {
     renderForm();
-    fireEvent.change(screen.getByRole("combobox", { name: /^Product/ }), { target: { value: "GHEE-500" } });
+    await chooseProduct("GHEE-500");
     expect(screen.getByText("Per pcs")).toBeTruthy();
   });
 
   it("saves with the product's unit, full-scale price, the zone's instant and an Idempotency-Key, then clears the form", async () => {
     POST.mockResolvedValue(ok({ id: "cp-1" }));
     renderForm();
-    fill("MILK-1L", "68.5");
+    await fill("MILK-1L", "68.5");
     fireEvent.click(screen.getByRole("button", { name: "Save price" }));
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
     const [path, init] = POST.mock.calls[0]!;
@@ -79,7 +90,7 @@ describe("CustomerPriceForm", () => {
       refused(409, { code: "SALES.CUSTOMER_PRICE_EXISTS", message: "exists", correlationId: "c" }),
     );
     renderForm();
-    fill("MILK-1L", "68.5");
+    await fill("MILK-1L", "68.5");
     fireEvent.click(screen.getByRole("button", { name: "Save price" }));
     expect(await screen.findByText(/Prices are never edited/)).toBeTruthy();
     expect((screen.getByLabelText(/^Price/) as HTMLInputElement).value).toBe("68.5");

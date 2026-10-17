@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import { productSearchKey, searchProducts, useProductRegistry, type Unit } from "@/features/catalog";
 import { Input } from "@/components/ui/input";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { useSetCustomerPrice } from "../mutations";
@@ -26,18 +27,20 @@ export function CustomerPriceForm({
   organizationId,
   customerId,
   timeZone,
-  products,
+  units,
 }: {
   organizationId: string;
   customerId: string;
   timeZone: string | null;
-  products: { id: string; code: string; name: string; unit: string; baseUomId: string }[];
+  /** Every unit of measure (a short list): each searched product's base unit caption. */
+  units: Unit[];
 }) {
   const form = useForm<CustomerPriceFormValues>({
     resolver: zodResolver(customerPriceFormSchema),
     defaultValues: customerPriceFormDefaults(timeZone),
   });
-  const productById = (id: string) => products.find((p) => p.id === id);
+  const registry = useProductRegistry();
+  const productById = registry.get;
   const save = useSetCustomerPrice(
     organizationId,
     customerId,
@@ -55,11 +58,6 @@ export function CustomerPriceForm({
     },
   });
   const { errors } = form.formState;
-  const options: PickerOption[] = products.map((p) => ({
-    id: p.id,
-    label: `${p.code} — ${p.name}`,
-    keys: [p.code],
-  }));
   const chosen = useWatch({ control: form.control, name: "productId" });
   const unit = productById(chosen)?.unit;
 
@@ -85,12 +83,17 @@ export function CustomerPriceForm({
             control={form.control}
             name="productId"
             render={({ field: { value, onChange, ref } }) => (
-              <OptionPicker
+              <SearchPicker
                 {...field}
                 ref={ref}
-                options={options}
+                queryKey={productSearchKey(organizationId, true)}
+                search={searchProducts(organizationId, { activeOnly: true, units })}
+                selected={registry.get(value)}
                 value={value}
-                onChange={onChange}
+                onChange={(id, product) => {
+                  registry.remember(product);
+                  onChange(id);
+                }}
                 placeholder="Type a code or name"
               />
             )}

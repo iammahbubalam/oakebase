@@ -1,9 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fakeProductsGet } from "@test/fake-products";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StockCount } from "../mappers";
-import { CountSheet, type CountProduct } from "./count-sheet.client";
+import { CountSheet } from "./count-sheet.client";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
@@ -25,10 +26,12 @@ vi.mock("@/data/api/browser", async () => {
     api: {
       POST: (...a: unknown[]) => POST(...a),
       PUT: (...a: unknown[]) => PUT(...a),
-      GET: vi.fn().mockResolvedValue({
-        data: { items: [], nextCursor: null },
-        response: new Response(null, { status: 200 }),
-      }),
+      GET: (...a: unknown[]) =>
+        fakeProductsGet(a[0], a[1]) ??
+        Promise.resolve({
+          data: { items: [], nextCursor: null },
+          response: new Response(null, { status: 200 }),
+        }),
     },
     unwrap: dataOrThrow,
   };
@@ -79,10 +82,6 @@ const count = (over: Partial<StockCount> = {}): StockCount => ({
   ],
   ...over,
 });
-const products: CountProduct[] = [
-  { id: "p-1", code: "MILK", name: "Milk 1 L", batchTracked: false },
-  { id: "p-3", code: "SALT", name: "Salt 1 kg", batchTracked: false },
-];
 
 const renderSheet = (over: Partial<React.ComponentProps<typeof CountSheet>> = {}) =>
   render(
@@ -90,7 +89,6 @@ const renderSheet = (over: Partial<React.ComponentProps<typeof CountSheet>> = {}
       <CountSheet
         organizationId="org-1"
         count={count()}
-        products={products}
         batchLabels={new Map()}
         canPost
         canCancel
@@ -292,11 +290,16 @@ describe("CountSheet — adding a product", () => {
 
   it("adds a row for the chosen product, not counted yet; a product already on the sheet is refused on saving", async () => {
     renderSheet();
-    fireEvent.change(screen.getByRole("combobox", { name: "Add a product" }), { target: { value: "SALT" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add to sheet" }));
+    const choose = async (code: string) => {
+      const box = screen.getByRole("combobox", { name: "Add a product" }) as HTMLInputElement;
+      fireEvent.change(box, { target: { value: code } });
+      fireEvent.blur(box);
+      await waitFor(() => expect(box.value).toMatch(/ — /)); // chosen, as found by the server
+      fireEvent.click(screen.getByRole("button", { name: "Add to sheet" }));
+    };
+    await choose("SALT-1");
     expect(await screen.findByLabelText("Counted: Salt 1 kg")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Add a product" }), { target: { value: "MILK" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add to sheet" }));
+    await choose("GHEE-500"); // already on the sheet (line 2)
     fireEvent.click(screen.getByRole("button", { name: "Save sheet" }));
     expect(await screen.findByText("This product is already on the sheet.")).toBeTruthy();
     expect(PUT).not.toHaveBeenCalled();

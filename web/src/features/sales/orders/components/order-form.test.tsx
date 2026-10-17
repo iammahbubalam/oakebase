@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { fakeCustomersGet } from "@test/fake-customers";
+import { fakeProductsGet } from "@test/fake-products";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SalesOrderForm } from "./order-form.client";
 
@@ -18,6 +19,7 @@ vi.mock("@/data/api/browser", async () => {
       POST: (...a: unknown[]) => POST(...a),
       GET: (...a: unknown[]) =>
         fakeCustomersGet(a[0], a[1]) ??
+        fakeProductsGet(a[0], a[1]) ??
         // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
         (String(a[0]).includes("conversions")
           ? Promise.resolve({ data: CONVERSIONS(), response: new Response(null, { status: 200 }) })
@@ -40,10 +42,6 @@ const props = {
     { id: "u-pcs", code: "pcs" },
     { id: "u-box", code: "box" },
   ],
-  products: [
-    { id: "p-1", code: "MILK-1L", name: "Milk 1 L", unit: "L", baseUomId: "u-l" },
-    { id: "p-2", code: "GHEE-500", name: "Ghee 500 g", unit: "pcs", baseUomId: "u-pcs" },
-  ],
 };
 const renderForm = () =>
   render(
@@ -59,8 +57,13 @@ async function pickCustomer(text: string) {
   fireEvent.blur(customerBox());
   await waitFor(() => expect((customerBox() as HTMLInputElement).value).toMatch(/\(.+\)$/));
 }
-const pickProduct = (n: number, text: string) =>
-  fireEvent.change(within(line(n)).getByRole("combobox", { name: "Product" }), { target: { value: text } });
+/** Type a product code and move on: the line must hold the product that text names (found by the server). */
+async function pickProduct(n: number, text: string) {
+  const box = within(line(n)).getByRole("combobox", { name: "Product" }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/ — /));
+}
 const price = (n: number) => within(line(n)).getByLabelText("Unit price") as HTMLInputElement;
 
 describe("SalesOrderForm", () => {
@@ -79,7 +82,7 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CUSTOMER" }));
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     expect(screen.getByText("Customer price")).toBeTruthy();
     const [path, init] = GET.mock.calls[0]!;
@@ -98,7 +101,7 @@ describe("SalesOrderForm", () => {
     );
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "GHEE-500");
+    await pickProduct(1, "GHEE-500");
     expect(await screen.findByText("No price set — enter one")).toBeTruthy();
     expect(price(1).value).toBe("");
   });
@@ -107,7 +110,7 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CATALOG" }));
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.change(price(1), { target: { value: "65" } });
     GET.mockResolvedValue(ok({ unitPrice: "99.0000", source: "CUSTOMER" }));
@@ -128,7 +131,7 @@ describe("SalesOrderForm", () => {
     );
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L"); // asks for SHOP-1's price — the answer is held back
+    await pickProduct(1, "MILK-1L"); // asks for SHOP-1's price — the answer is held back
     await pickCustomer("HOTEL-1"); // asks for HOTEL-1's — answered at once
     await waitFor(() => expect(price(1).value).toBe("99"));
     await act(async () => answerForShop(ok({ unitPrice: "68.0000", source: "CUSTOMER" })));
@@ -145,7 +148,7 @@ describe("SalesOrderForm", () => {
     );
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     await pickCustomer("HOTEL-1");
     await waitFor(() => expect(price(1).value).toBe(""));
@@ -156,7 +159,7 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValue(ok({ unitPrice: "0.1000", source: "CATALOG" }));
     const { container } = renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("0.1"));
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "3" } });
     const amounts = [...container.querySelectorAll("data")].map((el) => el.getAttribute("value"));
@@ -168,7 +171,7 @@ describe("SalesOrderForm", () => {
     POST.mockResolvedValue(ok({ id: "so-9" }, 201));
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -186,6 +189,47 @@ describe("SalesOrderForm", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/demo/sales/orders/so-9"));
   });
 
+  it("an order says which day it is for: the day goes in the request as typed; left empty, none is sent", async () => {
+    GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CUSTOMER" }));
+    POST.mockResolvedValue(ok({ id: "so-9" }, 201));
+    renderForm();
+    await pickCustomer("SHOP-1");
+    await pickProduct(1, "MILK-1L");
+    await waitFor(() => expect(price(1).value).toBe("68"));
+    fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Delivery day"), { target: { value: "2026-10-12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
+    expect(POST.mock.calls[0]![1].body.scheduledFor).toBe("2026-10-12");
+
+    cleanup();
+    POST.mockClear();
+    renderForm();
+    await pickCustomer("SHOP-1");
+    await pickProduct(1, "MILK-1L");
+    await waitFor(() => expect(price(1).value).toBe("68"));
+    fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
+    expect(POST.mock.calls[0]![1].body.scheduledFor).toBeUndefined();
+  });
+
+  it("a delivery day the server refuses is said at the day field, with the lines kept", async () => {
+    GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CUSTOMER" }));
+    POST.mockResolvedValue(
+      refused(422, { code: "SALES.DELIVERY_DATE_INVALID", message: "x", correlationId: "c" }),
+    );
+    renderForm();
+    await pickCustomer("SHOP-1");
+    await pickProduct(1, "MILK-1L");
+    await waitFor(() => expect(price(1).value).toBe("68"));
+    fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Delivery day"), { target: { value: "2020-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText(/cannot be before the day the order is taken/i)).toBeTruthy();
+    expect((within(line(1)).getByLabelText("Quantity") as HTMLInputElement).value).toBe("2");
+  });
+
   it("will not save without a customer or a valid line", async () => {
     renderForm();
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -201,7 +245,7 @@ describe("SalesOrderForm", () => {
     );
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -214,10 +258,10 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValueOnce(ok({ unitPrice: "950.0000", source: "CUSTOMER" }));
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
-    pickProduct(2, "GHEE-500");
+    await pickProduct(2, "GHEE-500");
     await waitFor(() => expect(price(2).value).toBe("950"));
     expect(screen.getByText("Customer price")).toBeTruthy();
   });
@@ -229,10 +273,10 @@ describe("SalesOrderForm", () => {
     );
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
-    pickProduct(2, "GHEE-500");
+    await pickProduct(2, "GHEE-500");
     expect(await screen.findByText("No price set — enter one")).toBeTruthy();
   });
 
@@ -248,7 +292,7 @@ describe("SalesOrderForm", () => {
     POST.mockResolvedValue(ok({ id: "so-1" }, 201));
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("70")); // per litre
     const unit = (await within(line(1)).findByRole("combobox", {
       name: "Unit of line 1",
@@ -273,12 +317,12 @@ describe("SalesOrderForm", () => {
     POST.mockResolvedValue(ok({ id: "so-1" }, 201));
     renderForm();
     await pickCustomer("SHOP-1");
-    pickProduct(1, "MILK-1L");
+    await pickProduct(1, "MILK-1L");
     const unit = (await within(line(1)).findByRole("combobox", {
       name: "Unit of line 1",
     })) as HTMLSelectElement;
     fireEvent.change(unit, { target: { value: "u-box" } });
-    pickProduct(1, "GHEE-500"); // another product, base unit pcs
+    await pickProduct(1, "GHEE-500"); // another product, base unit pcs
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "1" } });
     await waitFor(() => expect(price(1).value).toBe("70"));
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));

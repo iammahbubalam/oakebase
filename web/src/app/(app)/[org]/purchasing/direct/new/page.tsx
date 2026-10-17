@@ -1,3 +1,4 @@
+import { loadUnitOptions } from "@/features/catalog/server";
 import { loadSupplierOption } from "@/features/supplier/server";
 import { isUuid } from "@/lib/url/ids";
 import type { Metadata } from "next";
@@ -9,12 +10,7 @@ import { loadWorkspace } from "@/data/session/workspace";
 import { CapabilityNotice } from "@/components/patterns/capability-notice";
 import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
 import { DirectPurchaseForm } from "@/features/purchasing";
-import {
-  canDirectPurchase,
-  RECEIVING_FIX,
-  canDirectPurchaseAt,
-  loadDirectPurchaseReferences,
-} from "@/features/purchasing/server";
+import { canDirectPurchase, RECEIVING_FIX, canDirectPurchaseAt } from "@/features/purchasing/server";
 
 export const metadata: Metadata = { title: "Record Direct Purchase" };
 
@@ -35,13 +31,13 @@ export default async function NewDirectPurchaseRoute({
   const supplierId =
     pick(query.supplierId) && isUuid(pick(query.supplierId)!) ? pick(query.supplierId) : undefined;
   const [references, defaultSupplier] = await Promise.all([
-    attempt(() => loadDirectPurchaseReferences(organization.id)),
+    attempt(() => loadUnitOptions()),
     attempt(() =>
       supplierId ? loadSupplierOption(organization.id, supplierId) : Promise.resolve(undefined),
     ),
   ]);
   if (!references.ok) return <ErrorState error={references.error} />;
-  const { products, units } = references.data;
+  const units = references.data;
 
   // Two keys (rule 18): only places the person may buy into; a place not set up to receive stays, disabled with the reason.
   const places = await loadPlaceChoices(organization.id, {
@@ -69,7 +65,6 @@ export default async function NewDirectPurchaseRoute({
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
         places={places}
-        products={products}
         units={units}
         defaultLocationId={pick(query.locationId)}
         defaultSupplier={defaultSupplier.ok ? defaultSupplier.data : undefined}

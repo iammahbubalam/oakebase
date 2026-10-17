@@ -1,9 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fakeProductsGet } from "@test/fake-products";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StockLocation } from "../../locations/mappers";
-import type { ProductAdjustmentOption } from "../mappers";
 import { AdjustmentForm } from "./adjustment-form.client";
 
 const push = vi.fn();
@@ -20,7 +20,9 @@ vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
   return {
     api: {
-      GET: vi.fn().mockResolvedValue({ data: { items: [] } }),
+      GET: (...a: unknown[]) =>
+        fakeProductsGet(a[0], a[1]) ??
+        Promise.resolve({ data: { items: [] }, response: new Response(null, { status: 200 }) }),
       POST: (...a: unknown[]) => POST(...a),
       PUT: vi.fn(),
       DELETE: vi.fn(),
@@ -47,10 +49,18 @@ const sampleWarehouses: StockLocation[] = [
   },
 ];
 
-const sampleProducts: ProductAdjustmentOption[] = [
-  { id: "prod-1", code: "P-100", name: "Organic Flour", unit: "kg", batchTracked: false },
-  { id: "prod-2", code: "P-200", name: "Fresh Milk", unit: "L", batchTracked: true },
+const units = [
+  { id: "u-l", code: "L" },
+  { id: "u-kg", code: "kg" },
 ];
+
+/** Type a product code and move on: the form must hold the product that text names (found by the server). */
+async function pickProduct(code: string) {
+  const box = screen.getByLabelText(/^Product/) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: code } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/ — /));
+}
 
 const twoPlaces = [
   { id: "cold", label: "Cold room (COLD)", disabledReason: "isn't set up to hold stock" },
@@ -63,8 +73,8 @@ describe("AdjustmentForm — two keys and the date", () => {
     POST.mockReset();
   });
 
-  const fill = () => {
-    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: "prod-1" } });
+  const fill = async () => {
+    await pickProduct("SALT-1");
     fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Record adjustment" }));
   };
@@ -76,7 +86,7 @@ describe("AdjustmentForm — two keys and the date", () => {
         orgSlug="demo"
         timeZone="UTC"
         locations={twoPlaces}
-        products={sampleProducts}
+        units={units}
       />,
     );
     const select = screen.getByLabelText(/^Place/) as HTMLSelectElement;
@@ -98,10 +108,10 @@ describe("AdjustmentForm — two keys and the date", () => {
         orgSlug="demo"
         timeZone="UTC"
         locations={twoPlaces}
-        products={sampleProducts}
+        units={units}
       />,
     );
-    fill();
+    await fill();
     expect(await screen.findByText(text)).toBeTruthy();
     expect((screen.getByLabelText(/^Quantity/) as HTMLInputElement).value).toBe("5");
   });
@@ -116,10 +126,10 @@ describe("AdjustmentForm — two keys and the date", () => {
         orgSlug="demo"
         timeZone="UTC"
         locations={twoPlaces}
-        products={sampleProducts}
+        units={units}
       />,
     );
-    fill();
+    await fill();
     expect(await screen.findByText(/not set up to hold stock\. Choose another/)).toBeTruthy();
   });
 });
@@ -140,11 +150,11 @@ describe("AdjustmentForm", () => {
         orgSlug="demo"
         timeZone="UTC"
         locations={sampleWarehouses}
-        products={sampleProducts}
+        units={units}
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: "prod-1" } }); // nothing is pre-selected
+    await pickProduct("SALT-1"); // nothing is pre-selected
     fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "25" } });
     fireEvent.change(screen.getByLabelText(/^Unit cost/), { target: { value: "120.50" } });
     fireEvent.click(screen.getByRole("button", { name: "Record adjustment" }));
@@ -153,7 +163,7 @@ describe("AdjustmentForm", () => {
     const [path, init] = POST.mock.calls[0]!;
     expect(path).toBe("/api/v1/inventory/adjustments");
     expect(init.body.locationId).toBe("wh-1");
-    expect(init.body.productId).toBe("prod-1");
+    expect(init.body.productId).toBe("p-3");
     expect(init.body.quantity).toBe("25.000000");
     expect(init.body.unitCost).toBe("120.5000");
     expect(init.body.reasonCode).toBe("OPENING_BALANCE");
@@ -168,11 +178,11 @@ describe("AdjustmentForm", () => {
         orgSlug="demo"
         timeZone="UTC"
         locations={sampleWarehouses}
-        products={sampleProducts}
+        units={units}
       />,
     );
 
-    fireEvent.change(screen.getByLabelText(/^Product/), { target: { value: "prod-1" } });
+    await pickProduct("SALT-1");
     fireEvent.change(screen.getByLabelText(/^Adjustment direction/), { target: { value: "DECREASE" } });
     fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "8" } });
     fireEvent.change(screen.getByLabelText(/^Reason \(/), { target: { value: "DAMAGE" } });

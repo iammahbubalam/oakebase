@@ -7,7 +7,7 @@ import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadUnitOptions } from "@/features/catalog/server";
 import { loadCustomer } from "@/features/customer/server";
 import { CustomerPriceForm, PriceHistory } from "@/features/sales";
 import { canManagePrices, canReadSalesFinance, loadCustomerPrices } from "@/features/sales/server";
@@ -27,10 +27,10 @@ export default async function CustomerPricesRoute({ params }: PageProps<"/[org]/
   }
 
   const canSet = canManagePrices(session, organization.id);
-  const [customer, prices, products] = await Promise.all([
+  const [customer, prices, units] = await Promise.all([
     attempt(() => loadCustomer(organization.id, id)),
     attempt(() => loadCustomerPrices(organization.id, id)),
-    canSet ? attempt(() => loadProductOptions(organization.id)) : Promise.resolve(null),
+    canSet ? attempt(() => loadUnitOptions()) : Promise.resolve(null),
   ]);
   if (!customer.ok) return <ErrorState error={customer.error} />;
 
@@ -64,15 +64,15 @@ export default async function CustomerPricesRoute({ params }: PageProps<"/[org]/
       )}
 
       {canSet &&
-        (products?.ok ? (
+        (units?.ok ? (
           <CustomerPriceForm
             organizationId={organization.id}
             customerId={customer.data.id}
             timeZone={organization.timezone}
-            products={products.data}
+            units={units.data}
           />
         ) : (
-          products && <ErrorState error={products.error} />
+          units && <ErrorState error={units.error} />
         ))}
     </div>
   );

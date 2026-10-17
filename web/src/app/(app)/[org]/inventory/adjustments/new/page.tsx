@@ -1,3 +1,5 @@
+import { loadProductPick, loadUnitOptions } from "@/features/catalog/server";
+import { isUuid } from "@/lib/url/ids";
 import type { Metadata } from "next";
 import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
@@ -21,9 +23,17 @@ export default async function NewAdjustmentRoute({
     return <NoPermission what="recording stock adjustments" />;
   }
 
-  const references = await attempt(() => loadAdjustmentReferences(session, organization.id));
+  const wanted = typeof productId === "string" && isUuid(productId) ? productId : undefined;
+  const [references, units] = await Promise.all([
+    attempt(() => loadAdjustmentReferences(session, organization.id)),
+    attempt(() => loadUnitOptions()),
+  ]);
   if (!references.ok) return <ErrorState error={references.error} />;
-  const { locations, products } = references.data;
+  const { locations } = references.data;
+  const unitList = units.ok ? units.data : [];
+  const defaultProduct = wanted
+    ? await attempt(() => loadProductPick(organization.id, wanted, unitList))
+    : undefined;
 
   return (
     <AdjustmentForm
@@ -32,9 +42,9 @@ export default async function NewAdjustmentRoute({
       timeZone={organization.timezone}
       // Only the places this user may adjust (INVENTORY.ADJUST at the place or a container above it).
       locations={locations}
-      products={products}
+      units={unitList}
       defaultLocationId={typeof locationId === "string" ? locationId : undefined}
-      defaultProductId={typeof productId === "string" ? productId : undefined}
+      defaultProduct={defaultProduct?.ok ? defaultProduct.data : undefined}
     />
   );
 }

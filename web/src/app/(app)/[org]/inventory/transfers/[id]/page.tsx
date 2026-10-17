@@ -4,7 +4,7 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadBatchTrackedIds } from "@/features/catalog/server";
 import { TransferDetail } from "@/features/inventory";
 import { canUseTransfersAnywhere, loadTransfer, transferActions } from "@/features/inventory/server";
 import { isUuid } from "@/lib/url/ids";
@@ -28,10 +28,10 @@ export default async function TransferDetailRoute({ params }: PageProps<"/[org]/
   const actions = transferActions(session, organization.id, transfer);
 
   // Which products need a batch when they are sent: only read when this person is the one who sends.
-  const products = actions.dispatch ? await attempt(() => loadProductOptions(organization.id)) : null;
-  const batchTracked = new Set(
-    products?.ok ? products.data.filter((p) => p.batchTracked).map((p) => p.id) : [],
-  );
+  const tracked = actions.dispatch
+    ? await attempt(() => loadBatchTrackedIds(transfer.lines.map((line) => line.productId)))
+    : null;
+  const batchTracked = tracked?.ok ? tracked.data : new Set<string>();
 
   return (
     <TransferDetail

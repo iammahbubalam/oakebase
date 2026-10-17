@@ -17,7 +17,7 @@ import {
   type CountActions,
   type StockCount,
 } from "../mappers";
-import { CountSheet, type CountProduct } from "./count-sheet.client";
+import { CountSheet } from "./count-sheet.client";
 
 const reasonLabel = (reason: string | null) =>
   COUNT_REASONS.find((r) => r.value === reason)?.label ?? reason ?? "—";
@@ -33,7 +33,6 @@ export function CountDetail({
   currency,
   count,
   actions,
-  products,
   batchLabels,
 }: {
   organizationId: string;
@@ -42,7 +41,6 @@ export function CountDetail({
   currency: string | null;
   count: StockCount;
   actions: CountActions;
-  products: readonly CountProduct[];
   batchLabels: ReadonlyMap<string, string>;
 }) {
   const summary = varianceSummary(count);
@@ -104,7 +102,6 @@ export function CountDetail({
           key={count.version}
           organizationId={organizationId}
           count={count}
-          products={products}
           batchLabels={batchLabels}
           canPost={actions.post}
           canCancel={actions.cancel}

@@ -15,6 +15,8 @@ const milk = uniqueCode("MLK");
 let target: { id: string; code: string };
 const TARGET_NAME = "Zenith Traders";
 const SUPPLIER_NAME = "Highland Dairy";
+const PRODUCT_NAME = "Premium Ghee Tin";
+let product: { id: string; code: string };
 let supplier: { id: string; code: string };
 
 test.beforeAll(async () => {
@@ -52,6 +54,30 @@ test.beforeAll(async () => {
               supplier = { id: s.id, code: s.code };
             })
           : backend.createSupplier(org.id, `${prefix}-S${no}`, `Farm number ${no}`);
+      }),
+    );
+  }
+});
+
+test.beforeAll(async () => {
+  const uom = await backend.createUom(org.id, uniqueCode("T"), "Tin");
+  for (let start = 1; start <= 60; start += 10) {
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => {
+        const n = start + i;
+        const no = String(n).padStart(3, "0");
+        return n === 57
+          ? backend
+              .createProduct(org.id, { code: `${prefix}-P${no}`, name: PRODUCT_NAME, baseUomId: uom.id })
+              .then(async (p) => {
+                await backend.setProductPrice(org.id, p.id, "90");
+                product = { id: p.id, code: p.code };
+              })
+          : backend.createProduct(org.id, {
+              code: `${prefix}-P${no}`,
+              name: `Item number ${no}`,
+              baseUomId: uom.id,
+            });
       }),
     );
   }
@@ -160,4 +186,54 @@ test("a supplier in the address shows its name in the filter, and clearing the b
   await expect(filter).toHaveValue(`${SUPPLIER_NAME} (${supplier.code})`);
   await filter.fill("");
   await expect(page).not.toHaveURL(/supplierId=/);
+});
+
+test("a product far past the first rows is found by name and priced, and the order is saved with it", async ({
+  page,
+}) => {
+  await page.goto(url("/sales/orders/new"));
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("combobox", { name: /^Customer/ }).fill(TARGET_NAME);
+  const line = page.getByRole("group", { name: "Line 1" });
+  const box = line.getByRole("combobox", { name: "Product" });
+  await box.fill("Premium Ghee");
+  const suggestions = page.getByRole("listbox").getByRole("option");
+  await expect(suggestions).toHaveCount(1);
+  await suggestions.click();
+  await expect(box).toHaveValue(`${product.code} — ${PRODUCT_NAME}`);
+  await expect(page.getByRole("combobox", { name: /^Customer/ })).toHaveValue(/Zenith Traders \(/);
+  await expect(line.getByLabel("Unit price")).toHaveValue("90"); // the catalog price of the product that was found
+  await line.getByLabel("Quantity").fill("2");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/sales\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(PRODUCT_NAME).first()).toBeVisible();
+});
+
+test("an opening balance is recorded for a product found by its code", async ({ page }) => {
+  await page.goto(url("/inventory/adjustments/new"));
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("combobox", { name: /^Product/ }).fill(product.code);
+  await expect(page.getByRole("combobox", { name: /^Product/ })).toHaveValue(product.code); // the text stays while typing
+  await page.getByLabel(/^Quantity/).fill("5");
+  await page.getByLabel(/^Unit cost/).fill("10");
+  await page.getByRole("button", { name: "Record adjustment" }).click();
+  await expect(page.getByText("Stock adjustment recorded")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/catalog/products/${product.id}$`));
+});
+
+test("a product in the address shows its name in the movement ledger and the reservations filter", async ({
+  page,
+}) => {
+  for (const path of ["/inventory/movements", "/inventory/reservations"]) {
+    await page.goto(url(`${path}?productId=${product.id}`));
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByLabel("Product", { exact: true })).toHaveValue(
+      `${product.code} — ${PRODUCT_NAME}`,
+    );
+  }
+  await page.goto(url("/inventory/movements"));
+  await page.waitForLoadState("networkidle");
+  const filter = page.getByLabel("Product", { exact: true });
+  await filter.fill(product.code);
+  await expect(page).toHaveURL(new RegExp(`productId=${product.id}`));
 });

@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | CONTRACT |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-17 |
 | Blocks | nothing — one optional request field, one error code; no response change |
 
@@ -43,3 +43,4 @@ A body that still contains the property is a **400** (request bodies are strict)
 - 2026-10-17 · backend · OPEN — posted with plan 32. Next free backend id: B-013.
 - 2026-10-17 · backend · OPEN — committed: `024e5bd`. Roll-up: B-011.
 - 2026-10-17 · backend · OPEN — security hardening after an automated review: `sourceTemplateId` removed from the two create request bodies (see above). Committed: `ce03246`.
+- 2026-10-17 · frontend · ANSWERED — built after `pnpm gen:api` + `pnpm check`: the sales order form has an optional "Delivery day" date (empty = the order's own day; sent exactly as typed, never clamped), the order detail says "Delivery day" and the list has the column; `SALES.DELIVERY_DATE_INVALID` lands on the day field with the catalog's words (the lines stay). Unit tests (request, refusal, form) and `e2e/delivery-day.spec.ts` (an order for a later day shows it; 2020-01-01 is refused at the field, nothing saved).

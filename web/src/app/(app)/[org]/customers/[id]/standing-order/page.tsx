@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { todayDateString } from "@/domain/datetime";
-import { loadProductOptions } from "@/features/catalog/server";
+import { loadProductPick, loadUnitOptions } from "@/features/catalog/server";
 import { loadCustomer } from "@/features/customer/server";
 import { CapabilityNotice } from "@/components/patterns/capability-notice";
 import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
@@ -38,7 +38,7 @@ export default async function StandingOrderRoute({
   }
 
   const mayManageSomewhere = canManageTemplatesAnywhere(session, organization.id);
-  const [customer, templates, places, products] = await Promise.all([
+  const [customer, templates, places, units] = await Promise.all([
     attempt(() => loadCustomer(organization.id, id)),
     attempt(() => loadCustomerTemplates(organization.id, id)),
     mayManageSomewhere
@@ -50,7 +50,7 @@ export default async function StandingOrderRoute({
           }),
         )
       : Promise.resolve(null),
-    mayManageSomewhere ? attempt(() => loadProductOptions(organization.id)) : Promise.resolve(null),
+    mayManageSomewhere ? attempt(() => loadUnitOptions()) : Promise.resolve(null),
   ]);
   if (!customer.ok) return <ErrorState error={customer.error} />;
 
@@ -59,7 +59,17 @@ export default async function StandingOrderRoute({
   const canManage = live
     ? canManageTemplatesAt(session, organization.id, live.locationId)
     : mayManageSomewhere;
-  const references = places?.ok && products?.ok ? { places: places.data, products: products.data } : null;
+  const references = places?.ok && units?.ok ? { places: places.data, units: units.data } : null;
+  // The products the live standing order already names (a few reads, not the catalog): each slot shows its product by name.
+  const named =
+    references && live
+      ? await Promise.all(
+          [...new Set(live.slots.map((slot) => slot.productId))].map((productId) =>
+            attempt(() => loadProductPick(organization.id, productId, references.units)),
+          ),
+        )
+      : [];
+  const knownProducts = named.flatMap((product) => (product.ok && product.data ? [product.data] : []));
   // A new standing order needs a place that can sell; when none can, say where to fix that (an existing one stays editable).
   const noSellingPlace = !live && references !== null && !hasUsablePlace(references.places);
 
@@ -85,9 +95,7 @@ export default async function StandingOrderRoute({
       {!templates.ok ? (
         <ErrorState error={templates.error} />
       ) : canManage && !references ? (
-        <ErrorState
-          error={(places?.ok === false && places.error) || (products?.ok === false && products.error)}
-        />
+        <ErrorState error={(places?.ok === false && places.error) || (units?.ok === false && units.error)} />
       ) : (
         <>
           {noSellingPlace && <CapabilityNotice what="No place is set up to sell yet." fix={SELLING_FIX} />}
@@ -96,7 +104,8 @@ export default async function StandingOrderRoute({
             customerId={customer.data.id}
             today={todayDateString(organization.timezone)}
             places={references?.places ?? []}
-            products={references?.products ?? []}
+            units={references?.units ?? []}
+            knownProducts={knownProducts}
             template={templates.data.live}
             canManage={canManage}
           />

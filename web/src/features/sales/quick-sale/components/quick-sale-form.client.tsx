@@ -9,7 +9,7 @@ import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
-import type { Unit } from "@/features/catalog";
+import { useProductRegistry, type Unit } from "@/features/catalog";
 import { SearchPicker } from "@/components/patterns/search-picker.client";
 import { customerSearchKey, searchCustomers } from "@/features/customer";
 import { Button } from "@/components/ui/button";
@@ -41,8 +41,6 @@ import {
 } from "../schemas";
 
 type QuickSaleResponse = components["schemas"]["QuickSaleResponse"];
-type Product = { id: string; code: string; name: string; unit: string; baseUomId: string };
-
 const METHOD_LABELS = {
   CASH: "Cash",
   BANK_TRANSFER: "Bank transfer",
@@ -63,7 +61,6 @@ export function QuickSaleForm({
   timeZone,
   currency,
   places,
-  products,
   units,
   paymentPlaceIds,
 }: {
@@ -73,7 +70,6 @@ export function QuickSaleForm({
   currency: string | null;
   /** The places this person may sell from (permitted; able, or disabled with the reason). */
   places: LocationChoice[];
-  products: Product[];
   units: Unit[];
   /** The places where this person may also take payment (`SALES.RECEIVE` there): a sale anywhere else is on account. */
   paymentPlaceIds: readonly string[];
@@ -90,7 +86,8 @@ export function QuickSaleForm({
     defaultValues: { ...defaults(), payMode: paymentPlaceIds.length > 0 ? "FULL" : "NONE" },
   });
   const [done, setDone] = useState<QuickSaleResponse | null>(null);
-  const productById = (id: string) => products.find((p) => p.id === id);
+  const registry = useProductRegistry();
+  const productById = registry.get;
   const sale = useQuickSale(organizationId, timeZone, (id) => productById(id)?.baseUomId ?? "");
   const { onSubmit, formError, messages } = useSubmitForm({
     form,
@@ -326,7 +323,7 @@ export function QuickSaleForm({
         form={form}
         organizationId={organizationId}
         units={units}
-        products={products}
+        registry={registry}
         currency={currency}
         headingId="qs-lines"
         totalLabel="Sale total"

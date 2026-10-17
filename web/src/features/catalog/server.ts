@@ -8,15 +8,15 @@ export {
   loadProductsScreen,
 } from "./products/loaders";
 export {
-  loadProductFilterOptions,
-  loadProductOptions,
+  loadBatchTrackedIds,
+  loadProductPick,
   loadUnitOptions,
   loadBaseUnitsOf,
   loadBaseUnitCodes,
   type BaseUnit,
-  type ProductOption,
 } from "./products/reference";
-export { canManagePrice, canManageProducts, canReadPrice } from "./products/policies";
+export { ProductFilter } from "./products/components/product-filter";
+export { canManagePrice, canManageProducts, canReadPrice, canReadProducts } from "./products/policies";
 export { PRODUCT_FILTERS } from "./products/schemas";
 export { catalogSetupLinks } from "./setup/links";
 export { loadCategoriesScreen } from "./categories/loaders";

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatCalendarDate } from "@/domain/datetime";
 import { formatQuantity } from "@/domain/quantity";
 import { orgPath } from "@/lib/url/org-path";
 import { canDeliverStatus, unpricedLineNumbers } from "../commands";
@@ -106,7 +107,9 @@ export function SalesOrderDetailView({
               label="Order date"
               value={<DateTimeText instant={order.occurredAt} timeZone={timeZone} />}
             />
-            {order.scheduledFor && <DetailField label="Scheduled for" value={order.scheduledFor} />}
+            {order.scheduledFor && (
+              <DetailField label="Delivery day" value={formatCalendarDate(order.scheduledFor)} />
+            )}
             <DetailField label="Memo" value={order.memo} />
           </DetailSection>
 

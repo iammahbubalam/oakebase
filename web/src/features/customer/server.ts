@@ -7,9 +7,6 @@ export {
   loadCustomerContacts,
   loadCustomerInteractions,
   loadCustomerOption,
-  loadCustomerOptions,
-  loadCustomerFilterOptions,
-  type CustomerOption,
   loadCustomersScreen,
 } from "./customers/loaders";
 export { CustomerFilter } from "./customers/components/customer-filter";

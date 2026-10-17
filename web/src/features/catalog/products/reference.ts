@@ -1,7 +1,8 @@
 import "server-only";
 import { isApiError } from "@/data/api/errors";
 import { allPages } from "@/data/api/all-pages";
-import { serverApi } from "@/data/api/server";
+import { serverApi, unwrap } from "@/data/api/server";
+import { toProductPick, type ProductPick } from "./pick";
 
 import type { ReferenceOption } from "./reference-option";
 
@@ -51,53 +52,25 @@ async function readable<T>(load: Promise<T[]>): Promise<T[]> {
   }
 }
 
-/** An active product as a picker offers it: code, name and base unit (code), read whole. */
-export type ProductOption = {
-  id: string;
-  code: string;
-  name: string;
-  baseUomId: string;
-  unit: string;
-  batchTracked: boolean;
-};
-
-export async function loadProductOptions(organizationId: string): Promise<ProductOption[]> {
-  const [products, units] = await Promise.all([
-    allPages((cursor) =>
-      serverApi.GET("/api/v1/products", { params: { query: { organizationId, cursor, limit: 200 } } }),
-    ),
-    allPages((cursor) => serverApi.GET("/api/v1/uoms", { params: { query: { cursor, limit: 200 } } })),
-  ]);
-  const unitCode = new Map(units.map((u) => [u.id, u.code]));
-  return products
-    .filter((p) => p.status === "ACTIVE")
-    .map((p) => ({
-      id: p.id,
-      code: p.code,
-      name: p.name,
-      baseUomId: p.baseUomId,
-      unit: unitCode.get(p.baseUomId) ?? "—",
-      batchTracked: p.batchTracked,
-    }))
-    .sort((a, b) => a.code.localeCompare(b.code));
-}
-
 /**
- * Every product, active or not, as a filter offers it — a ledger or report must find the movements of a
- * product that was archived since. A user who may not read products gets an empty list (the filter then
- * hides its product box) instead of a failed page.
+ * The one product a form or filter already stands for (`?productId=` in the URL, a prefilled line), as the picker shows it —
+ * one read, not a list. Unknown, another organization's or not readable by this person → `undefined`: the picker then
+ * starts empty rather than showing an id.
  */
-export async function loadProductFilterOptions(
+export async function loadProductPick(
   organizationId: string,
-): Promise<{ id: string; label: string; keys: string[] }[]> {
-  const products = await readable(
-    allPages((cursor) =>
-      serverApi.GET("/api/v1/products", { params: { query: { organizationId, cursor, limit: 200 } } }),
-    ),
-  );
-  return products
-    .map((p) => ({ id: p.id, label: `${p.code} — ${p.name}`, keys: [p.code] }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+  id: string,
+  units: readonly { id: string; code: string }[],
+): Promise<ProductPick | undefined> {
+  try {
+    const view = await unwrap(serverApi.GET("/api/v1/products/{id}", { params: { path: { id } } }));
+    if (view.organizationId !== organizationId) return undefined; // another organization's product is "not found" (rule F5)
+    return toProductPick(view, units);
+  } catch (error) {
+    if (isApiError(error) && (error.category === "not_found" || error.category === "forbidden"))
+      return undefined;
+    throw error;
+  }
 }
 
 /** Every unit of measure (global, a short list), for the unit choice on document lines. */
@@ -106,6 +79,29 @@ export async function loadUnitOptions(): Promise<{ id: string; code: string }[]>
     serverApi.GET("/api/v1/uoms", { params: { query: { cursor, limit: 200 } } }),
   );
   return units.map((u) => ({ id: u.id, code: u.code })).sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/**
+ * Which of these products are batch-tracked, by one read per distinct product (a document with N lines never needs the whole
+ * catalog). A product the person may not read is simply not in the set.
+ */
+export async function loadBatchTrackedIds(productIds: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(productIds)];
+  const products = await Promise.all(
+    ids.map((id) =>
+      readable(
+        serverApi
+          .GET("/api/v1/products/{id}", { params: { path: { id } } })
+          .then((r) => (r.data ? [r.data] : [])),
+      ),
+    ),
+  );
+  return new Set(
+    products
+      .flat()
+      .filter((p) => p.batchTracked)
+      .map((p) => p.id),
+  );
 }
 
 /** A product's base unit: the unit every stock quantity and every follow-up document line is counted in. */

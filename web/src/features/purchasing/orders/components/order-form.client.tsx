@@ -5,12 +5,18 @@ import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { ProductUnitSelect, type Unit } from "@/features/catalog";
+import {
+  ProductUnitSelect,
+  productSearchKey,
+  searchProducts,
+  useProductRegistry,
+  type Unit,
+} from "@/features/catalog";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { MoneyText } from "@/components/patterns/money-text";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { SearchPicker } from "@/components/patterns/search-picker.client";
 import { searchSuppliers, supplierSearchKey } from "@/features/supplier";
 import { Button } from "@/components/ui/button";
@@ -35,7 +41,6 @@ export type PurchaseOrderFormProps = {
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
-  products: { id: string; code: string; name: string; unit: string; baseUomId: string }[];
   /** Every unit of measure, so a line can offer the product's other units (cases, boxes…). */
   units: Unit[];
   /** The supplier the document starts with (`?supplierId=` from a supplier page), already read by the page. */
@@ -52,7 +57,6 @@ export function PurchaseOrderForm({
   orgSlug,
   timeZone,
   currency,
-  products,
   units,
   defaultSupplier,
 }: PurchaseOrderFormProps) {
@@ -63,10 +67,11 @@ export function PurchaseOrderForm({
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const lines = useWatch({ control: form.control, name: "lines" });
+  const registry = useProductRegistry();
   const create = useCreatePurchaseOrder(
     organizationId,
     timeZone,
-    (productId) => products.find((p) => p.id === productId)?.baseUomId ?? "",
+    (productId) => registry.get(productId)?.baseUomId ?? "",
   );
   const { onSubmit, formError, messages } = useSubmitForm({
     form,
@@ -80,12 +85,8 @@ export function PurchaseOrderForm({
   });
   const { errors } = form.formState;
 
-  const productOptions: PickerOption[] = products.map((p) => ({
-    id: p.id,
-    label: `${p.code} — ${p.name}`,
-    keys: [p.code],
-  }));
-  const productById = (productId: string) => products.find((p) => p.id === productId);
+  const searchActiveProducts = searchProducts(organizationId, { activeOnly: true, units });
+  const productById = registry.get;
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
 
   return (
@@ -161,12 +162,15 @@ export function PurchaseOrderForm({
                         control={form.control}
                         name={`lines.${index}.productId`}
                         render={({ field: { value, onChange, ref } }) => (
-                          <OptionPicker
+                          <SearchPicker
                             {...field}
                             ref={ref}
-                            options={productOptions}
+                            queryKey={productSearchKey(organizationId, true)}
+                            search={searchActiveProducts}
+                            selected={registry.get(value)}
                             value={value}
-                            onChange={(id) => {
+                            onChange={(id, product) => {
+                              registry.remember(product);
                               onChange(id);
                               // A new product starts in its base unit.
                               form.setValue(`lines.${index}.uomId`, "");

@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fakeProductsGet } from "@test/fake-products";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StockLocation } from "../../locations/mappers";
 import { TransferForm } from "./transfer-form.client";
@@ -14,7 +15,10 @@ vi.mock("sonner", () => ({
 const POST = vi.fn();
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
-  return { api: { POST: (...a: unknown[]) => POST(...a), GET: vi.fn() }, unwrap: dataOrThrow };
+  return {
+    api: { POST: (...a: unknown[]) => POST(...a), GET: (...a: unknown[]) => fakeProductsGet(a[0], a[1]) },
+    unwrap: dataOrThrow,
+  };
 });
 const ok = (body: object) => ({ data: body, response: new Response(null, { status: 201 }) });
 const refused = (status: number, body: object) => ({ error: body, response: new Response(null, { status }) });
@@ -34,10 +38,6 @@ const base = {
   orgSlug: "demo",
   timeZone: "Asia/Dhaka",
   places: [dc, shop, other],
-  products: [
-    { id: "p-1", label: "MILK — Milk", keys: ["MILK"] },
-    { id: "p-2", label: "GHEE — Ghee", keys: ["GHEE"] },
-  ],
 };
 
 type Props = Partial<React.ComponentProps<typeof TransferForm>>;
@@ -48,8 +48,12 @@ const renderForm = (over: Props = {}) =>
     </QueryClientProvider>,
   );
 const radio = (name: RegExp) => screen.getByRole("radio", { name }) as HTMLInputElement;
-const fillLine = () => {
-  fireEvent.change(screen.getByRole("combobox", { name: /^Product/ }), { target: { value: "MILK" } });
+/** Type a product code and move on: the line must hold the product that text names (found by the server). */
+const fillLine = async () => {
+  const box = screen.getByRole("combobox", { name: /^Product/ }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: "MILK-1L" } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/ — /));
   fireEvent.change(screen.getByLabelText(/^Quantity/), { target: { value: "8" } });
 };
 
@@ -98,7 +102,7 @@ describe("TransferForm — what each way in sends", () => {
     POST.mockResolvedValue(ok({ id: "t-1", transferNo: "TRF-1", status: "REQUESTED" }));
     renderForm({ requestInto: [shop] });
     fireEvent.change(screen.getByLabelText(/^Ask for it from/), { target: { value: "dc" } });
-    fillLine();
+    await fillLine();
     fireEvent.click(screen.getByRole("button", { name: "Request stock" }));
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
     const [path, init] = POST.mock.calls[0]!;
@@ -115,7 +119,7 @@ describe("TransferForm — what each way in sends", () => {
     fireEvent.click(radio(/^Move it now/));
     fireEvent.change(screen.getByLabelText(/^Move it from/), { target: { value: "dc" } });
     fireEvent.change(screen.getByLabelText(/^Move it to/), { target: { value: "shop" } });
-    fillLine();
+    await fillLine();
     fireEvent.click(screen.getByRole("button", { name: "Move stock" }));
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
     const [path, init] = POST.mock.calls[0]!;
@@ -136,7 +140,7 @@ describe("TransferForm — what each way in sends", () => {
     fireEvent.click(radio(/^Move it now/));
     fireEvent.change(screen.getByLabelText(/^Move it from/), { target: { value: "dc" } });
     fireEvent.change(screen.getByLabelText(/^Move it to/), { target: { value: "shop" } });
-    fillLine();
+    await fillLine();
     expect((screen.getByText("Add product").closest("button") as HTMLButtonElement).hidden).toBe(true); // hidden while moving
     fireEvent.click(radio(/^Send stock out/));
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
@@ -152,7 +156,7 @@ describe("TransferForm — what each way in sends", () => {
     );
     renderForm({ sendFrom: [dc] });
     fireEvent.change(screen.getByLabelText(/^Send it to/), { target: { value: "shop" } });
-    fillLine();
+    await fillLine();
     fireEvent.click(screen.getByRole("button", { name: "Send stock" }));
     expect(
       await screen.findByText("The place that sends does not hold enough of a product for this."),
@@ -166,7 +170,7 @@ describe("TransferForm — what each way in sends", () => {
     );
     renderForm({ sendFrom: [dc] });
     fireEvent.change(screen.getByLabelText(/^Send it to/), { target: { value: "shop" } });
-    fillLine();
+    await fillLine();
     fireEvent.click(screen.getByRole("button", { name: "Send stock" }));
     expect(await screen.findByText(/not set up to hold stock/)).toBeTruthy();
   });

@@ -337,3 +337,9 @@ the scaffold's design (MASTER_PROMPT §0.1).
 
 - **Decision:** `locationChoices` / `loadPlaceChoices` give every place picker the two keys; a page with no usable place shows `CapabilityNotice` ("No place is set up to sell yet. Switch selling on under Organization → Locations…") instead of a dead form; an organization that holds no capability at all for the person is a plain "no access".
 - **Date:** 2026-10-16 · **Status:** ACCEPTED.
+
+## ADR-043 — Pickers over growing tables are searched on the server (H-5)
+
+- **Decision:** a picker or filter over customers, suppliers or products is a `SearchPicker` / `SearchFilter`: it asks the backend's `?q=` (code starts with, name contains) for up to 20 rows after a 250 ms pause. A form keeps the products it has met in a `ProductRegistry` (the base unit and batch flag a line needs after the search is gone); a page reads only the one row a URL or prefilled value names (`load…Option` / `loadProductPick`). Phone numbers still find a customer through the backend's exact `/customers/lookup`. `allPages` stays for short lists (units, categories, accounts, roles).
+- **Why:** reading whole tables stopped the order and sale screens at 5 000 rows and shipped every row to every line. **Proof:** `features/no-whole-table-pickers.test.ts` (mutation-checked), unit tests for the picker, the three searches and every converted form (on fake backends in `test/fake-*.ts`), and `e2e/pickers.spec.ts` (60 customers, suppliers and products; found by name, code and phone).
+- **Date:** 2026-10-17 · **Status:** ACCEPTED.

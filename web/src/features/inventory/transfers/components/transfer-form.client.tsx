@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { FormActions } from "@/components/patterns/form-actions";
 import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import { productSearchKey, searchProducts, useProductRegistry } from "@/features/catalog";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +43,6 @@ export function TransferForm({
   requestInto,
   sendFrom,
   receiveAt,
-  products,
   defaults,
 }: {
   organizationId: string;
@@ -56,7 +56,6 @@ export function TransferForm({
   sendFrom: StockLocation[];
   /** The places this person may confirm arrivals at (with `sendFrom`, what an instant move needs). */
   receiveAt: StockLocation[];
-  products: PickerOption[];
   defaults?: { mode?: "REQUEST" | "SEND" | "MOVE"; fromLocationId?: string; toLocationId?: string };
 }) {
   const router = useRouter();
@@ -77,6 +76,7 @@ export function TransferForm({
   const mode = useWatch({ control: form.control, name: "mode" });
   const from = useWatch({ control: form.control, name: "fromLocationId" });
   const to = useWatch({ control: form.control, name: "toLocationId" });
+  const registry = useProductRegistry();
   const lineValues = useWatch({ control: form.control, name: "lines" });
   const open = useOpenTransfer(organizationId, timeZone);
   const move = useMoveStockNow(organizationId, timeZone);
@@ -220,14 +220,17 @@ export function TransferForm({
                     error={errors.lines?.[index]?.productId?.message}
                   >
                     {(f) => (
-                      <OptionPicker
+                      <SearchPicker
                         {...f}
-                        options={products}
+                        queryKey={productSearchKey(organizationId, true)}
+                        search={searchProducts(organizationId, { activeOnly: true })}
+                        selected={registry.get(lineValues?.[index]?.productId ?? "")}
                         value={lineValues?.[index]?.productId ?? ""}
                         placeholder="Type a code or name"
-                        onChange={(id) =>
-                          form.setValue(`lines.${index}.productId`, id, { shouldDirty: true })
-                        }
+                        onChange={(id, product) => {
+                          registry.remember(product);
+                          form.setValue(`lines.${index}.productId`, id, { shouldDirty: true });
+                        }}
                       />
                     )}
                   </FormField>

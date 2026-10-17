@@ -83,7 +83,6 @@ const renderDetail = (count: StockCount) =>
         currency="BDT"
         count={count}
         actions={none}
-        products={[]}
         batchLabels={new Map()}
       />
     </QueryClientProvider>,

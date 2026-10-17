@@ -3,7 +3,7 @@ import { idParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
-import { fromLocalInput, nowLocalInput } from "@/domain/datetime";
+import { fromLocalInput, isCalendarDate, nowLocalInput } from "@/domain/datetime";
 import {
   MONEY_SCALE,
   QUANTITY_SCALE,
@@ -76,16 +76,34 @@ export const salesOrderFormSchema = z.object({
   customerId: z.string().check(z.minLength(1, "Choose the customer.")),
   locationId: z.string().check(z.minLength(1, "Choose the place the goods are sold from.")),
   occurredAt: requiredText(50, "Enter the order date and time."),
+  /** The day the goods are wanted (`YYYY-MM-DD`); empty = the order's own day. Judged by the server, never clamped here. */
+  scheduledFor: z
+    .string()
+    .check(
+      z.refine((v) => v.trim() === "" || isCalendarDate(v.trim()), "Enter a real day, or leave it empty."),
+    ),
   memo: optionalText(500),
   lines: z.array(salesOrderLineSchema).check(z.minLength(1, "Add at least one product.")),
 });
 
 export type SalesOrderFormValues = z.infer<typeof salesOrderFormSchema>;
 
-export const SALES_ORDER_FORM_FIELDS = ["customerId", "locationId", "occurredAt", "memo", "lines"] as const;
+export const SALES_ORDER_FORM_FIELDS = [
+  "customerId",
+  "locationId",
+  "occurredAt",
+  "scheduledFor",
+  "memo",
+  "lines",
+] as const;
 
 export const SALES_ORDER_ERROR_FIELDS: Record<string, FieldErrorRule<SalesOrderFormValues>> = {
   ...dateErrorFields<SalesOrderFormValues>("occurredAt"),
+  "SALES.DELIVERY_DATE_INVALID": {
+    field: "scheduledFor",
+    message:
+      "The delivery day cannot be before the day the order is taken, and cannot be more than a year after it. Check the day; a typo in the year is the usual cause.",
+  },
   "SALES.CUSTOMER_INACTIVE": {
     field: "customerId",
     message: "This customer is archived or no longer exists. Choose another.",
@@ -124,6 +142,7 @@ export function salesOrderFormDefaults(
     customerId: defaults.customerId ?? "",
     locationId: defaults.locationId,
     occurredAt: nowLocalInput(timeZone),
+    scheduledFor: "",
     memo: "",
     lines: [{ ...EMPTY_SALES_LINE }],
   };
@@ -157,7 +176,7 @@ export function toCreateSalesOrderRequest(
     locationId: values.locationId,
     customerId: values.customerId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
-    scheduledFor: undefined,
+    scheduledFor: values.scheduledFor.trim() || undefined,
     memo: values.memo?.trim() || undefined,
     lines: values.lines.map((line) => ({
       productId: line.productId,

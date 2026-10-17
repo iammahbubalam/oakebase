@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fakeProductsGet } from "@test/fake-products";
 import { fakeSuppliersGet } from "@test/fake-suppliers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DirectPurchaseForm } from "./direct-purchase-form.client";
@@ -18,6 +19,7 @@ vi.mock("@/data/api/browser", async () => {
       // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
       GET: (...a: unknown[]) =>
         fakeSuppliersGet(a[0], a[1]) ??
+        fakeProductsGet(a[0], a[1]) ??
         Promise.resolve({ data: [], response: new Response(null, { status: 200 }) }),
     },
     unwrap: dataOrThrow,
@@ -39,15 +41,14 @@ const props = {
     { id: "u-pack", code: "pack" },
     { id: "u-bag", code: "bag" },
   ],
-  products: [
-    { id: "p-1", code: "MILK-1L", name: "Raw milk", unit: "L", baseUomId: "u-l", batchTracked: true },
-    { id: "p-2", code: "SALT-1", name: "Salt 1 kg", unit: "kg", baseUomId: "u-kg", batchTracked: false },
-  ],
 };
 
 const row = (n: number) => screen.getByRole("group", { name: `Line ${n}` });
-function fillLine(n: number, product: string, quantity: string, cost: string) {
-  fireEvent.change(within(row(n)).getByRole("combobox", { name: "Product" }), { target: { value: product } });
+async function fillLine(n: number, product: string, quantity: string, cost: string) {
+  const box = within(row(n)).getByRole("combobox", { name: "Product" }) as HTMLInputElement;
+  fireEvent.change(box, { target: { value: product } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(box.value).toMatch(/ — /)); // the line holds the product the code names
   fireEvent.change(within(row(n)).getByLabelText("Quantity"), { target: { value: quantity } });
   fireEvent.change(within(row(n)).getByLabelText("Unit cost"), { target: { value: cost } });
 }
@@ -93,21 +94,21 @@ describe("DirectPurchaseForm", () => {
     expect((screen.getByLabelText(/^Receive into/) as HTMLSelectElement).value).toBe("");
   });
 
-  it("shows exact line and purchase totals while typing", () => {
+  it("shows exact line and purchase totals while typing", async () => {
     const { container } = renderForm();
-    fillLine(1, "SALT-1", "3", "0.1");
+    await fillLine(1, "SALT-1", "3", "0.1");
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
-    fillLine(2, "MILK-1L", "2", "10");
+    await fillLine(2, "MILK-1L", "2", "10");
     const amounts = [...container.querySelectorAll("data")].map((el) => el.getAttribute("value"));
     expect(amounts).toContain("0.3000"); // 3 × 0.1, exact
     expect(amounts.at(-1)).toBe("20.3000");
   });
 
-  it("batch fields appear only for a batch-tracked product", () => {
+  it("batch fields appear only for a batch-tracked product", async () => {
     renderForm();
-    fillLine(1, "SALT-1", "1", "5");
+    await fillLine(1, "SALT-1", "1", "5");
     expect(within(row(1)).queryByLabelText("Batch number")).toBeNull();
-    fillLine(1, "MILK-1L", "1", "5");
+    await fillLine(1, "MILK-1L", "1", "5");
     expect(within(row(1)).getByLabelText("Batch number")).toBeTruthy();
   });
 
@@ -115,10 +116,10 @@ describe("DirectPurchaseForm", () => {
     POST.mockResolvedValue(ok({ id: "dp-9" }));
     renderForm();
     await chooseSupplier();
-    fillLine(1, "MILK-1L", "20", "42.5");
+    await fillLine(1, "MILK-1L", "20", "42.5");
     fireEvent.change(within(row(1)).getByLabelText("Batch number"), { target: { value: "LOT-77" } });
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
-    fillLine(2, "SALT-1", "4", "18");
+    await fillLine(2, "SALT-1", "4", "18");
     fireEvent.click(screen.getByRole("button", { name: "Record direct purchase" }));
 
     await waitFor(() => expect(POST).toHaveBeenCalledTimes(1));
@@ -141,7 +142,7 @@ describe("DirectPurchaseForm", () => {
         expiresOn: undefined,
       },
       {
-        productId: "p-2",
+        productId: "p-3",
         uomId: "u-kg",
         quantity: "4.000000",
         unitCost: "18.0000",
@@ -158,9 +159,9 @@ describe("DirectPurchaseForm", () => {
     POST.mockResolvedValue(ok({ id: "dp-9" }));
     renderForm();
     await chooseSupplier();
-    fillLine(1, "MILK-1L", "1", "5");
+    await fillLine(1, "MILK-1L", "1", "5");
     fireEvent.change(within(row(1)).getByLabelText("Batch number"), { target: { value: "LOT-OLD" } });
-    fillLine(1, "SALT-1", "1", "5");
+    await fillLine(1, "SALT-1", "1", "5");
     fireEvent.click(screen.getByRole("button", { name: "Record direct purchase" }));
     await waitFor(() => expect(POST).toHaveBeenCalled());
     expect(POST.mock.calls[0]![1].body.lines[0].batchNo).toBeUndefined();
@@ -184,7 +185,7 @@ describe("DirectPurchaseForm", () => {
     );
     renderForm();
     await chooseSupplier();
-    fillLine(1, "SALT-1", "10", "3");
+    await fillLine(1, "SALT-1", "10", "3");
     fireEvent.click(screen.getByRole("button", { name: "Record direct purchase" }));
     expect(await screen.findByText(/supplier is archived or no longer exists/i)).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
@@ -196,7 +197,7 @@ describe("DirectPurchaseForm", () => {
     POST.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     renderForm();
     await chooseSupplier();
-    fillLine(1, "SALT-1", "1", "3");
+    await fillLine(1, "SALT-1", "1", "3");
     const button = screen.getByRole("button", { name: "Record direct purchase" });
     fireEvent.click(button);
     fireEvent.click(button);

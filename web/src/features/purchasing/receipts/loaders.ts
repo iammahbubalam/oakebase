@@ -2,7 +2,7 @@ import "server-only";
 import { invoiceStatusQuery, type InvoiceStatusFilter } from "@/domain/invoice-status";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
-import { loadBaseUnitCodes, loadBaseUnitsOf, loadProductOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes, loadBaseUnitsOf, loadBatchTrackedIds } from "@/features/catalog/server";
 import { toPurchaseOrderDetail, toPurchaseOrderRow, type PurchaseOrderRow } from "../orders/mappers";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
@@ -113,18 +113,20 @@ export async function loadReceivableOrders(organizationId: string): Promise<Purc
  * its open lines with batch-tracking known, (the places come from `loadPlaceChoices`).
  */
 export async function loadReceiveContext(organizationId: string, purchaseOrderId: string) {
-  const [view, products] = await Promise.all([
-    unwrap(serverApi.GET("/api/v1/purchase-orders/{id}", { params: { path: { id: purchaseOrderId } } })),
-    loadProductOptions(organizationId),
-  ]);
+  const view = await unwrap(
+    serverApi.GET("/api/v1/purchase-orders/{id}", { params: { path: { id: purchaseOrderId } } }),
+  );
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, {
       code: "PURCHASING.PURCHASE_ORDER_NOT_FOUND",
       message: "Purchase order not found",
     });
   }
-  const baseUnits = await loadBaseUnitsOf(view.lines.map((line) => line.productId));
-  const tracked = new Set(products.filter((p) => p.batchTracked).map((p) => p.id));
+  const productIds = view.lines.map((line) => line.productId);
+  const [baseUnits, tracked] = await Promise.all([
+    loadBaseUnitsOf(productIds),
+    loadBatchTrackedIds(productIds),
+  ]);
   return {
     order: toPurchaseOrderDetail(view),
     lines: toReceivableLines(

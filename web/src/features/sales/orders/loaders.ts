@@ -1,5 +1,5 @@
 import "server-only";
-import { loadBaseUnitCodes, loadProductOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes } from "@/features/catalog/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { components } from "@/generated/schema";
 import { ApiError } from "@/data/api/errors";
@@ -70,9 +70,4 @@ export async function loadDueDeliveries(organizationId: string, date: string): P
       params: { query: { organizationId, date } },
     }),
   );
-}
-
-/** What the new-order form offers: active products read whole (customers are searched as typed; the places come from `loadPlaceChoices`, which knows the two keys). */
-export async function loadSalesOrderReferences(organizationId: string) {
-  return { products: await loadProductOptions(organizationId) };
 }

@@ -1,10 +1,6 @@
 import "server-only";
 
-export {
-  loadPurchaseOrderDetail,
-  loadPurchaseOrderReferences,
-  loadPurchaseOrdersScreen,
-} from "./orders/loaders";
+export { loadPurchaseOrderDetail, loadPurchaseOrdersScreen } from "./orders/loaders";
 export { canManagePurchasing, canApprovePurchasing, canReadPurchasing } from "./orders/policies";
 export {
   loadGoodsReceiptDetail,
@@ -27,11 +23,7 @@ export {
   loadSupplierPaymentsScreen,
 } from "./payments/loaders";
 export { canPayPurchasing } from "./payments/policies";
-export {
-  loadDirectPurchaseDetail,
-  loadDirectPurchaseReferences,
-  loadDirectPurchasesScreen,
-} from "./direct/loaders";
+export { loadDirectPurchaseDetail, loadDirectPurchasesScreen } from "./direct/loaders";
 export { canDirectPurchase, canDirectPurchaseAt } from "./direct/policies";
 export { loadSupplierStatement } from "./statement/loaders";
 export { STATEMENT_FILTERS } from "./statement/schemas";

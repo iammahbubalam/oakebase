@@ -1,6 +1,6 @@
 import "server-only";
 import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
-import { loadBaseUnitCodes, loadProductOptions, loadUnitOptions } from "@/features/catalog/server";
+import { loadBaseUnitCodes } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
@@ -86,10 +86,4 @@ export async function loadDirectPurchaseDetail(
   }
   const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
   return { ...toDirectPurchaseDetail(view), baseUnits };
-}
-
-/** What the new-document form offers: products and units read whole (suppliers are searched as typed). */
-export async function loadDirectPurchaseReferences(organizationId: string) {
-  const [products, units] = await Promise.all([loadProductOptions(organizationId), loadUnitOptions()]);
-  return { products, units };
 }

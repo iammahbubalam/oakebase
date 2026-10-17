@@ -5,11 +5,10 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { FilterBar } from "@/components/patterns/filter-bar";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { PageHeader } from "@/components/patterns/page-header";
-import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { SelectFilter } from "@/components/patterns/select-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
-import { loadProductFilterOptions } from "@/features/catalog/server";
+import { ProductFilter } from "@/features/catalog/server";
 import { ReservationsList } from "@/features/inventory";
 import {
   RESERVATION_FILTERS,
@@ -42,10 +41,7 @@ export default async function ReservationsRoute({
   }
 
   const filters = parseSearchParams(RESERVATION_FILTERS, raw);
-  const [locations, products] = await Promise.all([
-    attempt(() => loadReadableStockLocations(session, organization.id)),
-    attempt(() => loadProductFilterOptions(organization.id)),
-  ]);
+  const locations = await attempt(() => loadReadableStockLocations(session, organization.id));
   if (!locations.ok) {
     return (
       <>
@@ -66,7 +62,6 @@ export default async function ReservationsRoute({
 
   const effective = { ...filters, locationId: active.id };
   const state = await attempt(() => loadReservationsScreen(organization.id, active.id, effective));
-  const productOptions = products.ok ? products.data : [];
 
   return (
     <>
@@ -86,7 +81,7 @@ export default async function ReservationsRoute({
           }))}
         />
         <SelectFilter label="Status" param="status" value={filters.status} options={STATUS_OPTIONS} />
-        <PartyFilter label="Product" param="productId" value={filters.productId} options={productOptions} />
+        <ProductFilter session={session} organizationId={organization.id} value={filters.productId} />
       </FilterBar>
       {state.ok ? (
         <HydrationBoundary state={state.data}>
@@ -96,7 +91,6 @@ export default async function ReservationsRoute({
             locationId={active.id}
             filters={effective}
             timeZone={organization.timezone}
-            productNames={Object.fromEntries(productOptions.map((p) => [p.id, p.label]))}
           />
         </HydrationBoundary>
       ) : (

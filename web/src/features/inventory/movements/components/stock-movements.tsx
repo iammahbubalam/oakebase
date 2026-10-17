@@ -2,7 +2,6 @@ import type { StockLocation } from "../../locations/mappers";
 import { HydrationBoundary, type DehydratedState } from "@tanstack/react-query";
 import Link from "next/link";
 import { ErrorState } from "@/components/patterns/error-state.client";
-import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { PageHeader } from "@/components/patterns/page-header";
 import { orgPath } from "@/lib/url/org-path";
 import { MovementFiltersForm } from "./movement-filters.client";
@@ -18,7 +17,8 @@ export interface StockMovementsProps {
   filters: MovementFilters;
   /** What the URL says (dates as typed) — the filter bar shows these. */
   urlFilters: MovementFilters;
-  productOptions: readonly PickerOption[];
+  /** The product filter box (see `MovementFiltersForm`). */
+  productFilter?: React.ReactNode;
   timeZone: string | null;
   orgUnitNames?: Readonly<Record<string, string>>;
   /** The first page — or why there is none. The filter bar stays either way, so a filter can be undone. */
@@ -32,7 +32,7 @@ export function StockMovements({
   locations,
   filters,
   urlFilters,
-  productOptions,
+  productFilter,
   timeZone,
   orgUnitNames,
   result,
@@ -55,7 +55,7 @@ export function StockMovements({
         locations={locations}
         currentLocationId={locationId}
         urlFilters={urlFilters}
-        productOptions={productOptions}
+        productFilter={productFilter}
       />
 
       {result.state ? (

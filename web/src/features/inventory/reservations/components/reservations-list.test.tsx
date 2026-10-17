@@ -8,7 +8,20 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 const GET = vi.fn();
 vi.mock("@/data/api/browser", async () => {
   const { dataOrThrow } = await import("@/data/api/result");
-  return { api: { GET: (...a: unknown[]) => GET(...a), POST: vi.fn() }, unwrap: dataOrThrow };
+  return {
+    api: {
+      // A row names its product through one read of that product (`ProductName`).
+      GET: (...a: unknown[]) =>
+        String(a[0]).startsWith("/api/v1/products/")
+          ? Promise.resolve({
+              data: { id: "p-1", code: "MILK", name: "Fresh milk" },
+              response: new Response(null, { status: 200 }),
+            })
+          : GET(...a),
+      POST: vi.fn(),
+    },
+    unwrap: dataOrThrow,
+  };
 });
 const page = (items: object[]) => ({
   data: { items, nextCursor: null },
@@ -40,7 +53,6 @@ const renderList = () =>
         locationId="w-1"
         filters={{ locationId: "w-1" }}
         timeZone="Asia/Dhaka"
-        productNames={{ "p-1": "MILK — Fresh milk" }}
       />
     </QueryClientProvider>,
   );

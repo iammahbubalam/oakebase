@@ -10,18 +10,18 @@ vi.mock("next/navigation", () => ({
 }));
 
 const locations = [{ id: "w1", code: "WH-1", name: "Main", label: "Main (WH-1)", typeCode: "STORE" }];
-const products = [
-  { id: "p1", label: "MILK-1L — Fresh milk", keys: ["MILK-1L"] },
-  { id: "p2", label: "GHEE-500 — Ghee", keys: ["GHEE-500"] },
-];
-
 function renderForm(props: Partial<React.ComponentProps<typeof MovementFiltersForm>> = {}) {
   return render(
     <MovementFiltersForm
       locations={locations}
       currentLocationId="w1"
       urlFilters={{}}
-      productOptions={products}
+      productFilter={
+        <label>
+          Product
+          <input aria-label="Product" />
+        </label>
+      }
       {...props}
     />,
   );
@@ -40,29 +40,11 @@ describe("MovementFiltersForm", () => {
     }
   });
 
-  it("choosing a product by its code puts the product's id in the URL — not what was typed", () => {
+  it("shows the product filter the page built, and nothing when the page built none (a user who may not read products)", () => {
     renderForm();
-    fireEvent.change(screen.getByLabelText("Product"), { target: { value: "ghee-500" } });
-    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?locationId=w1&productId=p2", {
-      scroll: false,
-    });
-  });
-
-  it("typing text that is not a product does not touch the URL while no product is chosen", () => {
-    renderForm();
-    fireEvent.change(screen.getByLabelText("Product"), { target: { value: "zzz" } });
-    expect(replace).not.toHaveBeenCalled();
-  });
-
-  it("editing the box after a product was chosen clears the product filter", () => {
-    renderForm({ urlFilters: { productId: "p1" } });
-    expect((screen.getByLabelText("Product") as HTMLInputElement).value).toBe("MILK-1L — Fresh milk");
-    fireEvent.change(screen.getByLabelText("Product"), { target: { value: "zzz" } });
-    expect(replace).toHaveBeenCalledWith("/acme/inventory/movements?locationId=w1", { scroll: false });
-  });
-
-  it("a user who may not read products gets no product box instead of a failed page", () => {
-    renderForm({ productOptions: [] });
+    expect(screen.getByLabelText("Product")).toBeTruthy();
+    cleanup();
+    renderForm({ productFilter: undefined });
     expect(screen.queryByLabelText("Product")).toBeNull();
   });
 
