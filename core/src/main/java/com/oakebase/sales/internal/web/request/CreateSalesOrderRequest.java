@@ -16,7 +16,6 @@ public record CreateSalesOrderRequest(
         @NotNull UUID organizationId,
         @NotNull UUID locationId,
         @NotNull UUID customerId,
-        UUID sourceTemplateId,
         @NotNull Instant occurredAt,
         // The day the goods are wanted (core plan 32), when it is not the day the order is taken. Optional.
         LocalDate scheduledFor,
@@ -29,6 +28,6 @@ public record CreateSalesOrderRequest(
                         line.quantity(), line.unitPrice()))
                 .toList();
         return new CreateSalesOrderCommand(organizationId, locationId, customerId,
-                sourceTemplateId, occurredAt, scheduledFor, memo, lineCommands);
+                occurredAt, scheduledFor, memo, lineCommands);
     }
 }

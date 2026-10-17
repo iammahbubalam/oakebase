@@ -187,8 +187,11 @@ public class SalesOrderService {
 
         String orderNo = preAllocatedOrderNo != null ? preAllocatedOrderNo
                 : sequences.next(SequenceRef.of(command.organizationId(), "SALES_ORDER", "SO-"));
+        // A hand-made order is never linked to a standing order: that link, with its delivery day, is what makes a
+        // draft "the" draft of a template for a day (a unique slot), and only preparing a draft may claim it. A client-
+        // supplied template id here once let one organization's order occupy another's slot.
         SalesOrder order = SalesOrder.record(command.organizationId(), command.locationId(),
-                where.effectiveOrgUnitId(), command.customerId(), command.sourceTemplateId(), orderNo,
+                where.effectiveOrgUnitId(), command.customerId(), null, orderNo,
                 command.occurredAt(), command.scheduledFor(), command.memo(), specs);
         SalesOrder saved = orders.saveAndFlush(order);
         metrics.documentPosted("sales_order");

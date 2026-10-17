@@ -26,7 +26,6 @@ public record QuickSaleRequest(
         @NotNull UUID locationId,
         UUID customerId,
         @Valid NewCustomerRequest newCustomer,
-        UUID sourceTemplateId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
         @NotEmpty @Size(max = DocumentLimits.MAX_LINES) @Valid List<QuickSaleLineItemRequest> lines,
@@ -40,7 +39,7 @@ public record QuickSaleRequest(
                         line.unitPrice()))
                 .toList();
         return new QuickSaleCommand(organizationId, locationId, customerId,
-                newCustomer == null ? null : newCustomer.toCommand(), sourceTemplateId, occurredAt, memo, lineCommands, amountPaidNow, paymentMethod,
+                newCustomer == null ? null : newCustomer.toCommand(), occurredAt, memo, lineCommands, amountPaidNow, paymentMethod,
                 reference);
     }
 }

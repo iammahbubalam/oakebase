@@ -20,7 +20,7 @@ import java.util.UUID;
  */
 public record QuickSaleCommand(
         UUID organizationId, UUID locationId, UUID customerId,
-        NewCustomerCommand newCustomer, UUID sourceTemplateId,
+        NewCustomerCommand newCustomer,
         Instant occurredAt, String memo, List<QuickSaleLineCommand> lines,
         BigDecimal amountPaidNow, PaymentMethod paymentMethod, String reference) {
 }

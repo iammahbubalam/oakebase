@@ -602,6 +602,30 @@ class SalesOrderApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a client cannot link a hand-made order to a standing order: only preparing a draft does that (a foreign template id would occupy its slot)")
+    void aClientCannotNameATemplate() throws Exception {
+        UUID someonesTemplate = UUID.randomUUID();
+        long before = orderCount();
+        MvcResult order = postJson(SALES_ORDERS, key(), """
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"2026-09-22T09:00:00Z",
+                 "scheduledFor":"2026-09-23","sourceTemplateId":"%s",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":5,"unitPrice":70}]}
+                """.formatted(organization, location, customer, someonesTemplate, product, baseUom));
+        assertThat(order.getResponse().getStatus()).as(order.getResponse().getContentAsString()).isEqualTo(400);
+        assertThat(orderCount()).as("nothing written").isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales.sales_order WHERE source_template_id = ?", Long.class, someonesTemplate))
+                .isZero();
+
+        MvcResult quick = postJson(SALES_ORDERS + "/quick-sale", key(), """
+                {"organizationId":"%s","locationId":"%s","customerId":"%s","occurredAt":"2026-09-22T09:00:00Z",
+                 "sourceTemplateId":"%s",
+                 "lines":[{"productId":"%s","uomId":"%s","quantity":1,"unitPrice":70}]}
+                """.formatted(organization, location, customer, someonesTemplate, product, baseUom));
+        assertThat(quick.getResponse().getStatus()).as(quick.getResponse().getContentAsString()).isEqualTo(400);
+        assertThat(orderCount()).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("an order for tomorrow is in tomorrow's demand and not today's; one with no day is today's")
     void theDemandViewFollowsTheDeliveryDay() throws Exception {
         java.time.Instant now = java.time.Instant.now();
