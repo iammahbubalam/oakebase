@@ -82,6 +82,11 @@ class Client:
             except ValueError:
                 parsed = text
             raise ApiError(e.code, parsed) from None
+        except urllib.error.URLError as e:
+            # Nothing answered: the backend is not running (or not yet up). Say so instead of a stack trace.
+            fail(f"cannot reach {API} ({e.reason}).\n"
+                 "  Start the backend first, in another terminal:  make run\n"
+                 "  and wait for the line that says the application has started, then run `make demo` again.")
 
     def get(self, path, **params):
         query = "?" + urllib.parse.urlencode(params) if params else ""

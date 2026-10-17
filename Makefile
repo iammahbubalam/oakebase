@@ -102,8 +102,13 @@ run: ## Run the application with the dev profile (settings from env/backend.dev.
 	@set -a; . ./env/backend.dev.env; set +a; \
 	$(MVN) spring-boot:run -Dspring-boot.run.profiles=dev
 
-demo: ## Load the demo company through the running API (needs `make run`; DEMO_ADMIN_PASSWORD=...)
-	@python3 scripts/demo/load_demo.py
+demo: ## Load the demo company through the running API (needs `make run` in another terminal; reads the bootstrap admin from env/backend.dev.env unless DEMO_ADMIN_* is set)
+	@# The same file `make run` starts the backend with, so the admin is the one that exists. Overridable:
+	@#   DEMO_ADMIN_USERNAME=... DEMO_ADMIN_PASSWORD=... make demo
+	@set -a; [ -f ./env/backend.dev.env ] && . ./env/backend.dev.env; set +a; \
+	DEMO_ADMIN_USERNAME="$${DEMO_ADMIN_USERNAME:-$$BOOTSTRAP_ADMIN_USERNAME}" \
+	DEMO_ADMIN_PASSWORD="$${DEMO_ADMIN_PASSWORD:-$$BOOTSTRAP_ADMIN_PASSWORD}" \
+	python3 scripts/demo/load_demo.py
 
 build: ## Compile and package, skipping tests
 	$(MVN) -q package -DskipTests
