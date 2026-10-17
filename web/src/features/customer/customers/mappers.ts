@@ -1,3 +1,4 @@
+import type { PickerOption } from "@/components/patterns/option-picker.client";
 import type { LifecycleStatus } from "@/domain/lifecycle-status";
 import type { components } from "@/generated/schema";
 import type { CustomerSource, CustomerStage, PriceCategory } from "./stage";
@@ -24,6 +25,11 @@ export const ADDRESS_TYPE_LABELS: Record<AddressType, string> = {
   REGISTERED: "Registered",
   OTHER: "Other",
 };
+
+/** A customer as a picker offers it: `Name (CODE)`; the code also selects it when typed whole. */
+export function toCustomerOption(customer: Pick<CustomerView, "id" | "code" | "name">): PickerOption {
+  return { id: customer.id, label: `${customer.name} (${customer.code})`, keys: [customer.code] };
+}
 
 /** One customer as the list shows it. */
 export type CustomerRow = {

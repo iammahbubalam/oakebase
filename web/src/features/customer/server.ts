@@ -6,10 +6,12 @@ export {
   loadCustomerAddresses,
   loadCustomerContacts,
   loadCustomerInteractions,
+  loadCustomerOption,
   loadCustomerOptions,
   loadCustomerFilterOptions,
   type CustomerOption,
   loadCustomersScreen,
 } from "./customers/loaders";
-export { canManageCustomers } from "./customers/policies";
+export { CustomerFilter } from "./customers/components/customer-filter";
+export { canManageCustomers, canReadCustomers } from "./customers/policies";
 export { CUSTOMER_FILTERS } from "./customers/schemas";

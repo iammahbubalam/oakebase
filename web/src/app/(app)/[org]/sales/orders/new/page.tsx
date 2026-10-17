@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/patterns/page-header";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { loadUnitOptions } from "@/features/catalog/server";
+import { loadCustomerOption } from "@/features/customer/server";
+import { isUuid } from "@/lib/url/ids";
 import { CapabilityNotice } from "@/components/patterns/capability-notice";
 import { hasUsablePlace, loadPlaceChoices } from "@/features/organization/server";
 import { SELLING_FIX } from "@/features/sales/server";
@@ -26,9 +28,14 @@ export default async function NewSalesOrderRoute({
     return <NoPermission what="creating sales orders" />;
   }
 
-  const [references, units] = await Promise.all([
+  const customerId =
+    typeof query.customerId === "string" && isUuid(query.customerId) ? query.customerId : undefined;
+  const [references, units, defaultCustomer] = await Promise.all([
     attempt(() => loadSalesOrderReferences(organization.id)),
     attempt(() => loadUnitOptions()),
+    attempt(() =>
+      customerId ? loadCustomerOption(organization.id, customerId) : Promise.resolve(undefined),
+    ),
   ]);
   if (!references.ok) {
     return (
@@ -38,7 +45,7 @@ export default async function NewSalesOrderRoute({
       </>
     );
   }
-  const { customers, products } = references.data;
+  const { products } = references.data;
 
   // Two keys (rule 18): a place the person may not sell at is not listed; one not set up to sell is, disabled with the reason.
   const places = await loadPlaceChoices(organization.id, {
@@ -65,11 +72,10 @@ export default async function NewSalesOrderRoute({
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        customers={customers}
         places={places}
         products={products}
         units={units.ok ? units.data : []}
-        defaultCustomerId={typeof query.customerId === "string" ? query.customerId : undefined}
+        defaultCustomer={defaultCustomer.ok ? defaultCustomer.data : undefined}
       />
     </>
   );

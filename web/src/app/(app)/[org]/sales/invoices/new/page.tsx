@@ -4,7 +4,6 @@ import { ErrorState } from "@/components/patterns/error-state.client";
 import { NoPermission } from "@/components/patterns/no-permission";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { PageHeader } from "@/components/patterns/page-header";
-import { PartyFilter } from "@/components/patterns/party-filter.client";
 import { attempt } from "@/data/api/attempt";
 import { loadWorkspace } from "@/data/session/workspace";
 import { DeliveriesToInvoice, SalesInvoiceForm, canInvoiceDeliveryStatus } from "@/features/sales";
@@ -14,7 +13,7 @@ import {
   loadInvoiceContext,
   loadInvoiceableDeliveries,
 } from "@/features/sales/server";
-import { loadCustomerOptions } from "@/features/customer/server";
+import { CustomerFilter } from "@/features/customer/server";
 import { idParam } from "@/lib/url/filter-fields";
 import { orgPath } from "@/lib/url/org-path";
 import { parseSearchParams } from "@/lib/url/search-params";
@@ -41,19 +40,11 @@ export default async function NewSalesInvoiceRoute({
   const deliveryId = typeof query.deliveryId === "string" ? query.deliveryId : undefined;
   if (!deliveryId) {
     const { customerId } = parseSearchParams({ customerId: idParam() }, query);
-    const [deliveries, partyOptions] = await Promise.all([
-      attempt(() => loadInvoiceableDeliveries(organization.id, customerId)),
-      attempt(() => loadCustomerOptions(organization.id)),
-    ]);
+    const deliveries = await attempt(() => loadInvoiceableDeliveries(organization.id, customerId));
     return (
       <>
         <PageHeader title="Record sales invoice" description="Choose the delivery the invoice is for." />
-        <PartyFilter
-          label="Customer"
-          param="customerId"
-          value={customerId}
-          options={partyOptions.ok ? partyOptions.data.map((p) => ({ id: p.id, label: p.name })) : []}
-        />
+        <CustomerFilter session={session} organizationId={organization.id} value={customerId} />
         {deliveries.ok ? (
           <DeliveriesToInvoice
             deliveries={deliveries.data}

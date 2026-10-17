@@ -16,7 +16,7 @@ export type PickerOption = {
  * Which option the typed text means: the exact label, else an exact key (a code typed whole), else the
  * only option whose label contains the text. Several matches select nothing — the user keeps typing.
  */
-export function matchOption(options: readonly PickerOption[], text: string): PickerOption | undefined {
+export function matchOption<T extends PickerOption>(options: readonly T[], text: string): T | undefined {
   const needle = text.trim().toLowerCase();
   if (!needle) return undefined;
   const exact =

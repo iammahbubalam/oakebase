@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { testQueryClient } from "@test/query-client";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fakeCustomersGet } from "@test/fake-customers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SalesOrderForm } from "./order-form.client";
 
@@ -16,10 +17,11 @@ vi.mock("@/data/api/browser", async () => {
     api: {
       POST: (...a: unknown[]) => POST(...a),
       GET: (...a: unknown[]) =>
+        fakeCustomersGet(a[0], a[1]) ??
         // The unit choice reads the product's conversions: none here, so lines stay in the base unit.
-        String(a[0]).includes("conversions")
+        (String(a[0]).includes("conversions")
           ? Promise.resolve({ data: CONVERSIONS(), response: new Response(null, { status: 200 }) })
-          : GET(...a),
+          : GET(...a)),
     },
     unwrap: dataOrThrow,
   };
@@ -32,10 +34,6 @@ const props = {
   orgSlug: "demo",
   timeZone: "Asia/Dhaka",
   currency: "BDT",
-  customers: [
-    { id: "c-1", code: "SHOP-1", name: "Banani Mini Mart", phone: "01711000102" },
-    { id: "c-2", code: "HOTEL-1", name: "Seagull Hotel", phone: null },
-  ],
   places: [{ id: "wh-1", label: "Main store (WH-A)" }],
   units: [
     { id: "u-l", code: "L" },
@@ -55,6 +53,12 @@ const renderForm = () =>
   );
 const line = (n: number) => screen.getByRole("group", { name: `Line ${n}` });
 const customerBox = () => screen.getByRole("combobox", { name: /^Customer/ });
+/** Type what the counter types and move on: the form must hold the customer that text names (found by the server). */
+async function pickCustomer(text: string) {
+  fireEvent.change(customerBox(), { target: { value: text } });
+  fireEvent.blur(customerBox());
+  await waitFor(() => expect((customerBox() as HTMLInputElement).value).toMatch(/\(.+\)$/));
+}
 const pickProduct = (n: number, text: string) =>
   fireEvent.change(within(line(n)).getByRole("combobox", { name: "Product" }), { target: { value: text } });
 const price = (n: number) => within(line(n)).getByLabelText("Unit price") as HTMLInputElement;
@@ -65,17 +69,16 @@ describe("SalesOrderForm", () => {
     vi.clearAllMocks();
   });
 
-  it("a customer is found by a typed phone number", () => {
+  it("a customer is found by a typed phone number", async () => {
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "01711000102" } });
-    fireEvent.blur(customerBox());
+    await pickCustomer("01711000102");
     expect((customerBox() as HTMLInputElement).value).toBe("Banani Mini Mart (SHOP-1)");
   });
 
   it("choosing a product fills the price from the customer's own price and says so", async () => {
     GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CUSTOMER" }));
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     expect(screen.getByText("Customer price")).toBeTruthy();
@@ -94,7 +97,7 @@ describe("SalesOrderForm", () => {
       refused(404, { code: "PRODUCT.PRICE_NOT_FOUND", message: "none", correlationId: "c" }),
     );
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "GHEE-500");
     expect(await screen.findByText("No price set — enter one")).toBeTruthy();
     expect(price(1).value).toBe("");
@@ -103,13 +106,13 @@ describe("SalesOrderForm", () => {
   it("a price the user typed is never overwritten — not by a late suggestion, not by changing the customer", async () => {
     GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CATALOG" }));
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.change(price(1), { target: { value: "65" } });
     GET.mockResolvedValue(ok({ unitPrice: "99.0000", source: "CUSTOMER" }));
     const asked = GET.mock.calls.length;
-    fireEvent.change(customerBox(), { target: { value: "HOTEL-1" } });
+    await pickCustomer("HOTEL-1");
     // The new customer's price was asked for and has arrived — and still did not overwrite the typed one.
     await waitFor(() => expect(GET.mock.calls.length).toBeGreaterThan(asked));
     await act(async () => {});
@@ -124,9 +127,9 @@ describe("SalesOrderForm", () => {
         : Promise.resolve(ok({ unitPrice: "99.0000", source: "CUSTOMER" })),
     );
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L"); // asks for SHOP-1's price — the answer is held back
-    fireEvent.change(customerBox(), { target: { value: "HOTEL-1" } }); // asks for HOTEL-1's — answered at once
+    await pickCustomer("HOTEL-1"); // asks for HOTEL-1's — answered at once
     await waitFor(() => expect(price(1).value).toBe("99"));
     await act(async () => answerForShop(ok({ unitPrice: "68.0000", source: "CUSTOMER" })));
     expect(price(1).value).toBe("99"); // SHOP-1's late answer was ignored
@@ -141,10 +144,10 @@ describe("SalesOrderForm", () => {
       ),
     );
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
-    fireEvent.change(customerBox(), { target: { value: "HOTEL-1" } });
+    await pickCustomer("HOTEL-1");
     await waitFor(() => expect(price(1).value).toBe(""));
     expect(await screen.findByText("No price set — enter one")).toBeTruthy();
   });
@@ -152,7 +155,7 @@ describe("SalesOrderForm", () => {
   it("shows exact line and order totals", async () => {
     GET.mockResolvedValue(ok({ unitPrice: "0.1000", source: "CATALOG" }));
     const { container } = renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("0.1"));
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "3" } });
@@ -164,7 +167,7 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValue(ok({ unitPrice: "68.0000", source: "CUSTOMER" }));
     POST.mockResolvedValue(ok({ id: "so-9" }, 201));
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "12" } });
@@ -197,7 +200,7 @@ describe("SalesOrderForm", () => {
       refused(409, { code: "SALES.CUSTOMER_INACTIVE", message: "x", correlationId: "c" }),
     );
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.change(within(line(1)).getByLabelText("Quantity"), { target: { value: "3" } });
@@ -210,7 +213,7 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValueOnce(ok({ unitPrice: "68.0000", source: "CATALOG" }));
     GET.mockResolvedValueOnce(ok({ unitPrice: "950.0000", source: "CUSTOMER" }));
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
@@ -225,7 +228,7 @@ describe("SalesOrderForm", () => {
       refused(400, { code: "SALES.PRICE_REQUIRED", message: "none", correlationId: "c" }),
     );
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("68"));
     fireEvent.click(screen.getByRole("button", { name: "Add product" }));
@@ -244,7 +247,7 @@ describe("SalesOrderForm", () => {
     );
     POST.mockResolvedValue(ok({ id: "so-1" }, 201));
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     await waitFor(() => expect(price(1).value).toBe("70")); // per litre
     const unit = (await within(line(1)).findByRole("combobox", {
@@ -269,7 +272,7 @@ describe("SalesOrderForm", () => {
     GET.mockResolvedValue(ok({ unitPrice: "70.0000", source: "CUSTOMER" }));
     POST.mockResolvedValue(ok({ id: "so-1" }, 201));
     renderForm();
-    fireEvent.change(customerBox(), { target: { value: "SHOP-1" } });
+    await pickCustomer("SHOP-1");
     pickProduct(1, "MILK-1L");
     const unit = (await within(line(1)).findByRole("combobox", {
       name: "Unit of line 1",

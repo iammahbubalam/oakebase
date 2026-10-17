@@ -58,6 +58,7 @@ test("a walk-in buys 2 litres and pays cash: one press, four documents, links to
 
 test("an existing customer, part paid: the rest stays on the invoice", async ({ page }) => {
   await page.goto(url("/sales/quick-sale"));
+  await page.waitForLoadState("networkidle");
   await page.getByRole("combobox", { name: /^Customer/ }).fill("Seagull Hotel");
   const line = page.getByRole("group", { name: "Line 1" });
   await line.getByRole("combobox", { name: "Product" }).fill(milk);
@@ -73,6 +74,7 @@ test("an existing customer, part paid: the rest stays on the invoice", async ({ 
 
 test("more than the stock is refused on the products, and nothing is created", async ({ page }) => {
   await page.goto(url("/sales/quick-sale"));
+  await page.waitForLoadState("networkidle");
   await page.getByRole("combobox", { name: /^Customer/ }).fill("Seagull Hotel");
   const line = page.getByRole("group", { name: "Line 1" });
   await line.getByRole("combobox", { name: "Product" }).fill(milk);

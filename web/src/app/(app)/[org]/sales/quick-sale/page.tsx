@@ -40,7 +40,7 @@ export default async function QuickSaleRoute({ params }: PageProps<"/[org]/sales
       </>
     );
   }
-  const { customers, products } = references.data;
+  const { products } = references.data;
 
   // Two keys (rule 18): a place the person may not sell at is not listed; one not set up to sell is, disabled with the reason.
   const places = await loadPlaceChoices(organization.id, {
@@ -67,7 +67,6 @@ export default async function QuickSaleRoute({ params }: PageProps<"/[org]/sales
         orgSlug={organization.slug}
         timeZone={organization.timezone}
         currency={organization.baseCurrency}
-        customers={customers}
         places={places}
         products={products}
         units={units.ok ? units.data : []}

@@ -1,0 +1,105 @@
+import { expect, test } from "./support/test";
+import { Backend, uniqueCode } from "./support/backend";
+
+/**
+ * Pickers over long lists (H-5): the customer box asks the server for what was typed — a few rows, never the whole
+ * table — so a customer far past any page can still be found by name, by code or by phone, and a filter in the URL
+ * shows its name without a list being loaded. Real backend, own organization with 60 customers.
+ */
+test.describe.configure({ mode: "serial" });
+
+let backend: Backend;
+let org: { id: string; slug: string };
+const prefix = uniqueCode("PK");
+const milk = uniqueCode("MLK");
+let target: { id: string; code: string };
+const TARGET_NAME = "Zenith Traders";
+
+test.beforeAll(async () => {
+  backend = await Backend.signedIn();
+  const code = uniqueCode("E2E");
+  const organization = await backend.createOrganization(code, `E2E Org ${code}`);
+  org = { id: organization.id, slug: organization.code.toLowerCase() };
+  await backend.createLocation(org.id, "SH-A", "Main store");
+  const uom = await backend.createUom(org.id, uniqueCode("U"), "Litre");
+  const product = await backend.createProduct(org.id, { code: milk, name: "Fresh milk", baseUomId: uom.id });
+  await backend.setProductPrice(org.id, product.id, "75");
+  for (let start = 1; start <= 60; start += 10) {
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => {
+        const n = start + i;
+        const no = String(n).padStart(3, "0");
+        return n === 57
+          ? backend.createCustomer(org.id, `${prefix}-${no}`, TARGET_NAME, "01711222333").then((c) => {
+              target = { id: c.id, code: c.code };
+            })
+          : backend.createCustomer(org.id, `${prefix}-${no}`, `Shop number ${no}`);
+      }),
+    );
+  }
+});
+
+test.afterAll(async () => {
+  await backend?.dispose();
+});
+
+const url = (path: string) => `/${org.slug}${path}`;
+
+test("the box offers a few customers at first, and typing finds one far past them", async ({ page }) => {
+  await page.goto(url("/sales/orders/new"));
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("combobox", { name: /^Customer/ });
+  await box.click();
+  const suggestions = page.getByRole("listbox").getByRole("option");
+  await expect(suggestions.first()).toBeVisible();
+  expect(await suggestions.count()).toBeLessThanOrEqual(20); // a few rows, not sixty
+
+  await box.fill(TARGET_NAME);
+  await expect(suggestions).toHaveCount(1);
+  await suggestions.click();
+  await expect(box).toHaveValue(`${TARGET_NAME} (${target.code})`);
+});
+
+test("a code typed whole selects its customer, and the order is created for them", async ({ page }) => {
+  await page.goto(url("/sales/orders/new"));
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("combobox", { name: /^Customer/ }).fill(target.code);
+  await expect(page.getByRole("combobox", { name: /^Customer/ })).toHaveValue(target.code); // the text typed stays while typing
+  const line = page.getByRole("group", { name: "Line 1" });
+  await line.getByRole("combobox", { name: "Product" }).fill(milk);
+  await expect(line.getByLabel("Unit price")).toHaveValue("75"); // priced for the customer that was found
+  await line.getByLabel("Quantity").fill("3");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/sales\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(TARGET_NAME).first()).toBeVisible();
+});
+
+test("a phone number typed at the counter finds the customer, however it is written", async ({ page }) => {
+  await page.goto(url("/sales/quick-sale"));
+  await page.waitForLoadState("networkidle");
+  const box = page.getByRole("combobox", { name: /^Customer/ });
+  await box.fill("01711-222 333");
+  await expect(page.getByRole("option", { name: new RegExp(TARGET_NAME) })).toBeVisible();
+  await page.getByRole("option", { name: new RegExp(TARGET_NAME) }).click();
+  await expect(box).toHaveValue(`${TARGET_NAME} (${target.code})`);
+});
+
+test("a customer in the address shows its name in the filter, and clearing the box removes it", async ({
+  page,
+}) => {
+  await page.goto(url(`/sales/invoices?customerId=${target.id}`));
+  await page.waitForLoadState("networkidle");
+  const filter = page.getByLabel("Customer", { exact: true });
+  await expect(filter).toHaveValue(`${TARGET_NAME} (${target.code})`);
+  await filter.fill("");
+  await expect(page).not.toHaveURL(/customerId=/);
+});
+
+test("an unknown customer id in the address leaves the filter empty instead of breaking the page", async ({
+  page,
+}) => {
+  await page.goto(url("/sales/deliveries?customerId=00000000-0000-7000-8000-000000000000"));
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
+  await expect(page.getByLabel("Customer", { exact: true })).toHaveValue("");
+});

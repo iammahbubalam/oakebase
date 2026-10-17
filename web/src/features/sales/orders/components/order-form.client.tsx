@@ -9,7 +9,9 @@ import { FormError } from "@/components/patterns/form-error";
 import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import type { Unit } from "@/features/catalog";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import type { PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import { customerSearchKey, searchCustomers } from "@/features/customer";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,22 +43,21 @@ export function SalesOrderForm({
   orgSlug,
   timeZone,
   currency,
-  customers,
   places,
   products,
   units,
-  defaultCustomerId,
+  defaultCustomer,
 }: {
   organizationId: string;
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
-  customers: { id: string; code: string; name: string; phone: string | null }[];
   /** The places this person may sell from, already narrowed by the page (permitted; able, or disabled with the reason). */
   places: LocationChoice[];
   products: Product[];
   units: Unit[];
-  defaultCustomerId?: string;
+  /** The customer the order starts with (`?customerId=` from a customer page), already read by the page. */
+  defaultCustomer?: PickerOption;
 }) {
   const router = useRouter();
   const form = useForm<SalesOrderFormValues>({
@@ -64,7 +65,7 @@ export function SalesOrderForm({
     defaultValues: salesOrderFormDefaults(
       {
         locationId: soleChoiceId(places),
-        customerId: defaultCustomerId,
+        customerId: defaultCustomer?.id,
       },
       timeZone,
     ),
@@ -115,12 +116,6 @@ export function SalesOrderForm({
     form.setValue(`lines.${index}.priceSource`, suggestion?.source ?? "NONE");
   }
 
-  const customerOptions: PickerOption[] = customers.map((c) => ({
-    id: c.id,
-    label: `${c.name} (${c.code})`,
-    keys: [c.code, ...(c.phone ? [c.phone] : [])],
-  }));
-
   return (
     <form onSubmit={onSubmit} noValidate className="grid max-w-5xl gap-6">
       <FormError error={formError} messages={messages} />
@@ -143,10 +138,12 @@ export function SalesOrderForm({
               control={form.control}
               name="customerId"
               render={({ field: { value, onChange, ref } }) => (
-                <OptionPicker
+                <SearchPicker
                   {...field}
                   ref={ref}
-                  options={customerOptions}
+                  queryKey={customerSearchKey(organizationId, true)}
+                  search={searchCustomers(organizationId, { activeOnly: true })}
+                  selected={defaultCustomer}
                   value={value}
                   onChange={(id) => {
                     onChange(id);

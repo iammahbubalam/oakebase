@@ -10,7 +10,8 @@ import { FormField } from "@/components/patterns/form-field";
 import { LocationOptions, soleChoiceId, type LocationChoice } from "@/components/patterns/location-options";
 import { MoneyText } from "@/components/patterns/money-text";
 import type { Unit } from "@/features/catalog";
-import { OptionPicker, type PickerOption } from "@/components/patterns/option-picker.client";
+import { SearchPicker } from "@/components/patterns/search-picker.client";
+import { customerSearchKey, searchCustomers } from "@/features/customer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -61,7 +62,6 @@ export function QuickSaleForm({
   orgSlug,
   timeZone,
   currency,
-  customers,
   places,
   products,
   units,
@@ -71,7 +71,6 @@ export function QuickSaleForm({
   orgSlug: string;
   timeZone: string | null;
   currency: string | null;
-  customers: { id: string; code: string; name: string; phone: string | null }[];
   /** The places this person may sell from (permitted; able, or disabled with the reason). */
   places: LocationChoice[];
   products: Product[];
@@ -156,12 +155,6 @@ export function QuickSaleForm({
       if (row.productId) void priceRow(index, row.productId);
     });
   }
-
-  const customerOptions: PickerOption[] = customers.map((c) => ({
-    id: c.id,
-    label: `${c.name} (${c.code})`,
-    keys: [c.code, ...(c.phone ? [c.phone] : [])],
-  }));
 
   if (done) {
     return (
@@ -262,10 +255,11 @@ export function QuickSaleForm({
                 control={form.control}
                 name="customerId"
                 render={({ field: { value, onChange, ref } }) => (
-                  <OptionPicker
+                  <SearchPicker
                     {...field}
                     ref={ref}
-                    options={customerOptions}
+                    queryKey={customerSearchKey(organizationId, true)}
+                    search={searchCustomers(organizationId, { activeOnly: true })}
                     value={value}
                     onChange={(id) => {
                       onChange(id);

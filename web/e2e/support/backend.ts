@@ -171,8 +171,13 @@ export class Backend {
     return draft;
   }
 
-  async createCustomer(organizationId: string, code: string, name: string): Promise<CustomerView> {
-    return this.post("/api/v1/customers", { organizationId, code, name, stage: "CUSTOMER" });
+  async createCustomer(
+    organizationId: string,
+    code: string,
+    name: string,
+    phone?: string,
+  ): Promise<CustomerView> {
+    return this.post("/api/v1/customers", { organizationId, code, name, phone, stage: "CUSTOMER" });
   }
 
   async createSupplier(organizationId: string, code: string, name: string): Promise<SupplierView> {

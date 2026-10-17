@@ -20,8 +20,7 @@ import { dateRangeToInstants } from "@/lib/url/filter-fields";
 import { parseSearchParams } from "@/lib/url/search-params";
 import { DateRangeFilter } from "@/components/patterns/date-range-filter.client";
 import { FilterBar } from "@/components/patterns/filter-bar";
-import { PartyFilter } from "@/components/patterns/party-filter.client";
-import { loadCustomerFilterOptions } from "@/features/customer/server";
+import { CustomerFilter } from "@/features/customer/server";
 import { PlaceFilters } from "@/components/patterns/place-filters";
 import {
   loadLocationOptions,
@@ -47,9 +46,8 @@ export default async function CustomerreceiptsRoute({
 
   const urlFilters = parseSearchParams(CUSTOMER_RECEIPT_FILTERS, raw);
   const filters = dateRangeToInstants(urlFilters, organization.timezone);
-  const [state, partyOptions, placeOptions, unitOptions] = await Promise.all([
+  const [state, placeOptions, unitOptions] = await Promise.all([
     attempt(() => loadCustomerReceiptsScreen(organization.id, filters)),
-    attempt(() => loadCustomerFilterOptions(organization.id)),
     attempt(() => loadLocationOptions(organization.id)),
     attempt(() => loadOrgUnitOptions(organization.id)),
   ]);
@@ -72,12 +70,7 @@ export default async function CustomerreceiptsRoute({
         }
       />
       <FilterBar>
-        <PartyFilter
-          label="Customer"
-          param="customerId"
-          value={urlFilters.customerId}
-          options={partyOptions.ok ? partyOptions.data : []}
-        />
+        <CustomerFilter session={session} organizationId={organization.id} value={urlFilters.customerId} />
         <PlaceFilters
           places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}
           orgUnits={unitOptions.ok ? orgUnitFilterOptions(unitOptions.data) : []}

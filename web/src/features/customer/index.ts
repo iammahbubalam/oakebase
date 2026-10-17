@@ -14,3 +14,4 @@ export {
   customerInteractionFormDefaults,
   customerFormDefaults,
 } from "./customers/schemas";
+export { searchCustomers, customerSearchKey } from "./customers/search";

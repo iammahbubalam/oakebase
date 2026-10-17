@@ -1,6 +1,5 @@
 import "server-only";
 import { loadBaseUnitCodes, loadProductOptions } from "@/features/catalog/server";
-import { loadCustomerOptions } from "@/features/customer/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { components } from "@/generated/schema";
 import { ApiError } from "@/data/api/errors";
@@ -73,11 +72,7 @@ export async function loadDueDeliveries(organizationId: string, date: string): P
   );
 }
 
-/** What the new-order form offers: active customers and products read whole (the places come from `loadPlaceChoices`, which knows the two keys). */
+/** What the new-order form offers: active products read whole (customers are searched as typed; the places come from `loadPlaceChoices`, which knows the two keys). */
 export async function loadSalesOrderReferences(organizationId: string) {
-  const [customers, products] = await Promise.all([
-    loadCustomerOptions(organizationId),
-    loadProductOptions(organizationId),
-  ]);
-  return { customers, products };
+  return { products: await loadProductOptions(organizationId) };
 }

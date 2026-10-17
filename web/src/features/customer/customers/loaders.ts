@@ -1,7 +1,8 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
 import { allPages } from "@/data/api/all-pages";
-import { ApiError } from "@/data/api/errors";
+import { ApiError, isApiError } from "@/data/api/errors";
+import type { PickerOption } from "@/components/patterns/option-picker.client";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -11,6 +12,7 @@ import {
   toCustomerContactRow,
   toCustomerDetail,
   toCustomerInteractionRow,
+  toCustomerOption,
   toCustomerRow,
   type CustomerAddressRow,
   type CustomerContactRow,
@@ -89,6 +91,26 @@ export async function loadCustomerInteractions(
       },
     ),
   );
+}
+
+/**
+ * The one customer a form or filter already stands for (`?customerId=` in the URL, a prefilled order), as the picker
+ * shows it — one read, not a list. Unknown, another organization's or not readable by this person → `undefined`:
+ * the picker then starts empty rather than showing an id.
+ */
+export async function loadCustomerOption(
+  organizationId: string,
+  id: string,
+): Promise<PickerOption | undefined> {
+  try {
+    const view = await unwrap(serverApi.GET("/api/v1/customers/{id}", { params: { path: { id } } }));
+    if (view.organizationId !== organizationId) return undefined; // another organization's customer is "not found" (rule F5)
+    return toCustomerOption(view);
+  } catch (error) {
+    if (isApiError(error) && (error.category === "not_found" || error.category === "forbidden"))
+      return undefined;
+    throw error;
+  }
 }
 
 /** An active customer as a picker offers it: code, name and phone (a phone typed whole selects it), read whole. */
