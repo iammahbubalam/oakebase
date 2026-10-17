@@ -95,6 +95,16 @@ CREATE TABLE customer.customer_address
     address_country     varchar(2),
     is_default          boolean     NOT NULL DEFAULT false,
 
+    -- The place on the map (core plan 31): where a delivery goes, taken by typing, from the phone's location,
+    -- from a map or from a pasted link. All or nothing; the database refuses half a point, an impossible one
+    -- and the classic (0, 0) mistake whatever code writes the row. numeric(9,6) is about a tenth of a metre.
+    latitude            numeric(9, 6),
+    longitude           numeric(9, 6),
+    point_source        varchar(10),
+    point_accuracy_m    numeric(8, 1),
+    point_set_at        timestamptz,
+    point_set_by        uuid,
+
     created_at          timestamptz NOT NULL DEFAULT now(),
     created_by          uuid,
     updated_at          timestamptz NOT NULL DEFAULT now(),
@@ -102,7 +112,21 @@ CREATE TABLE customer.customer_address
     version             bigint      NOT NULL DEFAULT 0,
 
     CONSTRAINT customer_address_type_valid
-        CHECK (address_type IN ('BILLING', 'SHIPPING', 'REGISTERED', 'OTHER'))
+        CHECK (address_type IN ('BILLING', 'SHIPPING', 'REGISTERED', 'OTHER')),
+    CONSTRAINT customer_address_latitude_range
+        CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+    CONSTRAINT customer_address_longitude_range
+        CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180),
+    CONSTRAINT customer_address_point_whole
+        CHECK ((latitude IS NULL) = (longitude IS NULL)
+           AND (latitude IS NULL) = (point_source IS NULL)
+           AND (latitude IS NULL) = (point_set_at IS NULL)),
+    CONSTRAINT customer_address_point_source_valid
+        CHECK (point_source IS NULL OR point_source IN ('MANUAL', 'DEVICE', 'MAP', 'LINK')),
+    CONSTRAINT customer_address_point_not_null_island
+        CHECK (latitude IS NULL OR NOT (latitude = 0 AND longitude = 0)),
+    CONSTRAINT customer_address_point_accuracy
+        CHECK (point_accuracy_m IS NULL OR point_accuracy_m BETWEEN 0 AND 100000)
 );
 
 CREATE INDEX customer_address_customer_idx ON customer.customer_address (customer_id);

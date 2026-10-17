@@ -9,7 +9,8 @@ import jakarta.validation.constraints.NotNull;
 public record CreateCustomerAddressRequest(
         @NotNull AddressType addressType,
         @Valid Address address,
-        Boolean isDefault) {
+        Boolean isDefault,
+        @Valid SetAddressPointRequest point) {
 
     /** A convenience for the controller, not a field: without {@code @JsonIgnore} Jackson (and so the
      *  OpenAPI document) treats it as a {@code defaultOrFalse} property that the server then refuses. */

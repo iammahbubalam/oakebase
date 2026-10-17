@@ -1,6 +1,7 @@
 package com.oakebase.customer.api.query;
 
 import com.oakebase.customer.api.view.CustomerSummary;
+import com.oakebase.customer.api.view.DeliveryPointView;
 import com.oakebase.customer.api.view.CustomerView;
 
 import java.util.Collection;
@@ -38,4 +39,12 @@ public interface CustomerQuery {
      * document that references these ids.
      */
     Map<UUID, CustomerSummary> summariesOf(Collection<UUID> ids);
+
+    /**
+     * Where to deliver to each customer that has a mapped address (core plan 31) - one query for the whole
+     * collection. A customer with no address that has a map point is simply absent. No permission check, like every
+     * published query here: the calling service has already authorized its caller for the document that references
+     * these ids.
+     */
+    Map<UUID, DeliveryPointView> deliveryPointsOf(Collection<UUID> customerIds);
 }

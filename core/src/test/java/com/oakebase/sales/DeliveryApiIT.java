@@ -216,6 +216,30 @@ class DeliveryApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("the order and the delivery say where to deliver to - the customer's best mapped address - and null while no address has a point (core plan 31)")
+    void ordersAndDeliveriesCarryTheDeliveryPoint() throws Exception {
+        JsonNode order = createAndConfirmOrder(customer, product, "2", "70.0000");
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        UUID lineId = UUID.fromString(order.get("lines").get(0).get("id").stringValue());
+        assertThat(order.get("deliveryPoint").isNull()).as("no address has a point yet").isTrue();
+        JsonNode delivery = body(deliver(orderId, lineId, "1"));
+        UUID deliveryId = UUID.fromString(delivery.get("id").stringValue());
+        assertThat(delivery.get("deliveryPoint").isNull()).isTrue();
+
+        jdbc.update("""
+                INSERT INTO customer.customer_address
+                    (customer_id, address_type, is_default, latitude, longitude, point_source, point_set_at)
+                VALUES (?, 'SHIPPING', true, 23.7806, 90.4150, 'MANUAL', now())
+                """, customer);
+
+        JsonNode orderAfter = body(perform(get(SALES_ORDERS + "/" + orderId)).andReturn());
+        assertThat(orderAfter.get("deliveryPoint").get("latitude").asDecimal()).isEqualByComparingTo("23.7806");
+        assertThat(orderAfter.get("deliveryPoint").get("longitude").asDecimal()).isEqualByComparingTo("90.4150");
+        JsonNode deliveryAfter = body(perform(get(DELIVERIES + "/" + deliveryId)).andReturn());
+        assertThat(deliveryAfter.get("deliveryPoint").get("latitude").asDecimal()).isEqualByComparingTo("23.7806");
+    }
+
+    @Test
     @DisplayName("delivering more than a line's remaining quantity is refused, nothing written")
     void overDeliveryRejected() throws Exception {
         JsonNode order = createAndConfirmOrder(customer, product, "10", "70.0000");

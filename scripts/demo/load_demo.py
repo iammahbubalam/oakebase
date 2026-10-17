@@ -182,6 +182,25 @@ PRODUCTS = [
 ]
 
 # code, name, phone, credit limit (None = unlimited)
+# Approximate neighbourhood coordinates for the demo customers (core plan 31): where a delivery man would head. Real
+# customers get theirs typed in, taken from the phone's location or picked on a map; these only make the demo show a pin.
+CUSTOMER_POINTS = {
+    "SHOP-GULSHAN": ("23.7925", "90.4078", "DEVICE", "9.5"),
+    "SHOP-BANANI": ("23.7940", "90.4043", "DEVICE", "14.0"),
+    "SHOP-DHANMONDI": ("23.7461", "90.3742", "MAP", None),
+    "SHOP-MIRPUR": ("23.8069", "90.3687", "MANUAL", None),
+    "SHOP-UTTARA": ("23.8759", "90.3795", "MAP", None),
+    "HOTEL-SEAGULL": ("23.7330", "90.4172", "MANUAL", None),
+    "HOTEL-RIVERVIEW": ("23.7089", "90.4066", "MANUAL", None),
+    "REST-KACCHI": ("23.7512", "90.3768", "DEVICE", "21.0"),
+    "REST-CAFE": ("23.7806", "90.4163", "MAP", None),
+    "SCHOOL-SUNRISE": ("23.8223", "90.3654", "MANUAL", None),
+    "OFFICE-TOWER": ("23.7330", "90.4172", "LINK", None),
+    "SHOP-AGRABAD": ("22.3261", "91.8123", "MAP", None),
+    "SHOP-GEC": ("22.3594", "91.8212", "DEVICE", "11.0"),
+    "HOSP-CARE": ("23.7389", "90.3960", "MANUAL", None),
+}
+
 CUSTOMERS = [
     ("WALKIN", "Walk-in Customer", "01700000001", None),
     ("SHOP-GULSHAN", "Gulshan Corner Store", "01711000101", "50000"),
@@ -334,6 +353,13 @@ def main():
                                                           **({"creditLimit": limit} if limit else {})),
                                 key=f"customer:{code}")["id"]
                  for code, name, phone, limit in CUSTOMERS}
+    for code, (latitude, longitude, source, accuracy) in CUSTOMER_POINTS.items():
+        # A shipping address that holds nothing but its place on the map: enough for the delivery man's "Open in Maps".
+        api.post(f"/api/v1/customers/{customers[code]}/addresses",
+                 {"addressType": "SHIPPING", "isDefault": True,
+                  "point": dict({"latitude": latitude, "longitude": longitude, "source": source},
+                                **({"accuracyMeters": accuracy} if accuracy else {}))},
+                 key=f"address:{code}")
     for customer, product, price in [("HOTEL-SEAGULL", "MILK-1L", "90"), ("HOTEL-SEAGULL", "BUT-200", "265"),
                                      ("REST-KACCHI", "GHEE-400", "620"), ("SHOP-UTTARA", "RICE-5", "405")]:
         api.post("/api/v1/customer-prices", {"organizationId": o, "customerId": customers[customer],
@@ -345,7 +371,7 @@ def main():
     suppliers = {code: api.post("/api/v1/suppliers", {"organizationId": o, "code": code, "name": name,
                                                       "paymentTermsDays": terms}, key=f"supplier:{code}")["id"]
                  for code, name, terms in SUPPLIERS}
-    step(f"{len(customers)} customers (4 with their own prices), {len(suppliers)} suppliers")
+    step(f"{len(customers)} customers (4 with their own prices, {len(CUSTOMER_POINTS)} with a place on the map), {len(suppliers)} suppliers")
 
     # ---- opening stock. Every place that holds goods starts with its own: the warehouses are the
     # stores, and each store opens with a shelf of its own (dairy by batch where it sells dairy).

@@ -734,7 +734,8 @@ public class DeliveryService {
     private List<DeliveryResponse> toResponses(List<Delivery> page) {
         SalesLabels.Request request = labels.request();
         for (Delivery delivery : page) {
-            request.location(delivery.getLocationId()).customer(delivery.getCustomerId());
+            request.location(delivery.getLocationId()).customer(delivery.getCustomerId())
+                    .deliveryPoints(delivery.getOrganizationId());
             delivery.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
@@ -787,6 +788,7 @@ public class DeliveryService {
         return new DeliveryResponse(delivery.getId(), delivery.getOrganizationId(),
                 delivery.getLocationId(), names.location(delivery.getLocationId()).code(),
                 delivery.getOrgUnitId(), delivery.getCustomerId(), customer.code(), customer.name(),
+                names.deliveryPoint(delivery.getCustomerId()),
                 delivery.getSalesOrderId(), delivery.getDeliveryNo(), delivery.getReversalOfId(),
                 delivery.getOccurredAt(), delivery.getMemo(), delivery.getCreatedAt(),
                 billing.statusOf(delivery), lines);

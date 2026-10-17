@@ -6,8 +6,12 @@ import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.catalog.api.view.UomSummary;
 import com.oakebase.customer.api.query.CustomerQuery;
 import com.oakebase.customer.api.view.CustomerSummary;
+import com.oakebase.customer.api.view.DeliveryPointView;
 import com.oakebase.organization.api.query.LocationQuery;
 import com.oakebase.organization.api.view.LocationRef;
+import com.oakebase.platform.api.security.AuthorizationService;
+import com.oakebase.platform.api.security.ScopeRef;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
@@ -31,8 +35,11 @@ class SalesLabels {
     private final ProductQuery products;
     private final UomQuery uoms;
     private final LocationQuery locations;
+    private final AuthorizationService authorization;
 
-    SalesLabels(CustomerQuery customers, ProductQuery products, UomQuery uoms, LocationQuery locations) {
+    SalesLabels(CustomerQuery customers, ProductQuery products, UomQuery uoms, LocationQuery locations,
+                AuthorizationService authorization) {
+        this.authorization = authorization;
         this.customers = customers;
         this.products = products;
         this.uoms = uoms;
@@ -49,6 +56,7 @@ class SalesLabels {
         private final Set<UUID> productIds = new HashSet<>();
         private final Set<UUID> uomIds = new HashSet<>();
         private final Set<UUID> locationIds = new HashSet<>();
+        private UUID deliveryPointsOrganization;
 
         Request customer(UUID id) {
             customerIds.add(id);
@@ -70,14 +78,32 @@ class SalesLabels {
             return this;
         }
 
+        /**
+         * Also resolve where to deliver to each requested customer (core plan 31) - one more query for the whole page, and
+         * only for a caller who may read customers in {@code organizationId}: a map point is address data, and the address
+         * is {@code CUSTOMER.READ}'s, so holding {@code SALES.READ} alone never reveals it. Opt-in: only the responses that
+         * show a point ask, so the others keep their query count.
+         */
+        Request deliveryPoints(UUID organizationId) {
+            deliveryPointsOrganization = organizationId;
+            return this;
+        }
+
+        private boolean mayReadCustomerPoints() {
+            return deliveryPointsOrganization != null
+                    && authorization.hasCode("CUSTOMER.READ", ScopeRef.organization(deliveryPointsOrganization));
+        }
+
         Labels resolve() {
             return new Labels(customers.summariesOf(customerIds), products.summariesOf(productIds),
-                    uoms.summariesOf(uomIds), locations.refsOf(locationIds));
+                    uoms.summariesOf(uomIds), locations.refsOf(locationIds),
+                    mayReadCustomerPoints() ? customers.deliveryPointsOf(customerIds) : Map.of());
         }
     }
 
     record Labels(Map<UUID, CustomerSummary> customers, Map<UUID, ProductSummary> products,
-                  Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations) {
+                  Map<UUID, UomSummary> uoms, Map<UUID, LocationRef> locations,
+                  Map<UUID, DeliveryPointView> points) {
 
         CustomerSummary customer(UUID id) {
             return require(customers, id, "customer");
@@ -89,6 +115,11 @@ class SalesLabels {
 
         UomSummary uom(UUID id) {
             return require(uoms, id, "unit of measure");
+        }
+
+        /** Where to deliver to this customer, or {@code null} when no address has a map point (or none was asked for). */
+        @Nullable DeliveryPointView deliveryPoint(UUID customerId) {
+            return points.get(customerId);
         }
 
         LocationRef location(UUID id) {

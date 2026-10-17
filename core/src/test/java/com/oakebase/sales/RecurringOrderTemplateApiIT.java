@@ -287,6 +287,23 @@ class RecurringOrderTemplateApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("the due list says where to deliver each customer to once an address has a map point, null before (core plan 31)")
+    void dueListCarriesTheDeliveryPoint() throws Exception {
+        createWeeklyTemplate();
+        assertThat(due(MONDAY).get(0).get("deliveryPoint").isNull()).isTrue();
+
+        jdbc.update("""
+                INSERT INTO customer.customer_address
+                    (customer_id, address_type, is_default, latitude, longitude, point_source, point_set_at)
+                VALUES (?, 'SHIPPING', true, 22.3261, 91.8123, 'MAP', now())
+                """, customer);
+
+        JsonNode point = due(MONDAY).get(0).get("deliveryPoint");
+        assertThat(point.get("latitude").asDecimal()).isEqualByComparingTo("22.3261");
+        assertThat(point.get("longitude").asDecimal()).isEqualByComparingTo("91.8123");
+    }
+
+    @Test
     @DisplayName("the due list: Monday 5, Thursday 3, Tuesday nothing — each priced for its own day")
     void dueList() throws Exception {
         UUID id = id(createWeeklyTemplate());

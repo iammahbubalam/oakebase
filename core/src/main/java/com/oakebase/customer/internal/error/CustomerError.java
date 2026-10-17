@@ -32,6 +32,10 @@ public enum CustomerError implements ErrorCode {
             "The phone number must be 6 to 15 digits, optionally starting with '+'."),
     INVALID_STAGE_TRANSITION("CUSTOMER.INVALID_STAGE_TRANSITION", Problem.CONFLICT,
             "This stage change is not legal from the customer's current stage."),
+    GEO_POINT_INVALID("CUSTOMER.GEO_POINT_INVALID", Problem.UNPROCESSABLE,
+            "The map location is not usable: latitude must be between -90 and 90 and longitude between -180 and "
+                    + "180, both are required together, (0, 0) is refused as the usual sign of a missing "
+                    + "location, and the accuracy must be between 0 and 100000 metres."),
     ADDRESS_NOT_FOUND("CUSTOMER.ADDRESS_NOT_FOUND", Problem.NOT_FOUND,
             "No address exists with that id for this customer."),
     CONTACT_NOT_FOUND("CUSTOMER.CONTACT_NOT_FOUND", Problem.NOT_FOUND,

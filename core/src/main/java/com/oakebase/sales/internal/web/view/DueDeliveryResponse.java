@@ -2,6 +2,7 @@ package com.oakebase.sales.internal.web.view;
 
 import com.oakebase.sales.api.type.PriceSource;
 import com.oakebase.sales.api.type.SalesOrderStatus;
+import com.oakebase.customer.api.view.DeliveryPointView;
 import com.oakebase.shared.Code;
 import org.jspecify.annotations.Nullable;
 
@@ -16,7 +17,8 @@ import java.util.UUID;
  * {@code orderId}/{@code orderNo}/{@code orderStatus} are null until staff prepare one.
  */
 public record DueDeliveryResponse(
-        UUID templateId, UUID customerId, Code customerCode, String customerName, UUID locationId, Code locationCode,
+        UUID templateId, UUID customerId, Code customerCode, String customerName,
+        @Nullable DeliveryPointView deliveryPoint, UUID locationId, Code locationCode,
         LocalDate date,
         List<Line> lines, @Nullable UUID orderId, @Nullable String orderNo, @Nullable SalesOrderStatus orderStatus) {
 

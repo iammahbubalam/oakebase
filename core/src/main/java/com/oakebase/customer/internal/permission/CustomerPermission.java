@@ -14,7 +14,12 @@ public enum CustomerPermission implements Permission {
                     + "organization."),
     MANAGE("CUSTOMER.MANAGE",
             "Create, edit and archive customers; change their pipeline stage; manage their "
-                    + "addresses, contacts and interaction log.");
+                    + "addresses, contacts and interaction log."),
+    LOCATE("CUSTOMER.LOCATE",
+            "Set or clear the map location of an existing customer address - what a delivery man or a field "
+                    + "rep needs to correct a pin, without being able to edit, archive or re-stage customers. "
+                    + "Used together with CUSTOMER.READ (a customer you cannot see cannot be located); "
+                    + "CUSTOMER.MANAGE also allows it.");
 
     private final String code;
     private final String description;

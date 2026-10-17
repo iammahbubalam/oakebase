@@ -6,8 +6,13 @@ import com.oakebase.customer.api.query.CustomerQuery;
 import com.oakebase.customer.api.type.CustomerSource;
 import com.oakebase.customer.api.type.CustomerStage;
 import com.oakebase.customer.api.type.PriceCategory;
+import com.oakebase.customer.api.view.DeliveryPointView;
 import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.customer.api.view.CustomerView;
+import com.oakebase.customer.internal.domain.CustomerAddress;
+import com.oakebase.customer.internal.domain.DeliveryPointChoice;
+import com.oakebase.customer.internal.domain.GeoPoint;
+import com.oakebase.customer.internal.persistence.CustomerAddressRepository;
 import com.oakebase.customer.internal.domain.Customer;
 import com.oakebase.customer.internal.domain.PhoneNumber;
 import com.oakebase.customer.internal.permission.CustomerPermission;
@@ -37,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -67,11 +73,13 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
     private final SequenceService sequences;
 
     private final IdempotencyGuard idempotency;
+    private final CustomerAddressRepository addresses;
 
-    CustomerService(CustomerRepository customers, OrganizationQuery organizations,
+    CustomerService(CustomerRepository customers, CustomerAddressRepository addresses, OrganizationQuery organizations,
                     AuthorizationService authorization, AuditLog audit, SequenceService sequences,
                     IdempotencyGuard idempotency) {
         this.idempotency = idempotency;
+        this.addresses = addresses;
         this.authorization = authorization;
         this.audit = audit;
         this.customers = customers;
@@ -407,5 +415,21 @@ public class CustomerService implements CustomerQuery, CreditPolicyQuery, Custom
         }
         return customers.summariesByIdIn(Set.copyOf(ids)).stream()
                 .collect(Collectors.toMap(CustomerSummary::id, summary -> summary));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, DeliveryPointView> deliveryPointsOf(Collection<UUID> customerIds) {
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<CustomerAddress>> byCustomer = addresses.findPlacedByCustomerIdIn(Set.copyOf(customerIds))
+                .stream().collect(Collectors.groupingBy(CustomerAddress::getCustomerId));
+        Map<UUID, DeliveryPointView> points = new HashMap<>();
+        byCustomer.forEach((customerId, placed) -> DeliveryPointChoice.best(placed).ifPresent(address -> {
+            GeoPoint point = Objects.requireNonNull(address.getPoint());
+            points.put(customerId, new DeliveryPointView(point.latitude(), point.longitude()));
+        }));
+        return points;
     }
 }

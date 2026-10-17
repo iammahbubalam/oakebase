@@ -598,7 +598,7 @@ public class SalesOrderService {
     List<SalesOrderResponse> toResponses(List<SalesOrder> page) {
         SalesLabels.Request request = labels.request();
         for (SalesOrder order : page) {
-            request.location(order.getLocationId()).customer(order.getCustomerId());
+            request.location(order.getLocationId()).customer(order.getCustomerId()).deliveryPoints(order.getOrganizationId());
             order.getLines().forEach(line -> request.product(line.getProductId()).uom(line.getUomId()));
         }
         SalesLabels.Labels names = request.resolve();
@@ -615,7 +615,7 @@ public class SalesOrderService {
             return new SalesOrderResponse(order.getId(), order.getOrganizationId(), order.getLocationId(),
                     names.location(order.getLocationId()).code(), order.getOrgUnitId(),
                     order.getCustomerId(), customer.code(),
-                    customer.name(), order.getSourceTemplateId(), order.getScheduledFor(), order.getOrderNo(),
+                    customer.name(), names.deliveryPoint(order.getCustomerId()), order.getSourceTemplateId(), order.getScheduledFor(), order.getOrderNo(),
                     order.getStatus(), order.getOccurredAt(), order.getMemo(), order.getVersion(), lines);
         }).toList();
     }

@@ -306,7 +306,7 @@ public class RecurringOrderTemplateService {
                 .stream().collect(Collectors.toMap(SalesOrder::getSourceTemplateId, Function.identity()));
         Instant pricedAt = SalesPriceBook.momentOn(date, organizations.timezoneOf(organizationId),
                 Instant.now());
-        SalesLabels.Request request = labels.request();
+        SalesLabels.Request request = labels.request().deliveryPoints(organizationId);
         for (Due entry : due) {
             request.customer(entry.template().getCustomerId()).location(entry.template().getLocationId());
             entry.slots().forEach(slot -> request.product(slot.getProductId()).uom(slot.getUomId()));
@@ -334,6 +334,7 @@ public class RecurringOrderTemplateService {
         }).toList();
         CustomerSummary customer = names.customer(template.getCustomerId());
         return new DueDeliveryResponse(template.getId(), template.getCustomerId(), customer.code(), customer.name(),
+                names.deliveryPoint(template.getCustomerId()),
                 template.getLocationId(), names.location(template.getLocationId()).code(), date, lines,
                 prepared == null ? null : prepared.getId(),
                 prepared == null ? null : prepared.getOrderNo(),

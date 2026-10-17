@@ -5,6 +5,7 @@ import com.oakebase.customer.internal.service.CustomerAddressService;
 import com.oakebase.customer.internal.service.command.CreateCustomerAddressCommand;
 import com.oakebase.customer.internal.service.command.UpdateCustomerAddressCommand;
 import com.oakebase.customer.internal.web.request.CreateCustomerAddressRequest;
+import com.oakebase.customer.internal.web.request.SetAddressPointRequest;
 import com.oakebase.customer.internal.web.request.UpdateCustomerAddressRequest;
 import com.oakebase.platform.api.web.ETag;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -42,7 +43,8 @@ class CustomerAddressController {
             @Valid @RequestBody CreateCustomerAddressRequest request) {
 
         CustomerAddressView created = addresses.create(idempotencyKey, customerId, new CreateCustomerAddressCommand(
-                request.addressType(), request.address(), request.isDefaultOrFalse())).body();
+                request.addressType(), request.address(), request.isDefaultOrFalse(),
+                request.point() == null ? null : request.point().toCommand())).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder
@@ -62,6 +64,24 @@ class CustomerAddressController {
                 new UpdateCustomerAddressCommand(request.addressType(), request.address(),
                         request.isDefaultOrFalse()));
 
+        return ResponseEntity.ok().eTag(ETag.of(updated.version())).body(updated);
+    }
+
+    /** Saves where the address is on the map (core plan 31). A command of its own, so editing the address text can never erase it. */
+    @PutMapping("/{addressId}/point")
+    ResponseEntity<CustomerAddressView> setPoint(
+            @PathVariable UUID customerId, @PathVariable UUID addressId,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody SetAddressPointRequest request) {
+        CustomerAddressView updated = addresses.setPoint(customerId, addressId, ETag.require(ifMatch), request.toCommand());
+        return ResponseEntity.ok().eTag(ETag.of(updated.version())).body(updated);
+    }
+
+    @DeleteMapping("/{addressId}/point")
+    ResponseEntity<CustomerAddressView> clearPoint(
+            @PathVariable UUID customerId, @PathVariable UUID addressId,
+            @Parameter(required = true) @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        CustomerAddressView updated = addresses.clearPoint(customerId, addressId, ETag.require(ifMatch));
         return ResponseEntity.ok().eTag(ETag.of(updated.version())).body(updated);
     }
 
