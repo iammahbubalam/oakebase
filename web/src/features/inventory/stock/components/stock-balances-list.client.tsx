@@ -62,13 +62,13 @@ export function StockBalancesList({ organizationId, locationId, filters, currenc
                   {row.batchNo ?? (row.batchId ? "Batch recorded" : "—")}
                 </TableCell>
                 <TableCell className="text-right tabular-nums font-medium">
-                  {formatQuantity(row.quantityOnHand)}
+                  {formatQuantity(row.quantityOnHand, row.baseUomCode)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {formatQuantity(row.quantityReserved)}
+                  {formatQuantity(row.quantityReserved, row.baseUomCode)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums font-semibold text-foreground">
-                  {formatQuantity(row.availableQty)}
+                  {formatQuantity(row.availableQty, row.baseUomCode)}
                 </TableCell>
                 <TableCell className="text-right">
                   <MoneyText amount={row.unitCost} currency={currency} />

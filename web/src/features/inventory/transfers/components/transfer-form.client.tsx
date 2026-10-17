@@ -81,6 +81,7 @@ export function TransferForm({
   const open = useOpenTransfer(organizationId, timeZone);
   const move = useMoveStockNow(organizationId, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: async (values) => {
       if (values.mode !== "MOVE") return open.mutateAsync(values);

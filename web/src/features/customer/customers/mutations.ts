@@ -1,12 +1,15 @@
 import { api, unwrap } from "@/data/api/browser";
 import { ifMatch, useApiMutation } from "@/data/query/mutation";
 import { normalizeCode } from "@/domain/code";
+import { toPointRequest } from "@/lib/geo/point-draft";
 import { customersKeys } from "./keys";
 import {
+  toCreateCustomerAddressRequest,
   toCustomerAddressRequest,
   toCustomerContactRequest,
   toCustomerInteractionRequest,
   toCustomerRequest,
+  type AddressPointFormValues,
   type CustomerAddressFormValues,
   type CustomerContactFormValues,
   type CustomerInteractionFormValues,
@@ -89,7 +92,56 @@ export function useCreateCustomerAddress(organizationId: string, customerId: str
             path: { customerId },
             header: { "Idempotency-Key": idempotencyKey },
           },
-          body: toCustomerAddressRequest(values),
+          body: toCreateCustomerAddressRequest(values),
+        }),
+      ),
+    invalidates: () => [
+      customersKeys.addresses(organizationId, customerId),
+      customersKeys.all(organizationId),
+    ],
+    refresh: true,
+  });
+}
+
+/** Set (or correct) the place of a saved address: its own command with its own `If-Match`, never part of an address text save. */
+export function useSetAddressPoint(
+  organizationId: string,
+  customerId: string,
+  address: { id: string; version: number },
+) {
+  return useApiMutation({
+    call: (values: AddressPointFormValues) =>
+      unwrap(
+        api.PUT("/api/v1/customers/{customerId}/addresses/{addressId}/point", {
+          params: {
+            path: { customerId, addressId: address.id },
+            header: { "If-Match": ifMatch(address.version) },
+          },
+          body: toPointRequest(values.point)!,
+        }),
+      ),
+    invalidates: () => [
+      customersKeys.addresses(organizationId, customerId),
+      customersKeys.all(organizationId),
+    ],
+    refresh: true,
+  });
+}
+
+/** Take the place off a saved address (answers 200 with the address; clearing where there is none changes nothing). */
+export function useClearAddressPoint(
+  organizationId: string,
+  customerId: string,
+  address: { id: string; version: number },
+) {
+  return useApiMutation({
+    call: () =>
+      unwrap(
+        api.DELETE("/api/v1/customers/{customerId}/addresses/{addressId}/point", {
+          params: {
+            path: { customerId, addressId: address.id },
+            header: { "If-Match": ifMatch(address.version) },
+          },
         }),
       ),
     invalidates: () => [

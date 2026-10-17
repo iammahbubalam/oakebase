@@ -30,7 +30,7 @@ export function CustomerReceiptDetailView({
         <span aria-hidden> / </span>
         <span className="font-mono text-xs">{receipt.receiptNo}</span>
       </nav>
-      <PageHeader title={`Receipt ${receipt.receiptNo}`} />
+      <PageHeader title={`Receipt ${receipt.receiptNo}`} printable />
       <DetailSection title="Receipt">
         <DetailField label="Customer" value={receipt.customerName} />
         <DetailField label="Amount" value={<MoneyText amount={receipt.amount} currency={currency} />} />

@@ -1,7 +1,9 @@
 /**
  * The Content Security Policy (W-079, Q-18): a second layer behind output escaping, so an injected script cannot run.
  * Scripts need the per-request nonce Next puts on its own inline scripts (`strict-dynamic` then lets those load their
- * chunks); nothing else may execute. No third-party origin is allowed anywhere: the app talks to itself only.
+ * chunks); nothing else may execute. No third-party origin is allowed anywhere: the app talks to itself only — with one exception,
+ * `img-src` may load map tiles from OpenStreetMap's own server (`tile.openstreetmap.org`), for the picker that places a customer on a map.
+ * It is a picture host: nothing from it can run, and nothing is sent to it but the tile's own address.
  *
  * - Styles may be inline (`style-src 'self' 'unsafe-inline'`): the toast and popup libraries add `<style>` elements and
  *   `style=""` attributes at runtime, which cannot carry our nonce (the e2e suite watches for violations and showed it).
@@ -15,7 +17,7 @@ export function buildCsp({ nonce, development }: { nonce: string; development: b
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    "img-src 'self' blob: data: https://tile.openstreetmap.org",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

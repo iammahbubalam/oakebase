@@ -2793,6 +2793,9 @@ export interface components {
       /** Format: uuid */
       uomId: string;
       uomCode: string;
+      /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
       /**
        * Format: decimal
        * @example 375.0000
@@ -2851,6 +2854,8 @@ export interface components {
       memo: string | null;
       /** Format: int64 */
       version: number;
+      /** Format: uuid */
+      createdBy: string | null;
       lines: components["schemas"]["SalesOrderLineResponse"][];
     };
     SaveRoleRequest: {
@@ -3576,6 +3581,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       paidDocumentType: "SUPPLIER_INVOICE" | "DIRECT_PURCHASE";
       /** Format: uuid */
@@ -3667,6 +3674,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
       /**
@@ -3903,6 +3912,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       paidDocumentType: "SALES_INVOICE";
       /** Format: uuid */
@@ -3922,6 +3933,9 @@ export interface components {
       /** Format: uuid */
       uomId: string;
       uomCode: string;
+      /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
       /** Format: uuid */
       batchId: string | null;
       /**
@@ -3965,6 +3979,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       invoiceStatus: "NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE";
       lines: components["schemas"]["DeliveryLineResponse"][];
@@ -4017,6 +4033,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
       /**
@@ -4116,6 +4134,9 @@ export interface components {
       /** Format: uuid */
       uomId: string;
       uomCode: string;
+      /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
       /**
        * Format: decimal
        * @example 375.0000
@@ -4151,6 +4172,8 @@ export interface components {
       memo: string | null;
       /** Format: int64 */
       version: number;
+      /** Format: uuid */
+      createdBy: string | null;
       lines: components["schemas"]["PurchaseOrderLineResponse"][];
     };
     CreateProductRequest: {
@@ -4322,6 +4345,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       lines: components["schemas"]["JournalLineView"][];
     };
     JournalLineView: {
@@ -4542,6 +4567,9 @@ export interface components {
       uomId: string;
       uomCode: string;
       /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
+      /** Format: uuid */
       batchId: string | null;
       /**
        * Format: decimal
@@ -4581,6 +4609,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       invoiceStatus: "NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE";
       lines: components["schemas"]["GoodsReceiptLineResponse"][];
@@ -4677,6 +4707,9 @@ export interface components {
       uomId: string;
       uomCode: string;
       /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
+      /** Format: uuid */
       batchId: string | null;
       /**
        * Format: decimal
@@ -4707,6 +4740,8 @@ export interface components {
       memo: string | null;
       /** Format: date-time */
       createdAt: string;
+      /** Format: uuid */
+      createdBy: string | null;
       /** @enum {string} */
       paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
       /**
@@ -5270,6 +5305,9 @@ export interface components {
       productCode: string;
       productName: string;
       /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
+      /** Format: uuid */
       batchId: string | null;
       /**
        * Format: decimal
@@ -5338,6 +5376,9 @@ export interface components {
       productId: string;
       productCode: string;
       productName: string;
+      /** Format: uuid */
+      baseUomId: string;
+      baseUomCode: string;
       /** Format: uuid */
       batchId: string | null;
       /**
@@ -12692,6 +12733,7 @@ export interface operations {
         supplierId?: string;
         from?: string;
         to?: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -12917,6 +12959,7 @@ export interface operations {
         from?: string;
         to?: string;
         paymentStatus?: ("UNPAID" | "PARTIALLY_PAID" | "PAID")[];
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -14281,6 +14324,8 @@ export interface operations {
         locationId?: string;
         orgUnitId?: string;
         status?: "DRAFT" | "CONFIRMED" | "PARTIALLY_DELIVERED" | "DELIVERED" | "CLOSED" | "CANCELLED";
+        customerId?: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -14966,6 +15011,7 @@ export interface operations {
         from?: string;
         to?: string;
         paymentStatus?: ("UNPAID" | "PARTIALLY_PAID" | "PAID")[];
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -16143,6 +16189,8 @@ export interface operations {
       query: {
         organizationId: string;
         status?: "DRAFT" | "APPROVED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CLOSED" | "CANCELLED";
+        supplierId?: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -19693,6 +19741,7 @@ export interface operations {
         from?: string;
         to?: string;
         invoiceStatus?: ("NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE")[];
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -20454,6 +20503,7 @@ export interface operations {
         from?: string;
         to?: string;
         paymentStatus?: ("UNPAID" | "PARTIALLY_PAID" | "PAID")[];
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -20682,6 +20732,7 @@ export interface operations {
         from?: string;
         to?: string;
         invoiceStatus?: ("NOT_INVOICED" | "PARTIALLY_INVOICED" | "INVOICED" | "NOT_BILLABLE")[];
+        q?: string;
         cursor?: string;
         limit?: number;
       };
@@ -22497,6 +22548,7 @@ export interface operations {
         customerId?: string;
         from?: string;
         to?: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       };

@@ -79,7 +79,7 @@ export function MovementsList({
                   {row.reasonCode ? (REASON_LABELS[row.reasonCode] ?? row.reasonCode) : "—"}
                 </TableCell>
                 <TableCell className="text-right font-medium tabular-nums">
-                  {formatQuantity(row.quantity)}
+                  {formatQuantity(row.quantity, row.baseUomCode)}
                 </TableCell>
                 {showUnits && (
                   <TableCell className="text-sm text-muted-foreground">

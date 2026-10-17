@@ -1,3 +1,4 @@
+export { OpeningStockForm } from "./opening-stock/components/opening-stock-form.client";
 export { ProductBatches } from "./batches/components/product-batches";
 export { AdjustmentForm } from "./adjustments/components/adjustment-form.client";
 export { TransferForm } from "./transfers/components/transfer-form.client";

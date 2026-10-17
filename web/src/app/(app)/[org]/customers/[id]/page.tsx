@@ -7,6 +7,7 @@ import { loadWorkspace } from "@/data/session/workspace";
 import { CustomerDetail } from "@/features/customer";
 import { canReadSalesFinance } from "@/features/sales/server";
 import {
+  canLocateCustomers,
   canManageCustomers,
   loadCustomer,
   loadCustomerAddresses,
@@ -39,6 +40,7 @@ export default async function CustomerRoute({ params }: PageProps<"/[org]/custom
       currency={organization.baseCurrency}
       timeZone={organization.timezone}
       canManage={canManageCustomers(session, organization.id)}
+      canLocate={canLocateCustomers(session, organization.id)}
       canViewStatement={canReadSalesFinance(session, organization.id)}
       addresses={addresses.ok ? addresses.data : []}
       contacts={contacts.ok ? contacts.data : []}

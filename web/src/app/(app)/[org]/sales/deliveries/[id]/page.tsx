@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -42,6 +43,7 @@ export default async function DeliveryRoute({ params }: PageProps<"/[org]/sales/
         canReverse={canSellSales(session, organization.id, delivery.locationId)}
         canInvoice={canInvoiceSales(session, organization.id, delivery.locationId)}
       />
+      <RecordedBy session={session} organizationId={organization.id} userId={delivery.createdBy} />
       <Suspense fallback={null}>
         <DocumentJournalSection
           canRead={canReadAccounting(session, organization.id)}

@@ -1,3 +1,4 @@
+import { SearchBox } from "@/components/patterns/search-box.client";
 import { BanknoteIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -59,6 +60,11 @@ export default async function SupplierPaymentsRoute({
         }
       />
       <FilterBar>
+        <SearchBox
+          label="Find a supplier payment by number"
+          placeholder="Document number"
+          initial={urlFilters.q}
+        />
         <SupplierFilter session={session} organizationId={organization.id} value={urlFilters.supplierId} />
         <DateRangeFilter from={urlFilters.from} to={urlFilters.to} />
       </FilterBar>

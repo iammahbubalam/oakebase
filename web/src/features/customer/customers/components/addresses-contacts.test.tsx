@@ -58,6 +58,7 @@ const sampleAddress: CustomerAddressRow = {
   },
   formatted: "12 Mirpur Road, Flat 4B, Dhaka, Dhaka, 1205",
   isDefault: true,
+  point: null,
   version: 2,
 };
 

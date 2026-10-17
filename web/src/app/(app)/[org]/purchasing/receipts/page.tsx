@@ -1,3 +1,4 @@
+import { SearchBox } from "@/components/patterns/search-box.client";
 import { PackageCheckIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -72,6 +73,11 @@ export default async function GoodsReceiptsRoute({
         }
       />
       <FilterBar>
+        <SearchBox
+          label="Find a goods receipt by number"
+          placeholder="Document number"
+          initial={urlFilters.q}
+        />
         <SupplierFilter session={session} organizationId={organization.id} value={urlFilters.supplierId} />
         <PlaceFilters
           places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}

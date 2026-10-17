@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { idParam } from "@/lib/url/filter-fields";
+import { idParam, searchParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
@@ -28,6 +28,8 @@ export const SO_STATUSES = [
 
 /** The URL parameters of the sales orders list (rule D4). A malformed value reads as "not set". */
 export const SALES_ORDER_FILTERS = {
+  q: searchParam(),
+  customerId: idParam(),
   status: z.optional(z.enum(SO_STATUSES)),
   locationId: idParam(),
   orgUnitId: idParam(),
@@ -37,6 +39,8 @@ export type SalesOrderFilters = {
   status?: (typeof SO_STATUSES)[number];
   locationId?: string;
   orgUnitId?: string;
+  q?: string;
+  customerId?: string;
 };
 
 const QUANTITY = /^[0-9]+(\.[0-9]{1,6})?$/;

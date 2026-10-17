@@ -4,6 +4,7 @@ import { reversalLinkOf, toGoodsReceiptRow, type GoodsReceipt } from "./mappers"
 const sampleReceipt: GoodsReceipt = {
   id: "grn-1",
   organizationId: "org-1",
+  createdBy: null,
   location: { id: "wh-1", code: "WH-MAIN", name: "Main store" },
   orgUnitId: null,
   supplierId: "sup-1",
@@ -26,6 +27,8 @@ const sampleReceipt: GoodsReceipt = {
       productName: "Sugar",
       uomId: "uom-1",
       uomCode: "KG",
+      baseUomId: "u-base",
+      baseUomCode: "KG",
       batchId: "batch-1",
       quantity: "50.0000",
       billedQuantity: "0.0000",

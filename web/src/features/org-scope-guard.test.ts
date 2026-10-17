@@ -18,6 +18,7 @@ const ROOT = `${join(process.cwd(), "src", "features")}/`;
  */
 const ALLOWED = new Set([
   "organization/company/loaders.ts#loadCompany",
+  "accounting/accounts/loaders.ts#loadAccountBalance", // the account page loads the account first (`loadAccount`, organization-checked) and shows only its refusal
   "customer/customers/loaders.ts#loadCustomerAddresses",
   "customer/customers/loaders.ts#loadCustomerContacts",
   "customer/customers/loaders.ts#loadCustomerInteractions",

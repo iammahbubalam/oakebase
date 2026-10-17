@@ -49,6 +49,7 @@ export function PurchaseOrderDetail({
       </nav>
       <PageHeader
         title={`Purchase order ${order.poNo}`}
+        printable
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge {...PO_STATUS[order.status]} />

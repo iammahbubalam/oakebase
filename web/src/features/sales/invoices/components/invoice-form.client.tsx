@@ -55,6 +55,7 @@ export function SalesInvoiceForm({
   const rows = useWatch({ control: form.control, name: "lines" });
   const record = useRecordSalesInvoice(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) =>
       record.mutateAsync(toRecordSalesInvoiceRequest(values, delivery, organizationId, timeZone)),

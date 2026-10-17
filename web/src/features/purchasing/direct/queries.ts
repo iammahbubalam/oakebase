@@ -9,6 +9,7 @@ export function fetchDirectPurchasesPage(
     supplierId?: string;
     locationId?: string;
     orgUnitId?: string;
+    q?: string;
     from?: string;
     to?: string;
     paymentStatus?: PaymentStatusFilter;
@@ -20,6 +21,7 @@ export function fetchDirectPurchasesPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
             supplierId: filters?.supplierId,
             locationId: filters?.locationId,
             orgUnitId: filters?.orgUnitId,

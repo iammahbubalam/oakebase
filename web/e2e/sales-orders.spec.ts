@@ -124,7 +124,7 @@ test("create an order through the form: the list price is suggested; a product w
   await expect(page.getByText("৳235.00").first()).toBeVisible();
 
   // A price can still be changed while the order is a draft.
-  await page.getByRole("button", { name: "Set price for line 2" }).click();
+  await page.getByRole("button", { name: "Change price for line 2" }).click();
   await page.getByLabel(/^Unit price/).fill("15");
   await page.getByRole("button", { name: "Save price" }).click();
   await expect(page.getByText("৳240.00").first()).toBeVisible(); // 3 × 70 + 2 × 15

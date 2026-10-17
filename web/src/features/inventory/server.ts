@@ -62,6 +62,13 @@ export function inventoryLinks(session: Session, organizationId: string): Invent
       description: "Record adjustments for recount, damage, wastage or opening balance.",
     });
   }
+  if (canAdjustAnywhere(session, organizationId)) {
+    links.push({
+      path: "/inventory/opening-stock",
+      title: "Opening stock",
+      description: "Enter what each place holds the day you start; the books open with the same value.",
+    });
+  }
   if (canUseTransfersAnywhere(session, organizationId)) {
     links.push({
       path: "/inventory/transfers",

@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -27,15 +28,18 @@ export default async function SalesOrderDetailRoute({ params }: PageProps<"/[org
 
   const unitNames = await loadOrgUnitNames(organization.id);
   return (
-    <SalesOrderDetailView
-      orgUnitName={orgUnitNameOf(unitNames, order.data.orgUnitId)}
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      order={order.data}
-      organizationId={organization.id}
-      orgSlug={organization.slug}
-      canConfirm={canSellSales(session, organization.id, order.data.locationId)}
-      canManage={canManageSales(session, organization.id, order.data.locationId)}
-    />
+    <>
+      <SalesOrderDetailView
+        orgUnitName={orgUnitNameOf(unitNames, order.data.orgUnitId)}
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        order={order.data}
+        organizationId={organization.id}
+        orgSlug={organization.slug}
+        canConfirm={canSellSales(session, organization.id, order.data.locationId)}
+        canManage={canManageSales(session, organization.id, order.data.locationId)}
+      />
+      <RecordedBy session={session} organizationId={organization.id} userId={order.data.createdBy} />
+    </>
   );
 }

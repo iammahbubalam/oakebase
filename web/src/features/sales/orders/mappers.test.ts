@@ -4,6 +4,7 @@ import { SO_STATUS, salesOrderLineUnits, toSalesOrderRow, type SalesOrder } from
 const sampleSalesOrder: SalesOrder = {
   id: "so-1",
   organizationId: "org-1",
+  createdBy: null,
   locationId: "wh-1",
   locationCode: "WH-MAIN",
   orgUnitId: null,
@@ -27,6 +28,8 @@ const sampleSalesOrder: SalesOrder = {
       productName: "Sugar",
       uomId: "uom-1",
       uomCode: "KG",
+      baseUomId: "u-base",
+      baseUomCode: "KG",
       orderedQuantity: "100.0000",
       deliveredQuantity: "0.0000",
       unitPrice: "2.5000",
@@ -60,6 +63,8 @@ describe("how an order line reads", () => {
   const cartonLine = {
     productId: "p-soda",
     uomCode: "CTN",
+    baseUomId: "u-base",
+    baseUomCode: "CTN",
     orderedQuantity: "24.000000",
     deliveredQuantity: "12.000000",
     enteredQuantity: "2.000000",

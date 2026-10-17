@@ -176,7 +176,7 @@ export function SupplierDetail({
           <DetailField label="Mobile banking number" value={supplier.mobileBankingNumber} mono />
         </DetailSection>
 
-        <DetailSection title="Notes" className="lg:col-span-2">
+        <DetailSection title="Notes" className="lg:col-span-2" plain>
           <p className="py-1.5 text-sm whitespace-pre-line">
             {supplier.notes ?? <span className="text-muted-foreground">No notes.</span>}
           </p>

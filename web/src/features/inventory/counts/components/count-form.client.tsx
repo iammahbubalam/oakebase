@@ -50,6 +50,7 @@ export function CountForm({
   });
   const open = useOpenCount(organizationId, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["countedAt"], timeZone },
     form,
     submit: open.mutateAsync,
     fields: OPEN_COUNT_FORM_FIELDS,

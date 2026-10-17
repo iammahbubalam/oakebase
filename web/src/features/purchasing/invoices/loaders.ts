@@ -1,6 +1,6 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
 import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
-import { loadBaseUnitCodes } from "@/features/catalog/server";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ async function loadSupplierInvoicesPage(
   filters:
     | {
         supplierId?: string;
+        q?: string;
         from?: string;
         to?: string;
         paymentStatus?: PaymentStatusFilter;
@@ -35,6 +36,7 @@ async function loadSupplierInvoicesPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
           supplierId: filters?.supplierId,
           from: filters?.from,
           to: filters?.to,
@@ -97,7 +99,7 @@ export async function loadInvoiceContext(
   if (view.organizationId !== organizationId || view.reversalOfId) {
     throw new ApiError(404, { code: "PURCHASING.GRN_NOT_FOUND", message: "Goods receipt not found" });
   }
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return toInvoiceableReceipt(view, baseUnits);
 }
 

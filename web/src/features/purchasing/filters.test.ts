@@ -10,20 +10,21 @@ describe("purchasing list URL filters", () => {
   it("purchase orders: a real status passes, a bogus one is ignored (it was cast and sent to the backend)", () => {
     expect(parseSearchParams(PO_FILTERS, { status: "APPROVED" })).toEqual({ status: "APPROVED" });
     expect(parseSearchParams(PO_FILTERS, { status: "BOGUS" })).toEqual({});
+    expect(parseSearchParams(PO_FILTERS, { q: "PO-7", supplierId: "nope" })).toEqual({ q: "PO-7" });
   });
 
   it.each([
     [
       "receipts",
       RECEIPT_FILTERS,
-      ["locationId", "orgUnitId", "supplierId", "purchaseOrderId", "from", "to", "invoiceStatus"],
+      ["q", "locationId", "orgUnitId", "supplierId", "purchaseOrderId", "from", "to", "invoiceStatus"],
     ],
-    ["invoices", INVOICE_FILTERS, ["supplierId", "from", "to", "paymentStatus"]],
-    ["payments", PAYMENT_FILTERS, ["supplierId", "from", "to"]],
+    ["invoices", INVOICE_FILTERS, ["q", "supplierId", "from", "to", "paymentStatus"]],
+    ["payments", PAYMENT_FILTERS, ["q", "supplierId", "from", "to"]],
     [
       "direct purchases",
       DIRECT_PURCHASE_FILTERS,
-      ["supplierId", "locationId", "orgUnitId", "from", "to", "paymentStatus"],
+      ["q", "supplierId", "locationId", "orgUnitId", "from", "to", "paymentStatus"],
     ],
   ])("%s accept their backend filters and nothing else", (_name, fields, names) => {
     expect(Object.keys(fields).sort()).toEqual([...names].sort());
@@ -36,7 +37,9 @@ describe("purchasing list URL filters", () => {
             ? "UNPAID"
             : n === "invoiceStatus"
               ? "NOT_INVOICED"
-              : "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
+              : n === "q"
+                ? "GRN-0042"
+                : "01a12776-3b0f-7c1e-8a2d-4f5e6a7b8c9d",
       ]),
     );
     expect(parseSearchParams(fields, { ...raw, other: "y" })).toEqual(raw);

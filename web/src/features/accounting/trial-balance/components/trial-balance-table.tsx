@@ -68,7 +68,7 @@ export function TrialBalanceTable({
                 <TableCell>
                   <Link
                     className="underline-offset-4 hover:underline"
-                    href={orgPath(orgSlug, `/accounting/journal?accountId=${row.accountId}`)}
+                    href={orgPath(orgSlug, `/accounting/accounts/${row.accountId}`)}
                   >
                     {row.accountName}
                   </Link>

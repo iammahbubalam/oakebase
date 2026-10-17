@@ -19,17 +19,20 @@ export interface AddressFieldValues {
  * The fields of an address dialog, shared by the customer and supplier forms (their wording differs only in
  * `owner`: "customer" / "supplier"). The caller owns the form, the submit and the dialog.
  */
-export function AddressFields({
-  form,
+export function AddressFields<V extends AddressFieldValues>({
+  form: callerForm,
   owner,
   typeLabels,
   editing,
 }: {
-  form: UseFormReturn<AddressFieldValues>;
+  /** The caller's form may hold more than the address (a customer's new address also carries its place on the map). */
+  form: UseFormReturn<V>;
   owner: string;
   typeLabels: Record<string, string>;
   editing: boolean;
 }) {
+  // Only the address fields are read and registered here; the form's other fields are the caller's own.
+  const form = callerForm as unknown as UseFormReturn<AddressFieldValues>;
   const { errors } = form.formState;
   return (
     <>

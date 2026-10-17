@@ -1,3 +1,4 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
 import { invoiceStatusQuery } from "@/domain/invoice-status";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -6,7 +7,6 @@ import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
-import { loadBaseUnitCodes } from "@/features/catalog/server";
 import { toSalesOrderDetail, toSalesOrderRow, type SalesOrderRow } from "../orders/mappers";
 import { deliveriesKeys } from "./keys";
 import {
@@ -29,6 +29,7 @@ async function loadDeliveriesPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
           ...filters,
           invoiceStatus: invoiceStatusQuery(filters?.invoiceStatus),
           cursor,
@@ -66,7 +67,7 @@ export async function loadDeliveryDetail(organizationId: string, id: string) {
       params: { query: { organizationId, salesOrderId: view.salesOrderId, cursor, limit: 200 } },
     }),
   );
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return { delivery: toDeliveryDetail(view), reversal: reversalLinkOf(view, siblings), baseUnits };
 }
 
@@ -94,6 +95,6 @@ export async function loadDeliverContext(organizationId: string, salesOrderId: s
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, { code: "SALES.SALES_ORDER_NOT_FOUND", message: "Sales order not found" });
   }
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return { order: toSalesOrderDetail(view), lines: toDeliverableLines(view, baseUnits) };
 }

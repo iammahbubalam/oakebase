@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -40,6 +41,7 @@ export default async function DirectPurchaseDetailRoute({
         timeZone={organization.timezone}
         directPurchase={directPurchase.data}
       />
+      <RecordedBy session={session} organizationId={organization.id} userId={directPurchase.data.createdBy} />
       <Suspense fallback={null}>
         <DocumentJournalSection
           canRead={canReadAccounting(session, organization.id)}

@@ -31,7 +31,7 @@ export function PriceLineButton({
         <Button
           size="xs"
           variant={line.unitPrice ? "ghost" : "outline"}
-          aria-label={`Set price for line ${line.lineNo}`}
+          aria-label={`${line.unitPrice ? "Change price" : "Set price"} for line ${line.lineNo}`}
         >
           <PencilIcon data-icon="inline-start" />
           {line.unitPrice ? "Change" : "Set price"}

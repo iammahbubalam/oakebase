@@ -48,6 +48,7 @@ export function CustomerPriceForm({
     (id) => productById(id)?.baseUomId ?? "",
   );
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["effectiveFrom"], timeZone },
     form,
     submit: save.mutateAsync,
     fields: CUSTOMER_PRICE_FORM_FIELDS,

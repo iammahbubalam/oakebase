@@ -105,7 +105,7 @@ export function ProductDetail({
               </dd>
             </div>
           ) : (
-            !product.parent && <p className="text-sm text-muted-foreground">No variants.</p>
+            !product.parent && <DetailField label="Variants" value="None" />
           )}
         </DetailSection>
         {Object.keys(product.attributes).length > 0 && (

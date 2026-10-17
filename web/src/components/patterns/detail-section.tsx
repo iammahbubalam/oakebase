@@ -8,15 +8,18 @@ export function DetailSection({
   title,
   children,
   className,
+  plain = false,
 }: {
   title: string;
   children: React.ReactNode;
   className?: string;
+  /** Free text (notes) rather than label/value fields: a plain block, not a definition list (a `<dl>` may only hold terms and definitions). */
+  plain?: boolean;
 }) {
   return (
     <section className={cn("rounded-lg border p-4", className)}>
       <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      <dl className="divide-y">{children}</dl>
+      {plain ? <div>{children}</div> : <dl className="divide-y">{children}</dl>}
     </section>
   );
 }

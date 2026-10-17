@@ -8952,6 +8952,14 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -9270,6 +9278,14 @@
                 ]
               },
               "uniqueItems": true
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -11054,6 +11070,23 @@
             }
           },
           {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -11947,6 +11980,14 @@
                 ]
               },
               "uniqueItems": true
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -13418,6 +13459,23 @@
                 "CLOSED",
                 "CANCELLED"
               ]
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -17841,6 +17899,14 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -18823,6 +18889,14 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -19169,6 +19243,14 @@
                 ]
               },
               "uniqueItems": true
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -21453,6 +21535,14 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -29658,6 +29748,13 @@
           "uomCode": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "orderedQuantity": {
             "type": "string",
             "format": "decimal",
@@ -29705,6 +29802,8 @@
           }
         },
         "required": [
+          "baseUomCode",
+          "baseUomId",
           "deliveredQuantity",
           "enteredQuantity",
           "enteredUnitPrice",
@@ -29807,6 +29906,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -29815,6 +29921,7 @@
           }
         },
         "required": [
+          "createdBy",
           "customerCode",
           "customerId",
           "customerName",
@@ -32199,6 +32306,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "paidDocumentType": {
             "type": "string",
             "enum": [
@@ -32214,6 +32328,7 @@
         "required": [
           "amount",
           "createdAt",
+          "createdBy",
           "id",
           "memo",
           "occurredAt",
@@ -32432,6 +32547,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "paymentStatus": {
             "type": "string",
             "enum": [
@@ -32456,6 +32578,7 @@
         "required": [
           "amountOutstanding",
           "createdAt",
+          "createdBy",
           "dueDate",
           "id",
           "invoiceDate",
@@ -33104,6 +33227,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "paidDocumentType": {
             "type": "string",
             "enum": [
@@ -33118,6 +33248,7 @@
         "required": [
           "amount",
           "createdAt",
+          "createdBy",
           "customerCode",
           "customerId",
           "customerName",
@@ -33167,6 +33298,13 @@
           "uomCode": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "batchId": {
             "type": [
               "string",
@@ -33194,6 +33332,8 @@
           }
         },
         "required": [
+          "baseUomCode",
+          "baseUomId",
           "batchId",
           "billedQuantity",
           "id",
@@ -33281,6 +33421,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "invoiceStatus": {
             "type": "string",
             "enum": [
@@ -33299,6 +33446,7 @@
         },
         "required": [
           "createdAt",
+          "createdBy",
           "customerCode",
           "customerId",
           "customerName",
@@ -33448,6 +33596,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "paymentStatus": {
             "type": "string",
             "enum": [
@@ -33472,6 +33627,7 @@
         "required": [
           "amountOutstanding",
           "createdAt",
+          "createdBy",
           "customerCode",
           "customerId",
           "customerName",
@@ -33738,6 +33894,13 @@
           "uomCode": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "orderedQuantity": {
             "type": "string",
             "format": "decimal",
@@ -33765,6 +33928,8 @@
           }
         },
         "required": [
+          "baseUomCode",
+          "baseUomId",
           "id",
           "lineNo",
           "orderedQuantity",
@@ -33827,6 +33992,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -33835,6 +34007,7 @@
           }
         },
         "required": [
+          "createdBy",
           "id",
           "lines",
           "memo",
@@ -34337,6 +34510,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -34346,6 +34526,7 @@
         },
         "required": [
           "createdAt",
+          "createdBy",
           "entryNo",
           "fiscalPeriodId",
           "id",
@@ -34906,6 +35087,13 @@
           "uomCode": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "batchId": {
             "type": [
               "string",
@@ -34933,6 +35121,8 @@
           }
         },
         "required": [
+          "baseUomCode",
+          "baseUomId",
           "batchId",
           "billedQuantity",
           "id",
@@ -35006,6 +35196,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "invoiceStatus": {
             "type": "string",
             "enum": [
@@ -35024,6 +35221,7 @@
         },
         "required": [
           "createdAt",
+          "createdBy",
           "grnNo",
           "id",
           "invoiceStatus",
@@ -35292,6 +35490,13 @@
           "uomCode": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "batchId": {
             "type": [
               "string",
@@ -35313,6 +35518,8 @@
           }
         },
         "required": [
+          "baseUomCode",
+          "baseUomId",
           "batchId",
           "id",
           "lineNo",
@@ -35373,6 +35580,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "paymentStatus": {
             "type": "string",
             "enum": [
@@ -35397,6 +35611,7 @@
         "required": [
           "amountOutstanding",
           "createdAt",
+          "createdBy",
           "id",
           "lines",
           "location",
@@ -37129,6 +37344,13 @@
           "productName": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "batchId": {
             "type": [
               "string",
@@ -37216,6 +37438,8 @@
           }
         },
         "required": [
+          "baseUomCode",
+          "baseUomId",
           "batchId",
           "createdAt",
           "createdBy",
@@ -37344,6 +37568,13 @@
           "productName": {
             "type": "string"
           },
+          "baseUomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baseUomCode": {
+            "type": "string"
+          },
           "batchId": {
             "type": [
               "string",
@@ -37385,6 +37616,8 @@
         },
         "required": [
           "avgUnitCost",
+          "baseUomCode",
+          "baseUomId",
           "batchId",
           "location",
           "locationId",

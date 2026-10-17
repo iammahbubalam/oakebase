@@ -28,7 +28,7 @@ describe("TrialBalanceTable", () => {
     );
     expect(screen.getByText("Debits equal credits.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cash" }).getAttribute("href")).toBe(
-      "/acme/accounting/journal?accountId=id-1100",
+      "/acme/accounting/accounts/id-1100",
     );
   });
 

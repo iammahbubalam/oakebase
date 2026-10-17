@@ -1,6 +1,7 @@
 import "server-only";
 import type { DehydratedState } from "@tanstack/react-query";
 import { allPages } from "@/data/api/all-pages";
+import { isApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
@@ -31,6 +32,19 @@ export async function loadUsersScreen(
       loadUsersPage(organizationId, filters, cursor, limit),
     ),
   );
+}
+
+/**
+ * A person's display name by id, or `null` when they cannot be found or may not be read. For labels ("Recorded by …"): unlike
+ * `attempt()` it never turns the page into a "not found" page because a name is missing.
+ */
+export async function loadUserName(organizationId: string, id: string): Promise<string | null> {
+  try {
+    return (await loadUser(organizationId, id)).displayName;
+  } catch (error) {
+    if (isApiError(error) && (error.category === "not_found" || error.category === "forbidden")) return null;
+    throw error;
+  }
 }
 
 export async function loadUser(organizationId: string, id: string): Promise<UserRow> {

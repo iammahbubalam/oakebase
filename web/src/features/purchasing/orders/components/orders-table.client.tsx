@@ -17,7 +17,7 @@ import { fetchPurchaseOrdersPage } from "../queries";
 export function PurchaseOrdersTable({
   organizationId,
   orgSlug,
-  status,
+  filters,
   currency,
   timeZone,
 }: {
@@ -25,11 +25,11 @@ export function PurchaseOrdersTable({
   timeZone: string | null;
   organizationId: string;
   orgSlug: string;
-  status?: POStatus;
+  filters?: { status?: POStatus; q?: string; supplierId?: string };
 }) {
   const list = useCursorList(
-    purchasingKeys.list(organizationId, status),
-    fetchPurchaseOrdersPage(organizationId, status),
+    purchasingKeys.list(organizationId, filters),
+    fetchPurchaseOrdersPage(organizationId, filters),
   );
 
   if (list.error) return <ErrorState error={list.error} />;

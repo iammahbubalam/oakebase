@@ -10,7 +10,12 @@ import { FormDialog } from "@/components/patterns/form-dialog.client";
 import { Input } from "@/components/ui/input";
 import { useSubmitForm } from "@/data/forms/use-submit-form";
 import { useChangeUserPassword } from "../mutations";
-import { CHANGE_PASSWORD_FORM_FIELDS, changePasswordSchema, type ChangePasswordFormValues } from "../schemas";
+import {
+  CHANGE_PASSWORD_ERROR_FIELDS,
+  CHANGE_PASSWORD_FORM_FIELDS,
+  changePasswordSchema,
+  type ChangePasswordFormValues,
+} from "../schemas";
 
 function PasswordForm({
   organizationId,
@@ -30,7 +35,7 @@ function PasswordForm({
     form,
     submit: mutation.mutateAsync,
     fields: CHANGE_PASSWORD_FORM_FIELDS,
-    errorFields: {},
+    errorFields: CHANGE_PASSWORD_ERROR_FIELDS,
     onSuccess: () => {
       toast.success("Password changed");
       onDone();

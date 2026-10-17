@@ -1,3 +1,5 @@
+import { OpenInMaps } from "@/components/patterns/open-in-maps";
+import { POINT_SOURCE_LABELS } from "@/lib/geo/point-draft";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ADDRESS_TYPE_LABELS, type CustomerAddressRow } from "../mappers";
@@ -8,6 +10,8 @@ export interface CustomerAddressesProps {
   customerId: string;
   addresses: CustomerAddressRow[];
   canManage: boolean;
+  /** May set, correct or remove the place on the map (`CUSTOMER.LOCATE`, or `CUSTOMER.MANAGE`). */
+  canLocate?: boolean;
   archived: boolean;
 }
 
@@ -16,6 +20,7 @@ export function CustomerAddresses({
   customerId,
   addresses,
   canManage,
+  canLocate = canManage,
   archived,
 }: CustomerAddressesProps) {
   return (
@@ -66,12 +71,25 @@ export function CustomerAddresses({
                         <div className="italic text-muted-foreground">No address details.</div>
                       )}
                     </div>
+                    {address.point && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <OpenInMaps point={address.point} />
+                        <span className="text-xs text-muted-foreground">
+                          Location {POINT_SOURCE_LABELS[address.point.source]}
+                          {address.point.accuracyMeters
+                            ? `, within about ${Math.round(Number(address.point.accuracyMeters))} m`
+                            : ""}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  {canManage && !archived && (
+                  {(canManage || canLocate) && !archived && (
                     <AddressActions
                       organizationId={organizationId}
                       customerId={customerId}
                       address={address}
+                      canManage={canManage}
+                      canLocate={canLocate}
                     />
                   )}
                 </li>

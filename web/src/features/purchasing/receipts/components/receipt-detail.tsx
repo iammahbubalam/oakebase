@@ -47,6 +47,7 @@ export function GoodsReceiptDetailView({
     <>
       <PageHeader
         title={`Goods Receipt ${receipt.grnNo}`}
+        printable
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canInvoice && !isReversal && !isReversed && canInvoiceStatus(receipt.invoiceStatus) && (

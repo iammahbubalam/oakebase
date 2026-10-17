@@ -5,6 +5,7 @@ import type { MenuEntry } from "@/components/shell/menu";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { orgPath } from "@/lib/url/org-path";
 import { CompanyDetailsBanner } from "./company-details-banner";
+import { DemandCard, type DemandGlance } from "./demand-card";
 import { DueDeliveriesCard, type DueDeliveryItem } from "./due-deliveries-card";
 
 export type { DueDeliveryItem };
@@ -16,12 +17,15 @@ export function HomeShortcuts({
   entries,
   isDefaultOrganization = false,
   dueDeliveries,
+  demand,
 }: {
   displayName: string;
   orgSlug: string;
   entries: MenuEntry[];
   isDefaultOrganization?: boolean;
   dueDeliveries?: DueDeliveryItem[] | null;
+  /** Tomorrow's demand at a glance, for people who may read sales; null otherwise (or when it could not be read). */
+  demand?: DemandGlance | null;
 }) {
   return (
     <div className="space-y-6">
@@ -30,6 +34,7 @@ export function HomeShortcuts({
       <PageHeader title={`Welcome, ${displayName}`} description="Pick a module to start." />
 
       {dueDeliveries && <DueDeliveriesCard orgSlug={orgSlug} deliveries={dueDeliveries} />}
+      {demand && <DemandCard orgSlug={orgSlug} glance={demand} />}
 
       {entries.length === 0 && (
         <EmptyState title="No modules are available to your account yet.">

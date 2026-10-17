@@ -71,6 +71,7 @@ export function SalesOrderForm({
   const registry = useProductRegistry();
   const productById = registry.get;
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) =>
       create.mutateAsync(

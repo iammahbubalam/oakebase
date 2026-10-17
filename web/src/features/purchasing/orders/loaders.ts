@@ -1,5 +1,5 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
-import { loadBaseUnitCodes } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
@@ -17,7 +17,7 @@ import {
 
 async function loadPurchaseOrdersPage(
   organizationId: string,
-  status: POStatus | undefined,
+  filters: { status?: POStatus; q?: string; supplierId?: string },
   cursor: string | undefined,
   limit: number,
 ): Promise<CursorPage<PurchaseOrderRow>> {
@@ -26,7 +26,9 @@ async function loadPurchaseOrdersPage(
       params: {
         query: {
           organizationId,
-          status,
+          status: filters.status,
+          q: filters.q,
+          supplierId: filters.supplierId,
           cursor,
           limit,
         },
@@ -38,11 +40,11 @@ async function loadPurchaseOrdersPage(
 
 export async function loadPurchaseOrdersScreen(
   organizationId: string,
-  status?: POStatus,
+  filters: { status?: POStatus; q?: string; supplierId?: string } = {},
 ): Promise<DehydratedState> {
   return prefetched((client) =>
-    prefetchCursorList(client, purchasingKeys.list(organizationId, status), (cursor, limit) =>
-      loadPurchaseOrdersPage(organizationId, status, cursor, limit),
+    prefetchCursorList(client, purchasingKeys.list(organizationId, filters), (cursor, limit) =>
+      loadPurchaseOrdersPage(organizationId, filters, cursor, limit),
     ),
   );
 }
@@ -63,6 +65,6 @@ export async function loadPurchaseOrderDetail(
       message: "Purchase order not found",
     });
   }
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return { ...toPurchaseOrderDetail(view), baseUnits };
 }

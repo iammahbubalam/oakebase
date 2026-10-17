@@ -1,3 +1,5 @@
+import { SearchBox } from "@/components/patterns/search-box.client";
+import { SupplierFilter } from "@/features/supplier/server";
 import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -35,8 +37,9 @@ export default async function PurchaseOrdersRoute({
     return <NoPermission what="viewing purchase orders" />;
   }
 
-  const { status } = parseSearchParams(PO_FILTERS, raw);
-  const state = await attempt(() => loadPurchaseOrdersScreen(organization.id, status));
+  const filters = parseSearchParams(PO_FILTERS, raw);
+  const { status } = filters;
+  const state = await attempt(() => loadPurchaseOrdersScreen(organization.id, filters));
 
   return (
     <>
@@ -56,6 +59,8 @@ export default async function PurchaseOrdersRoute({
         }
       />
       <FilterBar>
+        <SearchBox label="Find a purchase order by number" placeholder="Order number" initial={filters.q} />
+        <SupplierFilter session={session} organizationId={organization.id} value={filters.supplierId} />
         <SelectFilter
           label="Status"
           param="status"
@@ -70,7 +75,7 @@ export default async function PurchaseOrdersRoute({
             timeZone={organization.timezone}
             organizationId={organization.id}
             orgSlug={organization.slug}
-            status={status}
+            filters={filters}
           />
         </HydrationBoundary>
       ) : (

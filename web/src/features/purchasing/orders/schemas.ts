@@ -1,3 +1,4 @@
+import { idParam, searchParam } from "@/lib/url/filter-fields";
 import * as z from "zod/mini";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import { dateErrorFields } from "@/data/forms/date-errors";
@@ -132,4 +133,8 @@ export function toCreatePurchaseOrderRequest(
 const PO_STATUS_CODES = Object.keys(PO_STATUS) as [POStatus, ...POStatus[]];
 
 /** The URL parameters of the purchase orders list (rule D4). */
-export const PO_FILTERS = { status: z.optional(z.enum(PO_STATUS_CODES)) };
+export const PO_FILTERS = {
+  status: z.optional(z.enum(PO_STATUS_CODES)),
+  q: searchParam(),
+  supplierId: idParam(),
+};

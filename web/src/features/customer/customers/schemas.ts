@@ -1,3 +1,11 @@
+import {
+  EMPTY_POINT_DRAFT,
+  isEmptyDraft,
+  pointDraftProblem,
+  pointDraftSchema,
+  toPointRequest,
+  type PointDraft,
+} from "@/lib/geo/point-draft";
 import * as z from "zod/mini";
 import {
   codeField,
@@ -155,17 +163,35 @@ export function customerFormDefaults(customer?: {
   };
 }
 
+/** What the server says about a refused place (the catalog's words). */
+export const GEO_POINT_INVALID_MESSAGE =
+  "The map location is not usable: latitude must be between -90 and 90 and longitude between -180 and 180, both are needed, and 0, 0 is refused as the usual sign of a missing location.";
+
 const ADDRESS_TYPES = ["BILLING", "SHIPPING", "REGISTERED", "OTHER"] as const;
 
-export const customerAddressFormSchema = z.object({
-  addressType: z.enum(ADDRESS_TYPES),
-  line1: optionalText(200),
-  line2: optionalText(200),
-  city: optionalText(100),
-  district: optionalText(100),
-  postalCode: optionalText(20),
-  isDefault: z.boolean(),
-});
+export const customerAddressFormSchema = z
+  .object({
+    addressType: z.enum(ADDRESS_TYPES),
+    line1: optionalText(200),
+    line2: optionalText(200),
+    city: optionalText(100),
+    district: optionalText(100),
+    postalCode: optionalText(20),
+    isDefault: z.boolean(),
+    /** Where the address is on the map, optional, only when the address is first created (a saved one has its own commands). */
+    point: pointDraftSchema,
+  })
+  .check((ctx) => {
+    const problem = pointDraftProblem(ctx.value.point as PointDraft);
+    if (problem) {
+      ctx.issues.push({
+        code: "custom",
+        message: problem.message,
+        input: ctx.value,
+        path: ["point", problem.field],
+      });
+    }
+  });
 
 export type CustomerAddressFormValues = z.infer<typeof customerAddressFormSchema>;
 
@@ -177,9 +203,12 @@ export const CUSTOMER_ADDRESS_FORM_FIELDS = [
   "district",
   "postalCode",
   "isDefault",
+  "point",
 ] as const;
 
-export const CUSTOMER_ADDRESS_ERROR_FIELDS: Record<string, FieldErrorRule<CustomerAddressFormValues>> = {};
+export const CUSTOMER_ADDRESS_ERROR_FIELDS: Record<string, FieldErrorRule<CustomerAddressFormValues>> = {
+  "CUSTOMER.GEO_POINT_INVALID": { field: "point.latitude", message: GEO_POINT_INVALID_MESSAGE },
+};
 
 export function customerAddressFormDefaults(address?: CustomerAddressRow | null): CustomerAddressFormValues {
   return {
@@ -190,6 +219,7 @@ export function customerAddressFormDefaults(address?: CustomerAddressRow | null)
     district: address?.address?.district ?? "",
     postalCode: address?.address?.postalCode ?? "",
     isDefault: address?.isDefault ?? false,
+    point: { ...EMPTY_POINT_DRAFT },
   };
 }
 
@@ -209,10 +239,39 @@ export function toCustomerAddressRequest(
       postalCode: orNone(values.postalCode),
     },
     isDefault: values.isDefault,
-    // The map point has its own commands (`PUT`/`DELETE …/point`); an address text save never carries one (W-MAP adds the create-with-point path).
+    // The map point has its own commands (`PUT`/`DELETE …/point`); an address text save never carries one.
     point: undefined,
   };
 }
+
+/** A new address may be created with its place on the map (an address with only a place is valid: a customer found in the field). */
+export function toCreateCustomerAddressRequest(values: CustomerAddressFormValues) {
+  return { ...toCustomerAddressRequest(values), point: toPointRequest(values.point) };
+}
+
+/** Setting the location of a saved address: one place, required (to take it away is its own command). */
+export const addressPointFormSchema = z.object({ point: pointDraftSchema }).check((ctx) => {
+  const draft = ctx.value.point as PointDraft;
+  const problem = isEmptyDraft(draft)
+    ? { field: "latitude" as const, message: "Enter the place, or use one of the buttons below." }
+    : pointDraftProblem(draft);
+  if (problem) {
+    ctx.issues.push({
+      code: "custom",
+      message: problem.message,
+      input: ctx.value,
+      path: ["point", problem.field],
+    });
+  }
+});
+
+export type AddressPointFormValues = z.infer<typeof addressPointFormSchema>;
+
+export const ADDRESS_POINT_FORM_FIELDS = ["point"] as const;
+
+export const ADDRESS_POINT_ERROR_FIELDS: Record<string, FieldErrorRule<AddressPointFormValues>> = {
+  "CUSTOMER.GEO_POINT_INVALID": { field: "point.latitude", message: GEO_POINT_INVALID_MESSAGE },
+};
 
 export const customerContactFormSchema = z.object({
   name: requiredText(200, "Enter a name."),

@@ -50,7 +50,7 @@ describe("PriceLineButton", () => {
 
   it("starts from the current price when changing it, and refuses a bad one without sending", async () => {
     renderButton("70.0000");
-    fireEvent.click(screen.getByRole("button", { name: "Set price for line 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change price for line 2" })); // its name says what its text says
     const input = (await screen.findByLabelText(/^Unit price/)) as HTMLInputElement;
     expect(input.value).toBe("70");
     fireEvent.change(input, { target: { value: "abc" } });

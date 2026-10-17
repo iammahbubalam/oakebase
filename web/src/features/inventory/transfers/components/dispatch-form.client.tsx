@@ -44,6 +44,7 @@ export function DispatchForm({
   });
   const send = useDispatchTransfer(organizationId, transfer.id, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: send.mutateAsync,
     fields: DISPATCH_FORM_FIELDS,

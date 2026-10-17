@@ -10,5 +10,5 @@ export {
   loadCustomersScreen,
 } from "./customers/loaders";
 export { CustomerFilter } from "./customers/components/customer-filter";
-export { canManageCustomers, canReadCustomers } from "./customers/policies";
+export { canLocateCustomers, canManageCustomers, canReadCustomers } from "./customers/policies";
 export { CUSTOMER_FILTERS } from "./customers/schemas";

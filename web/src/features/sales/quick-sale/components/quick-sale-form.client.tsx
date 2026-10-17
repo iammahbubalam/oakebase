@@ -90,6 +90,7 @@ export function QuickSaleForm({
   const productById = registry.get;
   const sale = useQuickSale(organizationId, timeZone, (id) => productById(id)?.baseUomId ?? "");
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: sale.mutateAsync,
     fields: QUICK_SALE_FORM_FIELDS,

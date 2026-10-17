@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -29,17 +30,20 @@ export default async function JournalEntryRoute({ params }: PageProps<"/[org]/ac
   ]);
   if (!entry.ok) return <ErrorState error={entry.error} />;
   return (
-    <JournalDetail
-      entry={entry.data}
-      organizationId={organization.id}
-      orgSlug={organization.slug}
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      canPost={canPostJournal(session, organization.id)}
-      tagNames={{
-        places: places.ok ? Object.fromEntries(places.data.map((p) => [p.id, p.name])) : {},
-        orgUnits: orgUnitNames,
-      }}
-    />
+    <>
+      <JournalDetail
+        entry={entry.data}
+        organizationId={organization.id}
+        orgSlug={organization.slug}
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        canPost={canPostJournal(session, organization.id)}
+        tagNames={{
+          places: places.ok ? Object.fromEntries(places.data.map((p) => [p.id, p.name])) : {},
+          orgUnits: orgUnitNames,
+        }}
+      />
+      <RecordedBy session={session} organizationId={organization.id} userId={entry.data.createdBy} />
+    </>
   );
 }

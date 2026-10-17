@@ -10,6 +10,8 @@ export type StockBalanceRow = {
   productName: string;
   batchId: string | null;
   batchNo: string | null;
+  /** The unit every quantity on this row is counted in (the product's base unit). */
+  baseUomCode: string;
   quantityOnHand: string;
   quantityReserved: string;
   availableQty: string;
@@ -25,6 +27,7 @@ export function toStockBalanceRow(view: StockBalanceListView): StockBalanceRow {
     productName: view.productName,
     batchId: view.batchId,
     batchNo: null,
+    baseUomCode: view.baseUomCode,
     quantityOnHand: view.quantityOnHand,
     quantityReserved: view.quantityReserved,
     availableQty: subtractDecimals(view.quantityOnHand, view.quantityReserved, QUANTITY_SCALE),

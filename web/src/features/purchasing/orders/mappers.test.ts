@@ -4,6 +4,7 @@ import { toPurchaseOrderRow, type PurchaseOrder } from "./mappers";
 const sampleView: PurchaseOrder = {
   id: "0192a000-0000-7000-8000-000000000001",
   organizationId: "org-1",
+  createdBy: null,
   supplierId: "sup-1",
   supplierCode: "SUP-001",
   supplierName: "Acme Supplies",
@@ -20,6 +21,8 @@ const sampleView: PurchaseOrder = {
       productName: "Raw Sugar",
       uomId: "uom-1",
       uomCode: "KG",
+      baseUomId: "u-base",
+      baseUomCode: "KG",
       orderedQuantity: "10.0000",
       receivedQuantity: "0.0000",
       unitCost: "50.0000",

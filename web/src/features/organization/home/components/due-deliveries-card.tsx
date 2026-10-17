@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OpenInMaps } from "@/components/patterns/open-in-maps";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { orgPath } from "@/lib/url/org-path";
 
@@ -11,6 +12,7 @@ export type DueDeliveryItem = {
   orderId: string | null;
   orderNo: string | null;
   orderStatus: string | null;
+  deliveryPoint?: { latitude: string; longitude: string } | null;
 };
 
 export function DueDeliveriesCard({
@@ -47,6 +49,7 @@ export function DueDeliveriesCard({
                   <div className="text-xs text-muted-foreground">
                     {d.lines?.length ?? 0} {(d.lines?.length ?? 0) === 1 ? "item" : "items"}
                   </div>
+                  <OpenInMaps point={d.deliveryPoint} />
                 </div>
                 <div>
                   {d.orderId ? (

@@ -1,5 +1,5 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
-import { loadBaseUnitCodes } from "@/features/catalog/server";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { components } from "@/generated/schema";
 import { ApiError } from "@/data/api/errors";
@@ -22,6 +22,8 @@ async function loadSalesOrdersPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
+          customerId: filters?.customerId,
           locationId: filters?.locationId,
           orgUnitId: filters?.orgUnitId,
           status: filters?.status,
@@ -58,7 +60,7 @@ export async function loadSalesOrderDetail(
   if (view.organizationId !== organizationId) {
     throw new ApiError(404, { code: "SALES.SALES_ORDER_NOT_FOUND", message: "Sales order not found" });
   }
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return { ...toSalesOrderDetail(view), baseUnits };
 }
 

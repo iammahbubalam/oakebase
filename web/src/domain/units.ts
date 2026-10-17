@@ -13,3 +13,8 @@ export function baseUnitCode(codes: BaseUnitCodes, productId: string): string {
 
 /** A loaded document together with the base-unit codes of its products. */
 export type WithBaseUnits<T> = T & { baseUnits: BaseUnitCodes };
+
+/** The base-unit codes of a document's lines, from the lines themselves (the backend sends `baseUomCode` beside every quantity). */
+export function baseUnitCodesOf(lines: readonly { productId: string; baseUomCode: string }[]): BaseUnitCodes {
+  return Object.fromEntries(lines.map((line) => [line.productId, line.baseUomCode]));
+}

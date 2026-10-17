@@ -180,6 +180,20 @@ export class Backend {
     return this.post("/api/v1/customers", { organizationId, code, name, phone, stage: "CUSTOMER" });
   }
 
+  /** A shipping address for a customer, as the default; optionally already placed on the map. */
+  async createCustomerAddress(
+    customerId: string,
+    line1: string,
+    point?: { latitude: string; longitude: string },
+  ): Promise<{ id: string; version: number }> {
+    return this.post(`/api/v1/customers/${customerId}/addresses`, {
+      addressType: "SHIPPING",
+      address: { line1 },
+      isDefault: true,
+      point: point && { ...point, source: "MANUAL" },
+    });
+  }
+
   async createSupplier(organizationId: string, code: string, name: string): Promise<SupplierView> {
     return this.post("/api/v1/suppliers", { organizationId, code, name });
   }

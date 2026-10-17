@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -50,6 +51,7 @@ export default async function GoodsReceiptDetailRoute({
         canReceive={canReceiveAt(session, organization.id, receipt.location.id)}
         canInvoice={canInvoicePurchasing(session, organization.id)}
       />
+      <RecordedBy session={session} organizationId={organization.id} userId={receipt.createdBy} />
       <Suspense fallback={null}>
         <DocumentJournalSection
           canRead={canReadAccounting(session, organization.id)}

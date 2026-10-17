@@ -1,3 +1,4 @@
+import { MONEY_SCALE, formatDecimal, parseDecimal } from "@/domain/decimal";
 import type { components } from "@/generated/schema";
 
 export type AccountView = components["schemas"]["AccountView"];
@@ -98,4 +99,18 @@ export function toAccountRows(accounts: readonly AccountView[]): AccountRow[] {
   };
   walk(null, 0);
   return rows;
+}
+
+/**
+ * An account's balance the way an accountant reads it: the backend sends Σ(debit − credit) (a net debit is positive); read against
+ * the account's normal side, a cash account holding money and a revenue account that has earned some both read as positive, and
+ * a figure on the other side says so. Exact: no `Number`.
+ */
+export type NaturalBalance = { amount: string; side: "DEBIT" | "CREDIT" | "NONE"; unusual: boolean };
+
+export function naturalBalance(netDebit: string, normal: NormalBalance): NaturalBalance {
+  const net = parseDecimal(netDebit, MONEY_SCALE);
+  if (net === 0n) return { amount: formatDecimal(0n, MONEY_SCALE), side: "NONE", unusual: false };
+  const side = net > 0n ? "DEBIT" : "CREDIT";
+  return { amount: formatDecimal(net < 0n ? -net : net, MONEY_SCALE), side, unusual: side !== normal };
 }

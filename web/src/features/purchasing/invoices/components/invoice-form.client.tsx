@@ -55,6 +55,7 @@ export function InvoiceForm({
   const rows = useWatch({ control: form.control, name: "lines" });
   const create = useCreateSupplierInvoice(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) =>
       create.mutateAsync(toRecordSupplierInvoiceRequest(values, receipt, organizationId, timeZone)),

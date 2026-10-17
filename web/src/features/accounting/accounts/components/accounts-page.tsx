@@ -61,12 +61,13 @@ export function AccountsPage({
                 <TableRow key={a.id} className={a.status === "ARCHIVED" ? "text-muted-foreground" : ""}>
                   <TableCell className="font-mono text-xs">{a.code}</TableCell>
                   <TableCell>
-                    <span
+                    <Link
+                      href={orgPath(orgSlug, `/accounting/accounts/${a.id}`)}
                       style={{ paddingLeft: `${a.depth * 1.25}rem` }}
-                      className={a.postable ? "" : "font-semibold"}
+                      className={`hover:underline ${a.postable ? "" : "font-semibold"}`}
                     >
                       {a.name}
-                    </span>
+                    </Link>
                     {!a.postable && <span className="ml-2 text-xs text-muted-foreground">(heading)</span>}
                   </TableCell>
                   <TableCell>{ACCOUNT_TYPES[a.accountType]}</TableCell>

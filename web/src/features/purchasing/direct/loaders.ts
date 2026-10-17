@@ -1,6 +1,6 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
 import { paymentStatusQuery, type PaymentStatusFilter } from "@/domain/payment-status";
-import { loadBaseUnitCodes } from "@/features/catalog/server";
 import type { WithBaseUnits } from "@/domain/units";
 import type { DehydratedState } from "@tanstack/react-query";
 import { ApiError } from "@/data/api/errors";
@@ -22,6 +22,7 @@ async function loadDirectPurchasesPage(
         supplierId?: string;
         locationId?: string;
         orgUnitId?: string;
+        q?: string;
         from?: string;
         to?: string;
         paymentStatus?: PaymentStatusFilter;
@@ -35,6 +36,7 @@ async function loadDirectPurchasesPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
           supplierId: filters?.supplierId,
           locationId: filters?.locationId,
           orgUnitId: filters?.orgUnitId,
@@ -84,6 +86,6 @@ export async function loadDirectPurchaseDetail(
       message: "Direct purchase not found",
     });
   }
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return { ...toDirectPurchaseDetail(view), baseUnits };
 }

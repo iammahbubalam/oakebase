@@ -1,3 +1,5 @@
+import { CustomerFilter } from "@/features/customer/server";
+import { SearchBox } from "@/components/patterns/search-box.client";
 import { PlusIcon, ZapIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -73,6 +75,8 @@ export default async function SalesOrdersRoute({ params, searchParams }: PagePro
         }
       />
       <FilterBar>
+        <SearchBox label="Find a sales order by number" placeholder="Document number" initial={filters.q} />
+        <CustomerFilter session={session} organizationId={organization.id} value={filters.customerId} />
         <SelectFilter
           label="Status"
           param="status"

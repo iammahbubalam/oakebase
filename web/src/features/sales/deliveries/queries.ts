@@ -14,6 +14,7 @@ export function fetchDeliveriesPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
             ...filters,
             invoiceStatus: invoiceStatusQuery(filters?.invoiceStatus),
             cursor,

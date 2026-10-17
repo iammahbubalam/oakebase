@@ -66,6 +66,7 @@ export function JournalForm({
   const { errors } = useFormState({ control: form.control });
   const post = usePostJournalEntry(organizationId, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: post.mutateAsync,
     fields: JOURNAL_FORM_FIELDS,

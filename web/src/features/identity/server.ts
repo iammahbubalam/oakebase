@@ -2,6 +2,7 @@ import "server-only";
 
 export { USER_FILTERS } from "./users/schemas";
 export { loadUser, loadUserFilterOptions, loadUsersScreen } from "./users/loaders";
+export { RecordedBy } from "./users/components/recorded-by";
 export { canManageUsers, canReadUsers, canRevokeUserSessions } from "./users/policies";
 export { loadRole, loadRolesScreen, loadActiveRoles, loadUserAssignments } from "./roles/loaders";
 export {

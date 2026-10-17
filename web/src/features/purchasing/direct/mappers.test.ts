@@ -4,6 +4,7 @@ import { toDirectPurchaseRow, type DirectPurchase } from "./mappers";
 const sampleDirectPurchase: DirectPurchase = {
   id: "dp-1",
   organizationId: "org-1",
+  createdBy: null,
   location: { id: "wh-1", code: "WH-MAIN", name: "Main store" },
   orgUnitId: null,
   supplierId: "sup-1",
@@ -24,6 +25,8 @@ const sampleDirectPurchase: DirectPurchase = {
       productName: "Fresh Milk",
       uomId: "uom-1",
       uomCode: "L",
+      baseUomId: "u-base",
+      baseUomCode: "L",
       batchId: null,
       quantity: "50.0000",
       unitCost: "5.0000",

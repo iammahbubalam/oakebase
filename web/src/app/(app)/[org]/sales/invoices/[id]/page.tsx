@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -38,6 +39,7 @@ export default async function SalesInvoiceRoute({ params }: PageProps<"/[org]/sa
         timeZone={organization.timezone}
         canReceive={canReceiveMoney(session, organization.id, invoice.data.locationId)}
       />
+      <RecordedBy session={session} organizationId={organization.id} userId={invoice.data.createdBy} />
       <Suspense fallback={null}>
         <DocumentJournalSection
           canRead={canReadAccounting(session, organization.id)}

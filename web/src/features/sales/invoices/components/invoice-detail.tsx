@@ -46,6 +46,7 @@ export function SalesInvoiceDetailView({
       </nav>
       <PageHeader
         title={`Invoice ${invoice.invoiceNo}`}
+        printable
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge {...SALES_PAYMENT_STATUS[invoice.paymentStatus]} />

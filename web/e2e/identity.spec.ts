@@ -33,7 +33,7 @@ test("create a user: a short password is refused, then it works and the user is 
   await page.getByLabel(/^Display name/).fill("Nadia Clerk");
   await page.getByLabel(/^Password/).fill("abc");
   await page.getByRole("button", { name: "Create user" }).click();
-  await expect(page.getByText("Enter at least 5 characters.")).toBeVisible();
+  await expect(page.getByText("Enter at least 8 characters.")).toBeVisible();
 
   await page.getByLabel(/^Password/).fill("a-long-enough-password");
   await page.getByRole("button", { name: "Create user" }).click();

@@ -41,6 +41,7 @@ export function ReceiveForm({
   });
   const receive = useReceiveTransfer(organizationId, transfer.id, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: receive.mutateAsync,
     fields: RECEIVE_FORM_FIELDS,

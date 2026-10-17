@@ -54,6 +54,7 @@ export function PaymentForm({
   });
   const create = useCreateSupplierPayment(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) =>
       create.mutateAsync(toRecordSupplierPaymentRequest(values, document, organizationId, timeZone)),

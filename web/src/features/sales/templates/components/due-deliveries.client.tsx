@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ErrorState } from "@/components/patterns/error-state.client";
+import { OpenInMaps } from "@/components/patterns/open-in-maps";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatQuantity } from "@/domain/quantity";
@@ -99,6 +100,7 @@ export function DueDeliveries({
                 <TableCell>
                   <div className="font-medium">{d.customerName}</div>
                   <div className="font-mono text-xs text-muted-foreground">{d.customerCode}</div>
+                  <OpenInMaps point={d.deliveryPoint} />
                 </TableCell>
                 <TableCell className="text-sm">
                   {d.lines.map((line) => (

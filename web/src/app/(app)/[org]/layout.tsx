@@ -40,21 +40,27 @@ export default async function OrganizationLayout({ children, params }: LayoutPro
         Skip to content
       </a>
       <div className="flex min-h-screen flex-col">
-        <Topbar
-          displayName={session.displayName}
-          orgSlug={organization.slug}
-          menu={<MobileMenu entries={menu} orgSlug={organization.slug} />}
-        >
-          <OrganizationSwitcher
-            current={{ slug: organization.slug, name: organization.name }}
-            options={options}
-          />
-        </Topbar>
+        {/* On paper the page is a document: whose it is at the top, no application around it. */}
+        <div className="hidden border-b pb-2 print:block">
+          <p className="text-lg font-semibold">{organization.name}</p>
+        </div>
+        <div className="print:hidden">
+          <Topbar
+            displayName={session.displayName}
+            orgSlug={organization.slug}
+            menu={<MobileMenu entries={menu} orgSlug={organization.slug} />}
+          >
+            <OrganizationSwitcher
+              current={{ slug: organization.slug, name: organization.name }}
+              options={options}
+            />
+          </Topbar>
+        </div>
         <div className="flex flex-1">
-          <aside className="hidden w-56 shrink-0 border-r md:block">
+          <aside className="hidden w-56 shrink-0 border-r md:block print:hidden">
             <Sidebar entries={menu} orgSlug={organization.slug} />
           </aside>
-          <main id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6">
+          <main id="content" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-6 print:p-0">
             {children}
           </main>
         </div>

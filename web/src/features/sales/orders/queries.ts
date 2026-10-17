@@ -14,6 +14,8 @@ export function fetchSalesOrdersPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
+            customerId: filters?.customerId,
             locationId: filters?.locationId,
             orgUnitId: filters?.orgUnitId,
             status: filters?.status,

@@ -34,7 +34,12 @@ const GARBAGE = ["garbage", "2026-02-30", "abc", "<script>", "../../etc", "9".re
 
 describe.each(Object.entries(ALL))("%s", (_name, fields) => {
   it.each(GARBAGE)("treats %j as not set in every parameter", (value) => {
-    const raw = Object.fromEntries(Object.keys(fields).map((key) => [key, value]));
+    // `q` is free text: any text is a search (the server judges it), so it is not part of the "garbage reads as unset" rule.
+    const raw = Object.fromEntries(
+      Object.keys(fields)
+        .filter((key) => key !== "q")
+        .map((key) => [key, value]),
+    );
     const parsed = parseSearchParams(fields, raw) as Record<string, unknown>;
     expect(Object.values(parsed).filter((v) => v !== undefined)).toEqual([]);
   });

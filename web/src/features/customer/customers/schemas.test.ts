@@ -78,6 +78,7 @@ describe("customer address form", () => {
       district: "",
       postalCode: "",
       isDefault: false,
+      point: { latitude: "", longitude: "", source: "", accuracyMeters: "" },
     });
     expect(customerAddressFormSchema.safeParse(defaults).success).toBe(true);
   });
@@ -96,6 +97,7 @@ describe("customer address form", () => {
       },
       formatted: "12 Mirpur Road, Apt 3, Dhaka, Dhaka, 1205",
       isDefault: true,
+      point: null,
       version: 1,
     });
     expect(populated).toEqual({
@@ -106,6 +108,7 @@ describe("customer address form", () => {
       district: "Dhaka",
       postalCode: "1205",
       isDefault: true,
+      point: { latitude: "", longitude: "", source: "", accuracyMeters: "" },
     });
   });
 
@@ -118,6 +121,7 @@ describe("customer address form", () => {
       district: "Dhaka",
       postalCode: "1205",
       isDefault: true,
+      point: { latitude: "", longitude: "", source: "", accuracyMeters: "" },
     });
     expect(request).toEqual({
       addressType: "SHIPPING",

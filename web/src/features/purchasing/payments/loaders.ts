@@ -20,7 +20,7 @@ import {
 
 async function loadSupplierPaymentsPage(
   organizationId: string,
-  filters: { supplierId?: string; from?: string; to?: string } | undefined,
+  filters: { q?: string; supplierId?: string; from?: string; to?: string } | undefined,
   cursor: string | undefined,
   limit: number,
 ): Promise<CursorPage<SupplierPaymentRow>> {
@@ -29,6 +29,7 @@ async function loadSupplierPaymentsPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
           supplierId: filters?.supplierId,
           from: filters?.from,
           to: filters?.to,

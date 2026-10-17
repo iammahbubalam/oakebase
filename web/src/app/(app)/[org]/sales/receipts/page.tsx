@@ -1,3 +1,4 @@
+import { SearchBox } from "@/components/patterns/search-box.client";
 import { BanknoteIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -70,6 +71,11 @@ export default async function CustomerreceiptsRoute({
         }
       />
       <FilterBar>
+        <SearchBox
+          label="Find a customer receipt by number"
+          placeholder="Document number"
+          initial={urlFilters.q}
+        />
         <CustomerFilter session={session} organizationId={organization.id} value={urlFilters.customerId} />
         <PlaceFilters
           places={placeOptions.ok ? locationFilterOptions(placeOptions.data) : []}

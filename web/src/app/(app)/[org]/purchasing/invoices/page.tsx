@@ -1,3 +1,4 @@
+import { SearchBox } from "@/components/patterns/search-box.client";
 import { ReceiptTextIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -61,6 +62,11 @@ export default async function SupplierInvoicesRoute({
         }
       />
       <FilterBar>
+        <SearchBox
+          label="Find a supplier invoice by number"
+          placeholder="Our number or the supplier's"
+          initial={urlFilters.q}
+        />
         <SupplierFilter session={session} organizationId={organization.id} value={urlFilters.supplierId} />
         <SelectFilter
           label="Payment"

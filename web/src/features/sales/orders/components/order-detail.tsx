@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
 import { DetailField, DetailSection } from "@/components/patterns/detail-section";
 import { MoneyText } from "@/components/patterns/money-text";
+import { OpenInMaps } from "@/components/patterns/open-in-maps";
 import { PageHeader } from "@/components/patterns/page-header";
 import { StatusBadge } from "@/components/patterns/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -63,6 +64,7 @@ export function SalesOrderDetailView({
       </nav>
       <PageHeader
         title={`Sales order ${order.orderNo}`}
+        printable
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge {...SO_STATUS[order.status]} />
@@ -100,6 +102,9 @@ export function SalesOrderDetailView({
         <div className="grid gap-6 sm:grid-cols-2">
           <DetailSection title="Order details">
             <DetailField label="Customer" value={order.customerName} />
+            {order.deliveryPoint && (
+              <DetailField label="Delivery location" value={<OpenInMaps point={order.deliveryPoint} />} />
+            )}
             <DetailField label="Customer code" value={order.customerCode} mono />
             <DetailField label="Sold from" value={order.locationCode} />
             {orgUnitName && <DetailField label="Org unit" value={orgUnitName} />}

@@ -32,3 +32,6 @@ export function dateRangeToInstants<T extends { from?: string; to?: string }>(
     ...(to ? { to: endOfDayInstant(to, timeZone) } : {}),
   } as T;
 }
+
+/** A search text (`?q=`), trimmed, 1–100 characters — the backend's own bound. Anything else reads as "not set". */
+export const searchParam = () => z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(100)));

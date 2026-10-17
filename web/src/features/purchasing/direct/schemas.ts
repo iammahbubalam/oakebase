@@ -1,6 +1,6 @@
 import { PAYMENT_STATUSES } from "@/domain/payment-status";
 import * as z from "zod/mini";
-import { dateParam, idParam } from "@/lib/url/filter-fields";
+import { dateParam, idParam, searchParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
@@ -18,6 +18,7 @@ import type { components } from "@/generated/schema";
 
 /** The URL parameters of this list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const DIRECT_PURCHASE_FILTERS = {
+  q: searchParam(),
   supplierId: idParam(),
   locationId: idParam(),
   orgUnitId: idParam(),

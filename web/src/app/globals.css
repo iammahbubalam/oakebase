@@ -136,3 +136,27 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+/* Paper: a document page prints as a document — no buttons, filters or toasts, a sensible margin, and rows never split across pages. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  main button,
+  main [role="toolbar"],
+  main [role="region"][aria-label="Filters"],
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  main a {
+    text-decoration: none;
+    color: inherit;
+  }
+  tr,
+  li {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+}

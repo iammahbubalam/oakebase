@@ -1,6 +1,6 @@
 import { INVOICE_STATUS_FILTERS, type InvoiceStatusFilter } from "@/domain/invoice-status";
 import * as z from "zod/mini";
-import { dateParam, idParam } from "@/lib/url/filter-fields";
+import { dateParam, idParam, searchParam } from "@/lib/url/filter-fields";
 import { optionalText, requiredText, type EveryField } from "@/data/forms/fields";
 import { dateErrorFields } from "@/data/forms/date-errors";
 import type { FieldErrorRule } from "@/data/forms/use-submit-form";
@@ -22,6 +22,7 @@ type RecordDeliveryRequest = components["schemas"]["RecordDeliveryRequest"];
 
 /** The URL parameters of the deliveries list (rule D4). A malformed value reads as "not set", never as an error page. */
 export const DELIVERY_FILTERS = {
+  q: searchParam(),
   locationId: idParam(),
   orgUnitId: idParam(),
   customerId: idParam(),
@@ -34,6 +35,7 @@ export const DELIVERY_FILTERS = {
 export type DeliveryFilters = {
   locationId?: string;
   orgUnitId?: string;
+  q?: string;
   customerId?: string;
   salesOrderId?: string;
   from?: string;

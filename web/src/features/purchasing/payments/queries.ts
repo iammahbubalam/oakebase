@@ -4,7 +4,7 @@ import { toSupplierPaymentRow, type SupplierPaymentRow } from "./mappers";
 
 export function fetchSupplierPaymentsPage(
   organizationId: string,
-  filters?: { supplierId?: string; from?: string; to?: string },
+  filters?: { q?: string; supplierId?: string; from?: string; to?: string },
 ): FetchPage<SupplierPaymentRow> {
   return async (cursor, limit) => {
     const page = await unwrap(
@@ -12,6 +12,7 @@ export function fetchSupplierPaymentsPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
             supplierId: filters?.supplierId,
             from: filters?.from,
             to: filters?.to,

@@ -77,3 +77,31 @@ describe("accounts vocabulary", () => {
     for (const label of Object.values(ACCOUNT_ROLES)) expect(label.length).toBeGreaterThan(2);
   });
 });
+
+describe("naturalBalance — the balance the way an accountant reads it", () => {
+  it("a debit-normal account holding a net debit, and a credit-normal one holding a net credit, both read as plain positives", async () => {
+    const { naturalBalance } = await import("./mappers");
+    expect(naturalBalance("1500.5000", "DEBIT")).toEqual({
+      amount: "1500.5000",
+      side: "DEBIT",
+      unusual: false,
+    });
+    expect(naturalBalance("-250.0000", "CREDIT")).toEqual({
+      amount: "250.0000",
+      side: "CREDIT",
+      unusual: false,
+    });
+  });
+
+  it("a figure on the opposite side of the normal one is flagged, not hidden", async () => {
+    const { naturalBalance } = await import("./mappers");
+    expect(naturalBalance("-40.0000", "DEBIT")).toEqual({ amount: "40.0000", side: "CREDIT", unusual: true }); // cash overdrawn
+    expect(naturalBalance("40.0000", "CREDIT")).toEqual({ amount: "40.0000", side: "DEBIT", unusual: true });
+  });
+
+  it("nothing is neither side; amounts are exact beyond a double's precision", async () => {
+    const { naturalBalance } = await import("./mappers");
+    expect(naturalBalance("0.0000", "DEBIT")).toEqual({ amount: "0.0000", side: "NONE", unusual: false });
+    expect(naturalBalance("-9007199254740993.0001", "DEBIT").amount).toBe("9007199254740993.0001");
+  });
+});

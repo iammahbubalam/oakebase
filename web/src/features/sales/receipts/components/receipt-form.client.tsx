@@ -54,6 +54,7 @@ export function CustomerReceiptForm({
   });
   const record = useRecordCustomerReceipt(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) =>
       record.mutateAsync(toRecordCustomerReceiptRequest(values, invoice, organizationId, timeZone)),

@@ -24,6 +24,7 @@ export function CustomerDetail({
   currency,
   timeZone,
   canManage,
+  canLocate = canManage,
   canViewStatement = false,
   addresses = [],
   contacts = [],
@@ -35,6 +36,8 @@ export function CustomerDetail({
   currency: string | null;
   timeZone: string | null;
   canManage: boolean;
+  /** The user may set or clear an address's place on the map (`CUSTOMER.LOCATE`, or `CUSTOMER.MANAGE`). */
+  canLocate?: boolean;
   /** The user may read the customer's money documents: offer the statement. */
   canViewStatement?: boolean;
   addresses?: CustomerAddressRow[];
@@ -168,7 +171,7 @@ export function CustomerDetail({
           />
           <DetailField label="External reference" value={customer.externalReference} mono />
         </DetailSection>
-        <DetailSection title="Notes">
+        <DetailSection title="Notes" plain>
           <p className="py-1.5 text-sm whitespace-pre-line">
             {customer.notes ?? <span className="text-muted-foreground">No notes.</span>}
           </p>
@@ -181,6 +184,7 @@ export function CustomerDetail({
           customerId={customer.id}
           addresses={addresses}
           canManage={canManage}
+          canLocate={canLocate}
           archived={archived}
         />
         <CustomerContacts

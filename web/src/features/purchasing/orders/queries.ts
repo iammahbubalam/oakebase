@@ -4,7 +4,7 @@ import { toPurchaseOrderRow, type POStatus, type PurchaseOrderRow } from "./mapp
 
 export function fetchPurchaseOrdersPage(
   organizationId: string,
-  status?: POStatus,
+  filters: { status?: POStatus; q?: string; supplierId?: string } = {},
 ): FetchPage<PurchaseOrderRow> {
   return async (cursor, limit) => {
     const page = await unwrap(
@@ -12,7 +12,9 @@ export function fetchPurchaseOrdersPage(
         params: {
           query: {
             organizationId,
-            status,
+            status: filters.status,
+            q: filters.q,
+            supplierId: filters.supplierId,
             cursor,
             limit,
           },

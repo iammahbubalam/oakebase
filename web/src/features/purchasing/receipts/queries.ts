@@ -10,6 +10,7 @@ export function fetchGoodsReceiptsPage(
     orgUnitId?: string;
     supplierId?: string;
     purchaseOrderId?: string;
+    q?: string;
     from?: string;
     to?: string;
     invoiceStatus?: InvoiceStatusFilter;
@@ -21,6 +22,7 @@ export function fetchGoodsReceiptsPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
             locationId: filters?.locationId,
             orgUnitId: filters?.orgUnitId,
             supplierId: filters?.supplierId,

@@ -9,7 +9,11 @@ describe("buildCsp", () => {
 
   it("scripts run only with this request's nonce; nothing is allowed from another origin", () => {
     expect(directive(prod, "script-src")).toBe("script-src 'self' 'nonce-abc123' 'strict-dynamic'");
-    expect(prod).not.toMatch(/https?:/);
+    // The one outside origin is a picture host: OpenStreetMap's tiles for the customer map picker, as images only.
+    expect(prod.match(/https?:\/\/[^\s;]+/g)).toEqual(["https://tile.openstreetmap.org"]);
+    expect(directive(prod, "img-src")).toBe("img-src 'self' blob: data: https://tile.openstreetmap.org");
+    expect(directive(prod, "connect-src")).toBe("connect-src 'self'");
+    expect(directive(prod, "default-src")).toBe("default-src 'self'");
   });
 
   it("'unsafe-eval' exists in development only", () => {

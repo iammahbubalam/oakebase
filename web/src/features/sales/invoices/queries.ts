@@ -14,6 +14,7 @@ export function fetchSalesInvoicesPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
             ...filters,
             paymentStatus: paymentStatusQuery(filters?.paymentStatus),
             cursor,

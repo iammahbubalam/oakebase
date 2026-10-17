@@ -1,3 +1,4 @@
+import { OpenInMaps } from "@/components/patterns/open-in-maps";
 import { ReceiptTextIcon } from "lucide-react";
 import Link from "next/link";
 import { DateTimeText } from "@/components/patterns/datetime-text";
@@ -49,6 +50,7 @@ export function DeliveryDetailView({
       </nav>
       <PageHeader
         title={`Delivery ${delivery.deliveryNo}`}
+        printable
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isReversal ? (
@@ -88,6 +90,9 @@ export function DeliveryDetailView({
       <div className="space-y-6">
         <DetailSection title="Delivery">
           <DetailField label="Customer" value={delivery.customerName} />
+          {delivery.deliveryPoint && (
+            <DetailField label="Delivery location" value={<OpenInMaps point={delivery.deliveryPoint} />} />
+          )}
           <DetailField
             label="Sales order"
             value={

@@ -1,8 +1,9 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
 import { invoiceStatusQuery, type InvoiceStatusFilter } from "@/domain/invoice-status";
 import { allPages } from "@/data/api/all-pages";
 import { ApiError } from "@/data/api/errors";
-import { loadBaseUnitCodes, loadBaseUnitsOf, loadBatchTrackedIds } from "@/features/catalog/server";
+import { loadBatchTrackedIds } from "@/features/catalog/server";
 import { toPurchaseOrderDetail, toPurchaseOrderRow, type PurchaseOrderRow } from "../orders/mappers";
 import type { DehydratedState } from "@tanstack/react-query";
 import { serverApi, unwrap } from "@/data/api/server";
@@ -25,6 +26,7 @@ async function loadGoodsReceiptsPage(
         orgUnitId?: string;
         supplierId?: string;
         purchaseOrderId?: string;
+        q?: string;
         from?: string;
         to?: string;
         invoiceStatus?: InvoiceStatusFilter;
@@ -38,6 +40,7 @@ async function loadGoodsReceiptsPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
           locationId: filters?.locationId,
           orgUnitId: filters?.orgUnitId,
           supplierId: filters?.supplierId,
@@ -88,7 +91,7 @@ export async function loadGoodsReceiptDetail(organizationId: string, id: string)
       params: { query: { organizationId, purchaseOrderId: view.purchaseOrderId, cursor, limit: 200 } },
     }),
   );
-  const baseUnits = await loadBaseUnitCodes(view.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(view.lines);
   return { receipt: toGoodsReceiptDetail(view), reversal: reversalLinkOf(view, siblings), baseUnits };
 }
 
@@ -123,10 +126,10 @@ export async function loadReceiveContext(organizationId: string, purchaseOrderId
     });
   }
   const productIds = view.lines.map((line) => line.productId);
-  const [baseUnits, tracked] = await Promise.all([
-    loadBaseUnitsOf(productIds),
-    loadBatchTrackedIds(productIds),
-  ]);
+  const tracked = await loadBatchTrackedIds(productIds);
+  const baseUnits = new Map(
+    view.lines.map((line) => [line.productId, { uomId: line.baseUomId, code: line.baseUomCode }]),
+  );
   return {
     order: toPurchaseOrderDetail(view),
     lines: toReceivableLines(

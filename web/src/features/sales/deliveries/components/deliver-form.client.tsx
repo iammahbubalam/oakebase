@@ -57,6 +57,7 @@ export function DeliverForm({
   const rows = useWatch({ control: form.control, name: "lines" });
   const record = useRecordDelivery(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) => record.mutateAsync(toRecordDeliveryRequest(values, order.id, timeZone)),
     fields: DELIVER_FORM_FIELDS,

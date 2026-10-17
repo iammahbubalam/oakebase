@@ -69,6 +69,31 @@ test("the same code twice is refused on the code", async ({ page }) => {
   await expect(dialog.getByText("Another account already uses this code.")).toBeVisible();
 });
 
+test("an account opens to its balance, read on its normal side, and the entries on it; a day narrows both", async ({
+  page,
+}) => {
+  await page.goto(url("/accounting/accounts"));
+  await page.getByRole("link", { name: "Cash in Hand" }).click();
+  await expect(page).toHaveURL(/\/accounting\/accounts\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: /1110 — Cash in Hand/ })).toBeVisible();
+  await expect(page.getByText("Normal side")).toBeVisible();
+  await expect(page.getByText("Balance now")).toBeVisible();
+  await page.getByLabel("As of").fill("2000-01-01");
+  await expect(page).toHaveURL(/asOf=2000-01-01/);
+  await expect(page.getByText("Balance as of 1 Jan 2000")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Entries on this account" })).toBeVisible();
+});
+
+test("a bad id or a bad day on the account page reads as not found or unfiltered", async ({ page }) => {
+  await page.goto(url("/accounting/accounts/not-an-id"));
+  await expect(page.getByText(/not found|could not be found/i).first()).toBeVisible();
+  await page.goto(url("/accounting/accounts"));
+  await page.getByRole("link", { name: "Cash in Hand" }).click();
+  await page.goto(`${page.url()}?asOf=garbage`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(/not accepted|VALIDATION_FAILED|Something went wrong/)).toHaveCount(0);
+});
+
 test("the fiscal calendar lists the year's twelve periods", async ({ page }) => {
   await page.goto(url("/accounting/fiscal"));
   await expect(page.getByRole("heading", { level: 1, name: "Fiscal calendar" })).toBeVisible();

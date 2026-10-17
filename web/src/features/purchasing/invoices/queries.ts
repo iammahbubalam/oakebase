@@ -7,6 +7,7 @@ export function fetchSupplierInvoicesPage(
   organizationId: string,
   filters?: {
     supplierId?: string;
+    q?: string;
     from?: string;
     to?: string;
     paymentStatus?: PaymentStatusFilter;
@@ -18,6 +19,7 @@ export function fetchSupplierInvoicesPage(
         params: {
           query: {
             organizationId,
+            q: filters?.q,
             supplierId: filters?.supplierId,
             from: filters?.from,
             to: filters?.to,

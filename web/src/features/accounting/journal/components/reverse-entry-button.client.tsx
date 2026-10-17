@@ -32,6 +32,7 @@ function ReverseForm({
   });
   const reverse = useReverseJournalEntry(organizationId, entry.id, timeZone);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: reverse.mutateAsync,
     fields: ["occurredAt"],

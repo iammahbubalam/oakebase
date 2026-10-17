@@ -12,6 +12,8 @@ export type MovementRow = {
   productName: string;
   batchId: string | null;
   quantity: string;
+  /** The unit the quantity is counted in (the product's base unit). */
+  baseUomCode: string;
   movementType: MovementType;
   reasonCode: AdjustmentReasonCode | null;
   reasonDetail: string | null;
@@ -39,6 +41,7 @@ export function toMovementRow(view: StockMovementListView): MovementRow {
     productName: view.productName,
     batchId: view.batchId,
     quantity: view.quantity,
+    baseUomCode: view.baseUomCode,
     movementType: view.movementType,
     reasonCode: view.reasonCode as AdjustmentReasonCode | null,
     reasonDetail: view.reasonDetail,

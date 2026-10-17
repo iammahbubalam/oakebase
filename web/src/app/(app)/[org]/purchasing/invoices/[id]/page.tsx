@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -41,6 +42,7 @@ export default async function SupplierInvoiceDetailRoute({
 
         invoice={invoice.data}
       />
+      <RecordedBy session={session} organizationId={organization.id} userId={invoice.data.createdBy} />
       <Suspense fallback={null}>
         <DocumentJournalSection
           canRead={canReadAccounting(session, organization.id)}

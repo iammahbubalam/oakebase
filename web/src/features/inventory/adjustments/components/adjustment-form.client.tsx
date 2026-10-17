@@ -90,6 +90,7 @@ export function AdjustmentForm({
   const create = useCreateAdjustment(organizationId, timeZone);
 
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: create.mutateAsync,
     fields: ADJUSTMENT_FORM_FIELDS,

@@ -74,6 +74,7 @@ export function PurchaseOrderForm({
     (productId) => registry.get(productId)?.baseUomId ?? "",
   );
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: create.mutateAsync,
     fields: PO_FORM_FIELDS,

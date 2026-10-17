@@ -1,3 +1,4 @@
+import { baseUnitCodesOf } from "@/domain/units";
 import "server-only";
 import { paymentStatusQuery } from "@/domain/payment-status";
 import type { DehydratedState } from "@tanstack/react-query";
@@ -6,7 +7,6 @@ import { ApiError } from "@/data/api/errors";
 import { serverApi, unwrap } from "@/data/api/server";
 import { prefetchCursorList, type CursorPage } from "@/data/query/cursor-list";
 import { prefetched } from "@/data/query/hydrate";
-import { loadBaseUnitCodes } from "@/features/catalog/server";
 import { toDeliveryRow, type DeliveryRow } from "../deliveries/mappers";
 import { salesInvoicesKeys } from "./keys";
 import {
@@ -29,6 +29,7 @@ async function loadSalesInvoicesPage(
       params: {
         query: {
           organizationId,
+          q: filters?.q,
           ...filters,
           paymentStatus: paymentStatusQuery(filters.paymentStatus),
           cursor,
@@ -82,7 +83,7 @@ export async function loadInvoiceContext(
     serverApi.GET("/api/v1/sales-orders/{id}", { params: { path: { id: delivery.salesOrderId } } }),
   );
   const prices = new Map(order.lines.map((line) => [line.id, line.unitPrice ?? "0.0000"]));
-  const baseUnits = await loadBaseUnitCodes(delivery.lines.map((line) => line.productId));
+  const baseUnits = baseUnitCodesOf(delivery.lines);
   return toInvoiceableDelivery(delivery, (lineId) => prices.get(lineId) ?? "0.0000", baseUnits);
 }
 

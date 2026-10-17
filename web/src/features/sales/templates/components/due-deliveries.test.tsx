@@ -29,6 +29,7 @@ const due = (over: Partial<DueDelivery>): DueDelivery =>
     orderId: null,
     orderNo: null,
     orderStatus: null,
+    deliveryPoint: null,
     ...over,
   }) as DueDelivery;
 
@@ -49,6 +50,20 @@ describe("DueDeliveries", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it("a customer whose place is known gets Open in Maps; one without gets nothing (the server sends no place to people who may not read customers)", () => {
+    renderDue([
+      due({
+        templateId: "t-1",
+        customerName: "Banani Mini Mart",
+        deliveryPoint: { latitude: "23.780600", longitude: "90.415000" },
+      }),
+      due({ templateId: "t-2", customerName: "Seagull Hotel", customerCode: "HOTEL-1" }),
+    ]);
+    const links = screen.getAllByRole("link", { name: "Open in Maps" });
+    expect(links).toHaveLength(1);
+    expect(links[0]!.getAttribute("href")).toContain("query=23.780600%2C90.415000");
   });
 
   it("says nothing is due when nothing is", () => {

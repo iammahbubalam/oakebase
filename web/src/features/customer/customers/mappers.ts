@@ -108,6 +108,8 @@ export type CustomerAddressRow = {
   address: components["schemas"]["Address"];
   formatted: string | null;
   isDefault: boolean;
+  /** Where the address is on the map, when someone saved it. */
+  point: components["schemas"]["GeoPointView"] | null;
   version: number;
 };
 
@@ -140,6 +142,7 @@ export function toCustomerAddressRow(view: CustomerAddressView): CustomerAddress
     address: view.address ?? {},
     formatted: formatCustomerAddress(view.address),
     isDefault: view.isDefault,
+    point: view.point ?? null,
     version: view.version,
   };
 }

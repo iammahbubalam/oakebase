@@ -87,6 +87,7 @@ export function DirectPurchaseForm({
     isBatchTracked: (id) => productById(id)?.batchTracked ?? false,
   });
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: create.mutateAsync,
     fields: DIRECT_PURCHASE_FORM_FIELDS,

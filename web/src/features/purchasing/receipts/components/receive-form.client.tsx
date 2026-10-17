@@ -62,6 +62,7 @@ export function ReceiveForm({
   const rows = useWatch({ control: form.control, name: "lines" });
   const create = useCreateGoodsReceipt(organizationId);
   const { onSubmit, formError, messages } = useSubmitForm({
+    stampNow: { fields: ["occurredAt"], timeZone },
     form,
     submit: (values) => create.mutateAsync(toReceiveGoodsRequest(values, order.id, timeZone, lines)),
     fields: RECEIVE_FORM_FIELDS,

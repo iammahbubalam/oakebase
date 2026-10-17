@@ -27,7 +27,10 @@ export function ReverseReceiptButton({
   timeZone: string | null;
 }) {
   const reverse = useReverseGoodsReceipt(organizationId, receiptId);
-  const [occurredAt, setOccurredAt] = useState(() => nowLocalInput(timeZone));
+  // What the box shows when the dialog is opened; the moment actually sent is taken at the press unless the person typed one (M-5).
+  const [shown] = useState(() => nowLocalInput(timeZone));
+  const [typed, setTyped] = useState<string | null>(null);
+  const occurredAt = typed ?? shown;
   const inputId = `reverse-${receiptId}-at`;
 
   return (
@@ -42,7 +45,9 @@ export function ReverseReceiptButton({
         </Button>
       }
       onConfirm={async () => {
-        await reverse.mutateAsync({ occurredAt: fromLocalInput(occurredAt, timeZone ?? "UTC") });
+        await reverse.mutateAsync({
+          occurredAt: fromLocalInput(typed ?? nowLocalInput(timeZone), timeZone ?? "UTC"),
+        });
         toast.success("Goods receipt reversed");
       }}
     >
@@ -58,7 +63,7 @@ export function ReverseReceiptButton({
           id={inputId}
           type="datetime-local"
           value={occurredAt}
-          onChange={(event) => setOccurredAt(event.target.value)}
+          onChange={(event) => setTyped(event.target.value)}
         />
       </div>
     </ConfirmDialog>

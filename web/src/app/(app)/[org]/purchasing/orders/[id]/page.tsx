@@ -1,3 +1,4 @@
+import { RecordedBy } from "@/features/identity/server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/url/ids";
@@ -33,15 +34,18 @@ export default async function PurchaseOrderDetailRoute({
   if (!order.ok) return <ErrorState error={order.error} />;
 
   return (
-    <PurchaseOrderDetail
-      currency={organization.baseCurrency}
-      timeZone={organization.timezone}
-      order={order.data}
-      organizationId={organization.id}
-      orgSlug={organization.slug}
-      canApprove={canApprovePurchasing(session, organization.id)}
-      canManage={canManagePurchasing(session, organization.id)}
-      canReceive={canReceivePurchasing(session, organization.id)}
-    />
+    <>
+      <PurchaseOrderDetail
+        currency={organization.baseCurrency}
+        timeZone={organization.timezone}
+        order={order.data}
+        organizationId={organization.id}
+        orgSlug={organization.slug}
+        canApprove={canApprovePurchasing(session, organization.id)}
+        canManage={canManagePurchasing(session, organization.id)}
+        canReceive={canReceivePurchasing(session, organization.id)}
+      />
+      <RecordedBy session={session} organizationId={organization.id} userId={order.data.createdBy} />
+    </>
   );
 }
