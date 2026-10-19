@@ -130,12 +130,16 @@ check "the application role owns its database" '[ "$(root_psql postgres -c "$q_o
 check "the schema was migrated by that role (the accounting schema exists)" '[ "$(root_psql oakebase_prod -c "$q_schema")" = 1 ]'
 
 echo "== the web app"
-headers="$(c -sSI http://web:3000/login | tr -d '\r')"
+# Requests reach the web app through the Cloudflare Tunnel, which says they arrived over HTTPS; the checks send the same header.
+headers="$(c -sSI -H 'X-Forwarded-Proto: https' http://web:3000/login | tr -d '\r')"
 check "the sign-in page answers 200" 'printf "%s" "$headers" | head -1 | grep -q " 200"'
 check "Content-Security-Policy is set" 'printf "%s" "$headers" | grep -qi "^content-security-policy:"'
 check "framing is refused" 'printf "%s" "$headers" | grep -qi "^x-frame-options: DENY"'
 check "location is allowed for this site only" 'printf "%s" "$headers" | grep -qi "^permissions-policy:.*geolocation=(self)"'
 check "no X-Powered-By" '! printf "%s" "$headers" | grep -qi "^x-powered-by:"'
+check "HSTS is sent on a request that came over HTTPS" 'printf "%s" "$headers" | grep -qi "^strict-transport-security:"'
+plain="$(c -sSI -H 'X-Forwarded-Proto: http' http://web:3000/login | tr -d '\r')"
+check "a request that came over plain http is redirected to https" 'printf "%s" "$plain" | head -1 | grep -qE " (301|302|307|308)" && printf "%s" "$plain" | grep -qi "^location: https://"'
 
 echo "== the backend (prod profile)"
 code() { c -o /dev/null -w '%{http_code}' "$@"; }

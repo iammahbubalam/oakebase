@@ -31,5 +31,7 @@ COPY --from=build --chown=web:web /app/.next/standalone ./
 COPY --from=build --chown=web:web /app/.next/static ./.next/static
 USER web
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 CMD wget -qO- http://127.0.0.1:3000/login >/dev/null || exit 1
+# The probe sends what the Cloudflare Tunnel sends (X-Forwarded-Proto: https): the app redirects a request that says it arrived over plain
+# http to https, and a bare probe to 127.0.0.1 would otherwise be redirected to an https address that does not exist (core plan 37).
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 CMD wget -qO- --header='X-Forwarded-Proto: https' http://127.0.0.1:3000/login >/dev/null || exit 1
 CMD ["node", "server.js"]

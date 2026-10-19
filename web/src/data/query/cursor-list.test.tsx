@@ -50,10 +50,12 @@ describe("useCursorList", () => {
     await waitFor(() => expect(result.current.rows).toEqual(["a1", "a2"]));
     expect(result.current.hasMore).toBe(true);
 
+    // React Query tells React about new data on a timer after the fetch settles, so `act` can return before the rows are
+    // rendered (it did, on a slower CI runner). Wait for each page to show before asking for the next one.
     await act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.rows).toEqual(["a1", "a2", "b1", "b2"]));
     await act(() => result.current.loadMore());
-
-    expect(result.current.rows).toEqual(["a1", "a2", "b1", "b2", "c1"]);
+    await waitFor(() => expect(result.current.rows).toEqual(["a1", "a2", "b1", "b2", "c1"]));
     expect(result.current.hasMore).toBe(false);
     expect(result.current.lastPageSize).toBe(1);
     expect(fetchPage.mock.calls.map(([cursor]) => cursor)).toEqual([undefined, "opaque-1", "opaque-2"]);
