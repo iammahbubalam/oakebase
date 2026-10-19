@@ -8,8 +8,8 @@ vi.mock("@/lib/session/refresh", () => ({
 
 const { proxy, config } = await import("./proxy");
 
-const request = (path: string, cookie = "") =>
-  new NextRequest(`http://localhost:3000${path}`, { headers: cookie ? { cookie } : {} });
+const request = (path: string, cookie = "", headers: Record<string, string> = {}) =>
+  new NextRequest(`http://localhost:3000${path}`, { headers: { ...(cookie ? { cookie } : {}), ...headers } });
 
 describe("proxy (route guard + the one refresh point)", () => {
   afterEach(() => ensureFreshSession.mockReset());
@@ -96,5 +96,16 @@ describe("proxy (route guard + the one refresh point)", () => {
   it("the sign-in page gets the policy too", async () => {
     const res = await proxy(request("/login"));
     expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
+  });
+
+  it("redirects forwarded plain-http requests to https", async () => {
+    const res = await proxy(request("/login", "", { "x-forwarded-proto": "http" }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("https://localhost:3000/login");
+  });
+
+  it("adds HSTS when the request reached the edge over https", async () => {
+    const res = await proxy(request("/login", "", { "x-forwarded-proto": "https" }));
+    expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
   });
 });
