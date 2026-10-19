@@ -243,7 +243,10 @@ jobs:
       contents: read
       packages: read
     steps:
-      - name: Update ~/oakebase to this commit
+      # ~/oakebase gets ONLY the deployment files of this commit (deploy/, the Makefile and .gitignore): the application is not built or
+      # run from source here, the images come from the registry. A sparse, blob-less fetch means the application source is not written to
+      # the working tree and is not even downloaded into .git.
+      - name: Update ~/oakebase to this commit (deployment files only)
         env:
           GH_TOKEN: ${{ github.token }}   # valid for this run only; nothing is stored on the machine
           REPO: ${{ github.repository }}
@@ -253,11 +256,17 @@ jobs:
           mkdir -p "$HOME/oakebase" && cd "$HOME/oakebase"
           [ -d .git ] || git init -q
           git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$REPO.git"
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          git sparse-checkout set --no-cone /deploy/ /Makefile /.gitignore
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=$auth" fetch --quiet --depth 1 origin "$SHA"
-          git checkout --quiet --force --detach FETCH_HEAD
-          git clean -fdq
+          git -c "http.https://github.com/.extraheader=$auth" fetch --quiet --depth 1 --filter=blob:none origin "$SHA"
+          # The checkout downloads the few files it writes, so it needs the credential too.
+          git -c "http.https://github.com/.extraheader=$auth" checkout --quiet --force --detach FETCH_HEAD
+          # Never touch the machine's own state: the environment, the backups, what is running.
+          git clean -fdq -e /env/ -e /backups/ -e /deploy/.release/ -e /deploy/.deployed
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "the checkout is not at $SHA" >&2; exit 1; }
+          if [ -e core ] || [ -e web ]; then echo "application source is present in ~/oakebase" >&2; exit 1; fi
           git log -1 --format='the checkout is now at %h  %s'
 
       # Fails closed: an image that was not signed by THIS workflow, for THIS commit, on main - or whose digest the signature does not

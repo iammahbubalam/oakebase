@@ -1,17 +1,18 @@
 # Running Oakebase in production
 
-One machine. `~/oakebase` on it is **a clone of this repository, always at the commit that is running**. A push to `main` makes GitHub build, sign, scan and prove the images once; the GitHub runner on that machine then updates the clone, verifies and pulls exactly those images, and releases them. Containers on a private network: the **web app**, the **backend**, **PostgreSQL**, and a **Cloudflare Tunnel** container that dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. So the machine needs no public address and no open port (behind a home network, on a private VPN, on a shared host).
+One machine. `~/oakebase` on it holds **the deployment files of the commit that is running** (a sparse clone: `deploy/`, the Makefile and `.gitignore` - no application source) and this machine's own state. **The application is never built or run from source here**: GitHub builds the images, the machine pulls them. A push to `main` makes GitHub build, sign, scan and prove the images once; the GitHub runner on that machine then updates the clone, verifies and pulls exactly those images, and releases them. Containers on a private network: the **web app**, the **backend**, **PostgreSQL**, and a **Cloudflare Tunnel** container that dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. So the machine needs no public address and no open port (behind a home network, on a private VPN, on a shared host).
 
 The backend runs its `prod` profile — no defaults, a missing setting stops the boot, API documentation off.
 
 ```
-~/oakebase/                  the repository, at the running commit
+~/oakebase/                  the deployment files of the running commit (git sparse checkout; `git log -1` shows which)
   env/                       THE environment - gitignored, one set per machine, mode 600  (copied with `make sync-env`)
     backend.prod.env           the application's database role, JWT key and lifetimes, bootstrap admin, pool size
     web.prod.env               the web app's settings
     postgres.prod.env          the database ROOT (superuser) - never used by the application
     tunnel.prod.env            the public hostname and the tunnel token
-  deploy/                    compose file, release.sh, backup.sh ...   (part of the clone)
+  deploy/                    compose file, release.sh, pull.sh, backup.sh ...   (from the commit)
+  deploy/.release/           what is running and what ran before (image digests) - this machine's state
   backups/                   database dumps (gitignored)
 ```
 
@@ -45,7 +46,7 @@ The `env/*.env` files are **not in the repository** (they hold secrets); each ma
 - **Prove** (GitHub, ARM): `deploy/ci-boot-check.sh` starts those digests in a throw-away stack and checks the environment wiring, sign-in, the per-address rate limit, API docs off, headers, the root/application separation, backup and restore.
 - **Release** (the GitHub runner on the production machine), four steps:
 
-1. **Update** — fetches that commit into `~/oakebase` (it holds that commit's compose file and scripts), with the run's own short-lived token: nothing is stored on the machine. `env/` and `backups/` are untouched (gitignored).
+1. **Update** — fetches **only the deployment files** of that commit into `~/oakebase`: a sparse, blob-less git fetch, so `core/`, `web/` and `docs/` are not written to the folder and not even downloaded into `.git` (checked: 17 files, a 600 KB `.git`). It uses the run's own short-lived token, so nothing is stored on the machine, and it never touches `env/`, `backups/` or `deploy/.release/`.
 2. **Verify and pull** — `deploy/pull.sh`: `cosign verify` checks that each image's signature was made by **this repository's `release.yml`, on `main`, for this exact commit**, and covers exactly that digest; only then are they pulled, **by digest**. The signature is recorded in Sigstore's public transparency log (it shows the repository name and commit, never any content). **Fails closed**: an unverified, foreign or tag-only image is never pulled and never started. The registry credential lives in a private Docker config that is deleted when the step ends.
 3. **Release** — `deploy/release.sh`: **back up → start the new images → smoke-test the public address from outside → if anything fails, start the previous ones again.**
 4. If anything failed, a last step puts `~/oakebase` back on the commit that is still running, so the folder always shows what is deployed.
@@ -54,7 +55,7 @@ Afterwards a tiny job tags the commit `prod/<date>-<time>` (the only step that c
 
 A rollback restores the previous *code* (the previous digests). Migrations run by themselves when the backend starts, are forward-only and additive (`docs/core/MIGRATIONS.md`), so the previous code runs on the newer schema. If a migration itself is the problem, restore the dump the release took first (below).
 
-**By hand**, on the server: `cd ~/oakebase && git pull && make release COMMIT=<full sha>` (= `deploy/deploy.sh`: verify and pull the images of that commit, prove them, release). It works for any past commit whose images are still in the registry: **that is how you go back to an older release**. The state is in `deploy/.release/` (`current.env`, `previous.env`: the commit and the image digests).
+**By hand**, on the server (when GitHub itself is unavailable; otherwise use Actions → release → Run workflow): `GH_TOKEN=<a token that can read packages> make release COMMIT=<full sha>` (= `deploy/deploy.sh`: verify and pull the images of that commit, prove them, release). The folder's deployment files are those of the last release: if the compose file or the scripts changed in the commit you want, update the folder first with the three git commands of the workflow's Update step. It works for any past commit whose images are still in the registry: **that is how you go back to an older release**. The state is in `deploy/.release/` (`current.env`, `previous.env`: the commit and the image digests).
 
 ### One-time setup of a machine (no `sudo` needed)
 
