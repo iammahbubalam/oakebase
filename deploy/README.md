@@ -1,6 +1,6 @@
 # Running Oakebase in production
 
-One machine. `~/oakebase` on it is **a clone of this repository, always at the commit that is running**. A push to `main` makes the GitHub runner on that machine update the clone, build, prove and release it. Containers on a private network: the **web app**, the **backend**, **PostgreSQL**, and a **Cloudflare Tunnel** container that dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. So the machine needs no public address and no open port (behind a home network, on a private VPN, on a shared host).
+One machine. `~/oakebase` on it is **a clone of this repository, always at the commit that is running**. A push to `main` makes GitHub build, sign, scan and prove the images once; the GitHub runner on that machine then updates the clone, verifies and pulls exactly those images, and releases them. Containers on a private network: the **web app**, the **backend**, **PostgreSQL**, and a **Cloudflare Tunnel** container that dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. So the machine needs no public address and no open port (behind a home network, on a private VPN, on a shared host).
 
 The backend runs its `prod` profile — no defaults, a missing setting stops the boot, API documentation off.
 
@@ -37,16 +37,24 @@ The `env/*.env` files are **not in the repository** (they hold secrets); each ma
 
 ## Releases by pipeline (push to `main`)
 
-`git push` to `main` runs `.github/workflows/release.yml`. The four gates (backend, web, deploy kit, end-to-end) run on GitHub's servers. Then the **GitHub runner on the production machine** runs four steps, each visible on the Actions page:
+`git push` to `main` runs `.github/workflows/release.yml`. **Nothing is built on the production machine**: GitHub builds the images once and the machine runs exactly those. In order, each stage visible on the Actions page:
 
-1. **Update** — fetches that commit into `~/oakebase` (with the run's own short-lived token: nothing is stored on the machine), resets to it and cleans. `env/` and `backups/` are untouched (gitignored).
-2. **Build** — `deploy/build.sh`: both images, natively for this machine's architecture, tagged with the commit.
-3. **Prove** — `deploy/ci-boot-check.sh`: starts those images in a throw-away stack and checks the environment wiring, sign-in, the per-address rate limit, API docs off, headers, the root/application separation, backup and restore.
-4. **Release** — `deploy/release.sh`: **back up → start the new build → smoke-test the public address from outside → if anything fails, start the previous build again.** If a release fails, a last step puts `~/oakebase` back on the commit that is still running, so the folder always shows what is deployed.
+- **Gates** (GitHub, x86): backend, web, deploy kit, end-to-end.
+- **Build** (GitHub, native ARM): both images pushed to the container registry (`ghcr.io/agnoslimited/oakebase-core` and `-web`, private) with an SBOM and a build **attestation** signed by this workflow (Sigstore).
+- **Scan**: Trivy on the exact digests; any HIGH or CRITICAL vulnerability with a fix available fails the release (accepted exceptions: `.github/trivy.ignore`, each with a reason and an expiry).
+- **Prove** (GitHub, ARM): `deploy/ci-boot-check.sh` starts those digests in a throw-away stack and checks the environment wiring, sign-in, the per-address rate limit, API docs off, headers, the root/application separation, backup and restore.
+- **Release** (the GitHub runner on the production machine), four steps:
 
-A rollback restores the previous *code*. Migrations run by themselves when the backend starts, are forward-only and additive (`docs/core/MIGRATIONS.md`), so the previous code runs on the newer schema. If a migration itself is the problem, restore the dump the release took first (below).
+1. **Update** — fetches that commit into `~/oakebase` (it holds that commit's compose file and scripts), with the run's own short-lived token: nothing is stored on the machine. `env/` and `backups/` are untouched (gitignored).
+2. **Verify and pull** — `deploy/pull.sh`: checks that each image was built by **this repository's release workflow, from this commit, on `main`**, and that the attestation is about exactly that digest (`gh attestation verify`); only then are they pulled, **by digest**. **Fails closed**: an unverified, foreign or tag-only image is never pulled and never started. The registry credential lives in a private Docker config that is deleted when the step ends.
+3. **Release** — `deploy/release.sh`: **back up → start the new images → smoke-test the public address from outside → if anything fails, start the previous ones again.**
+4. If anything failed, a last step puts `~/oakebase` back on the commit that is still running, so the folder always shows what is deployed.
 
-**By hand**, on the server: `cd ~/oakebase && git pull && make release` (= `deploy/deploy.sh`: build, prove, release).
+Afterwards a tiny job tags the commit `prod/<date>-<time>` (the only step that can write to the repository).
+
+A rollback restores the previous *code* (the previous digests). Migrations run by themselves when the backend starts, are forward-only and additive (`docs/core/MIGRATIONS.md`), so the previous code runs on the newer schema. If a migration itself is the problem, restore the dump the release took first (below).
+
+**By hand**, on the server: `cd ~/oakebase && git pull && make release COMMIT=<full sha>` (= `deploy/deploy.sh`: verify and pull the images of that commit, prove them, release). It works for any past commit whose images are still in the registry: **that is how you go back to an older release**. The state is in `deploy/.release/` (`current.env`, `previous.env`: the commit and the image digests).
 
 ### One-time setup of a machine (no `sudo` needed)
 
@@ -54,7 +62,8 @@ A rollback restores the previous *code*. Migrations run by themselves when the b
 2. **Cloudflare**: Zero Trust → Networks → Tunnels → create a tunnel for Oakebase → its token goes in `tunnel.prod.env` as `TUNNEL_TOKEN` (edit the file yourself; never paste a token into a chat or a ticket; rotate it from the tunnel's settings if it leaks). Add a **public hostname** `erp.yourdomain` → service `http://web:3000`, and put the same hostname in `SITE_ADDRESS`. For the zone turn on **Always Use HTTPS** and **HSTS** (the smoke test checks both from outside, so a forgotten toggle fails the release). Use a tunnel of its own, not one that serves something else.
 3. **The runner**: GitHub → the repository → Settings → Actions → Runners → New self-hosted runner (Linux, the machine's architecture). Follow its download and `./config.sh` commands in `~/oakebase-runner`, add the label **`oakebase-prod`**, and run it as a *user* service so it survives logout and reboot (`systemctl --user`; the account needs `loginctl enable-linger`; check with `loginctl show-user $USER | grep Linger`). The runner's account must be in the `docker` group, which is root-equivalent on that machine: keep the repository private and never let pull requests reach this runner (`release.yml` is triggered only by pushes to `main`).
 4. GitHub → Settings → Environments → `production` (optional: add yourself as a required reviewer for an approve button before each release).
-5. First release: push to `main`, or Actions → release → Run workflow. Nothing is running yet, so there is no backup to take; from then on every release takes one.
+5. `deploy/install-tools.sh` (the workflow runs it for you) puts the GitHub CLI, pinned and checksum-verified, in `~/.local/bin`: no sudo.
+6. First release: push to `main`, or Actions → release → Run workflow. Nothing is running yet, so there is no backup to take; from then on every release takes one.
 
 **Rehearse a failure once** before relying on the rollback: push a commit that makes the backend fail to start, watch the job go red and the site keep serving the previous build, then revert it.
 
@@ -88,8 +97,8 @@ Everything entered after the backup is lost: that is the whole cost of a nightly
 
 - **Is it up?** Point an uptime monitor (UptimeRobot, Better Stack, a cron + curl) at `https://erp.yourbusiness.com/login` every minute. It answers 200 when the web app and its server are alive. The backend's own health is on the private network: `cd ~/oakebase/deploy && . ./lib.sh && dc ps` shows each container's health.
 - **Logs.** `cd ~/oakebase/deploy && . ./lib.sh && dc logs -f --tail 200 backend web`. Every line carries a correlation id; a person who sees "Something went wrong" can read you the reference on screen — `grep` it in the backend log. Browser errors reach the web log as `client_error` events; set `docker` log rotation (`/etc/docker/daemon.json`: `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}`).
-- **Disk.** Watch free space: the database, the dumps and the kept builds grow. `docker system df`, `df -h`. Only the five newest builds are kept.
-- **Security fixes.** The backend's CI scans dependencies weekly (core plan 34); update when it opens a pull request. Every release rebuilds with `--pull`, which refreshes the base images.
+- **Disk.** Watch free space: the database, the dumps and the kept builds grow. `docker system df`, `df -h`. Only the running and the previous release's images are kept on the machine (older ones are pulled again if ever needed).
+- **Security fixes.** The backend's CI scans dependencies weekly (core plan 34); update when it opens a pull request. Base images are refreshed by every build in GitHub, and Dependabot proposes updates to the pinned ones.
 
 ## Load
 

@@ -1,10 +1,10 @@
-# Push to main -> every gate passes on that exact commit -> the production machine updates its clone, builds, proves and releases it.
-# (core plan 35.) There is no registry: the machine that runs Oakebase also builds it, natively (it is ARM64; GitHub's free
-# hosted runners are x86, so an image built there would not run). Nothing secret lives in GitHub: the database password, the
-# signing key, the admin password and the tunnel token are in ~/oakebase/deploy/.env on that machine, which this workflow
-# never touches. The runner there only dials OUT to GitHub, so the machine needs no public address and no open port.
+# Push to main -> every gate passes on that exact commit -> the images are built ONCE in GitHub (ARM, native), signed with a build
+# attestation, scanned and proved -> the production machine verifies the attestation, pulls exactly those digests and releases them.
+# (core plan 37.) Nothing is built on the production machine, nothing secret lives in GitHub: the database passwords, the JWT key
+# and the tunnel token are in ~/oakebase/env on that machine, which this workflow never touches. The self-hosted runner there only
+# dials OUT to GitHub, so the machine needs no public address and no open port.
 #
-# Pull requests do not come through here (they run the gates on their own and never reach the production machine).
+# Pull requests do not come through here (they run the gates on their own and never reach the registry or the production machine).
 
 name: release
 
@@ -17,8 +17,8 @@ on:
       - '**/*.md'
   workflow_dispatch:
 
-permissions:
-  contents: read
+# Nothing by default: every job asks for exactly what it needs.
+permissions: {}
 
 concurrency:
   # One release at a time, and one that has started is never cancelled half-way (a newer push waits its turn).
@@ -30,25 +30,190 @@ jobs:
   core:
     name: gate · backend
     uses: ./.github/workflows/core.yml
+    permissions:
+      contents: read
   web:
     name: gate · web
     uses: ./.github/workflows/web.yml
+    permissions:
+      contents: read
   kit:
     name: gate · deploy kit
     uses: ./.github/workflows/deploy-checks.yml
+    permissions:
+      contents: read
   e2e:
     name: gate · end to end
     uses: ./.github/workflows/web-e2e.yml
+    permissions:
+      contents: read
+
+  # ---- build once, natively for the production machine (ARM), and sign what was built ----
+  build:
+    name: build · attest (ARM)
+    needs: [core, web, kit, e2e]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write        # push the images
+      id-token: write        # the Sigstore signing identity of this workflow
+      attestations: write    # store the build attestation
+    outputs:
+      core_image: ${{ steps.refs.outputs.core }}
+      web_image: ${{ steps.refs.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Image names
+        id: names
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tagged with the commit for people to find; the machine never trusts the tag - it uses and verifies the DIGEST.
+      - name: Build and push the backend
+        id: core
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: core
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.names.outputs.prefix }}-core:sha-${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=core
+
+      - name: Build and push the web app
+        id: web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: web
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.names.outputs.prefix }}-web:sha-${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      # The signed statement "this digest was built by this workflow, from this commit, on this ref" (SLSA provenance), stored
+      # beside the image in the registry. deploy/pull.sh refuses any image without it.
+      - name: Attest the backend
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.names.outputs.prefix }}-core
+          subject-digest: ${{ steps.core.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest the web app
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.names.outputs.prefix }}-web
+          subject-digest: ${{ steps.web.outputs.digest }}
+          push-to-registry: true
+
+      - name: The exact images this run produced
+        id: refs
+        env:
+          PREFIX: ${{ steps.names.outputs.prefix }}
+          CORE_DIGEST: ${{ steps.core.outputs.digest }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+        run: |
+          {
+            echo "core=$PREFIX-core@$CORE_DIGEST"
+            echo "web=$PREFIX-web@$WEB_DIGEST"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Images"
+            echo "- \`$PREFIX-core@$CORE_DIGEST\`"
+            echo "- \`$PREFIX-web@$WEB_DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---- the exact digests, looked at before anything reaches the production machine ----
+  scan:
+    name: scan · vulnerabilities
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CORE_IMAGE: ${{ needs.build.outputs.core_image }}
+      WEB_IMAGE: ${{ needs.build.outputs.web_image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails on any HIGH or CRITICAL vulnerability that has a fix available, in the operating-system packages or in the libraries
+      # of the image. An accepted one is listed with a reason and an expiry date in .github/trivy.ignore.
+      - name: Scan both images
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for ref in "$CORE_IMAGE" "$WEB_IMAGE"; do
+            echo "::group::trivy $ref"
+            docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$PWD/.github/trivy.ignore:/trivy.ignore:ro" \
+              ghcr.io/aquasecurity/trivy:0.76.0 image --platform linux/arm64 --severity HIGH,CRITICAL --ignore-unfixed \
+              --ignorefile /trivy.ignore --exit-code 1 --no-progress "$ref"
+            echo "::endgroup::"
+          done
+
+  # ---- the production boot check, on the exact digests, on the architecture they will run on ----
+  prove:
+    name: prove · boot check (ARM)
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CORE_IMAGE: ${{ needs.build.outputs.core_image }}
+      WEB_IMAGE: ${{ needs.build.outputs.web_image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Throw-away database and secrets, own project name, no host ports: environment wiring, sign-in, rate limit, docs off,
+      # headers, the root/application separation, backup and restore.
+      - name: Start the images the way production does and check them
+        run: BOOT_NO_BUILD=1 deploy/ci-boot-check.sh
 
   # ---- the release: on the production machine, via the self-hosted runner labelled oakebase-prod ----
-  # ~/oakebase on that machine is a clone of this repository, always at the commit that is RUNNING. Its env/ folder (the
-  # environment, copied there with `make sync-env`) and backups/ are gitignored, so updating the clone never touches them.
+  # ~/oakebase on that machine is a clone of this repository, always at the commit that is RUNNING: it holds the compose file and the
+  # scripts of that commit. Its env/ folder (the environment, copied there with `make sync-env`) and backups/ are gitignored, so
+  # updating the clone never touches them.
   release:
-    name: update · build · prove · release
-    needs: [core, web, kit, e2e]
+    name: verify · pull · release
+    needs: [build, scan, prove]
     runs-on: [self-hosted, oakebase-prod]
-    timeout-minutes: 60
+    timeout-minutes: 30
     environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Update ~/oakebase to this commit
         env:
@@ -67,30 +232,53 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "the checkout is not at $SHA" >&2; exit 1; }
           git log -1 --format='the checkout is now at %h  %s'
 
-      # Built natively for this machine's architecture, once; the tag is the commit, so the proof below and the release
-      # after it use these very images.
-      - name: Build the images
-        run: cd "$HOME/oakebase" && deploy/build.sh
+      # Fails closed: an image that was not built by THIS workflow, from THIS commit, on main - or whose digest the attestation does
+      # not cover - is never pulled and never started. The credential used for the pull exists only for this step.
+      - name: Verify and pull the exact images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          COMMIT: ${{ github.sha }}
+          CORE_IMAGE: ${{ needs.build.outputs.core_image }}
+          WEB_IMAGE: ${{ needs.build.outputs.web_image }}
+        run: |
+          cd "$HOME/oakebase"
+          deploy/install-tools.sh
+          deploy/pull.sh
 
-      # The production images, started together as production would start them (throwaway database and secrets, own
-      # project name, no host ports): environment wiring, sign-in, rate limit, docs off, headers, backup and restore.
-      - name: Prove the images
-        run: cd "$HOME/oakebase" && BOOT_NO_BUILD=1 TAG="$(git rev-parse HEAD)" deploy/ci-boot-check.sh
-
-      # Backup -> start -> smoke test from outside -> back to the previous build if it fails (deploy/release.sh).
+      # Backup -> start -> smoke test from outside -> back to the previous release if it fails (deploy/release.sh).
       - name: Release
         run: cd "$HOME/oakebase" && deploy/release.sh
 
-      # So that the folder always shows the version that is running: if anything above failed, the previous build is still
+      # So that the folder always shows the version that is running: if anything above failed, the previous release is still
       # the one serving (release.sh puts it back), and the folder goes back to its commit.
       - name: Keep ~/oakebase on the running version
         if: failure()
         run: |
           cd "$HOME/oakebase"
-          running="$(cat deploy/.deployed 2>/dev/null || true)"
+          running="$(grep '^COMMIT=' deploy/.release/current.env 2>/dev/null | cut -d= -f2 || true)"
           if [ -n "$running" ] && git cat-file -e "$running^{commit}" 2>/dev/null; then
             git checkout --quiet --force --detach "$running"
             git log -1 --format='the checkout is back on the running version %h  %s'
           else
             echo "nothing has been released from this machine yet; the checkout stays on the failed commit"
           fi
+
+  # ---- a mark in the history: the commit that went live ----
+  record:
+    name: record · tag the release
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write        # the only job that can write to the repository: it creates one tag
+    steps:
+      - name: Tag the commit prod/<date>-<time>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="prod/$(date -u +%Y%m%d-%H%M)"
+          gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$tag" -f "sha=$SHA" --silent
+          echo "tagged $SHA as $tag"

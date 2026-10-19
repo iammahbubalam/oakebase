@@ -1,0 +1,116 @@
+# Plan 37 - Production-grade CI/CD and deployment (replaces the build-on-the-server design of plans 35/36)
+
+Status: **approved by the owner 2026-10-19** (decisions in section 3); built phase by phase - see the "Build notes" at the end and `docs/core/PROGRESS.md`. Plans 35 and 36 stay as history; their build-on-the-server layout is superseded by this plan.
+
+## Context
+
+The owner wants a "Google-grade", clean, secure deployment: push to `main` -> tested -> built once -> the same artifact runs on the server behind a Cloudflare Tunnel; no messy files. Today the pipeline builds the images **on the production machine** and the first release has not happened yet (the last run stopped at a red web gate, so nothing was deployed). The audit below found one blocker, several supply-chain and runtime-hardening gaps, and a few cleanliness issues. Decisions the owner already made are in section 3.
+
+## 1. Audit findings (all measured; severity = what it risks if left)
+
+| # | Area | Finding (evidence) | Sev | Fixed in |
+|---|---|---|---|---|
+| 1 | CI health | The web gate failed on the last run: `web/src/data/query/cursor-list.test.tsx > useCursorList > loads more until the end` (expected `[a1,a2,b1,b2,c1]`, got `[a1,a2]`) - a timing-sensitive test. A flaky gate blocks (correctly) every deploy. | **High, blocker** | P0 |
+| 2 | Artifact | The production machine **builds** the images (ARM). Not "build once, promote the same artifact", loads a shared host, and no image is ever scanned, signed or attested. GitHub now offers free-tier ARM runners for private repos (`ubuntu-24.04-arm`, 2 vCPU) - so the build can move to GitHub. | **High** | P1 |
+| 3 | Supply chain | Base images float (`eclipse-temurin:25-jdk/jre`, `node:24-alpine`, `postgres:18`); no OS-level CVE scan of images (only a Maven runtime SBOM scan + `pnpm audit`); no SBOM, provenance or signature. | **High** | P1, P2 |
+| 4 | Workflows | Actions pinned by **mutable tags** (`@v4`, `@v5`; one `checkout@v4` among `@v5`); repo setting `sha_pinning_required=false`, `allowed_actions=all`; **4 of 5 workflows declare no `permissions:`** (they rely on the repo default `read`); no static analysis of workflows; **Dependabot alerts disabled**, Dependabot updates cover only `maven` + `github-actions` (not `docker`, not `npm`/pnpm). | **High** | P0, P2 |
+| 5 | Runner | A self-hosted runner as `deploy` (docker group = root-equivalent) on a shared host where two other users also have docker access. Rootless Docker is not possible without sudo (`newuidmap`, `slirp4netns`/`pasta` missing; AppArmor restricts unprivileged user namespaces). | Med | **accepted risk** |
+| 6 | Secrets | Secrets reach containers as environment variables (visible in `docker inspect`). | Med | P0 (rotate), P3 |
+| 7 | Containers | No `read_only`, `cap_drop`, `no-new-privileges`, `pids_limit`; **one flat network**: the web app and the tunnel can reach the database port. | Med | P3 |
+| 8 | Database | Default Postgres settings under a 4 GB limit (`shared_buffers` 128 MB); backups **not scheduled**, not encrypted, not off-site, restore never drilled automatically. | Med | P3, P4 |
+| 9 | Observability | No uptime monitor, no alerting, no dead-man's switch for backups; the host has no monitoring stack. | Med | P5 |
+| 10 | Edge | The public hostname has no DNS record yet; HTTPS/HSTS depend on Cloudflare toggles not yet set; the app itself sends no HSTS (defence in depth); no WAF/rate-limit rules at the edge. | Med | P0, P5 |
+| 11 | Hygiene | Two compose files (root `docker-compose.yml` = dev, `deploy/docker-compose.yml` = prod); a flat `deploy/` of 12 scripts; `core/` has **no `.dockerignore`** (the build context includes `target/`); ops knowledge split across plan 35, plan 36 and the README. | Low | P2, P6 |
+| 12 | Governance | Free plan: no branch protection, rulesets, required reviews or secret scanning - a push to `main` deploys if the gates pass. | Info | **accepted**, compensated in P2 |
+
+**What is already good and stays:** per-address login rate limit (proven through the real stack), actuator and API docs not public, the BFF forwards only `/api/v1/**` (never auth paths), non-root app containers, CSP and security headers, forward-only migrations frozen by a test, a non-superuser database role proven under `V1`-`V19`, backup before every release, a rehearsed rollback, the production boot check, host log rotation (10 MB x 3).
+
+## 2. Target design
+
+```
+ git push main
+   |
+   v
+ GATES (GitHub x86 runners, parallel):  backend | web | e2e | dependency scan | deploy-kit lint (actionlint, zizmor, shellcheck)
+   |  all green
+   v
+ BUILD  (GitHub ARM runner, native)    build core + web  ->  push ghcr.io/agnoslimited/oakebase-{core,web}@sha256:...
+   |                                    + SBOM + provenance attestation (Sigstore keyless, GitHub OIDC)
+   v
+ SCAN   Trivy on the exact digests: fail on HIGH/CRITICAL with a fix available
+   |
+   v
+ PROVE  (ARM runner)  boot check on the exact digests (deploy/ci-boot-check.sh, reused)
+   |
+   v
+ DEPLOY (self-hosted runner on prod, outbound only)
+        1 Update   ~/oakebase -> this commit (compose + scripts; short-lived token, nothing stored)      [existing]
+        2 Verify   attestation of both digests against this repo's workflow identity  (fail closed)
+        3 Pull     by digest (job token, read-only)
+        4 Release  backup -> start -> smoke test the public address -> previous digests on failure       [existing release.sh, digest-based]
+        5 Record   tag the commit prod-YYYYMMDD-HHMM; GitHub Deployment status
+```
+
+Immutable artifacts, deployed **by digest**; the folder `~/oakebase` still always shows the running commit; no builds and no source compilation on the production machine; no secrets in GitHub.
+
+## 3. Decisions (made by the owner, 2026-10-19)
+
+1. **Option A**: build in GitHub, pull on the server. 2. **Stay on the free GitHub plan**: compensating controls only (P2). 3. **Shared-host isolation accepted** (two other users are trusted). 4. **Secrets: keep `make sync-env`** (plain files, mode 600), but mounted as files, not env vars (P3). 5. **RPO 24 h**: nightly encrypted dump + one before every release, off-site.
+
+## 4. Phases (each is one reviewable slice; I stop for approval after each)
+
+**P0 - Unblock and switch on the basics (small).** Fix the flaky `cursor-list.test.tsx` (frontend session via a board thread; root-cause the missing `await`/timer, no blind retry). You: create the Cloudflare public hostname `erp.example.com -> http://web:3000`, Always Use HTTPS + HSTS; **rotate the tunnel token** and `make sync-env`; enable **Dependabot alerts and security updates** in the repo settings (free).
+
+**P1 - The artifact pipeline.** Files: `.github/workflows/release.yml` (new jobs `build` on `ubuntu-24.04-arm` with `docker/build-push-action` + buildx GHA cache + `provenance`/`sbom`, `attest`, `scan`, `prove`; `deploy` on the self-hosted runner), `deploy/docker-compose.yml` (`image: ${CORE_IMAGE}` / `${WEB_IMAGE}`, digests, local-build fallback for dev), `deploy/release.sh` (digest state `.release` = current + previous; rollback by digest; reuse the existing rollback, backup, smoke logic), new `deploy/pull.sh` (verify + pull; replaces `build.sh`), `deploy/ci-boot-check.sh` (accept image references), `Makefile` (`make release` = pull + release). On the server install `cosign` or `gh` as a user-level binary (no sudo) to verify attestations. Registry: GHCR, private, `packages: write` only on the build job; the server pulls with the job's own token (no stored credential); a weekly cleanup keeps the newest 10 versions (the free storage allowance is unconfirmed - check the billing page).
+
+**P2 - Pipeline hygiene (supply chain).** Pin every action to a full commit SHA with a version comment (Dependabot keeps them current) then switch the repo to `sha_pinning_required` and `allowed_actions: selected`; explicit minimal `permissions:` on every workflow and job (`id-token`/`attestations` only on the attest step); `timeout-minutes` and `concurrency` everywhere; a lint job (`actionlint`, `zizmor`, `shellcheck`); Dependabot adds `docker` (core, web, deploy) and `npm` (web); base images pinned by digest; `core/.dockerignore`; BuildKit cache mounts for Maven/pnpm; `HEALTHCHECK` in `core/Dockerfile`. Compensating controls for the free plan, written in the runbook: 2FA/passkey on the owner account, signed commits, deploy only from `main`, the `production` environment restricted to `main`, the runner label used only by `release.yml`.
+
+**P3 - Runtime hardening.** Compose: `read_only: true` with tmpfs for `/tmp` (and the minimum writable paths for Postgres and Next.js), `cap_drop: [ALL]` (add back only what an entrypoint needs), `security_opt: no-new-privileges`, `pids_limit`, explicit `logging` limits, `stop_grace_period`; **three networks**: `data` (internal: db, backend), `app` (internal: backend, web, cloudflared), `egress` (cloudflared only) - so only the tunnel has internet and nothing but the backend can reach the database; Postgres tuned for the 4 GB limit (`shared_buffers`, `effective_cache_size`, `work_mem`, `max_connections` sized to the pool, slow-query log). **Secrets as files**: compose `secrets:` from `env/secrets/` (mode 600), read by Spring through `spring.config.import=configtree:`, by Postgres through `POSTGRES_PASSWORD_FILE`, and by the web app's server config; the env-var path stays as a fallback; a small `core` and `web` change with tests (frontend owns `web/`: board thread). Extend `ci-boot-check.sh`: no secret in `docker inspect` output, read-only root filesystems, the database unreachable from the web container, capabilities dropped.
+
+**P4 - Data protection.** Nightly backup at 02:30 by a `systemd --user` timer (not crontab) plus the existing one before each release; dumps encrypted with `age` (public key in the repo, private key kept offline by the owner) and copied off the machine with `rclone` (target to be chosen at that slice: cloud bucket or a second disk - the machine has neither today); retention 14 daily + 8 weekly; a dead-man's-switch ping (healthchecks.io) after every successful backup; a monthly automated `restore-check` timer with its own ping; documented **RPO 24 h / RTO 4 h** and one rehearsed rebuild on a scratch host (the tunnel reconnects from any host with the same token, DNS does not change). Point-in-time recovery (WAL archiving) is deliberately out of scope.
+
+**P5 - Observability and the edge.** An external uptime monitor on `/login` with a keyword check and email alert; GitHub failure emails for the pipeline; Cloudflare: managed WAF rules, a rate-limit rule on the login and write paths, minimum TLS 1.2, HSTS; Cloudflare Access (email gate for staff) offered as an option, not assumed; an HSTS header from the web app itself (`web/next.config.ts`, board thread); a one-page SLO (99.5 % monthly availability, the error budget), and runbooks: deploy, rollback, restore, rotate each secret, tunnel down, disk full.
+
+**P6 - Repository and documentation hygiene.** `deploy/` becomes `deploy/{compose.yml, bin/, ci/, postgres/, README.md}` (operator scripts in `bin/`, pipeline-only scripts in `ci/`); the dev compose file moves from the root to `docker/compose.dev.yml` (update `Makefile` and `scripts/stack.sh`); one authoritative `docs/ops/DEPLOYMENT.md` plus an ADR replace the scattered plan 35/36/README text; plans 35 and 36 marked superseded; PROGRESS entry; no generated or machine-specific file tracked (checked: none today).
+
+## 5. Accepted risks (explicit, from the owner's answers)
+
+Other docker-group users on the server can read Oakebase's runtime secrets; a push to `main` deploys if the gates pass (no required review on the free plan); a single host is a single point of failure; up to 24 h of data lost in a disk disaster; secrets are plain files (mode 600) and must be rotated on any leak; ARM builds on a 2-vCPU runner are slower than the server's 20 cores (the cache offsets most of it).
+
+## 6. Out of scope
+
+WAL archiving / PITR; SOPS+age; rootless Docker or a dedicated host; high availability; distroless images; Kubernetes; anything in application behaviour.
+
+## 7. Verification (acceptance, per phase and end to end)
+
+- **P0:** the web gate is green on three consecutive runs; `getent hosts erp.example.com` resolves; `smoke.sh` passes through the tunnel.
+- **P1:** a push produces one run whose logs show: gates -> build -> scan -> prove -> deploy; the server runs the **digest** the build job printed (`docker inspect`), no `docker build` appears in the deploy job, `~/oakebase` is at the pushed commit. **Failure drills:** (a) an image whose attestation is missing or from another workflow is **refused**; (b) a commit that stops the backend starting is rolled back by digest, the previous version keeps serving, the folder returns to the running commit; (c) a high-severity base-image CVE fails the scan before anything is pushed to the server.
+- **P2:** `actionlint`/`zizmor`/`shellcheck` clean; every `uses:` is a 40-character SHA; the repo setting `sha_pinning_required` is on and the pipeline still passes; Dependabot opens PRs for `docker` and `npm`.
+- **P3:** the extended boot check passes (no secret in `docker inspect`, read-only filesystems, database unreachable from web, capabilities dropped); `load` baseline (`make load`) not worse than `docs/core/PERFORMANCE.md`.
+- **P4:** a backup appears on the off-site target, is decrypted with the offline key and restores (`restore-check.sh`); the dead-man's-switch alerts when a backup is skipped on purpose; the scratch-host rebuild drill is timed.
+- **P5:** stopping the web container raises an alert within the monitor's interval.
+- **P6:** a fresh clone builds and deploys using only `docs/ops/DEPLOYMENT.md`.
+
+## 8. Reuse (nothing rewritten that already works)
+
+`deploy/ci-boot-check.sh` (19 checks, now also run against the exact digests), `deploy/release.sh` (backup -> start -> smoke -> rollback, moved to digests), `deploy/lib.sh`, `deploy/backup.sh`, `deploy/restore-check.sh`, `deploy/smoke.sh`, `deploy/psql.sh`, `deploy/postgres/init-app-role.sh`, `.github/actionlint.yaml`, the existing gate workflows (`core.yml`, `web.yml`, `web-e2e.yml`, `deploy-checks.yml`) called by `release.yml`.
+
+## 9. Order and size
+
+P0 (hours) -> P1 (1-1.5 days) -> P2 (0.5 day) -> P3 (1 day) -> P4 (0.5-1 day) -> P5 (0.5 day) -> P6 (0.5 day). P0 and P1 give the first real, artifact-based deploy; the rest raise the bar without blocking it.
+
+## Build notes
+
+(Appended as each phase is built: what differed from the plan, what was measured.)
+
+### P0 (2026-10-19) - done except the owner's two actions
+- The flaky test is diagnosed and handed to the frontend (thread **B-016**): `useCursorList` test asserts after `await act(...)` but TanStack Query hands data to React through its own notify batching, which `act` does not wait for; fix = `waitFor` on the outcome, no blind retry.
+- **Dependabot alerts and security updates switched on** (repo settings, free); 0 open alerts at the time.
+- **Still the owner's:** the Cloudflare public hostname (no DNS record at the last check), Always Use HTTPS + HSTS, and rotating the tunnel token.
+
+### P1 (2026-10-19) - the artifact pipeline, built; the GitHub side can only be proved by the first real run
+- **New/changed:** `.github/workflows/release.yml` (gates -> `build` on `ubuntu-24.04-arm` with buildx cache, SBOM, `provenance: mode=max` and a signed **attestation** via `actions/attest-build-provenance` -> `scan` (Trivy `0.76.0`, HIGH/CRITICAL with a fix fails; `.github/trivy.ignore` empty, expiry-dated entries only) -> `prove` (boot check on the exact digests, ARM) -> `release` on the server runner -> `record` tags `prod/<date>-<time>` with the only `contents: write` token in the workflow); every new action is pinned to a commit SHA; `permissions: {}` at the top and per-job grants.
+- `deploy/pull.sh` (resolve digests from the commit's tag or take them from the pipeline; **verify** with `gh attestation verify --repo --signer-workflow .../release.yml --source-ref refs/heads/main --source-digest <commit> --bundle-from-oci`; pull by digest; private `DOCKER_CONFIG` so the shared machine's `~/.docker` is never touched; foreign or malformed references refused first), `deploy/install-tools.sh` (the GitHub CLI, version and SHA-256 pinned, no sudo), `deploy/release.sh` (state in `deploy/.release/{current,previous,candidate}.env`; rollback by digest; images of other releases deleted), `deploy/deploy.sh <commit>` (by hand, any past commit), compose `image: ${CORE_IMAGE:-oakebase-core:local}`; `deploy/build.sh` removed.
+- **Rehearsed locally with a throw-away registry and a stand-in `gh`:** verification failing -> nothing pulled, no candidate, exit 1; a foreign registry or a short digest refused before anything else; verification passing + digests resolved from `sha-<commit>` tags; first release; a broken release -> backup -> rollback to the previous **digest** (the running container's image checked); a good release -> previous = the old commit, other images deleted. The boot check still passes through its local-build path (19 checks).
+- **Not provable here (first real run will):** the ARM runner build, the Sigstore attestation for a private repo, `gh attestation verify --bundle-from-oci` against GHCR, the Trivy scan of the real images, the GHCR pull from the server. If a step fails, the job goes red and nothing is deployed (fail closed).
+- **Corrected while writing:** the boot check has 19 checks, not the 21 I wrote in plans 35/36 and PROGRESS.

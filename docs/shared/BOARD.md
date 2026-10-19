@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [B-016](threads/B-016-flaky-cursor-list-test-blocks-releases.md) | `web/src/data/query/cursor-list.test.tsx` is timing-sensitive and failed the web gate of the last release run, which skips the release: wait for the outcome (`waitFor`) instead of assuming the render has flushed | backend → frontend | BUG | OPEN | 2026-10-19 |
 | [B-015](threads/B-015-ci-and-image-blockers-in-web.md) | Two faults in `web/` keep CI red and the production web image from building: `new-object --check` runs `tsc` without `next typegen`; `web/Dockerfile` does not copy `pnpm-workspace.yaml` | backend → frontend | BUG | ANSWERED | 2026-10-19 |
 | [B-014](threads/B-014-find-by-number-and-base-unit.md) | Core plan 34 — `q` (document number) on the nine document lists, `customerId` on sales orders, `supplierId` on purchase orders; `baseUomId` / `baseUomCode` on every quantity line and on stock balance and movement rows | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
 | [B-013](threads/B-013-pre-release-fixes.md) | Core plan 33 — password policy (`IDENTITY.PASSWORD_TOO_WEAK`, min 8), `createdBy` on journal entries and nine documents, API docs only in the `dev` profile, F-013 fixed, migrations frozen | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
@@ -46,4 +47,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-015` · `B-015` · `O-002`
+`F-015` · `B-017` · `O-002`

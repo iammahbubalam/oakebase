@@ -1,5 +1,7 @@
 # Plan 35 - CI that is green, and a push-to-production pipeline for the home computer behind a Cloudflare Tunnel
 
+> **Superseded in part by plan 37 (2026-10-19):** the images are built in GitHub and deployed by digest; the server no longer builds.
+
 > **Layout superseded by plan 36 (2026-10-19, proposed):** the server becomes one clone of the repo with `env/` files; the gates, boot check, tunnel, backup, smoke test and rollback described here stay.
 
 Status: **proposed 2026-10-19, revised the same day after inspecting the target machine - stop for the owner's "go"** (project rule: plan before code). Origin: the owner's question "is production deployment ready", then "check the CI, I will push, it will build, then deploy to a separate computer exposed with a Cloudflare tunnel".

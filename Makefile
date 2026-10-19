@@ -269,8 +269,8 @@ sync-env: ## Copy the PRODUCTION env files (env/{backend,web,postgres,tunnel}.pr
 	@echo "synced to $(DEPLOY_HOST):$(DEPLOY_PATH)/env/  (the dev env files and credentials.txt are never copied; nothing on the server is deleted)"
 	@echo "a changed value takes effect at the next release: push, or  ssh $(DEPLOY_HOST) 'cd $(DEPLOY_PATH) && make release'"
 
-release: ## On the SERVER: build, prove and release the checked-out commit by hand (the workflow does the same on a push)
-	@deploy/deploy.sh
+release: ## On the SERVER: verify, pull, prove and release the images of a commit by hand: make release COMMIT=<full sha> (the workflow does the same on a push)
+	@deploy/deploy.sh $(COMMIT)
 
 deploy-psql: ## On the SERVER: a psql shell in the production database (deploy/psql.sh; 'root' as an argument for the database root)
 	@deploy/psql.sh $(ARGS)

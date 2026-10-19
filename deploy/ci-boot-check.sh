@@ -3,8 +3,10 @@
 # defines them, and prove they work together. Throwaway secrets, its own project name, no host ports, torn down at the end.
 # It never touches a running Oakebase: nothing here shares a name, a network or a volume with one.
 #
-#   deploy/ci-boot-check.sh                 # build the images, then check
-#   BOOT_NO_BUILD=1 deploy/ci-boot-check.sh # check images that are already built (the release pipeline does this)
+#   deploy/ci-boot-check.sh                 # build the images from this checkout, then check (a developer, the deploy-kit gate)
+#   BOOT_NO_BUILD=1 CORE_IMAGE=<ref> WEB_IMAGE=<ref> deploy/ci-boot-check.sh
+#                                           # check images that already exist - by digest from the registry: what the release pipeline
+#                                           # does on the exact images it will deploy
 #
 # Exists because the configuration and the images were each "valid" while the whole did not start: the backend's health
 # probe called a command its image does not have (the web waited for ever), and the web image could not be built at all
@@ -18,14 +20,14 @@ net="${project}_private"
 curl_image="curlimages/curl:8.10.1"
 failed=0
 
-# Images are named oakebase-core:$TAG / oakebase-web:$TAG (see docker-compose.yml). Building here uses a throw-away tag that
-# is removed afterwards; BOOT_NO_BUILD=1 checks the images the release pipeline already built, whose tag it passes in TAG.
+# The images come from CORE_IMAGE / WEB_IMAGE (see docker-compose.yml). Building here tags them with a throw-away name that is
+# removed afterwards; BOOT_NO_BUILD=1 checks the images it is given, and removes nothing it did not make.
 if [ -n "${BOOT_NO_BUILD:-}" ]; then
-  : "${TAG:?BOOT_NO_BUILD=1 needs TAG=<the tag of the images already built>}"
+  : "${CORE_IMAGE:?BOOT_NO_BUILD=1 needs CORE_IMAGE=<image reference>}" "${WEB_IMAGE:?BOOT_NO_BUILD=1 needs WEB_IMAGE=<image reference>}"
 else
-  TAG="ci-$$"
+  CORE_IMAGE="oakebase-core:ci-$$"; WEB_IMAGE="oakebase-web:ci-$$"
 fi
-export TAG
+export CORE_IMAGE WEB_IMAGE
 
 # The environment the way it sits on a DEV machine, where the stack runs directly and every address is "localhost": the compose file
 # must override those (database at db:5432, backend at backend:8080, one trusted proxy hop ...), and this proves it does.
@@ -78,7 +80,7 @@ cleanup() {
     dc logs --tail 25 backend web 2>&1 | tail -50
   fi
   dc down -v --remove-orphans >/dev/null 2>&1 || true
-  [ -n "${BOOT_NO_BUILD:-}" ] || docker rmi "oakebase-core:$TAG" "oakebase-web:$TAG" >/dev/null 2>&1 || true
+  [ -n "${BOOT_NO_BUILD:-}" ] || docker rmi "$CORE_IMAGE" "$WEB_IMAGE" >/dev/null 2>&1 || true
   rm -rf "$work"
   exit $(( failed != 0 ? 1 : code ))
 }

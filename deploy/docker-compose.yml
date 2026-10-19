@@ -9,8 +9,10 @@
 # origin, one trusted proxy hop.
 #
 # The database, the backend and the web app publish nothing to the host: they live on the private network only.
-# Images are named oakebase-core:${TAG} and oakebase-web:${TAG}; the release pipeline builds them once per commit and
-# starts exactly those (TAG = the commit), so a rollback is starting the previous tag. TAG defaults to "local".
+# The images are NOT built here. The pipeline builds them once, in GitHub (ARM), pushes them to the registry, signs a build
+# attestation, scans and proves them; this machine pulls the exact digests, verifies the attestation (deploy/pull.sh) and starts
+# them (CORE_IMAGE / WEB_IMAGE = <registry>/oakebase-core@sha256:...). A rollback is starting the previous digests. Without those
+# variables (a developer building locally) the images are the local builds oakebase-core:local and oakebase-web:local.
 # The backend runs the `prod` profile: it has no defaults, a missing value stops the boot, and its API documentation is off.
 # Full runbook — deploy, update, roll back, back up, restore, monitor — in deploy/README.md.
 
@@ -47,7 +49,7 @@ services:
     networks: [private]
 
   backend:
-    image: oakebase-core:${TAG:-local}
+    image: ${CORE_IMAGE:-oakebase-core:local}
     build:
       context: ../core
     restart: unless-stopped
@@ -79,7 +81,7 @@ services:
     networks: [private]
 
   web:
-    image: oakebase-web:${TAG:-local}
+    image: ${WEB_IMAGE:-oakebase-web:local}
     build:
       context: ../web
     restart: unless-stopped

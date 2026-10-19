@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
-# Put the build of the checked-out commit into production on THIS machine, and put the previous build back if it does not
-# prove itself. This is the "Release" step of .github/workflows/release.yml; by hand: `deploy/release.sh` (after
-# `deploy/build.sh`), or all three stages in a row with `deploy/deploy.sh` / `make release`.
+# Put the release that deploy/pull.sh has verified and pulled into production on THIS machine, and put the previous one back if it
+# does not prove itself. This is the "Release" step of .github/workflows/release.yml; by hand: `deploy/deploy.sh <commit>`.
 #
-#   TAG=<commit>  defaults to the checked-out commit; the images oakebase-core:$TAG and oakebase-web:$TAG must exist here.
-#
-# Steps, in this order:
+# What runs is decided by DIGEST, never by tag: .release/candidate.env (written by pull.sh) names the images, .release/current.env
+# is what is running now, .release/previous.env what ran before. Steps, in this order:
 #   1. back up the database (first deploy: there is none yet)   - a failed backup stops the release before anything changes
-#   2. start the new images and wait until every container reports healthy
+#   2. start the candidate images and wait until every container reports healthy
 #   3. smoke-test the PUBLIC address, from outside, through the Cloudflare Tunnel - skipped only with SKIP_PUBLIC_SMOKE=1
-#   4. any failure after step 1: start the previous build again (CODE only - see "Rollback" below), exit 1
-#   5. success: remember the build in deploy/.deployed and delete all but the newest KEEP_IMAGES builds
+#   4. any failure after step 1: start the previous images again (CODE only - see "Rollback" below), exit 1
+#   5. success: the candidate becomes current, current becomes previous; images no release refers to any more are deleted
 #
 # Rollback restores the previous CODE. Migrations are forward-only and additive (docs/core/MIGRATIONS.md), so the previous code
 # runs on the newer schema. If a migration itself is the problem, restore the dump from step 1 (README, "Restore").
@@ -20,13 +18,16 @@ set -euo pipefail
 cd "$DEPLOY_DIR"
 LOG_TAG=release
 
-TAG="${TAG:-$(git -C "$REPO_DIR" rev-parse HEAD)}"
-DEPLOYED_FILE="${DEPLOYED_FILE:-$DEPLOY_DIR/.deployed}"
-KEEP_IMAGES="${KEEP_IMAGES:-5}"
-export TAG ENV_DIR
+[ -f "$RELEASE_DIR/candidate.env" ] || { echo "nothing to release: run deploy/pull.sh <commit> first" >&2; exit 1; }
+commit="$(release_value candidate COMMIT)"
+core_image="$(release_value candidate CORE_IMAGE)"
+web_image="$(release_value candidate WEB_IMAGE)"
+[ -n "$commit" ] && [ -n "$core_image" ] && [ -n "$web_image" ] || { echo "$RELEASE_DIR/candidate.env is incomplete" >&2; exit 1; }
+KEEP_OTHER_IMAGES="${KEEP_OTHER_IMAGES:-0}"
+export ENV_DIR
 
-for image in oakebase-core oakebase-web; do
-  docker image inspect "$image:$TAG" >/dev/null 2>&1 || { echo "image $image:$TAG does not exist on this machine - build it first (deploy/build.sh)" >&2; exit 1; }
+for ref in "$core_image" "$web_image"; do
+  docker image inspect "$ref" >/dev/null 2>&1 || { echo "image $ref is not on this machine - run deploy/pull.sh first" >&2; exit 1; }
 done
 
 # What a release cannot do without: refuse early, with the name of the missing setting, instead of a backend that never starts.
@@ -43,8 +44,10 @@ else
   [ -n "$(envval tunnel TUNNEL_TOKEN)" ] || { echo "TUNNEL_TOKEN is empty or missing in $ENV_DIR/tunnel.prod.env: the tunnel is the only way in (deploy/README.md)" >&2; exit 1; }
 fi
 
-previous="$(cat "$DEPLOYED_FILE" 2>/dev/null || true)"
-log "releasing $TAG (previous: ${previous:-none})"
+prev_commit="$(release_value current COMMIT)"
+prev_core="$(release_value current CORE_IMAGE)"
+prev_web="$(release_value current WEB_IMAGE)"
+log "releasing $commit (running now: ${prev_commit:-nothing})"
 
 # 1. back up what is running now. Nothing running = first deploy = nothing to lose.
 if dc ps --status running --services 2>/dev/null | grep -qx db; then
@@ -54,11 +57,11 @@ else
 fi
 
 # shellcheck disable=SC2086  # $services is deliberately split into words
-up() { TAG="$1" dc up -d --no-build --remove-orphans --wait --wait-timeout 300 $services; }
+up() { CORE_IMAGE="$1" WEB_IMAGE="$2" dc up -d --no-build --remove-orphans --wait --wait-timeout 300 $services; }
 
 # 2 + 3. start it, then look at it from the outside.
 proven() {
-  up "$TAG" || return 1
+  up "$core_image" "$web_image" || return 1
   if [ "${SKIP_PUBLIC_SMOKE:-}" = 1 ]; then
     log "public smoke test skipped (SKIP_PUBLIC_SMOKE=1)"
     return 0
@@ -74,24 +77,31 @@ proven() {
 }
 
 if proven; then
-  echo "$TAG" > "$DEPLOYED_FILE"
-  # 5. keep the newest builds (and the two that matter), delete the rest.
-  for image in oakebase-core oakebase-web; do
-    old_tags="$(docker images "$image" --format '{{.Tag}}' | grep -vx "$TAG" | grep -vx "${previous:-__none__}" | grep -vx local \
-      | tail -n +"$KEEP_IMAGES" || true)"
-    for old in $old_tags; do docker rmi "$image:$old" >/dev/null 2>&1 || true; done
+  # 5. the candidate is now what runs; what ran before is the rollback target.
+  umask 077
+  [ -f "$RELEASE_DIR/current.env" ] && cp "$RELEASE_DIR/current.env" "$RELEASE_DIR/previous.env"
+  { cat "$RELEASE_DIR/candidate.env"; echo "RELEASED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$RELEASE_DIR/current.env.new"
+  mv "$RELEASE_DIR/current.env.new" "$RELEASE_DIR/current.env"
+  rm -f "$RELEASE_DIR/candidate.env"
+  # Delete the images of every OTHER release of ours (older ones are pulled again if ever wanted: the registry keeps them).
+  keep=" $core_image $web_image $(release_value previous CORE_IMAGE) $(release_value previous WEB_IMAGE) "
+  for repo in "$REGISTRY_PREFIX-core" "$REGISTRY_PREFIX-web"; do
+    for ref in $(docker images "$repo" --digests --format '{{.Repository}}@{{.Digest}}' | grep -v '<none>' || true); do
+      case "$keep" in *" $ref "*) ;; *) [ "$KEEP_OTHER_IMAGES" = 1 ] || docker rmi "$ref" >/dev/null 2>&1 || true ;; esac
+    done
   done
-  log "released $TAG"
+  log "released $commit"
   exit 0
 fi
 
 # 4. it did not prove itself.
-log "FAILED: $TAG did not become healthy and reachable"
+log "FAILED: $commit did not become healthy and reachable"
 dc logs --tail 60 backend web 2>&1 | tail -90 || true
-if [ -n "$previous" ] && [ "$previous" != "$TAG" ] && docker image inspect "oakebase-core:$previous" >/dev/null 2>&1; then
-  log "rolling back to $previous (code only)"
-  if up "$previous"; then log "rolled back: $previous is serving again"; else log "ROLLBACK FAILED too - the site is down; see the logs above"; fi
+if [ -n "$prev_core" ] && [ -n "$prev_web" ] && [ "$prev_commit" != "$commit" ] \
+   && docker image inspect "$prev_core" >/dev/null 2>&1 && docker image inspect "$prev_web" >/dev/null 2>&1; then
+  log "rolling back to $prev_commit (code only)"
+  if up "$prev_core" "$prev_web"; then log "rolled back: $prev_commit is serving again"; else log "ROLLBACK FAILED too - the site is down; see the logs above"; fi
 else
-  log "nothing to roll back to (first deploy, or the previous build was removed)"
+  log "nothing to roll back to (first deploy, or the previous images were removed)"
 fi
 exit 1

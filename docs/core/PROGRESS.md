@@ -2525,10 +2525,20 @@ Owner's direction after the first real pipeline run: simpler, and the environmen
 
 - **First real run (commit `a5a202e`, 2026-10-19 08:37 UTC):** all six gates green for the first time (backend, dependency scan, web, deploy kit, boot check, end-to-end); on the server the **ARM64 images built and the boot check passed**; the Release step stopped on a stale `COMPOSE_PROFILES` check (nothing deployed).
 - **Built:** `~/oakebase` is a clone updated by the workflow's Update step (short-lived token, no stored credential) and put back on the running commit after a failure; four visible steps (Update, Build, Prove, Release); `env/{backend,web,postgres,tunnel}.prod.env` pushed with `make sync-env`; compose wires the topology over whatever the files say (his `localhost` dev-style files work unchanged); **the application now runs as a plain non-superuser Postgres role** (root in `postgres.prod.env`, role created at first start), migrations `V1`-`V19` proven under it; Caddy removed; `deploy/{lib,build,deploy,psql}.sh`, `make release|sync-env|deploy-psql`.
-- **Verified:** `ci-boot-check.sh` 21 checks on dev-style files; release rehearsal (first release, broken release -> backup -> rollback, good release, refusals); Update step against the real repository; tunnel container ready on the server's ARM64; actionlint clean.
+- **Verified:** `ci-boot-check.sh` 19 checks on dev-style files; release rehearsal (first release, broken release -> backup -> rollback, good release, refusals); Update step against the real repository; tunnel container ready on the server's ARM64; actionlint clean.
 - **Done on `prod`:** `~/oakebase/env/` populated (`make sync-env`), the old `deploy/.env` shredded, the runner online.
 - **Waiting for the owner:** the Cloudflare public hostname `erp.example.com` -> `http://web:3000` and Always Use HTTPS + HSTS (no DNS record existed at the last check), then the push. The production secrets are the dev machine's `*.prod.env` ones (owner's choice).
 - **Open:** off-site backup target; quick-sale tail latency (`docs/core/PERFORMANCE.md`).
+
+
+### 2026-10-19 - Plan 37: production-grade CI/CD (approved; P0 and P1 built; uncommitted at the time of writing)
+
+Owner asked for a "Google-grade", clean, secure pipeline after a read-only audit (12 findings, table in `docs/core/plans/37-production-grade-cicd.md`). Owner decisions: build in GitHub and pull on the server; stay on the free GitHub plan; accept the shared-host risk (two other users have docker access); keep `make sync-env`; RPO 24 h.
+
+- **Audit headline findings:** the last release run was stopped by a flaky web test (B-016); the server built the images itself (no promotion of one artifact, no scan, no signature); actions pinned by mutable tags, 4 of 5 workflows without `permissions:`, Dependabot alerts off and no `docker`/`npm` ecosystem; a flat container network and no hardening flags; backups not scheduled, not encrypted, not off-site; no monitoring.
+- **P0:** Dependabot alerts and security updates on (0 alerts); flaky test handed over as B-016. Owner still to do: Cloudflare hostname + HTTPS/HSTS toggles, rotate the tunnel token.
+- **P1 built:** images built once in GitHub (ARM), signed attestation, Trivy scan, boot check on the exact digests, the server verifies the attestation and pulls **by digest** (fail closed), rollback by digest; rehearsed locally end to end with a local registry (verify fail/pass, release, broken release -> rollback, good release). Details and what only the first real run can prove: plan 37, build notes.
+- **Next:** P2 (pin every action to a SHA, minimal permissions, workflow lint job, Dependabot for docker and npm, pinned base images, `core/.dockerignore`, Dockerfile healthcheck), then P3-P6 as planned.
 
 ---
 

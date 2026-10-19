@@ -15,6 +15,14 @@
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
+# Where the images live (<prefix>-core, <prefix>-web) and who must have signed them. The repository is derived from the prefix
+# (ghcr.io/<owner>/<repo>); both can be overridden (a rehearsal against a local registry does).
+REGISTRY_PREFIX="${REGISTRY_PREFIX:-ghcr.io/agnoslimited/oakebase}"
+ATTEST_REPO="${ATTEST_REPO:-${REGISTRY_PREFIX#*/}}"
+# What is running (current.env), what ran before (previous.env), and what has been pulled and verified but not started yet
+# (candidate.env): COMMIT=, CORE_IMAGE=, WEB_IMAGE= - the images by DIGEST. Local state, gitignored.
+RELEASE_DIR="${RELEASE_DIR:-$DEPLOY_DIR/.release}"
+
 export ENV_DIR="${ENV_DIR:-$REPO_DIR/env}"
 BACKUP_DIR="${BACKUP_DIR:-$REPO_DIR/backups}"
 
@@ -36,6 +44,9 @@ dc() {
     --env-file "$ENV_DIR/backend.prod.env" --env-file "$ENV_DIR/web.prod.env" \
     --env-file "$ENV_DIR/postgres.prod.env" --env-file "$ENV_DIR/tunnel.prod.env" "$@"
 }
+
+# release_value <current|previous|candidate> <KEY>  - from RELEASE_DIR/<name>.env, empty when the file or key is absent.
+release_value() { [ -f "$RELEASE_DIR/$1.env" ] && { grep -E "^$2=" "$RELEASE_DIR/$1.env" || true; } | tail -1 | cut -d= -f2- || true; }
 
 # envval <backend|web|postgres|tunnel> <KEY>  - the value, or empty when absent (an absent optional setting is not an error).
 envval() { { grep -E "^$2=" "$ENV_DIR/$1.prod.env" || true; } | tail -1 | cut -d= -f2-; }
