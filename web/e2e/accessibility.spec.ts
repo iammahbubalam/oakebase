@@ -143,6 +143,8 @@ test("a whole order is entered with the keyboard alone: focus is always visible 
   await customer.focus();
   await focusIsVisible();
   await page.keyboard.type("Seagull");
+  // The list is the server's answer to what was typed (after a short pause): ArrowDown has nothing to move through until it is there.
+  await expect(page.getByRole("option", { name: /Seagull Hotel/ })).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter"); // picks the suggestion; does not submit
   await expect(customer).toHaveValue(/Seagull Hotel \(/);

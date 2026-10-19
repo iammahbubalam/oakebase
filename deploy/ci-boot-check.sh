@@ -27,21 +27,41 @@ else
 fi
 export TAG
 
+# The environment the way it sits on a DEV machine, where the stack runs directly and every address is "localhost": the compose file
+# must override those (database at db:5432, backend at backend:8080, one trusted proxy hop ...), and this proves it does.
+# The database ROOT (postgres.prod.env) is a separate superuser; the application's own role is created at the database's first start.
 umask 077
-{
-  echo "SITE_ADDRESS=ci.example.test"
-  echo "POSTGRES_USER=oakebase"
-  echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
-  echo "POSTGRES_DB=oakebase"
-  echo "JWT_PRIVATE_KEY=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null | awk '{ printf "%s\\n", $0 }')"
-  echo "BOOTSTRAP_ADMIN_USERNAME=admin"
-  echo "BOOTSTRAP_ADMIN_PASSWORD=Boot-$(openssl rand -hex 8)"
-} > "$work/ci.env"
-admin_password="$(grep '^BOOTSTRAP_ADMIN_PASSWORD=' "$work/ci.env" | cut -d= -f2)"
+mkdir -p "$work/env"
+app_user="oakebase_prod"; root_user="postgres"
+root_password="$(openssl rand -hex 16)"; app_password="$(openssl rand -hex 16)"
+admin_password="Boot-$(openssl rand -hex 8)"
+cat > "$work/env/backend.prod.env" <<ENV
+SPRING_PROFILES_ACTIVE=prod
+SERVER_PORT=8081
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_DB=oakebase_prod
+POSTGRES_USER=$app_user
+POSTGRES_PASSWORD=$app_password
+DB_URL=jdbc:postgresql://localhost:5432/oakebase_prod
+DB_USERNAME=$app_user
+DB_PASSWORD=$app_password
+DB_POOL_SIZE=20
+JWT_PRIVATE_KEY=$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null | awk '{ printf "%s\\n", $0 }')
+JWT_ACCESS_TTL=PT15M
+JWT_REFRESH_TTL=P30D
+BOOTSTRAP_ADMIN_USERNAME=admin
+BOOTSTRAP_ADMIN_PASSWORD=$admin_password
+CORS_ORIGINS=http://localhost:3002
+ENV
+printf 'OAKEBASE_API_URL=http://localhost:8081\nWEB_PORT=3002\nCSP_MODE=enforce\nTRUST_PROXY=0\n' > "$work/env/web.prod.env"
+printf 'POSTGRES_ROOT_USER=%s\nPOSTGRES_ROOT_PASSWORD=%s\n' "$root_user" "$root_password" > "$work/env/postgres.prod.env"
+printf 'SITE_ADDRESS=ci.example.test\nTUNNEL_TOKEN=ci-not-a-real-token\n' > "$work/env/tunnel.prod.env"
 
 # The same scripts that run in production, pointed at this project and this scratch directory.
-export COMPOSE_PROJECT_NAME="$project" ENV_FILE="$work/ci.env" BACKUP_DIR="$work/backups"
-dc() { docker compose -f docker-compose.yml --env-file "$work/ci.env" "$@"; }
+export COMPOSE_PROJECT_NAME="$project" ENV_DIR="$work/env" BACKUP_DIR="$work/backups"
+# shellcheck source=lib.sh
+. ./lib.sh   # dc() and the rest
 c() { docker run --rm --network "$net" "$curl_image" -s "$@"; }
 
 ok()    { printf '  ok    %s\n' "$1"; }
@@ -53,7 +73,9 @@ cleanup() {
   if [ "$failed" != 0 ] || [ "$code" != 0 ]; then
     echo "---- container status and the last log lines (for the failed run) ----"
     dc ps -a 2>&1 | tail -8
-    dc logs --tail 40 backend web 2>&1 | tail -80
+    # The cause first (a stack trace's tail says nothing), then the last lines of each service.
+    dc logs backend 2>&1 | grep -E "APPLICATION FAILED|Description:|Action:|Caused by:|Reason:" | sort -u | head -8
+    dc logs --tail 25 backend web 2>&1 | tail -50
   fi
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   [ -n "${BOOT_NO_BUILD:-}" ] || docker rmi "oakebase-core:$TAG" "oakebase-web:$TAG" >/dev/null 2>&1 || true
@@ -70,6 +92,40 @@ if ! dc up -d $build_flag --wait --wait-timeout 300 db backend web; then
   exit 1
 fi
 ok "db, backend and web all became healthy"
+
+echo "== the environment files, written for a dev machine, are wired for Docker"
+cat > "$work/wiring.py" <<'PY'
+import json, sys
+cfg = json.load(sys.stdin)["services"]
+app_user, root_password, jwt_marker, site = sys.argv[1:5]
+env = lambda svc: {k: str(v) for k, v in (cfg[svc].get("environment") or {}).items()}
+problems = []
+def need(cond, text):
+    if not cond: problems.append(text)
+need(env("web").get("TRUST_PROXY") == "1", "web TRUST_PROXY is not 1 (the file says 0)")
+need(env("web").get("OAKEBASE_API_URL") == "http://backend:8080", "web does not call the backend at backend:8080")
+need(env("backend").get("DB_URL", "").startswith("jdbc:postgresql://db:5432/"), "backend DB_URL is not db:5432")
+need(env("backend").get("SERVER_PORT") == "8080", "backend SERVER_PORT is not 8080")
+need(env("backend").get("CORS_ORIGINS") == "https://" + site, "backend CORS origin is not the public hostname")
+need(env("backend").get("DB_USERNAME") == app_user, "backend does not connect as the application role")
+for svc in cfg:
+    need(not cfg[svc].get("ports"), svc + " publishes a host port")
+    if svc != "backend": need(jwt_marker not in json.dumps(env(svc)), "the JWT key reached " + svc)
+    if svc != "db": need(root_password not in json.dumps(env(svc)), "the database root password reached " + svc)
+print("\n".join(problems))
+PY
+wiring_problems="$(dc config --format json | python3 "$work/wiring.py" "$app_user" "$root_password" "BEGIN PRIVATE KEY" "ci.example.test" 2>&1)"
+check "topology settings override the localhost values; the JWT key and the root password reach only their own container; nothing is published" '[ -z "$wiring_problems" ]'
+[ -z "$wiring_problems" ] || printf '        %s\n' "$wiring_problems"
+
+echo "== the database: root and application role are separate"
+root_psql() { local db="$1"; shift; dc exec -T db psql -U "$root_user" -d "$db" -At "$@" | tr -d '\r'; }
+q_super="select rolsuper or rolcreaterole or rolcreatedb from pg_roles where rolname = '$app_user'"
+q_owner="select pg_get_userbyid(datdba) from pg_database where datname = 'oakebase_prod'"
+q_schema="select count(*) from pg_namespace where nspname = 'accounting'"
+check "the application role is not a superuser (nor may it create roles or databases)" '[ "$(root_psql postgres -c "$q_super")" = f ]'
+check "the application role owns its database" '[ "$(root_psql postgres -c "$q_owner")" = "$app_user" ]'
+check "the schema was migrated by that role (the accounting schema exists)" '[ "$(root_psql oakebase_prod -c "$q_schema")" = 1 ]'
 
 echo "== the web app"
 headers="$(c -sSI http://web:3000/login | tr -d '\r')"
@@ -98,7 +154,7 @@ check "another address is unaffected" '[ "$(login 203.0.113.99 "$admin_password"
 check "inventing an extra hop does not dodge the limit" '[ "$(login "198.51.100.7, 203.0.113.10" wrong-password-123 nobody)" = 429 ]'
 
 echo "== backup and restore of this database"
-check "backup.sh writes a readable dump" 'ENV_FILE="$work/ci.env" ./backup.sh >/dev/null'
-check "restore-check.sh restores it and the books balance" 'ENV_FILE="$work/ci.env" ./restore-check.sh >/dev/null'
+check "backup.sh writes a readable dump" './backup.sh >/dev/null'
+check "restore-check.sh restores it (as the application role) and the books balance" './restore-check.sh >/dev/null'
 
 [ "$failed" = 0 ] && echo "production boot check passed" || { echo "PRODUCTION BOOT CHECK FAILED"; exit 1; }

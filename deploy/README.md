@@ -1,91 +1,99 @@
 # Running Oakebase in production
 
-One machine, containers on a private network (`docker-compose.yml`): the **web app**, the **backend**, **PostgreSQL**, and ONE door from the outside, chosen with `COMPOSE_PROFILES` in `deploy/.env`:
-
-- **`tunnel`** — a **Cloudflare Tunnel** container dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. For a machine without a public address (behind a home network, on a private VPN, on a shared host). **This is the setup in use** — see "Releases by pipeline" below.
-- **`caddy`** — Caddy listens on ports 80 and 443 and gets its own certificate. For a machine with a public address (the "First deploy" below).
+One machine. `~/oakebase` on it is **a clone of this repository, always at the commit that is running**. A push to `main` makes the GitHub runner on that machine update the clone, build, prove and release it. Containers on a private network: the **web app**, the **backend**, **PostgreSQL**, and a **Cloudflare Tunnel** container that dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. So the machine needs no public address and no open port (behind a home network, on a private VPN, on a shared host).
 
 The backend runs its `prod` profile — no defaults, a missing setting stops the boot, API documentation off.
 
+```
+~/oakebase/                  the repository, at the running commit
+  env/                       THE environment - gitignored, one set per machine, mode 600  (copied with `make sync-env`)
+    backend.prod.env           the application's database role, JWT key and lifetimes, bootstrap admin, pool size
+    web.prod.env               the web app's settings
+    postgres.prod.env          the database ROOT (superuser) - never used by the application
+    tunnel.prod.env            the public hostname and the tunnel token
+  deploy/                    compose file, release.sh, backup.sh ...   (part of the clone)
+  backups/                   database dumps (gitignored)
+```
+
 ## What you need
 
-- A Linux machine (2 CPU / 4 GB RAM is plenty for one business), Docker with the compose plugin, ports **80 and 443** open to the internet.
-- A **domain name** pointing at the machine (`erp.yourbusiness.com`). HTTPS is not optional: the browser only shares a phone's location (customer map pin) on a secure page, and sign-in cookies are secure-only.
+- A Linux machine (2 CPU / 4 GB RAM is plenty for one business) with Docker and the compose plugin. **No open port and no public address**: the machine only needs to reach the internet.
+- A **domain on Cloudflare** (a free account is enough) for the tunnel's public hostname (`erp.yourbusiness.com`). HTTPS is not optional: the browser only shares a phone's location (customer map pin) on a secure page, and sign-in cookies are secure-only; Cloudflare provides it.
 
-## Releases by pipeline (push to `main`) — the Cloudflare Tunnel setup
+## The environment (`env/`)
 
-`git push` to `main` runs `.github/workflows/release.yml`: the four gates (backend, web, deploy kit, end-to-end) on GitHub's runners, then a job on **this machine**, through a self-hosted runner that only dials out to GitHub (so the machine needs no public address, and GitHub needs no key into it). That job builds both images natively (tag = the commit), starts them in a throw-away project to prove them (`deploy/ci-boot-check.sh`), and then runs `deploy/release.sh`: **back up → start the new build → smoke-test the public address from outside → if anything fails, start the previous build again.** Nothing secret is in GitHub; everything secret is in `~/oakebase/deploy/.env` on the machine, which the pipeline never touches. A rollback restores the previous *code*; a migration is forward-only and additive (`docs/core/MIGRATIONS.md`), so the previous code runs on the newer schema. If a migration itself is the problem, restore the dump the release took first (below).
+The `env/*.env` files are **not in the repository** (they hold secrets); each machine has its own set. Dev and production are separate files: `*.dev.env` for `make dev`, `*.prod.env` for production. On your dev machine the `backend.prod.env` and `web.prod.env` files also serve `make prod`, where everything runs directly on `localhost`. **That is fine for the server too**: the compose file sets everything that depends on the Docker topology (the database at `db:5432`, the backend at `backend:8080`, the allowed browser origin, one trusted proxy hop) and wins over those `localhost` values, so the same file works in both places (`deploy/ci-boot-check.sh` proves it on every release).
 
-**One-time setup on the machine** (no `sudo` needed):
+| file | what is in it | read by |
+|---|---|---|
+| `backend.prod.env` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (the application's own role and database), `JWT_PRIVATE_KEY`, `JWT_*_TTL`, `BOOTSTRAP_ADMIN_*`, `DB_POOL_SIZE` | the backend (and the compose interpolation) |
+| `web.prod.env` | `CSP_MODE` and the like | the web app |
+| `postgres.prod.env` | `POSTGRES_ROOT_USER` (`postgres`), `POSTGRES_ROOT_PASSWORD` | the database container and the backup scripts only |
+| `tunnel.prod.env` | `SITE_ADDRESS`, `TUNNEL_TOKEN` | the tunnel container; the release's smoke test |
 
-1. `mkdir -p ~/oakebase/deploy && cp deploy/.env.example ~/oakebase/deploy/.env && chmod 600 ~/oakebase/deploy/.env`, then fill in every value (`make jwt-keygen` prints the signing-key line). `COMPOSE_PROFILES=tunnel`.
-2. **Cloudflare**: Zero Trust → Networks → Tunnels → create a tunnel for Oakebase → copy its token into `TUNNEL_TOKEN=` in that file (edit the file yourself; never paste the token into a chat or a ticket). Add a **public hostname** `erp.yourdomain` → service `http://web:3000`, and put the same hostname in `SITE_ADDRESS=`. For the zone turn on **Always Use HTTPS** and **HSTS** (the smoke test checks both from outside, so a forgotten toggle fails the release). Use a tunnel of its own, not one that serves something else.
-3. **The runner**: GitHub → the repository → Settings → Actions → Runners → New self-hosted runner (Linux, the machine's architecture). Follow its download and `./config.sh` commands in `~/oakebase-runner`, add the label **`oakebase-prod`**, and run it as a *user* service so it survives logout and reboot: `systemctl --user` (the account needs `loginctl enable-linger`; check with `loginctl show-user $USER | grep Linger`). The runner's account must be in the `docker` group, which is root-equivalent on that machine: keep the repository private and never let pull requests reach this runner (`release.yml` is triggered only by pushes to `main`).
-4. GitHub → Settings → Environments → create `production` (optional: add yourself as a required reviewer for an approve button before each release).
-5. First release: push to `main`, or Actions → release → Run workflow. For the very first one, nothing is running yet, so there is no backup to take; from then on every release takes one.
+**The database root and the application are different accounts.** The database container starts with the root (`postgres.prod.env`). The first time it starts on an empty volume, `deploy/postgres/init-app-role.sh` creates what the application connects as: a plain role (no superuser, no create-role, no create-database) that owns its own database — the same arrangement `make db-create` makes on a dev machine. The JWT key reaches only the backend container and the root password only the database container (checked on every release). To look inside the database: `make deploy-psql` (as the application) or `deploy/psql.sh root` (as the root, sparingly); the database publishes no port.
 
-**Rehearse a failure once** (before relying on the rollback): push a commit that makes the backend fail to start, watch the job go red and the site keep serving the previous build, then revert it.
+**Copy the production files to the server** from your dev machine: `make sync-env` (rsync over ssh; only the four `*.prod.env` files, never the dev files or `credentials.txt`; nothing on the server is deleted; `DEPLOY_HOST=prod DEPLOY_PATH=oakebase` to change the target). A changed value takes effect at the next release (a push, or `make release` on the server). Changing `POSTGRES_PASSWORD` later does **not** change the password inside an existing database (the role exists already): change it there too (`deploy/psql.sh root`).
 
-**Off-site copy of the backups.** The machine's disk is the only copy until you add another: install `rclone` for your user (no root needed), configure a cloud bucket or a second disk, and add a line after the nightly backup in cron, e.g. `rclone copy ~/oakebase/deploy/backups remote:oakebase-backups`.
+## Releases by pipeline (push to `main`)
 
-## First deploy (a machine with a public address and the `caddy` door)
+`git push` to `main` runs `.github/workflows/release.yml`. The four gates (backend, web, deploy kit, end-to-end) run on GitHub's servers. Then the **GitHub runner on the production machine** runs four steps, each visible on the Actions page:
 
-```bash
-git clone <your repository> oakebase && cd oakebase
-cp deploy/.env.example deploy/.env       # fill in every value — comments inside
-make jwt-keygen                          # prints the signing key line for JWT_PRIVATE_KEY
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-deploy/smoke.sh https://erp.yourbusiness.com
-```
+1. **Update** — fetches that commit into `~/oakebase` (with the run's own short-lived token: nothing is stored on the machine), resets to it and cleans. `env/` and `backups/` are untouched (gitignored).
+2. **Build** — `deploy/build.sh`: both images, natively for this machine's architecture, tagged with the commit.
+3. **Prove** — `deploy/ci-boot-check.sh`: starts those images in a throw-away stack and checks the environment wiring, sign-in, the per-address rate limit, API docs off, headers, the root/application separation, backup and restore.
+4. **Release** — `deploy/release.sh`: **back up → start the new build → smoke-test the public address from outside → if anything fails, start the previous build again.** If a release fails, a last step puts `~/oakebase` back on the commit that is still running, so the folder always shows what is deployed.
 
-Sign in with `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD`, then **change that password** (Users → your user → Reset password). The database schema is created by the backend on first start (Flyway). `deploy/.env` holds secrets and is never committed (`.gitignore`).
+A rollback restores the previous *code*. Migrations run by themselves when the backend starts, are forward-only and additive (`docs/core/MIGRATIONS.md`), so the previous code runs on the newer schema. If a migration itself is the problem, restore the dump the release took first (below).
 
-## Update (the normal release)
+**By hand**, on the server: `cd ~/oakebase && git pull && make release` (= `deploy/deploy.sh`: build, prove, release).
 
-```bash
-git pull
-deploy/backup.sh                         # a backup right before changing anything
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-deploy/smoke.sh https://erp.yourbusiness.com
-```
+### One-time setup of a machine (no `sudo` needed)
 
-Migrations are **forward-only** since launch (`docs/core/MIGRATIONS.md`): an update may add tables or columns, never edit an applied one.
+1. **Env files**: on your dev machine have `env/backend.prod.env`, `env/web.prod.env`, `env/postgres.prod.env` and `env/tunnel.prod.env` (`make jwt-keygen` prints a signing-key line), then `make sync-env`.
+2. **Cloudflare**: Zero Trust → Networks → Tunnels → create a tunnel for Oakebase → its token goes in `tunnel.prod.env` as `TUNNEL_TOKEN` (edit the file yourself; never paste a token into a chat or a ticket; rotate it from the tunnel's settings if it leaks). Add a **public hostname** `erp.yourdomain` → service `http://web:3000`, and put the same hostname in `SITE_ADDRESS`. For the zone turn on **Always Use HTTPS** and **HSTS** (the smoke test checks both from outside, so a forgotten toggle fails the release). Use a tunnel of its own, not one that serves something else.
+3. **The runner**: GitHub → the repository → Settings → Actions → Runners → New self-hosted runner (Linux, the machine's architecture). Follow its download and `./config.sh` commands in `~/oakebase-runner`, add the label **`oakebase-prod`**, and run it as a *user* service so it survives logout and reboot (`systemctl --user`; the account needs `loginctl enable-linger`; check with `loginctl show-user $USER | grep Linger`). The runner's account must be in the `docker` group, which is root-equivalent on that machine: keep the repository private and never let pull requests reach this runner (`release.yml` is triggered only by pushes to `main`).
+4. GitHub → Settings → Environments → `production` (optional: add yourself as a required reviewer for an approve button before each release).
+5. First release: push to `main`, or Actions → release → Run workflow. Nothing is running yet, so there is no backup to take; from then on every release takes one.
 
-## Roll back
+**Rehearse a failure once** before relying on the rollback: push a commit that makes the backend fail to start, watch the job go red and the site keep serving the previous build, then revert it.
 
-The code rolls back by checking out the previous version and running the same `up -d --build`. A **database** change is not rolled back by code: if the update included a migration and something is wrong, restore the backup taken just before it (below) — that is why the backup comes first.
+## Sign in the first time
+
+Sign in with `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` from `backend.prod.env`, then **change that password** (Users → your user → Reset password). The administrator is created only when the database is empty.
 
 ## Backups
 
-- `deploy/backup.sh` writes `deploy/backups/oakebase-<time>.sql.gz`, refuses an empty or broken dump, and keeps 14 days (`KEEP_DAYS`).
-- **Run it every night** — `crontab -e`: `30 2 * * * cd /path/to/oakebase && deploy/backup.sh >> deploy/backups/backup.log 2>&1`.
-- **Copy the dumps off the machine** (another server, a cloud bucket, a USB disk you keep elsewhere). A backup on the machine that burns is not a backup. Dumps contain every customer and every amount: store them as carefully as the database.
-- **A backup nobody restored is a hope.** Run `deploy/restore-check.sh` after setting backups up and then monthly: it loads the newest dump into a throwaway database, checks that the books balance (debits = credits), and drops it. It never touches the live database.
+- `deploy/backup.sh` (or `make deploy-backup`) writes `backups/oakebase-<time>.sql.gz`, refuses an empty or broken dump, and keeps 14 days (`KEEP_DAYS`). Every release takes one first.
+- **Run it every night** — `crontab -e`: `30 2 * * * cd ~/oakebase && deploy/backup.sh >> backups/backup.log 2>&1`.
+- **Copy the dumps off the machine** (another server, a cloud bucket, a second disk). A backup on the machine that burns is not a backup. Dumps contain every customer and every amount: store them as carefully as the database. Without `sudo`, install `rclone` for your user and add a line after the nightly backup, e.g. `rclone copy ~/oakebase/backups remote:oakebase-backups`.
+- **A backup nobody restored is a hope.** Run `deploy/restore-check.sh` (or `make deploy-restore-check`) after setting backups up and then monthly: it loads the newest dump into a throw-away database **as the application's role** (so it also proves that role can restore it), checks that the books balance (debits = credits), and drops it. It never touches the live database.
 
 ## Restore (disaster)
 
+The dump has no owners (`--no-owner`), so it must be loaded **as the application's role** to be owned by it. `$APP` is `POSTGRES_USER` and `$DB` is `POSTGRES_DB` from `backend.prod.env`, `$ROOT` is `POSTGRES_ROOT_USER`:
+
 ```bash
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env stop web backend
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T db sh -c \
-  'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE IF EXISTS oakebase WITH (FORCE)" -c "CREATE DATABASE oakebase"'
-gunzip -c deploy/backups/oakebase-<time>.sql.gz | docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T db \
-  sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d oakebase'
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env start backend web
-deploy/smoke.sh https://erp.yourbusiness.com
+cd ~/oakebase/deploy && . ./lib.sh                                    # gives you the dc function with the right env files
+dc stop web backend
+dc exec -T db psql -U "$ROOT" -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB OWNER $APP"
+gunzip -c ../backups/oakebase-<time>.sql.gz | dc exec -T db psql -v ON_ERROR_STOP=1 -U "$APP" -d "$DB"
+dc start backend web
+./smoke.sh https://erp.yourbusiness.com
 ```
 
 Everything entered after the backup is lost: that is the whole cost of a nightly schedule. If that is too much, run the backup more often.
 
 ## Watching it
 
-- **Is it up?** Point an uptime monitor (UptimeRobot, Better Stack, a cron + curl) at `https://erp.yourbusiness.com/login` every minute. It answers 200 when the web app and its server are alive. The backend's own health (`/actuator/health`) is on the private network; check it with `docker compose … exec backend wget -qO- http://127.0.0.1:8080/actuator/health`.
-- **Logs.** `docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs -f --tail 200 backend web`. Every line carries a correlation id; a person who sees "Something went wrong" can read you the reference on screen — `grep` it in the backend log. Browser errors reach the web log as `client_error` events (with the page and the reference); set `docker` log rotation (`/etc/docker/daemon.json`: `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}`).
-- **Disk.** Watch free space: the database and the dumps grow. `docker system df`, `df -h`.
-- **Security fixes.** The backend's CI scans dependencies weekly (core plan 34); update when it opens a pull request. `docker compose … pull && up -d --build` also refreshes the Postgres, Caddy and Node base images.
+- **Is it up?** Point an uptime monitor (UptimeRobot, Better Stack, a cron + curl) at `https://erp.yourbusiness.com/login` every minute. It answers 200 when the web app and its server are alive. The backend's own health is on the private network: `cd ~/oakebase/deploy && . ./lib.sh && dc ps` shows each container's health.
+- **Logs.** `cd ~/oakebase/deploy && . ./lib.sh && dc logs -f --tail 200 backend web`. Every line carries a correlation id; a person who sees "Something went wrong" can read you the reference on screen — `grep` it in the backend log. Browser errors reach the web log as `client_error` events; set `docker` log rotation (`/etc/docker/daemon.json`: `{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"5"}}`).
+- **Disk.** Watch free space: the database, the dumps and the kept builds grow. `docker system df`, `df -h`. Only the five newest builds are kept.
+- **Security fixes.** The backend's CI scans dependencies weekly (core plan 34); update when it opens a pull request. Every release rebuilds with `--pull`, which refreshes the base images.
 
 ## Load
 
-`make load` (backend; see `docs/core/PERFORMANCE.md` for the baseline and what it means) measures throughput and latency of the main flows against a running backend. Run it on a copy of the data before the first busy day and after any change to a hot path (quick sale, delivery, posting). The web app does no heavy work of its own; its pages are rendered per request and budgeted (`pnpm budget`).
+`make load` (backend; see `docs/core/PERFORMANCE.md` for the baseline and what it means) measures throughput and latency of the main flows against a throw-away stack. Run it after any change to a hot path (quick sale, delivery, posting).
 
 ## Go-live data
 
@@ -93,4 +101,4 @@ See `scripts/import/README.md`: checks your sheets first, loads units, products 
 
 ## Not in this setup (decide when you need it)
 
-A second machine or a hot standby; a managed database; a tile server of your own for the map (OpenStreetMap's public tiles suit a few field users — see ADR-044); email/SMS. None is needed for one business on one machine.
+A second machine or a hot standby; a managed database; a tile server of your own for the map (OpenStreetMap's public tiles suit a few field users — see ADR-044); email/SMS.

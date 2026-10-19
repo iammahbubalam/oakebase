@@ -10,6 +10,7 @@ let orderNo: string;
 let orderId: string;
 
 test.beforeAll(async () => {
+  test.setTimeout(240_000); // a sign-in may have to wait out the server's rate limit (see Backend.asUser)
   backend = await Backend.signedIn();
   const code = uniqueCode("E2E");
   const organization = await backend.createOrganization(code, `E2E Org ${code}`);

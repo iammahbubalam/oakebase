@@ -1,4 +1,4 @@
-# Push to main -> every gate passes on that exact commit -> the production machine builds, proves and releases it.
+# Push to main -> every gate passes on that exact commit -> the production machine updates its clone, builds, proves and releases it.
 # (core plan 35.) There is no registry: the machine that runs Oakebase also builds it, natively (it is ARM64; GitHub's free
 # hosted runners are x86, so an image built there would not run). Nothing secret lives in GitHub: the database password, the
 # signing key, the admin password and the tunnel token are in ~/oakebase/deploy/.env on that machine, which this workflow
@@ -41,37 +41,56 @@ jobs:
     uses: ./.github/workflows/web-e2e.yml
 
   # ---- the release: on the production machine, via the self-hosted runner labelled oakebase-prod ----
+  # ~/oakebase on that machine is a clone of this repository, always at the commit that is RUNNING. Its env/ folder (the
+  # environment, copied there with `make sync-env`) and backups/ are gitignored, so updating the clone never touches them.
   release:
-    name: build · prove · release
+    name: update · build · prove · release
     needs: [core, web, kit, e2e]
     runs-on: [self-hosted, oakebase-prod]
     timeout-minutes: 60
     environment: production
-    env:
-      TAG: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v5
-
-      # Only code and scripts go to the machine. .env (secrets), backups/ and .deployed (the running tag) are theirs.
-      - name: Put the deployment scripts in place
+      - name: Update ~/oakebase to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}   # valid for this run only; nothing is stored on the machine
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
-          mkdir -p "$HOME/oakebase/deploy"
-          rsync -a --delete --exclude '.env' --exclude '.deployed' --exclude 'backups/' deploy/ "$HOME/oakebase/deploy/"
+          set -euo pipefail
+          mkdir -p "$HOME/oakebase" && cd "$HOME/oakebase"
+          [ -d .git ] || git init -q
+          git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$REPO.git"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --force --detach FETCH_HEAD
+          git clean -fdq
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "the checkout is not at $SHA" >&2; exit 1; }
+          git log -1 --format='the checkout is now at %h  %s'
 
       # Built natively for this machine's architecture, once; the tag is the commit, so the proof below and the release
       # after it use these very images.
       - name: Build the images
-        run: |
-          docker build --pull -t "oakebase-core:$TAG" core
-          docker build --pull -t "oakebase-web:$TAG" web
+        run: cd "$HOME/oakebase" && deploy/build.sh
 
       # The production images, started together as production would start them (throwaway database and secrets, own
-      # project name, no host ports): sign-in, rate limit, docs off, headers, backup and restore.
+      # project name, no host ports): environment wiring, sign-in, rate limit, docs off, headers, backup and restore.
       - name: Prove the images
-        run: BOOT_NO_BUILD=1 deploy/ci-boot-check.sh
+        run: cd "$HOME/oakebase" && BOOT_NO_BUILD=1 TAG="$(git rev-parse HEAD)" deploy/ci-boot-check.sh
 
       # Backup -> start -> smoke test from outside -> back to the previous build if it fails (deploy/release.sh).
       - name: Release
+        run: cd "$HOME/oakebase" && deploy/release.sh
+
+      # So that the folder always shows the version that is running: if anything above failed, the previous build is still
+      # the one serving (release.sh puts it back), and the folder goes back to its commit.
+      - name: Keep ~/oakebase on the running version
+        if: failure()
         run: |
-          cd "$HOME/oakebase/deploy"
-          ./release.sh
+          cd "$HOME/oakebase"
+          running="$(cat deploy/.deployed 2>/dev/null || true)"
+          if [ -n "$running" ] && git cat-file -e "$running^{commit}" 2>/dev/null; then
+            git checkout --quiet --force --detach "$running"
+            git log -1 --format='the checkout is back on the running version %h  %s'
+          else
+            echo "nothing has been released from this machine yet; the checkout stays on the failed commit"
+          fi

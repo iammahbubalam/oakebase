@@ -1,46 +1,50 @@
 #!/usr/bin/env bash
-# Put one build into production on THIS machine, and put the previous one back if it does not prove itself.
+# Put the build of the checked-out commit into production on THIS machine, and put the previous build back if it does not
+# prove itself. This is the "Release" step of .github/workflows/release.yml; by hand: `deploy/release.sh` (after
+# `deploy/build.sh`), or all three stages in a row with `deploy/deploy.sh` / `make release`.
 #
-#   TAG=<commit sha> deploy/release.sh          # the images oakebase-core:$TAG and oakebase-web:$TAG must already exist here
+#   TAG=<commit>  defaults to the checked-out commit; the images oakebase-core:$TAG and oakebase-web:$TAG must exist here.
 #
-# Run by the release pipeline (.github/workflows/release.yml) after it has built and tested those images; can also be run by
-# hand over ssh. Steps, in this order:
+# Steps, in this order:
 #   1. back up the database (first deploy: there is none yet)   - a failed backup stops the release before anything changes
 #   2. start the new images and wait until every container reports healthy
-#   3. smoke-test the PUBLIC address, from outside, through the door (tunnel or Caddy) - skipped only with SKIP_PUBLIC_SMOKE=1
-#   4. any failure after step 1: start the previous tag again (CODE only - see "Rollback" below), exit 1
-#   5. success: remember the tag in deploy/.deployed and delete all but the newest KEEP_IMAGES builds
+#   3. smoke-test the PUBLIC address, from outside, through the Cloudflare Tunnel - skipped only with SKIP_PUBLIC_SMOKE=1
+#   4. any failure after step 1: start the previous build again (CODE only - see "Rollback" below), exit 1
+#   5. success: remember the build in deploy/.deployed and delete all but the newest KEEP_IMAGES builds
 #
-# Rollback restores the previous CODE. Migrations are forward-only and additive (docs/core/MIGRATIONS.md), so the previous code runs
-# on the newer schema. If a migration itself is the problem, restore the dump from step 1 (README, "Restore").
+# Rollback restores the previous CODE. Migrations are forward-only and additive (docs/core/MIGRATIONS.md), so the previous code
+# runs on the newer schema. If a migration itself is the problem, restore the dump from step 1 (README, "Restore").
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")"
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+cd "$DEPLOY_DIR"
+LOG_TAG=release
 
-: "${TAG:?set TAG to the commit the images were built from}"
-ENV_FILE="${ENV_FILE:-.env}"
-DEPLOYED_FILE="${DEPLOYED_FILE:-.deployed}"
+TAG="${TAG:-$(git -C "$REPO_DIR" rev-parse HEAD)}"
+DEPLOYED_FILE="${DEPLOYED_FILE:-$DEPLOY_DIR/.deployed}"
 KEEP_IMAGES="${KEEP_IMAGES:-5}"
-[ -f "$ENV_FILE" ] || { echo "no $ENV_FILE: copy .env.example and fill it in (README)" >&2; exit 1; }
-export ENV_FILE TAG
-
-dc() { docker compose -f docker-compose.yml --env-file "$ENV_FILE" "$@"; }
-# A setting that is not there is an empty value, not a failure (set -e + pipefail would otherwise end the script silently).
-envval() { { grep -E "^$1=" "$ENV_FILE" || true; } | tail -1 | cut -d= -f2-; }
-log() { printf '%s release %s\n' "$(date -u +%H:%M:%S)" "$*"; }
+export TAG ENV_DIR
 
 for image in oakebase-core oakebase-web; do
-  docker image inspect "$image:$TAG" >/dev/null 2>&1 || { echo "image $image:$TAG does not exist on this machine - build it first" >&2; exit 1; }
+  docker image inspect "$image:$TAG" >/dev/null 2>&1 || { echo "image $image:$TAG does not exist on this machine - build it first (deploy/build.sh)" >&2; exit 1; }
 done
 
-profiles="$(envval COMPOSE_PROFILES)"
-case ",$profiles," in
-  *,tunnel,*) [ -n "$(envval TUNNEL_TOKEN)" ] || { echo "COMPOSE_PROFILES has 'tunnel' but TUNNEL_TOKEN is empty in $ENV_FILE" >&2; exit 1; } ;;
-  *,caddy,*) ;;
-  *) [ -n "${ALLOW_NO_DOOR:-}" ] || { echo "COMPOSE_PROFILES in $ENV_FILE must name the door: 'tunnel' or 'caddy'" >&2; exit 1; } ;;   # ALLOW_NO_DOOR=1: rehearsals only
-esac
+# What a release cannot do without: refuse early, with the name of the missing setting, instead of a backend that never starts.
+for key in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB JWT_PRIVATE_KEY BOOTSTRAP_ADMIN_USERNAME BOOTSTRAP_ADMIN_PASSWORD; do
+  [ -n "$(envval backend "$key")" ] || { echo "$key is empty or missing in $ENV_DIR/backend.prod.env" >&2; exit 1; }
+done
+[ -n "$(envval postgres POSTGRES_ROOT_PASSWORD)" ] || { echo "POSTGRES_ROOT_PASSWORD is empty or missing in $ENV_DIR/postgres.prod.env" >&2; exit 1; }
+[ -n "$(envval tunnel SITE_ADDRESS)" ] || { echo "SITE_ADDRESS is empty or missing in $ENV_DIR/tunnel.prod.env" >&2; exit 1; }
+# The tunnel is the only way in. NO_TUNNEL=1 starts just db, backend and web (rehearsals only: there is no Cloudflare to talk to).
+services=""
+if [ -n "${NO_TUNNEL:-}" ]; then
+  services="db backend web"
+else
+  [ -n "$(envval tunnel TUNNEL_TOKEN)" ] || { echo "TUNNEL_TOKEN is empty or missing in $ENV_DIR/tunnel.prod.env: the tunnel is the only way in (deploy/README.md)" >&2; exit 1; }
+fi
 
 previous="$(cat "$DEPLOYED_FILE" 2>/dev/null || true)"
-log "deploying $TAG (previous: ${previous:-none})"
+log "releasing $TAG (previous: ${previous:-none})"
 
 # 1. back up what is running now. Nothing running = first deploy = nothing to lose.
 if dc ps --status running --services 2>/dev/null | grep -qx db; then
@@ -49,7 +53,8 @@ else
   log "no database running yet - first deploy, no backup"
 fi
 
-up() { TAG="$1" dc up -d --no-build --remove-orphans --wait --wait-timeout 300; }
+# shellcheck disable=SC2086  # $services is deliberately split into words
+up() { TAG="$1" dc up -d --no-build --remove-orphans --wait --wait-timeout 300 $services; }
 
 # 2 + 3. start it, then look at it from the outside.
 proven() {
@@ -58,9 +63,9 @@ proven() {
     log "public smoke test skipped (SKIP_PUBLIC_SMOKE=1)"
     return 0
   fi
-  url="https://$(envval SITE_ADDRESS)"
-  # The door (a tunnel reconnecting, a certificate) can need a moment after a restart: look for up to 90 seconds.
-  for attempt in $(seq 1 18); do
+  url="https://$(envval tunnel SITE_ADDRESS)"
+  # The tunnel can need a moment after a restart to reconnect: look for up to 90 seconds.
+  for _ in $(seq 1 18); do
     if ./smoke.sh "$url" >/dev/null 2>&1; then log "smoke test passed at $url"; return 0; fi
     sleep 5
   done

@@ -27,7 +27,16 @@ export class Backend {
       baseURL: e2eEnv.baseURL,
       extraHTTPHeaders: { Origin: e2eEnv.baseURL },
     });
-    const login = await http.post("/api/auth/login", { data: { username, password } });
+    // The server limits sign-in attempts per address (COMMON.RATE_LIMITED, with Retry-After): a whole suite signs in often
+    // enough to meet it. Wait as long as the server says — bounded — rather than failing a test that did nothing wrong.
+    let login = await http.post("/api/auth/login", { data: { username, password } });
+    for (let waited = 0; login.status() === 429 && waited < 2; waited++) {
+      const seconds = Number(login.headers()["retry-after"]);
+      await new Promise((done) =>
+        setTimeout(done, Math.min(Number.isFinite(seconds) && seconds > 0 ? seconds : 20, 60) * 1000),
+      );
+      login = await http.post("/api/auth/login", { data: { username, password } });
+    }
     if (!login.ok()) throw new Error(`login as ${username} → ${login.status()} ${await login.text()}`);
     return new Backend(http);
   }

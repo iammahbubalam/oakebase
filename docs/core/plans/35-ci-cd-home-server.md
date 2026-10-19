@@ -1,9 +1,11 @@
 # Plan 35 - CI that is green, and a push-to-production pipeline for the home computer behind a Cloudflare Tunnel
 
+> **Layout superseded by plan 36 (2026-10-19, proposed):** the server becomes one clone of the repo with `env/` files; the gates, boot check, tunnel, backup, smoke test and rollback described here stay.
+
 Status: **proposed 2026-10-19, revised the same day after inspecting the target machine - stop for the owner's "go"** (project rule: plan before code). Origin: the owner's question "is production deployment ready", then "check the CI, I will push, it will build, then deploy to a separate computer exposed with a Cloudflare tunnel".
 
 > **Built 2026-10-19: slices 1-3 (the repository side). Slice 4 (the machine, the tunnel, the first real deploy) waits for the owner.** What differed from the plan while building, each measured:
-> 1. **Tunnel and Caddy are two compose profiles of one file** (`COMPOSE_PROFILES=tunnel` or `caddy` in `deploy/.env`), not an override file. Neither starts without the profile; `release.sh` refuses to run without one (and refuses `tunnel` with an empty `TUNNEL_TOKEN`). Compose interpolates every service, so the token is `${TUNNEL_TOKEN:-}` and the guard lives in the script.
+> 1. **Caddy is removed from the compose file altogether** (the owner asked why it was still there: it only ever served a machine with a public address); the Cloudflare Tunnel is the one and only way in, a normal service of the stack. `release.sh` refuses an empty `TUNNEL_TOKEN`; `NO_TUNNEL=1` starts just db, backend and web for rehearsals. The token is `${TUNNEL_TOKEN:-}` in the compose file so the checks that start only those three services need none.
 > 2. **The smoke target is `https://$SITE_ADDRESS`**, not a new `PUBLIC_URL` variable (one name for the hostname).
 > 3. **Rehearsed locally end to end** (`release.sh` against a throw-away project): first release, a deliberately broken release (the backup is taken, the backend never becomes healthy, the previous build is started again, exit 1, `.deployed` unchanged), a good release, and the missing-token refusal. **The rehearsal found a real bug in my script** (`set -e` + `pipefail` made it exit silently on the first optional setting that is absent); fixed and re-run.
 > 4. **`ci-boot-check.sh` takes a tag** (builds a throw-away one and removes it, or checks the images the pipeline built with `BOOT_NO_BUILD=1 TAG=...`); the break test (the old `wget` probe put back) makes it fail on "all became healthy".

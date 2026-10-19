@@ -4,7 +4,7 @@
 # tests, quality.
 
 .DEFAULT_GOAL := help
-.PHONY: import-test deploy-backup deploy-restore-check help web-e2e web-gates credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
+.PHONY: sync-env release deploy-psql import-test deploy-backup deploy-restore-check help web-e2e web-gates credentials env-init dev prod stop stop-dev stop-prod restart-dev restart-prod status logs-dev-be logs-dev-fe \
         logs-prod-be logs-prod-fe be-dev be-prod fe-dev fe-prod db-create db-create-dev db-create-prod db-backup \
         db-restore db-drop psql-dev psql-prod rebuild up-db web-check demo up down restart logs ps fresh wait-db run build clean jwt-keygen \
         psql db-reset migrate migrate-info seed \
@@ -258,6 +258,22 @@ psql-prod: ## psql shell on the prod database
 
 import-test: ## Unit tests of the go-live importer (no backend needed)
 	@python3 -I -m unittest discover -s scripts/import/tests
+
+DEPLOY_HOST ?= prod
+DEPLOY_PATH ?= oakebase
+
+sync-env: ## Copy the PRODUCTION env files (env/{backend,web,postgres,tunnel}.prod.env - never the dev ones) to the server: DEPLOY_HOST=prod DEPLOY_PATH=oakebase
+	@for f in backend web postgres tunnel; do [ -f env/$$f.prod.env ] || { echo "env/$$f.prod.env is missing"; exit 1; }; done
+	@ssh $(DEPLOY_HOST) 'mkdir -p $(DEPLOY_PATH)/env && chmod 700 $(DEPLOY_PATH)/env'
+	@rsync -v --chmod=F600 env/backend.prod.env env/web.prod.env env/postgres.prod.env env/tunnel.prod.env $(DEPLOY_HOST):$(DEPLOY_PATH)/env/
+	@echo "synced to $(DEPLOY_HOST):$(DEPLOY_PATH)/env/  (the dev env files and credentials.txt are never copied; nothing on the server is deleted)"
+	@echo "a changed value takes effect at the next release: push, or  ssh $(DEPLOY_HOST) 'cd $(DEPLOY_PATH) && make release'"
+
+release: ## On the SERVER: build, prove and release the checked-out commit by hand (the workflow does the same on a push)
+	@deploy/deploy.sh
+
+deploy-psql: ## On the SERVER: a psql shell in the production database (deploy/psql.sh; 'root' as an argument for the database root)
+	@deploy/psql.sh $(ARGS)
 
 deploy-backup: ## Production database dump (deploy/backup.sh)
 	@deploy/backup.sh

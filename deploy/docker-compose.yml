@@ -1,15 +1,12 @@
-# Oakebase in production: database, backend and web app on a private network, reached from outside by ONE of two doors,
-# chosen with COMPOSE_PROFILES in deploy/.env:
+# Oakebase in production: database, backend and web app on a private network, reached from outside only through a
+# Cloudflare Tunnel (the "cloudflared" container dials OUT to Cloudflare and forwards to the web app). No port is opened or
+# published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. (docs/core/plans/35-ci-cd-home-server.md)
 #
-#   tunnel   a Cloudflare Tunnel (container "cloudflared") dials OUT to Cloudflare and forwards to the web app. No port is
-#            opened or published; Cloudflare provides HTTPS, the redirect and HSTS. For a machine behind a home network,
-#            a private VPN or a shared host. (This is the setup in docs/core/plans/35-ci-cd-home-server.md.)
-#   caddy    Caddy listens on ports 80 and 443 and gets its own certificate. For a machine with a public address.
-#
-# Never both: they are alternative doors to the same web app.
-#
-#   cp deploy/.env.example deploy/.env      # fill in every value (see the comments there)
-#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# The environment is the repo's env/ folder (gitignored, one set per machine): backend.prod.env, web.prod.env and
+# tunnel.prod.env. Use the deploy/*.sh scripts (they pass the three files); see deploy/README.md.
+# The settings that depend on THIS topology are set below and win over anything in those files (a file written for running
+# the stack directly on the dev machine says "localhost"): the database address, the backend address, the allowed browser
+# origin, one trusted proxy hop.
 #
 # The database, the backend and the web app publish nothing to the host: they live on the private network only.
 # Images are named oakebase-core:${TAG} and oakebase-web:${TAG}; the release pipeline builds them once per commit and
@@ -25,14 +22,22 @@ services:
     restart: unless-stopped
     mem_limit: ${DB_MEM:-4g}
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-oakebase}
+      # The database's ROOT: a superuser the application never uses (env/postgres.prod.env). Only this container and the
+      # backup scripts, which run inside it, know it.
+      POSTGRES_USER: ${POSTGRES_ROOT_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ROOT_PASSWORD:?set POSTGRES_ROOT_PASSWORD in env/postgres.prod.env}
+      POSTGRES_DB: postgres
+      # What the application connects as (env/backend.prod.env): a plain role that owns its own database. Created by
+      # postgres/init-app-role.sh the FIRST time the container starts on an empty volume, never again.
+      APP_DB: ${POSTGRES_DB:?set POSTGRES_DB in env/backend.prod.env}
+      APP_DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in env/backend.prod.env}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in env/backend.prod.env}
       TZ: UTC
       PGTZ: UTC
     volumes:
       # Postgres 18 keeps its data under /var/lib/postgresql (not .../data).
       - db_data:/var/lib/postgresql
+      - ./postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -51,19 +56,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Secrets and tunables (JWT key and lifetimes, bootstrap admin, pool size) come from the file; the JWT key reaches this
+    # container only - not the database, the web app or the tunnel.
+    env_file: ${ENV_DIR:-../env}/backend.prod.env
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SERVER_PORT: "8080"
-      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-oakebase}
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      # The application's own role (not the database root), as created by postgres/init-app-role.sh.
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
-      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
-      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY (make jwt-keygen)}
-      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-PT15M}
-      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-P7D}
-      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:?set BOOTSTRAP_ADMIN_USERNAME}
-      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD}
-      CORS_ORIGINS: https://${SITE_ADDRESS:?set SITE_ADDRESS}
+      CORS_ORIGINS: https://${SITE_ADDRESS:?set SITE_ADDRESS in env/tunnel.prod.env}
       TZ: UTC
     healthcheck:
       # The Java image has neither wget nor curl, so the probe is bash itself: open the port, ask, look for UP.
@@ -84,35 +87,18 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    env_file: ${ENV_DIR:-../env}/web.prod.env
     environment:
       OAKEBASE_API_URL: http://backend:8080
-      CSP_MODE: ${CSP_MODE:-enforce}
-      # Caddy is the proxy in front: it sets the caller's address, and the app passes it on.
+      # The Cloudflare Tunnel is the proxy in front: Cloudflare puts the caller's address in X-Forwarded-For, and the app
+      # passes it on to the backend (which trusts it only from a private-network peer), so rate limits are per caller.
       TRUST_PROXY: "1"
     networks: [private]
 
-  # Door 1 (COMPOSE_PROFILES=caddy): a machine with a public address.
-  caddy:
-    profiles: ["caddy"]
-    image: caddy:2
-    restart: unless-stopped
-    depends_on: [web]
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    networks: [private]
-
-  # Door 2 (COMPOSE_PROFILES=tunnel): a Cloudflare Tunnel. The token comes from the Cloudflare dashboard (Zero Trust ->
+  # The only way in from outside: a Cloudflare Tunnel. The token comes from the Cloudflare dashboard (Zero Trust ->
   # Networks -> Tunnels); the tunnel's public hostname points at http://web:3000. It sits on the private network, which
   # is the only reason it can reach the web app by that name - and the only thing outside the three services it touches.
   cloudflared:
-    profiles: ["tunnel"]
     image: cloudflare/cloudflared:2026.10.1
     restart: unless-stopped
     mem_limit: 256m
@@ -121,8 +107,8 @@ services:
         condition: service_healthy
     command: tunnel --no-autoupdate --metrics 127.0.0.1:2000 run
     environment:
-      # Empty unless the tunnel profile is on (compose interpolates every service, so ":?" here would break the other door);
-      # deploy/release.sh refuses to deploy with the tunnel profile and no token.
+      # ":-" and not ":?" so that the checks which start only db, backend and web (deploy/ci-boot-check.sh, CI) need no token;
+      # deploy/release.sh refuses to release with an empty one.
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     healthcheck:
       test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
@@ -137,5 +123,3 @@ networks:
 
 volumes:
   db_data:
-  caddy_data:
-  caddy_config:
