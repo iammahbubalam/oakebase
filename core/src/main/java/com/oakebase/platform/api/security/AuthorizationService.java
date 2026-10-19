@@ -1,5 +1,7 @@
 package com.oakebase.platform.api.security;
 
+import java.util.Set;
+
 /**
  * The authorization question, asked the same way by every module.
  *
@@ -52,6 +54,18 @@ public interface AuthorizationService {
      * to use everywhere else: it cannot be called with a code that no module declares.
      */
     boolean hasCode(String permissionCode, ScopeRef scope);
+
+    /**
+     * The permission codes the caller holds <em>at</em> this scope: granted on it exactly, or on a scope that contains it.
+     *
+     * <p>For asking about many codes at one scope - "does the caller hold everything this account holds?" - at the price of
+     * <strong>one</strong> hierarchy lookup instead of one per code ({@link #hasCode} resolves the scope's ancestors every time
+     * the exact grant misses; a page of accounts multiplied that into thousands of queries, found in the audit of core plan 38).
+     *
+     * <p>Not a guard, and it does not know the super-admin bypass: a super admin holds every permission, which no list can
+     * say. Ask {@code current().superAdmin()} first. Empty when nobody is signed in.
+     */
+    Set<String> permissionCodesAt(ScopeRef scope);
 
     /**
      * @throws com.oakebase.platform.api.error.DomainException if unauthenticated —

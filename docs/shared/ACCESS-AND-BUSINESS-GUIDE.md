@@ -135,6 +135,8 @@ action disabled with the location's own explanation, not hidden — the fix is i
 design**; **never read an empty list as "may do nothing"** — read the flag. Only a super admin can assign `SUPER_ADMIN`, create/assign any role carrying `IDENTITY.*`, or
 create the first organization.
 
+**Nobody below a super admin can reach one** (rules R5/R6, §3.9): super admins are *invisible* to everyone else — absent from `GET /users`, `404` by id — and cannot be administered (password reset, disable, end sessions, remove a role) by an organization admin, however many `IDENTITY.*` permissions that admin holds. **Today a super admin is still an account *of* one organization** (the owner's `admin` belongs to Acme Dairy); a platform-level scope that puts it *above* the organizations is designed (core plan 39) and not built — do not assume a super admin has no `organization` on `/me` yet.
+
 ### 3.6 What a refusal looks like — 401, 403, 404
 
 Every error is `{code, message, correlationId, timestamp, details[]}`. **Branch on `code`, never on `message`.** Show `correlationId` in "something went wrong" dialogs; support finds the audit entry by it.
@@ -202,7 +204,7 @@ Rules that follow:
 Endpoints: users `GET/POST /users`, `GET /users/{id}`, `POST /users/{id}/password|disable|enable`; roles (§3.4); assignments `GET/POST /users/{accountId}/roles`,
 `DELETE /users/{accountId}/roles/{assignmentId}` with `{roleId, scopeType, scopeId}`; `POST` accepts an optional `Idempotency-Key` (a retried grant replays instead of failing as a duplicate).
 
-The four rules that stop the screens being used to escalate privilege (`PrivilegeRules`, proved by `PrivilegeEscalationIT`):
+The seven rules that stop the screens being used to escalate privilege or to strand the platform (`PrivilegeRules` and `RoleAssignmentService`, proved by `PrivilegeEscalationIT` for R1–R4, `SuperAdminProtectionIT` for R5–R6 and `SuperAdminPermanenceIT` for R7):
 
 | Rule | Statement | Error (all 403 unless noted) |
 |---|---|---|
@@ -210,12 +212,18 @@ The four rules that stop the screens being used to escalate privilege (`Privileg
 | R2 | You cannot grant a permission you do not hold **at that scope**. Creating/editing a role is checked against everything you hold anywhere; *assigning* it is checked at the scope | `IDENTITY.ROLE_EXCEEDS_YOUR_PERMISSIONS` (does not say which permission) |
 | R3 | You cannot assign a role to yourself — another admin must, which puts their name in the audit log | `IDENTITY.CANNOT_ASSIGN_TO_SELF` |
 | R4 | `IDENTITY.*` permissions and platform-wide roles are not delegable — super admin only | `IDENTITY.PERMISSIONS_RESTRICTED` |
+| R5 | **You may administer an account only if you dominate it** — you hold every grant it holds, at those scopes (equal peers may administer each other); an account that holds `SUPER_ADMIN` can be administered by a super admin only. Applies to password reset, disable, enable, end sessions and **removing** any of its role assignments (removing a platform-wide role needs a super admin, which completes R4 for revoke). Judged on the assignments themselves, so a disabled, locked or role-archived account is not a back door | `404` `IDENTITY.ACCOUNT_NOT_FOUND` (`IDENTITY.ASSIGNMENT_NOT_FOUND` for a role removal) — a refusal never says the account exists; audited as `SECURITY.ADMINISTER_REFUSED` |
+| R6 | **Super admins are invisible to anyone who is not one**: left out of `GET /users` and `?q=`, and `GET /users/{id}`, `GET /users/{id}/roles`, `POST /users/{id}/roles` answer as if the account did not exist | `404` `IDENTITY.ACCOUNT_NOT_FOUND` |
+| R7 | **The SUPER_ADMIN role is permanent** (owner's rule, 2026-10-20): its assignment cannot be removed through the API by anyone — not by an organization admin, not by another super admin, **not by a super admin from himself** — and the role itself can never be edited, archived or deleted (`IDENTITY.ROLE_IS_SYSTEM`). Taking the power away is a deliberate act on the database, never an endpoint. A caller who may not even see the account still gets the R5 `404`; only a super admin is told why. Ordinary roles are unaffected (a super admin may still withdraw any other role, from himself or others). Related: **nobody disables their own account** (`403` `IDENTITY.CANNOT_DISABLE_SELF`, for everyone) - a super admin can still disable *another* super admin, which is how a compromised owner is neutralised | `409` `IDENTITY.SUPER_ADMIN_ROLE_PERMANENT`; audited as `SECURITY.SUPER_ADMIN_REVOKE_REFUSED` |
 
 Also: the account must belong to the organization the scope lives in (otherwise `IDENTITY.ACCOUNT_NOT_FOUND`, as if absent); an archived role cannot be assigned; a role still assigned cannot be archived
 (`IDENTITY.ROLE_IN_USE`, 409); a duplicate assignment is `IDENTITY.ASSIGNMENT_EXISTS` (409); a role must grant ≥1 permission (`IDENTITY.ROLE_EMPTY`, 422); unknown or stale codes are
 `IDENTITY.PERMISSION_UNKNOWN`; usernames are unique and immutable (they appear in audit entries).
 **UI consequences:**
 - The role editor offers only permissions the actor holds (everything for a super admin); the assignment dialog offers only scopes where the actor holds `ROLE_ASSIGN` — but still handle the 403s.
+- **A SUPER_ADMIN assignment has no working revoke button to offer**: `DELETE /users/{id}/roles/{assignmentId}` on it answers `409 IDENTITY.SUPER_ADMIN_ROLE_PERMANENT` for everyone who can see it (R7). Hide the control for a row whose `roleCode` is `SUPER_ADMIN`, or show the server's message; never retry.
+- **`manageable` is judged by scope, not by seniority**: you can administer an account only if you hold *every* permission it holds, at those scopes (an organization-wide grant covers a location-level one). An administrator whose own role is narrower than a colleague's cannot administer that colleague - show it read-only. In practice keep the organization admin's role a superset of every role the organization's staff are given; roles a non-super-admin creates always are (R2).
+- **`UserView.manageable`** (`GET /users`, `/users/{id}`): `false` = the caller has the permission but does not dominate this account — show it read-only (no reset-password / disable / end-sessions / remove-role buttons) and say why. The server decides again on every call; treat the five `404`s above like any not-found, refresh and do not show a raw error. A list of "who holds role X" or a user count excludes super admins for non-super-admins.
 - Show the effective result of an assignment ("covers 14 locations") from the structure, never as a promise.
 - **Not closed, by design:** two administrators colluding (A grants B, B grants A). That needs an approval workflow, which is a product. It is visible in the audit log; do not imply otherwise.
 

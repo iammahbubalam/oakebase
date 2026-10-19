@@ -34,6 +34,29 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
   fields and gapless numbering. **Blocked on an accountant** confirming the legal figures the research
   flags ⚠️ (registration threshold, Turnover Tax rate, processed-dairy treatment) — do not build from
   the research alone. **Why parked:** the business isn't charging VAT now.
+- [ ] **Plan B — a `PLATFORM` scope: the super admin sits above the organizations** (owner,
+  2026-10-20; plan 38 finding A6). Full plan, ready to approve: `docs/core/plans/39-platform-scope.md`.
+  **Why:** the super admin's *power* is platform-wide but its *record* is an account inside one
+  organization (`account.organization_id NOT NULL`, `SUPER_ADMIN` granted at `ORGANIZATION(Acme Dairy)`),
+  so an organization-level change can reach it and the guide needs a special case. Plan 38 Phase A
+  (built 2026-10-20: rules R5/R6 — administer only what you dominate; super admins invisible to
+  non-super-admins) already makes that safe, so this is the **model fix, not an open hole**.
+  **What:** `ScopeType.PLATFORM` (one fixed id) containing every organization; a *platform account* =
+  `organization_id NULL`, holding `SUPER_ADMIN` at `PLATFORM` only; bootstrap creates the owner that
+  way; the bypass requires the `PLATFORM` assignment. **Schema:** `V20` widen the scope CHECK, `V21`
+  `DROP NOT NULL`, `V22` move the existing super admin (one concern per file, forward-only).
+  **Safety:** two releases — *expand* (schema + tolerant code, no data moves, rolls back freely),
+  then *move* (data + bypass tightening; its rollback is the pre-release backup, rehearsed on a
+  restored copy first), because migrations cannot roll back and the old image cannot load a platform
+  account. **Slices:** B0 re-verify the facts (no code) · B1 expand · B2 platform accounts + rules ·
+  B3 web (`CONTRACT` thread; first time a user has no home organization — one Playwright flow) ·
+  B4 move production · B5 powers (archive an organization and edit the global units / tax codes become
+  super-admin only — closes plan 38 A7/A8). **Decisions with defaults** (plan 39 §5.6, §12): no other
+  platform roles; usernames stay unique platform-wide (A9 accepted); platform admins page can wait.
+  **Size:** about 2–3 days with the web side, plus the rehearsal. **Trigger to schedule it:** before
+  a second organization gets real users, or before a second super admin is created — whichever is
+  first (the more people live next to the super admin's record, the more the model matters).
+  **Why parked:** the owner chose Phase A first and this "later" (2026-10-20).
 
 ## inventory
 
@@ -76,6 +99,18 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
   a worse error message under a race that's rare in practice (two admins picking the same new
   username in the same instant). `catalog.PriceListRepository.insertIfAbsent` is the pattern to
   copy if it's ever worth the effort.
+- [ ] **Refused administrative calls append an audit row each, with no rate limit** (audit of plan 38, finding 8):
+  a `USER_MANAGE` holder can grow the append-only `platform.audit_log` without bound by hammering a hidden or
+  non-dominated id. Same shape as the existing `PERMISSION_DENIED` rows. Fix when it matters: collapse repeats
+  (one row per actor + entity + action per minute) or rate-limit the refused path. Not measured at scale.
+- [ ] **`POST /users/{id}/password` needs no current password, even for oneself** (audit of plan 38): a stolen
+  access token can reset its owner's password and lock them out. R5 allows self-reset on purpose (an administrator
+  fixing their own), so this is the self-service change-password question, not an R5 gap: a self-reset should
+  demand the current password, and an administrator resetting *another* account should not.
+- [ ] `createdBy` / "recorded by" on other modules' documents (sales, purchasing, accounting, stock) carries the
+  creator's account id; for a document created by a super admin that id names a hidden account (audit of plan 38,
+  finding 4). The web resolves it through `GET /users/{id}`, which answers 404 for a non-super-admin. Decide whether
+  to blank it per caller (as `grantedBy` now is) or accept it; revisit with plan 39.
 - [ ] `SessionPruner` (a `@Scheduled` sweep) lives in `internal/service` instead of `internal/job`
   per the guide's own package table — rule 5 (`@Transactional` only in `internal/service`) makes
   moving it non-trivial. Cosmetic; not touching this until a real second scheduled job exists to

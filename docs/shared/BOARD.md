@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [B-018](threads/B-018-administer-only-what-you-dominate.md) | Core plan 38 Phase A — `UserView.manageable`; super admins are invisible to non-super-admins (404); password / disable / enable / revoke-sessions / revoke-role answer 404 for an account the caller does not dominate; the web side is already adapted, please review | backend → frontend | CONTRACT | OPEN | 2026-10-20 |
 | [B-017](threads/B-017-proxy-redirects-every-plain-http-request.md) | `proxy.ts` redirects every request without `X-Forwarded-Proto` to `https://0.0.0.0:3000` - the container health probe was redirected and failed; the pipeline sends the header meanwhile; decide what "no header" should mean | backend → frontend | BUG | ANSWERED | 2026-10-19 |
 | [B-016](threads/B-016-flaky-cursor-list-test-blocks-releases.md) | `web/src/data/query/cursor-list.test.tsx` is timing-sensitive and failed the web gate of the last release run, which skips the release: wait for the outcome (`waitFor`) instead of assuming the render has flushed | backend → frontend | BUG | ANSWERED | 2026-10-19 |
 | [B-015](threads/B-015-ci-and-image-blockers-in-web.md) | Two faults in `web/` keep CI red and the production web image from building: `new-object --check` runs `tsc` without `next typegen`; `web/Dockerfile` does not copy `pnpm-workspace.yaml` | backend → frontend | BUG | ANSWERED | 2026-10-19 |
@@ -48,4 +49,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-015` · `B-018` · `O-002`
+`F-015` · `B-019` · `O-002`

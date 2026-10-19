@@ -132,6 +132,23 @@ class AuthorizationServiceImpl implements AuthorizationService {
         return has(new CodeOnly(permissionCode), scope);
     }
 
+    @Override
+    public Set<String> permissionCodesAt(ScopeRef scope) {
+        CurrentUser user = currentOrNull();
+        if (user == null || scope == null) {
+            return Set.of();
+        }
+        // One hierarchy lookup, however many codes are then compared against the result.
+        Set<ScopeRef> ancestors = ancestorsOf(scope);
+        Set<String> codes = new HashSet<>();
+        for (var grant : user.grants()) {
+            if (grant.scope().equals(scope) || ancestors.contains(grant.scope())) {
+                codes.add(grant.permissionCode());
+            }
+        }
+        return codes;
+    }
+
     private record CodeOnly(String code) implements Permission {
         @Override
         public String description() {

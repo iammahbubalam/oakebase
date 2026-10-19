@@ -1,6 +1,7 @@
 package com.oakebase.identity.internal.service;
 
 import com.oakebase.identity.internal.domain.Account;
+import com.oakebase.identity.internal.domain.AccountPrivileges;
 import com.oakebase.identity.internal.domain.Role;
 import com.oakebase.identity.internal.domain.RoleAssignment;
 import com.oakebase.identity.internal.persistence.AccountRepository;
@@ -13,6 +14,7 @@ import com.oakebase.shared.LifecycleStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -134,11 +136,57 @@ public class PrincipalLookup {
      * touch one without the other even though today's schema ties them together.
      */
     private static boolean isGenuineSuperAdmin(Role role) {
+        return isSuperAdminRole(role) && role.getStatus() == LifecycleStatus.ACTIVE;
+    }
+
+    /**
+     * Is this the seeded SUPER_ADMIN role - whatever its status? What makes it <em>permanent</em> (the owner's rule of 2026-10-20:
+     * {@code RoleAssignmentService.revoke} never withdraws it) must not lapse because someone archived the role by a path nobody
+     * foresaw, so unlike {@link #isGenuineSuperAdmin} this does not look at the status.
+     */
+    static boolean isSuperAdminRole(Role role) {
         return role != null
                 && role.isSystemRole()
                 && role.isPlatformWide()
-                && role.getStatus() == LifecycleStatus.ACTIVE
                 && SUPER_ADMIN.equals(role.getCode().value());
+    }
+
+    /**
+     * What these accounts hold, whether or not they can sign in (core plan 38) - for the question "may the caller administer
+     * this account", which a disabled or locked account must not dodge. Two queries however many accounts: their assignments,
+     * then every role they name with its permissions. Roles count whatever their status; see {@link AccountPrivileges}.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, AccountPrivileges> privilegesOf(Collection<UUID> accountIds) {
+        if (accountIds.isEmpty()) {
+            return Map.of();
+        }
+        List<RoleAssignment> held = assignments.findByAccountIdIn(accountIds);
+        Map<UUID, Role> byId = rolesFor(held);
+
+        Map<UUID, Set<Grant>> grants = new HashMap<>();
+        Set<UUID> superAdmins = new HashSet<>();
+        for (RoleAssignment assignment : held) {
+            Role role = byId.get(assignment.getRoleId());
+            if (role == null) {
+                continue;
+            }
+            // Status-blind on purpose, like the SQL that hides super admins from lists: this answers "does it HOLD the owner's
+            // role", and an archived or disabled one must not look like an ordinary account (only isGenuineSuperAdmin, which
+            // decides who may bypass checks, looks at the status).
+            if (isSuperAdminRole(role)) {
+                superAdmins.add(assignment.getAccountId());
+            }
+            Set<Grant> mine = grants.computeIfAbsent(assignment.getAccountId(), id -> new HashSet<>());
+            for (String permissionCode : role.getPermissionCodes()) {
+                mine.add(new Grant(permissionCode, assignment.scope()));
+            }
+        }
+        Map<UUID, AccountPrivileges> result = new HashMap<>();
+        for (UUID id : accountIds) {
+            result.put(id, new AccountPrivileges(superAdmins.contains(id), grants.getOrDefault(id, Set.of())));
+        }
+        return result;
     }
 
     /** One query for every role held, permissions included — see {@code RoleRepository}. */

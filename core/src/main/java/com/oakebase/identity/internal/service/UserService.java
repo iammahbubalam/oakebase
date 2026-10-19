@@ -18,11 +18,11 @@ import com.oakebase.platform.api.web.Cursor;
 import com.oakebase.platform.api.web.SearchText;
 import com.oakebase.platform.api.web.CursorPage;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,10 +44,12 @@ public class UserService {
     private final AuthorizationService authorization;
 
     private final IdempotencyGuard idempotency;
+    private final AccountAccess access;
 
     UserService(AccountRepository accounts, RefreshTokenService sessions,
                 PasswordHasher passwords, AuthorizationService authorization,
-                IdempotencyGuard idempotency) {
+                IdempotencyGuard idempotency, AccountAccess access) {
+        this.access = access;
         this.idempotency = idempotency;
         this.accounts = accounts;
         this.sessions = sessions;
@@ -102,6 +104,7 @@ public class UserService {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
 
         Account account = requireWithin(organizationId, accountId);
+        access.requireMayAdminister(accountId, "PASSWORD_RESET");
         PasswordPolicy.require(newPassword, account.getUsername());
         account.changePassword(passwords.hash(newPassword));
         sessions.revokeAllSessions(accountId);
@@ -112,18 +115,27 @@ public class UserService {
     public void disable(UUID organizationId, UUID accountId) {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
 
-        requireWithin(organizationId, accountId).disable();
+        Account account = requireWithin(organizationId, accountId);
+        access.requireMayAdminister(accountId, "DISABLE");
+        // Nobody disables the account they are using: a stolen session or a slip would lock the sender out for good - and for the
+        // only super admin, lock the platform out of its owner (only a database edit recovers it). Another administrator can do it.
+        if (accountId.equals(authorization.current().id())) {
+            throw new DomainException(IdentityError.CANNOT_DISABLE_SELF, "You cannot disable your own account.");
+        }
+        account.disable();
         sessions.revokeAllSessions(accountId);
     }
 
     @Transactional
     public void enable(UUID organizationId, UUID accountId) {
         authorization.require(IdentityPermission.USER_MANAGE, ScopeRef.organization(organizationId));
-        requireWithin(organizationId, accountId).enable();
+        Account account = requireWithin(organizationId, accountId);
+        access.requireMayAdminister(accountId, "ENABLE");
+        account.enable();
     }
 
     /**
-     * Staff of one organization, newest first.
+     * Staff of one organization, in username order (the cursor's order).
      *
      * <p>Was {@code accounts.findAll()}: every account in the deployment, in whatever order
      * Postgres returned them, with no limit. Two problems in one line — it leaked other
@@ -134,7 +146,7 @@ public class UserService {
      * owed across the API; this is the bound that keeps the endpoint honest until it arrives.
      */
     @Transactional(readOnly = true)
-    public CursorPage<Account> list(UUID organizationId, @Nullable String q, String cursor, int limit) {
+    public CursorPage<Entry> list(UUID organizationId, @Nullable String q, String cursor, int limit) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
 
         int size = Cursor.limit(limit);
@@ -142,10 +154,15 @@ public class UserService {
         String afterUsername = after == null ? null : after.get(0);
         UUID afterId = after == null ? null : Cursor.uuid(after.get(1));
         String search = SearchText.normalize(q);
+        // R6: a super admin is not listed for anyone but another super admin (core plan 38).
+        boolean includeSuperAdmins = authorization.current().superAdmin();
         List<Account> fetched = search == null
-                ? accounts.page(organizationId, afterUsername, afterId, Limit.of(size + 1))
-                : accounts.search(organizationId, SearchText.contains(search), afterUsername, afterId, size + 1);
-        return CursorPage.of(fetched, size, account -> account,
+                ? accounts.page(organizationId, afterUsername, afterId, size + 1, includeSuperAdmins)
+                : accounts.search(organizationId, SearchText.contains(search), afterUsername, afterId, size + 1,
+                        includeSuperAdmins);
+        // One lookup for the page: which of these the caller may administer (the screens offer actions only for those).
+        Set<UUID> administrable = access.administrableAmong(fetched.stream().map(Account::getId).toList());
+        return CursorPage.of(fetched, size, account -> new Entry(account, administrable.contains(account.getId())),
                 last -> Cursor.encode("users", last.getUsername(), last.getId()));
     }
 
@@ -161,6 +178,7 @@ public class UserService {
                 ScopeRef.organization(organizationId));
 
         Account account = requireWithin(organizationId, accountId);
+        access.requireMayAdminister(accountId, "REVOKE_SESSIONS");
         return sessions.revokeAllSessions(account.getId());
     }
 
@@ -184,9 +202,18 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Account get(UUID organizationId, UUID accountId) {
+    public Entry get(UUID organizationId, UUID accountId) {
         authorization.require(IdentityPermission.USER_READ, ScopeRef.organization(organizationId));
-        return requireWithin(organizationId, accountId);
+        Account account = requireWithin(organizationId, accountId);
+        // R6 and R5 in one lookup: not found when hidden from the caller, else whether the caller may administer it.
+        return new Entry(account, access.manageableOrNotFound(accountId));
+    }
+
+    /**
+     * An account as the caller sees it: {@code manageable} says whether they may reset its password, disable or enable it, end
+     * its sessions and revoke its roles (rule R5) - so a screen offers only what the server would allow.
+     */
+    public record Entry(Account account, boolean manageable) {
     }
 
     /**

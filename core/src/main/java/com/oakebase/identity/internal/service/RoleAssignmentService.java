@@ -33,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -59,12 +60,15 @@ public class RoleAssignmentService {
     private final LocationQuery locations;
     private final OrgUnitQuery orgUnits;
     private final IdempotencyGuard idempotency;
+    private final AccountAccess access;
 
     RoleAssignmentService(RoleAssignmentRepository assignments, RoleRepository roles,
                           AccountRepository accounts, AuthorizationService authorization,
                           AuditLog audit,
                           OrganizationQuery organizations,
-                          LocationQuery locations, OrgUnitQuery orgUnits, IdempotencyGuard idempotency) {
+                          LocationQuery locations, OrgUnitQuery orgUnits, IdempotencyGuard idempotency,
+                          AccountAccess access) {
+        this.access = access;
         this.idempotency = idempotency;
         this.assignments = assignments;
         this.roles = roles;
@@ -120,6 +124,9 @@ public class RoleAssignmentService {
                     "No account with id " + command.accountId() + ".");
         }
 
+        // R6: a super admin is not a valid target for anyone but another super admin - not found, like any unknown id (and on record:
+        // handing a role to the owner's account is not an innocent mistake).
+        access.requireDiscoverableForChange(command.accountId(), "ROLE_ASSIGN");
         Role role = roles.findById(command.roleId()).orElseThrow(() ->
                 new DomainException(IdentityError.ROLE_NOT_FOUND,
                         "No role with id " + command.roleId() + "."));
@@ -171,6 +178,11 @@ public class RoleAssignmentService {
      *
      * <p>Revoking from oneself is permitted, unlike granting: giving up authority is not
      * escalation, and refusing it would leave an administrator unable to reduce their own access.
+     *
+     * <p><strong>One exception, absolute:</strong> the SUPER_ADMIN role is permanent (owner's rule, 2026-10-20). No caller - not a
+     * super admin about another, not a super admin about himself - can withdraw it here
+     * ({@code IDENTITY.SUPER_ADMIN_ROLE_PERMANENT}, 409). It is asked <em>after</em> the 404 gates, so a caller who may not even
+     * know the account exists is still told it does not.
      */
     @Transactional
     public void revoke(UUID accountId, UUID assignmentId) {
@@ -190,6 +202,30 @@ public class RoleAssignmentService {
                     "No such role assignment.");
         }
 
+        // R5 (core plan 38). The scope check above says the caller may assign roles *there*; it said nothing about whose roles.
+        // The super admin's SUPER_ADMIN is granted at its organization's scope, so an administrator of that organization passed it
+        // and could strip the owner - proved on 2026-10-20. Nobody withdraws a role from an account more powerful than themselves;
+        // the refusal is audited by mayAdminister (a super admin dominates everyone, so only a lesser caller is ever refused here).
+        // Same answer as an unknown id.
+        Role withdrawn = roles.findById(assignment.getRoleId()).orElse(null);
+        if (!access.mayAdminister(accountId, "ROLE_REVOKE")) {
+            throw new DomainException(IdentityError.ASSIGNMENT_NOT_FOUND, "No such role assignment.");
+        }
+        // Belt and braces for any future platform-wide role that is not SUPER_ADMIN: R4 reserves granting one to a super admin,
+        // so withdrawing one is too, even from an account the caller happens to dominate. Recorded like any other refusal.
+        if (withdrawn != null && withdrawn.isPlatformWide() && !authorization.current().superAdmin()) {
+            access.recordRefusal(accountId, "ROLE_REVOKE");
+            throw new DomainException(IdentityError.ASSIGNMENT_NOT_FOUND, "No such role assignment.");
+        }
+        if (PrincipalLookup.isSuperAdminRole(withdrawn)) {
+            // Recorded on purpose: someone tried to strip the owner. The audit writer commits on its own, so the entry survives the
+            // rollback this exception causes.
+            audit.record("SECURITY.SUPER_ADMIN_REVOKE_REFUSED", "ACCOUNT", accountId,
+                    java.util.Map.of("assignmentId", assignmentId.toString(),
+                            "actor", authorization.current().id().toString()));
+            throw new DomainException(IdentityError.SUPER_ADMIN_ROLE_PERMANENT,
+                    "The SUPER_ADMIN role cannot be withdrawn.");
+        }
         assignments.delete(assignment);
         audit.record("IDENTITY.ROLE_REVOKED", "ACCOUNT", accountId,
                 java.util.Map.of("roleId", assignment.getRoleId().toString(),
@@ -213,16 +249,24 @@ public class RoleAssignmentService {
         Map<UUID, OrganizationView> organizationNames = new HashMap<>();
         idsOf(list, ScopeType.ORGANIZATION).forEach(id -> organizations.findById(id)
                 .ifPresent(organization -> organizationNames.put(id, organization)));
+        // Who granted it is shown, except a granter the caller must not learn exists: a super admin's id on an assignment would
+        // name it, and asking for that id would then answer 404 where an ordinary account answers 200 (audit of core plan 38).
+        Set<UUID> hiddenGranters = access.hiddenAmong(list.stream().map(RoleAssignment::getGrantedBy)
+                .filter(java.util.Objects::nonNull).distinct().toList());
         return list.stream().map(assignment -> {
             Role role = rolesById.get(assignment.getRoleId());
             UUID scopeId = assignment.scope().id();
+            // Not contains(null): an immutable Set.of() (what a super admin gets) throws on it, and a grant that predates every
+            // account has no granter at all.
+            UUID granter = assignment.getGrantedBy();
+            UUID grantedBy = granter != null && hiddenGranters.contains(granter) ? null : granter;
             return switch (assignment.scope().type()) {
                 case ORGANIZATION -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
-                        organizationNames.get(scopeId).code(), organizationNames.get(scopeId).name());
+                        organizationNames.get(scopeId).code(), organizationNames.get(scopeId).name(), grantedBy);
                 case LOCATION -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
-                        locationNames.get(scopeId).code(), locationNames.get(scopeId).name());
+                        locationNames.get(scopeId).code(), locationNames.get(scopeId).name(), grantedBy);
                 case ORG_UNIT -> new DescribedAssignment(assignment, role.getCode(), role.getName(),
-                        orgUnitNames.get(scopeId).code(), orgUnitNames.get(scopeId).name());
+                        orgUnitNames.get(scopeId).code(), orgUnitNames.get(scopeId).name(), grantedBy);
             };
         }).toList();
     }
@@ -231,9 +275,12 @@ public class RoleAssignmentService {
         return list.stream().filter(a -> a.scope().type() == type).map(a -> a.scope().id()).distinct().toList();
     }
 
-    /** An assignment with its role's and scope's current code and name, for display. */
+    /**
+     * An assignment with its role's and scope's current code and name, for display, and who granted it as <em>this caller</em>
+     * may know it ({@code grantedBy} is null when the granter is hidden from them, or the grant predates every account).
+     */
     public record DescribedAssignment(RoleAssignment assignment, Code roleCode, String roleName,
-                                      Code scopeCode, String scopeName) {
+                                      Code scopeCode, String scopeName, @Nullable UUID grantedBy) {
     }
 
     /**
@@ -253,6 +300,7 @@ public class RoleAssignmentService {
             throw new DomainException(IdentityError.ACCOUNT_NOT_FOUND,
                     "No account with id " + accountId + ".");
         }
+        access.requireDiscoverable(accountId);   // R6: a super admin's roles are nobody else's business
         return assignments.findByAccountId(accountId);
     }
 

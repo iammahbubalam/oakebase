@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 247 | 14 |
+| 249 | 14 |
 
 ## ACCOUNTING
 
@@ -116,6 +116,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `IDENTITY.ASSIGNMENT_EXISTS` | conflict | This account already holds this role in this scope. |
 | `IDENTITY.ASSIGNMENT_NOT_FOUND` | not_found | No such role assignment. |
 | `IDENTITY.CANNOT_ASSIGN_TO_SELF` | forbidden | You cannot assign a role to your own account. Ask another administrator; the request is then visible in the audit log as their action. |
+| `IDENTITY.CANNOT_DISABLE_SELF` | forbidden | You cannot disable your own account. If it was the only super admin the platform would be left without its owner, and only a database edit could undo it; another administrator can do it for you, which puts their name in the audit log. |
 | `IDENTITY.DEVICE_ID_REQUIRED` | validation | An X-Device-Id header is required. Generate a stable random identifier once per installation and send it on every sign-in and refresh. |
 | `IDENTITY.INVALID_CREDENTIALS` | unauthenticated | The username or password is incorrect, or the account cannot sign in. Repeated failures lock the account temporarily. |
 | `IDENTITY.INVALID_SESSION` | unauthenticated | This session is no longer valid. Sign in again. Reusing an old refresh token, or presenting one from a different device, ends every session in that chain. |
@@ -131,6 +132,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `IDENTITY.ROLE_NOT_FOUND` | not_found | No role exists with that id. |
 | `IDENTITY.SCOPE_NOT_FOUND` | validation | No active organization, org unit or location exists with that id. A grant over a scope that does not exist would silently match nothing. |
 | `IDENTITY.SESSION_NOT_FOUND` | not_found | No such active session for this account. |
+| `IDENTITY.SUPER_ADMIN_ROLE_PERMANENT` | conflict | The SUPER_ADMIN role cannot be withdrawn from anyone through the API - not from another super admin, and not by a super admin from himself. One request, or one stolen session, must never leave the platform without its owner; taking the power away is a deliberate act on the database. |
 | `IDENTITY.USERNAME_TAKEN` | conflict | That username is already in use. Usernames are unique and cannot be changed once set, because they appear in audit entries. |
 
 ## INVENTORY

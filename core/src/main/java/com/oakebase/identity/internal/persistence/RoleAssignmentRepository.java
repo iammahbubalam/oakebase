@@ -16,6 +16,9 @@ public interface RoleAssignmentRepository extends JpaRepository<RoleAssignment, 
      */
     List<RoleAssignment> findByAccountId(UUID accountId);
 
+    /** Every assignment of these accounts - one query for a page (core plan 38). */
+    List<RoleAssignment> findByAccountIdIn(java.util.Collection<UUID> accountIds);
+
     /** Guards archiving a role that people still hold. */
     boolean existsByRoleId(UUID roleId);
 

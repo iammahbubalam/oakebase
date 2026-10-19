@@ -53,12 +53,13 @@ class UserController {
                               @RequestParam(required = false) String q,
                               @RequestParam(required = false) String cursor,
                               @RequestParam(defaultValue = "50") int limit) {
-        return users.list(organizationId, q, cursor, limit).map(UserView::of);
+        return users.list(organizationId, q, cursor, limit).map(entry -> UserView.of(entry.account(), entry.manageable()));
     }
 
     @GetMapping("/{id}")
     UserView get(@RequestParam UUID organizationId, @PathVariable UUID id) {
-        return UserView.of(users.get(organizationId, id));
+        UserService.Entry entry = users.get(organizationId, id);
+        return UserView.of(entry.account(), entry.manageable());
     }
 
     @PostMapping
@@ -67,7 +68,8 @@ class UserController {
             @RequestParam UUID organizationId,
                                     @Valid @RequestBody CreateUserRequest request) {
         UserView created = users.create(idempotencyKey, organizationId, new CreateUserCommand(
-                request.username(), request.password(), request.displayName()), UserView.class, UserView::of).body();
+                request.username(), request.password(), request.displayName()), UserView.class,
+                account -> UserView.of(account, true)).body();
 
         return ResponseEntity
                 .created(UriComponentsBuilder.fromPath("/api/v1/users/{id}")

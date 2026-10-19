@@ -20,6 +20,6 @@ public record AssignmentView(UUID id, UUID accountId, UUID roleId, Code roleCode
         RoleAssignment assignment = described.assignment();
         return new AssignmentView(assignment.getId(), assignment.getAccountId(), assignment.getRoleId(),
                 described.roleCode(), described.roleName(), assignment.scope().type(), assignment.scope().id(),
-                described.scopeCode(), described.scopeName(), assignment.getGrantedBy(), assignment.getGrantedAt());
+                described.scopeCode(), described.scopeName(), described.grantedBy(), assignment.getGrantedAt());
     }
 }

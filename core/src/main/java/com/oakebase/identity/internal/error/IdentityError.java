@@ -55,6 +55,14 @@ public enum IdentityError implements ErrorCode {
     ROLE_IS_SYSTEM("IDENTITY.ROLE_IS_SYSTEM", Problem.CONFLICT,
             "This is a system role. It can be assigned but never edited, archived or deleted — otherwise SUPER_ADMIN would be one careless update away from harmless."),
 
+    /** A guard for everyone, found by the audit of core plan 38: a request must not lock out its own sender. */
+    CANNOT_DISABLE_SELF("IDENTITY.CANNOT_DISABLE_SELF", Problem.FORBIDDEN,
+            "You cannot disable your own account. If it was the only super admin the platform would be left without its owner, and only a database edit could undo it; another administrator can do it for you, which puts their name in the audit log."),
+
+    /** The owner's rule (2026-10-20): the platform is never left without its owner by a request. */
+    SUPER_ADMIN_ROLE_PERMANENT("IDENTITY.SUPER_ADMIN_ROLE_PERMANENT", Problem.CONFLICT,
+            "The SUPER_ADMIN role cannot be withdrawn from anyone through the API - not from another super admin, and not by a super admin from himself. One request, or one stolen session, must never leave the platform without its owner; taking the power away is a deliberate act on the database."),
+
     ROLE_EMPTY("IDENTITY.ROLE_EMPTY", Problem.VALIDATION,
             "A role must grant at least one permission. A role granting nothing cannot be assigned to anyone."),
 

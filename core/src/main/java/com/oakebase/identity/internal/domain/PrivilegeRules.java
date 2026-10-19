@@ -154,6 +154,45 @@ public final class PrivilegeRules {
     }
 
     /**
+     * <strong>R5 — you may administer an account only if you dominate it</strong> (core plan 38).
+     *
+     * <p>R1-R4 stop a person handing out powers they do not hold. They said nothing about <em>whom</em> they may act on, and
+     * the gap was total: anyone holding {@code USER_MANAGE} could reset the password of an account that held far more than
+     * they did - then sign in as it. Proved on 2026-10-20 against the super admin (reset, disable, end sessions, strip its
+     * role) and against a more privileged administrator (a clerk with only {@code USER_MANAGE} took the account over).
+     *
+     * <p>The rule is the same shape as R2, turned toward the target: every permission the target holds, at the scope it
+     * holds it, must also be held by the actor there. A super admin dominates everyone; nobody else dominates a super admin
+     * (whose power is the bypass, not a list). Two administrators of equal power may administer each other - collusion
+     * between equals is the residual risk this class already states, and the audit log shows it.
+     *
+     * <p>{@code heldAt} answers "which permission codes does the actor hold at this scope", with scope inheritance exactly as on
+     * every other check (an organization-level grant covers a target's location-level grants, never the other way round) -
+     * {@link AuthorizationService#permissionCodesAt}. A function rather than the service so a caller judging a whole page can
+     * memoise it per scope: the cost is one hierarchy lookup per <em>distinct scope</em>, not per account and permission.
+     */
+    public static boolean mayAdminister(CurrentUser actor, AccountPrivileges target,
+                                        java.util.function.Function<ScopeRef, java.util.Set<String>> heldAt) {
+        if (actor.superAdmin()) {
+            return true;
+        }
+        if (target.superAdmin()) {
+            return false;
+        }
+        return target.grants().stream()
+                .allMatch(grant -> heldAt.apply(grant.scope()).contains(grant.permissionCode()));
+    }
+
+    /**
+     * <strong>R6 — a super admin is invisible to everyone but another super admin.</strong> Its existence, username and power
+     * are not an organization administrator's business, and a refusal that names it ("you may not touch the owner") would
+     * confirm what the answer must not: a not-found, like an id that never existed (rule 16).
+     */
+    public static boolean mayDiscover(CurrentUser actor, AccountPrivileges target) {
+        return actor.superAdmin() || !target.superAdmin();
+    }
+
+    /**
      * <strong>R3 — you cannot assign a role to yourself.</strong>
      *
      * <p>Closes self-escalation even where R2 permits the role to exist: holding {@code ROLE_ASSIGN}

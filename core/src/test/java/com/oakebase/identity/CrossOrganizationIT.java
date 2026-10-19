@@ -202,7 +202,7 @@ class CrossOrganizationIT extends AbstractIntegrationTest {
         authenticateAs(adminOfC);
 
         List<UUID> listed = users.list(organizationC, null, null, 200).items().stream()
-                .map(account -> account.getId())
+                .map(entry -> entry.account().getId())
                 .toList();
 
         assertThat(listed)
