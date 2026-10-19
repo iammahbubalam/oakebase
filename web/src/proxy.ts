@@ -23,15 +23,28 @@ import { ensureFreshSession } from "@/lib/session/refresh";
  * 3. A session the backend has ended is signed out: cookies cleared, back to /login.
  */
 export async function proxy(request: NextRequest) {
+  const forwardedProto = firstForwardedProto(request);
+  if (forwardedProto === "http") {
+    const redirect = new URL(request.url);
+    redirect.protocol = "https:";
+    return NextResponse.redirect(redirect);
+  }
   const nonce = newNonce();
   const mode = cspReportOnly ? CSP_REPORT_ONLY_HEADER : CSP_HEADER;
   const policy = buildCsp({ nonce, development: isDevelopment });
   const response = await guard(request, { nonce, header: mode, policy });
   response.headers.set(mode, policy);
+  if (forwardedProto === "https") {
+    response.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  }
   return response;
 }
 
 type Csp = { nonce: string; header: string; policy: string };
+
+function firstForwardedProto(request: NextRequest): string | undefined {
+  return request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+}
 
 /** The request headers the page renders with: Next reads the nonce from the policy header and puts it on its scripts. */
 function withCsp(headers: Headers, csp: Csp): Headers {
