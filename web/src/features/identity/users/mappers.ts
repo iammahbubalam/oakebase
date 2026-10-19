@@ -10,6 +10,8 @@ export type UserRow = {
   status: UserStatus;
   lockedUntil: string | null;
   lastLoginAt: string | null;
+  /** The caller may administer this account (reset its password, disable or enable it, end its sessions, revoke its roles). */
+  manageable: boolean;
 };
 
 export function toUserRow(view: UserView): UserRow {
@@ -20,6 +22,7 @@ export function toUserRow(view: UserView): UserRow {
     status: view.status,
     lockedUntil: view.lockedUntil,
     lastLoginAt: view.lastLoginAt,
+    manageable: view.manageable,
   };
 }
 

@@ -8,6 +8,7 @@ const view: UserView = {
   status: "ACTIVE",
   lockedUntil: null,
   lastLoginAt: "2026-10-01T12:00:00Z",
+  manageable: true,
 };
 
 describe("toUserRow", () => {
@@ -33,6 +34,11 @@ describe("toUserRow", () => {
 
   it("maps lastLoginAt", () => {
     expect(toUserRow(view).lastLoginAt).toBe("2026-10-01T12:00:00Z");
+  });
+
+  it("maps manageable, true and false", () => {
+    expect(toUserRow(view).manageable).toBe(true);
+    expect(toUserRow({ ...view, manageable: false }).manageable).toBe(false);
   });
 });
 

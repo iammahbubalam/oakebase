@@ -102,6 +102,26 @@ describe("UserAssignments", () => {
     expect(screen.getByRole("button", { name: "Revoke role" })).toBeTruthy();
   });
 
+  it("offers no revoke button when the caller may add roles but not remove them (the account holds more than they do)", () => {
+    wrap(
+      <UserAssignments
+        organizationId="o1"
+        accountId="u1"
+        orgSlug="demo"
+        timeZone="Asia/Dhaka"
+        assignments={[sampleAssignment]}
+        roles={sampleRoles}
+        locations={sampleLocations}
+        orgUnits={sampleOrgUnits}
+        canOrganization={true}
+        canAssign={true}
+        canRemove={false}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Assign role" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revoke role" })).toBeNull();
+  });
+
   it("revoking assignment prompts confirm dialog and executes DELETE", async () => {
     DELETE.mockResolvedValue(reply(204, {}));
     wrap(

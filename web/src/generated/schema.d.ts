@@ -3435,6 +3435,7 @@ export interface components {
       lockedUntil: string | null;
       /** Format: date-time */
       lastLoginAt: string | null;
+      manageable: boolean;
     };
     ChangePasswordRequest: {
       password: string;

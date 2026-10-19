@@ -31818,6 +31818,9 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "manageable": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -31825,6 +31828,7 @@
           "id",
           "lastLoginAt",
           "lockedUntil",
+          "manageable",
           "status",
           "username"
         ]

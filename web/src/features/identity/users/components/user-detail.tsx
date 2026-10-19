@@ -56,7 +56,7 @@ export function UserDetail({
         <span className="font-mono text-sm">{user.username}</span>
         <StatusBadge {...USER_STATUS[user.status]} />
       </div>
-      {canManage && (
+      {canManage && user.manageable && (
         <div className="mb-6">
           <UserActions
             organizationId={organizationId}
@@ -68,6 +68,16 @@ export function UserDetail({
             }}
             canRevoke={canRevoke}
           />
+        </div>
+      )}
+      {canManage && !user.manageable && (
+        <div
+          role="status"
+          className="mb-6 flex items-center gap-2 rounded-lg bg-status-neutral px-4 py-3 text-sm text-status-neutral-foreground"
+        >
+          <AlertCircleIcon className="size-4" aria-hidden />
+          This account holds permissions you do not hold, so you cannot change its password, status, sessions
+          or roles.
         </div>
       )}
       {disabled && (
@@ -110,6 +120,7 @@ export function UserDetail({
           canOrganization={canOrganization}
           locations={locations}
           canAssign={canAssign}
+          canRemove={canAssign && user.manageable}
         />
       </div>
     </>

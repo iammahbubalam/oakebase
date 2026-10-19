@@ -18,6 +18,11 @@ export interface UserAssignmentsProps {
   canOrganization: boolean;
   locations: LocationChoice[];
   canAssign: boolean;
+  /**
+   * May the caller take roles away from this account. Defaults to {@link canAssign}; false for an account that holds more than the caller
+   * does (the server refuses it as "not found", so the button is not offered).
+   */
+  canRemove?: boolean;
 }
 
 export function UserAssignments({
@@ -31,6 +36,7 @@ export function UserAssignments({
   canOrganization,
   locations,
   canAssign,
+  canRemove = canAssign,
 }: UserAssignmentsProps) {
   return (
     <Card>
@@ -87,7 +93,7 @@ export function UserAssignments({
                     Granted: <DateTimeText instant={assignment.grantedAt} timeZone={timeZone} />
                   </p>
                 </div>
-                {canAssign && (
+                {canRemove && (
                   <RevokeAssignmentButton
                     organizationId={organizationId}
                     accountId={accountId}
