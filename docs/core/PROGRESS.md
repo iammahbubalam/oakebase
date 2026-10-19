@@ -2509,6 +2509,15 @@ Owner instruction: "fix" the "should fix" list of the readiness entry, after pla
 
 Web told in B-014; F-009 and F-010 (step 1) answered.
 
+### 2026-10-19 - Plan 35: CI that is green, and the push-to-production pipeline (slices 1-3 built; slice 4 waits for the owner; uncommitted)
+
+Triggered by "is production deployment ready" - answer when asked: **no**, and for reasons CI could not see. Plan: `docs/core/plans/35-ci-cd-home-server.md` (top block = what differed). Target: the owner's ARM64 server (`ssh prod`, ARM64, Ubuntu 24.04, no sudo, shared with ~20 other containers, reachable over a private VPN only), exposed through a Cloudflare Tunnel.
+
+- **What was red on `main`:** `core-build` (`CatalogApiIT` assumed the global unit list fits one page - fixed, test only), `web-build` (red since 2026-10-11: `new-object --check` ran `tsc` without `next typegen`) and the web image (`web/Dockerfile` did not copy `pnpm-workspace.yaml`) - both fixed by the frontend session (B-015). A rehearsal of the production containers found one more nobody could see: **the backend health probe called `wget`, which the Java image does not have, so the backend stayed unhealthy for ever and the web never started.**
+- **Built:** health probe with `bash`; JVM `-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError`; `BACKUP_DIR`; `deploy/ci-boot-check.sh` (+ CI job `prod-boot`) that starts the real production images and checks sign-in, per-address rate limiting, docs off, headers, backup and restore (break-tested); Cloudflare Tunnel and Caddy as compose profiles, images tagged by commit, memory caps; `deploy/release.sh` (backup -> start -> public smoke -> previous build on failure, rehearsed locally); `release.yml` (gates -> build natively on the production machine -> prove -> release; the only workflow a push to `main` starts); `deploy/README.md` section with the one-time setup.
+- **Slice 4, done 2026-10-19 on `prod` (over ssh, announced step by step):** `~/oakebase/deploy/.env` written (mode 600; database password, signing key and admin password generated on the machine, tunnel token for `erp.example.com`); GitHub runner v2.338.0 (ARM64, checksum verified) registered as `prod-runner` with the label `oakebase-prod` and installed as a **user systemd service** (`oakebase-runner.service`, enabled, linger on, in the `docker` group). **Not done:** the Cloudflare public hostname and the HTTPS toggles (the owner's; no DNS record existed at 2026-10-19), the first release (waits for the owner's push), the failure drill on the real machine, an off-site backup target.
+- **Open from before:** quick-sale tail latency under concurrency (`docs/core/PERFORMANCE.md`) - its own plan.
+
 ---
 
 ## Open questions

@@ -28,4 +28,6 @@ ENV SPRING_PROFILES_ACTIVE=prod
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Size the heap from the container's memory limit (60%), not from the host: on a shared 121 GB machine the default is a
+# quarter of the HOST. Exit on out-of-memory so the container restarts instead of limping.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

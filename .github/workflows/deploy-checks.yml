@@ -4,14 +4,6 @@
 name: deploy-checks
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'deploy/**'
-      - 'scripts/import/**'
-      - 'web/Dockerfile'
-      - 'core/Dockerfile'
-      - '.github/workflows/deploy-checks.yml'
   pull_request:
     paths:
       - 'deploy/**'
@@ -19,10 +11,12 @@ on:
       - 'web/Dockerfile'
       - 'core/Dockerfile'
       - '.github/workflows/deploy-checks.yml'
+  # Called by release.yml as one of the gates on a push to main (which therefore no longer triggers this workflow itself).
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: deploy-checks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,3 +53,14 @@ jobs:
           done
           deploy/backup.sh
           deploy/restore-check.sh
+
+  # Nothing else starts the PRODUCTION images. Each was "valid" on its own while the whole did not start (the backend's
+  # health probe called a command its image lacks; the web image could not be built): this job is what finds that.
+  prod-boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start db + backend + web from the real images and prove them (sign-in, rate limit, docs off, backup and restore)
+        run: deploy/ci-boot-check.sh

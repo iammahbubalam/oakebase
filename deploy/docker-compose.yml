@@ -1,9 +1,19 @@
-# Oakebase in production: one machine, four containers behind automatic HTTPS.
+# Oakebase in production: database, backend and web app on a private network, reached from outside by ONE of two doors,
+# chosen with COMPOSE_PROFILES in deploy/.env:
+#
+#   tunnel   a Cloudflare Tunnel (container "cloudflared") dials OUT to Cloudflare and forwards to the web app. No port is
+#            opened or published; Cloudflare provides HTTPS, the redirect and HSTS. For a machine behind a home network,
+#            a private VPN or a shared host. (This is the setup in docs/core/plans/35-ci-cd-home-server.md.)
+#   caddy    Caddy listens on ports 80 and 443 and gets its own certificate. For a machine with a public address.
+#
+# Never both: they are alternative doors to the same web app.
 #
 #   cp deploy/.env.example deploy/.env      # fill in every value (see the comments there)
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 #
-# Only Caddy is reachable from outside (ports 80 and 443). The database, the backend and the web app live on a private network.
+# The database, the backend and the web app publish nothing to the host: they live on the private network only.
+# Images are named oakebase-core:${TAG} and oakebase-web:${TAG}; the release pipeline builds them once per commit and
+# starts exactly those (TAG = the commit), so a rollback is starting the previous tag. TAG defaults to "local".
 # The backend runs the `prod` profile: it has no defaults, a missing value stops the boot, and its API documentation is off.
 # Full runbook — deploy, update, roll back, back up, restore, monitor — in deploy/README.md.
 
@@ -13,6 +23,7 @@ services:
   db:
     image: postgres:18
     restart: unless-stopped
+    mem_limit: ${DB_MEM:-4g}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -31,9 +42,12 @@ services:
     networks: [private]
 
   backend:
+    image: oakebase-core:${TAG:-local}
     build:
       context: ../core
     restart: unless-stopped
+    # The JVM sizes its heap from this limit (60%), so on a shared machine it cannot grow towards the host's memory.
+    mem_limit: ${BACKEND_MEM:-3g}
     depends_on:
       db:
         condition: service_healthy
@@ -52,7 +66,9 @@ services:
       CORS_ORIGINS: https://${SITE_ADDRESS:?set SITE_ADDRESS}
       TZ: UTC
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      # The Java image has neither wget nor curl, so the probe is bash itself: open the port, ask, look for UP.
+      # (core plan 35: with the old wget probe the backend stayed "unhealthy" for ever and the web never started.)
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -60,9 +76,11 @@ services:
     networks: [private]
 
   web:
+    image: oakebase-web:${TAG:-local}
     build:
       context: ../web
     restart: unless-stopped
+    mem_limit: ${WEB_MEM:-1g}
     depends_on:
       backend:
         condition: service_healthy
@@ -73,7 +91,9 @@ services:
       TRUST_PROXY: "1"
     networks: [private]
 
+  # Door 1 (COMPOSE_PROFILES=caddy): a machine with a public address.
   caddy:
+    profiles: ["caddy"]
     image: caddy:2
     restart: unless-stopped
     depends_on: [web]
@@ -86,6 +106,30 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks: [private]
+
+  # Door 2 (COMPOSE_PROFILES=tunnel): a Cloudflare Tunnel. The token comes from the Cloudflare dashboard (Zero Trust ->
+  # Networks -> Tunnels); the tunnel's public hostname points at http://web:3000. It sits on the private network, which
+  # is the only reason it can reach the web app by that name - and the only thing outside the three services it touches.
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:2026.10.1
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      web:
+        condition: service_healthy
+    command: tunnel --no-autoupdate --metrics 127.0.0.1:2000 run
+    environment:
+      # Empty unless the tunnel profile is on (compose interpolates every service, so ":?" here would break the other door);
+      # deploy/release.sh refuses to deploy with the tunnel profile and no token.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks: [private]
 
 networks:

@@ -123,9 +123,7 @@ psql: ## Open a psql shell
 
 migrate: ## Apply pending migrations without booting the app
 	@# Not -q: the whole point is seeing which migrations ran, or that none did.
-	@# The Maven plugin does not read application.yaml, so the lock setting is repeated here: without it Flyway's own
-	@# lock connection sits idle in a transaction and V19's CREATE INDEX CONCURRENTLY waits for it forever (thread F-014).
-	$(MVN) flyway:migrate -ntp -Dflyway.postgresql.transactional.lock=false \
+	$(MVN) flyway:migrate -ntp \
 		-Ddb.url=jdbc:postgresql://localhost:$(DB_PORT)/$(DB_NAME) \
 		-Ddb.user=$(DB_USER) -Ddb.password=$(DB_PASS)
 

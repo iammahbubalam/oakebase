@@ -11,13 +11,14 @@ umask 077
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 ENV_FILE="${ENV_FILE:-.env}"
+BACKUP_DIR="${BACKUP_DIR:-backups}"   # where dumps go (relative to deploy/, or absolute: keep it outside a throw-away checkout)
 KEEP_DAYS="${KEEP_DAYS:-14}"
 dc() { docker compose -f docker-compose.yml --env-file "$ENV_FILE" "$@"; }
 
-mkdir -p backups
-chmod 700 backups
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 stamp="$(date -u +%Y%m%d-%H%M%S)"
-file="backups/oakebase-$stamp.sql.gz"
+file="$BACKUP_DIR/oakebase-$stamp.sql.gz"
 
 # pg_dump runs inside the database container, so the version always matches the server.
 dc exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' | gzip -9 > "$file.partial"
@@ -34,4 +35,4 @@ mv "$file.partial" "$file"
 echo "backup written: $file ($(du -h "$file" | cut -f1))"
 
 # Keep KEEP_DAYS days of dumps (never touches the one just written).
-find backups -name 'oakebase-*.sql.gz' -mtime +"$KEEP_DAYS" -print -delete | sed 's/^/removed old backup: /'
+find "$BACKUP_DIR" -name 'oakebase-*.sql.gz' -mtime +"$KEEP_DAYS" -print -delete | sed 's/^/removed old backup: /'

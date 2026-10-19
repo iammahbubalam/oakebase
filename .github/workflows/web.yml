@@ -5,19 +5,16 @@
 name: web-build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'web/**'
-      - '.github/workflows/web.yml'
   pull_request:
     paths:
       - 'web/**'
       - '.github/workflows/web.yml'
+  # Called by release.yml as one of the gates on a push to main (which therefore no longer triggers this workflow itself).
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: web-build-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:

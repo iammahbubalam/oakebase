@@ -52,4 +52,5 @@ __pycache__/
 
 ### Deployment (never commit secrets or dumps) ###
 deploy/.env
+deploy/.deployed
 deploy/backups/

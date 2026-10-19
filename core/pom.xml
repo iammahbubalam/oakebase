@@ -38,6 +38,10 @@
 
     <properties>
         <java.version>25</java.version>
+        <!-- Read by the Flyway Maven plugin (it does not read application.yaml): the same as spring.flyway.postgresql.transactional-lock.
+             Flyway's default keeps its lock connection idle inside a transaction, and V19's CREATE INDEX CONCURRENTLY
+             waits for that transaction forever (thread F-014). -->
+        <flyway.postgresql.transactional.lock>false</flyway.postgresql.transactional.lock>
         <!-- Security patch overrides over Spring Boot 4.1.1's managed versions (found by the dependency scan, core
              plan 34): Tomcat 11.0.25 (three critical advisories in tomcat-embed-core 11.0.24) and Jackson 2.21.7 / 3.1.7
              (databind and core, several high). Drop each override when the Boot release in use manages a version at or

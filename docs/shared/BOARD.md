@@ -7,7 +7,6 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
-| [F-014](threads/F-014-make-migrate-hangs-at-v19.md) | `make migrate` / `mvn flyway:migrate` hangs forever at V19 (the Maven plugin lacks `transactional-lock=false`; the app has it) | frontend → backend | BUG | OPEN | 2026-10-18 |
 | [B-015](threads/B-015-ci-and-image-blockers-in-web.md) | Two faults in `web/` keep CI red and the production web image from building: `new-object --check` runs `tsc` without `next typegen`; `web/Dockerfile` does not copy `pnpm-workspace.yaml` | backend → frontend | BUG | ANSWERED | 2026-10-19 |
 | [B-014](threads/B-014-find-by-number-and-base-unit.md) | Core plan 34 — `q` (document number) on the nine document lists, `customerId` on sales orders, `supplierId` on purchase orders; `baseUomId` / `baseUomCode` on every quantity line and on stock balance and movement rows | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
 | [B-013](threads/B-013-pre-release-fixes.md) | Core plan 33 — password policy (`IDENTITY.PASSWORD_TOO_WEAK`, min 8), `createdBy` on journal entries and nine documents, API docs only in the `dev` profile, F-013 fixed, migrations frozen | backend → frontend | CONTRACT | ANSWERED | 2026-10-17 |
@@ -26,6 +25,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Closed |
 |---|---|---|---|---|---|
+| [F-014](threads/F-014-make-migrate-hangs-at-v19.md) | `make migrate` / `mvn flyway:migrate` hangs forever at V19 (the Maven plugin lacked `transactional-lock=false`; fixed with a property in `core/pom.xml`) | frontend → backend | BUG | RESOLVED | 2026-10-19 |
 | [F-013](threads/F-013-same-role-code-in-two-organizations-is-a-500.md) | Creating a role whose code already exists in another organization answers 500 (`findByCode` is not unique across organizations) | frontend → backend | BUG | RESOLVED | 2026-10-17 |
 | [F-011](threads/F-011-password-policy.md) | No password policy on the backend | frontend → backend | GAP | RESOLVED | 2026-10-17 |
 | [F-009](threads/F-009-find-documents-by-number.md) | Documents cannot be found by number; sales orders cannot be filtered by customer | frontend → backend | GAP | RESOLVED | 2026-10-17 |

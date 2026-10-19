@@ -2,6 +2,14 @@
 
 Status: **proposed 2026-10-19, revised the same day after inspecting the target machine - stop for the owner's "go"** (project rule: plan before code). Origin: the owner's question "is production deployment ready", then "check the CI, I will push, it will build, then deploy to a separate computer exposed with a Cloudflare tunnel".
 
+> **Built 2026-10-19: slices 1-3 (the repository side). Slice 4 (the machine, the tunnel, the first real deploy) waits for the owner.** What differed from the plan while building, each measured:
+> 1. **Tunnel and Caddy are two compose profiles of one file** (`COMPOSE_PROFILES=tunnel` or `caddy` in `deploy/.env`), not an override file. Neither starts without the profile; `release.sh` refuses to run without one (and refuses `tunnel` with an empty `TUNNEL_TOKEN`). Compose interpolates every service, so the token is `${TUNNEL_TOKEN:-}` and the guard lives in the script.
+> 2. **The smoke target is `https://$SITE_ADDRESS`**, not a new `PUBLIC_URL` variable (one name for the hostname).
+> 3. **Rehearsed locally end to end** (`release.sh` against a throw-away project): first release, a deliberately broken release (the backup is taken, the backend never becomes healthy, the previous build is started again, exit 1, `.deployed` unchanged), a good release, and the missing-token refusal. **The rehearsal found a real bug in my script** (`set -e` + `pipefail` made it exit silently on the first optional setting that is absent); fixed and re-run.
+> 4. **`ci-boot-check.sh` takes a tag** (builds a throw-away one and removes it, or checks the images the pipeline built with `BOOT_NO_BUILD=1 TAG=...`); the break test (the old `wget` probe put back) makes it fail on "all became healthy".
+> 5. `core.yml` lost its registry `publish` job and the four workflows lost their push-to-`main` trigger and gained `workflow_call`: `release.yml` is the only thing a push to `main` starts. Their concurrency groups became literal names (inside a called workflow `github.workflow` is the caller's name, so the shared group would have made the gates cancel each other).
+> 6. `.github/actionlint.yaml` registers the `oakebase-prod` runner label; actionlint is clean on all five workflows.
+
 **Goal:** `git push` to `main` -> every gate passes on that exact commit -> images are built once, on the target machine -> the target machine starts those images, backs up the database, starts them, proves them with a smoke test, and **rolls back by itself if the proof fails**. No inbound port is opened on the home network; there is no VM.
 
 ## 1. What I measured (2026-10-19)

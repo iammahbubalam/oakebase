@@ -10,9 +10,10 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 ENV_FILE="${ENV_FILE:-.env}"
+BACKUP_DIR="${BACKUP_DIR:-backups}"
 dc() { docker compose -f docker-compose.yml --env-file "$ENV_FILE" "$@"; }
 
-file="${1:-$(ls -1t backups/oakebase-*.sql.gz 2>/dev/null | head -1)}"
+file="${1:-$(ls -1t "$BACKUP_DIR"/oakebase-*.sql.gz 2>/dev/null | head -1)}"
 [ -n "$file" ] && [ -f "$file" ] || { echo "no dump to check (run deploy/backup.sh first)" >&2; exit 1; }
 scratch="restore_check_$(date -u +%s)"
 

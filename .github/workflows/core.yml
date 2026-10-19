@@ -6,15 +6,12 @@
 name: core-build
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'core/**'
-      - '.github/workflows/core.yml'
   pull_request:
     paths:
       - 'core/**'
       - '.github/workflows/core.yml'
+  # Called by release.yml as one of the gates on a push to main (which therefore no longer triggers this workflow itself).
+  workflow_call:
   workflow_dispatch:
   schedule:
     # A new advisory appears without any commit of ours; the scan below runs weekly (Monday 06:00 UTC) as well as on every push.
@@ -22,13 +19,16 @@ on:
 
 concurrency:
   # A new push supersedes an in-flight run on the same branch. No point finishing a build
-  # for a commit that has already been replaced.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # for a commit that has already been replaced. (A literal name, not github.workflow: when release.yml calls this workflow,
+  # github.workflow is the CALLER's name, and every called workflow would share one group and cancel the others.)
+  group: core-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
     name: unit · architecture · integration
+    # The weekly schedule exists for the dependency scan only.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -98,31 +98,3 @@ jobs:
         run: >
           docker run --rm -v "$RUNNER_TEMP/sbom:/sbom:ro" -v "${{ github.workspace }}/core:/config:ro"
           ghcr.io/google/osv-scanner:v2.3.8 scan source --config=/config/osv-scanner.toml -L /sbom/bom.json
-
-  publish:
-    name: build and push docker image
-    needs: [verify, dependency-scan]
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      packages: write
-    
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./core
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository }}-core:latest
-            ghcr.io/${{ github.repository }}-core:${{ github.sha }}

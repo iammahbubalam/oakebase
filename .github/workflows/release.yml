@@ -1,0 +1,77 @@
+# Push to main -> every gate passes on that exact commit -> the production machine builds, proves and releases it.
+# (core plan 35.) There is no registry: the machine that runs Oakebase also builds it, natively (it is ARM64; GitHub's free
+# hosted runners are x86, so an image built there would not run). Nothing secret lives in GitHub: the database password, the
+# signing key, the admin password and the tunnel token are in ~/oakebase/deploy/.env on that machine, which this workflow
+# never touches. The runner there only dials OUT to GitHub, so the machine needs no public address and no open port.
+#
+# Pull requests do not come through here (they run the gates on their own and never reach the production machine).
+
+name: release
+
+on:
+  push:
+    branches: [main]
+    # A change to documentation alone is not a release.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One release at a time, and one that has started is never cancelled half-way (a newer push waits its turn).
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # ---- the gates: all four must pass on this commit; they run in parallel on GitHub's hosted runners ----
+  core:
+    name: gate · backend
+    uses: ./.github/workflows/core.yml
+  web:
+    name: gate · web
+    uses: ./.github/workflows/web.yml
+  kit:
+    name: gate · deploy kit
+    uses: ./.github/workflows/deploy-checks.yml
+  e2e:
+    name: gate · end to end
+    uses: ./.github/workflows/web-e2e.yml
+
+  # ---- the release: on the production machine, via the self-hosted runner labelled oakebase-prod ----
+  release:
+    name: build · prove · release
+    needs: [core, web, kit, e2e]
+    runs-on: [self-hosted, oakebase-prod]
+    timeout-minutes: 60
+    environment: production
+    env:
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Only code and scripts go to the machine. .env (secrets), backups/ and .deployed (the running tag) are theirs.
+      - name: Put the deployment scripts in place
+        run: |
+          mkdir -p "$HOME/oakebase/deploy"
+          rsync -a --delete --exclude '.env' --exclude '.deployed' --exclude 'backups/' deploy/ "$HOME/oakebase/deploy/"
+
+      # Built natively for this machine's architecture, once; the tag is the commit, so the proof below and the release
+      # after it use these very images.
+      - name: Build the images
+        run: |
+          docker build --pull -t "oakebase-core:$TAG" core
+          docker build --pull -t "oakebase-web:$TAG" web
+
+      # The production images, started together as production would start them (throwaway database and secrets, own
+      # project name, no host ports): sign-in, rate limit, docs off, headers, backup and restore.
+      - name: Prove the images
+        run: BOOT_NO_BUILD=1 deploy/ci-boot-check.sh
+
+      # Backup -> start -> smoke test from outside -> back to the previous build if it fails (deploy/release.sh).
+      - name: Release
+        run: |
+          cd "$HOME/oakebase/deploy"
+          ./release.sh

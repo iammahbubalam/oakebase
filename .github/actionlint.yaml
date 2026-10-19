@@ -1,0 +1,4 @@
+# Labels of the self-hosted runner(s), so actionlint knows them (the production machine runs the release job).
+self-hosted-runner:
+  labels:
+    - oakebase-prod

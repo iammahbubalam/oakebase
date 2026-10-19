@@ -1,13 +1,34 @@
 # Running Oakebase in production
 
-One machine, four containers (`docker-compose.yml`): **Caddy** (the only thing reachable from outside, HTTPS by itself), the **web app**, the **backend**, **PostgreSQL**. The backend runs its `prod` profile — no defaults, a missing setting stops the boot, API documentation off.
+One machine, containers on a private network (`docker-compose.yml`): the **web app**, the **backend**, **PostgreSQL**, and ONE door from the outside, chosen with `COMPOSE_PROFILES` in `deploy/.env`:
+
+- **`tunnel`** — a **Cloudflare Tunnel** container dials out to Cloudflare and forwards to the web app. Nothing is opened or published on the machine; Cloudflare provides HTTPS, the redirect and HSTS. For a machine without a public address (behind a home network, on a private VPN, on a shared host). **This is the setup in use** — see "Releases by pipeline" below.
+- **`caddy`** — Caddy listens on ports 80 and 443 and gets its own certificate. For a machine with a public address (the "First deploy" below).
+
+The backend runs its `prod` profile — no defaults, a missing setting stops the boot, API documentation off.
 
 ## What you need
 
 - A Linux machine (2 CPU / 4 GB RAM is plenty for one business), Docker with the compose plugin, ports **80 and 443** open to the internet.
 - A **domain name** pointing at the machine (`erp.yourbusiness.com`). HTTPS is not optional: the browser only shares a phone's location (customer map pin) on a secure page, and sign-in cookies are secure-only.
 
-## First deploy
+## Releases by pipeline (push to `main`) — the Cloudflare Tunnel setup
+
+`git push` to `main` runs `.github/workflows/release.yml`: the four gates (backend, web, deploy kit, end-to-end) on GitHub's runners, then a job on **this machine**, through a self-hosted runner that only dials out to GitHub (so the machine needs no public address, and GitHub needs no key into it). That job builds both images natively (tag = the commit), starts them in a throw-away project to prove them (`deploy/ci-boot-check.sh`), and then runs `deploy/release.sh`: **back up → start the new build → smoke-test the public address from outside → if anything fails, start the previous build again.** Nothing secret is in GitHub; everything secret is in `~/oakebase/deploy/.env` on the machine, which the pipeline never touches. A rollback restores the previous *code*; a migration is forward-only and additive (`docs/core/MIGRATIONS.md`), so the previous code runs on the newer schema. If a migration itself is the problem, restore the dump the release took first (below).
+
+**One-time setup on the machine** (no `sudo` needed):
+
+1. `mkdir -p ~/oakebase/deploy && cp deploy/.env.example ~/oakebase/deploy/.env && chmod 600 ~/oakebase/deploy/.env`, then fill in every value (`make jwt-keygen` prints the signing-key line). `COMPOSE_PROFILES=tunnel`.
+2. **Cloudflare**: Zero Trust → Networks → Tunnels → create a tunnel for Oakebase → copy its token into `TUNNEL_TOKEN=` in that file (edit the file yourself; never paste the token into a chat or a ticket). Add a **public hostname** `erp.yourdomain` → service `http://web:3000`, and put the same hostname in `SITE_ADDRESS=`. For the zone turn on **Always Use HTTPS** and **HSTS** (the smoke test checks both from outside, so a forgotten toggle fails the release). Use a tunnel of its own, not one that serves something else.
+3. **The runner**: GitHub → the repository → Settings → Actions → Runners → New self-hosted runner (Linux, the machine's architecture). Follow its download and `./config.sh` commands in `~/oakebase-runner`, add the label **`oakebase-prod`**, and run it as a *user* service so it survives logout and reboot: `systemctl --user` (the account needs `loginctl enable-linger`; check with `loginctl show-user $USER | grep Linger`). The runner's account must be in the `docker` group, which is root-equivalent on that machine: keep the repository private and never let pull requests reach this runner (`release.yml` is triggered only by pushes to `main`).
+4. GitHub → Settings → Environments → create `production` (optional: add yourself as a required reviewer for an approve button before each release).
+5. First release: push to `main`, or Actions → release → Run workflow. For the very first one, nothing is running yet, so there is no backup to take; from then on every release takes one.
+
+**Rehearse a failure once** (before relying on the rollback): push a commit that makes the backend fail to start, watch the job go red and the site keep serving the previous build, then revert it.
+
+**Off-site copy of the backups.** The machine's disk is the only copy until you add another: install `rclone` for your user (no root needed), configure a cloud bucket or a second disk, and add a line after the nightly backup in cron, e.g. `rclone copy ~/oakebase/deploy/backups remote:oakebase-backups`.
+
+## First deploy (a machine with a public address and the `caddy` door)
 
 ```bash
 git clone <your repository> oakebase && cd oakebase
