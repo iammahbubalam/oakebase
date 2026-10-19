@@ -55,7 +55,7 @@
              the api.version system property was the 1.x-era workaround; the version bump is the
              actual fix, so that workaround is gone along with it. -->
         <testcontainers.version>2.0.5</testcontainers.version>
-        <archunit.version>1.4.1</archunit.version>
+        <archunit.version>1.5.1</archunit.version>
         <springdoc-openapi.version>3.1.1</springdoc-openapi.version>
         <!-- `make it` sets this to run only the integration tests. Surefire has no built-in
              property to skip itself while leaving Failsafe running. -->
