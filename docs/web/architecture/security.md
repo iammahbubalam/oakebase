@@ -29,6 +29,8 @@ Set in `next.config.ts` `headers()` for every route: `X-Content-Type-Options: no
 `Permissions-Policy` (camera, microphone, payment, usb off; geolocation for this site only — the customer map's "Use my current location", and the browser still asks), `poweredByHeader: false`.
 `Strict-Transport-Security` is set by the TLS-terminating reverse proxy in production (spec §15).
 
+`src/proxy.ts` also acts on what the edge says about the visitor's scheme, and **only** on a signal the Node server cannot invent: a visitor whose `CF-Visitor` says `{"scheme":"http"}` is redirected to the same address over https; a request whose `CF-Visitor` or `X-Forwarded-Proto` says `https` gets `Strict-Transport-Security`. `X-Forwarded-Proto: http` is ignored on purpose — the server writes that header itself into every request that arrives without one, so trusting it redirected the container's health probe, `curl`, `next dev` and the e2e suite to an https address that does not exist (threads B-017; unit tests in `proxy.test.ts`, checked on a real `next start`). A client that forges either header only changes its own response.
+
 **CSP (ADR-025):** every Oakebase page is rendered per request anyway, so the Next.js **nonce** approach
 (`content-security-policy.md`, which requires dynamic rendering) costs us nothing extra. Decided:
 nonce-based CSP added through `proxy.ts`, report-only for the first release (ADR-025).

@@ -138,8 +138,10 @@ check "framing is refused" 'printf "%s" "$headers" | grep -qi "^x-frame-options:
 check "location is allowed for this site only" 'printf "%s" "$headers" | grep -qi "^permissions-policy:.*geolocation=(self)"'
 check "no X-Powered-By" '! printf "%s" "$headers" | grep -qi "^x-powered-by:"'
 check "HSTS is sent on a request that came over HTTPS" 'printf "%s" "$headers" | grep -qi "^strict-transport-security:"'
-plain="$(c -sSI -H 'X-Forwarded-Proto: http' http://web:3000/login | tr -d '\r')"
-check "a request that came over plain http is redirected to https" 'printf "%s" "$plain" | head -1 | grep -qE " (301|302|307|308)" && printf "%s" "$plain" | grep -qi "^location: https://"'
+plain="$(c -sSI -H 'CF-Visitor: {"scheme":"http"}' http://web:3000/login | tr -d '\r')"
+check "a visitor who reached Cloudflare over plain http is redirected to https" 'printf "%s" "$plain" | head -1 | grep -qE " (301|302|307|308)" && printf "%s" "$plain" | grep -qi "^location: https://"'
+bare="$(c -sSI http://web:3000/login | tr -d '\r')"
+check "a request with no proxy header at all (the health probe, curl) is served, not redirected" 'printf "%s" "$bare" | head -1 | grep -q " 200"'
 
 echo "== the backend (prod profile)"
 code() { c -o /dev/null -w '%{http_code}' "$@"; }

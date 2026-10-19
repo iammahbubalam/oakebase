@@ -98,14 +98,44 @@ describe("proxy (route guard + the one refresh point)", () => {
     expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 
-  it("redirects forwarded plain-http requests to https", async () => {
-    const res = await proxy(request("/login", "", { "x-forwarded-proto": "http" }));
-    expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe("https://localhost:3000/login");
-  });
+  describe("what the edge in front of the app says about the visitor's scheme", () => {
+    const visitor = (scheme: string) => ({ "cf-visitor": JSON.stringify({ scheme }) });
 
-  it("adds HSTS when the request reached the edge over https", async () => {
-    const res = await proxy(request("/login", "", { "x-forwarded-proto": "https" }));
-    expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
+    it("redirects a visitor who reached Cloudflare over plain http, to the host they asked for", async () => {
+      const res = await proxy(request("/login", "", { ...visitor("http"), host: "erp.example.com" }));
+      expect(res.status).toBe(307);
+      expect(res.headers.get("location")).toBe("https://erp.example.com/login");
+    });
+
+    it("does not redirect a request that carries no proxy signal at all: a health probe, curl, the e2e suite", async () => {
+      const res = await proxy(request("/login"));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.headers.get("strict-transport-security")).toBeNull();
+    });
+
+    it("ignores X-Forwarded-Proto: http — the server writes that header itself on every plain request", async () => {
+      const res = await proxy(request("/login", "", { "x-forwarded-proto": "http" }));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+    });
+
+    it("adds HSTS when the request reached the edge over https (Cloudflare or any proxy that says so)", async () => {
+      for (const headers of [
+        visitor("https"),
+        { "x-forwarded-proto": "https" },
+        { "x-forwarded-proto": "https, http" },
+      ]) {
+        const res = await proxy(request("/login", "", headers));
+        expect(res.headers.get("strict-transport-security")).toBe("max-age=31536000; includeSubDomains");
+      }
+    });
+
+    it("ignores a CF-Visitor header that is not what Cloudflare sends", async () => {
+      for (const value of ["not json", "{}", '{"scheme":"ftp"}', "null"]) {
+        const res = await proxy(request("/login", "", { "cf-visitor": value }));
+        expect(res.status).toBe(200);
+      }
+    });
   });
 });

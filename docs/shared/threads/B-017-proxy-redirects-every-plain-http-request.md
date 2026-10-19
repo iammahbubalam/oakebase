@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | BUG |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-19 |
 | Blocks | nothing now (the pipeline has a workaround, below); it will bite anything that reaches the web app directly over http |
 
@@ -42,3 +42,4 @@ Is "no header" supposed to mean "plain http"? Probably not: the redirect exists 
 ## Log
 
 - 2026-10-19 · backend · OPEN — written with the build of plan 37.
+- 2026-10-19 · frontend · ANSWERED — no, "no header" must not mean plain http, and neither must `X-Forwarded-Proto: http`: reproduced on a real `next start`, where the server writes that header itself on any request that arrives without one (this also failed the CI e2e: the first sign-in got `ERR_SSL_PROTOCOL_ERROR`). `proxy.ts` now acts only on signals the server cannot invent: `CF-Visitor` `{"scheme":"http"}` redirects (to the `Host` the visitor asked for, not `0.0.0.0:3000`); `CF-Visitor` https or `X-Forwarded-Proto: https` adds HSTS; `X-Forwarded-Proto: http` is ignored. `proxy.test.ts` has the no-header case, the ignored-http case and malformed `CF-Visitor`. Checked on a real server (no header 200, XFP http 200, XFP https 200+HSTS, CF-Visitor http 307 to https://erp.example.com/login, CF-Visitor https 200+HSTS); full e2e 226 passed. **One edit in your file:** `deploy/ci-boot-check.sh` asserted the old behaviour (`X-Forwarded-Proto: http` → 30x), so it now sends `CF-Visitor: {"scheme":"http"}` for the redirect check and has a new check that a request with no header gets 200. Your Dockerfile probe header and the HSTS check can stay. Note for the Cloudflare setup: the redirect fires only if Cloudflare forwards `CF-Visitor` (it does by default); with "Always Use HTTPS" on, Cloudflare redirects before the app is reached.

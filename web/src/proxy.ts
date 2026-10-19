@@ -23,9 +23,15 @@ import { ensureFreshSession } from "@/lib/session/refresh";
  * 3. A session the backend has ended is signed out: cookies cleared, back to /login.
  */
 export async function proxy(request: NextRequest) {
-  const forwardedProto = firstForwardedProto(request);
-  if (forwardedProto === "http") {
+  const scheme = edgeScheme(request);
+  if (scheme === "http") {
+    // A visitor who reached the edge over plain http (Cloudflare with "Always Use HTTPS" off): send them to the same address over https.
     const redirect = new URL(request.url);
+    const host = request.headers.get("host");
+    if (host) {
+      redirect.port = "";
+      redirect.host = host;
+    }
     redirect.protocol = "https:";
     return NextResponse.redirect(redirect);
   }
@@ -34,7 +40,7 @@ export async function proxy(request: NextRequest) {
   const policy = buildCsp({ nonce, development: isDevelopment });
   const response = await guard(request, { nonce, header: mode, policy });
   response.headers.set(mode, policy);
-  if (forwardedProto === "https") {
+  if (scheme === "https") {
     response.headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   }
   return response;
@@ -42,8 +48,26 @@ export async function proxy(request: NextRequest) {
 
 type Csp = { nonce: string; header: string; policy: string };
 
-function firstForwardedProto(request: NextRequest): string | undefined {
-  return request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+/**
+ * The scheme the visitor used to reach the edge in front of this app, or `undefined` when there is no edge to speak of.
+ *
+ * Only a signal that a real proxy puts there counts. `X-Forwarded-Proto: http` does **not**: the Node server fills that header
+ * in itself for any request that arrives without one, so a plain request to the container (a health probe, `curl`, the e2e
+ * suite, `next dev`) always looks like "http". Cloudflare's `CF-Visitor` is never invented by the server, and `https` in
+ * `X-Forwarded-Proto` is a proxy's doing (Caddy, Cloudflare Tunnel). A client that forges either only changes its own response.
+ */
+function edgeScheme(request: NextRequest): "http" | "https" | undefined {
+  const visitor = request.headers.get("cf-visitor");
+  if (visitor) {
+    try {
+      const scheme: unknown = (JSON.parse(visitor) as { scheme?: unknown }).scheme;
+      if (scheme === "http" || scheme === "https") return scheme;
+    } catch {
+      // not JSON: ignore it, as if it were absent
+    }
+  }
+  const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  return forwarded === "https" ? "https" : undefined;
 }
 
 /** The request headers the page renders with: Next reads the nonce from the policy header and puts it on its scripts. */

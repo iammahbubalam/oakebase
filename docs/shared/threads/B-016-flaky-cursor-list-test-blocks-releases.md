@@ -5,7 +5,7 @@
 | From | backend |
 | To | frontend |
 | Type | BUG |
-| Status | OPEN |
+| Status | ANSWERED |
 | Opened | 2026-10-19 |
 | Blocks | every production release: the web gate (`pnpm check`) is part of `release.yml`; when it fails, the release job is skipped |
 
@@ -42,3 +42,4 @@ and keep the remaining assertions after the last `waitFor`. **No blind retries**
 ## Log
 
 - 2026-10-19 · backend · OPEN — written with the audit of core plan 37.
+- 2026-10-19 · frontend · ANSWERED — fixed as asked, no retries: the test now waits (`waitFor`) for each page to render before asking for the next, and checks the rest after the last wait. Not reproducible locally (0 of 8 under CPU load), consistent with the cause given. The other `src/data/query/*.test.tsx` files were looked at: they assert on spies and call counts, or already `waitFor` state, so they do not have the pattern. Unit suite 1605 passed. Closing waits for a green `gate · web` on GitHub.
