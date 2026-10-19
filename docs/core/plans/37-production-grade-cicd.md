@@ -35,7 +35,7 @@ The owner wants a "Google-grade", clean, secure deployment: push to `main` -> te
    |  all green
    v
  BUILD  (GitHub ARM runner, native)    build core + web  ->  push ghcr.io/agnoslimited/oakebase-{core,web}@sha256:...
-   |                                    + SBOM + provenance attestation (Sigstore keyless, GitHub OIDC)
+   |                                    + SBOM + keyless Sigstore signature of each digest (cosign, GitHub OIDC)
    v
  SCAN   Trivy on the exact digests: fail on HIGH/CRITICAL with a fix available
    |
@@ -45,7 +45,7 @@ The owner wants a "Google-grade", clean, secure deployment: push to `main` -> te
    v
  DEPLOY (self-hosted runner on prod, outbound only)
         1 Update   ~/oakebase -> this commit (compose + scripts; short-lived token, nothing stored)      [existing]
-        2 Verify   attestation of both digests against this repo's workflow identity  (fail closed)
+        2 Verify   cosign verify of both digests against this repo's workflow identity, ref and commit  (fail closed)
         3 Pull     by digest (job token, read-only)
         4 Release  backup -> start -> smoke test the public address -> previous digests on failure       [existing release.sh, digest-based]
         5 Record   tag the commit prod-YYYYMMDD-HHMM; GitHub Deployment status
@@ -114,3 +114,10 @@ P0 (hours) -> P1 (1-1.5 days) -> P2 (0.5 day) -> P3 (1 day) -> P4 (0.5-1 day) ->
 - **Rehearsed locally with a throw-away registry and a stand-in `gh`:** verification failing -> nothing pulled, no candidate, exit 1; a foreign registry or a short digest refused before anything else; verification passing + digests resolved from `sha-<commit>` tags; first release; a broken release -> backup -> rollback to the previous **digest** (the running container's image checked); a good release -> previous = the old commit, other images deleted. The boot check still passes through its local-build path (19 checks).
 - **Not provable here (first real run will):** the ARM runner build, the Sigstore attestation for a private repo, `gh attestation verify --bundle-from-oci` against GHCR, the Trivy scan of the real images, the GHCR pull from the server. If a step fails, the job goes red and nothing is deployed (fail closed).
 - **Corrected while writing:** the boot check has 19 checks, not the 21 I wrote in plans 35/36 and PROGRESS.
+
+### P1 correction (2026-10-19) - the first real run found a platform limit; signing mechanism changed
+- **What happened:** release run `bb02c9f` built and pushed both images in under three minutes, then `actions/attest-build-provenance` failed: *"Feature not available for the agnoslimited organization. To enable this feature, please upgrade the billing plan, or make this repository public."* GitHub's build attestations are not available for a private repository on the free plan - the audit had not checked this, and I had assumed it from the documentation of the action. Nothing was deployed (the job failed before scan, prove and release).
+- **Change (mechanism only; the guarantee is the same):** `cosign sign --yes <image>@<digest>` (keyless: GitHub's OIDC token is exchanged for a short-lived Sigstore certificate; no key exists to store or leak; cosign `v3.1.3`, installer action pinned to a SHA) and `deploy/pull.sh` runs `cosign verify` with `--certificate-oidc-issuer https://token.actions.githubusercontent.com`, `--certificate-identity https://github.com/<repo>/.github/workflows/release.yml@refs/heads/main`, `--certificate-github-workflow-{repository,ref,sha}` (the sha being the commit being deployed). `deploy/install-tools.sh` now installs cosign (SHA-256 pinned from the release's own checksums file) instead of the GitHub CLI. The images also carry `org.opencontainers.image.source`/`revision` labels so the registry links the package to the repository.
+- **Trade-off, accepted by default (tell me if not):** a keyless signature is recorded in Sigstore's **public** transparency log (Rekor). It reveals that the repository `agnoslimited/oakebase` exists, its workflow path and commit SHAs - never any source or image content. The alternative that avoids that is a signing key kept as a GitHub secret (against the "no secrets in GitHub" rule).
+- **Verified here before pushing:** the real `cosign` binary refuses unsigned images through `pull.sh` (exit 1, no candidate written); installed on the server by the pinned installer (user-level, no sudo), it verifies a real GitHub-signed public image (Trivy's) with that project's identity and **refuses it with ours** - proving the TUF root, the transparency log and the certificate chain work from the machine; the full release rehearsal (verify fail/pass, release, broken release -> rollback, good release) passes with the verification stubbed (only a real run can sign). Also found and fixed: the tag -> digest lookup used a `--format` template that does not work for image indexes (now the sha256 of the raw manifest, checked equal on a real multi-platform image).
+- **Still only a real run can prove:** the signing step itself, the Trivy scan of the real images, the registry pull from the server by the job token, `record`.

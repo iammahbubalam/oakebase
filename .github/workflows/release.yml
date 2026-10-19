@@ -1,5 +1,6 @@
-# Push to main -> every gate passes on that exact commit -> the images are built ONCE in GitHub (ARM, native), signed with a build
-# attestation, scanned and proved -> the production machine verifies the attestation, pulls exactly those digests and releases them.
+# Push to main -> every gate passes on that exact commit -> the images are built ONCE in GitHub (ARM, native), signed (keyless Sigstore
+# signature tied to this workflow), scanned and proved -> the production machine verifies the signature, pulls exactly those digests
+# and releases them.
 # (core plan 37.) Nothing is built on the production machine, nothing secret lives in GitHub: the database passwords, the JWT key
 # and the tunnel token are in ~/oakebase/env on that machine, which this workflow never touches. The self-hosted runner there only
 # dials OUT to GitHub, so the machine needs no public address and no open port.
@@ -50,7 +51,7 @@ jobs:
 
   # ---- build once, natively for the production machine (ARM), and sign what was built ----
   build:
-    name: build · attest (ARM)
+    name: build · sign (ARM)
     needs: [core, web, kit, e2e]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
@@ -58,8 +59,7 @@ jobs:
     permissions:
       contents: read
       packages: write        # push the images
-      id-token: write        # the Sigstore signing identity of this workflow
-      attestations: write    # store the build attestation
+      id-token: write        # the Sigstore signing identity of this workflow (keyless: no key is stored anywhere)
     outputs:
       core_image: ${{ steps.refs.outputs.core }}
       web_image: ${{ steps.refs.outputs.web }}
@@ -89,6 +89,9 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: ${{ steps.names.outputs.prefix }}-core:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=core
@@ -102,26 +105,28 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: ${{ steps.names.outputs.prefix }}-web:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
 
-      # The signed statement "this digest was built by this workflow, from this commit, on this ref" (SLSA provenance), stored
-      # beside the image in the registry. deploy/pull.sh refuses any image without it.
-      - name: Attest the backend
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # A keyless Sigstore signature on each DIGEST, stored beside the image in the registry. Its certificate says "signed by the
+      # release.yml workflow of this repository, on refs/heads/main, for commit <sha>" - proved by GitHub's OIDC token, so there is no
+      # signing key to keep or to leak. deploy/pull.sh refuses any image that does not carry it. (GitHub's own "build attestation"
+      # feature is not available for a private repository on the free plan; this does the same job.)
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
-          subject-name: ${{ steps.names.outputs.prefix }}-core
-          subject-digest: ${{ steps.core.outputs.digest }}
-          push-to-registry: true
+          cosign-release: v3.1.3
 
-      - name: Attest the web app
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ steps.names.outputs.prefix }}-web
-          subject-digest: ${{ steps.web.outputs.digest }}
-          push-to-registry: true
+      - name: Sign both images by digest
+        env:
+          PREFIX: ${{ steps.names.outputs.prefix }}
+          CORE_DIGEST: ${{ steps.core.outputs.digest }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+        run: cosign sign --yes "$PREFIX-core@$CORE_DIGEST" "$PREFIX-web@$WEB_DIGEST"
 
       - name: The exact images this run produced
         id: refs
@@ -232,8 +237,8 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "the checkout is not at $SHA" >&2; exit 1; }
           git log -1 --format='the checkout is now at %h  %s'
 
-      # Fails closed: an image that was not built by THIS workflow, from THIS commit, on main - or whose digest the attestation does
-      # not cover - is never pulled and never started. The credential used for the pull exists only for this step.
+      # Fails closed: an image that was not signed by THIS workflow, for THIS commit, on main - or whose digest the signature does not
+      # cover - is never pulled and never started. The credential used for the pull exists only for this step.
       - name: Verify and pull the exact images
         env:
           GH_TOKEN: ${{ github.token }}

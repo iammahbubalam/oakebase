@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Fetch a release from the registry, VERIFY it, pull it, and leave it ready for release.sh. FAILS CLOSED: an image that was not built
-# by this repository's release workflow, from the commit it claims, on main, is never pulled and never started.
+# Fetch a release from the registry, VERIFY it, pull it, and leave it ready for release.sh. FAILS CLOSED: an image that was not signed
+# by this repository's release workflow, for the commit it claims, on main, is never pulled and never started.
 #
 #   deploy/pull.sh <commit>          by hand: finds the digests of the images tagged sha-<commit>
 #   CORE_IMAGE=<repo>-core@sha256:... WEB_IMAGE=<repo>-web@sha256:... COMMIT=<commit> deploy/pull.sh      (the pipeline passes exact digests)
 #
-# What "verified" means: `gh attestation verify` checks the Sigstore-signed build attestation stored beside the image in the
-# registry: the signer is .github/workflows/release.yml of ATTEST_REPO, the source ref is main, the source commit is <commit>, and
-# the attestation is about exactly this digest. Nothing is trusted because of its tag.
+# What "verified" means: `cosign verify` checks the keyless Sigstore signature stored beside the image in the registry. Its certificate
+# (issued to the workflow run by GitHub's OIDC token, recorded in the public Rekor log) must name .github/workflows/release.yml of
+# ATTEST_REPO on refs/heads/main, for exactly <commit>, and the signature must be over exactly this digest. Nothing is trusted
+# because of its tag, and there is no signing key to steal: an image anyone else pushed cannot carry such a certificate.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 LOG_TAG=pull
 
 export PATH="$HOME/.local/bin:$PATH"
-command -v gh >/dev/null || { echo "gh is missing: run deploy/install-tools.sh" >&2; exit 1; }
+command -v cosign >/dev/null || { echo "cosign is missing: run deploy/install-tools.sh" >&2; exit 1; }
 command -v docker >/dev/null || { echo "docker is missing" >&2; exit 1; }
 
 commit="${COMMIT:-${1:-}}"
@@ -27,13 +28,18 @@ registry="${REGISTRY_PREFIX%%/*}"
 DOCKER_CONFIG="$(mktemp -d)"; export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 if [ "${REGISTRY_LOGIN:-1}" = 1 ]; then
-  token="${GH_TOKEN:-${GITHUB_TOKEN:-$(gh auth token 2>/dev/null || true)}}"
-  [ -n "$token" ] || { echo "no GitHub token: set GH_TOKEN, or run 'gh auth login'" >&2; exit 1; }
+  token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  [ -n "$token" ] || { echo "no registry token: set GH_TOKEN to a GitHub token that can read packages (the pipeline passes its own)" >&2; exit 1; }
   printf '%s' "$token" | docker login "$registry" -u "${GITHUB_ACTOR:-token}" --password-stdin >/dev/null
-  export GH_TOKEN="$token"
 fi
 
-digest_of() { docker buildx imagetools inspect "$1:sha-$commit" --format '{{.Manifest.Digest}}'; }
+# The digest of what a tag points at = the sha256 of the manifest bytes the registry serves (works for a single image and for an image
+# index alike; `--format` templates do not). Only used when the pipeline did not pass the digests.
+digest_of() {
+  local raw; raw="$(docker buildx imagetools inspect --raw "$1:sha-$commit")" || return 1
+  [ -n "$raw" ] || { echo "the registry returned nothing for $1:sha-$commit" >&2; return 1; }
+  printf '%s' "$raw" | sha256sum | awk '{print "sha256:" $1}'
+}
 CORE_IMAGE="${CORE_IMAGE:-$core_repo@$(digest_of "$core_repo")}"
 WEB_IMAGE="${WEB_IMAGE:-$web_repo@$(digest_of "$web_repo")}"
 
@@ -44,10 +50,13 @@ case "$WEB_IMAGE" in "$web_repo"@sha256:*) ;; *) echo "WEB_IMAGE is not an image
 
 for ref in "$CORE_IMAGE" "$WEB_IMAGE"; do
   log "verifying $ref"
-  gh attestation verify "oci://$ref" --repo "$ATTEST_REPO" \
-    --signer-workflow "$ATTEST_REPO/.github/workflows/release.yml" \
-    --source-ref refs/heads/main --source-digest "$commit" --bundle-from-oci >/dev/null \
-    || { echo "VERIFICATION FAILED for $ref: not built by $ATTEST_REPO's release workflow from $commit on main - refusing" >&2; exit 1; }
+  cosign verify "$ref" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity "https://github.com/$ATTEST_REPO/.github/workflows/release.yml@refs/heads/main" \
+    --certificate-github-workflow-repository "$ATTEST_REPO" \
+    --certificate-github-workflow-ref refs/heads/main \
+    --certificate-github-workflow-sha "$commit" >/dev/null \
+    || { echo "VERIFICATION FAILED for $ref: not signed by $ATTEST_REPO's release workflow for $commit on main - refusing" >&2; exit 1; }
 done
 
 for ref in "$CORE_IMAGE" "$WEB_IMAGE"; do
