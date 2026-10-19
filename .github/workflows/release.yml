@@ -5,6 +5,9 @@
 # and the tunnel token are in ~/oakebase/env on that machine, which this workflow never touches. The self-hosted runner there only
 # dials OUT to GitHub, so the machine needs no public address and no open port.
 #
+# The tests and the build do not depend on each other, so they run side by side; only the release waits for ALL of them. (Measured:
+# end-to-end tests 12.7 min, ARM build 4.7 min, so the old serial order took about 25 minutes; this one about 17.)
+#
 # Pull requests do not come through here (they run the gates on their own and never reach the registry or the production machine).
 
 name: release
@@ -17,6 +20,11 @@ on:
       - 'docs/**'
       - '**/*.md'
   workflow_dispatch:
+    inputs:
+      skip_gates:
+        description: "Skip the four test gates (backend, web, deploy kit, end-to-end): build, scan, prove and release only. For a first deployment test or an emergency; still only from main, still verified, scanned and proved."
+        type: boolean
+        default: false
 
 # Nothing by default: every job asks for exactly what it needs.
 permissions: {}
@@ -30,29 +38,34 @@ jobs:
   # ---- the gates: all four must pass on this commit; they run in parallel on GitHub's hosted runners ----
   core:
     name: gate · backend
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_gates) }}
     uses: ./.github/workflows/core.yml
     permissions:
       contents: read
   web:
     name: gate · web
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_gates) }}
     uses: ./.github/workflows/web.yml
     permissions:
       contents: read
   kit:
     name: gate · deploy kit
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_gates) }}
     uses: ./.github/workflows/deploy-checks.yml
     permissions:
       contents: read
   e2e:
     name: gate · end to end
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_gates) }}
     uses: ./.github/workflows/web-e2e.yml
     permissions:
       contents: read
 
-  # ---- build once, natively for the production machine (ARM), and sign what was built ----
+  # ---- build once, natively for the production machine (ARM), and sign what was built - in parallel with the gates ----
+  # A signature here means "built by this workflow from this commit", NOT "tested": whether the tests passed is enforced by the
+  # release job below, which will not start unless every gate (or the explicit skip) says so.
   build:
     name: build · sign (ARM)
-    needs: [core, web, kit, e2e]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
@@ -212,7 +225,14 @@ jobs:
   # updating the clone never touches them.
   release:
     name: verify · pull · release
-    needs: [build, scan, prove]
+    needs: [core, web, kit, e2e, build, scan, prove]
+    # Everything ran and succeeded - the gates may be "skipped" ONLY by the owner's explicit manual choice. A failed, cancelled or
+    # (any other way) skipped job keeps production untouched.
+    if: >-
+      ${{ !cancelled()
+          && needs.build.result == 'success' && needs.scan.result == 'success' && needs.prove.result == 'success'
+          && ((github.event_name == 'workflow_dispatch' && inputs.skip_gates)
+              || (needs.core.result == 'success' && needs.web.result == 'success' && needs.kit.result == 'success' && needs.e2e.result == 'success')) }}
     runs-on: [self-hosted, oakebase-prod]
     timeout-minutes: 30
     environment: production

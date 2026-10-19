@@ -39,7 +39,7 @@ The `env/*.env` files are **not in the repository** (they hold secrets); each ma
 
 `git push` to `main` runs `.github/workflows/release.yml`. **Nothing is built on the production machine**: GitHub builds the images once and the machine runs exactly those. In order, each stage visible on the Actions page:
 
-- **Gates** (GitHub, x86): backend, web, deploy kit, end-to-end.
+- **Gates** (GitHub, x86): backend, web, deploy kit, end-to-end. **They run side by side with Build, Scan and Prove** (nothing in those depends on the tests); only the Release waits for every one of them. Measured: end-to-end tests 12.7 min, ARM build 4.7 min, so a normal push takes about 17 minutes to go live instead of 25. To test a **deployment** without waiting for the tests (a first deploy, an emergency): Actions → release → Run workflow → tick **skip_gates**. It still builds, signs, scans, proves, verifies and releases (about 10-13 minutes), only from `main`, and only the owner can start it.
 - **Build** (GitHub, native ARM): both images pushed to the container registry (`ghcr.io/agnoslimited/oakebase-core` and `-web`, private) with an SBOM, and a keyless **Sigstore signature** on each digest, made by this workflow (no signing key exists anywhere; GitHub's own identity token proves who signed).
 - **Scan**: Trivy on the exact digests; any HIGH or CRITICAL vulnerability with a fix available fails the release (accepted exceptions: `.github/trivy.ignore`, each with a reason and an expiry).
 - **Prove** (GitHub, ARM): `deploy/ci-boot-check.sh` starts those digests in a throw-away stack and checks the environment wiring, sign-in, the per-address rate limit, API docs off, headers, the root/application separation, backup and restore.
