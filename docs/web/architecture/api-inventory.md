@@ -59,8 +59,8 @@ button is written in the feature's `policies.ts` after reading the service.
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
-| GET | `/api/v1/users/{accountId}/roles?organizationId*` | `getUsersByAccountIdRoles` | 200 | `array of AssignmentView` | IDENTITY.USER_READ @ organization | — | — |
-| POST | `/api/v1/users/{accountId}/roles` | `postUsersByAccountIdRoles` | 200 | `AssignmentView` | IDENTITY.ROLE_ASSIGN | optional | — |
+| GET | `/api/v1/users/{accountId}/roles?organizationId*` | `getUsersByAccountIdRoles` | 200 | `array of AssignmentView` | IDENTITY.USER_READ, super admin @ organization | — | — |
+| POST | `/api/v1/users/{accountId}/roles` | `postUsersByAccountIdRoles` | 200 | `AssignmentView` | IDENTITY.ROLE_ASSIGN, super admin | optional | — |
 | DELETE | `/api/v1/users/{accountId}/roles/{assignmentId}` | `deleteUsersByAccountIdRolesByAssignmentId` | 204 | `—` | super admin | — | — |
 | POST | `/api/v1/auth/login` | `postAuthLogin` | 200 | `TokenResponse` | public (rate-limited) | — | — |
 | POST | `/api/v1/auth/refresh` | `postAuthRefresh` | 200 | `TokenResponse` | public (refresh token) | — | — |
@@ -73,13 +73,13 @@ button is written in the feature's `policies.ts` after reading the service.
 | POST | `/api/v1/roles/{id}/archive?organizationId*` | `postRolesByIdArchive` | 204 | `—` | IDENTITY.ROLE_MANAGE @ organization | — | — |
 | GET | `/api/v1/me/sessions` | `getMeSessions` | 200 | `array of SessionView` | signed in | — | — |
 | DELETE | `/api/v1/me/sessions/{id}` | `deleteMeSessionsById` | 204 | `—` | signed in | — | — |
-| POST | `/api/v1/users/{accountId}/revoke-sessions?organizationId*` | `postUsersByAccountIdRevokeSessions` | 200 | `RevocationView` | IDENTITY.SESSION_REVOKE @ organization | — | — |
+| POST | `/api/v1/users/{accountId}/revoke-sessions?organizationId*` | `postUsersByAccountIdRevokeSessions` | 200 | `RevocationView` | IDENTITY.SESSION_REVOKE, super admin @ organization | — | — |
 | GET | `/api/v1/users?organizationId*&q&cursor&limit` | `getUsers` | 200 | `CursorPageUserView` | IDENTITY.USER_READ, super admin @ organization | — | — |
 | GET | `/api/v1/users/{id}?organizationId*` | `getUsersById` | 200 | `UserView` | IDENTITY.USER_READ @ organization | — | — |
 | POST | `/api/v1/users?organizationId*` | `postUsers` | 201 | `UserView` | IDENTITY.USER_MANAGE @ organization | optional | — |
-| POST | `/api/v1/users/{id}/password?organizationId*` | `postUsersByIdPassword` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |
-| POST | `/api/v1/users/{id}/disable?organizationId*` | `postUsersByIdDisable` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |
-| POST | `/api/v1/users/{id}/enable?organizationId*` | `postUsersByIdEnable` | 204 | `—` | IDENTITY.USER_MANAGE @ organization | — | — |
+| POST | `/api/v1/users/{id}/password?organizationId*` | `postUsersByIdPassword` | 204 | `—` | IDENTITY.USER_MANAGE, super admin @ organization | — | — |
+| POST | `/api/v1/users/{id}/disable?organizationId*` | `postUsersByIdDisable` | 204 | `—` | IDENTITY.USER_MANAGE, super admin @ organization | — | — |
+| POST | `/api/v1/users/{id}/enable?organizationId*` | `postUsersByIdEnable` | 204 | `—` | IDENTITY.USER_MANAGE, super admin @ organization | — | — |
 
 ### organization — organizations, branches, warehouses (24)
 
