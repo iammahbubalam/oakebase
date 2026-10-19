@@ -97,6 +97,20 @@ class CatalogApiIT extends AbstractIntegrationTest {
         return body(result);
     }
 
+    /** The ids of every unit, following the cursor page by page. */
+    private java.util.List<String> listedUomIds() throws Exception {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        String cursor = null;
+        do {
+            MvcResult page = perform(cursor == null ? get(UOMS) : get(UOMS).param("cursor", cursor)).andReturn();
+            assertThat(page.getResponse().getStatus()).isEqualTo(200);
+            JsonNode body = body(page);
+            body.get("items").forEach(item -> ids.add(item.get("id").stringValue()));
+            cursor = body.get("nextCursor").isNull() ? null : body.get("nextCursor").stringValue();
+        } while (cursor != null);
+        return ids;
+    }
+
     private UUID createUomId() throws Exception {
         return UUID.fromString(createUom().get("id").stringValue());
     }
@@ -145,8 +159,9 @@ class CatalogApiIT extends AbstractIntegrationTest {
             UUID id = UUID.fromString(created.get("id").stringValue());
             assertThat(created.get("status").stringValue()).isEqualTo("ACTIVE");
 
-            assertThat(perform(get(UOMS)).andReturn().getResponse().getContentAsString())
-                    .contains("Kilogram");
+            // Units are global and the suite shares one database, so the list is longer than a page: follow the cursor
+            // until the unit just made turns up (a fixed first page held it only while few tests had made units).
+            assertThat(listedUomIds()).contains(id.toString());
 
             MvcResult updated = perform(put(UOMS + "/" + id)
                             .header(HttpHeaders.IF_MATCH, "\"0\"")

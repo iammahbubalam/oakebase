@@ -206,6 +206,7 @@ function selfTest() {
   try {
     const run = (cmd, args) => execFileSync("pnpm", ["exec", cmd, ...args], { cwd: WEB, stdio: "inherit" });
     run("eslint", ["--max-warnings=0", ...result.written]);
+    run("next", ["typegen"]); // PageProps / LayoutProps are generated into .next/types: absent on a clean checkout (CI)
     run("tsc", ["--noEmit"]);
     run("vitest", ["run", `src/features/${vars.area}/${vars.object}`]);
     run("prettier", ["--check", ...result.written]);
