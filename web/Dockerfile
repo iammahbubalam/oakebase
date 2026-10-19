@@ -24,7 +24,9 @@ RUN OAKEBASE_API_URL=http://backend:8080 pnpm build
 FROM node:24-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 TZ=UTC
-RUN addgroup -S web && adduser -S web -G web
+RUN addgroup -S web && adduser -S web -G web \
+  && rm -rf /usr/local/lib/node_modules/npm \
+  && rm -f /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build --chown=web:web /app/.next/standalone ./
 COPY --from=build --chown=web:web /app/.next/static ./.next/static
 USER web
