@@ -17,10 +17,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The 43 spec files take about 9 minutes one after the other (measured). Each file owns its data (unique codes), so the suite is cut
+  # three ways: every shard gets its own runner, its own PostgreSQL and its own copy of the stack, which also makes each shard's data
+  # fully isolated. A hidden dependency between two spec files would show up as a failing shard.
   e2e:
-    name: e2e (real backend, throwaway database)
+    name: e2e shard ${{ matrix.shard }}/3 (real backend, throwaway database)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     services:
       postgres:
@@ -53,8 +60,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      - name: Build the backend
-        run: ./core/mvnw -f core/pom.xml -B --no-transfer-progress -q package -DskipTests
+      # The web build needs no running backend (only a well-formed address), so it compiles while the backend jar is being built:
+      # about a minute each, one minute instead of two.
+      - name: Build the backend and the web app
+        run: |
+          set -euo pipefail
+          (cd web && pnpm install --frozen-lockfile && OAKEBASE_API_URL=http://localhost:8080 pnpm build) > web-build.log 2>&1 &
+          web_pid=$!
+          ./core/mvnw -f core/pom.xml -B --no-transfer-progress -q package -DskipTests
+          wait "$web_pid" || { cat web-build.log; exit 1; }
 
       - name: Start the backend
         run: |
@@ -68,17 +82,15 @@ jobs:
           nohup java -jar core/target/oakebase-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev > backend.log 2>&1 &
           timeout 180 bash -c 'until curl -fs localhost:8080/actuator/health | grep -q UP; do sleep 3; done'
 
-      - name: Build and start the web app
+      - name: Start the web app
         working-directory: web
         run: |
-          pnpm install --frozen-lockfile
-          OAKEBASE_API_URL=http://localhost:8080 pnpm build
           OAKEBASE_API_URL=http://localhost:8080 nohup pnpm exec next start -p 3001 > ../web.log 2>&1 &
           timeout 90 bash -c 'until curl -s -o /dev/null localhost:3001/login; do sleep 2; done'
 
       - name: End-to-end tests
         working-directory: web
-        run: pnpm exec playwright install --with-deps chromium && pnpm e2e
+        run: pnpm exec playwright install --with-deps chromium && pnpm e2e --shard=${{ matrix.shard }}/3
         env:
           OAKEBASE_E2E_BASE_URL: http://localhost:3001
           OAKEBASE_E2E_PASSWORD: ${{ env.E2E_PASSWORD }}
@@ -87,9 +99,10 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-failure
+          name: e2e-failure-${{ matrix.shard }}
           path: |
             backend.log
             web.log
+            web-build.log
             web/e2e/.report
             web/e2e/.results

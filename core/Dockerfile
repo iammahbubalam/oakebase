@@ -15,8 +15,11 @@ RUN ./mvnw clean package -Dmaven.test.skip=true -B
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 
-# Run as non-root user for security (production grade standard)
-RUN groupadd -r spring && useradd -r -g spring spring
+# Run as non-root user for security (production grade standard).
+# /usr/bin/pebble is a Go service manager the Ubuntu base image carries that nothing uses (no package owns it, nothing references it,
+# we start java directly). Its Go standard library had three HIGH vulnerabilities in the release scan: remove what we do not run
+# rather than accept it.
+RUN groupadd -r spring && useradd -r -g spring spring && rm -f /usr/bin/pebble
 USER spring:spring
 
 # Copy the built fat jar from the builder stage

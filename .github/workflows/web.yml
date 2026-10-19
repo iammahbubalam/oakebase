@@ -22,30 +22,90 @@ defaults:
     working-directory: web
 
 jobs:
-  verify:
-    name: check · build · budget · audit
+  # The checks of `pnpm check` plus build, budget and audit - run as parallel jobs because one after the other they took 11.6 minutes
+  # (measured: ESLint 262 s, the unit tests 285 s, everything else about a minute). The set of checks stays the one in package.json:
+  # .github/scripts/check-web-ci-coverage.py fails the lint job if a check there is not run here.
+  lint:
+    name: lint · format
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: ./.github/actions/web-setup
+
+      - name: Every check of `pnpm check` is run by this workflow
+        working-directory: .
+        run: python3 .github/scripts/check-web-ci-coverage.py
+
+      # ESLint keeps a result per file; restoring the previous run's cache means only the files that changed are linted again.
+      - name: Restore the ESLint cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          package_json_file: web/package.json
+          path: ${{ runner.temp }}/eslint-cache
+          key: eslint-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/eslint.config.mjs', 'web/eslint/**') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml', 'web/eslint.config.mjs', 'web/eslint/**') }}-
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+      - name: ESLint
+        run: pnpm lint --cache --cache-location "$RUNNER_TEMP/eslint-cache/"
 
-      - name: Install (frozen lockfile)
-        run: pnpm install --frozen-lockfile
+      - name: Lint fixtures
+        run: pnpm lint:fixtures
 
-      # lint, lint fixtures, generator self-test, typecheck, unit + component tests, formatting,
-      # and drift of the generated API client, permissions and API inventory.
-      - name: Check
-        run: pnpm check
+      - name: New-object generator self-test
+        run: pnpm new:object:check
+
+      - name: Formatting
+        run: pnpm format:check
+
+  types:
+    name: types · generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/web-setup
+
+      - name: Types
+        run: pnpm typecheck
+
+      # The generated API client, permissions and API inventory must match what the backend publishes (drift fails here).
+      - name: Generated API client
+        run: pnpm gen:api:check
+
+      - name: Generated permissions
+        run: pnpm gen:permissions:check
+
+      - name: API inventory
+        run: pnpm api:inventory:check
+
+  test:
+    name: unit tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/web-setup
+
+      # 225 test files, split four ways by Vitest (each file runs in exactly one shard).
+      - name: Unit and component tests
+        run: pnpm test --shard=${{ matrix.shard }}/4
+
+  build:
+    name: build · budget · audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/web-setup
 
       - name: Build
         run: pnpm build

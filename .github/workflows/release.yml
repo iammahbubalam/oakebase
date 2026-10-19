@@ -182,14 +182,17 @@ jobs:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          # Both images are always scanned and every finding is reported in one run; the job fails at the end if either had one.
+          failed=0
           for ref in "$CORE_IMAGE" "$WEB_IMAGE"; do
             echo "::group::trivy $ref"
             docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$PWD/.github/trivy.ignore:/trivy.ignore:ro" \
               ghcr.io/aquasecurity/trivy:0.76.0 image --platform linux/arm64 --severity HIGH,CRITICAL --ignore-unfixed \
-              --ignorefile /trivy.ignore --exit-code 1 --no-progress "$ref"
+              --ignorefile /trivy.ignore --exit-code 1 --no-progress "$ref" || failed=1
             echo "::endgroup::"
           done
+          exit "$failed"
 
   # ---- the production boot check, on the exact digests, on the architecture they will run on ----
   prove:
