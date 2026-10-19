@@ -30,13 +30,14 @@ trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 if [ "${REGISTRY_LOGIN:-1}" = 1 ]; then
   token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
   [ -n "$token" ] || { echo "no registry token: set GH_TOKEN to a GitHub token that can read packages (the pipeline passes its own)" >&2; exit 1; }
-  printf '%s' "$token" | docker login "$registry" -u "${GITHUB_ACTOR:-token}" --password-stdin >/dev/null
+  registry_login() { printf '%s' "$token" | docker login "$registry" -u "${GITHUB_ACTOR:-token}" --password-stdin >/dev/null 2>&1; }
+  retry 5 registry_login || { echo "could not log in to $registry" >&2; exit 1; }
 fi
 
 # The digest of what a tag points at = the sha256 of the manifest bytes the registry serves (works for a single image and for an image
 # index alike; `--format` templates do not). Only used when the pipeline did not pass the digests.
 digest_of() {
-  local raw; raw="$(docker buildx imagetools inspect --raw "$1:sha-$commit")" || return 1
+  local raw; raw="$(retry 5 docker buildx imagetools inspect --raw "$1:sha-$commit")" || return 1
   [ -n "$raw" ] || { echo "the registry returned nothing for $1:sha-$commit" >&2; return 1; }
   printf '%s' "$raw" | sha256sum | awk '{print "sha256:" $1}'
 }
@@ -50,7 +51,9 @@ case "$WEB_IMAGE" in "$web_repo"@sha256:*) ;; *) echo "WEB_IMAGE is not an image
 
 for ref in "$CORE_IMAGE" "$WEB_IMAGE"; do
   log "verifying $ref"
-  cosign verify "$ref" \
+  # (a genuine refusal is retried too - three tries, about 25 seconds - because from here a refused connection and a missing signature
+  # look the same to cosign; either way the outcome is the same: nothing is pulled unless a try succeeds)
+  retry 3 cosign verify "$ref" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     --certificate-identity "https://github.com/$ATTEST_REPO/.github/workflows/release.yml@refs/heads/main" \
     --certificate-github-workflow-repository "$ATTEST_REPO" \
@@ -61,7 +64,7 @@ done
 
 for ref in "$CORE_IMAGE" "$WEB_IMAGE"; do
   log "pulling $ref"
-  docker pull --quiet "$ref" >/dev/null
+  retry 5 docker pull --quiet "$ref" >/dev/null || { echo "could not pull $ref" >&2; exit 1; }
 done
 
 mkdir -p "$RELEASE_DIR"

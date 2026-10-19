@@ -253,6 +253,17 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          # This machine's network refuses bursts of new connections to GitHub (measured: 20-70 %, none when spaced out): try again,
+          # a little slower each time. The messages never show the command (it carries the token).
+          retry() {
+            local n=0
+            until "$@"; do
+              n=$((n + 1))
+              if [ "$n" -ge 5 ]; then return 1; fi
+              echo "attempt $n/5 failed, trying again in $((n * 4))s" >&2
+              sleep "$((n * 4))"
+            done
+          }
           mkdir -p "$HOME/oakebase" && cd "$HOME/oakebase"
           [ -d .git ] || git init -q
           git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$REPO.git"
@@ -260,9 +271,9 @@ jobs:
           git config remote.origin.partialclonefilter blob:none
           git sparse-checkout set --no-cone /deploy/ /Makefile /.gitignore
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.https://github.com/.extraheader=$auth" fetch --quiet --depth 1 --filter=blob:none origin "$SHA"
+          retry git -c "http.https://github.com/.extraheader=$auth" fetch --quiet --depth 1 --filter=blob:none origin "$SHA"
           # The checkout downloads the few files it writes, so it needs the credential too.
-          git -c "http.https://github.com/.extraheader=$auth" checkout --quiet --force --detach FETCH_HEAD
+          retry git -c "http.https://github.com/.extraheader=$auth" checkout --quiet --force --detach FETCH_HEAD
           # Never touch the machine's own state: the environment, the backups, what is running.
           git clean -fdq -e /env/ -e /backups/ -e /deploy/.release/ -e /deploy/.deployed
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "the checkout is not at $SHA" >&2; exit 1; }

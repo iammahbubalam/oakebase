@@ -24,7 +24,7 @@ if [ -x "$BIN_DIR/cosign" ] && [ "$("$BIN_DIR/cosign" version 2>/dev/null | awk 
 fi
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
-curl -fsSL -o "$work/cosign" "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${arch}"
+curl -fsSL --retry 5 --retry-delay 4 --retry-all-errors -o "$work/cosign" "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${arch}"
 echo "$sha  $work/cosign" | sha256sum -c - >/dev/null || { echo "checksum mismatch for cosign-linux-$arch - refusing to install" >&2; exit 1; }
 mkdir -p "$BIN_DIR"
 install -m 0755 "$work/cosign" "$BIN_DIR/cosign"

@@ -68,6 +68,10 @@ A rollback restores the previous *code* (the previous digests). Migrations run b
 
 **Rehearse a failure once** before relying on the rollback: push a commit that makes the backend fail to start, watch the job go red and the site keep serving the previous build, then revert it.
 
+## If a release fails with "connection refused" to ghcr.io or github.com
+
+Measured on the server (on Wi-Fi): bursts of new connections to GitHub's addresses are refused 20-70 % of the time, none when spaced out. The scripts retry (`retry` in `deploy/lib.sh`: 4 s, 8 s, 12 s ...), so most of it is absorbed. If a job still fails on a network error, **Re-run failed jobs** is safe: the release is idempotent (a failed run changes nothing that is running). A wired connection removes the cause.
+
 ## Sign in the first time
 
 Sign in with `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` from `backend.prod.env`, then **change that password** (Users → your user → Reset password). The administrator is created only when the database is empty.

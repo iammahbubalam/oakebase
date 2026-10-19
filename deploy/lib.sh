@@ -52,3 +52,19 @@ release_value() { [ -f "$RELEASE_DIR/$1.env" ] && { grep -E "^$2=" "$RELEASE_DIR
 envval() { { grep -E "^$2=" "$ENV_DIR/$1.prod.env" || true; } | tail -1 | cut -d= -f2-; }
 
 log() { printf '%s %s %s\n' "$(date -u +%H:%M:%S)" "${LOG_TAG:-deploy}" "$*"; }
+
+# retry <attempts> <command...>  - run a command until it succeeds, waiting a little longer after each failure (RETRY_BASE_SECONDS, default 4:
+# 4 s, 8 s, 12 s ...). Used for every call that leaves this machine for GitHub: from the production machine's network, new connections to
+# ghcr.io / api.github.com are refused in bursts (measured 2026-10-19: 20-70 % of rapid connections refused, none when spaced 3 s apart), and
+# one refused token request used to fail a whole release. The messages go to stderr (a command substitution must only capture the answer)
+# and never include the command's arguments (they can carry a credential).
+retry() {
+  local attempts="$1" try=1
+  shift
+  until "$@"; do
+    if [ "$try" -ge "$attempts" ]; then return 1; fi
+    printf '%s %s attempt %s/%s failed, trying again in %ss\n' "$(date -u +%H:%M:%S)" "${LOG_TAG:-deploy}" "$try" "$attempts" "$((try * ${RETRY_BASE_SECONDS:-4}))" >&2
+    sleep "$((try * ${RETRY_BASE_SECONDS:-4}))"
+    try=$((try + 1))
+  done
+}
