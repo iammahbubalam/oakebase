@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 249 | 14 |
+| 252 | 14 |
 
 ## ACCOUNTING
 
@@ -85,6 +85,9 @@ The `message` is written for a human reading a log and may change at any time.
 | `COMMON.NOT_ACCEPTABLE` | not_acceptable | This endpoint cannot produce any of the media types the Accept header asked for. It answers application/json. |
 | `COMMON.PRECONDITION_REQUIRED` | precondition_required | This endpoint requires an If-Match header carrying the ETag from a prior GET. |
 | `COMMON.RATE_LIMITED` | rate_limited | Too many attempts from this address. Wait and try again; the limit exists so that guessing passwords is slow and so that one caller cannot exhaust the server. |
+| `COMMON.SETTING_NOT_FOUND` | not_found | No such setting here: the key is unknown, the place does not exist or belongs to another organization, or you may not see it. Deliberately one answer for all of them, so nothing can be probed. |
+| `COMMON.SETTING_SCOPE_NOT_ALLOWED` | unprocessable | This setting cannot be set at that kind of place. The settings list shows where each setting may be set. |
+| `COMMON.SETTING_VALUE_INVALID` | validation | The value does not fit the setting: wrong type, out of range, or not one of the allowed values. The message names the rule. |
 | `COMMON.UNAUTHENTICATED` | unauthenticated | Authentication is required. Sign in, or refresh an expired access token. |
 | `COMMON.UNEXPECTED` | internal | An unexpected failure. Quote the correlationId when reporting it. |
 | `COMMON.UNSUPPORTED_MEDIA_TYPE` | unsupported_media_type | The request body was not in a media type this endpoint reads. Send application/json and set the Content-Type header to match. |

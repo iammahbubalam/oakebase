@@ -76,6 +76,18 @@ public enum CommonError implements ErrorCode {
                     + "operation was using the same rows, or a deadlock was detected and this "
                     + "transaction was cancelled to resolve it. Retry the request."),
 
+    // ------------------------------------------------------------ settings (core plan 42)
+
+    SETTING_NOT_FOUND("COMMON.SETTING_NOT_FOUND", Problem.NOT_FOUND,
+            "No such setting here: the key is unknown, the place does not exist or belongs to another organization, "
+                    + "or you may not see it. Deliberately one answer for all of them, so nothing can be probed."),
+
+    SETTING_VALUE_INVALID("COMMON.SETTING_VALUE_INVALID", Problem.VALIDATION,
+            "The value does not fit the setting: wrong type, out of range, or not one of the allowed values. The message names the rule."),
+
+    SETTING_SCOPE_NOT_ALLOWED("COMMON.SETTING_SCOPE_NOT_ALLOWED", Problem.UNPROCESSABLE,
+            "This setting cannot be set at that kind of place. The settings list shows where each setting may be set."),
+
     UNEXPECTED("COMMON.UNEXPECTED", Problem.INTERNAL,
             "An unexpected failure. Quote the correlationId when reporting it.");
 

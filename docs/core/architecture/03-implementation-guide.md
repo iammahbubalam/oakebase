@@ -61,6 +61,7 @@ command interface and its parameter type are one contract, not two kinds of thin
 | `internal/security` | implementations of `platform.api.security` contracts | `@Transactional` (delegate to a service instead) |
 | `internal/guard` | implementations of `platform.api.guard` contracts — a read-only answer about this module's own data, given to another module's command | writes; `@Transactional`; authorization |
 | `internal/service` | application services — one command, one method, one transaction | SPI adapters; utilities; policy classes |
+| `internal/settings` | the module's **settings declarations** (constants of `SettingDefinition`) and the one bean that offers them (§2.7) | the module's own business rules - a setting is a choice, never an invariant |
 | `internal/listener` | event handlers — idempotent, keyed on event id (rule 13) | anything that enforces an invariant (rule 2) |
 | `internal/job` | scheduled sweeps and pollers | a business rule; jobs orchestrate, services decide |
 | `internal/web` | controllers that map request → command → response | any rule; any `@Transactional` |
@@ -90,8 +91,8 @@ not a contract anyone may call.
 
 ## 2. How a module connects to the rest
 
-There are exactly **six** ways. If you find yourself wanting a seventh, that is the moment to stop
-and write it down in a plan rather than invent one. (The sixth, §2.6, was written down by plan 25.)
+There are exactly **seven** ways. If you find yourself wanting an eighth, that is the moment to stop
+and write it down in a plan rather than invent one. (The sixth, §2.6, was written down by plan 25; the seventh, §2.7, by plan 42.)
 
 ### 2.1 Calling another module — `api/query` and `api/command`
 
@@ -207,6 +208,18 @@ something implements it in its own `internal/guard`. It is the same inverted sha
 transaction, never writes, never authorizes, and never throws: it answers, the command refuses
 (`LOCATION.IN_USE`, naming the blockers). Add a guard contract per command that needs one; do not
 generalize.
+
+### 2.7 Letting a business configure a module — `platform/api/settings`
+
+A tunable value - when the week starts, how many days before expiry counts as "near", whether an approval is needed above an
+amount - is never a constant and never a per-module table: it is a **setting** (plan 42, "configured, not modified"). The module
+declares it as a `SettingDefinition` constant in `internal/settings` (key `module.area.name`, type with constraints, default,
+allowed kinds of place, label and help, the module's own read and manage permissions), offers it through a `SettingsCatalog`
+bean, and reads the effective value with `Settings.get(definition, scope)`. The platform stores values **per organization**,
+resolves location → org unit → organization → default, validates and audits every change, and serves `GET/PUT/DELETE
+/api/v1/settings` - so a new setting appears in the API, the generated `docs/core/api/settings-catalog.md` and the admin screen with
+no platform change. Same collected-contribution shape as `PermissionCatalog` (§2.2). Never a setting: an invariant, a security
+rule, anything that would let a business weaken what the ledger or authorization guarantees.
 
 ---
 

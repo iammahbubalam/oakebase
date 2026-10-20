@@ -10,6 +10,7 @@
  * api/error   the error contract — Problem, ErrorCode, DomainException, CommonError
  * api/jpa     persistence support every entity inherits — AuditableEntity, LifecycleEntity
  * api/web     helpers module controllers use — ETag
+ * api/settings  what a business can configure — SettingDefinition, SettingsCatalog, the read API Settings (core plan 42)
  * internal/   the implementations. Grouped by mechanism, not by layer, because outbox,
  *             idempotency, audit and sequences are independent of each other.
  * </pre>

@@ -44,7 +44,8 @@ class BaselineMigrationIT extends AbstractIntegrationTest {
                 String.class);
 
         assertThat(tables).containsExactlyInAnyOrder(
-                "idempotency_key", "outbox", "audit_log", "document_sequence");
+                "idempotency_key", "outbox", "audit_log", "document_sequence",
+                "setting_value");   // V20, core plan 42: each organization's configured values
     }
 
     @Test
