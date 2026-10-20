@@ -83,7 +83,8 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
 
     /**
      * Everything that contains a location, for the authorization engine: its ancestor locations, its
-     * effective org unit and that unit's ancestors, and its organization. One statement.
+     * effective org unit and that unit's ancestors, and its organization - <strong>nearest first</strong>, ordered
+     * explicitly (core plan 42's "most specific wins" reads this order, and a recursive query has none of its own). One statement.
      */
     @Query(value = """
             WITH RECURSIVE up(id, parent_id, unit_id, depth) AS (
@@ -101,9 +102,11 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
                 SELECT p.id, p.parent_org_unit_id, units.depth + 1
                 FROM organization.org_unit p JOIN units ON p.id = units.parent_id
                 WHERE units.depth < 32)
-            SELECT 'LOCATION' AS type, id AS id FROM up WHERE id <> :id
-            UNION ALL SELECT 'ORG_UNIT', id FROM units
-            UNION ALL SELECT 'ORGANIZATION', organization_id FROM organization.location WHERE id = :id
+            SELECT type, id FROM (
+                SELECT 'LOCATION' AS type, id AS id, 1 AS rank, depth FROM up WHERE id <> :id
+                UNION ALL SELECT 'ORG_UNIT', id, 2, depth FROM units
+                UNION ALL SELECT 'ORGANIZATION', organization_id, 3, 0 FROM organization.location WHERE id = :id
+            ) containers ORDER BY rank, depth
             """, nativeQuery = true)
     List<ScopeRow> containersOf(@Param("id") UUID id);
 
