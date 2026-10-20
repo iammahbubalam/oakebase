@@ -2,6 +2,7 @@ package com.oakebase.organization.internal.security;
 
 import com.oakebase.organization.internal.persistence.LocationRepository;
 import com.oakebase.organization.internal.persistence.OrgUnitRepository;
+import com.oakebase.organization.internal.persistence.OrganizationRepository;
 import com.oakebase.platform.api.security.ScopeHierarchy;
 import com.oakebase.platform.api.security.ScopeRef;
 import com.oakebase.platform.api.security.ScopeType;
@@ -49,10 +50,25 @@ class OrganizationScopeHierarchy implements ScopeHierarchy {
 
     private final LocationRepository locations;
     private final OrgUnitRepository orgUnits;
+    private final OrganizationRepository organizations;
 
-    OrganizationScopeHierarchy(LocationRepository locations, OrgUnitRepository orgUnits) {
+    OrganizationScopeHierarchy(LocationRepository locations, OrgUnitRepository orgUnits,
+                               OrganizationRepository organizations) {
         this.locations = locations;
         this.orgUnits = orgUnits;
+        this.organizations = organizations;
+    }
+
+    @Override
+    public boolean exists(ScopeRef scope) {
+        if (scope == null) {
+            return false;
+        }
+        return switch (scope.type()) {
+            case ORGANIZATION -> organizations.existsById(scope.id());
+            case ORG_UNIT -> orgUnits.existsById(scope.id());
+            case LOCATION -> locations.existsById(scope.id());
+        };
     }
 
     @Override

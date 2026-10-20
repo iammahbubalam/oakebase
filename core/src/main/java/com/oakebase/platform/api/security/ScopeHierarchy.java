@@ -26,6 +26,13 @@ public interface ScopeHierarchy {
     Set<ScopeType> handles();
 
     /**
+     * Whether this scope exists - a settings or grant row must never point at an id nobody owns. Asked on the
+     * configuration paths (core plan 42: settings are written and listed against a place); the authorization hot path
+     * never calls it.
+     */
+    boolean exists(ScopeRef scope);
+
+    /**
      * The scopes that contain the given one, widest last, <strong>excluding the scope itself</strong>
      * — a grant on the exact scope is matched separately and needs no hierarchy to find.
      *
