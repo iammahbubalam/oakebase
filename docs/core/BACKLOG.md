@@ -57,14 +57,61 @@ cancelled; each needs its own plan (`docs/core/plans/NN-*.md`) and approval befo
   a second organization gets real users, or before a second super admin is created — whichever is
   first (the more people live next to the super admin's record, the more the model matters).
   **Why parked:** the owner chose Phase A first and this "later" (2026-10-20).
+- [ ] **Finance (planning) - the forward-looking half of "Finance & Accounting"** (owner, 2026-10-21: "I don't
+  want to plan the finance now; keep it in the backlog"). The *recording* half (vouchers, receipts and payments,
+  shareholder accounts, statements, close, aging, cheques, returns) stays in plans 41 and 43; this entry is the
+  *planning* half, to get its own plan when picked up:
+  **(1) Budgets** - design already written in plan 41 F6 (versions, import / copy / spread, approve and freeze,
+  per account × period × place) and the budget-vs-actual KPIs FN-032, FN-033, FN-034, BU-004, RP-F09.
+  **(2) Cash forecast and runway** - 13-week cash forecast from due dates (plan 43 X3), recurring costs (plan 41 F3)
+  and payment behaviour (catalogue AN-014, FN-023, FN-027, OV-17).
+  **(3) Rolling forecasts and what-if** (AN-009 at the finance level, AN-012).
+  **(4) Bank loans and treasury** - a loans register with instalment (EMI) schedules and the principal / interest
+  split, overdraft limits, interest on shareholder loans (study RP-06, CB-08); deposits and investments.
+  **(5) Budget control** - warn or block spending above budget (study BP-02).
+  **Depends on:** plans 41 (statements, recurring costs) and 43 (open items, due dates) being built; analytics
+  (plan 40) shows the results. **Not needed for:** correct books, the owner's overview screen, or month-end close.
+
+## Roadmap decision (owner, 2026-10-21) - what is built now, what waits
+
+**Built now:** plans **40** (analytics), **41** (finance & accounting foundations), **42** (configuration
+platform) and **43** (finance-core flexibility), in the order of plan 43 section 6. Engines of
+`docs/core/architecture/04-universal-engines.md` are built **only as far as these four plans need them**
+(E1-E9, each grown with its first real user). Owner's words: "implement 40 to 43; only the universal
+engines these modules need; don't overthink; record the rest, we will do it later."
+
+**Waiting here (recorded, not planned for now):**
+- [ ] **Operations safety**: nightly off-site encrypted backups and a restore drill (plan 37 P4), and finding out
+  why the production database volume disappeared before the 2026-10-20 release (`deploy` job log: "no database
+  running yet - first deploy, no backup"; volume created 23:19:56Z). Owner: not now.
+- [ ] **Business-model question**: Oakebase for one business per installation, or SaaS for many companies on one
+  server (the one decision that would change the foundation - CLAUDE.md excludes multi-tenancy today).
+- [ ] **Operations engines E10-E16** (architecture 04): pricing and discounts (price groups - the stored but unused
+  customer price category - quantity breaks, promotions, milk priced by fat / SNF), units and measures (pack
+  hierarchy, reporting units), stock rules (FIFO / manual picking, min / max, replenishment, count schedules),
+  events and notifications (outbox drainer, in-app / SMS / email), data exchange (import / export for every list),
+  files and attachments, document output (printed invoices, challans, 80 mm receipts, Mushak forms).
+- [ ] **Shared contact component** (customer and supplier addresses / contacts written once) and **returnable
+  containers** as quantity balances per customer (crates, cans).
+- [ ] **Operations corner cases** of `docs/core/research/erp-corner-cases-operations.md` not covered by plans 40-43:
+  category tree, van sales end-of-day, routes, proof of delivery, credit-hold override, quotations, salesperson and
+  commission, offline counter sale, farmer collection screen and settlement cycles, purchase requisitions,
+  receiving quality checks, supplier price lists, bins, serial numbers, transfer gaps R1-R9, cycle-count schedules,
+  customer hierarchy (bill-to / ship-to), CRM tasks and campaigns, supplier portal, field-level security, MFA, API
+  keys for integrations, delegation, Bangla UI, global search, webhooks / e-commerce / gateway integrations.
+- [ ] **Accounting corner cases marked LATER** in `docs/core/research/erp-corner-cases.md`: inventory value-only
+  write-down, short / long first fiscal year, contra settlement (same company is customer and supplier),
+  intercompany and consolidation, loans register with EMI and interest, fixed-asset register, bank reconciliation,
+  landed cost, multi-currency and letters of credit, payroll, VAT engine and Mushak returns, pro-forma invoices,
+  dated price lists, dunning messages, attachments.
+- [ ] **Migrating the existing 38 document services and the remaining posting sites onto the engines** - gradually,
+  each when it is touched for another reason, behind a golden journal test (architecture 04 section 6).
+- Already parked above: plan 39 (platform scope), finance planning (budgets, cash forecast, loans / treasury),
+  Phase 6 manufacturing, VAT.
 
 ## inventory
 
-- [ ] **P0 — stock adjustments never post to the general ledger** (plan 24 §4, found 2026-10-14). Opening
-  balance, wastage, damage, expiry, theft, recount and transit loss change stock value but write no journal
-  entry, so the GL "Inventory" account and the stock ledger diverge (demo company: 32,504 vs 1,853,114). The
-  accounts exist (`Opening Balance Equity`, `Inventory Gain`, `Inventory Loss`); nothing posts to them. Needs the
-  module-map arrow `inventory → accounting` (owner approval) and a "stock value == GL inventory" test.
+- [x] ~~**P0 — stock adjustments never post to the general ledger**~~ Done by core plan 26 (`inventory/internal/service/StockJournal.java` posts every adjustment and transit loss). Entry kept one round so the stale claim is visibly closed (found by the operations corner-case audit, 2026-10-21); delete it next time this file is edited.
 - [ ] Transfer gaps R1–R9 (plan 24 §3.4): send-back from transit, partial receipts, oldest-batch-first at dispatch,
   shipment details, late-on-the-road view, loss reasons, per-shipment cost, request-time hold, notifications.
 - [ ] Per-place minimum/maximum stock and a replenishment list; a stock-count document; an expiry report across
