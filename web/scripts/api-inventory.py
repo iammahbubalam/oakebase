@@ -128,7 +128,9 @@ for p, item in SPEC['paths'].items():
             ops[(verb.upper(), norm(p))] = (p, op)
 
 PUBLIC = {'/api/v1/recurring-order-templates/due/drafts': 'SALES.SELL @ each template\'s warehouse (checked in `SalesOrderService.planDraft`)', '/api/v1/auth/login': 'public (rate-limited)', '/api/v1/auth/refresh': 'public (refresh token)',
-          '/api/v1/auth/logout': 'public (refresh token)', '/.well-known/jwks.json': 'public'}
+          '/api/v1/auth/logout': 'public (refresh token)', '/.well-known/jwks.json': 'public',
+          '/api/v1/settings': 'each setting\'s own read permission at the place - only readable settings are listed; `manageable` says which the caller may change (`SettingsService`, core plan 42)',
+          '/api/v1/settings/{key}': 'the setting\'s own manage permission at the place, or at its container for a setting that loosens a control (`SettingsService`); each setting names both in `GET /settings`'}
 
 
 def resp_shape(op):

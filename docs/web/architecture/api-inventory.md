@@ -307,10 +307,13 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/ledger/accounts/{accountId}/balance?asOf` | `getLedgerAccountsByAccountIdBalance` | 200 | `AccountBalanceView` | ACCOUNTING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/ledger/entries?organizationId*&sourceDocType*&sourceDocId*` | `getLedgerEntries` | 200 | `array of JournalEntryView` | ACCOUNTING.READ @ organization | — | — |
 
-### platform — audit log, signing keys (2)
+### platform — audit log, signing keys (5)
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/v1/audit-log?cursor&limit&actorId&entityType&entityId` | `getAuditLog` | 200 | `CursorPageAuditEntryView` | super admin | — | — |
 | GET | `/.well-known/jwks.json` | `getWellKnownJwksJson` | 200 | `—` | public | — | — |
+| GET | `/api/v1/settings?organizationId*&scopeType&scopeId&group` | `getSettings` | 200 | `array of SettingView` | each setting's own read permission at the place - only readable settings are listed; `manageable` says which the caller may change (`SettingsService`, core plan 42) | — | — |
+| PUT | `/api/v1/settings/{key}?organizationId*` | `putSettingsByKey` | 200 | `SettingView` | the setting's own manage permission at the place, or at its container for a setting that loosens a control (`SettingsService`); each setting names both in `GET /settings` | — | **required** |
+| DELETE | `/api/v1/settings/{key}?organizationId*&scopeType*&scopeId*` | `deleteSettingsByKey` | 204 | `—` | the setting's own manage permission at the place, or at its container for a setting that loosens a control (`SettingsService`); each setting names both in `GET /settings` | — | **required** |
 <!-- tables:end -->
