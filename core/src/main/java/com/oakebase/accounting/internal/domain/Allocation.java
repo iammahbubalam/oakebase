@@ -103,6 +103,21 @@ public class Allocation {
         this.allocatedBy = allocatedBy;
     }
 
+    /** The row that undoes {@code origin}: everything it says, repeated, marked as the undo. */
+    private Allocation(Allocation origin, UUID allocatedBy) {
+        this.organizationId = origin.organizationId;
+        this.partyType = origin.partyType;
+        this.partyId = origin.partyId;
+        this.controlAccountId = origin.controlAccountId;
+        this.debitLineId = origin.debitLineId;
+        this.creditLineId = origin.creditLineId;
+        this.amount = origin.amount;
+        this.currencyCode = origin.currencyCode;
+        this.kind = Kind.UNAPPLY;
+        this.unapplyOfId = origin.id;
+        this.allocatedBy = allocatedBy;
+    }
+
     /**
      * Matches {@code amount} of a debit item against a credit item.
      *
@@ -137,6 +152,21 @@ public class Allocation {
                             + " one of the two items still has open");
         }
         return new Allocation(debitItem, creditItem, amount, Kind.APPLY, null, allocatedBy);
+    }
+
+    /**
+     * Undoes a match in full: a new row that repeats it. Matches are never edited or deleted, and a match is undone whole -
+     * to take back part of it, undo it and match again for less. The caller checks the match has not been undone already
+     * (the database refuses a second undo as well, {@code allocation_unapply_once_idx}).
+     *
+     * @throws IllegalArgumentException if {@code origin} is itself an undo
+     */
+    public static Allocation unapply(Allocation origin, UUID allocatedBy) {
+        Objects.requireNonNull(origin, "origin");
+        if (origin.kind != Kind.APPLY || origin.id == null) {
+            throw new IllegalArgumentException("only a saved match can be undone, not an undo");
+        }
+        return new Allocation(origin, allocatedBy);
     }
 
     public UUID getId() {

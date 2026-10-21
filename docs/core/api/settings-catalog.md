@@ -9,7 +9,13 @@ shown here. Invariants and security rules are never settings.
 
 | Settings | Modules |
 |---|---|
-| 3 | 1 |
+| 4 | 2 |
+
+## ACCOUNTING
+
+| Key | Type | Default | Set at | Read / change with | What it does |
+|---|---|---|---|---|---|
+| `accounting.aging.bucket_days` | LIST {element=INTEGER, elementConstraints={min=1, max=3650}, minSize=1, maxSize=6} | `[30, 60, 90]` | ORGANIZATION | `ACCOUNTING.READ` / `ACCOUNTING.MANAGE_ACCOUNTS` | **Aging buckets (days past due)** - Where the aging columns end. 30, 60, 90 gives not-yet-due, 1-30, 31-60, 61-90 and over 90 days past due; a business that gives long terms may prefer 30, 60, 90, 180, 365. Changing it re-slices every aging from now on; nothing recorded is touched. |
 
 ## ORGANIZATION
 

@@ -137,4 +137,44 @@ class AllocationRulesTest {
 
         refusedWith(() -> Allocation.apply(invoice, elsewhere, BigDecimal.ONE, ACTOR), AccountingError.ALLOCATION_ACCOUNT_MISMATCH);
     }
+
+    // ---------------------------------------------------------------- undoing
+
+    private static Allocation saved(Allocation allocation) {
+        org.springframework.test.util.ReflectionTestUtils.setField(allocation, "id", UUID.randomUUID());
+        return allocation;
+    }
+
+    @Test
+    @DisplayName("an undo repeats the match in full - lines, party, account, amount - and says which match it undoes")
+    void undoRepeatsTheMatch() {
+        Allocation match = saved(Allocation.apply(item(true, "1000", "1000"), item(false, "400", "400"), new BigDecimal("250"), ACTOR));
+        UUID undoer = UUID.randomUUID();
+
+        Allocation undo = Allocation.unapply(match, undoer);
+
+        assertThat(undo.getKind()).isEqualTo(Allocation.Kind.UNAPPLY);
+        assertThat(undo.getUnapplyOfId()).isEqualTo(match.getId());
+        assertThat(undo.getDebitLineId()).isEqualTo(match.getDebitLineId());
+        assertThat(undo.getCreditLineId()).isEqualTo(match.getCreditLineId());
+        assertThat(undo.getAmount()).isEqualByComparingTo("250");
+        assertThat(undo.getOrganizationId()).isEqualTo(match.getOrganizationId());
+        assertThat(undo.getPartyType()).isEqualTo(match.getPartyType());
+        assertThat(undo.getPartyId()).isEqualTo(match.getPartyId());
+        assertThat(undo.getControlAccountId()).isEqualTo(match.getControlAccountId());
+        assertThat(undo.getAllocatedBy()).as("who undid it, not who matched it").isEqualTo(undoer);
+        assertThat(match.getKind()).as("the match itself is untouched").isEqualTo(Allocation.Kind.APPLY);
+    }
+
+    @Test
+    @DisplayName("only a saved match can be undone: not an undo, and not one that was never stored")
+    void onlyAMatchIsUndone() {
+        Allocation match = saved(Allocation.apply(item(true, "100", "100"), item(false, "100", "100"), new BigDecimal("100"), ACTOR));
+        Allocation undo = saved(Allocation.unapply(match, ACTOR));
+        Allocation unsaved = Allocation.apply(item(true, "100", "100"), item(false, "100", "100"), new BigDecimal("100"), ACTOR);
+
+        assertThatThrownBy(() -> Allocation.unapply(undo, ACTOR)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Allocation.unapply(unsaved, ACTOR)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Allocation.unapply(null, ACTOR)).isInstanceOf(NullPointerException.class);
+    }
 }

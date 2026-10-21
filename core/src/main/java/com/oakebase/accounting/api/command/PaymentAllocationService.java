@@ -15,6 +15,9 @@ import java.util.UUID;
  *
  * <p>Not authorization-checked: a module-to-module contract, the caller has already authorized its own document
  * (spec §12.2).
+ *
+ * <p>One payment against one invoice, named by journal entry. For one payment against several bills, or to take a match back,
+ * see {@link SettlementService}; both write the same matches.
  */
 public interface PaymentAllocationService {
 

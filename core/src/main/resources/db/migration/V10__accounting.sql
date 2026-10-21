@@ -299,6 +299,10 @@ CREATE INDEX journal_line_ar_idx ON accounting.journal_line (account_id, custome
     WHERE customer_id IS NOT NULL;
 CREATE INDEX journal_line_ap_idx ON accounting.journal_line (account_id, supplier_id)
     WHERE supplier_id IS NOT NULL;
+-- One party's lines on a control account, whatever kind of party it is - what the open-item reads filter by (core plan 43,
+-- X3b). The two typed indexes above stay until the typed columns are retired.
+CREATE INDEX journal_line_party_idx ON accounting.journal_line (account_id, party_type, party_id)
+    WHERE party_id IS NOT NULL;
 CREATE INDEX journal_line_account_idx ON accounting.journal_line (account_id);
 -- Profit by shop / cost by region: group a slice of lines by account (core plan 25).
 CREATE INDEX journal_line_location_idx ON accounting.journal_line (location_id, occurred_at DESC, journal_entry_id DESC)

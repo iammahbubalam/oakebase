@@ -98,6 +98,14 @@ public enum AccountingError implements ErrorCode {
     ALLOCATION_EXCEEDS_OPEN("ACCOUNTING.ALLOCATION_EXCEEDS_OPEN", Problem.CONFLICT,
             "The amount is more than one of the two items still has open - what it carries minus what is already matched. "
                     + "Nothing was matched."),
+    ALLOCATION_NOT_FOUND("ACCOUNTING.ALLOCATION_NOT_FOUND", Problem.NOT_FOUND,
+            "No match exists with that id, or it belongs to another organization, or it is itself an undo. Nothing was changed."),
+    ALLOCATION_ALREADY_UNAPPLIED("ACCOUNTING.ALLOCATION_ALREADY_UNAPPLIED", Problem.CONFLICT,
+            "That match has already been undone. A match is undone at most once; to match the same money again, make a new "
+                    + "match."),
+    ALLOCATION_DOCUMENT_NOT_FOUND("ACCOUNTING.ALLOCATION_DOCUMENT_NOT_FOUND", Problem.NOT_FOUND,
+            "A document named in the settlement has no entries in this organization's books - it does not exist, belongs to "
+                    + "another organization, or was never posted. Nothing was matched."),
     ACCOUNT_NOT_POSTABLE("ACCOUNTING.ACCOUNT_NOT_POSTABLE", Problem.UNPROCESSABLE,
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),

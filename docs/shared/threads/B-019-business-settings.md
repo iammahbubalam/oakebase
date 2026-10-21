@@ -40,6 +40,8 @@ Every call names `organizationId`; the place must belong to it. **Two organizati
 
 `docs/core/api/settings-catalog.md` (generated) lists every setting with its type, default and permissions. Today: `organization.week.starts_on`, `organization.week.weekend_days`, `organization.business_day.starts_at`, all organization-level, read with `ORGANIZATION.READ`, changed with `ORGANIZATION.MANAGE`.
 
+Plus, since core plan 43 X3b: `accounting.aging.bucket_days` (a LIST of 1-6 whole day counts, default `[30, 60, 90]`; organization-level; read with `ACCOUNTING.READ`, changed with `ACCOUNTING.MANAGE_ACCOUNTS`) - where the receivable / payable aging columns end. It appears in `GET /settings` by itself, as the rule above promises; no endpoint reads it yet (the aging endpoints are plan 41 F5), so there is nothing for a screen to do beyond listing it.
+
 ## What I ask you to do
 
 Nothing yet. When a settings screen is wanted: present its design first (as agreed for the web), build it from `GET /settings` so new settings appear without frontend work, and handle `412` by refetching.
@@ -47,3 +49,4 @@ Nothing yet. When a settings screen is wanted: present its design first (as agre
 ## Log
 
 - 2026-10-21 · backend · OPEN — written with core plan 42 slice C0. Not yet committed; the owner commits. Revised the same day after the independent audit: one refusal for everything (the first draft answered a different code for an unknown place than for a place the caller could not read — that leaked which ids exist), versions are opaque and never reused, `manageable` is false where the kind of place is not allowed, a no-op save changes nothing; `COMMON.SETTING_SCOPE_NOT_FOUND` was removed before release.
+- 2026-10-22 · backend · OPEN — a fourth setting joined the catalog with core plan 43 X3b: `accounting.aging.bucket_days` (see "What exists today"). No change to the contract above. Not yet committed; the owner commits.
