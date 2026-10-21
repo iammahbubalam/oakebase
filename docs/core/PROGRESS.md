@@ -2637,6 +2637,14 @@ Owner chose to audit every module, not only finance and analytics. **Study** `do
 
 **Left open.** Aging of a past date omits an invoice reversed since (the books' final truth); `CLAUDE.md` rule 3 still lists `payment_allocation` (owner's file); next is X3c (customer receipts with a list of allocations, advances, unapply and open-items endpoints, with a contract thread for the web). Details in `plans/43-finance-core-flexibility.md`.
 
+### 2026-10-22 - Plan 43 X3c built: customer receipts settle several invoices, none or part; apply later, undo, open items (uncommitted at the time of writing)
+
+**Done.** `POST /customer-receipts` takes the old one-document pair, or a list of allocations, or neither (an advance: all of it a credit on the customer until applied); the journal entry is unchanged, only the matching differs. New: `POST /customer-receipts/{id}/allocations` (apply more of the unapplied money), `POST /customer-receipts/{id}/allocations/{allocationId}/unapply`, `GET /customers/{id}/open-items?asOf=`. The receipt response gains `allocations` and `unallocatedAmount`; `paidDocumentType` / `paidDocumentId` are now nullable (set only when exactly one document was settled). A refused receipt writes nothing, not even the receipt. New published read `LedgerQuery.settlements` (X3d reuses it). Contract thread **B-022**; `web/src/generated/openapi.json`, `schema.d.ts` and the API inventory regenerated additively (3 paths, 5 schemas, nothing removed) and one line in the web's receipt request mapper so it still compiles - no screen changed.
+
+**Proof.** 663 unit + 1 420 integration tests, 0 failures (16 new integration tests); every existing receipt, quick-sale, statement, golden, isolation and concurrency test passes unchanged. 14 mutants over validation, who may, whose match it is, response shaping and the new SQL: all caught on the first run. **No independent audit was run - the owner asked to be asked first.**
+
+**Left open.** X3d (supplier side, the mirror); the web's `permissions.test.ts` has been red since X0 (53 generated permission codes, 52 hand-grouped - B-020 adoption); the web screens for several invoices / advances / apply / undo / open items are the frontend's, on their own design. Details in `plans/43-finance-core-flexibility.md`.
+
 ---
 
 ## Open questions
