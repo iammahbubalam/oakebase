@@ -2615,6 +2615,12 @@ Owner chose to audit every module, not only finance and analytics. **Study** `do
 
 **Audit round.** No cross-organization leak, no HIGH; 4 MEDIUM and 7 LOW, all verified and fixed except the org-unit lookup, which is documented and handed to X1c (sites pass the stamped unit; quick-sale cost to be measured). The notable one was a real race between saving a rule and archiving its account, fixed with row locks taken before the check. Details in `plans/43-finance-core-flexibility.md` under X1.
 
+### 2026-10-21 - Plan 43 slice X1c, first site: stock postings move onto account determination (uncommitted at the time of writing)
+
+**Done.** `inventory.StockJournal` (every stock adjustment, count and the in-transit write-off) now asks `AccountDetermination` which account each side of an entry means, in the movement's situation: place, the org unit the document was stamped with (rule 19), reason, and the product's category (new published `ProductQuery.categoriesOf`). Lines are grouped by the accounts actually chosen, and the rule that chose an account is stamped on the journal line (`determination_rule_id` - `JournalLineCommand` / `PostingLine` / `JournalLine` / `JournalLineView`, copied by a reversal). **Strangler procedure followed:** `StockPostingGoldenIT` (the full journal of every adjustment reason plus a mixed count, as text) was recorded from the old code first and is green, unchanged, after the move, together with the existing ledger, count, transfer and reconciliation suites. Nine new end-to-end cases (`StockPostingRulesIT`): by reason, gain / opening roles, place, org unit, the stamped unit surviving a reorganization, category with two accounts in one count, two organizations, archived rule, an unusable rule account refusing the adjustment and rolling the stock back. 12 mutation checks caught (one false positive from a test that did not compile was found and redone).
+
+**Left in X1c:** goods receipt, direct purchase, supplier invoice, supplier payment, delivery, sales invoice, customer receipt; one independent audit after the last. Contract note in thread B-021 (additive `determinationRuleId`).
+
 ---
 
 ## Open questions
