@@ -20,5 +20,11 @@ public record PostingLine(
         UUID locationId,
         UUID orgUnitId,
         Map<String, Object> dimensions,
-        String description) {
+        String description,
+        UUID determinationRuleId) {
+
+    public PostingLine(LedgerAccount account, BigDecimal debit, BigDecimal credit, UUID customerId, UUID supplierId,
+                       UUID projectId, UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description) {
+        this(account, debit, credit, customerId, supplierId, projectId, locationId, orgUnitId, dimensions, description, null);
+    }
 }

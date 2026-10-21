@@ -191,6 +191,22 @@ class JournalEntryRulesTest {
     }
 
     @Test
+    @DisplayName("a line keeps the posting rule that chose its account, and the reversal's mirror keeps it too (core plan 43, X1c)")
+    void ruleStampSurvivesReversal() {
+        UUID rule = UUID.randomUUID();
+        JournalEntry original = post(List.of(
+                new PostingLine(account("5210"), bd("40"), null, null, null, null, null, null, null, "Loss", rule),
+                line(account("1300"), null, "40")));
+
+        JournalEntry reversal = original.reverse(openPeriod(), Instant.parse("2026-09-10T11:00:00Z"), "JE-2", ACTOR);
+
+        assertThat(original.getLines().get(0).getDeterminationRuleId()).isEqualTo(rule);
+        assertThat(original.getLines().get(1).getDeterminationRuleId()).as("no rule chose the other account").isNull();
+        assertThat(reversal.getLines().get(0).getDeterminationRuleId()).isEqualTo(rule);
+        assertThat(reversal.getLines().get(1).getDeterminationRuleId()).isNull();
+    }
+
+    @Test
     @DisplayName("a reversal cannot itself be reversed")
     void cannotReverseAReversal() {
         JournalEntry original = post(List.of(

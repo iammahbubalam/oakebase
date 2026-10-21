@@ -65,9 +65,19 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("select e.id as productId, e.baseUomId as baseUomId from Product e where e.id in :ids")
     List<BaseUomRow> baseUomsByIdIn(Collection<UUID> ids);
 
+    /** Backs {@code categoriesOf} - one {@code IN} query, the primary key serves it (core plan 43, X1c). */
+    @Query("select e.id as productId, e.categoryId as categoryId from Product e where e.id in :ids and e.categoryId is not null")
+    List<CategoryRow> categoriesByIdIn(Collection<UUID> ids);
+
     /** Backs {@code batchTrackedOf} - one {@code IN} query (core plan 30). */
     @Query("select e.id from Product e where e.id in :ids and e.batchTracked = true")
     List<UUID> batchTrackedIdsIn(Collection<UUID> ids);
+
+    interface CategoryRow {
+        UUID getProductId();
+
+        UUID getCategoryId();
+    }
 
     interface BaseUomRow {
         UUID getProductId();

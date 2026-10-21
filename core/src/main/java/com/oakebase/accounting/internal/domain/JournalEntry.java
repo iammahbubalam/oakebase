@@ -150,7 +150,7 @@ public class JournalEntry {
             entry.lines.add(new JournalLine(entry, lineNo, line.account().getId(), debit, credit,
                     "BDT", line.customerId(), line.supplierId(), line.projectId(),
                     line.locationId(), line.orgUnitId(), line.dimensions() == null ? Map.of() : line.dimensions(),
-                    line.description()));
+                    line.description(), line.determinationRuleId()));
             totalDebit = totalDebit.add(debit);
             totalCredit = totalCredit.add(credit);
             lineNo++;
@@ -186,7 +186,7 @@ public class JournalEntry {
             mirror.lines.add(new JournalLine(mirror, lineNo++, line.getAccountId(),
                     line.getCredit(), line.getDebit(), line.getCurrencyCode(), line.getCustomerId(),
                     line.getSupplierId(), line.getProjectId(), line.getLocationId(), line.getOrgUnitId(),
-                    line.getDimensions(), line.getDescription()));
+                    line.getDimensions(), line.getDescription(), line.getDeterminationRuleId()));
         }
         return mirror;
     }

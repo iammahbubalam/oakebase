@@ -73,12 +73,17 @@ public class JournalLine {
     @Column(name = "description", length = 500, updatable = false)
     private String description;
 
+    /** The posting rule that chose this line's account, or null - stamped, never looked up (core plan 43, X1c). */
+    @Column(name = "determination_rule_id", updatable = false)
+    private UUID determinationRuleId;
+
     protected JournalLine() {
     }
 
     JournalLine(JournalEntry entry, int lineNo, UUID accountId, BigDecimal debit, BigDecimal credit,
                 String currencyCode, UUID customerId, UUID supplierId, UUID projectId,
-                UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description) {
+                UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description,
+                UUID determinationRuleId) {
         this.entry = entry;
         this.lineNo = (short) lineNo;
         this.accountId = accountId;
@@ -92,6 +97,7 @@ public class JournalLine {
         this.orgUnitId = orgUnitId;
         this.dimensions = dimensions;
         this.description = description;
+        this.determinationRuleId = determinationRuleId;
     }
 
     public UUID getId() {
@@ -144,6 +150,10 @@ public class JournalLine {
 
     public String getDescription() {
         return description;
+    }
+
+    public UUID getDeterminationRuleId() {
+        return determinationRuleId;
     }
 
     @Override

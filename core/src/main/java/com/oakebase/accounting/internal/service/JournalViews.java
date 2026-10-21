@@ -83,6 +83,7 @@ class JournalViews {
                 line.getLocationId(),
                 line.getOrgUnitId(),
                 line.getDimensions(),
-                line.getDescription());
+                line.getDescription(),
+                line.getDeterminationRuleId());
     }
 }

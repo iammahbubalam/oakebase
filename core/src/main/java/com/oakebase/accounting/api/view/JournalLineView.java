@@ -27,5 +27,7 @@ public record JournalLineView(
         /* The org unit that answered for it when the line was posted. */
         @Nullable UUID orgUnitId,
         Map<String, Object> dimensions,
-        @Nullable String description) {
+        @Nullable String description,
+        /* The posting rule that chose this line's account; null when the account mapped to the role was used (core plan 43, X1c). */
+        @Nullable UUID determinationRuleId) {
 }

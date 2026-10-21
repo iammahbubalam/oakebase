@@ -53,6 +53,13 @@ public interface ProductQuery {
     Map<UUID, UUID> baseUomsOf(Collection<UUID> productIds);
 
     /**
+     * The category of each product that has one, in one query however many ids (core plan 43, X1c) - what a posting needs
+     * to choose an account by product category. Products with no category, and ids that do not exist, are absent from the
+     * map; an empty collection runs no query. No permission check, like every published query here.
+     */
+    Map<UUID, UUID> categoriesOf(Collection<UUID> productIds);
+
+    /**
      * Which of these products are batch-tracked, in one query however many ids (core plan 30) - {@link #isBatchTracked} for a
      * collection. A product that is not batch-tracked, or does not exist, is simply absent; an empty collection runs no query.
      * No permission check, like every published query here.

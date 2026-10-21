@@ -13,6 +13,9 @@ import java.util.UUID;
  * yet; {@code dimensions} is a free key/value bag passed straight through to the
  * {@code dimensions jsonb} column so a new way to slice reports never needs a ledger migration.
  * Where and who (location, org unit) are not per line: they are the command's, stamped on every line.
+ *
+ * <p>{@code determinationRuleId} is the posting rule that chose {@code accountId}, or {@code null} when none did (core plan
+ * 43, X1c): stamped on the line so it can say, forever, why it posted where it did (rule 19).
  */
 public record JournalLineCommand(
         UUID accountId,
@@ -22,5 +25,18 @@ public record JournalLineCommand(
         UUID supplierId,
         UUID projectId,
         Map<String, Object> dimensions,
-        String description) {
+        String description,
+        UUID determinationRuleId) {
+
+    /** A line whose account no posting rule chose - the account mapped to the role, or one named by hand. */
+    public JournalLineCommand(UUID accountId, BigDecimal debit, BigDecimal credit, UUID customerId, UUID supplierId,
+                              UUID projectId, Map<String, Object> dimensions, String description) {
+        this(accountId, debit, credit, customerId, supplierId, projectId, dimensions, description, null);
+    }
+
+    /** The same line, stamped with the posting rule that chose its account (core plan 43, X1c). */
+    public JournalLineCommand chosenBy(UUID postingRuleId) {
+        return new JournalLineCommand(accountId, debit, credit, customerId, supplierId, projectId, dimensions, description,
+                postingRuleId);
+    }
 }

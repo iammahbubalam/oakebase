@@ -343,6 +343,31 @@ class CatalogPublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("categoriesOf gives the category of each product that has one in one statement; products without one and unknown ids are absent; none runs nothing (core plan 43, X1c)")
+    void categoriesOfProducts() {
+        UUID dairy = jdbc.queryForObject("INSERT INTO catalog.category (organization_id, code, name) VALUES (?, ?, 'Dairy') RETURNING id",
+                UUID.class, organization, UniqueCode.of("CA"));
+        UUID other = jdbc.queryForObject("INSERT INTO catalog.category (organization_id, code, name) VALUES (?, ?, 'Other') RETURNING id",
+                UUID.class, organization, UniqueCode.of("CB"));
+        UUID milk = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id, category_id) VALUES (?, ?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("CM"), "Milk", activeUom, dairy);
+        UUID salt = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id, category_id) VALUES (?, ?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("CS"), "Salt", activeUom, other);
+        UUID uncategorised = jdbc.queryForObject("INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, ?, ?) RETURNING id",
+                UUID.class, organization, UniqueCode.of("CU"), "Loose", activeUom);
+
+        StatementCount.Counted<Map<UUID, UUID>> counted = StatementCount.of(entityManagerFactory,
+                () -> products.categoriesOf(List.of(milk, salt, uncategorised, UUID.randomUUID(), milk)));
+
+        assertThat(counted.result()).containsOnlyKeys(milk, salt);
+        assertThat(counted.result().get(milk)).isEqualTo(dairy);
+        assertThat(counted.result().get(salt)).isEqualTo(other);
+        assertThat(counted.statements()).as("one IN query however many ids").isEqualTo(1);
+        assertThat(StatementCount.of(entityManagerFactory, () -> products.categoriesOf(List.of())).statements())
+                .as("no ids, no query").isZero();
+    }
+
+    @Test
     @DisplayName("batchTrackedOf names the batch-tracked products among the ids in one statement; untracked and unknown ids are absent; none runs nothing (core plan 30)")
     void batchTrackedOfProducts() {
         UUID tracked = jdbc.queryForObject("""

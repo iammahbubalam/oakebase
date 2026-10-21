@@ -423,6 +423,17 @@ public class ProductService implements ProductQuery {
 
     @Override
     @Transactional(readOnly = true)
+    public Map<UUID, UUID> categoriesOf(Collection<UUID> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        return products.categoriesByIdIn(Set.copyOf(productIds)).stream()
+                .collect(Collectors.toMap(ProductRepository.CategoryRow::getProductId,
+                        ProductRepository.CategoryRow::getCategoryId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Map<UUID, UUID> baseUomsOf(Collection<UUID> productIds) {
         if (productIds.isEmpty()) {
             return Map.of();
