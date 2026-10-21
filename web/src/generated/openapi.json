@@ -32339,6 +32339,13 @@
               "DEPRECIATION_EXPENSE"
             ]
           },
+          "postingRestriction": {
+            "type": "string",
+            "enum": [
+              "ANY",
+              "SYSTEM_ONLY"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -32360,6 +32367,7 @@
           "organizationId",
           "parentId",
           "postable",
+          "postingRestriction",
           "role",
           "status",
           "version"
@@ -35096,6 +35104,17 @@
           "sourceDocType": {
             "type": "string"
           },
+          "entryKind": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "OPENING",
+              "ACCRUAL",
+              "AUTO_REVERSAL",
+              "AUDIT_ADJUSTMENT",
+              "YEAR_END_CLOSE"
+            ]
+          },
           "sourceDocId": {
             "type": [
               "string",
@@ -35137,6 +35156,7 @@
         "required": [
           "createdAt",
           "createdBy",
+          "entryKind",
           "entryNo",
           "fiscalPeriodId",
           "id",

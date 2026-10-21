@@ -337,7 +337,8 @@ unit above it, or the organization covers it). Descriptions are verbatim from th
 | Permission | Unlocks |
 |---|---|
 | `ACCOUNTING.READ` | chart, fiscal calendar, journal entries, ledger, trial balance |
-| `ACCOUNTING.POST` | post a manual journal entry; reverse one (not one a document owns) |
+| `ACCOUNTING.POST` | post a manual journal entry; reverse one (not one a document owns). A manual entry can never post to inventory, goods-received-not-invoiced or a tax account |
+| `ACCOUNTING.CONTROL_ADJUST` | in addition to `POST`: adjust a customer's receivable or a supplier's payable by a manual entry that names the customer / supplier |
 | `ACCOUNTING.MANAGE_ACCOUNTS` | create/rename/archive accounts, set their roles, create fiscal years |
 | `ACCOUNTING.CLOSE_PERIOD` | close a fiscal period, and reopen one |
 

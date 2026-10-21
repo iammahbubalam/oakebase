@@ -299,7 +299,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | POST | `/api/v1/fiscal-years` | `postFiscalYears` | 201 | `FiscalYearView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | optional | — |
 | POST | `/api/v1/fiscal-periods/{id}/close` | `postFiscalPeriodsByIdClose` | 200 | `FiscalPeriodView` | ACCOUNTING.CLOSE_PERIOD @ organization | — | — |
 | POST | `/api/v1/fiscal-periods/{id}/reopen` | `postFiscalPeriodsByIdReopen` | 200 | `FiscalPeriodView` | ACCOUNTING.CLOSE_PERIOD @ organization | — | — |
-| POST | `/api/v1/journal-entries` | `postJournalEntries` | 201 | `JournalEntryView` | ACCOUNTING.POST @ organization | **required** | — |
+| POST | `/api/v1/journal-entries` | `postJournalEntries` | 201 | `JournalEntryView` | ACCOUNTING.CONTROL_ADJUST (only for a receivable or payable line, naming its party), ACCOUNTING.POST @ organization | **required** | — |
 | GET | `/api/v1/journal-entries?organizationId*&locationId&orgUnitId&sourceDocType&accountId&from&to&cursor&limit` | `getJournalEntries` | 200 | `CursorPageJournalEntryView` | ACCOUNTING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/journal-entries/{id}` | `getJournalEntriesById` | 200 | `JournalEntryView` | ACCOUNTING.READ (filters) @ organization | — | — |
 | POST | `/api/v1/journal-entries/{id}/reverse` | `postJournalEntriesByIdReverse` | 201 | `JournalEntryView` | ACCOUNTING.POST @ organization | **required** | — |

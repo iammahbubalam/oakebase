@@ -127,6 +127,7 @@ for p, item in SPEC['paths'].items():
         if verb in ('get', 'post', 'put', 'patch', 'delete'):
             ops[(verb.upper(), norm(p))] = (p, op)
 
+CONDITIONAL = {'ACCOUNTING.CONTROL_ADJUST': 'only for a receivable or payable line, naming its party'}
 PUBLIC = {'/api/v1/recurring-order-templates/due/drafts': 'SALES.SELL @ each template\'s warehouse (checked in `SalesOrderService.planDraft`)', '/api/v1/auth/login': 'public (rate-limited)', '/api/v1/auth/refresh': 'public (refresh token)',
           '/api/v1/auth/logout': 'public (refresh token)', '/.well-known/jwks.json': 'public',
           '/api/v1/settings': 'each setting\'s own read permission at the place - only readable settings are listed; `manageable` says which the caller may change (`SettingsService`, core plan 42)',
@@ -185,6 +186,8 @@ for mod in MODULES:
             req = [k for k, v in ps.items() if v == 'require']
             has = [k for k, v in ps.items() if v == 'has']
             names = sorted(req) or sorted(has)
+            # A permission that applies only to some requests, not to every call of the endpoint.
+            names = [f"{n} ({CONDITIONAL[n]})" if n in CONDITIONAL else n for n in names]
             perm = ', '.join(names) if names else 'signed in'
             if names and not req:
                 perm += ' (filters)'

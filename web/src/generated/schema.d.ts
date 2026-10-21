@@ -3479,6 +3479,8 @@ export interface components {
         | "DEPRECIATION_EXPENSE"
         | null;
       /** @enum {string} */
+      postingRestriction: "ANY" | "SYSTEM_ONLY";
+      /** @enum {string} */
       status: "ACTIVE" | "ARCHIVED";
       /** Format: int64 */
       version: number;
@@ -4403,6 +4405,8 @@ export interface components {
       /** Format: date-time */
       occurredAt: string;
       sourceDocType: string;
+      /** @enum {string} */
+      entryKind: "NORMAL" | "OPENING" | "ACCRUAL" | "AUTO_REVERSAL" | "AUDIT_ADJUSTMENT" | "YEAR_END_CLOSE";
       /** Format: uuid */
       sourceDocId: string | null;
       /** Format: uuid */
