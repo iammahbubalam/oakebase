@@ -2605,6 +2605,16 @@ Owner chose to audit every module, not only finance and analytics. **Study** `do
 
 **Proof.** `DecisionTableTest` (17), including a brute-force oracle written differently from the implementation that agrees on 3 000 random tables x 8 contexts; 9 mutation checks caught. Full suite: 623 unit + 1 261 integration tests.
 
+### 2026-10-21 - Plan 43 slice X1b (posting rules and account determination) built and audited (uncommitted at the time of writing)
+
+**Built.** `accounting.posting_rule` (`V21__posting_rule.sql`, a new file): for a role, in a situation (any of location, org unit, product category, payment method, reason), post to an account; the most specific matching rule wins (the `shared.rule.DecisionTable` of X1a), none matching means the account mapped to the role, exactly as before. Published `AccountDetermination.find / resolve(organizationId, role, PostingContext)` -> `Determination(accountId, ruleId?, explanation)`; `PostingRule` aggregate (role, organization, conditions immutable; only the account changes; control roles take no rules; the account must be same-organization, active, postable, of the role's type, not system-only); `PostingRuleService` (create with `Idempotency-Key`, repoint with `If-Match`, archive, activate re-checked, list, resolve; audited); `/api/v1/posting-rules` and `GET /api/v1/posting/resolve`; `AccountRole.expectedType()` checked against the standard chart; an account a rule points at cannot be archived, made a heading or given a control role. Contract thread **B-021**. **Nothing posts through the rules yet** - X1c moves the posting sites.
+
+**Decisions.** Control roles (receivable, payable, inventory, GRNI, VAT) take no rules - the plan's "inventory per category" is not delivered (it needs its own stock-ledger reconciliation); rules managed under `ACCOUNTING.MANAGE_ACCOUNTS`; org-unit rules match the exact unit; party-group qualifiers and the fifteen new roles deferred to the slices that need them. Every query, resolution and endpoint is organization-first; tests run two organizations throughout.
+
+**Proof.** `PostingRuleRulesTest` (31), `PostingRuleSchemaIT` (7), `AccountDeterminationIT` (13), `PostingRuleApiIT` (25, including real-thread races in both orders); 26 mutation checks caught (14 before the audit, 12 after).
+
+**Audit round.** No cross-organization leak, no HIGH; 4 MEDIUM and 7 LOW, all verified and fixed except the org-unit lookup, which is documented and handed to X1c (sites pass the stamped unit; quick-sale cost to be measured). The notable one was a real race between saving a rule and archiving its account, fixed with row locks taken before the check. Details in `plans/43-finance-core-flexibility.md` under X1.
+
 ---
 
 ## Open questions
