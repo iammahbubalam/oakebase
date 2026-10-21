@@ -11,7 +11,6 @@ import com.oakebase.accounting.internal.domain.PostingLine;
 import com.oakebase.accounting.internal.persistence.FiscalPeriodRepository;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
-import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
 import com.oakebase.platform.api.time.BusinessDates;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.organization.api.query.LocationQuery;
@@ -70,7 +69,7 @@ public class PostingServiceImpl implements PostingService {
     private final OrgUnitQuery orgUnits;
     private final AuthorizationService authorization;
     private final JdbcTemplate jdbc;
-    private final PaymentAllocationRepository allocations;
+    private final OpenItemReader openItems;
     private final JournalViews views;
     private final BusinessDates businessDates;
 
@@ -78,7 +77,7 @@ public class PostingServiceImpl implements PostingService {
                        JournalEntryRepository entries, SequenceService sequences,
                        OrganizationQuery organizations, LocationQuery locations, OrgUnitQuery orgUnits, BusinessDates businessDates,
                        AuthorizationService authorization, JdbcTemplate jdbc,
-                       PaymentAllocationRepository allocations, JournalViews views) {
+                       OpenItemReader openItems, JournalViews views) {
         this.views = views;
         this.businessDates = businessDates;
         this.accounts = accounts;
@@ -90,7 +89,7 @@ public class PostingServiceImpl implements PostingService {
         this.orgUnits = orgUnits;
         this.authorization = authorization;
         this.jdbc = jdbc;
-        this.allocations = allocations;
+        this.openItems = openItems;
     }
 
     @Override
@@ -148,12 +147,12 @@ public class PostingServiceImpl implements PostingService {
         // allocated — the precise state ENTRY_HAS_ALLOCATIONS/ALREADY_REVERSED each exist to forbid.
         JournalEntry original = entries.findForUpdate(entryId)
                 .orElseThrow(() -> DomainException.notFound(ENTRY_NOT_FOUND, "journal entry", entryId));
-        // Plan 13: once a payment_allocation row references this entry — as the invoice being paid,
+        // Plan 13: once an allocation in force references a line of this entry — as the invoice being paid,
         // or as the payment itself — reversing it is refused outright. A partially/fully paid
         // invoice reversed out from under its own payment (or vice versa) is a real inconsistency
         // this generic, document-agnostic endpoint has no way to unwind correctly; the fix is a
         // manual adjusting entry, the same shape purchasing already uses for GOODS_RECEIPT_ALREADY_INVOICED.
-        if (allocations.existsByPaymentJournalEntryIdOrInvoiceJournalEntryId(entryId, entryId)) {
+        if (openItems.entryHasLiveAllocations(entryId)) {
             throw new DomainException(ENTRY_HAS_ALLOCATIONS,
                     "entry " + original.getEntryNo() + " has a payment allocated against it and "
                             + "cannot be reversed");

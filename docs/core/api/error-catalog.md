@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 261 | 14 |
+| 264 | 14 |
 
 ## ACCOUNTING
 
@@ -33,7 +33,10 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED` | conflict | The chart of accounts has no active, postable account for a role this posting needs (for example Inventory, Inventory Loss, Inventory Gain or Opening Balance Equity). Map the role to an account in the chart, then retry. |
 | `ACCOUNTING.ACCOUNT_ROLE_TAKEN` | conflict | Another account in this organization already carries this role. A role maps to exactly one account. |
 | `ACCOUNTING.ACCOUNT_SYSTEM_ONLY` | unprocessable | An entry names a control account that its source may not post to: inventory, goods received not invoiced and tax accounts are never posted by a manual journal, and inventory only by documents that move stock. Correct the stock or the document instead; for a receivable or payable, post an adjustment that names the customer or supplier. |
+| `ACCOUNTING.ALLOCATION_ACCOUNT_MISMATCH` | unprocessable | The two items being matched are not on the same receivable or payable control account, or one of them is not on a control account at all. |
+| `ACCOUNTING.ALLOCATION_EXCEEDS_OPEN` | conflict | The amount is more than one of the two items still has open - what it carries minus what is already matched. Nothing was matched. |
 | `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE` | conflict | This payment is larger than what the targeted invoice still owes. |
+| `ACCOUNTING.ALLOCATION_PARTY_MISMATCH` | unprocessable | The two items being matched belong to different parties or organizations, or one of them names no party. Money of one customer or supplier never closes the bill of another. |
 | `ACCOUNTING.ALREADY_REVERSED` | conflict | That journal entry has already been reversed. An entry can be reversed at most once. |
 | `ACCOUNTING.CANNOT_REVERSE_A_REVERSAL` | conflict | That journal entry is itself a reversal and cannot be reversed. Reverse the original instead. |
 | `ACCOUNTING.CONTROL_ADJUSTMENT_NEEDS_PARTY` | unprocessable | A manual line on the receivables account must name a customer, and on the payables account a supplier, so that party's ledger stays whole. Add the customerId or supplierId. |

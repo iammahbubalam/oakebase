@@ -16,10 +16,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A payment to a supplier — append-only, no lines, no reference to any specific invoice (plan 12's
- * "Why": {@code accounting.payment_allocation}'s write side is deliberately deferred; AP exposure
- * is correct without it since {@code AP_CONTROL} is a control account summed across every line
- * tagged with the supplier, not a per-invoice ledger).
+ * A payment to a supplier — append-only, no lines, no reference to any specific invoice: which bill it settled is the
+ * matching in {@code accounting.allocation} (core plan 43, X3), so a payment can settle one bill or, later, several, and
+ * AP exposure is correct without it since {@code AP_CONTROL} is a control account summed across every line tagged with
+ * the supplier, not a per-invoice ledger.
  */
 @Entity
 @Table(name = "supplier_payment", schema = "purchasing")

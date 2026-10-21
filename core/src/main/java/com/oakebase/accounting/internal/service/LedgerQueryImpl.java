@@ -12,13 +12,9 @@ import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
-import com.oakebase.accounting.internal.domain.PaymentAllocation;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
-import com.oakebase.accounting.internal.persistence.PaymentAllocationRepository;
-import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.Code;
-import com.oakebase.shared.LifecycleStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -105,11 +101,9 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             FROM accounting.journal_line jl
             JOIN accounting.journal_entry je ON je.id = jl.journal_entry_id
             JOIN accounting.account a        ON a.id = jl.account_id
-            LEFT JOIN (
-                SELECT invoice_journal_entry_id, SUM(amount) AS paid
-                FROM accounting.payment_allocation
-                GROUP BY invoice_journal_entry_id
-            ) alloc ON alloc.invoice_journal_entry_id = je.id
+            LEFT JOIN LATERAL (
+                SELECT SUM(x.amount) AS paid FROM accounting.live_allocation x WHERE x.credit_line_id = jl.id
+            ) alloc ON true
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.credit > 0
               AND je.source_doc_type IN ('%1$s', '%2$s')
 
@@ -118,13 +112,22 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             SELECT je.occurred_at, '%3$s' AS document_type, je.source_doc_id AS document_id,
                    je.entry_no AS reference, jl.debit AS amount,
                    CAST(NULL AS numeric) AS amount_outstanding,
-                   invoice_entry.source_doc_type AS settled_document_type,
-                   invoice_entry.source_doc_id AS settled_document_id
+                   settled.source_doc_type AS settled_document_type,
+                   settled.source_doc_id AS settled_document_id
             FROM accounting.journal_line jl
             JOIN accounting.journal_entry je                  ON je.id = jl.journal_entry_id
             JOIN accounting.account a                         ON a.id = jl.account_id
-            LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
-            LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
+            LEFT JOIN LATERAL (
+                -- The document this payment settled. A payment may now settle several (core plan 43, X3); the statement's
+                -- row carries one, the earliest match, until the statement itself is redesigned for it.
+                SELECT ie.source_doc_type, ie.source_doc_id
+                FROM accounting.live_allocation x
+                JOIN accounting.journal_line il  ON il.id = x.credit_line_id
+                JOIN accounting.journal_entry ie ON ie.id = il.journal_entry_id
+                WHERE x.debit_line_id = jl.id
+                ORDER BY x.allocated_at, x.id
+                LIMIT 1
+            ) settled ON true
             WHERE a.organization_id = ? AND a.role = 'AP_CONTROL' AND jl.supplier_id = ? AND jl.debit > 0
               AND je.source_doc_type = '%3$s'
 
@@ -184,11 +187,9 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             FROM accounting.journal_line jl
             JOIN accounting.journal_entry je ON je.id = jl.journal_entry_id
             JOIN accounting.account a        ON a.id = jl.account_id
-            LEFT JOIN (
-                SELECT invoice_journal_entry_id, SUM(amount) AS paid
-                FROM accounting.payment_allocation
-                GROUP BY invoice_journal_entry_id
-            ) alloc ON alloc.invoice_journal_entry_id = je.id
+            LEFT JOIN LATERAL (
+                SELECT SUM(x.amount) AS paid FROM accounting.live_allocation x WHERE x.debit_line_id = jl.id
+            ) alloc ON true
             WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.debit > 0
               AND je.source_doc_type = '%1$s'
 
@@ -197,13 +198,22 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             SELECT je.occurred_at, '%2$s' AS document_type, je.source_doc_id AS document_id,
                    je.entry_no AS reference, jl.credit AS amount,
                    CAST(NULL AS numeric) AS amount_outstanding,
-                   invoice_entry.source_doc_type AS settled_document_type,
-                   invoice_entry.source_doc_id AS settled_document_id
+                   settled.source_doc_type AS settled_document_type,
+                   settled.source_doc_id AS settled_document_id
             FROM accounting.journal_line jl
             JOIN accounting.journal_entry je                  ON je.id = jl.journal_entry_id
             JOIN accounting.account a                         ON a.id = jl.account_id
-            LEFT JOIN accounting.payment_allocation pa        ON pa.payment_journal_entry_id = je.id
-            LEFT JOIN accounting.journal_entry invoice_entry  ON invoice_entry.id = pa.invoice_journal_entry_id
+            LEFT JOIN LATERAL (
+                -- The document this receipt settled. A receipt may now settle several (core plan 43, X3); the statement's
+                -- row carries one, the earliest match, until the statement itself is redesigned for it.
+                SELECT ie.source_doc_type, ie.source_doc_id
+                FROM accounting.live_allocation x
+                JOIN accounting.journal_line il  ON il.id = x.debit_line_id
+                JOIN accounting.journal_entry ie ON ie.id = il.journal_entry_id
+                WHERE x.credit_line_id = jl.id
+                ORDER BY x.allocated_at, x.id
+                LIMIT 1
+            ) settled ON true
             WHERE a.organization_id = ? AND a.role = 'AR_CONTROL' AND jl.customer_id = ? AND jl.credit > 0
               AND je.source_doc_type = '%2$s'
 
@@ -256,16 +266,14 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     private final JournalViews views;
     private final LedgerAccountRepository accounts;
     private final JournalEntryRepository entries;
-    private final PaymentAllocationRepository allocations;
 
     LedgerQueryImpl(JdbcTemplate jdbc, LedgerAccountRepository accounts,
-                    JournalEntryRepository entries, PaymentAllocationRepository allocations,
+                    JournalEntryRepository entries,
                     JournalViews views) {
         this.views = views;
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.entries = entries;
-        this.allocations = allocations;
     }
 
     @Override
@@ -316,34 +324,100 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
                 fromTs, fromTs, toTs, toTs);
     }
 
+    /**
+     * The allocations in force that touch the lines of one entry, each with the entry of the bill it settles and the entry
+     * of the money that settles it. Starts from the given entry's own lines and probes the allocation indexes from there,
+     * so the cost follows the entry, not the size of the table (the first version filtered on a CASE over joined columns
+     * and scanned everything). A bill is the debit side for a customer (an invoice debits the receivable) and the credit side
+     * for a supplier, so each of the two party kinds is its own branch.
+     *
+     * @param ownIsInvoice true when the given entry is the bill's, false when it is the money's
+     */
+    private static String allocationRowsSql(boolean ownIsInvoice) {
+        // Which column of the allocation holds the given entry's line: a customer's bill is the debit line, a supplier's the credit.
+        String ownOfCustomer = ownIsInvoice ? "debit_line_id" : "credit_line_id";
+        String ownOfSupplier = ownIsInvoice ? "credit_line_id" : "debit_line_id";
+        return """
+                SELECT x.id, x.amount, x.allocated_at, pe.id AS payment_entry_id, ie.id AS invoice_entry_id
+                FROM accounting.journal_line ol
+                JOIN accounting.live_allocation x ON x.party_type = 'CUSTOMER' AND x.%1$s = ol.id
+                JOIN accounting.journal_line il ON il.id = x.debit_line_id
+                JOIN accounting.journal_line pl ON pl.id = x.credit_line_id
+                JOIN accounting.journal_entry ie ON ie.id = il.journal_entry_id
+                JOIN accounting.journal_entry pe ON pe.id = pl.journal_entry_id
+                WHERE ol.journal_entry_id = ?
+                UNION ALL
+                SELECT x.id, x.amount, x.allocated_at, pe.id, ie.id
+                FROM accounting.journal_line ol
+                JOIN accounting.live_allocation x ON x.party_type = 'SUPPLIER' AND x.%2$s = ol.id
+                JOIN accounting.journal_line il ON il.id = x.credit_line_id
+                JOIN accounting.journal_line pl ON pl.id = x.debit_line_id
+                JOIN accounting.journal_entry ie ON ie.id = il.journal_entry_id
+                JOIN accounting.journal_entry pe ON pe.id = pl.journal_entry_id
+                WHERE ol.journal_entry_id = ?
+                ORDER BY allocated_at, id
+                """.formatted(ownOfCustomer, ownOfSupplier);
+    }
+
+    private static final String ALLOCATIONS_OF_INVOICE_SQL = allocationRowsSql(true);
+    private static final String ALLOCATIONS_OF_PAYMENT_SQL = allocationRowsSql(false);
+
+    private static final RowMapper<AllocationView> ALLOCATION_ROW = (rs, _) -> new AllocationView(
+            rs.getObject("id", UUID.class), rs.getObject("payment_entry_id", UUID.class),
+            rs.getObject("invoice_entry_id", UUID.class), rs.getBigDecimal("amount"),
+            rs.getTimestamp("allocated_at").toInstant());
+
     @Override
     public List<AllocationView> allocationsFor(UUID invoiceJournalEntryId) {
-        return allocations.findByInvoiceJournalEntryIdOrderByAllocatedAtAsc(invoiceJournalEntryId).stream()
-                .map(LedgerQueryImpl::toView)
-                .toList();
+        return jdbc.query(ALLOCATIONS_OF_INVOICE_SQL, ALLOCATION_ROW, invoiceJournalEntryId, invoiceJournalEntryId);
     }
 
     @Override
     public Optional<JournalEntryView> entryForPayment(UUID paymentJournalEntryId) {
-        return allocations.findByPaymentJournalEntryId(paymentJournalEntryId)
-                .flatMap(a -> entries.findById(a.getInvoiceJournalEntryId()))
+        return jdbc.query(ALLOCATIONS_OF_PAYMENT_SQL, ALLOCATION_ROW, paymentJournalEntryId, paymentJournalEntryId).stream()
+                .findFirst()
+                .flatMap(a -> entries.findById(a.invoiceJournalEntryId()))
                 .map(views::of);
     }
 
+    /** Allocations in force on the lines of the named documents' entries, either side - the type filter picks the bill side. */
     private static final String AMOUNTS_PAID_SQL = """
-            SELECT je.source_doc_id, SUM(pa.amount) AS paid
-            FROM accounting.journal_entry je
-            JOIN accounting.payment_allocation pa ON pa.invoice_journal_entry_id = je.id
-            WHERE je.source_doc_type = :type AND je.source_doc_id IN (:ids)
-            GROUP BY je.source_doc_id
+            SELECT t.source_doc_id, SUM(t.amount) AS paid FROM (
+                SELECT je.source_doc_id, x.amount
+                FROM accounting.journal_entry je
+                JOIN accounting.journal_line l ON l.journal_entry_id = je.id
+                JOIN accounting.live_allocation x ON x.debit_line_id = l.id
+                WHERE je.source_doc_type = :type AND je.source_doc_id IN (:ids)
+                UNION ALL
+                SELECT je.source_doc_id, x.amount
+                FROM accounting.journal_entry je
+                JOIN accounting.journal_line l ON l.journal_entry_id = je.id
+                JOIN accounting.live_allocation x ON x.credit_line_id = l.id
+                WHERE je.source_doc_type = :type AND je.source_doc_id IN (:ids)
+            ) t
+            GROUP BY t.source_doc_id
             """;
 
+    /** For each payment document, the document its allocation in force settles (the earliest, if it settles several). */
     private static final String PAID_DOCUMENTS_SQL = """
-            SELECT pe.source_doc_id AS payment_doc_id, ie.source_doc_type, ie.source_doc_id
-            FROM accounting.journal_entry pe
-            JOIN accounting.payment_allocation pa ON pa.payment_journal_entry_id = pe.id
-            JOIN accounting.journal_entry ie      ON ie.id = pa.invoice_journal_entry_id
-            WHERE pe.source_doc_type = :type AND pe.source_doc_id IN (:ids)
+            SELECT t.payment_doc_id, t.source_doc_type, t.source_doc_id FROM (
+                SELECT pe.source_doc_id AS payment_doc_id, ie.source_doc_type, ie.source_doc_id, x.allocated_at, x.id
+                FROM accounting.journal_entry pe
+                JOIN accounting.journal_line pl      ON pl.journal_entry_id = pe.id
+                JOIN accounting.live_allocation x    ON x.debit_line_id = pl.id
+                JOIN accounting.journal_line il      ON il.id = x.credit_line_id
+                JOIN accounting.journal_entry ie     ON ie.id = il.journal_entry_id
+                WHERE pe.source_doc_type = :type AND pe.source_doc_id IN (:ids)
+                UNION ALL
+                SELECT pe.source_doc_id, ie.source_doc_type, ie.source_doc_id, x.allocated_at, x.id
+                FROM accounting.journal_entry pe
+                JOIN accounting.journal_line pl      ON pl.journal_entry_id = pe.id
+                JOIN accounting.live_allocation x    ON x.credit_line_id = pl.id
+                JOIN accounting.journal_line il      ON il.id = x.debit_line_id
+                JOIN accounting.journal_entry ie     ON ie.id = il.journal_entry_id
+                WHERE pe.source_doc_type = :type AND pe.source_doc_id IN (:ids)
+            ) t
+            ORDER BY t.allocated_at DESC, t.id DESC
             """;
 
     @Override
@@ -375,8 +449,4 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
         return paid;
     }
 
-    private static AllocationView toView(PaymentAllocation allocation) {
-        return new AllocationView(allocation.getId(), allocation.getPaymentJournalEntryId(),
-                allocation.getInvoiceJournalEntryId(), allocation.getAmount(), allocation.getAllocatedAt());
-    }
 }

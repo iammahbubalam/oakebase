@@ -732,7 +732,7 @@ class PurchasingApiIT extends AbstractIntegrationTest {
 
     @Test
     @DisplayName("replaying the same key on a supplier payment creates no second row, and no second "
-            + "payment_allocation row")
+            + "allocation row")
     void paymentReplayCreatesNothing() throws Exception {
         String purchaseBody = """
                 {"organizationId":"%s","locationId":"%s","supplierId":"%s",
@@ -757,8 +757,9 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from purchasing.supplier_payment where supplier_id = ?",
                 Integer.class, noBinSupplier)).isEqualTo(1);
         assertThat(jdbc.queryForObject(
-                "select count(*) from accounting.payment_allocation where payment_journal_entry_id in "
-                        + "(select id from accounting.journal_entry where source_doc_id = ?)",
+                "select count(*) from accounting.live_allocation where debit_line_id in "
+                        + "(select l.id from accounting.journal_line l join accounting.journal_entry je on je.id = l.journal_entry_id "
+                        + "where je.source_doc_id = ?)",
                 Integer.class, UUID.fromString(firstId))).isEqualTo(1);
     }
 

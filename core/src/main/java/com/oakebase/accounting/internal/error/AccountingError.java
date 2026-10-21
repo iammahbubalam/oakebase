@@ -89,6 +89,15 @@ public enum AccountingError implements ErrorCode {
     POSTING_RULE_ACCOUNT_UNUSABLE("ACCOUNTING.POSTING_RULE_ACCOUNT_UNUSABLE", Problem.CONFLICT,
             "The posting rule that applies points at an account that has since been archived, made a heading or made "
                     + "system-only. A rule is never skipped silently; repoint or archive the rule, then retry."),
+    ALLOCATION_PARTY_MISMATCH("ACCOUNTING.ALLOCATION_PARTY_MISMATCH", Problem.UNPROCESSABLE,
+            "The two items being matched belong to different parties or organizations, or one of them names no party. Money of "
+                    + "one customer or supplier never closes the bill of another."),
+    ALLOCATION_ACCOUNT_MISMATCH("ACCOUNTING.ALLOCATION_ACCOUNT_MISMATCH", Problem.UNPROCESSABLE,
+            "The two items being matched are not on the same receivable or payable control account, or one of them is not "
+                    + "on a control account at all."),
+    ALLOCATION_EXCEEDS_OPEN("ACCOUNTING.ALLOCATION_EXCEEDS_OPEN", Problem.CONFLICT,
+            "The amount is more than one of the two items still has open - what it carries minus what is already matched. "
+                    + "Nothing was matched."),
     ACCOUNT_NOT_POSTABLE("ACCOUNTING.ACCOUNT_NOT_POSTABLE", Problem.UNPROCESSABLE,
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),

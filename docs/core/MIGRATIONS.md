@@ -9,7 +9,7 @@
 3. **`SET lock_timeout`** at the top of any `ALTER TABLE` on a hot table (`SET LOCAL lock_timeout = '5s'`), so a blocked migration fails fast instead of queueing every request behind it.
 4. **`NOT NULL` / `CHECK` / foreign key on an existing table:** add as `NOT VALID`, then `VALIDATE CONSTRAINT` in a later statement — validation does not hold the heavy lock.
 5. **One concern per file.** A file that adds a column *and* backfills *and* adds an index cannot be partly retried.
-6. **Ledgers stay append-only** (`journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation`): a new ledger table gets `platform.forbid_mutation()` in the same file; never rewrite a ledger row to "fix" history — post a reversing entry.
+6. **Ledgers stay append-only** (`journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `allocation`): a new ledger table gets `platform.forbid_mutation()` in the same file; never rewrite a ledger row to "fix" history — post a reversing entry.
 7. **Enum-like columns:** a new value means changing the `CHECK` list *and* the Java enum together; the lockstep test fails otherwise. Widening a `CHECK` is a drop + add (use `NOT VALID` if the table is large).
 8. **Cross-module references stay plain `uuid`, no foreign key.** Within a module, foreign keys are fine and every foreign key is indexed.
 9. **Keys are `uuidv7()`**, money `NUMERIC(19,4)`, quantity `NUMERIC(19,6)`, timestamps `timestamptz`.

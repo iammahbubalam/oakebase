@@ -437,8 +437,9 @@ class PurchasingConcurrencyIT extends AbstractIntegrationTest {
                     "select count(*) from purchasing.supplier_payment where supplier_id = ?",
                     Integer.class, supplier)).isEqualTo(1);
             assertThat(jdbc.queryForObject(
-                    "select count(*) from accounting.payment_allocation pa "
-                            + "join accounting.journal_entry je on je.id = pa.invoice_journal_entry_id "
+                    "select count(*) from accounting.live_allocation pa "
+                            + "join accounting.journal_line l on l.id = pa.credit_line_id "
+                            + "join accounting.journal_entry je on je.id = l.journal_entry_id "
                             + "where je.source_doc_id = ?",
                     Integer.class, purchaseId)).isEqualTo(1);
         } finally {

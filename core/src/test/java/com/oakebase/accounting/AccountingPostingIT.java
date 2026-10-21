@@ -391,7 +391,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"PAYMENT", "RECEIPT"})
     @DisplayName("an entry owned by a PAYMENT or RECEIPT remains reversible through this generic "
-            + "endpoint — neither has a payment_allocation row to desync in this seeded case (the "
+            + "endpoint — neither has an allocation in force to desync in this seeded case (the "
             + "ENTRY_HAS_ALLOCATIONS guard, tested separately, is what protects the case where one "
             + "does), so there is nothing for the ENTRY_OWNED_BY_DOCUMENT denylist to correctly "
             + "block here; asserted explicitly so a future widening of the denylist doesn't silently "
@@ -535,6 +535,11 @@ class AccountingPostingIT extends AbstractIntegrationTest {
             + "then entry")
     void reverseAndAllocateOnTheSameEntryDoNotDeadlock() throws Exception {
         UUID customer = UUID.randomUUID();
+        // The invoice and the receipt are real open items: lines on the receivable control account that name the
+        // customer. (This fixture used to put the "invoice" on a bank account and the "receipt" on no customer line at
+        // all - the old engine never looked; the line-based one, rightly, finds nothing open there.)
+        UUID receivable = account("1200", "Accounts Receivable", "ASSET", "DEBIT", true);
+        jdbc.update("UPDATE accounting.account SET role = 'AR_CONTROL' WHERE id = ?", receivable);
         UUID invoiceEntryId = jdbc.queryForObject("""
                 WITH e AS (
                     INSERT INTO accounting.journal_entry
@@ -550,7 +555,7 @@ class AccountingPostingIT extends AbstractIntegrationTest {
                     RETURNING 1
                 )
                 SELECT id FROM e
-                """, UUID.class, unique("RACE-INV"), organization, period3, bank, customer, revenue);
+                """, UUID.class, unique("RACE-INV"), organization, period3, receivable, customer, revenue);
 
         CurrentUser currentUser = resolvers.stream()
                 .filter(r -> r.type() == PrincipalType.STAFF)
@@ -617,8 +622,8 @@ class AccountingPostingIT extends AbstractIntegrationTest {
                                 null, "t", List.of(
                                         new JournalLineCommand(bank, new BigDecimal("1000"), null,
                                                 null, null, null, null, null),
-                                        new JournalLineCommand(revenue, null, new BigDecimal("1000"),
-                                                null, null, null, null, null))));
+                                        new JournalLineCommand(receivable, null, new BigDecimal("1000"),
+                                                customer, null, null, null, null))));
                         return allocationService.allocate(receiptEntry.id(), invoiceEntryId, customer,
                                 null, new BigDecimal("1000"), currentUser.id());
                     });

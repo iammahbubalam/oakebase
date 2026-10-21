@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * Plan 13's {@code paymentStatus}/{@code amountOutstanding} for a {@code SupplierInvoice} or
- * {@code DirectPurchase} — always computed live from {@code accounting.payment_allocation} via
+ * {@code DirectPurchase} — always computed live from {@code accounting.allocation} via
  * {@link LedgerQuery}, never stored on the purchasing side (a stored balance is rule 1's own
  * forbidden shape).
  *

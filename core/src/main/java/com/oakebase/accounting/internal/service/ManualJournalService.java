@@ -226,7 +226,7 @@ public class ManualJournalService {
      * (unaffected by this check, which only guards the generic HTTP path here); today, for the three
      * invoice/purchase types, that module-specific correction path does not yet exist either (see
      * above). {@code MANUAL}, {@code OPENING_BALANCE}, {@code PAYMENT} and {@code RECEIPT} remain
-     * reversible here: a payment/receipt reversal either has no {@code payment_allocation} rows to
+     * reversible here: a payment/receipt reversal either has no allocation in force to
      * desync, or is already blocked by {@code ENTRY_HAS_ALLOCATIONS} when it does.
      */
     private void requirePostableEntry(UUID entryId) {

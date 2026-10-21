@@ -283,7 +283,7 @@ Anything a screen labels "customer balance" is a read model over the general led
 | `catalog` | `product`, `category`, `uom`, `uom_conversion`, `tax_code`, `price_list` | `ProductQuery`, `UomConverter`, `TaxCodeQuery`, `PriceQuery` | — |
 | `partner` | `partner`, `partner_role`, `partner_address`, `partner_contact` | `PartnerQuery`, `CreditPolicyQuery` | — |
 | `inventory` | `stock_movement`, `stock_balance`, `stock_reservation`, `batch` | `StockLedger` (post/reverse), `StockAvailabilityQuery`, `ReservationService` | `catalog`, `accounting`, `organization` |
-| `accounting` | `account`, `fiscal_year`, `fiscal_period`, `journal_entry`, `journal_line`, `payment_allocation` | `PostingService`, `LedgerQuery`, `PartnerExposureQuery` | `organization` |
+| `accounting` | `account`, `fiscal_year`, `fiscal_period`, `journal_entry`, `journal_line`, `allocation` | `PostingService`, `LedgerQuery`, `PartnerExposureQuery` | `organization` |
 | `purchasing` | `purchase_order`, `goods_receipt`, `supplier_invoice`, `supplier_payment` | `PurchaseOrderQuery` | `inventory`, `accounting`, `catalog`, `partner`, `organization` |
 | `sales` | `sales_order`, `delivery`, `sales_invoice`, `customer_receipt` | `SalesOrderQuery` | `inventory`, `accounting`, `catalog`, `partner`, `organization` |
 
@@ -550,7 +550,7 @@ Every table is assigned exactly one class, recorded in its module's documentatio
 
 | Class | Rule | Mechanism | Tables |
 |---|---|---|---|
-| **Append-only** | No `UPDATE`, no `DELETE`, ever. Corrections are new opposing rows. | `REVOKE UPDATE, DELETE` from the application role. Not a code comment — a grant. | `journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation` |
+| **Append-only** | No `UPDATE`, no `DELETE`, ever. Corrections are new opposing rows. | `REVOKE UPDATE, DELETE` from the application role. Not a code comment — a grant. | `journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `allocation` |
 | **State-machine** | Mutable only via explicit transitions; terminal states frozen; every transition audited | Aggregate method guards + `@Version` | all documents in `purchasing` and `sales` |
 | **Master data** | Editable, `@Version`, archivable via `status`, never hard-deleted once referenced | Status column + validation | `product`, `partner`, `location`, `user`, `account` |
 
@@ -679,7 +679,7 @@ Customer balance = Σ(debit − credit) on journal_line
 
 This is why `(account_id, partner_id)` is the most important index in the module. The benefit is structural: **the subledger cannot drift from the general ledger, because it is the general ledger.** The alternative — separate AR tables kept in sync — is the design that produces reconciliation work forever.
 
-`payment_allocation` records which payment settled which invoice, and for how much. This is genuinely additional information (partial payments, one payment across several invoices) not derivable from the ledger, so it earns its own append-only table.
+`allocation` records which money closed which receivable or payable, and for how much. It matches two *open items* - journal lines on a control account that name a party - so partial payments, one payment across several invoices, money paid ahead of any invoice and the undoing of a mistake are all expressible. This is genuinely additional information not derivable from the ledger, so it earns its own append-only table. (It replaced the first design, `payment_allocation`, which matched whole journal entries and allowed one invoice per payment; see core plan 43, X3.)
 
 ### 9.6 Standard postings
 

@@ -416,34 +416,123 @@ CREATE CONSTRAINT TRIGGER journal_entry_has_lines
     DEFERRABLE INITIALLY DEFERRED
     FOR EACH ROW EXECUTE FUNCTION accounting.assert_entry_has_lines();
 
--- ---------------------------------------------------------------- payment_allocation
+-- ---------------------------------------------------------------- allocation
 --
--- Which payment settled which invoice, and for how much (spec §9.5). Partial payments and one
--- payment across several invoices are not derivable from the ledger, so this earns its own
--- append-only table. NO service or endpoint in this slice — its writers are purchasing's
--- supplier-payment and sales' customer-receipt, which do not exist. The grain lands now so a
--- later migration does not touch real ledger data.
+-- Which money closed which receivable or payable, and for how much (spec 9.5, core plan 43 X3). It matches two *open
+-- items* - journal lines on a receivable / payable control account that name a party: one debit item against one credit
+-- item of the SAME party and the SAME control account, for an amount. A customer invoice is a debit item and a receipt a
+-- credit item; a supplier bill is a credit item and a payment a debit item. So one payment can close several invoices,
+-- several payments can close one invoice, and money paid ahead of any invoice is simply a credit item with nothing
+-- matched yet. An allocation moves no money and posts nothing: it is pure matching, and it is explicit - nothing here is
+-- ever created by itself.
+--
+-- Append-only (rule 3). Undoing a match is a compensating UNAPPLY row that repeats the APPLY row it undoes, in full, and
+-- there is at most one per APPLY. The outstanding of an item is never stored (rule 1): it is the item's amount minus the
+-- live allocations on it (live_allocation below).
+--
+-- The database is the second guard of every rule the service checks first: the deferred trigger below re-checks, at
+-- COMMIT, that both lines are on the control account and name the party, that a debit item is a debit line and a credit
+-- item a credit line, and that no line is ever allocated for more than it carries - after taking the row locks that make
+-- two concurrent writers see each other.
 
-CREATE TABLE accounting.payment_allocation
+CREATE TABLE accounting.allocation
 (
-    id                       uuid PRIMARY KEY      DEFAULT uuidv7(),
-    payment_journal_entry_id uuid           NOT NULL REFERENCES accounting.journal_entry (id),
-    invoice_journal_entry_id uuid           NOT NULL REFERENCES accounting.journal_entry (id),
-    amount                   numeric(19, 4) NOT NULL,
-    currency_code            varchar(3)     NOT NULL DEFAULT 'BDT',
-    allocated_at             timestamptz    NOT NULL DEFAULT now(),
-    allocated_by             uuid,
+    id                uuid PRIMARY KEY      DEFAULT uuidv7(),
+    organization_id   uuid           NOT NULL,
+    party_type        varchar(20)    NOT NULL,
+    party_id          uuid           NOT NULL,
+    control_account_id uuid          NOT NULL REFERENCES accounting.account (id),
+    debit_line_id     uuid           NOT NULL REFERENCES accounting.journal_line (id),
+    credit_line_id    uuid           NOT NULL REFERENCES accounting.journal_line (id),
+    amount            numeric(19, 4) NOT NULL,
+    currency_code     varchar(3)     NOT NULL DEFAULT 'BDT',
+    kind              varchar(10)    NOT NULL DEFAULT 'APPLY',
+    unapply_of_id     uuid           REFERENCES accounting.allocation (id),
+    allocated_at      timestamptz    NOT NULL DEFAULT now(),
+    allocated_by      uuid,
 
-    CONSTRAINT payment_allocation_amount_positive CHECK (amount > 0),
-    CONSTRAINT payment_allocation_distinct_entries
-        CHECK (payment_journal_entry_id <> invoice_journal_entry_id)
+    CONSTRAINT allocation_amount_positive CHECK (amount > 0),
+    CONSTRAINT allocation_distinct_lines CHECK (debit_line_id <> credit_line_id),
+    CONSTRAINT allocation_kind_valid CHECK (kind IN ('APPLY', 'UNAPPLY')),
+    CONSTRAINT allocation_unapply_pair CHECK ((kind = 'UNAPPLY') = (unapply_of_id IS NOT NULL)),
+    CONSTRAINT allocation_party_type_valid CHECK (party_type IN ('CUSTOMER', 'SUPPLIER'))
 );
 
--- UNIQUE, not a plain index: plan 13 shipped its writer on the rule "one payment settles exactly
--- one invoice, never split" — PaymentAllocationRepository.findByPaymentJournalEntryId returns a
--- single Optional on that assumption; this is its database twin, not merely its supporting index.
-CREATE UNIQUE INDEX payment_allocation_payment_unique ON accounting.payment_allocation (payment_journal_entry_id);
-CREATE INDEX payment_allocation_invoice_idx ON accounting.payment_allocation (invoice_journal_entry_id);
+-- an allocation is undone at most once
+CREATE UNIQUE INDEX allocation_unapply_once_idx ON accounting.allocation (unapply_of_id) WHERE unapply_of_id IS NOT NULL;
+CREATE INDEX allocation_debit_line_idx ON accounting.allocation (debit_line_id);
+CREATE INDEX allocation_credit_line_idx ON accounting.allocation (credit_line_id);
+CREATE INDEX allocation_party_idx ON accounting.allocation (organization_id, party_type, party_id);
+CREATE INDEX allocation_account_idx ON accounting.allocation (control_account_id);
 
-CREATE TRIGGER payment_allocation_append_only BEFORE UPDATE OR DELETE ON accounting.payment_allocation
+CREATE TRIGGER allocation_append_only BEFORE UPDATE OR DELETE ON accounting.allocation
     FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();
+
+CREATE FUNCTION accounting.assert_allocation_sound() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+DECLARE
+    d       accounting.journal_line;
+    c       accounting.journal_line;
+    owner   uuid;
+    origin  accounting.allocation;
+    net_d   numeric(19, 4);
+    net_c   numeric(19, 4);
+BEGIN
+    -- Take both row locks, in id order, BEFORE reading what is already allocated: a writer that waits here then reads the
+    -- other's committed rows (each statement of this function takes a fresh snapshot). Locking a journal_line row is not an
+    -- UPDATE, so the append-only guard does not fire. FOR NO KEY UPDATE, not FOR UPDATE: every transaction that inserted an
+    -- allocation already holds FOR KEY SHARE on these rows (the foreign keys), and FOR UPDATE conflicts with that - two
+    -- racing commits would each wait for the other's key-share lock and deadlock. NO KEY UPDATE conflicts only with itself.
+    PERFORM 1 FROM accounting.journal_line WHERE id IN (NEW.debit_line_id, NEW.credit_line_id) ORDER BY id FOR NO KEY UPDATE;
+    SELECT * INTO d FROM accounting.journal_line WHERE id = NEW.debit_line_id;
+    SELECT * INTO c FROM accounting.journal_line WHERE id = NEW.credit_line_id;
+
+    IF d.debit = 0 OR c.credit = 0 THEN
+        RAISE EXCEPTION 'allocation %: the debit item must be a debit line and the credit item a credit line', NEW.id;
+    END IF;
+    IF d.account_id <> NEW.control_account_id OR c.account_id <> NEW.control_account_id THEN
+        RAISE EXCEPTION 'allocation %: both items must be on the control account %', NEW.id, NEW.control_account_id;
+    END IF;
+    IF d.party_type IS DISTINCT FROM NEW.party_type OR d.party_id IS DISTINCT FROM NEW.party_id
+        OR c.party_type IS DISTINCT FROM NEW.party_type OR c.party_id IS DISTINCT FROM NEW.party_id THEN
+        RAISE EXCEPTION 'allocation %: both items must name the party % %', NEW.id, NEW.party_type, NEW.party_id;
+    END IF;
+    SELECT organization_id INTO owner FROM accounting.account WHERE id = NEW.control_account_id;
+    IF owner <> NEW.organization_id THEN
+        RAISE EXCEPTION 'allocation %: the control account belongs to another organization', NEW.id;
+    END IF;
+
+    IF NEW.kind = 'UNAPPLY' THEN
+        SELECT * INTO origin FROM accounting.allocation WHERE id = NEW.unapply_of_id;
+        IF origin.kind IS DISTINCT FROM 'APPLY' OR origin.debit_line_id <> NEW.debit_line_id
+            OR origin.credit_line_id <> NEW.credit_line_id OR origin.amount <> NEW.amount THEN
+            RAISE EXCEPTION 'allocation %: an unapply must repeat, in full, the APPLY it undoes', NEW.id;
+        END IF;
+    END IF;
+
+    SELECT COALESCE(SUM(CASE kind WHEN 'APPLY' THEN amount ELSE -amount END), 0) INTO net_d
+    FROM accounting.allocation WHERE debit_line_id = d.id;
+    SELECT COALESCE(SUM(CASE kind WHEN 'APPLY' THEN amount ELSE -amount END), 0) INTO net_c
+    FROM accounting.allocation WHERE credit_line_id = c.id;
+    -- (An UNAPPLY repeats an existing APPLY in full and happens at most once, so a net below zero cannot arise.)
+    IF net_d > d.debit OR net_c > c.credit THEN
+        RAISE EXCEPTION 'allocation %: a line cannot be allocated for more than it carries', NEW.id;
+    END IF;
+    RETURN NULL;
+END
+$$;
+
+CREATE CONSTRAINT TRIGGER allocation_sound
+    AFTER INSERT ON accounting.allocation
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION accounting.assert_allocation_sound();
+
+-- The allocations in force: every APPLY that has not been undone. What every reader of "paid", "outstanding" and
+-- "settled by" starts from - an UNAPPLY row never appears here, and neither does the APPLY it cancelled.
+CREATE VIEW accounting.live_allocation AS
+SELECT a.id, a.organization_id, a.party_type, a.party_id, a.control_account_id, a.debit_line_id, a.credit_line_id,
+       a.amount, a.currency_code, a.allocated_at, a.allocated_by
+FROM accounting.allocation a
+WHERE a.kind = 'APPLY'
+  AND NOT EXISTS (SELECT 1 FROM accounting.allocation u WHERE u.unapply_of_id = a.id);

@@ -261,14 +261,15 @@ class QuickSaleApiIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "select count(*) from sales.customer_receipt where organization_id = ? and customer_id = ?",
                 Integer.class, organization, customer)).isEqualTo(1);
-        // payment_allocation is what plan 14 itself names as part of what a quick-sale replay must
+        // the allocation is what plan 14 itself names as part of what a quick-sale replay must
         // not duplicate — the receipt count above proves the document wasn't duplicated, not that
         // its allocation to the invoice wasn't.
         assertThat(jdbc.queryForObject("""
-                select count(*) from accounting.payment_allocation pa
+                select count(*) from accounting.live_allocation pa
                 join sales.customer_receipt r on r.organization_id = ? and r.customer_id = ?
-                where pa.payment_journal_entry_id in (
-                    select je.id from accounting.journal_entry je
+                where pa.credit_line_id in (
+                    select l.id from accounting.journal_line l
+                    join accounting.journal_entry je on je.id = l.journal_entry_id
                     where je.source_doc_type = 'RECEIPT' and je.source_doc_id = r.id
                 )
                 """, Integer.class, organization, customer)).isEqualTo(1);

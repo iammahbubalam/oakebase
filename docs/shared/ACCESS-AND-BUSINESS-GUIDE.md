@@ -427,7 +427,7 @@ a customer or product. Each persona is a test of *scope*, not just *permission*.
 - **Batches**: created, blocked and activated at the organization level (`INVENTORY.ADJUST`); no FEFO yet.
 
 ### 6.4 Accounting
-- **Double entry, always balanced.** Ledgers (`journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `payment_allocation`) are **append-only at the database**; corrections are reversing entries.
+- **Double entry, always balanced.** Ledgers (`journal_entry`, `journal_line`, `stock_movement`, `audit_log`, `allocation`) are **append-only at the database**; corrections are reversing entries.
 - **Fiscal calendar**: a year contains periods; posting into a closed period or a date no fiscal year covers is refused (`ACCOUNTING.PERIOD_CLOSED`, `NO_PERIOD_FOR_DATE`). Closing/reopening is `CLOSE_PERIOD`.
 - **Account roles** (`AR_CONTROL`, `AP_CONTROL`, `INVENTORY`, `GRNI`, `COGS`, `SALES_REVENUE`, `VAT_INPUT`, `VAT_OUTPUT`, `BANK`, `CASH`, `INVENTORY_GAIN`, `INVENTORY_LOSS`, `OPENING_BALANCE_EQUITY`, plus the equity and fixed-asset roles) are what documents post to — never hard-coded account codes. A company created through the API gets the standard chart with its roles mapped.
 - **Business dates** (plan 27, B-005): a ledger fact may not be dated more than **24 hours** in the future (`COMMON.DATE_TOO_FAR_AHEAD`), and — only if the deployment turned it on — not older than the posting window

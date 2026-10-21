@@ -11,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Plan 14's {@code paymentStatus}/{@code amountOutstanding} for a {@code SalesInvoice} — always
- * computed live from {@code accounting.payment_allocation} via {@link LedgerQuery}, never stored on
+ * computed live from {@code accounting.allocation} via {@link LedgerQuery}, never stored on
  * the sales side (a stored balance is rule 1's own forbidden shape). Mirrors
  * {@code purchasing.PaymentStatusReader} exactly, AR's debit-normal side standing in for AP's
  * credit-normal one. Named {@code SalesPaymentStatusReader}, not the bare {@code PaymentStatusReader}

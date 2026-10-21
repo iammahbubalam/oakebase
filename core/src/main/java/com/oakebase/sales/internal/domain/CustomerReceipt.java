@@ -16,11 +16,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A payment received from a customer — append-only, no lines, no reference to any specific invoice
- * (mirrors {@code purchasing.SupplierPayment}'s own "Why": {@code accounting.payment_allocation}'s
- * write side already carries that link; AR exposure is correct without it here too since
- * {@code AR_CONTROL} is a control account summed across every line tagged with the customer, not a
- * per-invoice ledger).
+ * A payment received from a customer — append-only, no lines, no reference to any specific invoice (mirrors
+ * {@code purchasing.SupplierPayment}: the link to what it settled is the matching in {@code accounting.allocation}, core
+ * plan 43, X3; AR exposure is correct without it here too since {@code AR_CONTROL} is a control account summed across
+ * every line tagged with the customer, not a per-invoice ledger).
  */
 @Entity
 @Table(name = "customer_receipt", schema = "sales")
