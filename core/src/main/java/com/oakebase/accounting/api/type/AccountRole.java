@@ -39,5 +39,20 @@ public enum AccountRole {
     // fixed assets — the future fixed-assets module's depreciation run posts here
     FIXED_ASSETS,
     ACCUM_DEPRECIATION,
-    DEPRECIATION_EXPENSE
+    DEPRECIATION_EXPENSE;
+
+    private static final java.util.Set<AccountRole> CONTROL =
+            java.util.EnumSet.of(AR_CONTROL, AP_CONTROL, INVENTORY, GRNI, VAT_INPUT, VAT_OUTPUT);
+
+    /**
+     * Whether an account with this role is a control account: one whose balance is the sum of a sub-ledger (receivables
+     * and payables by party, stock by item, tax by invoice) and so may be posted to only by the flow that owns it
+     * (core plan 43, X0). Such an account is {@link PostingRestriction#SYSTEM_ONLY}.
+     *
+     * <p>The database applies the same list in {@code keep_control_accounts_system_only()} (V10); a test inserts every
+     * role and compares the two.
+     */
+    public boolean isControl() {
+        return CONTROL.contains(this);
+    }
 }

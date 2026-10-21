@@ -17,14 +17,14 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 252 | 14 |
+| 254 | 14 |
 
 ## ACCOUNTING
 
 | Code | Kind | Meaning |
 |---|---|---|
 | `ACCOUNTING.ACCOUNT_CODE_TAKEN` | conflict | Another account in this organization already uses this code. Codes are unique per organization and cannot be changed once set. |
-| `ACCOUNTING.ACCOUNT_IN_USE` | conflict | The account has journal lines posted against it and cannot be archived. |
+| `ACCOUNTING.ACCOUNT_IN_USE` | conflict | The account has journal lines posted against it, so it cannot be archived or given a control role (receivable, payable, inventory, goods received not invoiced, tax): its past postings were made by hand and would no longer match the sub-ledger. |
 | `ACCOUNTING.ACCOUNT_NOT_FOUND` | not_found | No account exists with that id, or it is outside your scope. |
 | `ACCOUNTING.ACCOUNT_NOT_POSTABLE` | unprocessable | A line names an account that is a heading or archived. Only postable, active accounts receive journal lines. |
 | `ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
@@ -32,9 +32,11 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.ACCOUNT_PARENT_INVALID` | conflict | The parent must be another account in the same organization, and may not be this account or one of its descendants. |
 | `ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED` | conflict | The chart of accounts has no active, postable account for a role this posting needs (for example Inventory, Inventory Loss, Inventory Gain or Opening Balance Equity). Map the role to an account in the chart, then retry. |
 | `ACCOUNTING.ACCOUNT_ROLE_TAKEN` | conflict | Another account in this organization already carries this role. A role maps to exactly one account. |
+| `ACCOUNTING.ACCOUNT_SYSTEM_ONLY` | unprocessable | An entry names a control account that its source may not post to: inventory, goods received not invoiced and tax accounts are never posted by a manual journal, and inventory only by documents that move stock. Correct the stock or the document instead; for a receivable or payable, post an adjustment that names the customer or supplier. |
 | `ACCOUNTING.ALLOCATION_EXCEEDS_REMAINING_BALANCE` | conflict | This payment is larger than what the targeted invoice still owes. |
 | `ACCOUNTING.ALREADY_REVERSED` | conflict | That journal entry has already been reversed. An entry can be reversed at most once. |
 | `ACCOUNTING.CANNOT_REVERSE_A_REVERSAL` | conflict | That journal entry is itself a reversal and cannot be reversed. Reverse the original instead. |
+| `ACCOUNTING.CONTROL_ADJUSTMENT_NEEDS_PARTY` | unprocessable | A manual line on the receivables account must name a customer, and on the payables account a supplier, so that party's ledger stays whole. Add the customerId or supplierId. |
 | `ACCOUNTING.ENTRY_HAS_ALLOCATIONS` | conflict | This entry has at least one payment allocated against it — as the invoice being paid, or as the payment itself — and cannot be reversed. Correct it with a manual adjusting entry instead. |
 | `ACCOUNTING.ENTRY_NOT_FOUND` | not_found | No journal entry exists with that id, or it is outside your scope. |
 | `ACCOUNTING.ENTRY_OWNED_BY_DOCUMENT` | conflict | This entry belongs to a delivery, goods receipt, sales invoice, supplier invoice or direct purchase, and cannot be reversed through this generic endpoint — doing so would leave stock, reservations or billed-quantity state out of sync with what the ledger now shows. A delivery or goods receipt has its own /reverse route that unwinds both; the other three currently have no correction path at all — a genuine mistake needs a manual adjustment recorded outside this API. |

@@ -10,13 +10,14 @@ Codes are part of the API contract. Once published, a code never changes meaning
 
 | Permissions | Modules |
 |---|---|
-| 52 | 9 |
+| 53 | 9 |
 
 ## ACCOUNTING
 
 | Code | Allows |
 |---|---|
 | `ACCOUNTING.CLOSE_PERIOD` | Close a fiscal period, and reopen a closed one. |
+| `ACCOUNTING.CONTROL_ADJUST` | Adjust a customer's receivable or a supplier's payable with a manual journal entry that names the party. Inventory, goods-received-not-invoiced and tax accounts can never be posted by hand. |
 | `ACCOUNTING.MANAGE_ACCOUNTS` | Create, rename and archive accounts, set their roles, and create fiscal years. |
 | `ACCOUNTING.POST` | Post a manual journal entry, and reverse one. |
 | `ACCOUNTING.READ` | View the chart of accounts, the fiscal calendar, journal entries and the trial balance. |

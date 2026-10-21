@@ -41,6 +41,17 @@ public final class SourceDocType {
     private SourceDocType() {
     }
 
+    /**
+     * The documents that move stock, and so are the only ones that may post to the inventory account (core plan 43, X0):
+     * a posting to inventory with no stock movement behind it makes stock value disagree with the ledger (test 10). A
+     * reversal mirrors an entry that already passed this rule and does not come through here.
+     */
+    public static boolean movesStock(String sourceDocType) {
+        return DELIVERY.equals(sourceDocType) || GRN.equals(sourceDocType) || DIRECT_PURCHASE.equals(sourceDocType)
+                || STOCK_ADJUSTMENT.equals(sourceDocType) || TRANSIT_LOSS.equals(sourceDocType)
+                || OPENING_STOCK.equals(sourceDocType);
+    }
+
     /** Facts that describe the past by nature, so the back-dating window does not apply to them (the future limit always does). */
     public static boolean isHistorical(String sourceDocType) {
         return OPENING_BALANCE.equals(sourceDocType) || OPENING_STOCK.equals(sourceDocType);

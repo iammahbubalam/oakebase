@@ -142,6 +142,7 @@ public class AccountService {
 
         if (!Objects.equals(command.role(), account.getRole())) {
             requireRoleAvailable(account.getOrganizationId(), command.role());
+            requireNoPostingsBeforeControlRole(account, command.role());
         }
         if (!Objects.equals(command.parentId(), account.getParentId())) {
             requireValidParent(account.getOrganizationId(), command.parentId());
@@ -232,6 +233,21 @@ public class AccountService {
         }
     }
 
+    /**
+     * A control account's balance is the sum of a sub-ledger, so an account that already carries lines - posted by hand,
+     * since a flow never posts to an account before its role is mapped - cannot become one (core plan 43, X0): the
+     * restriction would stand on a history that no sub-ledger explains, and it can never be loosened again. Map the role
+     * to a fresh account and move on; an account that was a control account may still take an ordinary role.
+     */
+    private void requireNoPostingsBeforeControlRole(LedgerAccount account, AccountRole role) {
+        if (role != null && role.isControl() && journalLines.existsByAccountId(account.getId())) {
+            throw DomainException.conflict(ACCOUNT_IN_USE,
+                    "account " + account.getCode() + " has journal lines posted against it and cannot take the control role "
+                            + role + "; map the role to an account with no postings",
+                    Map.of("accountId", account.getId().toString(), "role", role.name()));
+        }
+    }
+
     private void requireValidParent(UUID organizationId, UUID parentId) {
         if (parentId == null) {
             return;
@@ -296,6 +312,7 @@ public class AccountService {
                 account.getParentId(),
                 account.isPostable(),
                 account.getRole(),
+                account.getPostingRestriction(),
                 account.getStatus(),
                 account.getVersion());
     }

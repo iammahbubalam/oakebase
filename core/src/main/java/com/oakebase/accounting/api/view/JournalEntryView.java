@@ -1,5 +1,6 @@
 package com.oakebase.accounting.api.view;
 
+import com.oakebase.accounting.api.type.JournalEntryKind;
 import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +18,8 @@ public record JournalEntryView(
         UUID fiscalPeriodId,
         Instant occurredAt,
         String sourceDocType,
+        /* NORMAL, or OPENING for an entry that loads a position the business already had (core plan 43, X0). */
+        JournalEntryKind entryKind,
         @Nullable UUID sourceDocId,
         /* Set only on a {@code REVERSAL} entry — the entry it reverses. */
         @Nullable UUID reversalOfId,

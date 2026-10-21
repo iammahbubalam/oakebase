@@ -141,18 +141,21 @@ class AccountingLedgerIT extends AbstractIntegrationTest {
         postJournal("2026-09-15T10:00:00Z", "MANUAL", "[" + String.join(",",
                 dr("bank", "1000000"), cr("shareCapital", "600000"), cr("sharePremium", "400000")) + "]");
 
-        // 3 — opening balances of a business adopting the system mid-life
+        // 3 — opening balances of a business adopting the system mid-life. Stock is not here: inventory is a control
+        // account, loaded by an opening-stock adjustment (which moves the stock ledger and the books together), never by
+        // a hand-written line (core plan 43, X0). The payable names its supplier; a super admin holds CONTROL_ADJUST.
         postJournal("2026-07-01T00:00:00Z", "OPENING_BALANCE", "[" + String.join(",",
-                dr("bank", "1250000"), dr("inventory", "800000"),
+                dr("bank", "1250000"), dr("vehicles", "800000"),
                 "{\"accountId\":\"" + acc.get("ap") + "\",\"credit\":300000,\"supplierId\":\""
                         + UUID.randomUUID() + "\"}",
                 cr("obe", "1750000")) + "]");
 
-        // 4 — a sale: Dr AR 115 / Cr Revenue 100, Cr VAT 15
+        // 4 — an accountant's receivable adjustment, naming the customer: Dr AR 115 / Cr Revenue 115. (Tax accounts are
+        // control accounts too: invoices post VAT, a hand-written line cannot.)
         UUID customer = UUID.randomUUID();
         postJournal("2026-09-10T10:00:00Z", null, "[" + String.join(",",
                 "{\"accountId\":\"" + acc.get("ar") + "\",\"debit\":115,\"customerId\":\"" + customer + "\"}",
-                cr("revenue", "100"), cr("vat", "15")) + "]");
+                cr("revenue", "115")) + "]");
 
         // 5 — the customer pays: Dr Bank 115 / Cr AR 115
         postJournal("2026-09-10T12:00:00Z", null, "[" + String.join(",",

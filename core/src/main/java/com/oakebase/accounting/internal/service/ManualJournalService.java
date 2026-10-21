@@ -1,11 +1,14 @@
 package com.oakebase.accounting.internal.service;
 
+import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.internal.domain.JournalEntry;
+import com.oakebase.accounting.internal.domain.LedgerAccount;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
+import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
 import com.oakebase.accounting.internal.service.command.ManualJournalCommand;
 import com.oakebase.organization.api.query.OrgUnitQuery;
 import com.oakebase.platform.api.audit.AuditLog;
@@ -26,8 +29,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_NOT_FOUND;
 import static com.oakebase.accounting.internal.error.AccountingError.ENTRY_OWNED_BY_DOCUMENT;
@@ -51,10 +57,13 @@ public class ManualJournalService {
     private final JournalViews views;
     private final JdbcTemplate jdbc;
     private final OrgUnitQuery orgUnits;
+    private final LedgerAccountRepository accounts;
 
     ManualJournalService(PostingService posting, IdempotencyGuard idempotency,
                          AuthorizationService authorization, JournalEntryRepository entries,
-                         AuditLog audit, JournalViews views, JdbcTemplate jdbc, OrgUnitQuery orgUnits) {
+                         AuditLog audit, JournalViews views, JdbcTemplate jdbc, OrgUnitQuery orgUnits,
+                         LedgerAccountRepository accounts) {
+        this.accounts = accounts;
         this.views = views;
         this.orgUnits = orgUnits;
         this.jdbc = jdbc;
@@ -70,7 +79,41 @@ public class ManualJournalService {
         authorization.require(AccountingPermission.POST,
                 ScopeRef.organization(command.organizationId()));
         return idempotency.execute("accounting.journal.post", scopedKey(idempotencyKey), command,
-                201, JournalEntryView.class, () -> posting.post(command.toJournalCommand()));
+                201, JournalEntryView.class, () -> {
+                    requireOpenToManualPosting(command);
+                    return posting.post(command.toJournalCommand());
+                });
+    }
+
+    /**
+     * A control account is not a place to post by hand (core plan 43, X0; study finding 5): a receivable posted without
+     * its customer breaks that customer's ledger, and inventory posted without a stock movement breaks the equality of
+     * stock value and the general ledger. So the aggregate refuses every line that names a system-only account, except
+     * a receivable or payable that names its party - and that only for a holder of {@code ACCOUNTING.CONTROL_ADJUST}.
+     * That the named party exists is trusted (accounting may not look into {@code customer} or {@code supplier}); the
+     * party contract of plan 43, X3 will check it. Inside the idempotent action: a replayed key returns the stored
+     * answer and never re-runs this (proved by {@code ControlAccountPostingIT.replayReturnsTheStoredAnswer}).
+     *
+     * <p>An account of another organization is skipped here and refused by the posting engine as it always was.
+     */
+    private void requireOpenToManualPosting(ManualJournalCommand command) {
+        if (command.lines() == null) {
+            return;
+        }
+        Map<UUID, LedgerAccount> byId = accounts.findAllById(command.lines().stream()
+                        .map(JournalLineCommand::accountId).filter(Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(LedgerAccount::getId, Function.identity()));
+        for (JournalLineCommand line : command.lines()) {
+            LedgerAccount account = byId.get(line.accountId());
+            if (account == null || !account.getOrganizationId().equals(command.organizationId())) {
+                continue;
+            }
+            if (account.isAdjustableControl()) {
+                // The permission first: a caller without it must not learn from a rule message what kind of account an id is.
+                authorization.require(AccountingPermission.CONTROL_ADJUST, ScopeRef.organization(command.organizationId()));
+            }
+            account.requireManuallyPostable(line.customerId(), line.supplierId());
+        }
     }
 
     @Transactional

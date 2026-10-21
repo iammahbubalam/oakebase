@@ -18,7 +18,10 @@ public enum AccountingPermission implements Permission {
     POST("ACCOUNTING.POST",
             "Post a manual journal entry, and reverse one."),
     CLOSE_PERIOD("ACCOUNTING.CLOSE_PERIOD",
-            "Close a fiscal period, and reopen a closed one.");
+            "Close a fiscal period, and reopen a closed one."),
+    CONTROL_ADJUST("ACCOUNTING.CONTROL_ADJUST",
+            "Adjust a customer's receivable or a supplier's payable with a manual journal entry that names the party. "
+                    + "Inventory, goods-received-not-invoiced and tax accounts can never be posted by hand.");
 
     private final String code;
     private final String description;

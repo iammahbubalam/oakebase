@@ -51,6 +51,7 @@ class JournalViews {
                 entry.getFiscalPeriodId(),
                 entry.getOccurredAt(),
                 entry.getSourceDocType(),
+                entry.getEntryKind(),
                 entry.getSourceDocId(),
                 entry.getReversalOfId(),
                 entry.getMemo(),

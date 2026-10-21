@@ -31,7 +31,9 @@ public enum AccountingError implements ErrorCode {
             "The organization does not exist or is archived. Both are reported the same way so the "
                     + "response cannot be used to probe for existence."),
     ACCOUNT_IN_USE("ACCOUNTING.ACCOUNT_IN_USE", Problem.CONFLICT,
-            "The account has journal lines posted against it and cannot be archived."),
+            "The account has journal lines posted against it, so it cannot be archived or given a control role "
+                    + "(receivable, payable, inventory, goods received not invoiced, tax): its past postings were made "
+                    + "by hand and would no longer match the sub-ledger."),
 
     FISCAL_YEAR_NOT_FOUND("ACCOUNTING.FISCAL_YEAR_NOT_FOUND", Problem.NOT_FOUND,
             "No fiscal year exists with that id, or it is outside your scope."),
@@ -56,6 +58,14 @@ public enum AccountingError implements ErrorCode {
             "The chart of accounts has no active, postable account for a role this posting needs (for example "
                     + "Inventory, Inventory Loss, Inventory Gain or Opening Balance Equity). Map the role to an account "
                     + "in the chart, then retry."),
+    ACCOUNT_SYSTEM_ONLY("ACCOUNTING.ACCOUNT_SYSTEM_ONLY", Problem.UNPROCESSABLE,
+            "An entry names a control account that its source may not post to: inventory, goods received not invoiced "
+                    + "and tax accounts are never posted by a manual journal, and inventory only by documents that move "
+                    + "stock. Correct the stock or the document instead; for a receivable or payable, post an adjustment "
+                    + "that names the customer or supplier."),
+    CONTROL_ADJUSTMENT_NEEDS_PARTY("ACCOUNTING.CONTROL_ADJUSTMENT_NEEDS_PARTY", Problem.UNPROCESSABLE,
+            "A manual line on the receivables account must name a customer, and on the payables account a supplier, so "
+                    + "that party's ledger stays whole. Add the customerId or supplierId."),
     ACCOUNT_NOT_POSTABLE("ACCOUNTING.ACCOUNT_NOT_POSTABLE", Problem.UNPROCESSABLE,
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),

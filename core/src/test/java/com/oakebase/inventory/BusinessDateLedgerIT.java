@@ -50,7 +50,8 @@ class BusinessDateLedgerIT extends AbstractIntegrationTest {
     private UUID shop;
     private UUID other;
     private UUID product;
-    private UUID bank;
+    /** An ordinary account the manual journals in these tests debit - not the control account, which only stock movements move. */
+    private UUID debited;
     private UUID equity;
     private String bearer;
 
@@ -67,7 +68,7 @@ class BusinessDateLedgerIT extends AbstractIntegrationTest {
         product = jdbc.queryForObject("""
                 INSERT INTO catalog.product (organization_id, code, name, base_uom_id) VALUES (?, ?, 'Milk', ?) RETURNING id
                 """, UUID.class, org, UniqueCode.of("MILK"), uom);
-        bank = account("INVENTORY");
+        debited = account("INVENTORY_LOSS");
         equity = account("OPENING_BALANCE_EQUITY");
     }
 
@@ -198,7 +199,7 @@ class BusinessDateLedgerIT extends AbstractIntegrationTest {
         return """
                 {"organizationId":"%s","occurredAt":"%s","sourceDocType":"%s",
                  "lines":[{"accountId":"%s","debit":100},{"accountId":"%s","credit":100}]}"""
-                .formatted(org, occurredAt, type, bank, equity);
+                .formatted(org, occurredAt, type, debited, equity);
     }
 
     private int movements() {

@@ -1,11 +1,14 @@
 package com.oakebase.accounting.internal.domain;
 
+import com.oakebase.accounting.api.type.JournalEntryKind;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.shared.LifecycleStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
@@ -80,6 +83,11 @@ public class JournalEntry {
     @Column(name = "memo", length = 500, updatable = false)
     private String memo;
 
+    /** What kind of entry this is - derived from the source type today; see {@link JournalEntryKind}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "entry_kind", nullable = false, length = 30, updatable = false)
+    private JournalEntryKind entryKind;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -96,7 +104,7 @@ public class JournalEntry {
 
     private JournalEntry(UUID organizationId, FiscalPeriod period, Instant occurredAt,
                          String sourceDocType, UUID sourceDocId, UUID reversalOfId, String memo,
-                         String entryNo, UUID createdBy) {
+                         String entryNo, UUID createdBy, JournalEntryKind entryKind) {
         this.organizationId = Objects.requireNonNull(organizationId, "organizationId");
         this.fiscalPeriodId = period.getId();
         this.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt");
@@ -106,6 +114,7 @@ public class JournalEntry {
         this.memo = memo;
         this.entryNo = Objects.requireNonNull(entryNo, "entryNo");
         this.createdBy = createdBy;
+        this.entryKind = Objects.requireNonNull(entryKind, "entryKind");
     }
 
     /**
@@ -125,7 +134,7 @@ public class JournalEntry {
         }
 
         JournalEntry entry = new JournalEntry(organizationId, period, occurredAt,
-                sourceDocType, sourceDocId, null, memo, entryNo, createdBy);
+                sourceDocType, sourceDocId, null, memo, entryNo, createdBy, JournalEntryKind.of(sourceDocType));
 
         BigDecimal totalDebit = BigDecimal.ZERO;
         BigDecimal totalCredit = BigDecimal.ZERO;
@@ -136,6 +145,7 @@ public class JournalEntry {
             validateAmounts(lineNo, debit, credit);
             validatePartner(lineNo, line.customerId(), line.supplierId());
             requirePostableInOrg(organizationId, line.account());
+            line.account().requirePostableFrom(sourceDocType);
 
             entry.lines.add(new JournalLine(entry, lineNo, line.account().getId(), debit, credit,
                     "BDT", line.customerId(), line.supplierId(), line.projectId(),
@@ -169,7 +179,8 @@ public class JournalEntry {
         period.requireOpen();
 
         JournalEntry mirror = new JournalEntry(organizationId, period, occurredAt,
-                SourceDocType.REVERSAL, sourceDocId, id, "Reversal of " + this.entryNo, entryNo, createdBy);
+                SourceDocType.REVERSAL, sourceDocId, id, "Reversal of " + this.entryNo, entryNo, createdBy,
+                entryKind);
         int lineNo = 1;
         for (JournalLine line : lines) {
             mirror.lines.add(new JournalLine(mirror, lineNo++, line.getAccountId(),
@@ -250,6 +261,10 @@ public class JournalEntry {
 
     public String getMemo() {
         return memo;
+    }
+
+    public JournalEntryKind getEntryKind() {
+        return entryKind;
     }
 
     public Instant getCreatedAt() {

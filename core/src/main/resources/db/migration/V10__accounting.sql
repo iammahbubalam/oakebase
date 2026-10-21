@@ -41,6 +41,11 @@ CREATE TABLE accounting.account
     parent_id       uuid         REFERENCES accounting.account (id),
     is_postable     boolean      NOT NULL DEFAULT true,
     role            varchar(40),
+    -- Who may post here by hand (core plan 43, X0). SYSTEM_ONLY: only the flow that owns the account posts to it, so
+    -- the sub-ledger (AR / AP) and the stock ledger stay whole. The trigger below sets it from the role; a writer may
+    -- tighten it but nothing loosens it. The flag is the database's; the refusals are made by the manual journal path
+    -- and the posting engine.
+    posting_restriction varchar(20) NOT NULL DEFAULT 'ANY',
     status          varchar(20)  NOT NULL DEFAULT 'ACTIVE',
 
     created_at      timestamptz  NOT NULL DEFAULT now(),
@@ -55,6 +60,7 @@ CREATE TABLE accounting.account
         ('ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE')),
     CONSTRAINT account_normal_balance_valid CHECK (normal_balance IN ('DEBIT', 'CREDIT')),
     CONSTRAINT account_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+    CONSTRAINT account_posting_restriction_valid CHECK (posting_restriction IN ('ANY', 'SYSTEM_ONLY')),
     CONSTRAINT account_role_valid CHECK (role IS NULL OR role IN (
         -- operational hooks (purchasing / sales / inventory postings)
         'AR_CONTROL', 'AP_CONTROL', 'INVENTORY', 'GRNI', 'COGS',
@@ -66,6 +72,33 @@ CREATE TABLE accounting.account
         -- fixed-asset hooks (the future fixed-assets module's depreciation run posts here)
         'FIXED_ASSETS', 'ACCUM_DEPRECIATION', 'DEPRECIATION_EXPENSE'))
 );
+
+-- The control accounts are system-only, and stay so. This guarantees the flag behind AccountRole.isControl(): a raw
+-- INSERT or UPDATE cannot leave a control account unflagged, and re-mapping the role away (to post by hand, then map
+-- it back) cannot loosen what was once tight. It does not itself refuse a posting - ManualJournalService and
+-- LedgerAccount.requirePostableFrom do. Keep the role list in lockstep with the enum - a
+-- test inserts every role and compares.
+CREATE FUNCTION accounting.keep_control_accounts_system_only() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF NEW.role IN ('AR_CONTROL', 'AP_CONTROL', 'INVENTORY', 'GRNI', 'VAT_INPUT', 'VAT_OUTPUT') THEN
+        NEW.posting_restriction := 'SYSTEM_ONLY';
+    ELSIF TG_OP = 'UPDATE' THEN
+        -- OLD does not exist on INSERT, so it is read only here, never in the same expression as TG_OP.
+        IF OLD.posting_restriction = 'SYSTEM_ONLY' THEN
+            NEW.posting_restriction := 'SYSTEM_ONLY';
+        END IF;
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER account_keep_system_only
+    BEFORE INSERT OR UPDATE
+    ON accounting.account
+    FOR EACH ROW
+EXECUTE FUNCTION accounting.keep_control_accounts_system_only();
 
 CREATE INDEX account_org_status_idx ON accounting.account (organization_id, status);
 CREATE INDEX account_parent_idx ON accounting.account (parent_id) WHERE parent_id IS NOT NULL;
@@ -155,10 +188,22 @@ CREATE TABLE accounting.journal_entry
     source_doc_id    uuid,
     reversal_of_id   uuid         REFERENCES accounting.journal_entry (id),
     memo             varchar(500),
+    -- What kind of entry this is, so a report can show "before / after audit adjustments" or leave closing entries
+    -- out without matching on source_doc_type strings. NORMAL unless a flow says otherwise: OPENING is derived by the
+    -- aggregate from the opening source types today; ACCRUAL, AUTO_REVERSAL, AUDIT_ADJUSTMENT and YEAR_END_CLOSE are
+    -- set by core plans 41 (close) and 43 (X7).
+    entry_kind       varchar(30)  NOT NULL DEFAULT 'NORMAL',
+    -- Which posting template (and which version of it) produced the entry - core plan 43, X1. Both or neither: an
+    -- entry cannot say a version without saying the template. NULL for manual entries and until X1 fills them.
+    posting_template_key     varchar(100),
+    posting_template_version integer,
     created_at       timestamptz  NOT NULL DEFAULT now(),
     created_by       uuid,
 
     CONSTRAINT journal_entry_no_unique UNIQUE (organization_id, entry_no),
+    CONSTRAINT journal_entry_kind_valid CHECK (entry_kind IN
+        ('NORMAL', 'ACCRUAL', 'AUTO_REVERSAL', 'AUDIT_ADJUSTMENT', 'YEAR_END_CLOSE', 'OPENING')),
+    CONSTRAINT journal_entry_template_pair CHECK ((posting_template_key IS NULL) = (posting_template_version IS NULL)),
     CONSTRAINT journal_entry_reversal_not_self CHECK (reversal_of_id IS NULL OR reversal_of_id <> id)
 );
 
@@ -202,6 +247,31 @@ CREATE TABLE accounting.journal_line
     project_id       uuid,
     dimensions       jsonb          NOT NULL DEFAULT '{}',
     description      varchar(500),
+    -- ---- Columns added ahead of their users (core plan 43, X0). This table is append-only, so a column left out now
+    -- can never be back-filled (rule 19); every one is nullable, set at insert only, and read by the plan named.
+    --
+    -- The amount as it was in the document's own currency, and the rate that produced debit / credit (multi-currency,
+    -- a deferred plan). All four or none; the sides must agree with debit / credit.
+    transaction_currency  varchar(3),
+    transaction_debit     numeric(19, 4),
+    transaction_credit    numeric(19, 4),
+    exchange_rate         numeric(19, 10),
+    -- The tax code and the amount the tax was computed on (the VAT engine, a deferred plan). A base needs its code.
+    tax_code_id           uuid,
+    tax_base              numeric(19, 4),
+    -- When a receivable / payable line falls due; instalments are several lines (core plan 43, X3). Only on a line that
+    -- names a party.
+    due_on                date,
+    -- Anyone the business has money dealings with outside sales and purchases (core plan 41, F2c).
+    related_party_id      uuid,
+    -- The universal party reference (architecture 04, E3): who the line is with, whatever kind of party. Filled from
+    -- customer_id / supplier_id by the journal_line_party trigger - never trusted from a writer - until the typed
+    -- columns are retired. Values widen with the parties the system learns (F2c adds RELATED_PARTY).
+    party_type            varchar(20),
+    party_id              uuid,
+    -- The account-determination rule that chose this line's account (core plan 43, X1), so a line can say why it
+    -- posted where it did.
+    determination_rule_id uuid,
 
     CONSTRAINT journal_line_no_unique UNIQUE (journal_entry_id, line_no),
     CONSTRAINT journal_line_amounts_not_negative CHECK (debit >= 0 AND credit >= 0),
@@ -209,7 +279,19 @@ CREATE TABLE accounting.journal_line
     CONSTRAINT journal_line_debit_xor_credit CHECK ((debit = 0) <> (credit = 0)),
     -- a line is AR, or AP, or neither — never tagged with both a customer and a supplier
     CONSTRAINT journal_line_one_partner CHECK (
-        NOT (customer_id IS NOT NULL AND supplier_id IS NOT NULL))
+        NOT (customer_id IS NOT NULL AND supplier_id IS NOT NULL)),
+    CONSTRAINT journal_line_foreign_amount CHECK (
+        (transaction_currency IS NULL AND transaction_debit IS NULL AND transaction_credit IS NULL
+            AND exchange_rate IS NULL)
+        OR (transaction_currency IS NOT NULL AND transaction_debit IS NOT NULL AND transaction_credit IS NOT NULL
+            AND exchange_rate IS NOT NULL AND exchange_rate > 0
+            AND transaction_debit >= 0 AND transaction_credit >= 0
+            AND (transaction_debit = 0) <> (transaction_credit = 0)
+            AND (transaction_debit = 0) = (debit = 0))),
+    CONSTRAINT journal_line_tax_base_needs_code CHECK (tax_base IS NULL OR tax_code_id IS NOT NULL),
+    CONSTRAINT journal_line_party_pair CHECK ((party_type IS NULL) = (party_id IS NULL)),
+    CONSTRAINT journal_line_party_type_valid CHECK (party_type IS NULL OR party_type IN ('CUSTOMER', 'SUPPLIER')),
+    CONSTRAINT journal_line_due_needs_party CHECK (due_on IS NULL OR party_id IS NOT NULL)
 );
 
 -- The AR/AP subledgers — the single most important pair of indexes in the module (spec §9.5):
@@ -238,6 +320,30 @@ CREATE TRIGGER journal_line_occurred_at
     ON accounting.journal_line
     FOR EACH ROW
 EXECUTE FUNCTION accounting.stamp_line_occurred_at();
+
+-- The universal party reference follows the typed tags, always: whoever posts a customer_id or supplier_id gets the
+-- matching party_type / party_id, with no code path able to forget. A line that names neither keeps whatever party the
+-- writer gave (the parties that have no typed column).
+CREATE FUNCTION accounting.stamp_line_party() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF NEW.customer_id IS NOT NULL THEN
+        NEW.party_type := 'CUSTOMER';
+        NEW.party_id := NEW.customer_id;
+    ELSIF NEW.supplier_id IS NOT NULL THEN
+        NEW.party_type := 'SUPPLIER';
+        NEW.party_id := NEW.supplier_id;
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER journal_line_party
+    BEFORE INSERT
+    ON accounting.journal_line
+    FOR EACH ROW
+EXECUTE FUNCTION accounting.stamp_line_party();
 
 -- Append-only guards (rule 3): the same trigger as audit_log and stock_movement.
 CREATE TRIGGER journal_entry_append_only BEFORE UPDATE OR DELETE ON accounting.journal_entry
