@@ -119,5 +119,7 @@ export function toRecordCustomerReceiptRequest(
     memo: values.memo?.trim() || undefined,
     paidDocumentType: "SALES_INVOICE",
     paidDocumentId: invoice.id,
+    // This form pays the one invoice it was opened from; settling several, or recording an advance, is a screen of its own.
+    allocations: undefined,
   };
 }

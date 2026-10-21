@@ -247,14 +247,17 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/supplier-payments/{id}` | `getSupplierPaymentsById` | 200 | `SupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` | `getSuppliersBySupplierIdStatement` | 200 | `array of SupplierStatementLineResponse` | PURCHASING.READ @ organization | — | — |
 
-### sales — order → delivery → invoice → receipt, quick sale, templates, prices (32)
+### sales — order → delivery → invoice → receipt, quick sale, templates, prices (35)
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
+| GET | `/api/v1/customers/{customerId}/open-items?organizationId*&asOf` | `getCustomersByCustomerIdOpenItems` | 200 | `CustomerOpenItemsResponse` | SALES.READ @ organization | — | — |
 | POST | `/api/v1/customer-prices` | `postCustomerPrices` | 201 | `CustomerPriceResponse` | SALES.MANAGE_PRICES @ organization | **required** | — |
 | GET | `/api/v1/customer-prices?organizationId*&customerId*` | `getCustomerPrices` | 200 | `array of CustomerPriceResponse` | SALES.READ (filters) @ organization | — | — |
 | GET | `/api/v1/sales-prices/suggest?organizationId*&customerId*&productId*&uomId*` | `getSalesPricesSuggest` | 200 | `PriceSuggestionResponse` | SALES.READ (filters) @ organization | — | — |
 | POST | `/api/v1/customer-receipts` | `postCustomerReceipts` | 201 | `CustomerReceiptResponse` | SALES.RECEIVE | **required** | — |
+| POST | `/api/v1/customer-receipts/{id}/allocations` | `postCustomerReceiptsByIdAllocations` | 201 | `CustomerReceiptResponse` | SALES.RECEIVE | **required** | — |
+| POST | `/api/v1/customer-receipts/{id}/allocations/{allocationId}/unapply` | `postCustomerReceiptsByIdAllocationsByAllocationIdUnapply` | 201 | `CustomerReceiptResponse` | SALES.RECEIVE | **required** | — |
 | GET | `/api/v1/customer-receipts?organizationId*&locationId&orgUnitId&customerId&from&to&q&cursor&limit` | `getCustomerReceipts` | 200 | `CursorPageCustomerReceiptResponse` | signed in | — | — |
 | GET | `/api/v1/customer-receipts/{id}` | `getCustomerReceiptsById` | 200 | `CustomerReceiptResponse` | SALES.READ (filters) | — | — |
 | GET | `/api/v1/customers/{customerId}/statement?organizationId*&from&to` | `getCustomersByCustomerIdStatement` | 200 | `array of CustomerStatementLineResponse` | SALES.READ @ organization | — | — |

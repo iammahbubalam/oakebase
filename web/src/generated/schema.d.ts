@@ -2596,6 +2596,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/customer-receipts/{id}/allocations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["postCustomerReceiptsByIdAllocations"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/customer-receipts/{id}/allocations/{allocationId}/unapply": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations["postCustomerReceiptsByIdAllocationsByAllocationIdUnapply"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/customers/{customerId}/open-items": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations["getCustomersByCustomerIdOpenItems"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4061,10 +4109,16 @@ export interface components {
       createdAt: string;
       /** Format: uuid */
       createdBy: string | null;
-      /** @enum {string} */
-      paidDocumentType: "SALES_INVOICE";
+      /** @enum {string|null} */
+      paidDocumentType: "SALES_INVOICE" | null;
       /** Format: uuid */
-      paidDocumentId: string;
+      paidDocumentId: string | null;
+      allocations: components["schemas"]["ReceiptAllocationResponse"][];
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      unallocatedAmount: string;
     };
     DeliveryLineResponse: {
       /** Format: uuid */
@@ -4991,9 +5045,10 @@ export interface components {
       occurredAt: string;
       memo?: string;
       /** @enum {string} */
-      paidDocumentType: "SALES_INVOICE";
+      paidDocumentType?: "SALES_INVOICE";
       /** Format: uuid */
-      paidDocumentId: string;
+      paidDocumentId?: string;
+      allocations?: components["schemas"]["ReceiptAllocationRequest"][];
     };
     SetCustomerPriceRequest: {
       /** Format: uuid */
@@ -5759,6 +5814,75 @@ export interface components {
     CursorPagePostingRuleView: {
       items: components["schemas"]["PostingRuleView"][];
       nextCursor: string | null;
+    };
+    ReceiptAllocationResponse: {
+      /** Format: uuid */
+      id: string;
+      documentType: string;
+      /** Format: uuid */
+      documentId: string;
+      documentNo: string | null;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
+      /** Format: date-time */
+      allocatedAt: string;
+    };
+    ReceiptAllocationRequest: {
+      /** @enum {string} */
+      documentType: "SALES_INVOICE";
+      /** Format: uuid */
+      documentId: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
+    };
+    ApplyReceiptRequest: {
+      allocations: components["schemas"]["ReceiptAllocationRequest"][];
+    };
+    CustomerOpenItemResponse: {
+      documentType: string;
+      /** Format: uuid */
+      documentId: string;
+      documentNo: string | null;
+      entryNo: string;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: date */
+      dueOn: string | null;
+      /** @enum {string} */
+      side: "BILL" | "SETTLEMENT";
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      amount: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      open: string;
+    };
+    CustomerOpenItemsResponse: {
+      /** Format: uuid */
+      customerId: string;
+      /** Format: date */
+      asOf: string | null;
+      items: components["schemas"]["CustomerOpenItemResponse"][];
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      billsOpen: string;
+      /**
+       * Format: decimal
+       * @example 375.0000
+       */
+      creditsOpen: string;
     };
   };
   responses: never;
@@ -29642,6 +29766,345 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PostingResolutionView"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postCustomerReceiptsByIdAllocations: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApplyReceiptRequest"];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerReceiptResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  postCustomerReceiptsByIdAllocationsByAllocationIdUnapply: {
+    parameters: {
+      query?: never;
+      header: {
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+        allocationId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerReceiptResponse"];
+        };
+      };
+      /** @description The request was rejected — see details for the fields at fault. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description No valid access token. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The caller lacks the permission for this action. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Not found, or outside the caller's scope — the two are indistinguishable. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The request conflicts with the current state. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description A business rule refused the request. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Idempotency-Key is required on this command. */
+      428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Too many requests — see Retry-After. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description Unexpected failure; quote the correlationId. */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+      /** @description The record is busy; retry shortly. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"];
+        };
+      };
+    };
+  };
+  getCustomersByCustomerIdOpenItems: {
+    parameters: {
+      query: {
+        organizationId: string;
+        asOf?: string;
+      };
+      header?: never;
+      path: {
+        customerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CustomerOpenItemsResponse"];
         };
       };
       /** @description The request was rejected — see details for the fields at fault. */
