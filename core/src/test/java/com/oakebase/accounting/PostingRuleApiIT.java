@@ -139,16 +139,16 @@ class PostingRuleApiIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a rule is created with its conditions, normalised, an ETag, a Location and an audit entry")
     void createsARule() throws Exception {
-        MvcResult created = create(admin, "SALES_REVENUE", milkRevenue, "\"productCategoryId\":\"" + milk + "\",\"paymentMethod\":\"cash\"");
+        MvcResult created = create(admin, "INVENTORY_LOSS", expense, "\"productCategoryId\":\"" + milk + "\",\"reasonCode\":\"theft\"");
 
         assertThat(created.getResponse().getStatus()).as(body(created)).isEqualTo(201);
         JsonNode rule = node(created);
-        assertThat(rule.get("role").stringValue()).isEqualTo("SALES_REVENUE");
+        assertThat(rule.get("role").stringValue()).isEqualTo("INVENTORY_LOSS");
         assertThat(rule.get("organizationId").stringValue()).isEqualTo(orgA.toString());
         assertThat(rule.get("productCategoryId").stringValue()).isEqualTo(milk.toString());
-        assertThat(rule.get("paymentMethod").stringValue()).as("normalised to upper case").isEqualTo("CASH");
+        assertThat(rule.get("reasonCode").stringValue()).as("normalised to upper case").isEqualTo("THEFT");
         assertThat(rule.get("locationId").isNull() || rule.get("locationId") == null).isTrue();
-        assertThat(rule.get("accountId").stringValue()).isEqualTo(milkRevenue.toString());
+        assertThat(rule.get("accountId").stringValue()).isEqualTo(expense.toString());
         assertThat(rule.get("status").stringValue()).isEqualTo("ACTIVE");
         assertThat(created.getResponse().getHeader("ETag")).isNotBlank();
         assertThat(created.getResponse().getHeader("Location")).endsWith("/api/v1/posting-rules/" + rule.get("id").stringValue());
@@ -176,6 +176,20 @@ class PostingRuleApiIT extends AbstractIntegrationTest {
         for (MvcResult refused : new MvcResult[]{control, none, wrongType, expenseForRevenue, controlAccount}) {
             assertThat(refused.getResponse().getStatus()).as(body(refused)).isEqualTo(422);
         }
+        assertThat(rulesIn(orgA)).isZero();
+    }
+
+    @Test
+    @DisplayName("a condition the role's postings never ask about is refused with 422 and the usable ones are named (audit finding)")
+    void conditionNotApplicable() throws Exception {
+        MvcResult paymentOnRevenue = create(admin, "SALES_REVENUE", milkRevenue, "\"paymentMethod\":\"CASH\"");
+        MvcResult categoryOnCash = create(admin, "CASH", till, "\"productCategoryId\":\"" + milk + "\"");
+
+        for (MvcResult refused : new MvcResult[]{paymentOnRevenue, categoryOnCash}) {
+            assertThat(refused.getResponse().getStatus()).as(body(refused)).isEqualTo(422);
+            assertThat(code(refused)).isEqualTo("ACCOUNTING.POSTING_RULE_CONDITION_NOT_APPLICABLE");
+        }
+        assertThat(node(paymentOnRevenue).get("message").stringValue()).contains("payment").contains("category");
         assertThat(rulesIn(orgA)).isZero();
     }
 
@@ -228,7 +242,7 @@ class PostingRuleApiIT extends AbstractIntegrationTest {
         jdbc.update("DELETE FROM accounting.posting_rule WHERE id = ?::uuid", id(first));
 
         assertThat(create(admin, "SALES_REVENUE", gheeRevenue, "\"locationId\":\"" + shop2 + "\"").getResponse().getStatus()).isEqualTo(201);
-        assertThat(create(admin, "SALES_REVENUE", gheeRevenue, "\"locationId\":\"" + shop1 + "\",\"paymentMethod\":\"CASH\"")
+        assertThat(create(admin, "SALES_REVENUE", gheeRevenue, "\"locationId\":\"" + shop1 + "\",\"productCategoryId\":\"" + milk + "\"")
                 .getResponse().getStatus()).isEqualTo(201);
         assertThat(create(admin, "CASH", till, "\"locationId\":\"" + shop1 + "\"").getResponse().getStatus()).isEqualTo(201);
         assertThat(create(adminOfB, "SALES_REVENUE", revenueOfB, "\"locationId\":\"" + shopOfB + "\"").getResponse().getStatus())

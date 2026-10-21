@@ -11,7 +11,7 @@
 
 Until now every automated posting (invoice, receipt, delivery, goods receipt, payment, stock adjustment) went to **the one account mapped to a role** — one "Sales Revenue", one "Cash". A business wants *Milk sales* and *Ghee sales*, a till per shop, a bank account per payment channel. A **posting rule** says: *for this role, in this situation, post to that account*. The situation is any combination of a location, an org unit, a product category, a payment method and a reason. **The most specific matching rule wins; with no matching rule the role's mapped account is used — so an organization with no rules sees no change.**
 
-> X1b adds the rules and the question "where would this post?". Nothing posts through the rules yet — the posting sites move onto them in X1c — so creating a rule today changes no journal. It can already be created, reviewed and tested with the resolve endpoint.
+> X1b added the rules and the question "where would this post?"; X1c made the automated postings use them — which documents and which parts of a situation count are in the table under "Which rule chose a journal line" below. With no rule, every journal is exactly what it was.
 
 ## Endpoints (all under `/api/v1`, organization-scoped)
 
@@ -29,6 +29,7 @@ Until now every automated posting (invoice, receipt, delivery, goods receipt, pa
 ## Rules of the rules
 
 - **Which roles take rules:** `COGS`, `SALES_REVENUE`, `BANK`, `CASH`, `INVENTORY_GAIN`, `INVENTORY_LOSS`, the equity roles, `SHAREHOLDER_LOAN`, `FIXED_ASSETS`, `ACCUM_DEPRECIATION`, `DEPRECIATION_EXPENSE`. **Receivable, payable, inventory, goods-received-not-invoiced and VAT roles take none** (`422 ACCOUNTING.POSTING_RULE_ROLE_NOT_RULEABLE`) — each keeps its one account because its balance is the sum of a sub-ledger.
+- **Each role accepts only the conditions its postings ask about** (`422 ACCOUNTING.POSTING_RULE_CONDITION_NOT_APPLICABLE`, the message names the usable ones): `SALES_REVENUE` and `COGS` — place, org unit, product category; `CASH` and `BANK` — place, org unit, payment method; `INVENTORY_LOSS`, `INVENTORY_GAIN` and `OPENING_BALANCE_EQUITY` — place, org unit, product category, reason. A rule with any other condition would be stored and never match, so it is refused. (Roles no posting asks about yet keep every condition open.)
 - **At least one condition** (`422 ACCOUNTING.POSTING_RULE_NEEDS_CONDITION`). A rule with none would be the default, which is the role's mapped account.
 - **The account must suit the role** (`422 ACCOUNTING.POSTING_RULE_ACCOUNT_UNSUITABLE`, message says why): in this organization, active, postable, of the type the role needs (sales revenue → an income account, cash → an asset account …), and not a system-only control account. A missing account and another organization's account are refused **identically**.
 - **Location and org unit must exist in this organization** (`422 ACCOUNTING.LOCATION_NOT_FOUND` / `ORG_UNIT_NOT_FOUND`). `paymentMethod` and `reasonCode` are the upper-case codes the other modules already use (`CASH`, `BANK_TRANSFER`, `RECOUNT` …); they are trimmed and upper-cased. A product category that does not exist simply never matches.
@@ -40,9 +41,19 @@ Until now every automated posting (invoice, receipt, delivery, goods receipt, pa
 
 ## Which rule chose a journal line
 
-`JournalLineView` gains **`determinationRuleId`** (nullable): the posting rule that chose the line's account, `null` when the account mapped to the role was used or a person named it. With it a journal screen can answer *"why did this post there?"* by linking to `GET /posting-rules/{id}`. It is filled for **stock adjustments, counts and the in-transit write-off today**; the other documents (goods receipt, invoices, receipts, payments, deliveries) start filling it as each moves onto the rules in the coming slices — until then it is `null` for them, which is not a statement that no rule applies. A reversal's mirror lines carry the same value as the lines they reverse.
+`JournalLineView` gains **`determinationRuleId`** (nullable): the posting rule that chose the line's account, `null` when the account mapped to the role was used or a person named it. With it a journal screen can answer *"why did this post there?"* by linking to `GET /posting-rules/{id}`. A reversal's mirror lines carry the same value as the lines they reverse.
 
-**Rules now take effect for stock postings** (the "nothing posts through the rules yet" note above is out of date for them): an `INVENTORY_LOSS` rule for reason `THEFT` sends theft losses to its account; likewise `INVENTORY_GAIN` by reason, location, org unit or product category, and `OPENING_BALANCE_EQUITY` for opening stock. Inventory itself stays one account.
+**Rules now take effect for every automated posting that has a ruleable account** (the "nothing posts through the rules yet" note above is out of date):
+
+| Document | Role a rule can steer | Situation the rule can name |
+|---|---|---|
+| Stock adjustment, count, transit write-off | `INVENTORY_LOSS`, `INVENTORY_GAIN`, `OPENING_BALANCE_EQUITY` | place, org unit, reason, product category |
+| Delivery | `COGS` (cost of goods sold) | place, org unit, product category — a delivery of milk and ghee posts to two cost accounts if the rules say so |
+| Sales invoice | `SALES_REVENUE` | place, org unit, product category — an invoice of milk and ghee posts revenue to two accounts; the receivable stays one line |
+| Customer receipt | `CASH`, `BANK` | place, org unit, payment method — a till per shop, a wallet per provider |
+| Supplier payment | `CASH`, `BANK` | payment method (a supplier payment has no place) |
+
+Goods receipt, direct purchase and supplier invoice use only control accounts (inventory, goods-received-not-invoiced, payables, tax), which take no rules, so nothing changes for them. With no rule the journals are exactly what they were — recorded and held by golden tests. If no account at all is mapped to a role, sales and purchasing still answer their own `…REQUIRED_ACCOUNT_NOT_CONFIGURED` error; a rule whose account has since become unusable answers `409 ACCOUNTING.POSTING_RULE_ACCOUNT_UNUSABLE` and nothing is recorded.
 
 ## What I ask you to do
 

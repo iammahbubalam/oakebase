@@ -5,6 +5,7 @@ import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.PostingContext;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.catalog.api.view.ProductSummary;
@@ -687,12 +688,19 @@ public class DeliveryService {
             posting.requireOpenPeriod(delivery.getOrganizationId(), delivery.getOccurredAt());
             return;
         }
-        UUID cogsAccount = requiredAccounts.require(delivery.getOrganizationId(), AccountRole.COGS);
         UUID inventoryAccount = requiredAccounts.require(delivery.getOrganizationId(), AccountRole.INVENTORY);
+        String description = "Delivery " + delivery.getDeliveryNo();
 
-        List<JournalLineCommand> lines = List.of(
-                new JournalLineCommand(cogsAccount, total, BigDecimal.ZERO, null, null, null, null, "Delivery " + delivery.getDeliveryNo()),
-                new JournalLineCommand(inventoryAccount, BigDecimal.ZERO, total, null, null, null, null, "Delivery " + delivery.getDeliveryNo()));
+        // Cost of goods sold by the account the organization's posting rules choose for each product's category; with no
+        // rule one line for the whole cost, as always. Inventory is a control account and stays one line.
+        List<JournalLineCommand> lines = new ArrayList<>();
+        PostingContext situation = PostingContext.at(delivery.getLocationId()).withOrgUnit(delivery.getOrgUnitId());
+        for (SalesRequiredAccounts.Share share : requiredAccounts.split(delivery.getOrganizationId(), AccountRole.COGS, situation,
+                delivery.getLines().stream().map(l -> new SalesRequiredAccounts.Part(l.getProductId(), l.totalCost())).toList())) {
+            lines.add(new JournalLineCommand(share.account().accountId(), share.amount(), BigDecimal.ZERO, null, null, null, null,
+                    description).chosenBy(share.account().ruleId()));
+        }
+        lines.add(new JournalLineCommand(inventoryAccount, BigDecimal.ZERO, total, null, null, null, null, description));
 
         posting.post(new JournalCommand(delivery.getOrganizationId(), delivery.getLocationId(), delivery.getOrgUnitId(),
                 delivery.getOccurredAt(), SourceDocType.DELIVERY, delivery.getId(),

@@ -3,7 +3,6 @@ package com.oakebase.accounting.internal.service;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.query.SupplierExposureQuery;
-import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.AccountType;
 import com.oakebase.accounting.api.type.NormalBalance;
 import com.oakebase.accounting.api.type.SourceDocType;
@@ -37,7 +36,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ROLE_NOT_MAPPED;
 
 /**
  * The read side of the general ledger — trial balance, per-account balance, document traceability,
@@ -286,25 +284,6 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
     @Override
     public List<JournalEntryView> entriesForDocument(String sourceDocType, UUID sourceDocId) {
         return views.of(entries.findBySourceDocTypeAndSourceDocIdOrderByOccurredAtAsc(sourceDocType, sourceDocId));
-    }
-
-    @Override
-    public UUID requireAccountFor(UUID organizationId, AccountRole role) {
-        return accountFor(organizationId, role).orElseThrow(() -> new DomainException(ACCOUNT_ROLE_NOT_MAPPED,
-                "organization " + organizationId + " has no active, postable account mapped to role " + role,
-                Map.of("role", role.name())));
-    }
-
-    @Override
-    public Optional<UUID> accountFor(UUID organizationId, AccountRole role) {
-        // Archiving an account never clears its role (account_role_unique would then block
-        // remapping it to a replacement while the archived one still holds it) — so without this
-        // filter a caller resolving "the AR control account" can get back an archived or
-        // non-postable account, then have JournalEntry.post reject the whole document at the very
-        // last step with ACCOUNT_NOT_POSTABLE. Fail here, at resolution time, instead.
-        return accounts.findByOrganizationIdAndRole(organizationId, role)
-                .filter(a -> a.getStatus() == LifecycleStatus.ACTIVE && a.isPostable())
-                .map(a -> a.getId());
     }
 
     @Override

@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 260 | 14 |
+| 261 | 14 |
 
 ## ACCOUNTING
 
@@ -57,6 +57,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.PERIOD_LOCK_TIMEOUT` | conflict | Another posting is holding this fiscal period locked. Retry shortly. |
 | `ACCOUNTING.POSTING_RULE_ACCOUNT_UNSUITABLE` | unprocessable | The account cannot take this rule: it must belong to the organization, be active and postable, be of the type the role needs (sales revenue to an income account, cash to an asset account, and so on) and not be a system-only control account. |
 | `ACCOUNTING.POSTING_RULE_ACCOUNT_UNUSABLE` | conflict | The posting rule that applies points at an account that has since been archived, made a heading or made system-only. A rule is never skipped silently; repoint or archive the rule, then retry. |
+| `ACCOUNTING.POSTING_RULE_CONDITION_NOT_APPLICABLE` | unprocessable | The rule names a condition that postings for this role never ask about, so it would never apply. Revenue and cost of goods are chosen by place, org unit and product category; cash and bank by place, org unit and payment method; stock losses, gains and opening equity by place, org unit, product category and reason. |
 | `ACCOUNTING.POSTING_RULE_DUPLICATE` | conflict | An active posting rule for this role already sets exactly these conditions, so nothing could say which applies. Change that rule's account or archive it. |
 | `ACCOUNTING.POSTING_RULE_NEEDS_CONDITION` | unprocessable | A posting rule must name at least one condition (location, org unit, product category, payment method or reason). A rule with none would be the default, which is the account mapped to the role. |
 | `ACCOUNTING.POSTING_RULE_NOT_FOUND` | not_found | No posting rule with that id exists, or you may not see it. |

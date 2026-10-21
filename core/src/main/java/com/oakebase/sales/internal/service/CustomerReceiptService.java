@@ -6,7 +6,9 @@ import com.oakebase.accounting.api.command.PaymentAllocationService;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.PostingContext;
 import com.oakebase.accounting.api.type.SourceDocType;
+import com.oakebase.accounting.api.view.Determination;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
@@ -257,12 +259,14 @@ public class CustomerReceiptService {
      *  {@code postSupplierPaymentJournalEntry}'s Dr AP / Cr Bank, AR being debit-normal. */
     private JournalEntryView postCustomerReceiptJournalEntry(CustomerReceipt receipt) {
         UUID arAccount = requiredAccounts.require(receipt.getOrganizationId(), AccountRole.AR_CONTROL);
-        UUID settlementAccount = requiredAccounts.requireSettlementAccount(receipt.getOrganizationId(),
-                receipt.getPaymentMethod());
+        // Cash or bank - and which account of that role: a till per shop, a wallet per provider, if the organization's
+        // posting rules say so; the pooled account otherwise.
+        Determination settlement = requiredAccounts.settlement(receipt.getOrganizationId(), receipt.getPaymentMethod(),
+                PostingContext.at(receipt.getLocationId()).withOrgUnit(receipt.getOrgUnitId()));
 
         List<JournalLineCommand> lines = List.of(
-                new JournalLineCommand(settlementAccount, receipt.getAmount(), BigDecimal.ZERO,
-                        null, null, null, null, "Receipt " + receipt.getReceiptNo()),
+                new JournalLineCommand(settlement.accountId(), receipt.getAmount(), BigDecimal.ZERO,
+                        null, null, null, null, "Receipt " + receipt.getReceiptNo()).chosenBy(settlement.ruleId()),
                 new JournalLineCommand(arAccount, BigDecimal.ZERO, receipt.getAmount(),
                         receipt.getCustomerId(), null, null, null,
                         "Receipt " + receipt.getReceiptNo()));

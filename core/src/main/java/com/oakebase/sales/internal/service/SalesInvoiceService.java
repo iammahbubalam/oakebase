@@ -4,6 +4,7 @@ import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.PostingContext;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.customer.api.view.CustomerSummary;
@@ -226,7 +227,7 @@ public class SalesInvoiceService {
                 authorization.current().id(), specs);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
 
-        postSalesInvoiceJournalEntry(saved);
+        postSalesInvoiceJournalEntry(saved, lockedLines);
         metrics.documentPosted("sales_invoice");
         return saved;
     }
@@ -323,20 +324,28 @@ public class SalesInvoiceService {
      *  as posting would (see {@code DeliveryService.postCogsJournalEntry}). Such an invoice has no
      *  AR entry, so it reads as {@code PAID} ({@code SalesPaymentStatusReader}) and cannot be
      *  named by a receipt ({@code SALES.PAID_DOCUMENT_NOT_PAYABLE}). */
-    private void postSalesInvoiceJournalEntry(SalesInvoice invoice) {
+    private void postSalesInvoiceJournalEntry(SalesInvoice invoice, Map<UUID, DeliveryLine> lockedLines) {
         if (invoice.isFree()) {
             posting.requireOpenPeriod(invoice.getOrganizationId(), invoice.getOccurredAt());
             return;
         }
         UUID arAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AR_CONTROL);
-        UUID revenueAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.SALES_REVENUE);
         BigDecimal total = invoice.postedTotal();
+        String description = "Sales invoice " + invoice.getInvoiceNo();
 
-        List<JournalLineCommand> lines = List.of(
-                new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
-                        null, null, null, "Sales invoice " + invoice.getInvoiceNo()),
-                new JournalLineCommand(revenueAccount, BigDecimal.ZERO, total, null, null, null, null,
-                        "Sales invoice " + invoice.getInvoiceNo()));
+        List<JournalLineCommand> lines = new ArrayList<>();
+        lines.add(new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
+                null, null, null, description));
+        // Revenue by the account the organization's posting rules choose for each billed product's category; with no rule
+        // one line for the whole amount, as always. The receivable is a control account and stays one line.
+        // The delivery lines were locked and read when the invoice was recorded; their products are not read again.
+        PostingContext situation = PostingContext.at(invoice.getLocationId()).withOrgUnit(invoice.getOrgUnitId());
+        for (SalesRequiredAccounts.Share share : requiredAccounts.split(invoice.getOrganizationId(), AccountRole.SALES_REVENUE,
+                situation, invoice.getLines().stream().map(line -> new SalesRequiredAccounts.Part(
+                        lockedLines.get(line.getDeliveryLineId()).getProductId(), line.getLineTotal())).toList())) {
+            lines.add(new JournalLineCommand(share.account().accountId(), BigDecimal.ZERO, share.amount(), null, null, null,
+                    null, description).chosenBy(share.account().ruleId()));
+        }
 
         posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getLocationId(), invoice.getOrgUnitId(),
                 invoice.getOccurredAt(), SOURCE_DOC_TYPE, invoice.getId(),

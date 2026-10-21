@@ -78,14 +78,13 @@ class PostingRuleRulesTest {
     @Test
     @DisplayName("a rule keeps its role, organization, conditions and account, with the conditions normalised")
     void createsARule() {
-        LedgerAccount revenue = account(AccountType.INCOME, null);
+        LedgerAccount till = account(AccountType.ASSET, null);
 
-        PostingRule rule = PostingRule.create(ORG, AccountRole.SALES_REVENUE,
-                new PostingContext(SHOP, null, null, "cash", null), revenue);
+        PostingRule rule = PostingRule.create(ORG, AccountRole.CASH, new PostingContext(SHOP, null, null, "cash", null), till);
 
         assertThat(rule.getOrganizationId()).isEqualTo(ORG);
-        assertThat(rule.getRole()).isEqualTo(AccountRole.SALES_REVENUE);
-        assertThat(rule.getAccountId()).isEqualTo(revenue.getId());
+        assertThat(rule.getRole()).isEqualTo(AccountRole.CASH);
+        assertThat(rule.getAccountId()).isEqualTo(till.getId());
         assertThat(rule.getStatus()).isEqualTo(LifecycleStatus.ACTIVE);
         assertThat(rule.conditions()).isEqualTo(new PostingContext(SHOP, null, null, "CASH", null));
     }
@@ -102,6 +101,40 @@ class PostingRuleRulesTest {
         } else {
             assertThatCode(create::run).doesNotThrowAnyException();
         }
+    }
+
+    @Test
+    @DisplayName("every role's usable conditions are real parts of the situation, and the wired roles are exactly what their posting sites supply")
+    void roleConditions() {
+        for (AccountRole role : AccountRole.values()) {
+            assertThat(PostingContext.PRECEDENCE).as(role.name()).containsAll(role.ruleConditions());
+        }
+        assertThat(AccountRole.SALES_REVENUE.ruleConditions()).containsExactlyInAnyOrder("location", "orgUnit", "category");
+        assertThat(AccountRole.COGS.ruleConditions()).containsExactlyInAnyOrder("location", "orgUnit", "category");
+        assertThat(AccountRole.CASH.ruleConditions()).containsExactlyInAnyOrder("location", "orgUnit", "payment");
+        assertThat(AccountRole.BANK.ruleConditions()).containsExactlyInAnyOrder("location", "orgUnit", "payment");
+        assertThat(AccountRole.INVENTORY_LOSS.ruleConditions()).containsExactlyInAnyOrder("location", "orgUnit", "category", "reason");
+    }
+
+    @Test
+    @DisplayName("a rule naming a condition its postings never ask about is refused - it would be stored and never apply (audit finding)")
+    void conditionsMustBeApplicable() {
+        LedgerAccount revenue = account(AccountType.INCOME, null);
+        LedgerAccount till = account(AccountType.ASSET, null);
+        UUID category = UUID.randomUUID();
+
+        refusedWith(() -> PostingRule.create(ORG, AccountRole.SALES_REVENUE, new PostingContext(null, null, null, "CASH", null), revenue),
+                AccountingError.POSTING_RULE_CONDITION_NOT_APPLICABLE);
+        refusedWith(() -> PostingRule.create(ORG, AccountRole.SALES_REVENUE, new PostingContext(SHOP, null, category, null, "THEFT"), revenue),
+                AccountingError.POSTING_RULE_CONDITION_NOT_APPLICABLE);
+        refusedWith(() -> PostingRule.create(ORG, AccountRole.CASH, new PostingContext(null, null, category, null, null), till),
+                AccountingError.POSTING_RULE_CONDITION_NOT_APPLICABLE);
+        assertThatThrownBy(() -> PostingRule.create(ORG, AccountRole.SALES_REVENUE, new PostingContext(null, null, null, "CASH", null), revenue))
+                .hasMessageContaining("payment").hasMessageContaining("category, location, orgUnit");
+        assertThatCode(() -> PostingRule.create(ORG, AccountRole.SALES_REVENUE, new PostingContext(SHOP, null, category, null, null), revenue))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> PostingRule.create(ORG, AccountRole.CASH, new PostingContext(SHOP, null, null, "CASH", null), till))
+                .doesNotThrowAnyException();
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.oakebase.accounting.api.query;
 
-import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
@@ -37,22 +36,6 @@ public interface LedgerQuery {
 
     /** Every entry a given source document produced, oldest first — document→ledger traceability. */
     List<JournalEntryView> entriesForDocument(String sourceDocType, UUID sourceDocId);
-
-    /**
-     * The account carrying a well-known {@link AccountRole} for an organization — how a document
-     * resolves where to post without hard-coding a code. Empty if the organization has not mapped
-     * that role.
-     */
-    Optional<UUID> accountFor(UUID organizationId, AccountRole role);
-
-    /**
-     * As {@link #accountFor}, but a posting site cannot continue without the account: an unmapped, archived or
-     * non-postable role is refused at once with {@code ACCOUNTING.ACCOUNT_ROLE_NOT_MAPPED} naming the role, as an
-     * exception the caller's transaction rolls back - not discovered at the last step of a posting. One definition for every module that posts.
-     *
-     * @throws com.oakebase.platform.api.error.DomainException if the role is not usable
-     */
-    UUID requireAccountFor(UUID organizationId, AccountRole role);
 
     /** Every payment allocated against this invoice entry, oldest first — plan 13's traceability
      *  surface. Empty means nothing has been paid toward it yet. */

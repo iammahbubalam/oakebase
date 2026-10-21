@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +32,8 @@ class AccountDeterminationIT extends AbstractIntegrationTest {
     private AccountDetermination determination;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
 
     private UUID orgA;
     private UUID orgB;
@@ -136,6 +139,80 @@ class AccountDeterminationIT extends AbstractIntegrationTest {
         jdbc.update("UPDATE accounting.account SET is_postable = false WHERE id = ?", cogs);
 
         assertThat(determination.find(orgA, AccountRole.COGS, PostingContext.none())).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- asking about several situations at once
+
+    @Test
+    @DisplayName("findAll answers every distinct situation from one read of the rules - the same answers as asking one by one (core plan 43, X1c)")
+    void findAllAnswersLikeFind() {
+        UUID milkRule = rule(orgA, "SALES_REVENUE", null, null, milk, null, null, milkRevenue);
+        PostingContext milkSale = PostingContext.none().withProductCategory(milk);
+        PostingContext gheeSale = PostingContext.none().withProductCategory(ghee);
+        PostingContext plain = PostingContext.none();
+
+        var all = determination.findAll(orgA, AccountRole.SALES_REVENUE, java.util.Arrays.asList(milkSale, gheeSale, plain, milkSale, null));
+
+        assertThat(all).containsOnlyKeys(milkSale, gheeSale, plain);
+        assertThat(all.get(milkSale).orElseThrow().ruleId()).isEqualTo(milkRule);
+        assertThat(all.get(gheeSale).orElseThrow().accountId()).isEqualTo(revenue);
+        assertThat(all.get(plain).orElseThrow().accountId()).isEqualTo(revenue);
+        for (PostingContext situation : all.keySet()) {
+            assertThat(all.get(situation)).isEqualTo(determination.find(orgA, AccountRole.SALES_REVENUE, situation));
+        }
+        assertThat(determination.findAll(orgA, AccountRole.COGS, List.of(plain)).get(plain)).as("an unmapped role is empty").isEmpty();
+    }
+
+    @Test
+    @DisplayName("the cost does not grow with the number of situations: the rules are read once, and a control role reads none (audit finding: 2 statements per category)")
+    void rulesAreReadOncePerCall() {
+        rule(orgA, "SALES_REVENUE", null, null, milk, null, null, milkRevenue);
+        List<PostingContext> manyCategories = java.util.stream.IntStream.range(0, 8)
+                .mapToObj(i -> PostingContext.none().withProductCategory(UUID.randomUUID())).toList();
+
+        long one = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.findAll(orgA, AccountRole.SALES_REVENUE, manyCategories.subList(0, 1))).statements();
+        long eight = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.findAll(orgA, AccountRole.SALES_REVENUE, manyCategories)).statements();
+        long control = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.findAll(orgA, AccountRole.AR_CONTROL, manyCategories)).statements();
+
+        assertThat(eight).as("eight situations cost what one does").isEqualTo(one);
+        assertThat(control).as("a control role reads no rules - only the mapped account, once").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("eight situations that all hit the same rule fetch that rule's account once, not eight times")
+    void aWinningRulesAccountIsFetchedOncePerCall() {
+        rule(orgA, "SALES_REVENUE", shop1, null, null, null, null, milkRevenue);
+        List<PostingContext> atTheShop = java.util.stream.IntStream.range(0, 8)
+                .mapToObj(i -> PostingContext.at(shop1).withProductCategory(UUID.randomUUID())).toList();
+
+        long one = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.findAll(orgA, AccountRole.SALES_REVENUE, atTheShop.subList(0, 1))).statements();
+        long eight = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.findAll(orgA, AccountRole.SALES_REVENUE, atTheShop)).statements();
+
+        assertThat(eight).isEqualTo(one);
+        assertThat(determination.findAll(orgA, AccountRole.SALES_REVENUE, atTheShop).values())
+                .allSatisfy(found -> assertThat(found.orElseThrow().accountId()).isEqualTo(milkRevenue));
+    }
+
+    @Test
+    @DisplayName("a caller that passes the org unit its document was stamped with saves the resolver a lookup of the location's current unit - and gets the same answer")
+    void aStampedOrgUnitAvoidsTheLookup() {
+        UUID rule = rule(orgA, "SALES_REVENUE", null, unit, null, null, null, milkRevenue);
+        PostingContext derived = PostingContext.at(shop1);
+        PostingContext stamped = PostingContext.at(shop1).withOrgUnit(unit);
+
+        var withLookup = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.find(orgA, AccountRole.SALES_REVENUE, derived));
+        var withStamp = com.oakebase.support.StatementCount.of(entityManagerFactory,
+                () -> determination.find(orgA, AccountRole.SALES_REVENUE, stamped));
+
+        assertThat(withLookup.result().orElseThrow().ruleId()).isEqualTo(rule);
+        assertThat(withStamp.result().orElseThrow().ruleId()).isEqualTo(rule);
+        assertThat(withStamp.statements()).as("no location lookup when the stamp is given").isLessThan(withLookup.statements());
     }
 
     // ---------------------------------------------------------------- a rule redirects only what it names

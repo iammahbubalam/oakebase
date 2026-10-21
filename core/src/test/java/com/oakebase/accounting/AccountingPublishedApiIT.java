@@ -4,6 +4,9 @@ import com.oakebase.accounting.api.command.PaymentAllocationService;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.CustomerExposureQuery;
 import com.oakebase.accounting.api.query.LedgerQuery;
+import com.oakebase.accounting.api.view.Determination;
+import com.oakebase.accounting.api.type.PostingContext;
+import com.oakebase.accounting.api.query.AccountDetermination;
 import com.oakebase.accounting.api.query.SupplierExposureQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.view.AllocationView;
@@ -44,6 +47,10 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private LedgerQuery ledger;
+    @Autowired
+    private AccountDetermination determination;
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactions;
     @Autowired
     private CustomerExposureQuery customerExposure;
     @Autowired
@@ -132,38 +139,39 @@ class AccountingPublishedApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("accountFor resolves a role to its account, or empty when unmapped")
-    void accountForRole() {
-        assertThat(ledger.accountFor(organization, AccountRole.AR_CONTROL)).contains(ar);
-        assertThat(ledger.accountFor(organization, AccountRole.RETAINED_EARNINGS)).isEmpty();
+    @DisplayName("determination of a role with no rule is the account mapped to it, or empty when unmapped")
+    void determinationOfARoleWithNoRule() {
+        assertThat(determination.find(organization, AccountRole.AR_CONTROL, PostingContext.none()).map(Determination::accountId))
+                .contains(ar);
+        assertThat(determination.find(organization, AccountRole.RETAINED_EARNINGS, PostingContext.none())).isEmpty();
     }
 
     @Test
-    @DisplayName("accountFor never resolves to an archived or non-postable account")
-    void accountForExcludesArchivedAndNonPostable() {
+    @DisplayName("determination never resolves a role to an archived or non-postable account")
+    void determinationNeverResolvesToAnArchivedOrNonPostableAccount() {
         jdbc.update("UPDATE accounting.account SET status = 'ARCHIVED' WHERE id = ?", ar);
-        assertThat(ledger.accountFor(organization, AccountRole.AR_CONTROL)).isEmpty();
+        assertThat(determination.find(organization, AccountRole.AR_CONTROL, PostingContext.none())).isEmpty();
 
         jdbc.update("UPDATE accounting.account SET status = 'ACTIVE', is_postable = false WHERE id = ?", ar);
-        assertThat(ledger.accountFor(organization, AccountRole.AR_CONTROL)).isEmpty();
+        assertThat(determination.find(organization, AccountRole.AR_CONTROL, PostingContext.none())).isEmpty();
     }
 
     @Test
-    @DisplayName("requireAccountFor returns a usable account and refuses an unmapped, archived or non-postable role, naming it")
-    void requireAccountFor() {
-        assertThat(ledger.requireAccountFor(organization, AccountRole.AR_CONTROL)).isEqualTo(ar);
+    @DisplayName("resolve returns a usable account and refuses an unmapped, archived or non-postable role, naming it")
+    void resolveRefusesAnUnusableRole() {
+        assertThat(determination.resolve(organization, AccountRole.AR_CONTROL, PostingContext.none()).accountId()).isEqualTo(ar);
 
         jdbc.update("UPDATE accounting.account SET role = NULL WHERE id = ?", ar);
-        assertThatThrownBy(() -> ledger.requireAccountFor(organization, AccountRole.AR_CONTROL))
+        assertThatThrownBy(() -> determination.resolve(organization, AccountRole.AR_CONTROL, PostingContext.none()))
                 .isInstanceOf(DomainException.class).hasMessageContaining("AR_CONTROL")
                 .extracting(e -> ((DomainException) e).errorCode()).isEqualTo(AccountingError.ACCOUNT_ROLE_NOT_MAPPED);
 
         jdbc.update("UPDATE accounting.account SET role = 'AR_CONTROL', status = 'ARCHIVED' WHERE id = ?", ar);
-        assertThatThrownBy(() -> ledger.requireAccountFor(organization, AccountRole.AR_CONTROL))
+        assertThatThrownBy(() -> determination.resolve(organization, AccountRole.AR_CONTROL, PostingContext.none()))
                 .isInstanceOf(DomainException.class);
 
         jdbc.update("UPDATE accounting.account SET status = 'ACTIVE', is_postable = false WHERE id = ?", ar);
-        assertThatThrownBy(() -> ledger.requireAccountFor(organization, AccountRole.AR_CONTROL))
+        assertThatThrownBy(() -> determination.resolve(organization, AccountRole.AR_CONTROL, PostingContext.none()))
                 .isInstanceOf(DomainException.class);
     }
 

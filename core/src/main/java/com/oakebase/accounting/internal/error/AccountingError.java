@@ -82,6 +82,10 @@ public enum AccountingError implements ErrorCode {
     POSTING_RULE_NEEDS_CONDITION("ACCOUNTING.POSTING_RULE_NEEDS_CONDITION", Problem.UNPROCESSABLE,
             "A posting rule must name at least one condition (location, org unit, product category, payment method or "
                     + "reason). A rule with none would be the default, which is the account mapped to the role."),
+    POSTING_RULE_CONDITION_NOT_APPLICABLE("ACCOUNTING.POSTING_RULE_CONDITION_NOT_APPLICABLE", Problem.UNPROCESSABLE,
+            "The rule names a condition that postings for this role never ask about, so it would never apply. Revenue and "
+                    + "cost of goods are chosen by place, org unit and product category; cash and bank by place, org unit and "
+                    + "payment method; stock losses, gains and opening equity by place, org unit, product category and reason."),
     POSTING_RULE_ACCOUNT_UNUSABLE("ACCOUNTING.POSTING_RULE_ACCOUNT_UNUSABLE", Problem.CONFLICT,
             "The posting rule that applies points at an account that has since been archived, made a heading or made "
                     + "system-only. A rule is never skipped silently; repoint or archive the rule, then retry."),

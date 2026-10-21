@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static com.oakebase.accounting.internal.error.AccountingError.POSTING_RULE_ACCOUNT_UNSUITABLE;
+import static com.oakebase.accounting.internal.error.AccountingError.POSTING_RULE_CONDITION_NOT_APPLICABLE;
 import static com.oakebase.accounting.internal.error.AccountingError.POSTING_RULE_NEEDS_CONDITION;
 import static com.oakebase.accounting.internal.error.AccountingError.POSTING_RULE_ROLE_NOT_RULEABLE;
 
@@ -96,6 +97,13 @@ public class PostingRule extends AuditableEntity {
         if (conditions.isEmpty()) {
             throw new DomainException(POSTING_RULE_NEEDS_CONDITION,
                     "a rule for " + role + " names no condition; the default is the account mapped to the role");
+        }
+        java.util.Set<String> unused = new java.util.TreeSet<>(conditions.asConditions().keySet());
+        unused.removeAll(role.ruleConditions());
+        if (!unused.isEmpty()) {
+            throw new DomainException(POSTING_RULE_CONDITION_NOT_APPLICABLE,
+                    "a " + role + " posting is never chosen by " + String.join(", ", unused) + " - it can use "
+                            + String.join(", ", new java.util.TreeSet<>(role.ruleConditions())));
         }
         requireSuitable(organizationId, role, account);
         return new PostingRule(organizationId, role, conditions, account.getId());

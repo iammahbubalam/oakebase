@@ -2,7 +2,7 @@ package com.oakebase.accounting.api.type;
 
 /**
  * A well-known posting hook an automated flow resolves — "the AR control account for this org",
- * "where a depreciation run posts". Published, because {@code LedgerQuery.accountFor(orgId, role)}
+ * "where a depreciation run posts". Published, because {@code AccountDetermination.resolve(orgId, role, context)}
  * is how {@code purchasing}/{@code sales}/the future {@code fixed-assets} module find where to
  * post without hard-coding an account code.
  *
@@ -57,6 +57,24 @@ public enum AccountRole {
                  OPENING_BALANCE_EQUITY -> AccountType.EQUITY;
             case SALES_REVENUE, INVENTORY_GAIN -> AccountType.INCOME;
             case COGS, INVENTORY_LOSS, DEPRECIATION_EXPENSE -> AccountType.EXPENSE;
+        };
+    }
+
+    /**
+     * The conditions a posting rule for this role can use - the parts of the situation (see {@code PostingContext.PRECEDENCE})
+     * that the posting sites which ask for an account of this role actually supply. A rule naming any other condition would
+     * be stored and never match, so it is refused when saved (core plan 43, X1c). Cost of goods and revenue are asked about by
+     * place, org unit and product category; cash and bank by place, org unit and payment method (a supplier payment has no
+     * place); stock losses, gains and opening equity by place, org unit, category and reason. A role no posting site asks
+     * about yet keeps every condition open, so the first flow that does can use them without a change here.
+     */
+    public java.util.Set<String> ruleConditions() {
+        return switch (this) {
+            case COGS, SALES_REVENUE -> java.util.Set.of("location", "orgUnit", "category");
+            case CASH, BANK -> java.util.Set.of("location", "orgUnit", "payment");
+            case INVENTORY_LOSS, INVENTORY_GAIN, OPENING_BALANCE_EQUITY ->
+                    java.util.Set.of("location", "orgUnit", "category", "reason");
+            default -> java.util.Set.of("location", "orgUnit", "category", "payment", "reason");
         };
     }
 

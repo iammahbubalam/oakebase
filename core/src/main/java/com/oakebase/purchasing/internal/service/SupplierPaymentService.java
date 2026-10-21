@@ -7,6 +7,7 @@ import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
+import com.oakebase.accounting.api.view.Determination;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.JournalLineView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
@@ -197,15 +198,16 @@ public class SupplierPaymentService {
 
     private JournalEntryView postSupplierPaymentJournalEntry(SupplierPayment payment) {
         UUID apAccount = requiredAccounts.require(payment.getOrganizationId(), AccountRole.AP_CONTROL);
-        UUID settlementAccount = requiredAccounts.requireSettlementAccount(payment.getOrganizationId(),
-                payment.getPaymentMethod());
+        // Cash or bank - and which account of that role: a wallet per provider, if the organization's posting rules say so;
+        // the pooled account otherwise.
+        Determination settlement = requiredAccounts.settlement(payment.getOrganizationId(), payment.getPaymentMethod());
 
         List<JournalLineCommand> lines = List.of(
                 new JournalLineCommand(apAccount, payment.getAmount(), BigDecimal.ZERO,
                         null, payment.getSupplierId(), null, null,
                         "Payment " + payment.getPaymentNo()),
-                new JournalLineCommand(settlementAccount, BigDecimal.ZERO, payment.getAmount(),
-                        null, null, null, null, "Payment " + payment.getPaymentNo()));
+                new JournalLineCommand(settlement.accountId(), BigDecimal.ZERO, payment.getAmount(),
+                        null, null, null, null, "Payment " + payment.getPaymentNo()).chosenBy(settlement.ruleId()));
 
         return posting.post(new JournalCommand(payment.getOrganizationId(), null, null,
                 payment.getOccurredAt(), SourceDocType.PAYMENT, payment.getId(),

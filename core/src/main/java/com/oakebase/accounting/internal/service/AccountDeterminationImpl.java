@@ -1,7 +1,6 @@
 package com.oakebase.accounting.internal.service;
 
 import com.oakebase.accounting.api.query.AccountDetermination;
-import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.PostingContext;
 import com.oakebase.accounting.api.view.Determination;
@@ -16,6 +15,8 @@ import com.oakebase.shared.rule.DecisionTable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,29 +40,54 @@ class AccountDeterminationImpl implements AccountDetermination {
     private final PostingRuleRepository rules;
     private final LedgerAccountRepository accounts;
     private final LocationQuery locations;
-    private final LedgerQuery ledger;
+    private final MappedAccounts mapped;
 
     AccountDeterminationImpl(PostingRuleRepository rules, LedgerAccountRepository accounts, LocationQuery locations,
-                             LedgerQuery ledger) {
+                             MappedAccounts mapped) {
         this.rules = rules;
         this.accounts = accounts;
         this.locations = locations;
-        this.ledger = ledger;
+        this.mapped = mapped;
     }
 
     @Override
     public Optional<Determination> find(UUID organizationId, AccountRole role, PostingContext context) {
         PostingContext situation = context == null ? PostingContext.none() : context;
-        List<PostingRule> active = rules.findByOrganizationIdAndRoleAndStatus(organizationId, role, LifecycleStatus.ACTIVE);
-        if (!active.isEmpty()) {
-            Optional<Determination> byRule = byRule(organizationId, role, situation, active);
-            if (byRule.isPresent()) {
-                return byRule;
+        return findAll(organizationId, role, List.of(situation)).get(situation);
+    }
+
+    @Override
+    public Map<PostingContext, Optional<Determination>> findAll(UUID organizationId, AccountRole role,
+                                                                Collection<PostingContext> situations) {
+        // A control role takes no rules (the V21 CHECK makes one impossible), so asking would only cost a query.
+        List<PostingRule> active = role.isControl() ? List.of()
+                : rules.findByOrganizationIdAndRoleAndStatus(organizationId, role, LifecycleStatus.ACTIVE);
+        // The unique index keeps two active rules from setting the same conditions, and the CHECKs keep the codes normalised,
+        // so building the table cannot clash.
+        DecisionTable<PostingRule> table = active.isEmpty() ? null : DecisionTable.of(PostingContext.PRECEDENCE,
+                active.stream().map(rule -> new DecisionTable.Row<>(rule.getId().toString(), rule.conditions().asConditions(), rule))
+                        .toList());
+        Optional<Determination> defaultAccount = null;
+
+        Map<PostingContext, Optional<Determination>> found = new LinkedHashMap<>();
+        for (PostingContext requested : situations) {
+            PostingContext situation = requested == null ? PostingContext.none() : requested;
+            if (found.containsKey(situation)) {
+                continue;
             }
+            Optional<Determination> chosen = table == null ? Optional.empty()
+                    : byRule(organizationId, role, withDerivedOrgUnit(organizationId, situation, active), table);
+            if (chosen.isEmpty()) {
+                if (defaultAccount == null) {
+                    // The default is the account mapped to the role: one definition, in MappedAccounts; read once per call.
+                    defaultAccount = mapped.accountFor(organizationId, role).map(accountId -> new Determination(accountId, null,
+                            "no posting rule fits: the account mapped to " + role));
+                }
+                chosen = defaultAccount;
+            }
+            found.put(situation, chosen);
         }
-        // The default is exactly what LedgerQuery answers: one definition of "the account mapped to the role".
-        return ledger.accountFor(organizationId, role).map(accountId -> new Determination(accountId, null,
-                "no posting rule fits: the account mapped to " + role));
+        return found;
     }
 
     @Override
@@ -71,17 +97,11 @@ class AccountDeterminationImpl implements AccountDetermination {
                 Map.of("role", role.name())));
     }
 
-    private Optional<Determination> byRule(UUID organizationId, AccountRole role, PostingContext context,
-                                           List<PostingRule> active) {
-        PostingContext situation = withDerivedOrgUnit(organizationId, context, active);
-        List<DecisionTable.Row<PostingRule>> rows = active.stream()
-                .map(rule -> new DecisionTable.Row<>(rule.getId().toString(), rule.conditions().asConditions(), rule))
-                .toList();
-        // The unique index keeps two active rules from setting the same conditions, and the CHECKs keep the codes normalised,
-        // so building the table cannot clash.
-        DecisionTable<PostingRule> table = DecisionTable.of(PostingContext.PRECEDENCE, rows);
+    private Optional<Determination> byRule(UUID organizationId, AccountRole role, PostingContext situation,
+                                           DecisionTable<PostingRule> table) {
         return table.resolve(situation.asConditions()).map(match -> {
             PostingRule rule = match.row().outcome();
+            // Repeated reads of one account inside this transaction are served by the persistence context, not the database.
             LedgerAccount account = accounts.findById(rule.getAccountId()).orElseThrow(() -> unusable(rule, "it no longer exists"));
             String problem = PostingRule.unsuitability(organizationId, role, account);
             if (problem != null) {
