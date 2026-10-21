@@ -4532,6 +4532,8 @@ export interface components {
         [key: string]: unknown;
       };
       description: string | null;
+      /** Format: uuid */
+      determinationRuleId: string | null;
     };
     ReverseJournalEntryRequest: {
       /** Format: date-time */

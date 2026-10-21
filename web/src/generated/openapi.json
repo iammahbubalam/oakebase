@@ -36276,6 +36276,13 @@
               "string",
               "null"
             ]
+          },
+          "determinationRuleId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [
@@ -36287,6 +36294,7 @@
           "customerId",
           "debit",
           "description",
+          "determinationRuleId",
           "dimensions",
           "id",
           "lineNo",

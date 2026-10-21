@@ -38,10 +38,16 @@ Until now every automated posting (invoice, receipt, delivery, goods receipt, pa
 - Every create, change, archive and activation is audited. Sending the account the rule already has is not a change (200, same `ETag`, no audit row).
 - A rule on an **org unit** applies to a location the unit answers for when the posting names only the location (the document's own stamped unit is used when it has one). It matches the exact unit, not its sub-units (sub-unit matching comes later). `paymentMethod` and `reasonCode` are stored trimmed and upper-case.
 
+## Which rule chose a journal line
+
+`JournalLineView` gains **`determinationRuleId`** (nullable): the posting rule that chose the line's account, `null` when the account mapped to the role was used or a person named it. With it a journal screen can answer *"why did this post there?"* by linking to `GET /posting-rules/{id}`. It is filled for **stock adjustments, counts and the in-transit write-off today**; the other documents (goods receipt, invoices, receipts, payments, deliveries) start filling it as each moves onto the rules in the coming slices — until then it is `null` for them, which is not a statement that no rule applies. A reversal's mirror lines carry the same value as the lines they reverse.
+
+**Rules now take effect for stock postings** (the "nothing posts through the rules yet" note above is out of date for them): an `INVENTORY_LOSS` rule for reason `THEFT` sends theft losses to its account; likewise `INVENTORY_GAIN` by reason, location, org unit or product category, and `OPENING_BALANCE_EQUITY` for opening stock. Inventory itself stays one account.
+
 ## What I ask you to do
 
 Nothing yet. When a screen is wanted: present its design first (as agreed for the web). The resolve endpoint is the natural "test this rule" box on it.
 
 ## Log
 
-- 2026-10-21 · backend · OPEN — written with core plan 43 slice X1b. Spec, types and the endpoint inventory are regenerated (purely additive: 5 paths, 5 schemas); `pnpm typecheck` passes. Not yet committed; the owner commits.
+- 2026-10-21 · backend · OPEN — updated with core plan 43 X1c: stock postings now use the rules, and `JournalLineView.determinationRuleId` is new (additive). Originally written with core plan 43 slice X1b. Spec, types and the endpoint inventory are regenerated (purely additive: 5 paths, 5 schemas); `pnpm typecheck` passes. Not yet committed; the owner commits.
