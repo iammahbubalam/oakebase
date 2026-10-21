@@ -4,6 +4,7 @@ import com.oakebase.platform.api.idempotency.IdempotentResult;
 import com.oakebase.platform.api.web.CursorPage;
 import com.oakebase.platform.api.web.IdempotencyKey;
 import com.oakebase.sales.internal.service.CustomerReceiptService;
+import com.oakebase.sales.internal.web.request.ApplyReceiptRequest;
 import com.oakebase.sales.internal.web.request.RecordCustomerReceiptRequest;
 import com.oakebase.sales.internal.web.view.CustomerReceiptResponse;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,10 +26,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * HTTP for {@code CustomerReceipt} — a payment received from a customer, allocated in full to the
- * one document the request names ({@code paidDocumentType}/{@code paidDocumentId}). Append-only, no
- * update, no delete, no reverse — a wrongly recorded receipt is corrected with a manual adjusting
- * journal entry, since there is no downstream document referencing this one to keep consistent.
+ * HTTP for {@code CustomerReceipt} — a payment received from a customer, and which invoices it settles: the one the request
+ * names, several, or none (an advance, applied later). Append-only, no update, no delete, no reverse — a wrongly recorded
+ * receipt is corrected with a manual adjusting journal entry; a wrong <em>match</em> is taken back with {@code unapply}.
  * {@code SALES.RECEIVE} is checked at the organization inside {@link CustomerReceiptService}, never
  * here (rule 12).
  */
@@ -57,6 +57,32 @@ class CustomerReceiptController {
                 .location(UriComponentsBuilder.fromPath("/api/v1/customer-receipts/{id}")
                         .buildAndExpand(result.body().id()).toUri())
                 .body(result.body());
+    }
+
+    /**
+     * Applies more of the receipt's unallocated money to invoices (an advance, say). {@code Idempotency-Key} required; the
+     * answer is the receipt with its matches. {@code SALES.RECEIVE} at the receipt's place is checked in the service.
+     */
+    @PostMapping("/{id}/allocations")
+    @ResponseStatus(HttpStatus.CREATED)
+    ResponseEntity<CustomerReceiptResponse> apply(
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @PathVariable UUID id, @Valid @RequestBody ApplyReceiptRequest request) {
+        IdempotentResult<CustomerReceiptResponse> result = receipts.apply(IdempotencyKey.require(idempotencyKey), request.toCommand(id));
+        return ResponseEntity.status(result.status()).body(result.body());
+    }
+
+    /**
+     * Takes one of the receipt's matches back, whole. Nothing is posted; the invoice owes that much again and the receipt has it
+     * to apply elsewhere. {@code Idempotency-Key} required; a match already undone is {@code 409}.
+     */
+    @PostMapping("/{id}/allocations/{allocationId}/unapply")
+    @ResponseStatus(HttpStatus.CREATED)
+    ResponseEntity<CustomerReceiptResponse> unapply(
+            @Parameter(required = true) @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @PathVariable UUID id, @PathVariable UUID allocationId) {
+        IdempotentResult<CustomerReceiptResponse> result = receipts.unapply(IdempotencyKey.require(idempotencyKey), id, allocationId);
+        return ResponseEntity.status(result.status()).body(result.body());
     }
 
     /** Newest first; every filter optional, {@code from}/{@code to} inclusive (core plan 18e). */

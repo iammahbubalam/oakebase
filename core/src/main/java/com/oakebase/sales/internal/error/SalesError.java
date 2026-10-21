@@ -61,6 +61,14 @@ public enum SalesError implements ErrorCode {
             "No payable document exists with that id for this customer, or it is outside your scope."),
     PAID_DOCUMENT_NOT_PAYABLE("SALES.PAID_DOCUMENT_NOT_PAYABLE", Problem.CONFLICT,
             "This customer's document has a total of zero, so there is nothing on it to pay."),
+    RECEIPT_ALLOCATION_AMBIGUOUS("SALES.RECEIPT_ALLOCATION_AMBIGUOUS", Problem.VALIDATION,
+            "A receipt names the one document it pays (paidDocumentType and paidDocumentId, both) or a list of allocations, "
+                    + "not both and not half of the pair. Send neither to record money received ahead of any invoice."),
+    RECEIPT_ALLOCATIONS_EXCEED_AMOUNT("SALES.RECEIPT_ALLOCATIONS_EXCEED_AMOUNT", Problem.UNPROCESSABLE,
+            "The allocations add up to more than the receipt carries - or, applying a receipt later, to more than it still has "
+                    + "unallocated. Nothing was matched."),
+    RECEIPT_ALLOCATION_NOT_FOUND("SALES.RECEIPT_ALLOCATION_NOT_FOUND", Problem.NOT_FOUND,
+            "That receipt has no such match in force - it never had one with that id, or it was already undone."),
     RECURRING_ORDER_TEMPLATE_NOT_FOUND("SALES.RECURRING_ORDER_TEMPLATE_NOT_FOUND", Problem.NOT_FOUND,
             "No recurring order template exists with that id, or it is outside your scope."),
     RECURRING_ORDER_TEMPLATE_ARCHIVED("SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED", Problem.CONFLICT,

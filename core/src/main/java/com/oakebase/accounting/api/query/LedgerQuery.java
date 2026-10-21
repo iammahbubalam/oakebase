@@ -3,6 +3,7 @@ package com.oakebase.accounting.api.query;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
+import com.oakebase.accounting.api.view.SettledDocumentView;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 
 import java.math.BigDecimal;
@@ -63,4 +64,12 @@ public interface LedgerQuery {
      * allocation is absent; an empty collection runs no query.
      */
     Map<UUID, PaidDocumentView> paidDocuments(String paymentSourceDocType, Collection<UUID> paymentDocIds);
+
+    /**
+     * For each payment document ({@code RECEIPT}, {@code PAYMENT}), every match in force on it - which documents it settled and
+     * for how much, oldest first (core plan 43, X3c). The form for payments that settle several bills, or none: a payment with
+     * nothing matched (an advance, or every match undone) is absent. One query for the whole collection; an empty collection
+     * runs none.
+     */
+    Map<UUID, List<SettledDocumentView>> settlements(String paymentSourceDocType, Collection<UUID> paymentDocIds);
 }

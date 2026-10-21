@@ -187,7 +187,7 @@ public class QuickSaleService {
             throw nothingToPay(command);
         }
         if (paysNow) {
-            receipt = receipts.doRecord(new RecordCustomerReceiptCommand(command.organizationId(),
+            receipt = receipts.doRecord(RecordCustomerReceiptCommand.payingOne(command.organizationId(),
                     command.locationId(), customerId, command.amountPaidNow(),
                     command.paymentMethod(), command.reference(), command.occurredAt(),
                     command.memo(), PaidDocumentType.SALES_INVOICE, invoice.getId()), receiptNo);

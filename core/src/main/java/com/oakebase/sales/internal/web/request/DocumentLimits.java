@@ -12,6 +12,9 @@ final class DocumentLimits {
 
     static final int MAX_LINES = 500;
 
+    /** Matches one receipt may make in one request: each is locked and checked inside one transaction. */
+    static final int MAX_RECEIPT_ALLOCATIONS = 200;
+
     private DocumentLimits() {
     }
 }

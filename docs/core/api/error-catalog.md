@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 267 | 14 |
+| 270 | 14 |
 
 ## ACCOUNTING
 
@@ -328,6 +328,9 @@ The `message` is written for a human reading a log and may change at any time.
 | `SALES.QUICK_SALE_CUSTOMER_REQUIRED` | validation | A quick sale names its buyer by customerId or by newCustomer — exactly one of the two. |
 | `SALES.QUICK_SALE_NOTHING_TO_PAY` | validation | amountPaidNow is positive but the sale's invoice totals zero, so there is nothing to pay. |
 | `SALES.QUICK_SALE_PAYMENT_METHOD_REQUIRED` | validation | paymentMethod is required when amountPaidNow is given and positive. |
+| `SALES.RECEIPT_ALLOCATIONS_EXCEED_AMOUNT` | unprocessable | The allocations add up to more than the receipt carries - or, applying a receipt later, to more than it still has unallocated. Nothing was matched. |
+| `SALES.RECEIPT_ALLOCATION_AMBIGUOUS` | validation | A receipt names the one document it pays (paidDocumentType and paidDocumentId, both) or a list of allocations, not both and not half of the pair. Send neither to record money received ahead of any invoice. |
+| `SALES.RECEIPT_ALLOCATION_NOT_FOUND` | not_found | That receipt has no such match in force - it never had one with that id, or it was already undone. |
 | `SALES.RECURRING_ORDER_TEMPLATE_ARCHIVED` | conflict | This recurring order template is archived and can no longer be edited or reused — create a new one instead. |
 | `SALES.RECURRING_ORDER_TEMPLATE_EXISTS` | conflict | This customer already has a delivery template — edit it, or archive it first. |
 | `SALES.RECURRING_ORDER_TEMPLATE_NOT_ACTIVE` | conflict | This recurring order template is not ACTIVE, so it cannot be paused. |

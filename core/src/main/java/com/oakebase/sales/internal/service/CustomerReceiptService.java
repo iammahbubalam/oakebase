@@ -2,16 +2,17 @@ package com.oakebase.sales.internal.service;
 
 import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
-import com.oakebase.accounting.api.command.PaymentAllocationService;
+import com.oakebase.accounting.api.command.SettlementCommand;
+import com.oakebase.accounting.api.command.SettlementService;
 import com.oakebase.accounting.api.command.PostingService;
 import com.oakebase.accounting.api.query.LedgerQuery;
 import com.oakebase.accounting.api.type.AccountRole;
+import com.oakebase.accounting.api.type.PartyType;
 import com.oakebase.accounting.api.type.PostingContext;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.Determination;
 import com.oakebase.accounting.api.view.JournalEntryView;
-import com.oakebase.accounting.api.view.JournalLineView;
-import com.oakebase.accounting.api.view.PaidDocumentView;
+import com.oakebase.accounting.api.view.SettledDocumentView;
 import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.organization.api.view.LocationView;
 import com.oakebase.platform.api.audit.AuditLog;
@@ -31,7 +32,9 @@ import com.oakebase.sales.internal.domain.SalesInvoice;
 import com.oakebase.sales.internal.permission.SalesPermission;
 import com.oakebase.sales.internal.persistence.CustomerReceiptRepository;
 import com.oakebase.sales.internal.persistence.SalesInvoiceRepository;
+import com.oakebase.sales.internal.service.command.ApplyReceiptCommand;
 import com.oakebase.sales.internal.service.command.RecordCustomerReceiptCommand;
+import com.oakebase.sales.internal.web.view.ReceiptAllocationResponse;
 import com.oakebase.sales.internal.web.view.CustomerReceiptResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -48,16 +51,18 @@ import java.util.UUID;
 import static com.oakebase.sales.internal.error.SalesError.CUSTOMER_RECEIPT_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.PAID_DOCUMENT_NOT_FOUND;
 import static com.oakebase.sales.internal.error.SalesError.PAID_DOCUMENT_NOT_PAYABLE;
+import static com.oakebase.sales.internal.error.SalesError.RECEIPT_ALLOCATIONS_EXCEED_AMOUNT;
+import static com.oakebase.sales.internal.error.SalesError.RECEIPT_ALLOCATION_NOT_FOUND;
 
 /**
  * The transaction boundary for {@link CustomerReceipt} — mirrors
  * {@code purchasing.SupplierPaymentService} exactly, AR's debit-normal side standing in for AP's
  * credit-normal one. No lines, no lock on the receipt's own write ({@code AR_CONTROL} is a control
  * account summed over independent append-only lines, not a row two receipts could race on). One
- * command, three steps in one transaction (rule 6): {@code Dr Cash-or-Bank / Cr AR_CONTROL}, then
- * resolve the caller-named {@code paidDocumentType}/{@code paidDocumentId} to its own journal entry,
- * then {@link PaymentAllocationService#allocate} — which takes the one lock that actually needs it,
- * on the invoice entry, not this receipt.
+ * command, two steps in one transaction (rule 6): {@code Dr Cash-or-Bank / Cr AR_CONTROL} for the whole amount, then match
+ * that money to the invoices the caller named, if any ({@link SettlementService#settle}, which takes the locks that need
+ * taking - on the invoices' entries and lines, not on this receipt). A receipt that names none is an advance: all of it a
+ * credit on the customer's account until it is applied ({@link #apply}) - and any match can be taken back ({@link #unapply}).
  *
  * <p>Posts under {@code sourceDocType = "RECEIPT"}, not {@code "PAYMENT"} — plan 14's own choice, to
  * stay unambiguous from {@code purchasing.SupplierPayment}'s identical-shaped posting inside the one
@@ -75,7 +80,7 @@ public class CustomerReceiptService {
     private final SalesRequiredAccounts requiredAccounts;
     private final PostingService posting;
     private final LedgerQuery ledger;
-    private final PaymentAllocationService allocations;
+    private final SettlementService settlement;
     private final SequenceService sequences;
     private final AuthorizationService authorization;
     private final AuditLog audit;
@@ -88,7 +93,7 @@ public class CustomerReceiptService {
     CustomerReceiptService(CustomerReceiptRepository receipts, SalesInvoiceRepository invoices,
                           SalesValidation validation,
                           SalesRequiredAccounts requiredAccounts, PostingService posting,
-                          LedgerQuery ledger, PaymentAllocationService allocations,
+                          LedgerQuery ledger, SettlementService settlement,
                           SequenceService sequences, AuthorizationService authorization,
                           AuditLog audit, IdempotencyGuard idempotency, SalesMetrics metrics,
                           SalesLabels labels, JdbcTemplate jdbc, SalesListPlaces places) {
@@ -101,7 +106,7 @@ public class CustomerReceiptService {
         this.requiredAccounts = requiredAccounts;
         this.posting = posting;
         this.ledger = ledger;
-        this.allocations = allocations;
+        this.settlement = settlement;
         this.sequences = sequences;
         this.authorization = authorization;
         this.audit = audit;
@@ -135,7 +140,7 @@ public class CustomerReceiptService {
         authorization.require(SalesPermission.RECEIVE, ScopeRef.location(command.locationId()));
         LocationView where = validation.requireActiveLocation(command.locationId(), command.organizationId());
         validation.requireCustomerInOrg(command.customerId(), command.organizationId());
-        UUID invoiceEntryId = resolvePaidDocument(command);
+        requireAllocatable(command.organizationId(), command.customerId(), command.amount(), command.allocations());
 
         String receiptNo = preAllocatedReceiptNo != null ? preAllocatedReceiptNo
                 : sequences.next(SequenceRef.of(command.organizationId(), "CUSTOMER_RECEIPT", "RCT-"));
@@ -144,50 +149,107 @@ public class CustomerReceiptService {
                 command.reference(), command.occurredAt(), command.memo(), authorization.current().id());
         receipt = receipts.saveAndFlush(receipt);
 
-        JournalEntryView receiptEntry = postCustomerReceiptJournalEntry(receipt);
-        allocations.allocate(receiptEntry.id(), invoiceEntryId, command.customerId(), null,
-                receipt.getAmount(), authorization.current().id());
+        postCustomerReceiptJournalEntry(receipt);
+        settle(receipt, command.allocations());
         metrics.documentPosted("customer_receipt");
-        return toResponses(List.of(receipt), Map.of(receipt.getId(),
-                new PaidDocumentView(command.paidDocumentType().name(), command.paidDocumentId()))).getFirst();
+        return toResponses(List.of(receipt)).getFirst();
     }
 
-    /** Resolves {@code paidDocumentType}/{@code paidDocumentId} to the one journal entry it posted,
-     *  and within it the single AR_CONTROL-debiting line tagged with this receipt's own customer —
-     *  {@code PAID_DOCUMENT_NOT_FOUND} (rule 16) whichever of "doesn't exist"/"real but not this
-     *  customer's" is true, so neither is distinguishable from the other. The one exception is this
-     *  organization's and this customer's own zero-total invoice, which posts no AR entry: that is
-     *  {@code PAID_DOCUMENT_NOT_PAYABLE} (409), since the caller can already see it exists. */
-    private UUID resolvePaidDocument(RecordCustomerReceiptCommand command) {
-        UUID arAccount = requiredAccounts.require(command.organizationId(), AccountRole.AR_CONTROL);
-        List<JournalEntryView> entries = ledger.entriesForDocument(
-                command.paidDocumentType().name(), command.paidDocumentId());
-        for (JournalEntryView entry : entries) {
-            for (JournalLineView line : entry.lines()) {
-                if (arAccount.equals(line.accountId()) && command.customerId().equals(line.customerId())
-                        && line.debit().signum() > 0) {
-                    return entry.id();
-                }
+    /**
+     * Applies more of an existing receipt's money to invoices - the unallocated remainder of an advance, say (core plan 43,
+     * X3c). {@code SALES.RECEIVE} at the receipt's place; a receipt the caller cannot read is a 404 like one that does not exist.
+     */
+    @Transactional
+    public IdempotentResult<CustomerReceiptResponse> apply(String idempotencyKey, ApplyReceiptCommand command) {
+        return idempotency.execute("sales.customerReceipt.apply", scopedKey(idempotencyKey),
+                command, 201, CustomerReceiptResponse.class, () -> doApply(command));
+    }
+
+    private CustomerReceiptResponse doApply(ApplyReceiptCommand command) {
+        CustomerReceipt receipt = requireReceivable(command.receiptId());
+        BigDecimal unallocated = receipt.getAmount().subtract(allocatedOf(receipt.getId()));
+        requireAllocatable(receipt.getOrganizationId(), receipt.getCustomerId(), unallocated, command.allocations());
+        settle(receipt, command.allocations());
+        return toResponses(List.of(receipt)).getFirst();
+    }
+
+    /**
+     * Takes one match of a receipt back, whole: the invoice owes that much again and the receipt has it to apply elsewhere. The
+     * money does not move and nothing is posted (core plan 43, X3c). A match that is not in force on this receipt is a 404.
+     */
+    @Transactional
+    public IdempotentResult<CustomerReceiptResponse> unapply(String idempotencyKey, UUID receiptId, UUID allocationId) {
+        return idempotency.execute("sales.customerReceipt.unapply", scopedKey(idempotencyKey),
+                Map.of("receiptId", receiptId.toString(), "allocationId", allocationId.toString()),
+                201, CustomerReceiptResponse.class, () -> doUnapply(receiptId, allocationId));
+    }
+
+    private CustomerReceiptResponse doUnapply(UUID receiptId, UUID allocationId) {
+        CustomerReceipt receipt = requireReceivable(receiptId);
+        boolean inForce = ledger.settlements(SOURCE_DOC_TYPE, List.of(receiptId)).getOrDefault(receiptId, List.of()).stream()
+                .anyMatch(match -> match.allocationId().equals(allocationId));
+        if (!inForce) {
+            throw DomainException.notFound(RECEIPT_ALLOCATION_NOT_FOUND, "receipt allocation", allocationId);
+        }
+        settlement.unapply(receipt.getOrganizationId(), allocationId, authorization.current().id());
+        return toResponses(List.of(receipt)).getFirst();
+    }
+
+    /** What of the receipt is already matched to documents, from the matches in force. */
+    private BigDecimal allocatedOf(UUID receiptId) {
+        return ledger.settlements(SOURCE_DOC_TYPE, List.of(receiptId)).getOrDefault(receiptId, List.of()).stream()
+                .map(SettledDocumentView::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Checks a list of allocations before anything is written: they fit in what the receipt has to give, and every invoice named
+     * is this organization's and this customer's - {@code PAID_DOCUMENT_NOT_FOUND} whichever of "no such invoice" and "someone
+     * else's" is true (rule 16) - and not free. The one exception is this organization's and this customer's own zero-total
+     * invoice, which posts no receivable: that is {@code PAID_DOCUMENT_NOT_PAYABLE}, since the caller can already see it exists.
+     */
+    private void requireAllocatable(UUID organizationId, UUID customerId, BigDecimal available,
+                                    List<RecordCustomerReceiptCommand.Allocation> allocations) {
+        BigDecimal total = allocations.stream().map(RecordCustomerReceiptCommand.Allocation::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.compareTo(available) > 0) {
+            throw DomainException.conflict(RECEIPT_ALLOCATIONS_EXCEED_AMOUNT,
+                    "the allocations add up to " + total.toPlainString() + ", more than the " + available.toPlainString()
+                            + " this receipt has to apply");
+        }
+        Map<UUID, SalesInvoice> named = new HashMap<>();
+        invoices.findAllById(allocations.stream().map(RecordCustomerReceiptCommand.Allocation::documentId).distinct().toList())
+                .forEach(invoice -> named.put(invoice.getId(), invoice));
+        for (RecordCustomerReceiptCommand.Allocation allocation : allocations) {
+            SalesInvoice invoice = named.get(allocation.documentId());
+            if (invoice == null || !invoice.getOrganizationId().equals(organizationId)
+                    || !invoice.getCustomerId().equals(customerId)) {
+                throw DomainException.notFound(PAID_DOCUMENT_NOT_FOUND, "paid document", allocation.documentId());
+            }
+            if (invoice.isFree()) {
+                throw DomainException.conflict(PAID_DOCUMENT_NOT_PAYABLE,
+                        "sales invoice " + invoice.getId() + " totals zero; there is nothing to pay",
+                        Map.of("paidDocumentId", invoice.getId().toString()));
             }
         }
-        if (isZeroTotalInvoiceOfThisCustomer(command)) {
-            throw DomainException.conflict(PAID_DOCUMENT_NOT_PAYABLE,
-                    "sales invoice " + command.paidDocumentId() + " totals zero; there is nothing to pay",
-                    Map.of("paidDocumentId", command.paidDocumentId().toString()));
-        }
-        throw DomainException.notFound(PAID_DOCUMENT_NOT_FOUND, "paid document", command.paidDocumentId());
     }
 
-    /** A free invoice posts no AR entry, so it can never be found above. Said plainly, rather than
-     *  as "not found", once it is known to be this organization's and this customer's own —
-     *  anything else still gets the rule-16 404 (module-auditor, seventh pass). */
-    private boolean isZeroTotalInvoiceOfThisCustomer(RecordCustomerReceiptCommand command) {
-        return command.paidDocumentType() == PaidDocumentType.SALES_INVOICE
-                && invoices.findById(command.paidDocumentId())
-                        .filter(invoice -> invoice.getOrganizationId().equals(command.organizationId())
-                                && invoice.getCustomerId().equals(command.customerId()))
-                        .map(SalesInvoice::isFree)
-                        .orElse(false);
+    /** Matches the receipt's money to the named invoices, all or nothing, in the order given. */
+    private void settle(CustomerReceipt receipt, List<RecordCustomerReceiptCommand.Allocation> allocations) {
+        if (allocations.isEmpty()) {
+            return;
+        }
+        settlement.settle(new SettlementCommand(receipt.getOrganizationId(), PartyType.CUSTOMER, receipt.getCustomerId(),
+                new SettlementCommand.DocumentRef(SOURCE_DOC_TYPE, receipt.getId()),
+                allocations.stream().map(a -> new SettlementCommand.Application(
+                        new SettlementCommand.DocumentRef(a.documentType().name(), a.documentId()), a.amount())).toList()),
+                authorization.current().id());
+    }
+
+    /** Readable (else the same 404 as a receipt that does not exist, rule 16), then receivable at its place (else 403). */
+    private CustomerReceipt requireReceivable(UUID id) {
+        CustomerReceipt receipt = requireReadable(id);
+        authorization.require(SalesPermission.RECEIVE, ScopeRef.location(receipt.getLocationId()));
+        return receipt;
     }
 
     // ---------------------------------------------------------------- queries
@@ -223,25 +285,29 @@ public class CustomerReceiptService {
 
     private static final String LIST_TAG = "customer-receipts";
 
-    /** Every receipt writes its allocation in the same transaction as its posting (rule 6), so a
-     *  receipt the ledger cannot name a paid document for is a data-integrity fault. */
     private List<CustomerReceiptResponse> toResponses(List<CustomerReceipt> page) {
-        Map<UUID, PaidDocumentView> paid = ledger.paidDocuments(SOURCE_DOC_TYPE,
+        Map<UUID, List<SettledDocumentView>> settled = ledger.settlements(SOURCE_DOC_TYPE,
                 page.stream().map(CustomerReceipt::getId).toList());
-        return toResponses(page, paid);
-    }
-
-    private List<CustomerReceiptResponse> toResponses(List<CustomerReceipt> page,
-                                                      Map<UUID, PaidDocumentView> paid) {
+        Map<UUID, String> invoiceNos = new HashMap<>();
+        invoices.findAllById(settled.values().stream().flatMap(List::stream)
+                        .filter(m -> SourceDocType.SALES_INVOICE.equals(m.sourceDocType())).map(SettledDocumentView::sourceDocId)
+                        .distinct().toList())
+                .forEach(invoice -> invoiceNos.put(invoice.getId(), invoice.getInvoiceNo()));
         SalesLabels.Request request = labels.request();
         page.forEach(receipt -> request.location(receipt.getLocationId()).customer(receipt.getCustomerId()));
         SalesLabels.Labels names = request.resolve();
         return page.stream().map(receipt -> {
-            PaidDocumentView document = paid.get(receipt.getId());
-            if (document == null) {
-                throw new IllegalStateException("customer receipt " + receipt.getId()
-                        + " has no allocation recorded against it");
-            }
+            List<SettledDocumentView> matches = settled.getOrDefault(receipt.getId(), List.of());
+            List<ReceiptAllocationResponse> allocations = matches.stream()
+                    .map(m -> new ReceiptAllocationResponse(m.allocationId(), m.sourceDocType(), m.sourceDocId(),
+                            invoiceNos.get(m.sourceDocId()), m.amount(), m.allocatedAt()))
+                    .toList();
+            BigDecimal unallocated = receipt.getAmount()
+                    .subtract(matches.stream().map(SettledDocumentView::amount).reduce(BigDecimal.ZERO, BigDecimal::add));
+            // The original shape of a receipt: the one document it paid. Null when it paid none or several.
+            SettledDocumentView only = matches.size() == 1 ? matches.getFirst() : null;
+            PaidDocumentType onlyType = only != null && SourceDocType.SALES_INVOICE.equals(only.sourceDocType())
+                    ? PaidDocumentType.SALES_INVOICE : null;
             CustomerSummary customer = names.customer(receipt.getCustomerId());
             return new CustomerReceiptResponse(receipt.getId(), receipt.getOrganizationId(),
                     receipt.getLocationId(), names.location(receipt.getLocationId()).code(), receipt.getOrgUnitId(),
@@ -249,7 +315,7 @@ public class CustomerReceiptService {
                     customer.code(), customer.name(), receipt.getReceiptNo(), receipt.getAmount(),
                     receipt.getPaymentMethod(), receipt.getReference(), receipt.getOccurredAt(),
                     receipt.getMemo(), receipt.getCreatedAt(), receipt.getCreatedBy(),
-                    PaidDocumentType.valueOf(document.sourceDocType()), document.sourceDocId());
+                    onlyType, onlyType != null ? only.sourceDocId() : null, allocations, unallocated);
         }).toList();
     }
 

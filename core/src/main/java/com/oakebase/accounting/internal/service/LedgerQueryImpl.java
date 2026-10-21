@@ -10,6 +10,7 @@ import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.CustomerStatementLine;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
+import com.oakebase.accounting.api.view.SettledDocumentView;
 import com.oakebase.accounting.api.view.SupplierStatementLine;
 import com.oakebase.accounting.api.view.TrialBalanceRow;
 import com.oakebase.accounting.internal.persistence.JournalEntryRepository;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -419,6 +421,45 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             ) t
             ORDER BY t.allocated_at DESC, t.id DESC
             """;
+
+    /** Every match in force on the payment documents' lines, either side - the bill is the entry on the other end. */
+    private static final String SETTLEMENTS_SQL = """
+            SELECT t.payment_doc_id, t.allocation_id, t.source_doc_type, t.source_doc_id, t.amount, t.allocated_at FROM (
+                SELECT pe.source_doc_id AS payment_doc_id, x.id AS allocation_id, ie.source_doc_type, ie.source_doc_id, x.amount, x.allocated_at
+                FROM accounting.journal_entry pe
+                JOIN accounting.journal_line pl      ON pl.journal_entry_id = pe.id
+                JOIN accounting.live_allocation x    ON x.debit_line_id = pl.id
+                JOIN accounting.journal_line il      ON il.id = x.credit_line_id
+                JOIN accounting.journal_entry ie     ON ie.id = il.journal_entry_id
+                WHERE pe.source_doc_type = :type AND pe.source_doc_id IN (:ids)
+                UNION ALL
+                SELECT pe.source_doc_id, x.id, ie.source_doc_type, ie.source_doc_id, x.amount, x.allocated_at
+                FROM accounting.journal_entry pe
+                JOIN accounting.journal_line pl      ON pl.journal_entry_id = pe.id
+                JOIN accounting.live_allocation x    ON x.credit_line_id = pl.id
+                JOIN accounting.journal_line il      ON il.id = x.debit_line_id
+                JOIN accounting.journal_entry ie     ON ie.id = il.journal_entry_id
+                WHERE pe.source_doc_type = :type AND pe.source_doc_id IN (:ids)
+            ) t
+            ORDER BY t.allocated_at, t.allocation_id
+            """;
+
+    @Override
+    public Map<UUID, List<SettledDocumentView>> settlements(String paymentSourceDocType, Collection<UUID> paymentDocIds) {
+        if (paymentDocIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<SettledDocumentView>> settled = new HashMap<>();
+        new NamedParameterJdbcTemplate(jdbc).query(SETTLEMENTS_SQL,
+                Map.of("type", paymentSourceDocType, "ids", Set.copyOf(paymentDocIds)),
+                rs -> {
+                    settled.computeIfAbsent(rs.getObject("payment_doc_id", UUID.class), _ -> new ArrayList<>())
+                            .add(new SettledDocumentView(rs.getObject("allocation_id", UUID.class),
+                                    rs.getString("source_doc_type"), rs.getObject("source_doc_id", UUID.class),
+                                    rs.getBigDecimal("amount"), rs.getTimestamp("allocated_at").toInstant()));
+                });
+        return settled;
+    }
 
     @Override
     public Map<UUID, BigDecimal> amountsPaid(String sourceDocType, Collection<UUID> sourceDocIds) {
