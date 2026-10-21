@@ -5,6 +5,7 @@ import com.oakebase.accounting.api.view.AccountView;
 import com.oakebase.accounting.internal.domain.LedgerAccount;
 import com.oakebase.accounting.internal.permission.AccountingPermission;
 import com.oakebase.accounting.internal.persistence.JournalLineRepository;
+import com.oakebase.accounting.internal.persistence.PostingRuleRepository;
 import com.oakebase.accounting.internal.persistence.LedgerAccountRepository;
 import com.oakebase.accounting.internal.service.command.CreateAccountCommand;
 import com.oakebase.accounting.internal.service.command.UpdateAccountCommand;
@@ -49,17 +50,19 @@ public class AccountService {
     private final AuditLog audit;
     private final LedgerAccountRepository accounts;
     private final JournalLineRepository journalLines;
+    private final PostingRuleRepository postingRules;
     private final OrganizationQuery organizations;
 
     private final IdempotencyGuard idempotency;
 
     AccountService(LedgerAccountRepository accounts, JournalLineRepository journalLines,
-                   OrganizationQuery organizations, AuthorizationService authorization,
+                   PostingRuleRepository postingRules, OrganizationQuery organizations, AuthorizationService authorization,
                    AuditLog audit,
                    IdempotencyGuard idempotency) {
         this.idempotency = idempotency;
         this.accounts = accounts;
         this.journalLines = journalLines;
+        this.postingRules = postingRules;
         this.organizations = organizations;
         this.authorization = authorization;
         this.audit = audit;
@@ -139,16 +142,25 @@ public class AccountService {
     public AccountView update(UUID id, long expectedVersion, UpdateAccountCommand command) {
         LedgerAccount account = requireManageable(id);
         account.requireVersion(expectedVersion);
+        // Locked before the questions below: a posting rule being saved for this account holds it FOR SHARE until it commits,
+        // so we wait for it and then see it, instead of both passing their checks and meeting afterwards.
+        accounts.findByIdForUpdate(id);
 
         if (!Objects.equals(command.role(), account.getRole())) {
             requireRoleAvailable(account.getOrganizationId(), command.role());
             requireNoPostingsBeforeControlRole(account, command.role());
+            if (command.role() != null && command.role().isControl()) {
+                requireNoActiveRule(account, "given a control role");
+            }
         }
         if (!Objects.equals(command.parentId(), account.getParentId())) {
             requireValidParent(account.getOrganizationId(), command.parentId());
             requireNoCycle(id, command.parentId());
         }
 
+        if (!command.postable() && account.isPostable()) {
+            requireNoActiveRule(account, "made a heading");
+        }
         account.update(command.name(), command.parentId(), command.postable(), command.role());
         accounts.flush();
         return toView(account);
@@ -157,12 +169,14 @@ public class AccountService {
     @Transactional
     public AccountView archive(UUID id) {
         LedgerAccount account = requireManageable(id);
+        accounts.findByIdForUpdate(id);    // see update(): wait for a rule being saved for this account, then see it
         if (journalLines.existsByAccountId(id)) {
             throw DomainException.conflict(ACCOUNT_IN_USE,
                     "account " + account.getCode() + " has journal lines posted against it and "
                             + "cannot be archived",
                     Map.of("accountId", id.toString()));
         }
+        requireNoActiveRule(account, "archived");
         account.archive();
         accounts.flush();
         return toView(account);
@@ -230,6 +244,16 @@ public class AccountService {
             throw DomainException.conflict(ACCOUNT_ROLE_TAKEN,
                     "role " + role + " is already mapped to another account in this organization",
                     Map.of("role", role.name()));
+        }
+    }
+
+    /** An account an active posting rule sends postings to cannot stop being a destination: repoint or archive the rule first. */
+    private void requireNoActiveRule(LedgerAccount account, String what) {
+        if (postingRules.existsByAccountIdAndStatus(account.getId(), LifecycleStatus.ACTIVE)) {
+            throw DomainException.conflict(ACCOUNT_IN_USE,
+                    "account " + account.getCode() + " is the destination of an active posting rule and cannot be " + what
+                            + "; repoint or archive the rule first",
+                    Map.of("accountId", account.getId().toString()));
         }
     }
 

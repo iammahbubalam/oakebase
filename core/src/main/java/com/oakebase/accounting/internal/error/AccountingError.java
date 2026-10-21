@@ -33,7 +33,8 @@ public enum AccountingError implements ErrorCode {
     ACCOUNT_IN_USE("ACCOUNTING.ACCOUNT_IN_USE", Problem.CONFLICT,
             "The account has journal lines posted against it, so it cannot be archived or given a control role "
                     + "(receivable, payable, inventory, goods received not invoiced, tax): its past postings were made "
-                    + "by hand and would no longer match the sub-ledger."),
+                    + "by hand and would no longer match the sub-ledger. An account that an active posting rule sends "
+                    + "postings to cannot be archived or made a heading until the rule is repointed or archived."),
 
     FISCAL_YEAR_NOT_FOUND("ACCOUNTING.FISCAL_YEAR_NOT_FOUND", Problem.NOT_FOUND,
             "No fiscal year exists with that id, or it is outside your scope."),
@@ -66,6 +67,24 @@ public enum AccountingError implements ErrorCode {
     CONTROL_ADJUSTMENT_NEEDS_PARTY("ACCOUNTING.CONTROL_ADJUSTMENT_NEEDS_PARTY", Problem.UNPROCESSABLE,
             "A manual line on the receivables account must name a customer, and on the payables account a supplier, so "
                     + "that party's ledger stays whole. Add the customerId or supplierId."),
+    POSTING_RULE_NOT_FOUND("ACCOUNTING.POSTING_RULE_NOT_FOUND", Problem.NOT_FOUND,
+            "No posting rule with that id exists, or you may not see it."),
+    POSTING_RULE_DUPLICATE("ACCOUNTING.POSTING_RULE_DUPLICATE", Problem.CONFLICT,
+            "An active posting rule for this role already sets exactly these conditions, so nothing could say which applies. "
+                    + "Change that rule's account or archive it."),
+    POSTING_RULE_ACCOUNT_UNSUITABLE("ACCOUNTING.POSTING_RULE_ACCOUNT_UNSUITABLE", Problem.UNPROCESSABLE,
+            "The account cannot take this rule: it must belong to the organization, be active and postable, be of the type "
+                    + "the role needs (sales revenue to an income account, cash to an asset account, and so on) and not "
+                    + "be a system-only control account."),
+    POSTING_RULE_ROLE_NOT_RULEABLE("ACCOUNTING.POSTING_RULE_ROLE_NOT_RULEABLE", Problem.UNPROCESSABLE,
+            "Receivable, payable, inventory, goods-received-not-invoiced and tax roles keep their one account and take no "
+                    + "posting rules: their balance is the sum of a sub-ledger."),
+    POSTING_RULE_NEEDS_CONDITION("ACCOUNTING.POSTING_RULE_NEEDS_CONDITION", Problem.UNPROCESSABLE,
+            "A posting rule must name at least one condition (location, org unit, product category, payment method or "
+                    + "reason). A rule with none would be the default, which is the account mapped to the role."),
+    POSTING_RULE_ACCOUNT_UNUSABLE("ACCOUNTING.POSTING_RULE_ACCOUNT_UNUSABLE", Problem.CONFLICT,
+            "The posting rule that applies points at an account that has since been archived, made a heading or made "
+                    + "system-only. A rule is never skipped silently; repoint or archive the rule, then retry."),
     ACCOUNT_NOT_POSTABLE("ACCOUNTING.ACCOUNT_NOT_POSTABLE", Problem.UNPROCESSABLE,
             "A line names an account that is a heading or archived. Only postable, active accounts "
                     + "receive journal lines."),

@@ -45,6 +45,22 @@ public enum AccountRole {
             java.util.EnumSet.of(AR_CONTROL, AP_CONTROL, INVENTORY, GRNI, VAT_INPUT, VAT_OUTPUT);
 
     /**
+     * The kind of account this role must live on: a posting rule for a role is refused an account of any other type (core
+     * plan 43, X1), so "sales revenue" can never be redirected to a bank account. Matches the standard chart; a test
+     * compares them.
+     */
+    public AccountType expectedType() {
+        return switch (this) {
+            case AR_CONTROL, INVENTORY, VAT_INPUT, BANK, CASH, FIXED_ASSETS, ACCUM_DEPRECIATION -> AccountType.ASSET;
+            case AP_CONTROL, GRNI, VAT_OUTPUT, SHAREHOLDER_LOAN -> AccountType.LIABILITY;
+            case SHARE_CAPITAL, SHARE_PREMIUM, RETAINED_EARNINGS, CURRENT_YEAR_EARNINGS, DRAWINGS,
+                 OPENING_BALANCE_EQUITY -> AccountType.EQUITY;
+            case SALES_REVENUE, INVENTORY_GAIN -> AccountType.INCOME;
+            case COGS, INVENTORY_LOSS, DEPRECIATION_EXPENSE -> AccountType.EXPENSE;
+        };
+    }
+
+    /**
      * Whether an account with this role is a control account: one whose balance is the sum of a sub-ledger (receivables
      * and payables by party, stock by item, tax by invoice) and so may be posted to only by the flow that owns it
      * (core plan 43, X0). Such an account is {@link PostingRestriction#SYSTEM_ONLY}.

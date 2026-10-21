@@ -17,14 +17,14 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 254 | 14 |
+| 260 | 14 |
 
 ## ACCOUNTING
 
 | Code | Kind | Meaning |
 |---|---|---|
 | `ACCOUNTING.ACCOUNT_CODE_TAKEN` | conflict | Another account in this organization already uses this code. Codes are unique per organization and cannot be changed once set. |
-| `ACCOUNTING.ACCOUNT_IN_USE` | conflict | The account has journal lines posted against it, so it cannot be archived or given a control role (receivable, payable, inventory, goods received not invoiced, tax): its past postings were made by hand and would no longer match the sub-ledger. |
+| `ACCOUNTING.ACCOUNT_IN_USE` | conflict | The account has journal lines posted against it, so it cannot be archived or given a control role (receivable, payable, inventory, goods received not invoiced, tax): its past postings were made by hand and would no longer match the sub-ledger. An account that an active posting rule sends postings to cannot be archived or made a heading until the rule is repointed or archived. |
 | `ACCOUNTING.ACCOUNT_NOT_FOUND` | not_found | No account exists with that id, or it is outside your scope. |
 | `ACCOUNTING.ACCOUNT_NOT_POSTABLE` | unprocessable | A line names an account that is a heading or archived. Only postable, active accounts receive journal lines. |
 | `ACCOUNTING.ACCOUNT_ORGANIZATION_INACTIVE` | conflict | The organization does not exist or is archived. Both are reported the same way so the response cannot be used to probe for existence. |
@@ -55,6 +55,12 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.PERIOD_CLOSED` | unprocessable | The fiscal period that date falls in is closed. Reopen it or post into an open period. |
 | `ACCOUNTING.PERIOD_HAS_UNPOSTED_DOCUMENTS` | conflict | The fiscal period still has unposted documents in it and cannot be closed. (The check itself lands with purchasing/sales, which own the documents.) |
 | `ACCOUNTING.PERIOD_LOCK_TIMEOUT` | conflict | Another posting is holding this fiscal period locked. Retry shortly. |
+| `ACCOUNTING.POSTING_RULE_ACCOUNT_UNSUITABLE` | unprocessable | The account cannot take this rule: it must belong to the organization, be active and postable, be of the type the role needs (sales revenue to an income account, cash to an asset account, and so on) and not be a system-only control account. |
+| `ACCOUNTING.POSTING_RULE_ACCOUNT_UNUSABLE` | conflict | The posting rule that applies points at an account that has since been archived, made a heading or made system-only. A rule is never skipped silently; repoint or archive the rule, then retry. |
+| `ACCOUNTING.POSTING_RULE_DUPLICATE` | conflict | An active posting rule for this role already sets exactly these conditions, so nothing could say which applies. Change that rule's account or archive it. |
+| `ACCOUNTING.POSTING_RULE_NEEDS_CONDITION` | unprocessable | A posting rule must name at least one condition (location, org unit, product category, payment method or reason). A rule with none would be the default, which is the account mapped to the role. |
+| `ACCOUNTING.POSTING_RULE_NOT_FOUND` | not_found | No posting rule with that id exists, or you may not see it. |
+| `ACCOUNTING.POSTING_RULE_ROLE_NOT_RULEABLE` | unprocessable | Receivable, payable, inventory, goods-received-not-invoiced and tax roles keep their one account and take no posting rules: their balance is the sum of a sub-ledger. |
 
 ## CATALOG
 
