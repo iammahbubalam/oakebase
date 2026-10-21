@@ -2597,6 +2597,14 @@ Owner chose to audit every module, not only finance and analytics. **Study** `do
 
 **Audit round (`module-auditor`, sonnet).** 10 verified findings; the HIGH one was real and reproduced by the auditor end to end (a tax code naming the inventory account made a supplier invoice break stock value = ledger). Fixed in the engine, plus: role-on-used-account guard, `CONTROL_ADJUST` ordering and payable test, replay test, weak assertion, wrong error description, over-claiming comments, inventory / guide docs. Deferred with reasons: party existence (X3), other control accounts via tax-code pointers (X1). Details in `plans/43-finance-core-flexibility.md` under X0.
 
+### 2026-10-21 - Plan 43 slice X1a (the decision-table matcher, E4 core) built (uncommitted at the time of writing)
+
+**Built.** `shared.rule.DecisionTable<O>`: rows of equality conditions on named context fields -> an outcome, a missing field is a wildcard, the most specific matching row wins (number of conditions, ties broken by the table's fixed field precedence), an exact duplicate is refused, every match explains itself; pure Java, immutable. `findDuplicate` names the clashing rows so the owning module raises its own error (the boundary test allows one exception type, `DomainException`, which `shared` cannot reach - the first draft's own exception class failed `ModuleBoundaryTest.oneExceptionType`, correctly). **No behaviour change anywhere.** The X1 build design (steps X1a-X1d, the resolver contract, what is deferred) is written into `plans/43-finance-core-flexibility.md` under X1.
+
+**Deviations from architecture 04 E4, recorded:** equality + wildcard only (sets and ranges wait for a first user); an overlap is *resolved* by precedence rather than refused (as plan 43 X1 already said), only a true duplicate is refused; the matcher lives in a new `shared.rule` sub-package and `shared`'s package doc now says "value types and dependency-free pure logic".
+
+**Proof.** `DecisionTableTest` (17), including a brute-force oracle written differently from the implementation that agrees on 3 000 random tables x 8 contexts; 9 mutation checks caught. Full suite: 623 unit + 1 261 integration tests.
+
 ---
 
 ## Open questions
