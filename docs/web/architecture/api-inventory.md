@@ -284,7 +284,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/sales-orders/{id}` | `getSalesOrdersById` | 200 | `SalesOrderResponse` | SALES.READ (filters) | — | — |
 | GET | `/api/v1/sales-orders?organizationId*&locationId&orgUnitId&status&customerId&q&cursor&limit` | `getSalesOrders` | 200 | `CursorPageSalesOrderResponse` | signed in | — | — |
 
-### accounting — chart, fiscal calendar, journal, ledger reads (18)
+### accounting — chart, fiscal calendar, journal, ledger reads (25)
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
@@ -306,6 +306,13 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/ledger/trial-balance?organizationId*&fiscalYearId*&asOf` | `getLedgerTrialBalance` | 200 | `array of TrialBalanceRow` | ACCOUNTING.READ @ organization | — | — |
 | GET | `/api/v1/ledger/accounts/{accountId}/balance?asOf` | `getLedgerAccountsByAccountIdBalance` | 200 | `AccountBalanceView` | ACCOUNTING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/ledger/entries?organizationId*&sourceDocType*&sourceDocId*` | `getLedgerEntries` | 200 | `array of JournalEntryView` | ACCOUNTING.READ @ organization | — | — |
+| GET | `/api/v1/posting-rules?organizationId*&role&status&cursor&limit` | `getPostingRules` | 200 | `CursorPagePostingRuleView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/posting-rules/{id}` | `getPostingRulesById` | 200 | `PostingRuleView` | ACCOUNTING.READ (filters) @ organization | — | — |
+| POST | `/api/v1/posting-rules` | `postPostingRules` | 201 | `PostingRuleView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | optional | — |
+| PUT | `/api/v1/posting-rules/{id}` | `putPostingRulesById` | 200 | `PostingRuleView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | — | **required** |
+| POST | `/api/v1/posting-rules/{id}/archive` | `postPostingRulesByIdArchive` | 200 | `PostingRuleView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | — | — |
+| POST | `/api/v1/posting-rules/{id}/activate` | `postPostingRulesByIdActivate` | 200 | `PostingRuleView` | ACCOUNTING.MANAGE_ACCOUNTS @ organization | — | — |
+| GET | `/api/v1/posting/resolve?organizationId*&role*&locationId&orgUnitId&productCategoryId&paymentMethod&reasonCode` | `getPostingResolve` | 200 | `PostingResolutionView` | ACCOUNTING.READ @ organization | — | — |
 
 ### platform — audit log, signing keys (5)
 
