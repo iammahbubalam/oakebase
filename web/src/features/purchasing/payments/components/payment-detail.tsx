@@ -41,9 +41,13 @@ export function SupplierPaymentDetailView({
             />
             <DetailField
               label="Paid document type"
-              value={PAID_DOCUMENT_LABELS[payment.paidDocumentType] ?? payment.paidDocumentType}
+              value={
+                payment.paidDocumentType
+                  ? (PAID_DOCUMENT_LABELS[payment.paidDocumentType] ?? payment.paidDocumentType)
+                  : "—"
+              }
             />
-            <DetailField label="Paid document ID" value={payment.paidDocumentId} mono />
+            <DetailField label="Paid document ID" value={payment.paidDocumentId ?? "—"} mono />
             <DetailField
               label="Recorded at"
               value={<DateTimeText instant={payment.createdAt} timeZone={timeZone} />}

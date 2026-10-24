@@ -68,7 +68,9 @@ export function SupplierPaymentsTable({
                 </TableCell>
                 <TableCell>{row.paymentMethodLabel}</TableCell>
                 <TableCell className="text-muted-foreground">{row.reference ?? "—"}</TableCell>
-                <TableCell>{PAID_DOCUMENT_LABELS[row.paidDocumentType]}</TableCell>
+                <TableCell>
+                  {row.paidDocumentType ? PAID_DOCUMENT_LABELS[row.paidDocumentType] : "—"}
+                </TableCell>
                 <TableCell>
                   <DateTimeText instant={row.occurredAt} timeZone={timeZone} />
                 </TableCell>

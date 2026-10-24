@@ -5,7 +5,7 @@ import type { SupplierInvoice } from "../invoices/mappers";
 
 export type SupplierPayment = components["schemas"]["SupplierPaymentResponse"];
 export type PaymentMethod = SupplierPayment["paymentMethod"];
-export type PaidDocumentType = SupplierPayment["paidDocumentType"];
+export type PaidDocumentType = NonNullable<SupplierPayment["paidDocumentType"]>;
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   CASH: "Cash",
@@ -27,8 +27,9 @@ export type SupplierPaymentRow = {
   paymentMethod: PaymentMethod;
   paymentMethodLabel: string;
   reference: string | null;
-  paidDocumentType: PaidDocumentType;
-  paidDocumentId: string;
+  /** Null for an advance, or a payment that settled several bills (the API says so; the list shows a dash). */
+  paidDocumentType: PaidDocumentType | null;
+  paidDocumentId: string | null;
   occurredAt: string;
 };
 

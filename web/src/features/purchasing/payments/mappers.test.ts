@@ -22,9 +22,22 @@ const samplePayment: SupplierPayment = {
   createdAt: "2026-10-06T12:00:00Z",
   paidDocumentType: "SUPPLIER_INVOICE",
   paidDocumentId: "inv-1",
+  allocations: [],
+  unallocatedAmount: "0.0000",
 };
 
 describe("supplier payments mappers", () => {
+  it("maps a payment that settled no single document (an advance, or several bills) with a null paid document", () => {
+    const row = toSupplierPaymentRow({
+      ...samplePayment,
+      paidDocumentType: null,
+      paidDocumentId: null,
+      unallocatedAmount: "500.0000",
+    });
+    expect(row.paidDocumentType).toBeNull();
+    expect(row.paidDocumentId).toBeNull();
+  });
+
   it("maps SupplierPayment to SupplierPaymentRow", () => {
     const row = toSupplierPaymentRow(samplePayment);
     expect(row.id).toBe("pay-1");

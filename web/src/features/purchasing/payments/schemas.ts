@@ -103,5 +103,7 @@ export function toRecordSupplierPaymentRequest(
     memo: values.memo?.trim() || undefined,
     paidDocumentType: document.type,
     paidDocumentId: document.id,
+    // This form pays the one bill it was opened from; settling several, or recording an advance, is a screen of its own.
+    allocations: undefined,
   };
 }

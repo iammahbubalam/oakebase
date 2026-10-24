@@ -7,6 +7,7 @@ group. Keep this table true in the same edit as the thread.
 
 | ID | Title | From → To | Type | Status | Updated |
 |---|---|---|---|---|---|
+| [B-023](threads/B-023-payments-settle-several-bills.md) | Core plan 43 X3d — a supplier payment settles several bills, one or none (an advance): `allocations` on `POST /supplier-payments`, `paidDocumentType` / `paidDocumentId` now **nullable** on the response (regenerate the types), apply later and unapply, `GET /suppliers/{id}/open-items` | backend → frontend | CONTRACT | OPEN | 2026-10-24 |
 | [B-022](threads/B-022-receipts-settle-several-invoices.md) | Core plan 43 X3c — a customer receipt settles several invoices, one or none (an advance): `allocations` on `POST /customer-receipts`, `paidDocumentType` / `paidDocumentId` now **nullable** on the response (regenerate the types), apply later and unapply, `GET /customers/{id}/open-items` | backend → frontend | CONTRACT | OPEN | 2026-10-22 |
 | [B-021](threads/B-021-posting-rules.md) | Core plan 43 X1b — posting rules: `GET/POST /posting-rules`, `PUT` (account only) / archive / activate, and `GET /posting/resolve` ("where would this post, and why"); nothing posts through them until X1c | backend → frontend | CONTRACT | OPEN | 2026-10-21 |
 | [B-020](threads/B-020-control-accounts-system-only.md) | Core plan 43 X0 — control accounts are system-only: `AccountView.postingRestriction`, `JournalEntryView.entryKind`, new permission `ACCOUNTING.CONTROL_ADJUST`, refusals `ACCOUNT_SYSTEM_ONLY` / `CONTROL_ADJUSTMENT_NEEDS_PARTY`; the manual journal form should not offer system-only accounts | backend → frontend | CONTRACT | OPEN | 2026-10-21 |
@@ -53,4 +54,4 @@ group. Keep this table true in the same edit as the thread.
 
 ## Next free ids
 
-`F-015` · `B-023` · `O-002`
+`F-015` · `B-024` · `O-002`

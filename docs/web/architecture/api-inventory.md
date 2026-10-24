@@ -222,7 +222,7 @@ button is written in the feature's `policies.ts` after reading the service.
 | GET | `/api/v1/stock-transfers/{id}` | `getStockTransfersById` | 200 | `StockTransferView` | INVENTORY.READ | — | — |
 | GET | `/api/v1/stock-transfers?organizationId*&fromLocationId&toLocationId&status&q&cursor&limit` | `getStockTransfers` | 200 | `CursorPageStockTransferView` | signed in | — | — |
 
-### purchasing — PO → receipt → invoice → payment, direct purchase (20)
+### purchasing — PO → receipt → invoice → payment, direct purchase (23)
 
 | Method | Path (query, `*` required) | operationId | Status | Returns | Permission @ scope | Idempotency-Key | If-Match |
 |---|---|---|---|---|---|---|---|
@@ -242,7 +242,10 @@ button is written in the feature's `policies.ts` after reading the service.
 | POST | `/api/v1/supplier-invoices` | `postSupplierInvoices` | 201 | `SupplierInvoiceResponse` | PURCHASING.INVOICE @ organization | **required** | — |
 | GET | `/api/v1/supplier-invoices?organizationId*&supplierId&from&to&paymentStatus&q&cursor&limit` | `getSupplierInvoices` | 200 | `CursorPageSupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/supplier-invoices/{id}` | `getSupplierInvoicesById` | 200 | `SupplierInvoiceResponse` | PURCHASING.READ (filters) @ organization | — | — |
+| GET | `/api/v1/suppliers/{supplierId}/open-items?organizationId*&asOf` | `getSuppliersBySupplierIdOpenItems` | 200 | `SupplierOpenItemsResponse` | PURCHASING.READ @ organization | — | — |
 | POST | `/api/v1/supplier-payments` | `postSupplierPayments` | 201 | `SupplierPaymentResponse` | PURCHASING.PAY @ organization | **required** | — |
+| POST | `/api/v1/supplier-payments/{id}/allocations` | `postSupplierPaymentsByIdAllocations` | 201 | `SupplierPaymentResponse` | PURCHASING.PAY @ organization | **required** | — |
+| POST | `/api/v1/supplier-payments/{id}/allocations/{allocationId}/unapply` | `postSupplierPaymentsByIdAllocationsByAllocationIdUnapply` | 201 | `SupplierPaymentResponse` | PURCHASING.PAY @ organization | **required** | — |
 | GET | `/api/v1/supplier-payments?organizationId*&supplierId&from&to&q&cursor&limit` | `getSupplierPayments` | 200 | `CursorPageSupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/supplier-payments/{id}` | `getSupplierPaymentsById` | 200 | `SupplierPaymentResponse` | PURCHASING.READ (filters) @ organization | — | — |
 | GET | `/api/v1/suppliers/{supplierId}/statement?organizationId*&from&to` | `getSuppliersBySupplierIdStatement` | 200 | `array of SupplierStatementLineResponse` | PURCHASING.READ @ organization | — | — |
