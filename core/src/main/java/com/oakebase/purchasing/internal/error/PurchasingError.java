@@ -66,6 +66,14 @@ public enum PurchasingError implements ErrorCode {
                     + "an exclusive tax code, or record VAT via a manual adjusting entry."),
     SUPPLIER_PAYMENT_NOT_FOUND("PURCHASING.SUPPLIER_PAYMENT_NOT_FOUND", Problem.NOT_FOUND,
             "No supplier payment exists with that id, or it is outside your scope."),
+    PAYMENT_ALLOCATION_AMBIGUOUS("PURCHASING.PAYMENT_ALLOCATION_AMBIGUOUS", Problem.VALIDATION,
+            "A payment names the one document it pays (paidDocumentType and paidDocumentId, both) or a list of allocations, "
+                    + "not both and not half of the pair. Send neither to record money paid ahead of any bill."),
+    PAYMENT_ALLOCATIONS_EXCEED_AMOUNT("PURCHASING.PAYMENT_ALLOCATIONS_EXCEED_AMOUNT", Problem.UNPROCESSABLE,
+            "The allocations add up to more than the payment carries - or, applying a payment later, to more than it still has "
+                    + "unallocated. Nothing was matched."),
+    PAYMENT_ALLOCATION_NOT_FOUND("PURCHASING.PAYMENT_ALLOCATION_NOT_FOUND", Problem.NOT_FOUND,
+            "That payment has no such match in force - it never had one with that id, or it was already undone."),
     DIRECT_PURCHASE_NOT_FOUND("PURCHASING.DIRECT_PURCHASE_NOT_FOUND", Problem.NOT_FOUND,
             "No direct purchase exists with that id, or it is outside your scope."),
     PAID_DOCUMENT_NOT_FOUND("PURCHASING.PAID_DOCUMENT_NOT_FOUND", Problem.NOT_FOUND,

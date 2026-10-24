@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 270 | 14 |
+| 273 | 14 |
 
 ## ACCOUNTING
 
@@ -282,6 +282,9 @@ The `message` is written for a human reading a log and may change at any time.
 | `PURCHASING.LOCATION_NOT_FOUND` | not_found | No location with that id is visible to you. |
 | `PURCHASING.OVER_RECEIPT` | conflict | This receipt would take a line's total received quantity above what was ordered. |
 | `PURCHASING.PAID_DOCUMENT_NOT_FOUND` | not_found | No payable document of that type exists with that id for this supplier, or it is outside your scope. |
+| `PURCHASING.PAYMENT_ALLOCATIONS_EXCEED_AMOUNT` | unprocessable | The allocations add up to more than the payment carries - or, applying a payment later, to more than it still has unallocated. Nothing was matched. |
+| `PURCHASING.PAYMENT_ALLOCATION_AMBIGUOUS` | validation | A payment names the one document it pays (paidDocumentType and paidDocumentId, both) or a list of allocations, not both and not half of the pair. Send neither to record money paid ahead of any bill. |
+| `PURCHASING.PAYMENT_ALLOCATION_NOT_FOUND` | not_found | That payment has no such match in force - it never had one with that id, or it was already undone. |
 | `PURCHASING.PO_LINE_NOT_FOUND` | not_found | No line with that id exists on this purchase order. |
 | `PURCHASING.PRICE_INCLUSIVE_TAX_NOT_SUPPORTED` | conflict | A price-inclusive tax code cannot be posted correctly on a supplier invoice yet — use an exclusive tax code, or record VAT via a manual adjusting entry. |
 | `PURCHASING.PRODUCT_INACTIVE` | conflict | The product does not exist, is archived, or belongs to another organization. |
