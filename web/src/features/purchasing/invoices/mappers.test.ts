@@ -22,6 +22,7 @@ const sampleInvoice: SupplierInvoice = {
   createdAt: "2026-10-06T10:00:00Z",
   paymentStatus: "UNPAID",
   amountOutstanding: "1000.0000",
+  instalments: [],
   lines: [
     {
       id: "line-1",

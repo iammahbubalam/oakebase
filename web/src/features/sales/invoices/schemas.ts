@@ -161,6 +161,8 @@ export function toRecordSalesInvoiceRequest(
     customerId: delivery.customerId,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
+    // Falls due on the customer's own net days; choosing a payment term (instalments) is a screen of its own.
+    paymentTermId: undefined,
     lines: values.lines.flatMap((line, index) => {
       if (!billed(line)) return [];
       const price = formatDecimal(parseDecimal(line.unitPrice.trim(), MONEY_SCALE), MONEY_SCALE);

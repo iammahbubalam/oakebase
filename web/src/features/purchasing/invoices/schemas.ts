@@ -184,6 +184,8 @@ export function toRecordSupplierInvoiceRequest(
     supplierInvoiceNo: values.supplierInvoiceNo.trim(),
     invoiceDate: values.invoiceDate.trim(),
     dueDate: values.dueDate?.trim() || undefined,
+    // The invoice form takes a due date; paying by a payment term (instalments) is a screen of its own.
+    paymentTermId: undefined,
     occurredAt: fromLocalInput(values.occurredAt, timeZone ?? "UTC"),
     memo: values.memo?.trim() || undefined,
     lines: values.lines.flatMap((line) =>
