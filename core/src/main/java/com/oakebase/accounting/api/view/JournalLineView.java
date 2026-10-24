@@ -4,6 +4,7 @@ import com.oakebase.shared.Code;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,5 +30,7 @@ public record JournalLineView(
         Map<String, Object> dimensions,
         @Nullable String description,
         /* The posting rule that chose this line's account; null when the account mapped to the role was used (core plan 43, X1c). */
-        @Nullable UUID determinationRuleId) {
+        @Nullable UUID determinationRuleId,
+        /* When a receivable or payable line falls due (one line per instalment); null when nothing says (core plan 43, X3e). */
+        @Nullable LocalDate dueOn) {
 }

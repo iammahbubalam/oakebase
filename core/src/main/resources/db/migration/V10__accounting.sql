@@ -540,3 +540,76 @@ SELECT a.id, a.organization_id, a.party_type, a.party_id, a.control_account_id, 
 FROM accounting.allocation a
 WHERE a.kind = 'APPLY'
   AND NOT EXISTS (SELECT 1 FROM accounting.allocation u WHERE u.unapply_of_id = a.id);
+
+-- ---------------------------------------------------------------- payment terms
+--
+-- How an invoice or a bill falls due (core plan 43, X3e): one or more instalments, each a share of the total and a number of
+-- days after the document's date - "30 days net" is one line of 100% at 30; "50% now, 50% in 30 days" is two. A term is
+-- configuration: its lines never change after it is created (a different schedule is a different term), and a document does
+-- not store the term - the dates it chose are on its receivable / payable lines (journal_line.due_on).
+--
+-- The percents of a term add up to exactly 100 and its days strictly increase; both are checked here, at commit, as well as
+-- in the aggregate. Plain uuid for the organization (no foreign key, like every table of this module that names one).
+
+CREATE TABLE accounting.payment_term
+(
+    id              uuid PRIMARY KEY     DEFAULT uuidv7(),
+    organization_id uuid         NOT NULL,
+    code            varchar(20)  NOT NULL,
+    name            varchar(100) NOT NULL,
+    status          varchar(20)  NOT NULL DEFAULT 'ACTIVE',
+
+    created_at      timestamptz  NOT NULL DEFAULT now(),
+    created_by      uuid,
+    updated_at      timestamptz  NOT NULL DEFAULT now(),
+    updated_by      uuid,
+    version         bigint       NOT NULL DEFAULT 0,
+
+    CONSTRAINT payment_term_code_unique UNIQUE (organization_id, code),
+    CONSTRAINT payment_term_status_valid CHECK (status IN ('ACTIVE', 'ARCHIVED'))
+);
+
+CREATE TABLE accounting.payment_term_line
+(
+    payment_term_id uuid          NOT NULL REFERENCES accounting.payment_term (id),
+    line_no         integer       NOT NULL,
+    percent         numeric(7, 4) NOT NULL,
+    days            integer       NOT NULL,
+
+    PRIMARY KEY (payment_term_id, line_no),
+    CONSTRAINT payment_term_line_no_valid CHECK (line_no BETWEEN 0 AND 11),
+    CONSTRAINT payment_term_line_percent_valid CHECK (percent > 0 AND percent <= 100),
+    CONSTRAINT payment_term_line_days_valid CHECK (days BETWEEN 0 AND 3650)
+);
+
+CREATE TRIGGER payment_term_line_immutable BEFORE UPDATE OR DELETE ON accounting.payment_term_line
+    FOR EACH ROW EXECUTE FUNCTION platform.forbid_mutation();
+
+CREATE FUNCTION accounting.assert_payment_term_sound() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+DECLARE
+    total   numeric(9, 4);
+    lines   integer;
+    ordered boolean;
+BEGIN
+    SELECT COALESCE(SUM(percent), 0), COUNT(*) INTO total, lines
+    FROM accounting.payment_term_line WHERE payment_term_id = NEW.payment_term_id;
+    IF total <> 100 THEN
+        RAISE EXCEPTION 'payment term %: the percents add up to %, not 100', NEW.payment_term_id, total;
+    END IF;
+    SELECT COALESCE(bool_and(days > prev_days), true) INTO ordered FROM (
+        SELECT days, lag(days) OVER (ORDER BY line_no) AS prev_days
+        FROM accounting.payment_term_line WHERE payment_term_id = NEW.payment_term_id) t
+    WHERE prev_days IS NOT NULL;
+    IF NOT ordered THEN
+        RAISE EXCEPTION 'payment term %: the days of its lines must strictly increase', NEW.payment_term_id;
+    END IF;
+    RETURN NULL;
+END
+$$;
+
+CREATE CONSTRAINT TRIGGER payment_term_sound
+    AFTER INSERT ON accounting.payment_term_line
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION accounting.assert_payment_term_sound();

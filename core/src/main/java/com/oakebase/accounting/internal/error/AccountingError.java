@@ -128,6 +128,18 @@ public enum AccountingError implements ErrorCode {
     JOURNAL_LINE_PARTNER_AMBIGUOUS("ACCOUNTING.JOURNAL_LINE_PARTNER_AMBIGUOUS", Problem.VALIDATION,
             "A line is tagged with both a customer and a supplier. A line is AR, or AP, or "
                     + "neither."),
+    JOURNAL_LINE_DUE_NEEDS_PARTY("ACCOUNTING.JOURNAL_LINE_DUE_NEEDS_PARTY", Problem.UNPROCESSABLE,
+            "A due date belongs to a receivable or payable line, the one that names a customer or a supplier. Leave it off any "
+                    + "other line."),
+    PAYMENT_TERM_NOT_FOUND("ACCOUNTING.PAYMENT_TERM_NOT_FOUND", Problem.NOT_FOUND,
+            "No payment term exists with that id, or it is outside your scope."),
+    PAYMENT_TERM_ARCHIVED("ACCOUNTING.PAYMENT_TERM_ARCHIVED", Problem.CONFLICT,
+            "That payment term is archived and cannot be used on a new document. Use an active term, or none."),
+    PAYMENT_TERM_INVALID("ACCOUNTING.PAYMENT_TERM_INVALID", Problem.UNPROCESSABLE,
+            "A payment term has between 1 and 12 instalments; each is a percent above zero and at most 100 and a number of days "
+                    + "from 0 to 3650; the days strictly increase and the percents add up to exactly 100."),
+    PAYMENT_TERM_CODE_TAKEN("ACCOUNTING.PAYMENT_TERM_CODE_TAKEN", Problem.CONFLICT,
+            "Another payment term of this organization already has that code."),
     ENTRY_NOT_FOUND("ACCOUNTING.ENTRY_NOT_FOUND", Problem.NOT_FOUND,
             "No journal entry exists with that id, or it is outside your scope."),
     ALREADY_REVERSED("ACCOUNTING.ALREADY_REVERSED", Problem.CONFLICT,

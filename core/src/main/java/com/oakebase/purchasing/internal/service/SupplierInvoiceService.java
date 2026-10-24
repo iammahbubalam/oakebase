@@ -3,6 +3,9 @@ package com.oakebase.purchasing.internal.service;
 import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.query.LedgerQuery;
+import com.oakebase.accounting.api.query.PaymentTermQuery;
+import com.oakebase.accounting.api.view.InstalmentView;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.catalog.api.query.TaxCodeQuery;
@@ -55,6 +58,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.oakebase.purchasing.internal.error.PurchasingError.DUE_DATE_AND_TERM_AMBIGUOUS;
 import static com.oakebase.purchasing.internal.error.PurchasingError.DUE_DATE_UNRESOLVABLE;
 import static com.oakebase.purchasing.internal.error.PurchasingError.DUPLICATE_SUPPLIER_INVOICE_NO;
 import static com.oakebase.purchasing.internal.error.PurchasingError.GRN_LINE_NOT_FOUND;
@@ -98,6 +102,8 @@ public class SupplierInvoiceService {
     private final IdempotencyGuard idempotency;
     private final PurchasingMetrics metrics;
     private final PurchasingLabels labels;
+    private final PaymentTermQuery paymentTerms;
+    private final LedgerQuery ledger;
     private final JdbcTemplate jdbc;
 
     SupplierInvoiceService(SupplierInvoiceRepository invoices, SupplierInvoiceLineRepository invoiceLines,
@@ -107,7 +113,9 @@ public class SupplierInvoiceService {
                           PostingService posting, SequenceService sequences,
                           AuthorizationService authorization, AuditLog audit,
                           IdempotencyGuard idempotency, PurchasingMetrics metrics,
-                       PurchasingLabels labels, JdbcTemplate jdbc) {
+                       PurchasingLabels labels, JdbcTemplate jdbc, PaymentTermQuery paymentTerms, LedgerQuery ledger) {
+        this.paymentTerms = paymentTerms;
+        this.ledger = ledger;
         this.labels = labels;
         this.jdbc = jdbc;
         this.invoices = invoices;
@@ -143,7 +151,14 @@ public class SupplierInvoiceService {
                 .orElseThrow(() -> new IllegalStateException(
                         "supplier " + command.supplierId() + " vanished between validate and load"));
 
-        LocalDate dueDate = resolveDueDate(command, supplier);
+        if (command.paymentTermId() != null && command.dueDate() != null) {
+            throw new DomainException(DUE_DATE_AND_TERM_AMBIGUOUS,
+                    "name the due date or a payment term, not both");
+        }
+        // A term fixes the dates of its own instalments; the invoice's one recorded due date is then the last of them.
+        LocalDate dueDate = command.paymentTermId() != null
+                ? paymentTerms.lastDueOn(command.organizationId(), command.paymentTermId(), command.invoiceDate())
+                : resolveDueDate(command, supplier);
         boolean vatEligible = supplier.bin() != null && !supplier.bin().isBlank();
 
         // Every referenced GRN line is locked exactly once, in id order — sorted so two concurrent
@@ -248,7 +263,7 @@ public class SupplierInvoiceService {
             throw e;
         }
 
-        postSupplierInvoiceJournalEntry(saved);
+        postSupplierInvoiceJournalEntry(saved, command.paymentTermId());
         metrics.documentPosted("supplier_invoice");
         return toResponse(saved);
     }
@@ -323,7 +338,7 @@ public class SupplierInvoiceService {
      *  line's tax code maps to (rarely more than one, but never assumed to be exactly one — a
      *  reduced-rate and a standard-rate tax code are free to route to different accounts) / Cr AP
      *  Control, tagged with the supplier (spec §9.5/§9.6). */
-    private void postSupplierInvoiceJournalEntry(SupplierInvoice invoice) {
+    private void postSupplierInvoiceJournalEntry(SupplierInvoice invoice, UUID paymentTermId) {
         UUID grniAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.GRNI);
         UUID apAccount = requiredAccounts.require(invoice.getOrganizationId(), AccountRole.AP_CONTROL);
 
@@ -348,8 +363,16 @@ public class SupplierInvoiceService {
             lines.add(new JournalLineCommand(entry.getKey(), entry.getValue(), BigDecimal.ZERO, null,
                     null, null, null, "VAT input — supplier invoice " + invoice.getInvoiceNo()));
         }
-        lines.add(new JournalLineCommand(apAccount, BigDecimal.ZERO, grossTotal, null,
-                invoice.getSupplierId(), null, null, "Supplier invoice " + invoice.getInvoiceNo()));
+        // The payable: one line falling due on the invoice's due date, or one per instalment of its payment term - in due
+        // order, so a payment settles the earliest first (the engine matches in line order).
+        List<InstalmentView> instalments = paymentTermId == null
+                ? List.of(new InstalmentView(invoice.getDueDate(), grossTotal))
+                : paymentTerms.schedule(invoice.getOrganizationId(), paymentTermId, grossTotal, invoice.getInvoiceDate());
+        for (InstalmentView instalment : instalments) {
+            lines.add(new JournalLineCommand(apAccount, BigDecimal.ZERO, instalment.amount(), null,
+                    invoice.getSupplierId(), null, null, "Supplier invoice " + invoice.getInvoiceNo())
+                    .fallingDueOn(instalment.dueOn()));
+        }
 
         posting.post(new JournalCommand(invoice.getOrganizationId(), null, null,
                 invoice.getOccurredAt(), SourceDocType.SUPPLIER_INVOICE, invoice.getId(),
@@ -396,6 +419,8 @@ public class SupplierInvoiceService {
         page.forEach(invoice -> request.supplier(invoice.getSupplierId()));
         productByReceiptLine.values().forEach(request::product);
         PurchasingLabels.Labels names = request.resolve();
+        Map<UUID, List<InstalmentView>> instalments = ledger.instalments(SourceDocType.SUPPLIER_INVOICE,
+                page.stream().map(SupplierInvoice::getId).toList());
 
         return page.stream().map(invoice -> {
             SupplierSummary supplier = names.supplier(invoice.getSupplierId());
@@ -411,7 +436,8 @@ public class SupplierInvoiceService {
                     invoice.getSupplierId(),
                     supplier.code(), supplier.name(), invoice.getInvoiceNo(), invoice.getSupplierInvoiceNo(),
                     invoice.getInvoiceDate(), invoice.getDueDate(), invoice.getOccurredAt(), invoice.getMemo(),
-                    invoice.getCreatedAt(), invoice.getCreatedBy(), summary.status(), summary.amountOutstanding(), lines);
+                    invoice.getCreatedAt(), invoice.getCreatedBy(), summary.status(), summary.amountOutstanding(), lines,
+                    instalments.getOrDefault(invoice.getId(), List.of()));
         }).toList();
     }
 }

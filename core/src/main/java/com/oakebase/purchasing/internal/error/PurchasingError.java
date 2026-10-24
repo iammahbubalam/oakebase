@@ -52,6 +52,8 @@ public enum PurchasingError implements ErrorCode {
                     + "document (a goods receipt reversal, or a manual adjusting entry), not this."),
     DUPLICATE_SUPPLIER_INVOICE_NO("PURCHASING.DUPLICATE_SUPPLIER_INVOICE_NO", Problem.CONFLICT,
             "This supplier already has an invoice recorded under that supplier invoice number."),
+    DUE_DATE_AND_TERM_AMBIGUOUS("PURCHASING.DUE_DATE_AND_TERM_AMBIGUOUS", Problem.VALIDATION,
+            "An invoice names its due date or a payment term, not both: a term sets the dates of its own instalments."),
     DUE_DATE_UNRESOLVABLE("PURCHASING.DUE_DATE_UNRESOLVABLE", Problem.VALIDATION,
             "No due date was given and this supplier has no payment terms configured to derive one "
                     + "from — supply a due date explicitly."),

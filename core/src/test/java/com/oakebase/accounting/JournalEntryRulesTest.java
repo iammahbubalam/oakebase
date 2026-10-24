@@ -233,4 +233,31 @@ class JournalEntryRulesTest {
                 .extracting(e -> ((DomainException) e).errorCode())
                 .isEqualTo(AccountingError.PERIOD_CLOSED);
     }
+
+    @Test
+    @DisplayName("a receivable or payable line can fall due on a day; the day is kept on the line, and a reversal's mirror carries none")
+    void dueDateOnAPartyLine() {
+        LocalDate due = LocalDate.of(2026, 10, 10);
+        UUID customer = UUID.randomUUID();
+        PostingLine receivable = new PostingLine(account("1200"), bd("100"), null, customer, null, null, null, null, null, null,
+                null, due);
+
+        JournalEntry entry = post(List.of(receivable, line(account("4000"), null, "100")));
+
+        assertThat(entry.getLines().get(0).getDueOn()).isEqualTo(due);
+        assertThat(entry.getLines().get(1).getDueOn()).isNull();
+        JournalEntry mirror = entry.reverse(openPeriod(), WHEN, "JE-2", ACTOR);
+        assertThat(mirror.getLines()).extracting(line -> line.getDueOn()).containsOnlyNulls();
+    }
+
+    @Test
+    @DisplayName("a due date on a line that names no customer or supplier is refused")
+    void dueDateNeedsAParty() {
+        PostingLine plain = new PostingLine(account("1000"), bd("100"), null, null, null, null, null, null, null, null,
+                null, LocalDate.of(2026, 10, 10));
+
+        assertThatThrownBy(() -> post(List.of(plain, line(account("4000"), null, "100"))))
+                .extracting(e -> ((DomainException) e).errorCode())
+                .isEqualTo(AccountingError.JOURNAL_LINE_DUE_NEEDS_PARTY);
+    }
 }

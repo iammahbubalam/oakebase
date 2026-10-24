@@ -267,7 +267,7 @@ public class PostingServiceImpl implements PostingService {
                         requireAccount(byId, line.accountId(), organizationId),
                         line.debit(), line.credit(), line.customerId(), line.supplierId(),
                         line.projectId(), tags.locationId(), tags.orgUnitId(), line.dimensions(),
-                        line.description(), line.determinationRuleId()))
+                        line.description(), line.determinationRuleId(), line.dueOn()))
                 .toList();
     }
 

@@ -12,6 +12,7 @@ import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -77,13 +78,17 @@ public class JournalLine {
     @Column(name = "determination_rule_id", updatable = false)
     private UUID determinationRuleId;
 
+    /** When a receivable or payable line falls due - one line per instalment (core plan 43, X3e); null when nothing says. */
+    @Column(name = "due_on", updatable = false)
+    private LocalDate dueOn;
+
     protected JournalLine() {
     }
 
     JournalLine(JournalEntry entry, int lineNo, UUID accountId, BigDecimal debit, BigDecimal credit,
                 String currencyCode, UUID customerId, UUID supplierId, UUID projectId,
                 UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description,
-                UUID determinationRuleId) {
+                UUID determinationRuleId, LocalDate dueOn) {
         this.entry = entry;
         this.lineNo = (short) lineNo;
         this.accountId = accountId;
@@ -98,10 +103,15 @@ public class JournalLine {
         this.dimensions = dimensions;
         this.description = description;
         this.determinationRuleId = determinationRuleId;
+        this.dueOn = dueOn;
     }
 
     public UUID getId() {
         return id;
+    }
+
+    public LocalDate getDueOn() {
+        return dueOn;
     }
 
     public short getLineNo() {

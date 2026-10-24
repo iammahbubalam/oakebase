@@ -1,6 +1,7 @@
 package com.oakebase.accounting.api.query;
 
 import com.oakebase.accounting.api.view.AllocationView;
+import com.oakebase.accounting.api.view.InstalmentView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.SettledDocumentView;
@@ -72,4 +73,11 @@ public interface LedgerQuery {
      * runs none.
      */
     Map<UUID, List<SettledDocumentView>> settlements(String paymentSourceDocType, Collection<UUID> paymentDocIds);
+
+    /**
+     * For each document, the days its receivable or payable fell due and how much of its total falls on each (core plan 43,
+     * X3e) - read from the due dates on the document's ledger lines, oldest first, same-day lines added up. A document whose
+     * lines carry no due date is absent. One query for the whole collection; an empty collection runs none.
+     */
+    Map<UUID, List<InstalmentView>> instalments(String sourceDocType, Collection<UUID> sourceDocIds);
 }

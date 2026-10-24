@@ -82,6 +82,12 @@ class SalesValidation {
         return locations.findById(locationId).map(LocationView::effectiveOrgUnitId).orElse(null);
     }
 
+    /** The customer's own net days, or {@code null} - the due date of an invoice that names no payment term (core plan 43, X3e). */
+    @org.jspecify.annotations.Nullable
+    Integer paymentTermsDaysOf(UUID customerId) {
+        return customers.findById(customerId).map(com.oakebase.customer.api.view.CustomerView::paymentTermsDays).orElse(null);
+    }
+
     void requireActiveCustomerInOrg(UUID customerId, UUID organizationId) {
         boolean ok = customers.existsAndActive(customerId)
                 && customers.organizationOf(customerId).map(organizationId::equals).orElse(false);

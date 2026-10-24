@@ -19,6 +19,7 @@ import org.hibernate.annotations.UuidGenerator;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,7 @@ import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_NOT
 import static com.oakebase.accounting.internal.error.AccountingError.ACCOUNT_ORGANIZATION_MISMATCH;
 import static com.oakebase.accounting.internal.error.AccountingError.CANNOT_REVERSE_A_REVERSAL;
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_LINE_DEBIT_XOR_CREDIT;
+import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_LINE_DUE_NEEDS_PARTY;
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_LINE_PARTNER_AMBIGUOUS;
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_NOT_BALANCED;
 import static com.oakebase.accounting.internal.error.AccountingError.JOURNAL_TOO_FEW_LINES;
@@ -144,13 +146,14 @@ public class JournalEntry {
             BigDecimal credit = scale(line.credit());
             validateAmounts(lineNo, debit, credit);
             validatePartner(lineNo, line.customerId(), line.supplierId());
+            validateDue(lineNo, line.dueOn(), line.customerId(), line.supplierId());
             requirePostableInOrg(organizationId, line.account());
             line.account().requirePostableFrom(sourceDocType);
 
             entry.lines.add(new JournalLine(entry, lineNo, line.account().getId(), debit, credit,
                     "BDT", line.customerId(), line.supplierId(), line.projectId(),
                     line.locationId(), line.orgUnitId(), line.dimensions() == null ? Map.of() : line.dimensions(),
-                    line.description(), line.determinationRuleId()));
+                    line.description(), line.determinationRuleId(), line.dueOn()));
             totalDebit = totalDebit.add(debit);
             totalCredit = totalCredit.add(credit);
             lineNo++;
@@ -186,7 +189,7 @@ public class JournalEntry {
             mirror.lines.add(new JournalLine(mirror, lineNo++, line.getAccountId(),
                     line.getCredit(), line.getDebit(), line.getCurrencyCode(), line.getCustomerId(),
                     line.getSupplierId(), line.getProjectId(), line.getLocationId(), line.getOrgUnitId(),
-                    line.getDimensions(), line.getDescription(), line.getDeterminationRuleId()));
+                    line.getDimensions(), line.getDescription(), line.getDeterminationRuleId(), null));
         }
         return mirror;
     }
@@ -196,6 +199,14 @@ public class JournalEntry {
                 || (debit.signum() == 0) == (credit.signum() == 0)) {
             throw new DomainException(JOURNAL_LINE_DEBIT_XOR_CREDIT,
                     "line " + lineNo + " must carry a debit or a credit, not both and not neither");
+        }
+    }
+
+    /** A due date belongs to a receivable or payable line - the one that names a party (core plan 43, X3e). */
+    private static void validateDue(int lineNo, LocalDate dueOn, UUID customerId, UUID supplierId) {
+        if (dueOn != null && customerId == null && supplierId == null) {
+            throw new DomainException(JOURNAL_LINE_DUE_NEEDS_PARTY,
+                    "line " + lineNo + " has a due date but names no customer or supplier");
         }
     }
 

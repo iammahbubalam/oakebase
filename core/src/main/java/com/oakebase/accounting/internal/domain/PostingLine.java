@@ -1,6 +1,7 @@
 package com.oakebase.accounting.internal.domain;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 
@@ -21,10 +22,18 @@ public record PostingLine(
         UUID orgUnitId,
         Map<String, Object> dimensions,
         String description,
-        UUID determinationRuleId) {
+        UUID determinationRuleId,
+        LocalDate dueOn) {
+
+    public PostingLine(LedgerAccount account, BigDecimal debit, BigDecimal credit, UUID customerId, UUID supplierId,
+                       UUID projectId, UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description,
+                       UUID determinationRuleId) {
+        this(account, debit, credit, customerId, supplierId, projectId, locationId, orgUnitId, dimensions, description,
+                determinationRuleId, null);
+    }
 
     public PostingLine(LedgerAccount account, BigDecimal debit, BigDecimal credit, UUID customerId, UUID supplierId,
                        UUID projectId, UUID locationId, UUID orgUnitId, Map<String, Object> dimensions, String description) {
-        this(account, debit, credit, customerId, supplierId, projectId, locationId, orgUnitId, dimensions, description, null);
+        this(account, debit, credit, customerId, supplierId, projectId, locationId, orgUnitId, dimensions, description, null, null);
     }
 }

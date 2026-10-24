@@ -8,6 +8,7 @@ import com.oakebase.accounting.api.type.NormalBalance;
 import com.oakebase.accounting.api.type.SourceDocType;
 import com.oakebase.accounting.api.view.AllocationView;
 import com.oakebase.accounting.api.view.CustomerStatementLine;
+import com.oakebase.accounting.api.view.InstalmentView;
 import com.oakebase.accounting.api.view.JournalEntryView;
 import com.oakebase.accounting.api.view.PaidDocumentView;
 import com.oakebase.accounting.api.view.SettledDocumentView;
@@ -421,6 +422,31 @@ public class LedgerQueryImpl implements LedgerQuery, CustomerExposureQuery, Supp
             ) t
             ORDER BY t.allocated_at DESC, t.id DESC
             """;
+
+    /** The due dates of a document's own ledger lines, same-day lines added up. */
+    private static final String INSTALMENTS_SQL = """
+            SELECT e.source_doc_id, l.due_on, SUM(l.debit + l.credit) AS amount
+            FROM accounting.journal_entry e
+            JOIN accounting.journal_line l ON l.journal_entry_id = e.id
+            WHERE e.source_doc_type = :type AND e.source_doc_id IN (:ids) AND l.due_on IS NOT NULL AND e.reversal_of_id IS NULL
+            GROUP BY e.source_doc_id, l.due_on
+            ORDER BY e.source_doc_id, l.due_on
+            """;
+
+    @Override
+    public Map<UUID, List<InstalmentView>> instalments(String sourceDocType, Collection<UUID> sourceDocIds) {
+        if (sourceDocIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<InstalmentView>> out = new HashMap<>();
+        new NamedParameterJdbcTemplate(jdbc).query(INSTALMENTS_SQL,
+                Map.of("type", sourceDocType, "ids", Set.copyOf(sourceDocIds)),
+                rs -> {
+                    out.computeIfAbsent(rs.getObject("source_doc_id", UUID.class), _ -> new ArrayList<>())
+                            .add(new InstalmentView(rs.getObject("due_on", java.time.LocalDate.class), rs.getBigDecimal("amount")));
+                });
+        return out;
+    }
 
     /** Every match in force on the payment documents' lines, either side - the bill is the entry on the other end. */
     private static final String SETTLEMENTS_SQL = """

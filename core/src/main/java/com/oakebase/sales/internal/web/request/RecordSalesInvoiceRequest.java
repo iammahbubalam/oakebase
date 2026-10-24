@@ -17,7 +17,9 @@ public record RecordSalesInvoiceRequest(
         @NotNull UUID customerId,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) List<@Valid SalesInvoiceLineItemRequest> lines) {
+        @NotEmpty @Size(max = DocumentLimits.MAX_LINES) List<@Valid SalesInvoiceLineItemRequest> lines,
+        /* How the invoice falls due: an active payment term of this organization. Omit to use the customer's own net days, or no due date. */
+        UUID paymentTermId) {
 
     public RecordSalesInvoiceCommand toCommand() {
         List<SalesInvoiceLineCommand> lineCommands = lines.stream()
@@ -25,6 +27,6 @@ public record RecordSalesInvoiceRequest(
                         line.unitPrice()))
                 .toList();
         return new RecordSalesInvoiceCommand(organizationId, locationId, customerId, occurredAt, memo,
-                lineCommands);
+                lineCommands, paymentTermId);
     }
 }

@@ -13,7 +13,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** @param dueDate omit to derive it from the supplier's own payment terms. */
+/**
+ * @param dueDate       omit to derive it from the supplier's own payment terms
+ * @param paymentTermId optional: an active payment term of this organization, to split the invoice into instalments; not together
+ *                      with {@code dueDate}
+ */
 public record RecordSupplierInvoiceRequest(
         @NotNull UUID organizationId,
         @NotNull UUID supplierId,
@@ -22,7 +26,8 @@ public record RecordSupplierInvoiceRequest(
         LocalDate dueDate,
         @NotNull Instant occurredAt,
         @Size(max = 500) String memo,
-        @NotEmpty List<@Valid SupplierInvoiceLineItemRequest> lines) {
+        @NotEmpty List<@Valid SupplierInvoiceLineItemRequest> lines,
+        UUID paymentTermId) {
 
     public RecordSupplierInvoiceCommand toCommand() {
         List<SupplierInvoiceLineCommand> lineCommands = lines.stream()
@@ -30,6 +35,6 @@ public record RecordSupplierInvoiceRequest(
                         line.quantity(), line.unitCost(), line.taxCodeId()))
                 .toList();
         return new RecordSupplierInvoiceCommand(organizationId, supplierId,
-                supplierInvoiceNo, invoiceDate, dueDate, occurredAt, memo, lineCommands);
+                supplierInvoiceNo, invoiceDate, dueDate, occurredAt, memo, lineCommands, paymentTermId);
     }
 }

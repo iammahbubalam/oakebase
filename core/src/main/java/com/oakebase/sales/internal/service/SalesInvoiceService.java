@@ -3,6 +3,9 @@ package com.oakebase.sales.internal.service;
 import com.oakebase.accounting.api.command.JournalCommand;
 import com.oakebase.accounting.api.command.JournalLineCommand;
 import com.oakebase.accounting.api.command.PostingService;
+import com.oakebase.accounting.api.query.LedgerQuery;
+import com.oakebase.accounting.api.query.PaymentTermQuery;
+import com.oakebase.accounting.api.view.InstalmentView;
 import com.oakebase.accounting.api.type.AccountRole;
 import com.oakebase.accounting.api.type.PostingContext;
 import com.oakebase.accounting.api.type.SourceDocType;
@@ -10,6 +13,7 @@ import com.oakebase.catalog.api.view.ProductSummary;
 import com.oakebase.customer.api.view.CustomerSummary;
 import com.oakebase.sales.api.type.PaymentStatus;
 import com.oakebase.organization.api.view.LocationView;
+import com.oakebase.organization.api.query.OrganizationQuery;
 import com.oakebase.platform.api.audit.AuditLog;
 import com.oakebase.platform.api.error.DomainException;
 import com.oakebase.platform.api.idempotency.IdempotencyGuard;
@@ -44,6 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -94,6 +99,9 @@ public class SalesInvoiceService {
     private final SalesLabels labels;
     private final JdbcTemplate jdbc;
     private final SalesListPlaces places;
+    private final PaymentTermQuery paymentTerms;
+    private final OrganizationQuery organizations;
+    private final LedgerQuery ledger;
 
     SalesInvoiceService(SalesInvoiceRepository invoices, SalesInvoiceLineRepository invoiceLines,
                        DeliveryRepository deliveries, DeliveryLineRepository deliveryLines,
@@ -101,7 +109,11 @@ public class SalesInvoiceService {
                        SalesPaymentStatusReader paymentStatusReader, PostingService posting,
                        SequenceService sequences, AuthorizationService authorization, AuditLog audit,
                        IdempotencyGuard idempotency, SalesMetrics metrics, SalesLabels labels,
-                       JdbcTemplate jdbc, SalesListPlaces places) {
+                       JdbcTemplate jdbc, SalesListPlaces places, PaymentTermQuery paymentTerms,
+                       OrganizationQuery organizations, LedgerQuery ledger) {
+        this.paymentTerms = paymentTerms;
+        this.organizations = organizations;
+        this.ledger = ledger;
         this.places = places;
         this.labels = labels;
         this.jdbc = jdbc;
@@ -227,7 +239,7 @@ public class SalesInvoiceService {
                 authorization.current().id(), specs);
         SalesInvoice saved = invoices.saveAndFlush(invoice);
 
-        postSalesInvoiceJournalEntry(saved, lockedLines);
+        postSalesInvoiceJournalEntry(saved, lockedLines, command.paymentTermId());
         metrics.documentPosted("sales_invoice");
         return saved;
     }
@@ -324,7 +336,7 @@ public class SalesInvoiceService {
      *  as posting would (see {@code DeliveryService.postCogsJournalEntry}). Such an invoice has no
      *  AR entry, so it reads as {@code PAID} ({@code SalesPaymentStatusReader}) and cannot be
      *  named by a receipt ({@code SALES.PAID_DOCUMENT_NOT_PAYABLE}). */
-    private void postSalesInvoiceJournalEntry(SalesInvoice invoice, Map<UUID, DeliveryLine> lockedLines) {
+    private void postSalesInvoiceJournalEntry(SalesInvoice invoice, Map<UUID, DeliveryLine> lockedLines, UUID paymentTermId) {
         if (invoice.isFree()) {
             posting.requireOpenPeriod(invoice.getOrganizationId(), invoice.getOccurredAt());
             return;
@@ -334,8 +346,12 @@ public class SalesInvoiceService {
         String description = "Sales invoice " + invoice.getInvoiceNo();
 
         List<JournalLineCommand> lines = new ArrayList<>();
-        lines.add(new JournalLineCommand(arAccount, total, BigDecimal.ZERO, invoice.getCustomerId(),
-                null, null, null, description));
+        // The receivable: one line, or one per instalment when the invoice is to be paid in parts - each with its due date, in
+        // due order, so a payment settles the earliest instalment first (the engine matches in line order).
+        for (InstalmentView instalment : instalmentsOf(invoice, total, paymentTermId)) {
+            lines.add(new JournalLineCommand(arAccount, instalment.amount(), BigDecimal.ZERO, invoice.getCustomerId(),
+                    null, null, null, description).fallingDueOn(instalment.dueOn()));
+        }
         // Revenue by the account the organization's posting rules choose for each billed product's category; with no rule
         // one line for the whole amount, as always. The receivable is a control account and stays one line.
         // The delivery lines were locked and read when the invoice was recorded; their products are not read again.
@@ -350,6 +366,20 @@ public class SalesInvoiceService {
         posting.post(new JournalCommand(invoice.getOrganizationId(), invoice.getLocationId(), invoice.getOrgUnitId(),
                 invoice.getOccurredAt(), SOURCE_DOC_TYPE, invoice.getId(),
                 "Sales invoice " + invoice.getInvoiceNo(), lines));
+    }
+
+    /**
+     * How the invoice falls due (core plan 43, X3e): the payment term it names, split into instalments; else the customer's own
+     * net days as one instalment; else one instalment with no due date - exactly what an invoice always was. The base day is the
+     * invoice's date in the organization's own zone.
+     */
+    private List<InstalmentView> instalmentsOf(SalesInvoice invoice, BigDecimal total, UUID paymentTermId) {
+        LocalDate day = invoice.getOccurredAt().atZone(organizations.timezoneOf(invoice.getOrganizationId())).toLocalDate();
+        if (paymentTermId != null) {
+            return paymentTerms.schedule(invoice.getOrganizationId(), paymentTermId, total, day);
+        }
+        Integer netDays = validation.paymentTermsDaysOf(invoice.getCustomerId());
+        return List.of(new InstalmentView(netDays == null ? null : day.plusDays(netDays), total));
     }
 
     private SalesInvoice requireReadable(UUID id) {
@@ -393,6 +423,8 @@ public class SalesInvoiceService {
         page.forEach(invoice -> request.location(invoice.getLocationId()).customer(invoice.getCustomerId()));
         productByDeliveryLine.values().forEach(request::product);
         SalesLabels.Labels names = request.resolve();
+        Map<UUID, List<InstalmentView>> instalments = ledger.instalments(SOURCE_DOC_TYPE,
+                page.stream().map(SalesInvoice::getId).toList());
 
         return page.stream().map(invoice -> {
             CustomerSummary customer = names.customer(invoice.getCustomerId());
@@ -405,7 +437,7 @@ public class SalesInvoiceService {
                     invoice.getCustomerId(),
                     customer.code(), customer.name(), invoice.getInvoiceNo(), invoice.getOccurredAt(),
                     invoice.getMemo(), invoice.getCreatedAt(), invoice.getCreatedBy(), summary.status(), summary.amountOutstanding(),
-                    lines);
+                    lines, instalments.getOrDefault(invoice.getId(), List.of()));
         }).toList();
     }
 

@@ -17,7 +17,7 @@ The `message` is written for a human reading a log and may change at any time.
 
 | Codes | Modules |
 |---|---|
-| 273 | 14 |
+| 279 | 14 |
 
 ## ACCOUNTING
 
@@ -50,12 +50,17 @@ The `message` is written for a human reading a log and may change at any time.
 | `ACCOUNTING.FISCAL_YEAR_NOT_FOUND` | not_found | No fiscal year exists with that id, or it is outside your scope. |
 | `ACCOUNTING.FISCAL_YEAR_OVERLAPS` | conflict | A fiscal year already covers part of that date range for this organization. Years may not overlap. |
 | `ACCOUNTING.JOURNAL_LINE_DEBIT_XOR_CREDIT` | validation | Each line carries a debit or a credit — not both, and not neither. Amounts are non-negative. |
+| `ACCOUNTING.JOURNAL_LINE_DUE_NEEDS_PARTY` | unprocessable | A due date belongs to a receivable or payable line, the one that names a customer or a supplier. Leave it off any other line. |
 | `ACCOUNTING.JOURNAL_LINE_PARTNER_AMBIGUOUS` | validation | A line is tagged with both a customer and a supplier. A line is AR, or AP, or neither. |
 | `ACCOUNTING.JOURNAL_NOT_BALANCED` | unprocessable | The entry's debits and credits are not equal. Every journal entry must balance. |
 | `ACCOUNTING.JOURNAL_TOO_FEW_LINES` | unprocessable | A journal entry needs at least two lines. |
 | `ACCOUNTING.LOCATION_NOT_FOUND` | unprocessable | The entry names a location that does not exist, belongs to another organization, is archived, or is the system transit location. Post to an active location of the same organization, or to none. |
 | `ACCOUNTING.NO_PERIOD_FOR_DATE` | unprocessable | No fiscal period covers that date for this organization. Create the fiscal year first. |
 | `ACCOUNTING.ORG_UNIT_NOT_FOUND` | unprocessable | The entry names an org unit that does not exist, belongs to another organization or is archived. Leave it out to use the location's own org unit. |
+| `ACCOUNTING.PAYMENT_TERM_ARCHIVED` | conflict | That payment term is archived and cannot be used on a new document. Use an active term, or none. |
+| `ACCOUNTING.PAYMENT_TERM_CODE_TAKEN` | conflict | Another payment term of this organization already has that code. |
+| `ACCOUNTING.PAYMENT_TERM_INVALID` | unprocessable | A payment term has between 1 and 12 instalments; each is a percent above zero and at most 100 and a number of days from 0 to 3650; the days strictly increase and the percents add up to exactly 100. |
+| `ACCOUNTING.PAYMENT_TERM_NOT_FOUND` | not_found | No payment term exists with that id, or it is outside your scope. |
 | `ACCOUNTING.PERIOD_ALREADY_CLOSED` | conflict | The fiscal period is already closed. |
 | `ACCOUNTING.PERIOD_ALREADY_OPEN` | conflict | The fiscal period is already open. |
 | `ACCOUNTING.PERIOD_CLOSED` | unprocessable | The fiscal period that date falls in is closed. Reopen it or post into an open period. |
@@ -268,6 +273,7 @@ The `message` is written for a human reading a log and may change at any time.
 | `PURCHASING.CANNOT_CLOSE_NOTHING_RECEIVED` | conflict | This purchase order has no receipts against it yet — cancel it instead. |
 | `PURCHASING.CANNOT_REVERSE_A_REVERSAL` | conflict | This goods receipt is itself a reversal and cannot be reversed. |
 | `PURCHASING.DIRECT_PURCHASE_NOT_FOUND` | not_found | No direct purchase exists with that id, or it is outside your scope. |
+| `PURCHASING.DUE_DATE_AND_TERM_AMBIGUOUS` | validation | An invoice names its due date or a payment term, not both: a term sets the dates of its own instalments. |
 | `PURCHASING.DUE_DATE_UNRESOLVABLE` | validation | No due date was given and this supplier has no payment terms configured to derive one from — supply a due date explicitly. |
 | `PURCHASING.DUPLICATE_SUPPLIER_INVOICE_NO` | conflict | This supplier already has an invoice recorded under that supplier invoice number. |
 | `PURCHASING.GOODS_RECEIPT_ALREADY_INVOICED` | conflict | At least one line of this goods receipt has already been billed on a supplier invoice — reversing it now would leave GRNI and accounts payable dangling for goods that no longer exist. Correct the invoice first, or use a manual adjusting entry. |

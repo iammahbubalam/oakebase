@@ -1135,4 +1135,114 @@ class PurchasingApiIT extends AbstractIntegrationTest {
         assertThat(afterPayment.get("paymentStatus").stringValue()).isEqualTo("PAID");
         assertThat(afterPayment.get("amountOutstanding").asDecimal()).isEqualByComparingTo("0.0000");
     }
+
+    // ---------------------------------------------------------------- payment terms (core plan 43, X3e)
+
+    private UUID paymentTerm(String code, String lines) throws Exception {
+        MvcResult made = postJson("/api/v1/payment-terms", key(), """
+                {"organizationId":"%s","code":"%s","name":"Term %s","lines":%s}
+                """.formatted(organization, unique(code), code, lines));
+        assertThat(made.getResponse().getStatus()).as(made.getResponse().getContentAsString()).isEqualTo(201);
+        return UUID.fromString(body(made).get("id").stringValue());
+    }
+
+    /** A purchase order for 10 cases received in full: returns the goods receipt line to bill (1200 a case = 12000, +15% VAT = 13800). */
+    private UUID receivedLineToBill() throws Exception {
+        JsonNode order = createPurchaseOrder(vatSupplier, new BigDecimal("10"), new BigDecimal("1200.0000"), null);
+        UUID orderId = UUID.fromString(order.get("id").stringValue());
+        approve(orderId);
+        JsonNode receipt = receive(orderId, UUID.fromString(order.get("lines").get(0).get("id").stringValue()),
+                new BigDecimal("10"), new BigDecimal("1200.0000"));
+        return UUID.fromString(receipt.get("lines").get(0).get("id").stringValue());
+    }
+
+    private MvcResult billIt(UUID goodsReceiptLineId, String dueAndTerm) throws Exception {
+        return postJson(SUPPLIER_INVOICES, key(), """
+                {"organizationId":"%s","supplierId":"%s","supplierInvoiceNo":"%s","invoiceDate":"2026-09-21",
+                 "occurredAt":"2026-09-21T09:00:00Z"%s,
+                 "lines":[{"goodsReceiptLineId":"%s","quantity":120,"unitCost":100.0000,"taxCodeId":"%s"}]}
+                """.formatted(organization, vatSupplier, unique("BILL"), dueAndTerm.isEmpty() ? "" : "," + dueAndTerm,
+                goodsReceiptLineId, taxCode));
+    }
+
+    @Test
+    @DisplayName("a supplier invoice paid by a term falls due in instalments: one payable line each with its date, the invoice's due date is the last, a payment settles the earliest first")
+    void supplierInvoiceByATermFallsDueInInstalments() throws Exception {
+        UUID term = paymentTerm("T4060", "[{\"percent\":40,\"days\":30},{\"percent\":60,\"days\":60}]");
+
+        MvcResult made = billIt(receivedLineToBill(), "\"paymentTermId\":\"" + term + "\"");
+
+        assertThat(made.getResponse().getStatus()).as(made.getResponse().getContentAsString()).isEqualTo(201);
+        JsonNode invoice = body(made);
+        assertThat(invoice.get("dueDate").stringValue()).as("the last instalment").isEqualTo("2026-11-20");
+        assertThat(invoice.get("instalments")).hasSize(2);
+        assertThat(invoice.get("instalments").get(0).get("dueOn").stringValue()).isEqualTo("2026-10-21");
+        assertThat(invoice.get("instalments").get(0).get("amount").asDecimal()).isEqualByComparingTo("5520.0000");
+        assertThat(invoice.get("instalments").get(1).get("dueOn").stringValue()).isEqualTo("2026-11-20");
+        assertThat(invoice.get("instalments").get(1).get("amount").asDecimal()).isEqualByComparingTo("8280.0000");
+        UUID invoiceId = UUID.fromString(invoice.get("id").stringValue());
+        assertThat(jdbc.queryForList("""
+                SELECT l.due_on::text || ' ' || l.credit FROM accounting.journal_line l
+                JOIN accounting.journal_entry e ON e.id = l.journal_entry_id
+                WHERE e.source_doc_type = 'SUPPLIER_INVOICE' AND e.source_doc_id = ? AND l.account_id = ? ORDER BY l.line_no""",
+                String.class, invoiceId, apControlAccount)).as("two payable lines, in due order")
+                .containsExactly("2026-10-21 5520.0000", "2026-11-20 8280.0000");
+        assertThat(ledger.accountBalance(apControlAccount, null)).isEqualByComparingTo("-13800.0000");
+
+        MvcResult paid = postJson(SUPPLIER_PAYMENTS, key(), """
+                {"organizationId":"%s","supplierId":"%s","amount":6000.0000,"paymentMethod":"BANK_TRANSFER",
+                 "occurredAt":"2026-09-25T09:00:00Z","paidDocumentType":"SUPPLIER_INVOICE","paidDocumentId":"%s"}
+                """.formatted(organization, vatSupplier, invoiceId));
+        assertThat(paid.getResponse().getStatus()).isEqualTo(201);
+
+        JsonNode items = body(perform(get("/api/v1/suppliers/" + vatSupplier + "/open-items")
+                .param("organizationId", organization.toString())).andReturn());
+        assertThat(items.get("items")).as("the first instalment is settled, 480 of the second too").hasSize(1);
+        assertThat(items.get("items").get(0).get("dueOn").stringValue()).isEqualTo("2026-11-20");
+        assertThat(items.get("items").get(0).get("open").asDecimal()).isEqualByComparingTo("7800.0000");
+    }
+
+    @Test
+    @DisplayName("an invoice that names no term records its due date on its one payable line, and the response says so")
+    void supplierInvoiceWithoutATermStampsItsDueDate() throws Exception {
+        JsonNode invoice = body(billIt(receivedLineToBill(), ""));
+
+        assertThat(invoice.get("dueDate").stringValue()).isEqualTo("2026-10-21");
+        assertThat(invoice.get("instalments")).hasSize(1);
+        assertThat(invoice.get("instalments").get(0).get("dueOn").stringValue()).isEqualTo("2026-10-21");
+        assertThat(invoice.get("instalments").get(0).get("amount").asDecimal()).isEqualByComparingTo("13800.0000");
+
+        JsonNode explicit = body(billIt(receivedLineToBill(), "\"dueDate\":\"2026-12-01\""));
+        assertThat(explicit.get("instalments").get(0).get("dueOn").stringValue()).isEqualTo("2026-12-01");
+    }
+
+    @Test
+    @DisplayName("a due date and a term together are refused, an archived term and another organization's are refused, and a refused invoice writes nothing")
+    void supplierInvoiceTermRefusals() throws Exception {
+        UUID term = paymentTerm("TARCH", "[{\"percent\":100,\"days\":10}]");
+        UUID line = receivedLineToBill();
+        int invoices = jdbc.queryForObject("SELECT count(*) FROM purchasing.supplier_invoice WHERE organization_id = ?", Integer.class, organization);
+
+        MvcResult both = billIt(line, "\"dueDate\":\"2026-10-30\",\"paymentTermId\":\"" + term + "\"");
+        assertThat(both.getResponse().getStatus()).isEqualTo(400);
+        assertThat(body(both).get("code").stringValue()).isEqualTo("PURCHASING.DUE_DATE_AND_TERM_AMBIGUOUS");
+
+        perform(post("/api/v1/payment-terms/" + term + "/archive")).andReturn();
+        MvcResult archived = billIt(line, "\"paymentTermId\":\"" + term + "\"");
+        assertThat(archived.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(archived).get("code").stringValue()).isEqualTo("ACCOUNTING.PAYMENT_TERM_ARCHIVED");
+
+        UUID otherOrg = TestIdentities.organization(jdbc, "PTO");
+        UUID theirTerm = jdbc.queryForObject("INSERT INTO accounting.payment_term (organization_id, code, name) VALUES (?, 'THEIRS', 'Theirs') RETURNING id",
+                UUID.class, otherOrg);
+        jdbc.update("INSERT INTO accounting.payment_term_line (payment_term_id, line_no, percent, days) VALUES (?, 0, 100, 5)", theirTerm);
+        for (UUID missing : List.of(theirTerm, UUID.randomUUID())) {
+            MvcResult refused = billIt(line, "\"paymentTermId\":\"" + missing + "\"");
+            assertThat(refused.getResponse().getStatus()).isEqualTo(404);
+            assertThat(body(refused).get("code").stringValue()).as("another organization's term looks like none (rule 16)")
+                    .isEqualTo("ACCOUNTING.PAYMENT_TERM_NOT_FOUND");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM purchasing.supplier_invoice WHERE organization_id = ?", Integer.class, organization))
+                .isEqualTo(invoices);
+    }
 }
