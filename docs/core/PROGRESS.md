@@ -2645,6 +2645,14 @@ Owner chose to audit every module, not only finance and analytics. **Study** `do
 
 **Left open.** X3d (supplier side, the mirror); the web's `permissions.test.ts` has been red since X0 (53 generated permission codes, 52 hand-grouped - B-020 adoption); the web screens for several invoices / advances / apply / undo / open items are the frontend's, on their own design. Details in `plans/43-finance-core-flexibility.md`.
 
+### 2026-10-24 - Plan 43 X3d built: supplier payments settle several bills, none or part; apply later, undo, open items (uncommitted at the time of writing)
+
+**Done.** The supplier-side mirror of X3c. `POST /supplier-payments` takes the old one-document pair, or a list of allocations, or neither (an advance to the supplier: a debit on the payable until applied); the journal entry is unchanged. New: `POST /supplier-payments/{id}/allocations`, `POST /supplier-payments/{id}/allocations/{allocationId}/unapply`, `GET /suppliers/{id}/open-items?asOf=`. The payment response gains `allocations` and `unallocatedAmount`; `paidDocumentType` / `paidDocumentId` become nullable. A refused payment writes nothing. Contract thread **B-023**; spec, types and inventory regenerated additively (3 paths, 5 schemas, nothing removed); in the web the payment mapper, table, detail and one test fixture were adapted to a nullable paid document (a dash is shown) - no new screen.
+
+**Proof.** 663 unit + 1 432 integration tests, 0 failures (12 new integration tests); every existing payment, purchasing, golden, isolation, concurrency and statement test passes unchanged. 15 mutants: all caught. A regression test (`pageCostDoesNotGrowWithRows`) caught a real defect in the first draft - bill numbers looked up through two repositories made a page's cost depend on which kinds of bill it held; now one statement. **No independent audit was run - the owner asked to be asked first.**
+
+**Left open.** X3e (payment terms and instalments - fills `due_on`), X3f (split tender), X3g (refunds), X3h (customer-supplier netting), then X5 returns and credit notes; the web screens for several bills / advances / apply / undo / open items are the frontend's, on their own design; the web's `permissions.test.ts` is still red since X0. Details in `plans/43-finance-core-flexibility.md`.
+
 ---
 
 ## Open questions
