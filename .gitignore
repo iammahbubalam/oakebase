@@ -1,6 +1,5 @@
 HELP.md
 target/
-omniroute launch claude --model auto
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -55,3 +54,14 @@ deploy/.env
 deploy/.deployed
 deploy/.release/
 deploy/backups/
+
+### Local and OS files ###
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log
+*.bundle
+*.dump
+*.sql.gz
+.claude/settings.local.json

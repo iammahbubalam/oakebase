@@ -23,11 +23,23 @@
 
     <licenses>
         <license>
-            <name>Proprietary</name>
-            <comments>All rights reserved. Not licensed for redistribution.</comments>
-            <distribution>manual</distribution>
+            <name>Apache-2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
         </license>
     </licenses>
+
+    <developers>
+        <developer>
+            <id>iammahbubalam</id>
+            <name>Md. Mahbub Alam</name>
+            <url>https://github.com/iammahbubalam</url>
+            <roles>
+                <role>owner</role>
+                <role>maintainer</role>
+            </roles>
+        </developer>
+    </developers>
 
     <scm>
         <connection>scm:git:https://github.com/iammahbubalam/oakebase.git</connection>

@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose something Oakebase should do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the business problem first, the solution second. Larger features are agreed here before anyone builds them (see CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: The business problem
+      description: What a real business needs to do and cannot do today. Who does it, how often, and what it costs them now.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How Oakebase could solve it. Can it be done by configuration (settings, roles, location types) rather than new code?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and how other systems do it
+      description: Workarounds you use now, or how other ERPs handle the same case.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to build this myself, after the approach is agreed.
